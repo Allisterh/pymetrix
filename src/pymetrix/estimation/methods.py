@@ -149,7 +149,8 @@ class IV:
     instruments by these criteria carries a caution ("Weak instruments: ..."; ``fitted.weak_instrument_cautions``)
     that points to the Anderson-Rubin, conditional likelihood ratio and Stock-Wright tests; with one endogenous
     regressor ``fitted.weak_iv_robust()`` gives the Anderson-Rubin set with the fit's covariance and, with classic
-    errors, Moreira's CLR set, found exactly, and the summary shows them when the instruments are weak. Its diagnostics add the Sargan test of the over-identifying restrictions (it can detect invalid
+    errors, Moreira's CLR set, found exactly, and with one instrument ``fitted.tf_interval()`` the tF interval (Lee,
+    McCrary, Moreira and Porter 2022); the summary shows them when the instruments are weak. Its diagnostics add the Sargan test of the over-identifying restrictions (it can detect invalid
     instruments only if some are valid) and a Durbin-Wu-Hausman test of whether the instrumented regressors are
     endogenous at all.
 
@@ -182,7 +183,8 @@ class IV:
                                    "the criterion for the covariance and instruments; use Anderson-Rubin or Stock-Wright")),
         ("Weak-instrument-robust inference", ("with weak instruments and one endogenous regressor: the Anderson-Rubin set "
                                               "(the fit's covariance) and, with classic errors, the conditional LR set; "
-                                              "each an interval, two rays, the whole line or empty (fit.weak_iv_robust())")),
+                                              "each an interval, two rays, the whole line or empty (fit.weak_iv_robust()); "
+                                              "with one instrument the tF interval and its factor (fit.tf_interval())")),
         ("R-squared", ("can be negative under IV, as the residuals use the actual endogenous regressors; it is no "
                        "guide to the model")),
         ("fit.diagnostics()", ("first-stage F, Sargan (over-identified only), Durbin-Wu-Hausman (a small p-value: the "

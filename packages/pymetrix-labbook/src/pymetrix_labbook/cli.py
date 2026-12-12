@@ -23,7 +23,7 @@ left as it is). Opening a project and not saving it records nothing, so a declar
 
 ``submission --dry-run`` lists what ``submission`` would write (each file, its size, the citations and terms it
 carries) and the warnings, and writes nothing. ``review-bundle`` writes one zip a referee can check offline: the
-workfile, its lab book, the deposit's inventory and files when there is one, and ``REVIEW.md``
+workfile, its lab book, the deposit's inventory and files when there is one, and ``REVIEW.md`` and ``REVIEW.html``
 (``export_review_bundle``). It exits 0 when the workfile verifies and 1 when it does not; the bundle is written
 either way."""
 
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     step.add_argument("--output", action="append", default=[], metavar="FILE",
                       help="a file it wrote (recorded by name and SHA-256; verify checks it where present); repeat")
     bundle = sub.add_parser("review-bundle", help="write one zip a referee can check offline: the workfile, its lab "
-                            "book, the deposit's inventory and files, and REVIEW.md")
+                            "book, the deposit's inventory and files, and REVIEW.md and REVIEW.html")
     bundle.add_argument("project")
     bundle.add_argument("-o", "--output", default="", help="the zip to write, or a folder for <workfile>-review.zip "
                         "(default: beside the workfile)")

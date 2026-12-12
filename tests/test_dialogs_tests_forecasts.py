@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import (GMM, IV, Dataset, Equation, SmoothTransitionAR, anderson_rubin, anderson_rubin_set, backtest, binary_scores, c_test,
-                      conditional_lr, conditional_lr_set,
+                      conditional_lr, conditional_lr_set, tf_interval,
                       cce, cox_test, gregory_hansen, j_test, mean_group, pooled_mean_group, quantile_process, stock_wright)
 from pymetrix.commands import (BinaryForecastScores, FitPanelMeanGroup, GregoryHansenTest, InstrumentTests, NonNestedTest, QuantileProcessPlot,
                                RunBacktest, Session, SuperiorPredictiveAbility)
@@ -96,6 +96,19 @@ def test_the_exact_sets_and_the_conditional_lr_test(iv):
     assert "Cluster" in iv.history[-1].code
     np.testing.assert_allclose(iv["arcl"].intervals, iv["cfit"].weak_iv_robust().ar.intervals, rtol=1e-10)
     np.testing.assert_allclose(_replay(iv, "arcl").intervals, iv["arcl"].intervals, rtol=1e-10)
+
+
+def test_the_tf_interval(iv):
+    """tF (one instrument): the fit's covariance, as fitted; refused with the card fit's two instruments."""
+    data, eq = iv["data"], Equation(EQ)
+    assert "one excluded instrument" in InstrumentTests("ivfit", test="tf_interval").validate(iv)[0]
+    iv.run_code(f"ivfit1 = Equation({EQ!r}).fit(data, method=IV(endog=['educ'], instruments=['nearc4'], cov='white'))")
+    iv.run(InstrumentTests("ivfit1", test="tf_interval", value=0.1, name="tf"))
+    assert "tf_interval(" in iv.history[-1].code and "cov='white'" in iv.history[-1].code
+    by_api = tf_interval(eq, data, "educ", ["nearc4"], cov="white", value=0.1)
+    assert iv["tf"].interval == pytest.approx(by_api.interval, rel=1e-12) and iv["tf"].value == 0.1
+    assert iv["tf"].interval == pytest.approx(iv["ivfit1"].tf_interval().interval, rel=1e-10)
+    assert _replay(iv, "tf").interval == pytest.approx(by_api.interval, rel=1e-12)
 
 
 def test_stock_wright_and_the_c_test(iv):
@@ -293,6 +306,8 @@ def test_the_new_forms_offscreen(iv):
     assert not form.row_visible("grid") and not form.row_visible("value")
     form.editors["test"].set("conditional_lr")
     assert form.row_visible("value") and not form.row_visible("alpha")
+    form.editors["test"].set("tf_interval")  # 95% only: no level to choose; the fit's covariance
+    assert form.row_visible("value") and form.row_visible("cov") and form.row_visible("endog") and not form.row_visible("alpha")
     assert form.on_advanced_tab("instruments")
     panel = command_dialog(FitPanelMeanGroup, _panel_session())
     assert panel.row_visible("trend") and not panel.row_visible("lags")

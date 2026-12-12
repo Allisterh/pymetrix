@@ -1161,7 +1161,7 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
     "trading_days": {"six": "six weekday contrasts", "one": "one weekday contrast", "none": "none"},
     "test": {"diebold-mariano": "Diebold-Mariano", "giacomini-white": "Giacomini-White", "clark-west": "Clark-West",
              "encompassing": "forecast encompassing", "anderson_rubin": "Anderson-Rubin", "anderson_rubin_set": "Anderson-Rubin confidence set",
-             "conditional_lr": "conditional likelihood ratio (Moreira)", "conditional_lr_set": "conditional likelihood ratio confidence set",
+             "conditional_lr": "conditional likelihood ratio (Moreira)", "conditional_lr_set": "conditional likelihood ratio confidence set", "tf_interval": "tF interval (one instrument)",
              "stock_wright": "Stock-Wright S", "c_test": "C test", "j": "J test (Davidson-MacKinnon)", "cox": "Cox test (Pesaran)"},
     "loss": {"lin-lin": "lin-lin (asymmetric)", "linex": "linex", "crps": "CRPS", "squared_error": "squared error",
              "absolute_error": "absolute error"},

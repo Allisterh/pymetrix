@@ -820,6 +820,13 @@ add_topic("instrumental-variables", "Instrumental variables", """
     restrictions are rejected): each is said as such. CLR is more powerful than
     Anderson-Rubin with several instruments but assumes homoskedastic errors; with one
     instrument the two coincide. LP-IV gives an Anderson-Rubin set for each horizon.
+
+    With one instrument there is also the tF interval of Lee, McCrary, Moreira and
+    Porter (fit.tf_interval(), tf_interval, or "tF interval" in Test → Weak-instrument
+    tests): the 2SLS interval with its standard error multiplied by a factor that
+    depends on the first-stage F, both with the fit's covariance (9.52 at F = 4, 1.75
+    at F = 10, 1 from F = 104.67 on; the whole line for F at most 3.84). It is at the
+    95% level, that of the paper's table.
     Every IV-type fit (2SLS, LIML, IV-GMM, GMM, LP-IV, shift-share, proxy SVAR)
     reports its first stage: each regressor's F, the Cragg-Donald Wald F, the
     Kleibergen-Paap rk Wald F under robust, HAC or clustered errors, Stock and Yogo's
@@ -840,7 +847,8 @@ add_topic("instrumental-variables", "Instrumental variables", """
           "Anderson, T. W. and Rubin, H. (1949). Estimation of the parameters of a single equation in a complete system of stochastic equations. Annals of Mathematical Statistics 20(1), 46-63. doi:10.1214/aoms/1177730090",
           "Moreira, M. J. (2003). A conditional likelihood ratio test for structural models. Econometrica 71(4), 1027-1048. doi:10.1111/1468-0262.00438",
           "Mikusheva, A. (2010). Robust confidence sets in the presence of weak instruments. Journal of Econometrics 157(2), 236-247. doi:10.1016/j.jeconom.2009.12.003",
-          "Andrews, I., Stock, J. H. and Sun, L. (2019). Weak instruments in instrumental variables regression: theory and practice. Annual Review of Economics 11, 727-753. doi:10.1146/annurev-economics-080218-025643"), ("least-squares",))
+          "Andrews, I., Stock, J. H. and Sun, L. (2019). Weak instruments in instrumental variables regression: theory and practice. Annual Review of Economics 11, 727-753. doi:10.1146/annurev-economics-080218-025643",
+          "Lee, D. S., McCrary, J., Moreira, M. J. and Porter, J. (2022). Valid t-ratio inference for IV. American Economic Review 112(10), 3260-3290. doi:10.1257/aer.20211063"), ("least-squares",))
 add_topic("systems", "Systems of equations: SUR and 3SLS", """
     Estimating equations together pays when their errors are correlated, or when their
     regressors are endogenous variables of the system.
