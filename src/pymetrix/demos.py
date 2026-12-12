@@ -337,6 +337,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     start, end = _Z_AGAINST
     s.run(MakeSurveillanceHeatmap(rows, data="by_country", normalise="zscore", groups=groups, order="group", reference_start=start,
                                   reference_end=end, start=start, name="inflows_heatmap", about=_ABOUT,
+                                  labels="; ".join(f"inflows_{c}: {c}" for members in regions.values() for c in members),
                                   note="Red: inflows high for the country, as in a surge; blue: low, as in a sudden stop.",
                                   title=f"Gross capital inflows, 4-quarter sum, % of GDP: z-score against each country's {start}-{end}"))
     # the group's inflows by type: totals over the countries each quarter (on every country's row), as % of their GDP
@@ -395,6 +396,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
                                       order="group", composite="none", start=_SURGES_FROM, name=f"{what}_heatmap",
                                       colours="Reds" if what.endswith("surges") else "Blues",  # surges red, stops blue
                                       legend=f"rules that flag a {kind} (0 to 4)", about=_ABOUT,
+                                      labels="; ".join(f"{what}_{c}: {c}" for members in regions.values() for c in members),
                                       note=("Hatched: too little history for all four rules. "
                                             + (start_here if what == "surges" else "")).strip(),
                                       title=f"{title}: how many of four published rules flag one (0 to 4)"))

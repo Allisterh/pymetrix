@@ -162,6 +162,8 @@ def test_its_legends_and_notes_say_what_the_colours_and_rows_show():
     assert [t for t, _ in __import__("pymetrix.views", fromlist=["x"]).view_sections(surges)][5:11] == [
         "Graph: Emerging and Developing Asia", "Graph: Emerging and Developing Europe", "Graph: Latin America and the Caribbean",
         "Graph: Middle East and Central Asia", "Graph: Sub-Saharan Africa", "About"]  # a region at a time, and how it is made
+    assert surges.latest_table().index[:3] == ["Emerging and Developing Asia (average)", "CHN", "IDN"]  # rows by code
+    assert surges.to_frame().index[1] == "surges_CHN"  # its data keep the series' names
     region = surges.plot(group="Latin America and the Caribbean")
     assert region.title == "Latin America and the Caribbean: rules that flag a surge (0 to 4)"
     assert region.panels[0].layers[0].values.shape == (19, 78)  # the region's average and its 18 countries

@@ -136,7 +136,8 @@
   where to go next; **why_brazil** traces one reading, Brazil's 3 of 4 in 2010Q4, to the four rules behind it; each
   heatmap says what its colours show (rules that flag a surge, or a sudden stop, 0 to 4) and why a cell is hatched,
   and its About view gives the data, the four rules, which use later quarters (so historical flags can change), and
-  agreement as distinct from severity. Its note on the live version is in About, not a typed step.
+  agreement as distinct from severity. Its note on the live version is in About, not a typed step. The country rows
+  are named by their codes alone (`BRA`, not `surges_BRA`).
 
 ### Changed
 
