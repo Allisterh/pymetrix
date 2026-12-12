@@ -328,9 +328,15 @@ class SurveillanceSpec:
     hatch: str = "///"
     date_format: str = ""
     title: str = ""
+    labels: Mapping[str, str] | None = None  # the series' names as the heatmap shows them (its rows), e.g. {"gip": "Industry"}
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "series", tuple(self.series))
+        if self.labels is not None:
+            object.__setattr__(self, "labels", {str(k): str(v) for k, v in self.labels.items()})
+            unknown = [k for k in self.labels if k not in self.series]
+            if unknown:
+                raise NotFoundError(f"the labels name {', '.join(unknown)}, not among the series")
         object.__setattr__(self, "thresholds", tuple(float(t) for t in self.thresholds))
         object.__setattr__(self, "changes", tuple(int(c) for c in self.changes))
         if isinstance(self.higher_is_worse, (list, tuple)):
@@ -443,6 +449,11 @@ class SurveillanceHeatmap:
         worse = _worse(self.spec.higher_is_worse, self.spec.series)
         return [n for n, w in worse.items() if not w]
 
+    def _shown(self, rows: Any) -> list[str]:
+        """The rows' names as shown: each series' label where the spec gives one."""
+        labels = self.spec.labels or {}
+        return [labels.get(str(r), str(r)) for r in rows]
+
     def _fills(self, frame: pd.DataFrame) -> list[list[str | None]]:
         """Each cell's colour, as the heatmap draws it (hex), for reports."""
         return cell_colours(frame, self._layer(frame))
@@ -451,6 +462,7 @@ class SurveillanceHeatmap:
         """The normalised values: rows the indicators (and groups and composite), columns the dates shown."""
         frame = self.values.copy()
         frame.columns = [str(c) for c in frame.columns]
+        frame.index = self._shown(frame.index)
         t = Table.from_frame(frame, title=f"{self.spec.title or 'Surveillance heatmap'}: {self.label}", notes=self._notes())
         return Table(t.columns, t.rows, t.index, t.title, t.notes, "indicator", fills=self._fills(self.values))
 
@@ -458,6 +470,7 @@ class SurveillanceHeatmap:
         """The readings themselves on the heatmap's calendar (before normalising or flipping)."""
         frame = self.raw.copy()
         frame.columns = [str(c) for c in frame.columns]
+        frame.index = self._shown(frame.index)
         t = Table.from_frame(frame, title="Readings")
         return Table(t.columns, t.rows, t.index, t.title, (), "indicator")
 
@@ -470,7 +483,7 @@ class SurveillanceHeatmap:
         shades = self._fills(frame[["normalised"]])
         for i in range(len(frame)):
             fills[i][col] = shades[i][0]
-        return Table([str(c) for c in frame.columns], frame.to_numpy(object).tolist(), [str(i) for i in frame.index],
+        return Table([str(c) for c in frame.columns], frame.to_numpy(object).tolist(), self._shown(frame.index),
                      title=f"Latest readings: {self.label}", notes=self._notes(), index_name="indicator", fills=fills)
 
     def summary(self) -> Table:
@@ -533,7 +546,9 @@ class SurveillanceHeatmap:
         height = max(2.6, min(10.0, 0.3 * n + 1.6 + (0.25 * len(self.bands) if self.bands is not None else 0)))
         width = max(5.0, min(11.0, 0.18 * m + 3.0))
         title = self.spec.title or "Surveillance heatmap"
-        return Figure((Panel((self._layer(self.values),), legend=False),), title=title, height=height, width=width,
+        shown = self.values.copy()
+        shown.index = self._shown(shown.index)
+        return Figure((Panel((self._layer(shown),), legend=False),), title=title, height=height, width=width,
                       footnote=" ".join(self._notes()[1:]))
 
     def latest_plot(self) -> Figure:
@@ -542,6 +557,7 @@ class SurveillanceHeatmap:
 
         frame = self.latest[["normalised"]].astype(float)
         frame.columns = ["latest"]
+        frame.index = self._shown(frame.index)
         layer = self._layer(frame, columns=False)
         from dataclasses import replace
 
@@ -814,13 +830,14 @@ def surveillance_heatmap(data: Any, series: Sequence[str], normalise: Literal["z
                          fill: Literal["repeat", "once", "latest"] = "repeat", last: int | None = None, changes: Sequence[int] = (3, 6, 12),
                          span: tuple[Any, Any] | None = None, regimes: Any = None, dendrogram: bool = False, cmap: str = "",
                          annotate: bool = False, hatch: str = "///", date_format: str = "", title: str = "",
-                         calendar: Any = None) -> SurveillanceHeatmap:
+                         calendar: Any = None, labels: Mapping[str, str] | None = None) -> SurveillanceHeatmap:
     """A surveillance heatmap of ``series`` in ``data`` (a Dataset, or a list of datasets of different frequencies):
     each reading coloured by how unusual it is (``normalise``: "zscore", "robust_zscore", "pctrank", "level" or "gap")
     over a trailing ``window``, every period up to the date (``window=None``) or a ``reference`` span. See
     ``pymetrix.heatmap`` for every option; ``SurveillanceSpec(series, ...).draw(data)`` is the same, with the
     settings kept to draw again on newer data. ``calendar``, a ``ReleaseCalendar``, dates the lower-frequency readings
-    by their release days under ``fill="latest"``, as ``as_of(..., calendar=)`` cuts the data."""
+    by their release days under ``fill="latest"``, as ``as_of(..., calendar=)`` cuts the data. ``labels`` names the
+    series' rows as the heatmap shows them ({"gip": "Industrial production"}); its data keep the series' names."""
     spec = SurveillanceSpec(series, normalise, window, reference, gap_filter, higher_is_worse, thresholds, groups, composite, order,
-                            frequency, fill, last, changes, dendrogram, cmap, annotate, hatch, date_format, title)
+                            frequency, fill, last, changes, dendrogram, cmap, annotate, hatch, date_format, title, labels)
     return _draw(spec, data, span, regimes, calendar)

@@ -101,6 +101,21 @@ def test_a_filter_can_use_each_series_last_unbroken_stretch():
     assert "gaps" not in Filter("y").to_code()  # the default, as before
 
 
+def test_an_entity_whose_last_stretch_is_too_short_gets_no_trend_or_cycle():
+    idx = pd.period_range("2000Q1", periods=40, freq="Q")
+    a = pd.Series(np.sin(np.arange(40) / 3) + 0.1 * np.arange(40), index=idx)
+    b = a.copy()
+    b.iloc[30] = np.nan  # its last stretch: 9 quarters, too few for Hamilton's filter (more than 16)
+    frame = pd.concat({"A": a, "B": b}, names=["country", "time"]).to_frame("y").reset_index()
+    panel = Dataset.from_frame(frame, time="time", entity="country")
+    out = panel.filter("y", Hamilton(), gaps="last")
+    assert out.frame.loc["B", "y_cycle"].isna().all() and out.frame.loc["A", "y_cycle"].notna().sum() == 40 - 11
+    with pytest.raises(Exception, match="needs more than 16 observations"):  # refused when no entity can be filtered
+        Dataset.from_frame(frame[frame.country == "B"], time="time", entity="country").filter("y", Hamilton(), gaps="last")
+    with pytest.raises(Exception, match="missing"):
+        panel.filter("y", Hamilton())  # and the default still refuses the gap
+
+
 # File > Refresh data...: in the order the datasets were first read
 
 def test_refresh_reads_datasets_again_in_the_order_they_were_first_read(tmp_path):

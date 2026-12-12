@@ -80,32 +80,53 @@
   T'T match a hand computation from the reduced form; both tests keep their 5% size with weak instruments.
 - **Demo: capital inflows to emerging markets** (`pymetrix.demo("capital_inflows")`, File → Open demo project and the
   Start window's Demos page): surveillance of gross capital inflows (non-residents' net incurrence of liabilities:
-  direct, portfolio debt, portfolio equity and other investment less the IMF's SDR allocations) to 20 emerging
-  markets. Its first window counts, for each country and quarter from 2007, how many of four published surge rules
+  direct, portfolio debt, portfolio equity and other investment less the IMF's SDR allocations) to 56 emerging
+  markets: the IMF's emerging market and middle-income economies (World Economic Outlook, April 2026) with quarterly
+  data, by the WEO's five regions. Its first window counts, for each country and quarter from 2007, how many of four published surge rules
   flag a surge: Forbes and Warnock (2012), the year-on-year change in 4-quarter inflows more than two standard
   deviations above its 5-year mean; Ghosh, Qureshi, Kim and Zalduendo (2014), inflows as % of GDP in the top 30% of
-  both the country's and all 20's readings, and in the highest of three k-means clusters of the country's readings;
+  both the country's and all the countries' readings, and in the highest of three k-means clusters of the country's readings;
   and Hamilton's (2018) regression filter, inflows more than one standard deviation above its trend. A second
   heatmap counts sudden stops by the same rules read at the other end (Forbes and Warnock's stops, Ghosh et al.'s
   outflows, the Hamilton cycle more than one standard deviation below trend). Two more apply all eight to net flows
   (inflows less residents' outflows, reserves and derivatives left out), Ghosh et al.'s own measure. Behind them, a
   heatmap of each country's inflows (4-quarter sum, % of GDP) as a z-score against its own 2008Q4-2019Q4 history, by
-  region with a composite, and one of the group's inflows by type. Surges are shaded white to red, sudden stops white
+  region with a composite, and one of the group's inflows by type, its rows named in words (totals over the countries that report, in a
+  quarter they have at least 95% of the group's GDP). Surges are shaded white to red, sudden stops white
   to blue. Every step is one of the app's dialogs.
 - **The capital inflows demo, live:** `pymetrix.demo("capital_inflows", live=True)` runs the same steps on the IMF's
   data as they are today, read through the SDMX connector (File → Load from connector…), and `countries=[...]` for
   other economies (grouped by region where known, "Other" otherwise). File → Refresh data… reads the IMF again and
-  the results are recomputed from it. Totals over the countries are left blank in a quarter some have not yet
-  reported. The rules that use the whole sample (Ghosh et al.'s, the Hamilton fit) can change past flags when a
+  the results are recomputed from it. Totals over the countries are left blank in a quarter those that have
+  reported have less than 95% of the group's GDP. The rules that use the whole sample (Ghosh et al.'s, the Hamilton fit) can change past flags when a
   quarter is added.
 - **Example datasets `em_capital_flows` and `em_gdp`:** the demo's two reads, exactly as the SDMX connector returned
-  them on 11 December 2026: the IMF's balance of payments (BPM6; gross inflows and outflows by direct, portfolio and
-  other investment, and the SDR allocations; quarterly, US dollars, 2000Q1-2026Q2, complete from 2008Q1, earlier
-  gaps as the IMF has them) and its World Economic Outlook GDP in US dollars, for the 20 largest emerging market and
-  developing economies (WEO group, 2019 US dollar GDP) with complete gross inflows from 2008Q1. Redistributed with
+  them on 12 December 2026: the IMF's balance of payments (BPM6; gross inflows and outflows by direct, portfolio and
+  other investment, and the SDR allocations; quarterly, US dollars, 2000Q1-2026Q2, gaps as the IMF has them) and its
+  World Economic Outlook GDP in US dollars, for the 56 of the IMF's 96 emerging market and middle-income economies
+  (World Economic Outlook, April 2026, statistical appendix Table E) whose gross inflows are complete from 2014Q4 to
+  2025Q4. Redistributed with
   attribution under the IMF's terms for data (the source and terms are in their metadata);
   `scripts/make_em_capital_flows.py` rebuilds them, from the same addresses the live demo reads
   (`pymetrix.demos.imf_reads`).
+- **Demo: a real-time GDP nowcast** (`pymetrix.demo("gdp_nowcast")`, File → Open demo project and the Start window's
+  Demos page): US real GDP growth in 2025Q2 nowcast from five public-domain monthly indicators (payroll employment,
+  industrial production, retail sales, housing starts, real consumption), on the data as they stood each day. A
+  release calendar by rule (Release calendar from rules…, US federal holidays) dates each figure; the bridge equation
+  and the dynamic factor model are estimated on the data as known the evening before the advance estimate (Data as
+  known on a day…), the factor model's window giving its nowcast and 90% band; **Track a nowcast** follows the
+  bridge equation's nowcast through the quarter, release day by release day, each day's change split into each
+  indicator's order-free (Shapley) news; and a real-time backtest (2022Q1-2025Q1, every 14 days from 90 days before
+  each quarter's end) uses each day's ALFRED vintages and scores the nowcasts against GDP's first release, beside an
+  AR(1). Every step is one of the app's dialogs. `live=True` runs the same steps on FRED and ALFRED (the vintages
+  through ALFRED's API, which needs a FRED API key). The nowcast band from past errors
+  (`NowcastDensity.with_past_errors`) is not in the demo: it has no dialog yet.
+- **Example datasets `us_activity` and `us_gdp`, and `us_nowcast_vintages.csv`:** the demo's data, exactly as the FRED
+  connector reads them for 30 July 2025 (ALFRED's vintage of the day 2025Q2's GDP came out), and every ALFRED vintage
+  of the six series from June 2021 to that day as a long vintage file (File → Import vintages… reads it). Works of
+  the US federal government, in the public domain (the source agencies and terms are in their metadata);
+  purchasing managers' surveys are left out (the ISM's are not redistributable). `scripts/make_us_nowcast.py`
+  rebuilds them, through the connector and ALFRED's public download (no API key needed).
 - **Data → Panel → Add series from another dataset…** (`Dataset.add_from`): series from another dataset matched to this one's
   rows by period and, in a panel, by entity code (whatever the axes are called); a lower-frequency series is repeated
   in each period it covers (annual GDP in each quarter of its year), and a series without entities (a world price)
@@ -115,9 +136,12 @@
   `kmeans(inflows, 3, country) == 3` marks each country's high readings, as Ghosh et al.'s cluster rule does.
 - **Filters: Gaps** (Advanced; `data.filter(..., gaps="last")`): a series with a gap inside it can be filtered over its
   last unbroken stretch (each entity's, in a panel) instead of refused, the periods before left without trend or
-  cycle. Refusing stays the default.
+  cycle; in a panel, an entity whose last stretch is too short gets none. Refusing stays the default.
 - **Surveillance heatmap: Colours** (Advanced; `SurveillanceSpec(cmap=)`): the colour scale, blue to red or white to
   red, blue, green or grey, in place of the automatic one (blue to red around zero, blues otherwise).
+- **Surveillance heatmap: Row labels** (Advanced; `SurveillanceSpec(labels=)`): the rows' names as the heatmap and its
+  tables show them, `series: name` for each (`gip: Industrial production; gemp: Employment`); its data keep the
+  series' names.
 
 ### Changed
 
@@ -164,6 +188,10 @@
   (an adjusted forecast round), is recomputed as before. Projects are unchanged.
 - **`news(..., shapley=True)` no longer fails when nothing changed** between the two data sets (no new figures and no
   revisions); the order-free split is then empty and says so.
+- **A FRED read with a vintage gives that vintage.** `fred://GDPC1?vintage=2020-01-30` (and File → Load from
+  connector…'s Vintage for FRED) asked FRED's CSV download for it, which ignores the vintage and returns the latest
+  data, labelled as the vintage; it now reads ALFRED's download, which gives the data as published that day (no API
+  key needed, as before).
 
 ### Plugins
 

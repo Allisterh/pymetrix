@@ -19,7 +19,7 @@ def responses(monkeypatch):
     """Answer each URL from a fixture file; record the URLs asked for."""
     asked: list[str] = []
     routes = {
-        "fredgraph.csv?id=GDPC1&vintage_date": "fred_gdpc1_2020.csv",
+        "alfredgraph.csv?id=GDPC1&vintage_date=2020-01-30": "alfred_gdpc1_20200130.csv",
         "fredgraph.csv?id=GDPC1": "fred_gdpc1.csv",
         "fredgraph.csv?id=UNRATE": "fred_unrate.csv",
         "worldbank.org/v2/country/WSM;TON/indicator/NY.GDP.MKTP.CD": None,  # by page
@@ -52,6 +52,9 @@ def test_fred(responses):
     assert data.variables["gdpc1"].vintage is None  # the CSV download does not say when the data were released
     old = Dataset.read("fred://GDPC1?vintage=2020-01-30")
     assert "vintage_date=2020-01-30" in responses[-1] and "ALFRED vintage as of 2020-01-30" in old.variables["gdpc1"].source
+    assert responses[-1].startswith("https://alfred.stlouisfed.org/graph/alfredgraph.csv?")  # FRED's own download ignores vintages
+    assert old["gdpc1"][pd.Period("2019Q3", "Q")] == pytest.approx(19121.112)  # as ALFRED had it on 2020-01-30, not as revised since
+    assert str(old.frame.index[-1]) == "2019Q4"
     with pytest.raises(ValueError, match="different frequencies"):
         Dataset.read("fred://GDPC1,UNRATE")
     monthly = Dataset.read("fred://UNRATE")

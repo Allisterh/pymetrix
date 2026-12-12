@@ -23,7 +23,8 @@ _DEMOS = {
                      "and the contribution of each observed series.",
     "policy_and_nonlinear": "The zero lower bound (OccBin), optimal policy under commitment and discretion, the best simple rule, "
                             "a parameter sweep, and a growth model at second order.",
-    "capital_inflows": "Surveillance of capital flows to 20 emerging markets (IMF balance of payments, 2000Q1-2026Q2): "
+    "capital_inflows": "Surveillance of capital flows to 56 emerging markets (the IMF's emerging market and middle-income economies "
+                       "with quarterly data; IMF balance of payments, 2000Q1-2026Q2): "
                        "how many of four published surge rules flag each country, and how many of their mirror images flag a sudden "
                        "stop, in gross inflows and in net flows; a heatmap of each country's inflows against its own history, by "
                        "region, and one of the group's inflows by type.",
@@ -31,6 +32,11 @@ _DEMOS = {
                            "Outlook, 2000-2031), with the pymetrix-fiscal plugin: what drove each country's debt since 2000, "
                            "the WEO's baseline to 2031 with each assumption's source, the Debt Dynamics Tool's stress "
                            "tests, and the cyclically adjusted and structural balances.",
+    "gdp_nowcast": "A real-time nowcast of US real GDP growth in 2025Q2 from five monthly indicators (payrolls, industrial "
+                   "production, retail sales, housing starts, real consumption): a bridge equation and a dynamic factor model "
+                   "on the data as they stood each day (a release calendar by rule, ALFRED's vintages), the quarter's "
+                   "nowcast tracked release by release with order-free (Shapley) news by indicator, and a real-time backtest "
+                   "of 2022Q1-2025Q1 scored against GDP's first release.",
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
@@ -50,6 +56,10 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                             ("the debt paths are open: each country's debt to 2025 and the WEO baseline to 2031 (the "
                              "interest-growth differential behind it, red where interest outruns growth); for each country "
                              "its history_, dsa_, stress_ and cab_ results are in Objects")),
+    "gdp_nowcast": ((("nowcast_bt", "Graph"), ("dfm", "Nowcast"), ("tracking", "News flow")),
+                    ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
+                     "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
+                     "of the GDP release, and the real-time backtest's accuracy by days from the quarter's end")),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
@@ -59,6 +69,7 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
     "policy_and_nonlinear": "Policy at the lower bound",
     "capital_inflows": "Capital inflows to emerging markets",
     "debt_sustainability": "Debt sustainability",
+    "gdp_nowcast": "Real-time GDP nowcast",
 }
 
 _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missing() checks they can be had
@@ -72,6 +83,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
     "debt_sustainability": ("LoadExample", "LoadFromConnector", "GenerateSeries", "SeriesInfo", "Slice", "ToWide", "PlotSeries",
                             "MakeSurveillanceHeatmap", "DebtProfileDialog", "DebtHistory", "DebtSustainability",
                             "DebtStressTests", "CyclicallyAdjustedBalance"),
+    "gdp_nowcast": ("LoadExample", "LoadFromConnector", "ImportVintages", "ReadVintages", "GenerateSeries", "ReleaseCalendarFromRules",
+                    "DataAsOf", "FitBridge", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts"),
 }
 
 # dialogs a plugin gives (not pymetrix.commands names): the plugin, the module that defines them and how to install it
@@ -84,11 +97,27 @@ _NK_DATA = '''nk_truth = nk.solve().simulate(120, nk.shock_sd, seed=11)
 nk_truth.index = pd.period_range("1995Q1", periods=120, freq="Q", name="time")
 data = nk.measurement.apply(Dataset.from_frame(nk_truth))'''
 
-_EM = {"Latin America": "ARG BRA CHL COL MEX PER", "Asia": "CHN IDN IND MYS PAK PHL THA",
-       "Europe, Middle East and Africa": "HUN KAZ POL ROU TUR UKR ZAF"}  # the 20 of em_capital_flows, by region
+# The 56 of em_capital_flows by the WEO's regions: the IMF's emerging market and middle-income economies (World Economic
+# Outlook, April 2026, statistical appendix Table E) whose quarterly gross inflows are complete from 2014Q4 to 2025Q4
+_EM = {"Emerging and Developing Asia": "CHN IDN IND LKA MNG MYS PHL THA WSM",
+       "Emerging and Developing Europe": "ALB BGR BIH BLR HUN KOS MKD MNE POL ROU RUS SRB TUR UKR",
+       "Latin America and the Caribbean": "ABW ARG BOL BRA CHL COL CRI DOM ECU GTM JAM MEX PAN PER PRY SLV URY VEN",
+       "Middle East and Central Asia": "ARM AZE EGY GEO IRQ JOR KAZ LBN PAK QAT",
+       "Sub-Saharan Africa": "AGO CPV NAM SYC ZAF"}
+_COVERED = 0.95  # totals over the countries: in a quarter those reporting have at least this share of the group's GDP
 _LIVE_NOTE = '''# The two reads below are snapshots of the IMF's data installed with pymetrix, so this demo opens without the
 # network (each dataset's meta says when it was read). The same project reading the IMF live, which File > Refresh
 # data... brings up to date, is pymetrix.demo("capital_inflows", live=True) (and countries=[...] for others).'''
+_GDP_NOTE = '''# The three reads below are snapshots of FRED's and ALFRED's data installed with pymetrix, so this demo opens
+# without the network (each dataset's meta and the vintage file's description say where they are from). The same
+# project reading FRED and ALFRED live (a FRED API key for the vintages) is pymetrix.demo("gdp_nowcast", live=True).'''
+_US_MONTHLY = {"payems": "payrolls", "indpro": "ip", "rsafs": "retail", "houst": "starts", "pcec96": "consumption"}  # FRED ID -> growth
+_US_TRACKED, _US_AS_OF, _US_EVE = "2025Q2", "2025-07-30", "2025-07-29"  # the quarter, its GDP's advance estimate, the day before
+_US_BACKTEST = ("2022Q1", "2025Q1")  # the quarters the backtest nowcasts: after the pandemic, up to the one before
+_US_RULES = ("payems: first friday; indpro: 11th business day; rsafs: 11th business day; houst: 12th business day; "
+             "pcec96: last friday")  # the rules closest to the agencies' own days, 2021-2025
+_US_LAGS = "gdpc1=30"  # the advance estimate of GDP: about 30 days after the quarter (the calendar's rules are monthly)
+_US_MASK = "2020-03 to 2021-06"  # the pandemic's months, left out of estimation
 _Z_AGAINST = ("2008Q4", "2019Q4")  # the reference span of the z-scores: the first full 4-quarter sum to the eve of COVID
 _SURGES_FROM = "2007Q1"  # the surge heatmap's first column: Forbes-Warnock's rule needs 27 quarters of history (from 2000Q1)
 
@@ -160,7 +189,8 @@ def weo_read(countries: Any) -> str:
 def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = None) -> Any:
     """A new session with the demo's steps already run. The capital inflows and debt sustainability demos can instead
     read the IMF (``live=True``: the same steps on the data as they are today, which File → Refresh data… brings up to
-    date), for their countries or for others (``countries``, ISO codes)."""
+    date), for their countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED
+    (``live=True``: the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``)."""
     from .commands import AdjustRound, FitEquation, FitVAR, Forecast, GenerateSeries, LoadExample, MakeRound, Session
 
     if name not in _DEMOS:
@@ -171,9 +201,15 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         _models(s, name)
         s.dirty = False  # as opened: nothing changed yet
         return s
-    if (live or countries is not None) and name not in ("capital_inflows", "debt_sustainability"):
-        raise SpecificationError("only the capital_inflows and debt_sustainability demos read their data live "
-                                 "(live=True, countries=...)")
+    if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
+        raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
+    if live and name not in ("capital_inflows", "debt_sustainability", "gdp_nowcast"):
+        raise SpecificationError("only the capital_inflows, debt_sustainability and gdp_nowcast demos read their data "
+                                 "live (live=True)")
+    if name == "gdp_nowcast":
+        _gdp_nowcast(s, live)
+        s.dirty = False
+        return s
     if name in ("capital_inflows", "debt_sustainability"):
         (_capital_inflows if name == "capital_inflows" else _debt_sustainability)(s, live or countries is not None, countries)
         s.dirty = False
@@ -224,9 +260,10 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
 
     Offline (the default) the two reads are the snapshots em_capital_flows and em_gdp, which are exactly what the
     SDMX connector returned for them; live, they are read from the IMF, so the same steps give today's data, for the
-    20 countries or for others, and File > Refresh data... reads them again and brings every result up to date. Each
+    56 countries or for others, and File > Refresh data... reads them again and brings every result up to date. Each
     country's data are as the IMF has them, gaps included: the Hamilton filter uses each country's last unbroken
-    stretch, and totals over the countries are left blank in a quarter some have not reported yet.
+    stretch, and totals over the countries are taken over those that report, when they have at least 95% of the
+    group's GDP (blank otherwise).
 
     Inflows are non-residents' net incurrence of liabilities (direct, portfolio debt, portfolio equity and other
     investment), less the IMF's SDR allocations of 2009 and 2021, which sit in other investment but are official, not
@@ -243,7 +280,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
       last 20 quarters (the quarter itself included). Their episodes also take in the quarters either side above one
       standard deviation; this flags only the core quarters;
     - Ghosh, Qureshi, Kim and Zalduendo (2014, "Surges", Journal of International Economics 92(2); IMF Working Paper
-      12/22), two rules: inflows as % of GDP in the top 30% of both the country's own readings and those of all 20
+      12/22), two rules: inflows as % of GDP in the top 30% of both the country's own readings and those of all the
       countries (threshold); and in the highest of three k-means clusters of the country's own readings (clusters:
       surges, normal flows and outflows; the formula kmeans(inflows, 3, COUNTRY)). They use net flows, annually, less
       official loans to government and exceptional financing; this applies their rules to gross flows less SDR
@@ -274,8 +311,11 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     standard deviation: +2 is two of that period's standard deviations above its average, a level, not a change (as
     the surge rules' are), and not a probability (flows are fat-tailed). The heatmap counts higher as worse, so red
     marks a surge of inflows (the risk of overheating and credit booms) and blue a fall towards a sudden stop (the risk
-    of a financing squeeze); both ends are watched. Totals over the 20 start in 2008, the first year all 20 report,
-    and stop at the last quarter all have reported.
+    of a financing squeeze); both ends are watched. Totals over the countries are summed over those that report in each quarter, when their
+    GDP is at least 95% of the group's (from 2008, when China and India have joined, to the last quarter nearly all
+    have reported); a country that starts late enters them then. The countries joined after 2008 (Uruguay, Egypt,
+    Qatar and others, complete from 2014Q4 at the latest) have shorter histories: their z-scores use the part of
+    the reference span they report, and the rules start when each has the history it needs.
     """
     from .commands import (AddSeriesFrom, AggregateEntities, Filter, GenerateSeries, LoadExample, LoadFromConnector,
                            MakeSurveillanceHeatmap, ToWide)
@@ -295,7 +335,8 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
         s.run_code(_LIVE_NOTE)
         s.run(LoadExample("em_capital_flows", name="flows"))
         s.run(LoadExample("em_gdp", name="gdp"))
-    s.run(AddSeriesFrom("flows", "gdp", "gdp"))  # annual GDP in each quarter of its year
+    s.run(GenerateSeries("group_gdp", "sum(gdp, time)", data="gdp"))  # the group's GDP each year, every country in it
+    s.run(AddSeriesFrom("flows", "gdp", "gdp, group_gdp"))  # annual GDP in each quarter of its year
     gen("fdi", "l_nil_t_d_f")  # gross inflows by type, US dollars
     gen("pdebt", "l_nil_t_p_f3")
     gen("pequity", "l_nil_t_p_f5")
@@ -312,13 +353,16 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
                                   reference_end=end, start=start, name="inflows_heatmap",
                                   title=f"Gross capital inflows, 4-quarter sum, % of GDP: z-score against each country's {start}-{end}"))
     # the group's inflows by type: totals over the countries each quarter (on every country's row), as % of their GDP
-    gen("em_{x}", f"iif(count(total, time) == {len(countries)}, sum({{x}}, time), na)",  # only when all report
-        for_each="fdi pdebt pequity other gdp")
+    gen("reporting", "1 - isna(total)")  # 1 in a quarter the country's four inflows are all in
+    gen("em_{x}", f"iif(sum(reporting*gdp, time) >= {_COVERED}*group_gdp, sum(iif(reporting == 1, {{x}}, 0), time), na)",
+        for_each="fdi pdebt pequity other gdp")  # over those reporting, when they have 95% of the group's GDP
     gen("em_{x}_gdp", "100*movsum(em_{x}, 4)/em_gdp", for_each="fdi pdebt pequity other")
     gen("em_total_gdp", "em_fdi_gdp + em_pdebt_gdp + em_pequity_gdp + em_other_gdp")
     s.run(AggregateEntities("flows", by="time", how="mean", name="em"))  # one row a quarter (the group's are the same in each)
     s.run(MakeSurveillanceHeatmap("em_total_gdp, em_fdi_gdp, em_pdebt_gdp, em_pequity_gdp, em_other_gdp", data="em",
                                   normalise="zscore", reference_start=start, reference_end=end, start=start, name="types_heatmap",
+                                  labels="em_total_gdp: Total; em_fdi_gdp: Direct investment; em_pdebt_gdp: Portfolio debt; "
+                                         "em_pequity_gdp: Portfolio equity; em_other_gdp: Other investment",
                                   title=f"Gross inflows to the {len(countries)} by type, 4-quarter sum, % of their GDP: z-score against {start}-{end}"))
     # four published surge rules, each a 0/1 series per country (see the docstring), their mirror images for sudden
     # stops, and how many agree; for gross inflows (inflows, of total) and net flows (net_gdp, of net)
@@ -468,3 +512,93 @@ def _debt_sustainability(s: Any, live: bool = False, countries: Any = None) -> N
     s.run(MakeSurveillanceHeatmap(", ".join(f"r_g_{c}" for c in order), data="by_country", normalise="level",
                                   thresholds="-4, -2, 0, 2, 4", composite="none", start="2001", name="rg_heatmap",
                                   title="Interest rate less nominal growth, points: red where interest outruns growth"))
+def us_vintages_file() -> str:
+    """Where the GDP nowcast demo's vintages are installed: us_nowcast_vintages.csv, every ALFRED vintage of its six
+    series from mid-2021 to the demo's day, for File → Import vintages… (scripts/make_us_nowcast.py builds it)."""
+    from pathlib import Path
+
+    from . import datasets
+
+    return str(Path(datasets.__file__).with_name("us_nowcast_vintages.csv"))
+
+
+def _gdp_nowcast(s: Any, live: bool = False) -> None:
+    """A real-time nowcast of US real GDP growth: each step a dialog command, on FRED's and ALFRED's data.
+
+    Offline (the default) the data are snapshots installed with pymetrix: the five monthly indicators and real GDP as
+    ALFRED has them on 30 July 2025, the day the Bureau of Economic Analysis published its advance estimate of
+    2025Q2's GDP (us_activity, us_gdp: what the FRED connector returns for fred://...?vintage=2025-07-30), and every
+    vintage of the six series published from June 2021 to that day (us_nowcast_vintages.csv). Live, the same reads go
+    to FRED and ALFRED (the vintages through ALFRED's API, which needs a FRED API key).
+
+    The indicators, all public domain: payroll employment (BLS), industrial production (Federal Reserve Board), retail
+    and food services sales (Census Bureau), housing starts (Census Bureau) and real personal consumption
+    expenditures (BEA), each as its monthly growth, 100 times the change in its log; GDP growth is 400 times the
+    change in real GDP's log, an annual rate. The growth rates are kept updated (derived series), so the data as known
+    on a day, and each vintage, recompute them from the levels then published.
+
+    A release calendar by rule dates each monthly figure (Release calendar from rules..., US federal holidays): the
+    Employment Situation on the first Friday of the next month, industrial production and retail sales on its 11th
+    business day, housing starts on its 12th, personal consumption on its last Friday (a rule's day on a weekend or
+    holiday moved to the next business day); GDP comes out 30 days after its quarter (its publication lag). Of the
+    rules tried, these come closest to the agencies' own days from mid-2021 to mid-2025 (ALFRED's vintage dates): the
+    first Friday is the payroll release's day 86% of the time, the others 41% to 70%, and within a day 82% to 92%.
+    The vintages are dated by the day each was published.
+
+    The bridge equation regresses GDP growth on the quarterly means of the five growth rates; the dynamic factor model
+    has one factor common to the five and GDP. Both start in 2007, when monthly real consumption starts (since BEA's
+    2023 comprehensive update), leave the pandemic's months out of estimation (March 2020 to June 2021), and are
+    estimated on the data as known on 29 July 2025 (Data as known on a day...), so the factor model's window shows its
+    nowcast of 2025Q2 and the 90% band from its standard error, the evening before the figure.
+
+    The story: the bridge equation's nowcast fell from 2.0% at the quarter's start to 1.1% the week before the figure,
+    most of it with each month's weak real consumption; the advance estimate was 2.9% (400 times the log change;
+    3.0% at BEA's compound annual rate), a rebound that came from imports falling back after the first quarter's
+    tariff-driven surge, which no monthly activity indicator here measures. The factor model's band (-1.2 to 3.9)
+    holds it. With one indicator per release and each indicator's missing months forecast from its own history, the
+    bridge equation is additive in its releases, so the order-free news equals the news in the order published; the
+    order matters when a day's releases interact (several figures of one series, or revisions with new figures).
+    Over 2022Q1-2025Q1 the backtest's largest misses are the first half of 2022, when GDP's first estimates fell while
+    payrolls boomed (both quarters since revised up); against GDP's first release the bridge equation does no better
+    than the AR(1) by the quarter's end, which is what these five indicators can and cannot see.
+
+    Track a nowcast follows the bridge equation's nowcast of 2025Q2 from the quarter's start, on each release day of
+    the calendar, until the advance estimate: each day's change split into each indicator's news (the parameters held
+    fixed, as estimated on the first day), with Order of releases order-free, each release's Shapley value over every
+    order the day's releases could have come in. Its data are the vintage of 30 July 2025 cut to what had been
+    published on each day: values revised later are as they stood that day, values revised within the quarter as
+    revised by 30 July (the tracking takes no vintages). The backtest is real time: each quarter from 2022Q1 to
+    2025Q1, nowcast every 14 days from 90 days before its end to 30 days after, each day from the vintages published
+    by then (the parameters re-estimated once a quarter), and scored against GDP's first release, against an AR(1).
+    """
+    from .commands import (BacktestNowcasts, DataAsOf, FitBridge, FitDynamicFactor, GenerateSeries, ImportVintages, LoadExample,
+                           LoadFromConnector, ReadVintages, ReleaseCalendarFromRules, TrackNowcast)
+
+    ids = list(_US_MONTHLY)
+    if live:  # FRED's and ALFRED's data: the two snapshots' reads, and each series' vintages through ALFRED's API
+        s.run(LoadFromConnector("fred", ",".join(i.upper() for i in ids), start="1999-01", vintage=_US_AS_OF, name="monthly"))
+        s.run(LoadFromConnector("fred", "GDPC1", start="1999Q1", vintage=_US_AS_OF, name="quarterly"))
+        for sid in [*ids, "gdpc1"]:
+            s.run(ReadVintages(sid.upper(), start="1999-01" if sid in ids else "1999Q1", name=f"{sid}_vintages"))
+        vintages = ", ".join(f"{sid}_vintages" for sid in [*ids, "gdpc1"])
+    else:
+        s.run_code(_GDP_NOTE)
+        s.run(LoadExample("us_activity", name="monthly"))
+        s.run(LoadExample("us_gdp", name="quarterly"))
+        s.run(ImportVintages(us_vintages_file(), name="vintages"))
+        vintages = "vintages"
+    s.run(GenerateSeries("gy", "400*dlog(gdpc1)", data="quarterly", keep_updated=True))  # GDP growth, % a year
+    for sid, growth in _US_MONTHLY.items():  # monthly growth, %
+        s.run(GenerateSeries(growth, f"100*dlog({sid})", data="monthly", keep_updated=True))
+    s.run(ReleaseCalendarFromRules(_US_RULES, "1999-01", "2026-12", holidays="US federal", name="calendar"))
+    s.run(DataAsOf(_US_EVE, data="monthly", calendar="calendar", name="monthly_eve"))  # the evening before the GDP figure
+    s.run(DataAsOf(_US_EVE, data="quarterly", release_lags=_US_LAGS, name="quarterly_eve"))
+    indicators = list(_US_MONTHLY.values())
+    s.run(FitBridge(f"gy ~ {' + '.join(indicators)}", low="quarterly_eve", high="monthly_eve", mask=_US_MASK, name="bridge"))
+    s.run(FitDynamicFactor(", ".join(indicators), high="monthly_eve", quarterly="gy", low="quarterly_eve", mask=_US_MASK, name="dfm"))
+    s.run(TrackNowcast("bridge", "gy", _US_TRACKED, low="quarterly", high="monthly", before=91, after=31, step=0,
+                       release_lags=_US_LAGS, calendar="calendar", news_order="order-free (Shapley)", name="tracking"))
+    first, last = _US_BACKTEST
+    s.run(BacktestNowcasts("bridge", "gy", first, last, low="quarterly", high="monthly", before=90, after=30, step=14,
+                           reestimate="quarter", release_lags=_US_LAGS, calendar="calendar", vintages=vintages, outturn="first",
+                           name="nowcast_bt"))
