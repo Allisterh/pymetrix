@@ -710,7 +710,7 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "ConvertFrequency": {"how": "Combine periods by"},
     "AggregateEntities": {"how": "Combine rows by", "by": "Keep by"},
     "FitBridge": {"how": "Combine months by", "high": "Monthly data", "low": "Quarterly data", "mask": "Masked periods",
-                  "start": "Estimation start", "end": "Estimation end"},
+                  "start": "Estimation start", "end": "Estimation end", "fill": "Fill months"},
     "FitDynamicFactor": {"high": "Monthly data", "low": "Quarterly data", "blocks": "Factor blocks",
                          "full_sample": "Keep each series' full history", "mask": "Masked periods",
                          "outliers": "Outliers (distance from the median)", "outlier_method": "Outlier measure",
@@ -1220,6 +1220,7 @@ CHOICE_LABELS["family"].update(_copula_names())
 CHOICE_LABELS["families"] = CHOICE_LABELS["family"]
 
 COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
+    "FitBridge": {"fill": {"ar": "each indicator alone (AR)", "var": "indicators together (VAR)"}},
     "LoadExampleCorpus": {"example_name": {"fictional_mpc": "Bank of Meridia (a fictional central bank)"}},  # pymetrix-text
     "TuneLearner": {"method": {"RandomForest": "random forest", "ExtraTrees": "extra trees", "DecisionTree": "decision tree",
                                "GradientBoosting": "boosted trees", "LightGBM": "LightGBM", "XGBoost": "XGBoost", "NeuralNetwork": "neural network",

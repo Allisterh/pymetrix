@@ -120,6 +120,12 @@ class FitBridge(Command):
     end-of-period stocks. Use stationary series (growth rates, survey balances) on both sides, and evaluate the
     nowcast out of sample, as the in-sample fit says little about real-time accuracy.
 
+    Fill months (under Advanced) chooses how the missing months are forecast: each indicator by an autoregression of
+    its own history (the default), or the indicators together by a VAR, given every figure already published, so
+    that a figure of one indicator moves the forecasts of the others' missing months (June's payrolls, June's
+    consumption). With a VAR, a release's news depends on the other releases out, and Track a nowcast's order-free
+    (Shapley) news differs from the news in the order published.
+
     Masked periods (under Advanced) leave those quarters out of the estimation sample, e.g. 2020-03 to 2021-06 for
     the pandemic (a quarter is masked when any of its months is): ranges and single periods separated by semicolons.
     Their values are still used as lags.
@@ -135,6 +141,10 @@ class FitBridge(Command):
     high: Annotated[str, Widget("object", source="Dataset", help="the dataset with the monthly indicators; they may end in different months (a ragged edge)")] = "data"
     how: Annotated[Literal["mean", "sum", "last"], Widget("choice", help="how three months make a quarter: mean for rates and indices, sum for flows, last for stocks")] = "mean"
     fill_lags: Annotated[int, Widget("number", min=1, max=12, advanced=True, help="lags of the autoregressions that forecast each indicator's missing months to complete the quarter")] = 2
+    fill: Annotated[Literal["ar", "var"], Widget("choice", advanced=True,
+                                                 help="how the missing months are forecast: each indicator from its own history "
+                                                      "(an autoregression), or the indicators together (a VAR, given every figure "
+                                                      "already out, so one indicator's news moves the others')")] = "ar"
     start: Annotated[str, Widget("period", group="Sample",
                                  help="first quarter of the estimation sample (empty = from the quarterly data's active sample)")] = ""
     end: Annotated[str, Widget("period", group="Sample",
@@ -146,9 +156,10 @@ class FitBridge(Command):
     def _spec(self) -> Any:
         from ..nowcast import Bridge
 
+        extra = {"fill": self.fill} if self.fill != "ar" else {}
         if _mask(self.mask):
-            return Bridge(self.formula, self.how, self.fill_lags, mask=_mask(self.mask))
-        return Bridge(self.formula, self.how, self.fill_lags)
+            return Bridge(self.formula, self.how, self.fill_lags, mask=_mask(self.mask), **extra)
+        return Bridge(self.formula, self.how, self.fill_lags, **extra)
 
     def validate(self, session: Session) -> list[str]:
         return _datasets(session, self.low, self.high) + _mask_errors(self.mask)
