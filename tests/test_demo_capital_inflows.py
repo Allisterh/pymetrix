@@ -76,7 +76,7 @@ def test_the_snapshots_are_the_two_reads_as_the_connector_returns_them():
 def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     s = demo("capital_inflows")
     assert all(r.ok for r in s.history) and not s.dirty
-    assert [type(r.command).__name__ for r in s.history].count("RunCode") == 1  # the note on the live version
+    assert "RunCode" not in [type(r.command).__name__ for r in s.history]  # no typed code: a shared copy opens untrusted
     countries = s["inflows_heatmap"].to_frame()
     types = s["types_heatmap"].to_frame()
     assert countries.shape == (62, 71) and types.shape == (5, 71)  # 56 countries, 5 regions and the composite; 2008Q4-2026Q2
@@ -127,7 +127,7 @@ def test_its_script_reads_the_snapshots_and_says_how_to_read_them_live():
 def test_surges_are_red_and_stops_blue():
     s = demo("capital_inflows")
     assert {n: s.objects[f"{n}_heatmap"].spec.cmap for n in ("surges", "net_surges", "stops", "net_stops", "inflows")} == \
-        {"surges": "Reds", "net_surges": "Reds", "stops": "", "net_stops": "", "inflows": ""}
+        {"surges": "Reds", "net_surges": "Reds", "stops": "Blues", "net_stops": "Blues", "inflows": ""}
     assert s.objects["surges_heatmap"].plot().panels[0].layers[0].cmap == "Reds"
 
 
@@ -144,6 +144,75 @@ def test_the_types_heatmap_names_its_rows_in_words():
                "index=pd.period_range('2000Q1', periods=20, freq='Q')))")
     assert MakeSurveillanceHeatmap("a, b", labels="a: Alpha; c: Gamma").validate(s) == ["'c' (a label) is not among the series shown"]
     assert MakeSurveillanceHeatmap("a, b", labels="Alpha").validate(s) == ["write the labels as series: name, separated by semicolons, not 'Alpha'"]
+
+
+def test_its_legends_and_notes_say_what_the_colours_and_rows_show():
+    s = demo("capital_inflows")
+    surges, stops, inflows = s["surges_heatmap"], s["stops_heatmap"], s["inflows_heatmap"]
+    assert surges.table().notes[0] == "Colours: rules that flag a surge (0 to 4); the darker, the higher."
+    assert stops.table().notes[0] == "Colours: rules that flag a sudden stop (0 to 4); the darker, the higher."
+    assert inflows.table().notes[0] == "Colours: z-score (against 2008Q4 to 2019Q4); red is worse, blue is better."
+    assert surges.table().notes[-1].startswith("Hatched: too little history for all four rules. Latest: where each country")
+    assert not any(n.startswith("Hatched: no value") for n in surges.table().notes)  # the note says why instead
+    assert "Group rows (average): the mean over the group's rows with a value in each period." in surges.table().notes
+    assert "11 of 56 rows' latest readings are from before 2026Q2." in surges.latest_table().notes
+    latest = surges.latest
+    assert latest.loc["Emerging and Developing Asia (average)", "rows with a value"] == 9  # all nine report 2026Q2
+    assert latest["rows with a value"].loc[[r for r, k in surges.kinds.items() if k == "series"]].isna().all()
+    assert [t for t, _ in __import__("pymetrix.views", fromlist=["x"]).view_sections(surges)][5:11] == [
+        "Graph: Emerging and Developing Asia", "Graph: Emerging and Developing Europe", "Graph: Latin America and the Caribbean",
+        "Graph: Middle East and Central Asia", "Graph: Sub-Saharan Africa", "About"]  # a region at a time, and how it is made
+    region = surges.plot(group="Latin America and the Caribbean")
+    assert region.title == "Latin America and the Caribbean: rules that flag a surge (0 to 4)"
+    assert region.panels[0].layers[0].values.shape == (19, 78)  # the region's average and its 18 countries
+    about = surges.about_table()
+    assert len(about.rows) == 5 and 'pymetrix.demo("capital_inflows", live=True)' in about.rows[0][0]
+    assert about.rows[3][0].startswith("Historical flags, not monitoring at the time")
+
+
+def test_why_brazil_traces_one_reading_to_its_four_rules():
+    s = demo("capital_inflows")
+    why, count = s["why_brazil"], s["surges_heatmap"].values.loc["surges_BRA"]
+    q = pd.Period("2010Q4", "Q")
+    assert why.values[q].to_dict() == {"forbes_warnock_BRA": 0, "ghosh_threshold_BRA": 1, "ghosh_clusters_BRA": 1, "hamilton_BRA": 1}
+    assert count[q] == 3 and np.allclose(why.values.sum(), count.loc[why.values.columns])  # the count is their sum, every quarter
+    assert why.table().index == ["Forbes and Warnock", "Ghosh et al., threshold", "Ghosh et al., clusters", "Hamilton filter"]
+    assert (str(why.values.columns[0]), str(why.values.columns[-1])) == ("2009Q1", "2012Q4")
+
+
+def test_its_provenance_names_both_imf_reads_and_their_dates():
+    from pymetrix.views import provenance_table
+
+    rows = dict(provenance_table(demo("capital_inflows")["surges_heatmap"].provenance).rows)
+    asked = rows["data asked for"]
+    assert asked.startswith("example data em_capital_flows (pymetrix ") and "; and example data em_gdp (pymetrix " in asked
+    assert "retrieved 2026-12-12; BOP updated 2026-12-09; WEO released 2026-10-13" in asked
+    assert "shown: 2007Q1 to 2026Q2" in rows["method"] and "cells without a value: 698 of 4368" in rows["method"]
+
+
+def test_a_shared_copy_opens_untrusted_and_its_script_carries_the_imf_data(tmp_path, monkeypatch, offline):
+    import json
+    import runpy
+    from zipfile import ZipFile
+
+    from pymetrix.commands import load_project, save_project
+    from pymetrix.commands.script_export import export_script
+
+    s = demo("capital_inflows")
+    project = save_project(s, tmp_path / "flows.pymx")
+    with ZipFile(project) as archive:
+        assert json.loads(archive.read("manifest.json"))["datasets"] == ["flows", "gdp"]  # the snapshots, as read
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "reviewer"))
+    opened = load_project(project, trust=False)  # a reviewer who does not trust typed code: every result rebuilt
+    assert set(opened.objects) == set(s.objects)
+    script = export_script(s, tmp_path / "bundle")
+    text = script.read_text()
+    assert "Dataset.example(" not in text and "flows = Dataset.read('inputs/data/flows.parquet')" in text
+    replayed = runpy.run_path(str(script), run_name="__main__")
+    for name in HEATMAPS:
+        for got in (opened[name], replayed[name]):
+            for part in ("raw", "values", "latest"):
+                pd.testing.assert_frame_equal(getattr(s[name], part), getattr(got, part), check_exact=True)
 
 
 def test_its_headline_windows_open_on_views_they_have():
