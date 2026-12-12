@@ -59,12 +59,12 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                     ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
                      "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
                      "of the GDP release, and the real-time backtest's accuracy by days from the quarter's end")),
-    "qpm": ((("rules", "Graph"), ("gaps", "Figure"), ("comparison", "Less the baseline"), ("fan", "Graph")),
+    "qpm": ((("gaps", "Figure"), ("comparison", "Less the baseline"), ("fan", "Graph")),
             ("the fan chart of Canada's CPI inflation is open: the QPM's forecast from 2026Q3, with the balance of risks "
              "to the upside (Probabilities: the chance of leaving the 1-3% range); behind it the Bank of Canada's actual "
-             "rate path less the model's baseline, the filtered output gap, potential growth (the multivariate "
-             "filter's as soft tunes), neutral real rate and trend real exchange rate, and the policy-rule benchmarks; "
-             "the calibration and each value's source are qpm's Parameters")),
+             "rate path less the model's baseline, and the filtered output gap, potential growth (the multivariate "
+             "filter's as soft tunes), NAIRU, neutral real rate and trend real exchange rate; the policy-rule "
+             "benchmarks are rules, and the calibration with each value's source is qpm's Parameters")),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
