@@ -15,10 +15,11 @@ incurrence of liabilities (l_nil_t_*: gross inflows) and residents' net acquisit
 other investment (o_f), and the SDR allocations within other investment liabilities (l_nil_t_o_f12_s1n). em_gdp: the
 World Economic Outlook's GDP in current US dollars, annual.
 
-The countries: the 20 largest emerging market and developing economies (the WEO's group: every economy it does not
-class as advanced) by 2019 GDP in US dollars whose four gross inflow series (direct, portfolio debt, portfolio equity,
-other) are complete from 2008Q1 to the last quarter given below. Before 2008 the data are as the IMF has them, gaps
-included (China's portfolio debt in 2006, India's series before 2008).
+The countries: the IMF's emerging market and middle-income economies (World Economic Outlook, April 2026,
+statistical appendix Table E: the emerging market and developing economies not classed as low-income developing
+countries; 96) whose four gross inflow series (direct, portfolio debt, portfolio equity, other) are complete from
+2014Q4 to 2025Q4: 56. Outside that span the data are as the IMF has them, gaps included (China's before 2007, India's
+before 2008, Uruguay's before 2012, the latest quarters of those that have not reported them).
 
 Changes from the published data (stated, as the IMF's terms ask): none to the values (US dollars, as the IMF gives
 them); the countries and periods above kept. The results are committed, so the package and its demo need no network.
@@ -37,11 +38,14 @@ from pymetrix.demos import imf_reads
 from pymetrix.metadata import DatasetMeta
 
 OUT = Path(__file__).resolve().parents[1] / "src" / "pymetrix" / "datasets"
-FIRST, BALANCED, LAST = "2000Q1", "2008Q1", "2026Q2"  # the data from FIRST; the inflows complete from BALANCED
-HOW_MANY = 20
-# The WEO's advanced economies (April 2023 onwards: 41); every other economy is an emerging market or developing one
-ADVANCED = set("AND AUS AUT BEL CAN CHE CYP CZE DEU DNK ESP EST FIN FRA GBR GRC HKG HRV IRL ISL ISR ITA JPN KOR LTU LUX "
-               "LVA MAC MLT NLD NOR NZL PRI PRT SGP SMR SVK SVN SWE TWN USA".split())
+FIRST, LAST = "2000Q1", "2026Q2"  # the data from FIRST to LAST
+BALANCED, COMPLETE_TO = "2014Q4", "2025Q4"  # each country's inflows complete over this span
+# The IMF's emerging market and middle-income economies: World Economic Outlook, April 2026, statistical appendix,
+# Table E (per capita income classification; 95 of them in the WEO's group composites)
+EMMIES = ("ABW AGO ALB ARE ARG ARM ATG AZE BGR BHR BHS BIH BLR BLZ BOL BRA BRB BRN BWA CHL CHN COL CPV CRI "
+          "DMA DOM DZA ECU EGY FJI FSM GAB GEO GNQ GRD GTM GUY HUN IDN IND IRN IRQ JAM JOR KAZ KNA KOS KWT "
+          "LBN LBY LCA LKA MAR MDV MEX MHL MKD MNE MNG MUS MYS NAM NRU OMN PAK PAN PER PHL PLW POL PRY QAT "
+          "ROU RUS SAU SLV SRB SUR SWZ SYC THA TKM TON TTO TUN TUR TUV UKR URY VCT VEN VNM VUT WBG WSM ZAF").split()
 INFLOWS = ["l_nil_t_d_f", "l_nil_t_p_f3", "l_nil_t_p_f5", "l_nil_t_o_f"]
 LICENSE = ("Source: International Monetary Fund, Balance of Payments and International Investment Position Statistics "
            "(BOP) and World Economic Outlook database (WEO), https://data.imf.org. Redistributed under the IMF's terms "
@@ -56,21 +60,12 @@ def _vintage(data: Dataset) -> tuple[str, str]:
 
 
 def _choose() -> list[str]:
-    """The 20 countries: the largest non-advanced economies by 2019 US dollar GDP with complete inflows from BALANCED."""
-    weo = Dataset.read("sdmx://IMF/IMF.RES,WEO/*.NGDPD.A?startPeriod=2019&endPeriod=2019&entity=COUNTRY")
-    size = weo.frame.iloc[:, 0].droplevel("time").dropna()
-    size = size[[c for c in size.index if len(c) == 3 and c.isalpha() and c.isupper() and c not in ADVANCED]]
-    ranked = list(size.sort_values(ascending=False).index[:40])
-    bop = Dataset.read(f"sdmx://IMF/IMF.STA,BOP/{'+'.join(ranked)}.L_NIL_T.D_F+P_F3+P_F5+O_F.USD.Q"
-                       f"?startPeriod={BALANCED[:4]}-Q{BALANCED[-1]}&entity=COUNTRY")
-    quarters = pd.period_range(BALANCED, LAST, freq="Q")
-    chosen = []
-    for country in ranked:
-        if country in bop.frame.index.get_level_values(0) and bop.frame.loc[country].reindex(quarters).notna().all().all():
-            chosen.append(country)
-        if len(chosen) == HOW_MANY:
-            break
-    return sorted(chosen)
+    """The countries: the emerging market and middle-income economies with complete inflows from BALANCED to COMPLETE_TO."""
+    bop = Dataset.read(f"sdmx://IMF/IMF.STA,BOP/{'+'.join(EMMIES)}.L_NIL_T.D_F+P_F3+P_F5+O_F.USD.Q"
+                       f"?startPeriod={BALANCED[:4]}-Q{BALANCED[-1]}&endPeriod={COMPLETE_TO[:4]}-Q{COMPLETE_TO[-1]}&entity=COUNTRY")
+    quarters = pd.period_range(BALANCED, COMPLETE_TO, freq="Q")
+    have = set(bop.frame.index.get_level_values(0))
+    return sorted(c for c in EMMIES if c in have and bop.frame.loc[c].reindex(quarters).notna().all().all())
 
 
 def main() -> None:
@@ -80,27 +75,28 @@ def main() -> None:
     bop = Dataset.read(f"sdmx://{bop_codes}?startPeriod={FIRST[:4]}-Q{FIRST[-1]}&endPeriod={LAST[:4]}-Q{LAST[-1]}&entity=COUNTRY")
     weo = Dataset.read(f"sdmx://{weo_codes}?startPeriod={FIRST[:4]}&endPeriod={LAST[:4]}&entity=COUNTRY&name=gdp")
     assert sorted(set(bop.frame.index.get_level_values(0))) == countries == sorted(set(weo.frame.index.get_level_values(0)))
-    complete = bop.frame.loc[(slice(None), slice(pd.Period(BALANCED, "Q"), None)), INFLOWS + ["a_nfa_t_d_f", "a_nfa_t_p_f", "a_nfa_t_o_f"]]
-    assert complete.notna().all().all(), "inflows and outflows complete from BALANCED"
+    complete = bop.frame.loc[(slice(None), slice(pd.Period(BALANCED, "Q"), pd.Period(COMPLETE_TO, "Q"))), INFLOWS]
+    assert complete.notna().all().all(), "inflows complete from BALANCED to COMPLETE_TO"
     retrieved, bop_updated = _vintage(bop)
     _, weo_released = _vintage(weo)
-    common = (f"A snapshot of the IMF's data for the 20 largest emerging market and developing economies (WEO group) by "
-              f"2019 US dollar GDP whose gross inflows are complete from {BALANCED}, read through pymetrix's SDMX connector on "
+    common = (f"A snapshot of the IMF's data for the {len(countries)} emerging market and middle-income economies (World "
+              f"Economic Outlook, April 2026, Table E) whose gross inflows are complete from {BALANCED} to {COMPLETE_TO}, read through pymetrix's SDMX connector on "
               f"{retrieved}, exactly as it returns them (US dollars; no values changed; the countries and periods kept). "
               "scripts/make_em_capital_flows.py builds it; pymetrix.demo(\"capital_inflows\", live=True) reads the same "
               "data live.")
     extra = {"retrieved": retrieved, "bop_updated": bop_updated, "weo_released": weo_released, "countries": countries}
     bop = replace(bop, meta=DatasetMeta(
-        title=f"Gross capital flows of 20 emerging markets, {FIRST}-{LAST} (IMF balance of payments)", license=LICENSE,
+        title=f"Gross capital flows of {len(countries)} emerging markets, {FIRST}-{LAST} (IMF balance of payments)", license=LICENSE,
         description=("Gross capital inflows (l_nil_t_*: non-residents' net incurrence of liabilities) and outflows "
                      "(a_nfa_t_*: residents' net acquisition of financial assets abroad), BPM6, quarterly, US dollars: "
                      "direct investment d_f, portfolio investment p_f (debt p_f3, equity p_f5), other investment o_f, "
                      "and the SDR allocations within other investment liabilities l_nil_t_o_f12_s1n (2009Q3, 2021Q3; "
-                     "blank where a country reports none). Complete from 2008Q1; before, gaps as the IMF has them. "
+                     f"blank where a country reports none). Inflows complete from {BALANCED} to {COMPLETE_TO}; outside that span, "
+                     "and for outflows, gaps as the IMF has them. "
                      f"BOP data as updated {bop_updated}. " + common),
         extra=extra))
     weo = replace(weo, meta=DatasetMeta(
-        title=f"GDP of 20 emerging markets, {FIRST[:4]}-{LAST[:4]} (IMF World Economic Outlook)", license=LICENSE,
+        title=f"GDP of {len(countries)} emerging markets, {FIRST[:4]}-{LAST[:4]} (IMF World Economic Outlook)", license=LICENSE,
         description=(f"GDP, current prices, US dollars, annual, from the World Economic Outlook of {weo_released} (its "
                      "latest years are estimates or projections). " + common),
         extra=extra))

@@ -1157,7 +1157,8 @@ class Filter(Command):
     keep_updated: Annotated[bool, Widget("checkbox", help="recompute the trend and cycle whenever the series changes")] = True
     gaps: Annotated[Literal["refuse", "last"], Widget("choice", advanced=True,
                                                       help="a series with a gap inside it: stop with a message, or filter its last "
-                                                           "unbroken stretch (each entity's), the periods before it left blank")] = "refuse"
+                                                           "unbroken stretch (each entity's), the periods before it left blank (an "
+                                                           "entity whose stretch is too short: all blank)")] = "refuse"
     name: Annotated[str, Widget("text", help="a new dataset for the result; empty = add to the dataset itself")] = ""
 
     def validate(self, session: Session) -> list[str]:
