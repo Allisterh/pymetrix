@@ -60,6 +60,15 @@ def test_to_freq_from_business_days_counts_weeks_not_days():
     gap = data.frame.copy()
     gap.loc[(gap.index >= pd.Period("2024-05-06", "D")) & (gap.index <= pd.Period("2024-05-10", "D")), "fx"] = np.nan
     assert np.isnan(Dataset.from_frame(gap).to_freq("Q", how="mean")["fx"].iloc[1])  # a week of business days without a value
+    days = pd.bdate_range("2021-01-01", "2021-03-31")  # 1 January 2021, a Friday and a holiday, alone in its week
+    rate = pd.Series(0.25, index=days)
+    rate[pd.Timestamp("2021-01-01")] = np.nan
+    edge = Dataset.from_frame(pd.DataFrame({"rate": rate.to_numpy()}, index=pd.PeriodIndex(days, freq="D", name="time")))
+    assert edge.to_freq("Q", how="mean")["rate"].iloc[0] == pytest.approx(0.25)
+    panel = pd.DataFrame({"country": ["A"] * len(days) + ["B"] * len(days), "time": list(days.to_period("D")) * 2,
+                          "rate": list(rate) + [np.nan] * 30 + [1.0] * (len(days) - 30)})
+    by = Dataset.from_frame(panel, time="time", entity="country").to_freq("Q", how="mean")["rate"]
+    assert by.xs("A", level="country").iloc[0] == pytest.approx(0.25) and np.isnan(by.xs("B", level="country").iloc[0])
 
 
 def test_aggregate_and_pivot(panel):

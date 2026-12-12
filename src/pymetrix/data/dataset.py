@@ -1184,7 +1184,8 @@ class Dataset:
     def to_freq(self, freq: str, how: str | Mapping[str, str] | None = None) -> Dataset:
         """Convert to a lower frequency (``"Q"``, ``"Y"``, ``"Y-JUN"``...). Periods with missing sub-periods become NaN;
         from daily data (business days, with weekends and holidays absent or missing), a period with a week of business
-        days without a value (the weeks the data have not reached yet, say).
+        days without a value (the weeks the data have not reached yet, say); a week with only one or two of the period's
+        business days, at its start or end, is not needed.
 
         ``how`` is sum, mean, first, last (or another pandas aggregation), for every series or as a mapping by
         series; series it does not cover follow their ``Variable.measure`` (flows and counts summed, stocks the last
@@ -1200,15 +1201,12 @@ class Dataset:
         grouped = numeric.groupby(keys)
         out = grouped.agg({c: self._how(c, how, _OVER_TIME) for c in numeric.columns})
         target = out.index.get_level_values(t.name)
-        if old.freqstr in ("D", "B"):  # daily data: weekends and holidays absent or missing, so count weeks, not days
-            week = pd.PeriodIndex(old.asfreq("D"), name="_week").asfreq("W")
-            covered = numeric.notna().groupby([*keys, week]).any().groupby(level=list(range(len(keys)))).sum()
-            counts = covered.reindex(out.index).fillna(0)
-            expected = np.array([pd.bdate_range(p.start_time, p.end_time).to_period("W").nunique() for p in target])
+        if old.freqstr in ("D", "B"):  # daily data: weekends and holidays absent or missing, so check weeks, not days
+            out = out.where(_weeks_covered(numeric, keys, old, out.index))
         else:
             counts = grouped.count()
             expected = np.array([len(pd.period_range(p.start_time, p.end_time, freq=old.freq)) for p in target])
-        out = out.where(counts.to_numpy() >= expected[:, None])
+            out = out.where(counts.to_numpy() >= expected[:, None])
         axes = tuple(TimeAxis(t.name, out.index.get_level_values(t.name).freqstr, t.calendar) if a is t else a for a in self.axes)
         return Dataset(out, axes, self._static(), meta=self.meta)
 
@@ -1939,3 +1937,22 @@ class Dataset:
             for c in common
         }
         return Dataset(frame, self.axes, variables, meta=self.meta)
+
+
+def _weeks_covered(numeric: pd.DataFrame, keys: list[Any], old: pd.PeriodIndex, index: pd.Index) -> np.ndarray:
+    """For daily data converted to ``index`` (entities, then the new periods): whether each series has a value in every
+    week holding at least three of the period's business days (weekends and holidays can be absent or missing; a week
+    at the period's edge with one or two of its days, such as a 1 January that falls on a Friday, is not needed)."""
+    week = pd.PeriodIndex(old.asfreq("D"), name="_week").asfreq("W")
+    has = numeric.notna().groupby([*keys, week]).any()
+    required: dict[Any, list[Any]] = {}
+    rows = []
+    for idx in index:
+        where = idx if isinstance(idx, tuple) else (idx,)
+        period = where[-1]
+        if period not in required:
+            counts = pd.Series(pd.bdate_range(period.start_time, period.end_time).to_period("W")).value_counts()
+            required[period] = [w for w, n in counts.items() if n >= 3]
+        wanted = pd.MultiIndex.from_tuples([(*where, w) for w in required[period]])
+        rows.append(has.reindex(wanted).fillna(False).astype(bool).all().to_numpy())
+    return np.array(rows).reshape(len(index), numeric.shape[1])
