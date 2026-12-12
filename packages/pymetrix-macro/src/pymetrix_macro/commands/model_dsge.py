@@ -254,7 +254,7 @@ class LoadTemplate(Command):
 
     def _sources(self) -> dict[str, str]:
         out: dict[str, str] = {}
-        for line in [x.strip() for x in self.sources.replace(";", "\n").splitlines() if x.strip()]:
+        for line in [x.strip() for x in self.sources.splitlines() if x.strip()]:  # one a line: a source may have ; or ,
             name, colon, text = line.partition(":")
             if not colon or not name.strip() or not text.strip():
                 raise SpecificationError(f"write each source as parameter: source, not {line!r}")

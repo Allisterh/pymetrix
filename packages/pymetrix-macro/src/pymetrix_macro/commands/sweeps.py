@@ -152,6 +152,8 @@ class CompareScenarios(Command):
     discount: Annotated[float, Widget("number", min=0.0001, max=1.0, step=0.01, group="Loss",
                                       help="discount factor of the loss per period; 1 = none")] = 1.0
     name: str = "comparison"
+    variables: Annotated[str, Widget("text", help="the variables to show first in the charts and tables, e.g. rs, pi4, y_gap; "
+                                                  "empty: the model's first")] = ""
 
     def _weights(self, text: str) -> dict[str, float]:
         from pymetrix.extension import dialog_values as _calibration
@@ -194,7 +196,8 @@ class CompareScenarios(Command):
 
         base = self.baseline.strip()
         loss = self._weights(self.loss)
-        made = {} if loss else record  # with a loss, the set is made, then the loss set on it (one call, nested)
+        shown = _names(self.variables)
+        made = {} if loss or shown else record  # with a loss or variables, the set is made, then they are set on it (nested)
         if _names(self.solutions):  # the baseline goes first: compare_solutions compares with the first (or "baseline")
             sols = _names(self.solutions)
             order = [base, *[n for n in sols if n != base]] if base else sols
@@ -203,10 +206,12 @@ class CompareScenarios(Command):
             call = make_call("pymetrix:scenarios", source=Ref(self.source), scenarios={n: Ref(n) for n in _names(self.scenarios)},
                              span=self._span(), data=Ref(self.data) if self.data else None,
                              workers=self.workers if self.workers > 1 else None, baseline=base or None, **made)
-        if not loss:
-            return call
-        return make_call(ScenarioSet.with_loss.__api__.id, call, **record, loss=loss,
-                         desired=self._weights(self.desired) or None, discount=self.discount)
+        if loss:
+            call = make_call(ScenarioSet.with_loss.__api__.id, call, **({} if shown else record), loss=loss,
+                             desired=self._weights(self.desired) or None, discount=self.discount)
+        if shown:
+            call = make_call("pymetrix:scenario_set.showing", call, **record, variables=shown)
+        return call
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

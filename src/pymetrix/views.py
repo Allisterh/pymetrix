@@ -1267,7 +1267,8 @@ def _register_late() -> None:
 
     @register_view(ScenarioSet)
     def _(obj: ScenarioSet) -> list[Section]:
-        variables = obj.variables[:12]
+        shown = list(getattr(obj, "shown", ()) or ())  # those chosen first (ScenarioSet.showing), then the model's order
+        variables = [*shown, *[v for v in obj.variables if v not in shown]][:12]
         out: list[Section] = [("Scenarios", obj.summary())]
         base_ok = obj.solutions.get(obj.baseline) is not None
         if base_ok and obj.alternatives:

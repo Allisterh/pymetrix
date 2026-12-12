@@ -99,6 +99,7 @@ class ScenarioSet:
     loss: Mapping[str, float] = field(default_factory=dict)  # variable -> weight of its squared gap (with_loss)
     desired: Mapping[str, float] = field(default_factory=dict)  # variable -> the value its gap is measured from (0)
     discount: float = 1.0  # the loss's discount factor per period; 1: none
+    shown: tuple[str, ...] = ()  # the variables its charts and tables show first (showing); empty: the model's order
     provenance: Any = field(default=None, repr=False)  # the baseline's (model, data, span), with the scenarios under its method (pymetrix.metadata.Provenance)
 
     def __post_init__(self) -> None:
@@ -124,6 +125,31 @@ class ScenarioSet:
     def with_baseline(self, name: str) -> ScenarioSet:
         """The same scenarios, compared with ``name``."""
         return replace(self, baseline=name)
+
+    @api()
+    def showing(self, variables: Sequence[str] | str) -> ScenarioSet:
+        """The same scenarios, their charts and tables showing ``variables`` first (the policy rate, inflation and the
+        gap, say, rather than the model's first variables)."""
+        names = [v.strip() for v in variables.split(",")] if isinstance(variables, str) else [str(v) for v in variables]
+        names = [v for v in names if v]
+        unknown = [v for v in names if v not in self.variables]
+        if unknown:
+            raise NotFoundError(f"no {', '.join(map(repr, unknown))} in the scenarios' paths; they have {', '.join(self.variables[:12])}...")
+        return replace(self, shown=tuple(names))
+
+    def label(self, variable: str) -> str:
+        """A variable's description, from its solutions' model (its ``labels``) or data, or "" when none has one."""
+        for sol in self.solutions.values():
+            if sol is None:
+                continue
+            found = (getattr(getattr(sol, "model", None), "labels", None) or {}).get(variable)
+            if isinstance(found, Mapping):
+                found = found.get("label")
+            if not found and variable in (getattr(sol, "variables", None) or {}):
+                found = sol.variables[variable].label
+            if found:
+                return str(found)
+        return ""
 
     @api()
     def with_loss(self, loss: Mapping[str, float], desired: Mapping[str, float] | None = None, discount: float = 1.0) -> ScenarioSet:
@@ -243,12 +269,14 @@ class ScenarioSet:
         baseline, with a zero line."""
         from .figures import Figure, Line, Panel
 
-        names = [variables] if isinstance(variables, str) else list(variables or self.variables[:6])
+        names = [variables] if isinstance(variables, str) else list(variables or self.shown or self.variables[:6])
         panels = []
         for v in names:
             frame = self.deviations(v) if deviations else self.frame(v)
             order = [n for n in frame.columns if n == self.baseline] + [n for n in frame.columns if n != self.baseline]
-            panels.append(Panel(tuple(Line(frame[n], n) for n in order), title=f"{v} less {self.baseline}" if deviations else v))
+            label = self.label(v)
+            named = f"{label} ({v})" if label else v
+            panels.append(Panel(tuple(Line(frame[n], n) for n in order), title=named if label else f"{v} less {self.baseline}" if deviations else v))
         title = f"Scenarios less {self.baseline}" if deviations else "Scenarios"
         return Figure(tuple(panels), title=title, columns=min(2, len(panels)))
 

@@ -279,6 +279,7 @@ class FanChart:
     history: pd.Series | None = field(default=None, repr=False)  # recent actual values, for the chart
     label: str = ""
     provenance: Any = field(default=None, repr=False)  # the forecast's, with the fan's method and where its uncertainty came from
+    description: str = ""  # what the variable is, in words (the data's label for it, or the forecast model's)
 
     stage = "forecast"
 
@@ -405,7 +406,8 @@ class FanChart:
         if past is not None and len(past):
             layers.append(Line(past, "actual", color="#444444"))
         layers += [Rule(float(t), style="--", color="#888888") for t in self.thresholds]
-        title = f"{self.variable}{': ' + self.label if self.label else ''}"
+        described = getattr(self, "description", "")  # (a fan chart saved before descriptions has none)
+        title = f"{described + ' (' + self.variable + ')' if described else self.variable}{': ' + self.label if self.label else ''}"
         widest = max(self.coverages)
         footnote = (f"Bands of {_pct(min(self.coverages))} to {_pct(widest)}: the outer {_pct(round(1 - widest, 12))} of "
                     "the probability is not drawn.")
@@ -610,4 +612,14 @@ def fan_chart(forecast: Any, variable: str | None = None, uncertainty: Any = Non
     if prov is not None and resolved:
         prov = replace(prov, resolved={**dict(getattr(prov, "resolved", None) or {}), **resolved})
     return FanChart(variable, params, levels, coverages, thresholds, bands,
-                    history.rename(variable) if history is not None else None, label or source_label, prov)
+                    history.rename(variable) if history is not None else None, label or source_label, prov,
+                    _description(forecast, variable, data))
+
+
+def _description(forecast: Any, variable: str, data: Any) -> str:
+    """The variable in words: the data's label for it, else the forecast model's (a model solution's), else ""."""
+    found = getattr((getattr(data, "variables", None) or {}).get(variable), "label", "") if data is not None else ""
+    if not found:
+        found = (getattr(getattr(forecast, "model", None), "labels", None) or {}).get(variable, "")
+        found = found.get("label", "") if isinstance(found, Mapping) else found
+    return str(found or "")
