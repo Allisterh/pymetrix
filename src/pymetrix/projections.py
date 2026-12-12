@@ -333,7 +333,9 @@ class FittedLocalProjection:
         """LP-IV: each horizon's Anderson-Rubin confidence set for the response (``FittedEquation.weak_iv_robust``),
         at the wide bands' coverage unless ``coverage`` is given, with the horizon's own (HAC, robust or clustered)
         covariance and in the responses' scale. It stays valid however weak the instruments at that horizon, and may
-        be unbounded (two rays, or the whole line) or, with more instruments than one, empty."""
+        be unbounded (two rays, or the whole line) or, with more instruments than one, empty. With one instrument,
+        each horizon's 95% tF interval too (Lee, McCrary, Moreira and Porter 2022: the 2SLS band with the standard
+        error times the factor for that horizon's first-stage F; ``FittedEquation.tf_interval``)."""
         from dataclasses import replace
 
         if not self.spec.instruments:
@@ -345,18 +347,33 @@ class FittedLocalProjection:
             try:
                 found = fit.weak_iv_robust(alpha)
             except SpecificationError as exc:
-                rows.append(["", "", np.nan, np.nan, np.nan, str(exc)])
+                rows.append(["", "", np.nan, np.nan, np.nan, str(exc), "", np.nan])
                 continue
             ar = replace(found.ar, intervals=tuple((lo * self.spec.scale, hi * self.spec.scale) for lo, hi in found.ar.intervals))
             lower = ar.intervals[0][0] if ar.intervals else np.nan
             upper = ar.intervals[-1][1] if ar.intervals else np.nan
             response = float(self.irf["response"].iloc[h]) if "response" in self.irf.columns else np.nan
-            rows.append([ar.text(), ar.kind, response, lower, upper, found.covariance])
+            tf_text, factor = "", np.nan
+            if found.instruments == 1:
+                try:
+                    tf = fit.tf_interval()
+                except SpecificationError:
+                    pass
+                else:
+                    scale = self.spec.scale
+                    tf = replace(tf, estimate=tf.estimate * scale, std_error=tf.std_error * abs(scale),
+                                 interval=(min(tf.interval[0] * scale, tf.interval[1] * scale),
+                                           max(tf.interval[0] * scale, tf.interval[1] * scale)) if tf.bounded else tf.interval)
+                    tf_text, factor = tf.text(), tf.factor
+            rows.append([ar.text(), ar.kind, response, lower, upper, found.covariance, tf_text, factor])
         notes = [f"{1 - alpha:.0%} Anderson-Rubin sets for the response at each horizon, with that horizon's covariance; "
                  "lower and upper are the set's outer ends (a set of two rays runs from -∞ to a and from b to ∞).",
                  "They stay valid however weak the instruments; an unbounded set says the instruments cannot bound the "
-                 "response at that horizon."]
-        return Table(["Anderson-Rubin set", "shape", "response", "lower", "upper", "covariance"], rows, index=index,
+                 "response at that horizon.",
+                 "With one instrument, the 95% tF interval (Lee, McCrary, Moreira and Porter 2022): the 2SLS band with "
+                 "the standard error times the tF factor for that horizon's first-stage F (1 from F = 104.67 on)."]
+        return Table(["Anderson-Rubin set", "shape", "response", "lower", "upper", "covariance", "tF interval (95%)",
+                      "tF factor"], rows, index=index,
                      index_name="horizon", title=f"Weak-instrument-robust sets: response of {self.spec.response} to {self.spec.shock}",
                      notes=notes)
 
