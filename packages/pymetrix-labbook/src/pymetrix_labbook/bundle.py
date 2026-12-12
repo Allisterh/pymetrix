@@ -10,20 +10,23 @@
 - ``REVIEW.md``: what the checks found, for a person to read: the verification headline and how far it went, the
   sessions, their authors and environments, the fits with their estimates, the declared branches and their verdicts,
   the external preparation steps and whether their outputs still match, the deposit's files, the bundle's contents
-  with their SHA-256, and **How to check this**: the commands that repeat each check.
+  with their SHA-256, and **How to check this**: the commands that repeat each check;
+- ``REVIEW.html``: the same report as a web page, rendered from ``REVIEW.md``'s text: one self-contained file, its
+  style inline, with no script and no link out, so it reads offline in any browser.
 
-The bundle is deterministic: its entries are sorted, each with the same fixed time and permissions, so the same
-inputs give the same bytes (``REVIEW.md`` holds no time of its own). It records no personal path or host name: files
-are named relative to the bundle, and the report's text has the workfile's folder taken out, the home folder written
-as ``~`` and the host name as ``<host>``, as the lab book's own environment records keep neither. The workfile and its
-lab book are included as they are: their entries were hash-chained when written, so they cannot be edited here. When
-the lab book quotes the folders the work was done in (a step reading a file by its full path, a save's path),
-``ReviewBundle.warnings`` and ``REVIEW.md`` say so, without naming them.
+The bundle is deterministic: its entries are sorted, each with the same fixed time and permissions, so the same inputs
+give the same bytes (``REVIEW.md`` and ``REVIEW.html`` hold no time of their own). It records no personal path or host
+name: files are named relative to the bundle, and the report's text has the workfile's folder taken out, the home
+folder written as ``~`` and the host name as ``<host>``, as the lab book's own environment records keep neither. The
+workfile and its lab book are included as they are: their entries were hash-chained when written, so they cannot be
+edited here. When the lab book quotes the folders the work was done in (a step reading a file by its full path, a
+save's path), ``ReviewBundle.warnings`` and ``REVIEW.md`` say so, without naming them.
 """
 
 from __future__ import annotations
 
 import hashlib
+import html
 import io
 import os
 import re
@@ -34,9 +37,10 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-__all__ = ["REVIEW", "ReviewBundle", "export_review_bundle"]
+__all__ = ["REVIEW", "REVIEW_HTML", "ReviewBundle", "export_review_bundle"]
 
 REVIEW = "REVIEW.md"  # the summary for a person, at the top of the bundle
+REVIEW_HTML = "REVIEW.html"  # the same summary as a self-contained web page
 CHAIN = "labbook.jsonl"  # the workfile's lab book, as it keeps it
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)  # every entry's time: the earliest a zip can hold, so the bytes do not depend on when
 MAX_TERMS = 6  # estimates shown for each fit in REVIEW.md
@@ -44,8 +48,9 @@ MAX_TERMS = 6  # estimates shown for each fit in REVIEW.md
 
 @dataclass
 class ReviewBundle:
-    """A review bundle written by ``export_review_bundle``: where, its files (name, bytes, SHA-256; ``REVIEW.md``
-    included), the text of ``REVIEW.md``, the headline, and whether the workfile (and its deposit) verified."""
+    """A review bundle written by ``export_review_bundle``: where, its files (name, bytes, SHA-256; ``REVIEW.md`` and
+    ``REVIEW.html`` included), the text of ``REVIEW.md``, the headline, whether the workfile (and its deposit)
+    verified, and the text of ``REVIEW.html``."""
 
     path: Path
     files: list[tuple[str, int, str]] = field(default_factory=list)
@@ -54,6 +59,7 @@ class ReviewBundle:
     ok: bool = True
     # what the bundle could not keep out: e.g. the lab book quotes the folders the work was done in (hash-chained)
     warnings: list[str] = field(default_factory=list)
+    html: str = ""  # REVIEW.html: the report as a self-contained web page
 
     def __str__(self) -> str:
         return f"Review bundle {self.path.name}: {len(self.files)} file(s) · {self.headline}"
@@ -127,7 +133,7 @@ def _members(project: Path, inventory: Any, chain_blob: bytes, notes: list[str])
             name = PurePosixPath(rel).as_posix()
             if file is None:
                 notes.append(f"{output.get('label') or rel} names a file outside the deposit: not included")
-            elif name in (REVIEW, CHAIN, INVENTORY, workfile_name):
+            elif name in (REVIEW, REVIEW_HTML, CHAIN, INVENTORY, workfile_name):
                 notes.append(f"{output.get('label') or rel} ({name}) has the name of a file the bundle keeps for "
                              "itself: not included")
             elif not file.is_file():
@@ -282,9 +288,12 @@ def _review(project: Path, name: str, chain: Any, result: Any, submission: Any, 
             lines += ["", "Errors:", ""] + [f"- {x}" for x in submission.errors]
     if notes:
         lines += ["", "Left out of the bundle:", ""] + [f"- {x}" for x in notes]
-    lines += ["", "## Contents of this bundle", "", f"Besides this file ({REVIEW}):", "",
+    lines += ["", "## Contents of this bundle", "", f"Besides this report, as `{REVIEW}` and as `{REVIEW_HTML}` (the "
+              "same report as a web page, which cannot hold its own SHA-256):", "",
               "| File | Bytes | SHA-256 |", "|---|---|---|"]
-    lines += [f"| `{_md(n)}` | {len(b)} | `{_sha256(b)}` |" for n, b in sorted(members.items())]
+    listed = {**members, REVIEW_HTML: None}
+    lines += [f"| `{_md(n)}` | – | – (this report as a web page) |" if b is None else
+              f"| `{_md(n)}` | {len(b)} | `{_sha256(b)}` |" for n, b in sorted(listed.items())]
     lines += ["", f"The workfile and `{CHAIN}` are included as they are. Lab-book entries are hash-chained when written, "
               "so nothing in them is taken out here."]
     lines += [f"Note: {w}." for w in warnings]
@@ -310,6 +319,128 @@ def _review(project: Path, name: str, chain: Any, result: Any, submission: Any, 
                      "or \"differs\".")
     text = "\n".join(lines + [""] + check) + "\n"
     return _private(text, [project.parent])
+
+
+STYLE = """
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d232a; background: #fff;
+       max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { font-size: 1.6rem; margin: 0 0 .75rem; }
+h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; padding-bottom: .25rem; border-bottom: 1px solid #d0d7de; }
+h3 { font-size: 1.05rem; margin: 1.25rem 0 .4rem; }
+p, ul { margin: .5rem 0; }
+ul ul { margin: .15rem 0; }
+code, pre { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: #f2f4f6; padding: .05rem .3rem; border-radius: 3px; overflow-wrap: anywhere; }
+pre { background: #f2f4f6; padding: .75rem 1rem; border-radius: 4px; overflow-x: auto; }
+pre code { background: none; padding: 0; }
+.table { overflow-x: auto; margin: .5rem 0; }
+table { border-collapse: collapse; font-size: 14px; }
+th, td { border: 1px solid #d0d7de; padding: .3rem .55rem; text-align: left; vertical-align: top; }
+th { background: #f2f4f6; }
+@media (prefers-color-scheme: dark) {
+  body { color: #e6e8eb; background: #16191d; }
+  h2, th, td { border-color: #3a4048; }
+  code, pre, th { background: #23282e; }
+}
+@media print { body { max-width: none; } pre, .table { overflow: visible; } }
+"""
+
+
+def _inline(text: str) -> str:
+    """One line of the report's Markdown as HTML: escaped, with ``code`` and **bold**."""
+    out = []
+    for i, part in enumerate(re.split(r"(`[^`]*`)", text)):
+        if i % 2:
+            out.append(f"<code>{html.escape(part[1:-1], quote=False)}</code>")
+        else:
+            escaped = html.escape(part, quote=False)
+            out.append(re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped))
+    return "".join(out)
+
+
+def _cells(row: str) -> list[str]:
+    """A Markdown table row's cells, its escaped pipes kept as pipes."""
+    row = row.strip()[1:]
+    if row.endswith("|") and not row.endswith("\\|"):
+        row = row[:-1]
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", row)]
+
+
+def _review_html(review: str) -> str:
+    """``REVIEW.md``'s text as a self-contained web page: headings, paragraphs, lists (one level nested), tables and
+    code blocks, the style inline; no script, no link, nothing fetched. The same text, the same bytes."""
+    lines = review.splitlines()
+    title = lines[0].lstrip("# ").strip() if lines and lines[0].startswith("# ") else "Review bundle"
+    body: list[str] = []
+    paragraph: list[str] = []
+    depth = 0  # lists open: 0, 1 or 2
+
+    def close_lists(to: int = 0) -> None:
+        nonlocal depth
+        while depth > to:
+            body.append("</li></ul>")
+            depth -= 1
+
+    def flush() -> None:
+        if paragraph:
+            body.append(f"<p>{_inline(' '.join(paragraph))}</p>")
+            paragraph.clear()
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if line.startswith("```"):
+            flush()
+            close_lists()
+            block = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("```"):
+                block.append(lines[i])
+                i += 1
+            body.append("<pre><code>" + html.escape("\n".join(block), quote=False) + "</code></pre>")
+        elif line.startswith("|"):
+            flush()
+            close_lists()
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                rows.append(lines[i])
+                i += 1
+            i -= 1
+            head, rest = _cells(rows[0]), [r for r in rows[1:] if not re.fullmatch(r"\|(\s*:?-+:?\s*\|)+", r.strip())]
+            body.append('<div class="table"><table><thead><tr>' + "".join(f"<th>{_inline(c)}</th>" for c in head)
+                        + "</tr></thead><tbody>")
+            body += ["<tr>" + "".join(f"<td>{_inline(c)}</td>" for c in _cells(r)) + "</tr>" for r in rest]
+            body.append("</tbody></table></div>")
+        elif m := re.match(r"(#{1,3}) (.*)", line):
+            flush()
+            close_lists()
+            level = len(m.group(1))
+            body.append(f"<h{level}>{_inline(m.group(2))}</h{level}>")
+        elif m := re.match(r"( *)- (.*)", line):
+            flush()
+            want = 2 if m.group(1) else 1
+            if want > depth:
+                while depth < want:
+                    body.append("<ul><li>")
+                    depth += 1
+            else:
+                close_lists(want)
+                body.append("</li><li>")
+            body.append(_inline(m.group(2)))
+        elif not line.strip():
+            flush()
+            close_lists()
+        else:
+            close_lists()
+            paragraph.append(line.strip())
+        i += 1
+    flush()
+    close_lists()
+    return ("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">\n"
+            f"<title>{_inline(title)}</title>\n<style>{STYLE}</style>\n</head>\n<body>\n"
+            + "\n".join(body) + "\n</body>\n</html>\n")
 
 
 def _zip(members: dict[str, bytes]) -> bytes:
@@ -366,6 +497,8 @@ def export_review_bundle(project: str | Path, path: str | Path | None = None, *,
                         "them, while this report names none")
     review = _review(project, name, chain, result, submission, members, notes, target.name, warnings)
     members[REVIEW] = review.encode("utf-8")
+    page = _review_html(review)  # from the report's text, its paths and host name already taken out
+    members[REVIEW_HTML] = page.encode("utf-8")
     blob = _zip(members)
     target.parent.mkdir(parents=True, exist_ok=True)
     handle, scratch = tempfile.mkstemp(prefix=".review-", suffix=".zip", dir=target.parent)
@@ -378,4 +511,4 @@ def export_review_bundle(project: str | Path, path: str | Path | None = None, *,
         raise
     ok = result.ok and (submission is None or submission.ok)
     return ReviewBundle(target, [(n, len(b), _sha256(b)) for n, b in sorted(members.items())], review,
-                        submission.headline if submission is not None else result.headline, ok, warnings)
+                        submission.headline if submission is not None else result.headline, ok, warnings, page)

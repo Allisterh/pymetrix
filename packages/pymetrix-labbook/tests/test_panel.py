@@ -279,3 +279,50 @@ def test_preview_submission_shows_what_an_export_would_write(panel, tmp_path, mo
     assert "Copy" in report_buttons
     monkeypatch.setattr(QtWidgets.QFileDialog, "getExistingDirectory", lambda *a, **k: "")
     assert panel.preview_submission() is None  # the folder dialog cancelled
+
+
+def test_review_bundle_asks_where_then_writes_the_bundle_and_reports_it(panel, tmp_path, monkeypatch):
+    """Review bundle… asks where to save (<workfile>-review.zip beside the workfile by default), writes
+    export_review_bundle's zip there, and reports the headline, the exit status and the warnings."""
+    import zipfile
+
+    from pymetrix_labbook import export_review_bundle
+
+    from pymetrix.commands import save_project
+
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "home"))
+    buttons = {b.text(): b for b in panel.findChildren(QtWidgets.QPushButton)}
+    assert "Review bundle…" in buttons
+    shown = []
+    monkeypatch.setattr(QtWidgets.QMessageBox, "information", lambda *a, **k: shown.append(a[2]))
+    assert panel.review_bundle() is None and "Save the project first" in shown[0]  # nothing saved yet
+    panel.session.run(FitEquation("c ~ y", name="mpc"))
+    path = save_project(panel.session, tmp_path / "study.pymx")
+    asked = []
+
+    def save_as(parent, caption, default, filters):
+        asked.append((caption, default, filters))
+        return default, filters
+
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", save_as)
+    buttons["Review bundle…"].click()  # the button, through the dialog's default
+    assert asked == [("Save the review bundle as", str(tmp_path / "study-review.zip"), "Zip archive (*.zip)")]
+    report = panel.last_report
+    target = tmp_path / "study-review.zip"
+    with zipfile.ZipFile(target) as z:
+        assert {"REVIEW.md", "REVIEW.html", "labbook.jsonl", "study.pymx"} == set(z.namelist())
+    made = export_review_bundle(path, tmp_path / "again.zip")
+    assert report.windowTitle() == "Review bundle" and report.text.startswith(f"Wrote {target}: 4 file(s)")
+    assert made.headline in report.text and "Exit status: 0 (verified" in report.text
+    assert panel.messages[-1] == f"Review bundle: {made.headline}"
+    assert made.warnings  # saved by its full path: the lab book quotes the folder, which the report says
+    assert "\n\nWarnings:\n" + "\n".join(f"- {w}" for w in made.warnings) in report.text
+    assert "  - REVIEW.html (" in report.text
+
+    other = tmp_path / "out" / "for-referee.zip"  # a path given: no dialog; unsaved changes said
+    panel.session.run(FitEquation("c ~ y + y[-1]", name="dynamic"))
+    report = panel.review_bundle(str(other))
+    assert other.is_file() and report.text.startswith("This bundles the workfile as last saved")
+    assert len(asked) == 1
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, **k: ("", ""))
+    assert panel.review_bundle() is None  # the save dialog cancelled
