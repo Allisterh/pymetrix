@@ -53,6 +53,19 @@
   news then depends on the other releases out, so Track a nowcast's order-free (Shapley) news differs from the news
   in the order published, on any day two releases come out together. The default stays each indicator's own
   autoregression (`fill="ar"`), so existing nowcasts and scripts are unchanged.
+- **Estimate → Release calendar from vintages…** (`ReleaseCalendar.from_vintages`, which now also takes a list of
+  vintage tables or an imported archive): each figure's first release day, read from vintages (with ALFRED's, the
+  day it came out), with Releases naming the series published together. A vintage that only revised earlier figures
+  dates nothing; the revisions stay in the vintages.
+- **Track a nowcast on vintages** (`nowcast_tracking(..., vintages=)`; Track a nowcast… → Vintages under Advanced):
+  each day uses the vintage of each series published by then, so a figure is as first published and a later
+  revision is news (a revision) on the day it comes out. Without vintages the tracking is as before. Chart title
+  (`label=`) titles the tracking's charts, and their axis names the target by its label and units when the data
+  give them (Series info, `Dataset.with_info`). The news flow's nowcast line is held across the days between
+  releases instead of drawn as a dash on each release day.
+- **Back-test nowcasts: Label** (under Advanced; `label=` as before) names the model in the backtest's tables and
+  graph, and the graph's footnote says how many quarters each horizon scores and that the model and the benchmark
+  nowcast on the same days.
 - **Estimate → Mixed frequency → Nowcast with bands…** (also Forecast → Nowcasting → Update and evaluate, and Next
   from a bridge equation, a dynamic factor model or a nowcast backtest): a model's nowcast with a normal band from
   its standard error, or (the default) a band from a backtest's past errors at Days from the quarter's end, at the
@@ -121,19 +134,24 @@
   (`pymetrix.demos.imf_reads`).
 - **Demo: a real-time GDP nowcast** (`pymetrix.demo("gdp_nowcast")`, File → Open demo project and the Start window's
   Demos page): US real GDP growth in 2025Q2 nowcast from five public-domain monthly indicators (payroll employment,
-  industrial production, retail sales, housing starts, real consumption), on the data as they stood each day. A
-  release calendar by rule (Release calendar from rules…, US federal holidays) dates each figure; two bridge
-  equations (a linear one, and one with an interaction of payrolls and consumption, which both information criteria
-  prefer, whose missing months a VAR of the five indicators forecasts) and a dynamic factor model are estimated from
-  2007 on the data as known the evening before the advance estimate (Data as known on a day…); real-time backtests
-  of both bridge equations (2022Q1-2025Q1, every 14 days from 90 days before each quarter's end) use each day's
-  ALFRED vintages and score the nowcasts against GDP's first release, beside an AR(1) (28 days after the quarter,
-  RMSE 1.3 for the main bridge equation, significantly below the AR(1)'s 1.7, and 2.7 for the linear one);
-  **Nowcast with bands…** gives the eve's nowcast an 80% band from that backtest's errors; and **Track a nowcast**
-  follows the nowcast through the quarter release day by release day, each day's change split into each
-  indicator's order-free (Shapley) news, which with the VAR differs from the news in the order published (industrial
-  production and retail sales come out on the same day). Every step is one of the app's dialogs.
-  `live=True` runs the same steps on FRED and ALFRED (the vintages through ALFRED's API, which needs a FRED API key).
+  industrial production, retail sales, housing starts, real consumption), on the data as published each day. It
+  opens on the question **What moved the US GDP nowcast for 2025Q2?**: Track a nowcast's waterfall, each release
+  (named by its source) and its order-free (Shapley) contribution, on ALFRED's vintages, so each figure enters as
+  first published on its actual release day (April's payrolls on 2 May at their first estimate, June's on 3 July) and
+  a revision counts on the day it came out. Release calendar from vintages… dates each figure; two bridge equations
+  (a linear one, and one with an interaction of payrolls and consumption whose missing months a VAR of the five
+  indicators forecasts) and a dynamic factor model are estimated from 2007 on the data as known the evening before
+  the advance estimate. Exploratory real-time backtests of both bridge equations (2022Q1-2025Q1, every 12 days from
+  84 days before each quarter's end to 24 days after, the last day before every quarter's first release; the
+  specification was chosen on these quarters, and the graph says so) score the nowcasts against GDP's first release
+  beside an AR(1) on the same days (24 days after the quarter, RMSE 1.4 for the main bridge equation against the
+  AR(1)'s 1.7, and 2.8 for the linear one); **Nowcast with bands…** gives the eve's nowcast an 80% band from 13 of
+  that backtest's errors, all made before their quarter's figure was out. With the VAR, industrial production's
+  and retail sales' order-free news differs from their news in the order published (they came out on the same day
+  in April, May and June 2025). Every step is one of the app's dialogs, with no typed code, so the project opens
+  without trusting code; its two FRED snapshots are read as files, which the project and File → Export → Script
+  with its inputs… keep with their SHA-256. `live=True` runs the same steps on FRED and ALFRED (the vintages through
+  ALFRED's API, which needs a FRED API key).
 - **Example datasets `us_activity` and `us_gdp`, and `us_nowcast_vintages.csv`:** the demo's data, exactly as the FRED
   connector reads them for 30 July 2025 (ALFRED's vintage of the day 2025Q2's GDP came out), and every ALFRED vintage
   of the six series from June 2021 to that day as a long vintage file (File → Import vintages… reads it). Works of
