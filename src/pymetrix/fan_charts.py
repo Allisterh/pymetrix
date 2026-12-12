@@ -431,7 +431,8 @@ class FanChart:
 
 def _source(forecast: Any, variable: str | None) -> tuple[str, pd.Series, pd.Series | None, pd.Series | None, str | None, str, Any]:
     """(variable, path, its standard errors, recent history, last data period, label, provenance) of a forecast: a
-    ForecastRound, a forecast Dataset (Estimate > Forecast), a DataFrame or a Series."""
+    ForecastRound, a forecast Dataset (Estimate > Forecast), a model Solution (its standard errors, when it has no
+    ``_se`` column, the standard deviation of its stochastic simulation's draws by period), a DataFrame or a Series."""
     from .forecasting import ForecastRound, _periods, _variables
 
     if isinstance(forecast, ForecastRound):
@@ -465,7 +466,14 @@ def _source(forecast: Any, variable: str | None) -> tuple[str, pd.Series, pd.Ser
         raise SpecificationError(f"name the variable: the forecast has {', '.join(names)}")
     if variable not in frame.columns:
         raise NotFoundError(f"the forecast has no {variable!r}; it has {', '.join(names)}")
-    return variable, frame[variable].rename(variable), frame.get(f"{variable}_se"), None, None, label, prov
+    path, se = frame[variable].rename(variable), frame.get(f"{variable}_se")
+    sims = getattr(forecast, "simulation", None)  # a model solution's stochastic simulation: its draws' spread by period
+    if se is None and sims is not None and variable in getattr(sims, "names", ()):
+        draws = sims.values[:, :, list(sims.names).index(variable)]
+        solved = _periods(pd.Index(sims.periods))
+        se = pd.Series(np.nanstd(draws, axis=0, ddof=1), index=solved, name=f"{variable}_se")
+        path = path.reindex(solved)  # the solved periods: the history before them is the data's
+    return variable, path, se, None, None, label, prov
 
 
 def _by_period(value: Any, index: pd.PeriodIndex, horizons: np.ndarray, what: str) -> np.ndarray:

@@ -327,7 +327,8 @@ class MakeFanChart(Command):
     The path (a round's, or a forecast's) is each period's mode, the single most likely value. The uncertainty is
     the standard deviation there would be without skew: from a backtest of the model, the root mean squared error of
     its past forecasts at each horizon (as the Bank sets it from its own past errors); given, one number or one per
-    period; or the forecast's own standard errors. The skew is the judgement of the balance of risks: the mean less
+    period; or the forecast's own standard errors (a model's forecast with draws: the standard deviation of its
+    stochastic simulation in each period). The skew is the judgement of the balance of risks: the mean less
     the mode, positive for upside risks (or the Bank's gamma, between -1 and 1). It moves probability to one side of
     the mode without moving the mode: the path stays the central projection, and the mean and the probabilities
     change.
@@ -343,7 +344,8 @@ class MakeFanChart(Command):
     variable: Annotated[str, Widget("text", help="the variable to chart; empty when the forecast has only one")] = ""
     uncertainty_from: Annotated[Literal["backtest", "given", "forecast"],
                                 Widget("choice", help="backtest: its RMSE at each horizon; given: the numbers below; "
-                                                      "forecast: the forecast's own standard errors")] = "backtest"
+                                                      "forecast: the forecast's own standard errors (a model's "
+                                                      "stochastic simulation: its draws' standard deviation)")] = "backtest"
     backtest: Annotated[str, Widget("object", source="Backtest", show_if=("uncertainty_from", ("backtest",)), required=True,
                                     help="a backtest of the model, run far enough ahead to cover every period of the fan")] = ""
     uncertainty: Annotated[str, Widget("text", show_if=("uncertainty_from", ("given",)),
@@ -369,7 +371,7 @@ class MakeFanChart(Command):
         chosen = session.objects.get(values.get("forecast") if values.get("forecast") in names else out.get("forecast", ""))
         paths = getattr(chosen, "paths", None)
         frame = paths if paths is not None else getattr(chosen, "frame", None)
-        if frame is not None and any(str(c).endswith("_se") for c in frame.columns):
+        if (frame is not None and any(str(c).endswith("_se") for c in frame.columns)) or getattr(chosen, "simulation", None) is not None:
             out["uncertainty_from"] = "forecast"
         return out
 

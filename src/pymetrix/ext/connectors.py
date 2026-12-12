@@ -1,4 +1,5 @@
-"""Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS).
+"""Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS); Statistics
+Canada and the Bank of Canada are in ``canada`` (statcan://, boc://).
 
     Dataset.read("fred://GDPC1,UNRATE")                          # FRED series; ?vintage=2020-01-30 for ALFRED
     Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")         # the periods between (kept after the download)
@@ -47,7 +48,7 @@ PLUGIN = PluginInfo(
     version=__version__,
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
-    description="Data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS, or your own)",
+    description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, or your own), Statistics Canada and the Bank of Canada",
     install="included with pymetrix",
 )
 
@@ -477,3 +478,4 @@ register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BI
                                              search_note="a provider's dataflows, then their dimensions' codes for the series key"))
 
 from . import connector_search  # noqa: E402,F401  (the searchers of these three connectors)
+from . import canada  # noqa: E402,F401  (statcan:// and boc://: Statistics Canada and the Bank of Canada)
