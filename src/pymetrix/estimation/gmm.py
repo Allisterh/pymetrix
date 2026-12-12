@@ -798,6 +798,33 @@ def conditional_lr_set(equation: Equation, data: Dataset, endog: str, instrument
                                   "conditional likelihood ratio set"), alpha)
 
 
+@api("pymetrix:tf_interval")
+def tf_interval(equation: Equation, data: Dataset, endog: str, instruments: Sequence[str], alpha: float = 0.05,
+                cov: Any = "classic", value: float = 0.0, span: Any = None, hac_lags: int | None = None,
+                hac_correction: bool = True) -> Any:
+    """The tF procedure of Lee, McCrary, Moreira and Porter (2022) for the coefficient on ``endog`` with one excluded
+    instrument: the 2SLS estimate and its standard error with the covariance ``cov`` (``"classic"``, ``"white"``,
+    ``"hc0"``, ``"hac"`` with ``hac_lags``, ``Cluster(...)``, as an IV fit takes), the first-stage F with that same
+    covariance, and the 95% interval estimate +- c(F) se, c(F) the paper's critical value: the standard error is
+    multiplied by c(F) / 1.96 (9.52 at F = 4, 1.75 at F = 10, 1 from F = 104.67 on) and the interval is the whole line
+    for F <= 3.84. ``value`` is tested: rejected at 5% when |t| > c(F). A ``TFInterval``. At the 5% level only (the
+    paper's table); refused with several instruments, where ``anderson_rubin_set`` is the answer."""
+    from .weak_iv_robust import _tf_level
+    from .weak_iv_robust import tf_interval as tf
+
+    _tf_level(alpha)
+    instruments = [instruments] if isinstance(instruments, str) else list(instruments)
+    if len(instruments) != 1:
+        raise SpecificationError(f"the tF procedure (Lee, McCrary, Moreira and Porter 2022) is for one excluded instrument, "
+                                 f"not {len(instruments)} ({', '.join(map(str, instruments))}): use anderson_rubin_set, "
+                                 "valid with any number")
+    if isinstance(cov, str) and cov in ("hc2", "hc3", "hc4", "hc5"):
+        raise SpecificationError(f"{cov.upper()} uses the leverages of a least-squares fit and an IV fit does not take it, "
+                                 "so the tF procedure does not either; use 'hc0' or 'white'")
+    s = _ar_statistics(equation, data, endog, instruments, cov, span, hac_lags, hac_correction, "tF procedure")
+    return tf(s, alpha, value)
+
+
 @dataclass(frozen=True, eq=False)
 class MinimumDistance:
     """Classical minimum distance: structural parameters fitted to reduced-form estimates."""

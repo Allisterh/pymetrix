@@ -4,6 +4,22 @@
 
 ### Added
 
+- **The tF procedure (Lee, McCrary, Moreira and Porter 2022) for one endogenous regressor and one instrument.**
+  `fit.tf_interval(value=0)` on a linear IV, LIML, IV-GMM or GMM fit, and `tf_interval(eq, data, endog, [z],
+  cov=...)` without one, keep the 2SLS estimate and t-ratio but compare |t| with c(F), a critical value set by the
+  first-stage F, instead of 1.96: they report the first-stage F, the standard-error adjustment factor c(F) / 1.96 and
+  the 95% interval estimate ± c(F) se, with the standard error and the F from the same covariance as the fit
+  (classic, White, HC0, HAC or clustered; with one instrument under a robust covariance the F is the effective F), as
+  the paper requires. The factor is 9.52 at F = 4 and 1.75 at F = 10; the interval is the whole line for F <= 3.84;
+  from F = 104.67 on the factor is 1 and the result says the usual interval is valid as it is. c(F) is built by the
+  paper's own construction (the critical value that rejects exactly 5% at the worst-case correlation for every
+  first-stage strength, traced without a grid), not read off a table, and tests check it against the paper's 5%
+  table (to its two decimals), its 104.67 threshold and its size. With one instrument `fit.weak_iv_robust()` carries
+  it (`.tf`), the summary shows it under "Weak-instrument-robust inference" when the instruments are weak, the
+  weak-instrument caution names it, **Test → Weak-instrument tests…** offers "tF interval (one instrument)", and
+  LP-IV's Weak-IV robust table adds each horizon's tF interval and factor. It is given at the 5% level only, that of
+  the paper's table, and refused with several instruments or endogenous regressors (the Anderson-Rubin set is the
+  answer there).
 - **Order-free news in nowcast tracking, the refresh store and Track a nowcast.** `nowcast_tracking(...,
   shapley=True)` (or `"figure"`, with `draws` and `seed`, 0 by default) splits each day's change of a bridge
   equation's or MIDAS model's nowcast into each release's and each revised series' Shapley value, its impact averaged
@@ -178,6 +194,12 @@
 - **pymetrix-labbook reads who acted and which steps are pending from pymetrix directly**: `SessionEvent.actor`
   and `Session.pending()`, which every pymetrix its 0.1.0a27 floor allows has, without the checks it kept for older
   versions. Lab books and replay comparisons are unchanged.
+- **pymetrix-labbook's review bundle in the app, and as a web page.** The Lab book panel's **Review bundle…** asks
+  where to save (`<workfile>-review.zip` beside the saved workfile by default), writes the bundle, and reports its
+  headline, the exit status `review-bundle` would give, its warnings and its files. The bundle now holds
+  `REVIEW.html` beside `REVIEW.md`: the same report as one self-contained page (style inline, no script, no link out)
+  that reads offline in any browser, with the same paths and host name taken out; the bundle's file table lists it,
+  `ReviewBundle.html` holds its text, and the same inputs still give the same bytes.
 
 ## 0.1.0a27: a welcome tour, weak-instrument diagnostics, news for bridge equations and a Lab Book for referees (11 December 2026)
 

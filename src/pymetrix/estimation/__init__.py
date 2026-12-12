@@ -9,7 +9,7 @@ from .methods import (
     Calibrated,
 )
 from .gmm import GMM, FittedGMM, MomentGMM  # after OLS and IV: the methods are listed in the order registered
-from .gmm import MinimumDistance, anderson_rubin, anderson_rubin_set, c_test, conditional_lr, conditional_lr_set, minimum_distance, stock_wright
+from .gmm import MinimumDistance, anderson_rubin, anderson_rubin_set, c_test, conditional_lr, conditional_lr_set, minimum_distance, stock_wright, tf_interval
 from .limited import Heckman, marginal_effects
 from .margins import predictive_margins
 from .dynpanel import ArellanoBond
