@@ -153,11 +153,17 @@ def test_the_summary_and_the_robust_result_carry_it():
                [[i, *row] for i, row in zip(robust.table().index, robust.table().rows)])
     assert fit.weak_iv_robust(alpha=0.1).tf is None  # 5% only
     assert any("95% level only" in n for n in fit.weak_iv_robust(alpha=0.1).table().notes)
-    # LIML and GMM, just identified, are 2SLS: the same interval (GMM with its own White covariance)
-    liml = EQ.fit(data, method=LIML(endog=["x"], instruments=["z"], cov="white")).tf_interval()
-    assert liml.interval == pytest.approx(robust.tf.interval, rel=1e-8)
+    # GMM, just identified, is 2SLS: the same estimate and F (with its own White covariance)
     gmm = EQ.fit(data, method=GMM(instruments=["w", "z"])).tf_interval()
     assert gmm.estimate == pytest.approx(robust.tf.estimate, rel=1e-8) and gmm.F == pytest.approx(robust.tf.F, rel=1e-8)
+
+
+def test_liml_just_identified_gives_the_same_interval():
+    pytest.importorskip("linearmodels")
+    data = _cross(pi=0.12, seed=7)
+    iv = EQ.fit(data, method=IV(endog=["x"], instruments=["z"], cov="white")).tf_interval()
+    liml = EQ.fit(data, method=LIML(endog=["x"], instruments=["z"], cov="white")).tf_interval()
+    assert liml.interval == pytest.approx(iv.interval, rel=1e-8)
 
 
 def test_several_instruments_or_endogenous_regressors_are_refused():
