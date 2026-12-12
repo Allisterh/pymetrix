@@ -233,7 +233,8 @@ class LoadTemplate(Command):
     United States (capacity=0 leaves capacity utilisation out, expectations=1 observes long-term inflation expectations
     from a series you supply, ss_prior_sd the error of their steady-state prior on potential growth). Solve it, check it,
     take it to data with Model > Analysis > State-space form and Model > Analysis > Kalman filter, or copy its
-    equations to start your own.
+    equations to start your own. Sources says where each value comes from (a parameter's, or sd_<shock> for a shock's
+    size): the window's Parameters and Shocks show it beside each value, and the generated script keeps it.
     """
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "qpm", "multivariate-filter")
@@ -247,10 +248,22 @@ class LoadTemplate(Command):
     params: Annotated[str, Widget("text", help="parameters to change, e.g. phi_pi=1.2")] = ""
     name: str = "template"
     shock_sd: Annotated[str, Widget("text", advanced=True, help="shock standard deviations, e.g. ey=0.5, ei=0.2; empty = the template's")] = ""
+    sources: Annotated[str, Widget("multiline", help="where values come from, one per line: parameter: source (sd_<shock> for "
+                                                     "a shock's size), e.g. g_ss: the central bank's estimate of potential "
+                                                     "growth; shown beside each value")] = ""
+
+    def _sources(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for line in [x.strip() for x in self.sources.replace(";", "\n").splitlines() if x.strip()]:
+            name, colon, text = line.partition(":")
+            if not colon or not name.strip() or not text.strip():
+                raise SpecificationError(f"write each source as parameter: source, not {line!r}")
+            out[name.strip()] = text.strip()
+        return out
 
     def validate(self, session: Session) -> list[str]:
         try:
-            _calibration(self.params), _calibration(self.shock_sd)
+            _calibration(self.params), _calibration(self.shock_sd), self._sources()
         except (ValueError, SpecificationError) as exc:
             return [str(exc)]
         return []
@@ -258,6 +271,8 @@ class LoadTemplate(Command):
     def to_call(self) -> Any:
         from pymetrix.extension import make_call
 
+        sources = self._sources()
+        record = {"output": self.name, "recorded_by": self.command_id}
         sd = _calibration(self.shock_sd)
         values: dict[str, Any] = dict(_calibration(self.params))
         name = self.template
@@ -268,8 +283,9 @@ class LoadTemplate(Command):
                 values[flag] = bool(values[flag])
         if name == "mvf" and "consensus" in values:  # consensus=1: both series
             values["consensus"] = "both" if values["consensus"] else None
-        return make_call(f"pymetrix:templates.{name}", output=self.name, recorded_by=self.command_id,
-                         **values, **({"shock_sd": sd} if sd else {}))
+        call = make_call(f"pymetrix:templates.{name}", **({} if sources else record), **values, **({"shock_sd": sd} if sd else {}))
+        # with sources, the template is made, then where its values come from added (one call, nested)
+        return make_call("pymetrix:template.with_sources", call, **record, sources=sources) if sources else call
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

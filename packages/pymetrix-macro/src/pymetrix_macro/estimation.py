@@ -91,6 +91,20 @@ def occbin_solution(model: Any, solution: Any, measurement: Any, shock_sd: Mappi
     return out
 
 
+def _labelled(data: Any, labels: Mapping[str, str]) -> Any:
+    """``data`` with the model's descriptions of its variables (``Model.labels``) on the series that have none, and
+    ``<variable>_se`` described as its standard error, so the filtered variables' tables and charts are in words."""
+    variables, changed = dict(data.variables), False
+    for name, var in variables.items():
+        base = name[:-3] if name.endswith("_se") else name
+        if var.label or base not in labels:
+            continue
+        text = str(labels[base])
+        variables[name] = replace(var, label=f"standard error of the {text}" if base != name else text)
+        changed = True
+    return replace(data, variables=variables) if changed else data
+
+
 @dataclass(frozen=True, eq=False)
 class FittedModel:
     """A linearised model estimated from data: see the module docstring."""
@@ -287,8 +301,9 @@ class FittedModel:
         ``tune_sd``, ``tune_source``, ``shocks`` and ``se`` as ``StateSpaceSystem.filter``: ``se=True`` adds each
         variable's standard error, ``<variable>_se`` (filter uncertainty at the estimates). The estimates keep the data's
         vintage request and release dates, and the tunes with their sources (``meta.extra["lineage"]``)."""
-        return self.system.filter(self.data if data is None else data, self.span if data is None else None, tunes, tune_sd,
-                                  shocks, se, tune_source)
+        out = self.system.filter(self.data if data is None else data, self.span if data is None else None, tunes, tune_sd,
+                                 shocks, se, tune_source)
+        return _labelled(out, getattr(self.model, "labels", None) or {})
 
     @api("pymetrix:fitted_model.contributions")
     def contributions(self, horizon: int = 0, data: Any = None, tunes: Any = None, tune_sd: Any = None, tune_source: Any = None) -> Any:
@@ -553,6 +568,9 @@ class _Likelihood:
             from pymetrix import Model
 
             base = Model(self.model.equations, params=self.params, roles=self.model.roles)
+            labels = getattr(self.model, "labels", None)
+            if labels and hasattr(base, "with_labels"):  # its descriptions of its variables, for the estimates' tables and charts
+                base = base.with_labels(labels)
             object.__setattr__(self, "_base_model", base)
         return base
 

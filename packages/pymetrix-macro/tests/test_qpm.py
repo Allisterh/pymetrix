@@ -308,3 +308,14 @@ def test_the_shipped_model_files_read_back_as_the_template(name, options):
     for v in template.model.endogenous:
         for s in template.shocks:
             np.testing.assert_allclose(_response(a, v, s), _response(b, v, s), rtol=0, atol=1e-10, err_msg=(v, s))
+
+
+def test_the_estimated_models_filtered_variables_keep_the_templates_descriptions():
+    from pymetrix import Dataset, templates
+
+    data = Dataset.example("sample_open_economy")
+    fit = templates.qpm().estimate(data, estimate=["sd_e_pi"])
+    filtered = fit.filter(data, se=True)
+    assert filtered.variables["y_gap"].label == "output gap, percent of potential"
+    assert filtered.variables["y_gap_se"].label == "standard error of the output gap, percent of potential"
+    assert filtered.variables["obs_l_gdp_fitted"].label == ""  # not a model variable: left as the filter made it

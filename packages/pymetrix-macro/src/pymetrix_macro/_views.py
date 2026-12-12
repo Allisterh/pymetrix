@@ -231,10 +231,20 @@ def register_model_views() -> None:
     @register_view(Template)
     def _(obj: Template) -> list[Section]:
         system = obj.model.compile()
-        out: list[Section] = [("Equations", system.equations_table()), ("Parameters", system.parameters.table())]
+        sources = dict(getattr(obj, "sources", None) or {})  # where each value comes from (Template.with_sources)
+        params = system.parameters.table()
+        if sources:  # a Source column beside each value
+            params = Table([*params.columns, "source"], [[*row, sources.get(name, "")] for name, row in zip(params.index, params.rows)],
+                           index=params.index, title="Parameters, with where each value comes from")
+        out: list[Section] = [("Equations", system.equations_table()), ("Parameters", params)]
         if obj.measurement is not None:
             out.append(("Measurement", obj.measurement.table()))
-        out.append(("Shocks", Table(["standard deviation"], [[v] for v in obj.shock_sd.values()], index=list(obj.shock_sd), title="Shocks")))
+        shocks = list(obj.shock_sd)
+        if sources:
+            out.append(("Shocks", Table(["standard deviation", "source"], [[obj.shock_sd[s], sources.get(f"sd_{s}", "")] for s in shocks],
+                                        index=shocks, title="Shocks, with where each size comes from")))
+        else:
+            out.append(("Shocks", Table(["standard deviation"], [[v] for v in obj.shock_sd.values()], index=shocks, title="Shocks")))
         return out
 
 

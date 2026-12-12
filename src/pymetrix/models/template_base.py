@@ -43,6 +43,7 @@ class Template:
     regimes: tuple[Any, ...] = ()  # known-date regimes (pymetrix.models.regimes), which solve, estimate and forecasts follow
     growth: bool = False  # a balanced growth path rather than a constant steady state (trending levels; pymetrix.models.growth)
     estimated: tuple[str, ...] = ()  # what estimate() frees when not told (empty: every calibrated parameter and shock size)
+    sources: Mapping[str, str] = field(default_factory=dict)  # where values come from: parameter or sd_<shock> -> source
 
     def __post_init__(self) -> None:
         if self.labels and hasattr(self.model, "with_labels"):  # its descriptions on the model, for its solutions' charts
@@ -54,6 +55,22 @@ class Template:
     def steady_state(self) -> Any:
         """The steady state, or with ``growth`` the balanced growth path (levels in the reference period, growth rates)."""
         return self.model.steady_state(guess=dict(self.guess) or None, growth=self.growth)
+
+    @api()
+    def with_sources(self, sources: Mapping[str, str]) -> Template:
+        """The template with where its values come from: a parameter's source by its name (``{"g_ss": "Bank of
+        Canada, Monetary Policy Report"}``), a shock size's by ``sd_<shock>``. Added to those it has; shown beside each
+        value (the Parameters and Shocks views' Source column). A source says where a value comes from, not that it is
+        right: the calibration is still the modeller's choice."""
+        known = {*self.model.params, *(f"sd_{s}" for s in self.shocks)}
+        unknown = [k for k in sources if k not in known]
+        if unknown:
+            raise SpecificationError(f"no parameter or shock size {', '.join(map(repr, unknown))} in {self.name}: give a "
+                                     "parameter's name, or sd_<shock> for a shock's size")
+        empty = [k for k, v in sources.items() if not str(v).strip()]
+        if empty:
+            raise SpecificationError(f"give a source for {', '.join(empty)}")
+        return replace(self, sources={**self.sources, **{k: str(v).strip() for k, v in sources.items()}})
 
     @api()
     def solve(self, order: int = 1) -> Any:
