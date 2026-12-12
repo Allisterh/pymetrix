@@ -64,19 +64,29 @@ def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     assert [type(r.command).__name__ for r in s.history].count("RunCode") == 1  # the note on the live version
     tracking = s["tracking"]
     path = tracking.path
-    assert str(path.index[0]) == "2025-03-31" and str(path.index[-1]) == "2025-07-25"  # the quarter's start to the eve of the figure
-    assert path["nowcast"].iloc[0] == pytest.approx(1.976, abs=1e-3) and path["nowcast"].iloc[-1] == pytest.approx(1.135, abs=1e-3)
+    assert [str(d) for d in path.index] == ["2025-04-04", "2025-05-03", "2025-06-01", "2025-06-30", "2025-07-29"]  # monthly, to the eve
+    assert path["nowcast"].iloc[0] == pytest.approx(2.388, abs=1e-3) and path["nowcast"].iloc[-1] == pytest.approx(1.639, abs=1e-3)
     assert tracking.actual == pytest.approx(2.925, abs=1e-3)  # the advance estimate: 3.0% at BEA's compound annual rate
     by = tracking.contributions().sum()
-    assert by.idxmin() == "pcec96" and by["pcec96"] == pytest.approx(-0.816, abs=1e-3)  # weak consumption pulled it down
+    assert by.idxmin() == "pcec96" and by["pcec96"] == pytest.approx(-0.870, abs=1e-3)  # weak consumption pulled it down
     assert by.sum() == pytest.approx(path["nowcast"].iloc[-1] - path["nowcast"].iloc[0], abs=1e-9)  # the parts add up
-    free = tracking.shapley
-    assert free is not None and np.allclose(free["shapley"], free["ordered"], atol=1e-9)  # a linear bridge: no order effects
+    free = tracking.shapley.groupby("series")[["shapley", "ordered"]].sum()  # the interaction: order matters
+    assert free.loc["payrolls", "shapley"] == pytest.approx(0.119, abs=1e-3) and free.loc["payrolls", "ordered"] == pytest.approx(0.112, abs=1e-3)
+    assert free["shapley"].sum() == pytest.approx(free["ordered"].sum(), abs=1e-9)  # the same change, split differently
+    assert s["bridge"].spec.formula.endswith("+ payrolls*consumption") and "*" not in s["linear_bridge"].spec.formula
+    band = s["nowcast_bands"]  # from the backtest's errors, 28 days after the quarter (the nearest to the eve's 29)
+    assert band.bands == "past errors" and band.coverage == 0.8 and "at +28 days" in band.bands_text()
+    row = band.to_frame().loc[pd.Period("2025Q2", "Q")]
+    assert row["forecast"] == pytest.approx(1.537, abs=1e-3) and row["lower"] == pytest.approx(-2.400, abs=1e-3)
+    assert row["upper"] == pytest.approx(3.796, abs=1e-3) and row["lower"] < tracking.actual < row["upper"]
     dfm = s["dfm"].nowcast_density("gy").to_frame().loc[pd.Period("2025Q2", "Q")]
     assert dfm["forecast"] == pytest.approx(1.360, abs=1e-3) and dfm["lower"] < tracking.actual < dfm["upper"]
     errors = s["nowcast_bt"].errors(0)  # on the day each quarter ends
     assert len(errors) == 13 and str(errors.index[0]) == "2022Q1" and str(errors.index[-1]) == "2025Q1"
-    assert np.sqrt((errors ** 2).mean()) == pytest.approx(2.469, abs=1e-3)
+    assert np.sqrt((errors ** 2).mean()) == pytest.approx(1.828, abs=1e-3)
+    assert np.sqrt((s["linear_bt"].errors(0) ** 2).mean()) == pytest.approx(2.469, abs=1e-3)  # the linear bridge equation
+    late = {n: np.sqrt((s[n].errors(28) ** 2).mean()) for n in ("nowcast_bt", "linear_bt")}  # four weeks after the quarter
+    assert late["nowcast_bt"] == pytest.approx(1.613, abs=1e-3) and late["linear_bt"] == pytest.approx(2.653, abs=1e-3)
 
 
 def test_the_backtest_is_real_time_and_scored_against_the_first_release(built):
@@ -88,8 +98,9 @@ def test_the_backtest_is_real_time_and_scored_against_the_first_release(built):
     q = pd.Period("2024Q2", "Q")
     assert row["actual"] == pytest.approx(400 * np.log(gdp[q] / gdp[q - 1]), abs=1e-9)
     assert row["actual"] == pytest.approx(2.802, abs=1e-3)  # BEA's 2.8% (since revised up)
-    errors = built["nowcast_bt"].errors(0)  # the largest misses: GDP's first estimates fell in early 2022 as payrolls boomed
+    errors = built["linear_bt"].errors(0)  # the largest misses: GDP's first estimates fell in early 2022 as payrolls boomed
     assert errors.abs().idxmax() == pd.Period("2022Q1", "Q") and errors[pd.Period("2022Q1", "Q")] == pytest.approx(-6.814, abs=1e-3)
+    assert built["nowcast_bt"].errors(0)[pd.Period("2022Q1", "Q")] == pytest.approx(-4.391, abs=1e-3)  # damped by the interaction
 
 
 def test_its_script_reads_the_snapshots_and_says_how_to_read_them_live(built):
@@ -100,6 +111,8 @@ def test_its_script_reads_the_snapshots_and_says_how_to_read_them_live(built):
     assert "ReleaseCalendar.from_rules({'payems': 'first friday'" in script
     assert "monthly_eve = monthly.as_of('2025-07-29', calendar=calendar)" in script
     assert "shapley=True" in script and "vintages=vintages, outturn='first'" in script
+    assert ("nowcast_bands = bridge.nowcast_density(quarterly_eve, monthly_eve, coverage=0.8).with_past_errors(nowcast_bt, days=29)"
+            in script)
 
 
 def test_its_headline_windows_open_on_views_they_have(built):
@@ -168,6 +181,7 @@ def test_the_live_version_reads_fred_and_alfred_with_the_same_results(fred, buil
     assert np.allclose(s["tracking"].path["nowcast"], built["tracking"].path["nowcast"])
     assert s["dfm"].nowcast_density("gy").forecast.iloc[0] == pytest.approx(built["dfm"].nowcast_density("gy").forecast.iloc[0], abs=1e-6)
     assert np.allclose(s["nowcast_bt"].errors(0), built["nowcast_bt"].errors(0))
+    assert np.allclose(s["nowcast_bands"].interval(), built["nowcast_bands"].interval())
     script = s.script()
     assert "read_vintages(series='GDPC1'" in script or "read_vintages('GDPC1'" in script
     assert "a stand-in key" not in script
@@ -189,3 +203,4 @@ def test_it_saves_and_reopens_as_a_project(built, tmp_path):
     assert reopened.script() == built.script()
     assert np.allclose(reopened["tracking"].path["nowcast"], built["tracking"].path["nowcast"])
     assert np.allclose(reopened["nowcast_bt"].errors(0), built["nowcast_bt"].errors(0))
+    assert np.allclose(reopened["nowcast_bands"].interval(), built["nowcast_bands"].interval())

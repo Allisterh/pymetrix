@@ -26,8 +26,14 @@
   horizon it has: `NowcastBacktest.errors(days)`), a list of errors (actual less nowcast) or one per period. A 90%
   band needs 19 errors and is refused with fewer. The summary's first note, the figure's title, the repr and the
   provenance (`bands`) say which method made the band; `crps`, `pit` and `log_score` use the errors' empirical
-  distribution (the log score through a kernel density). Code only for now; normal stays the default. Why this and
-  not a Student t, and what is left (a dialog, the refresh store's own record): docs/design/nowcast-bands.md.
+  distribution (the log score through a kernel density). Normal stays the default. Why this and not a Student t,
+  and what is left (the refresh store's own record): docs/design/nowcast-bands.md.
+- **Estimate → Mixed frequency → Nowcast with bands…** (also Forecast → Nowcasting → Update and evaluate, and Next
+  from a bridge equation, a dynamic factor model or a nowcast backtest): a model's nowcast with a normal band from
+  its standard error, or (the default) a band from a backtest's past errors at Days from the quarter's end, at the
+  Coverage chosen; validation says how many errors the coverage needs. It records
+  `model.nowcast_density(low, high, coverage=...).with_past_errors(backtest, days=...)` (a dynamic factor model's
+  `nowcast_density("gy")`); the window is the density's (Nowcast, Graph).
 - **Weak-instrument-robust confidence sets, found exactly.** With one endogenous regressor, every linear IV, LIML,
   IV-GMM and GMM fit keeps what the Anderson-Rubin and conditional likelihood ratio (CLR) tests need, and
   `fit.weak_iv_robust(alpha=0.05, value=0)` gives both sets and both tests of `value`: the Anderson-Rubin set with the
@@ -88,15 +94,16 @@
 - **Demo: a real-time GDP nowcast** (`pymetrix.demo("gdp_nowcast")`, File → Open demo project and the Start window's
   Demos page): US real GDP growth in 2025Q2 nowcast from five public-domain monthly indicators (payroll employment,
   industrial production, retail sales, housing starts, real consumption), on the data as they stood each day. A
-  release calendar by rule (Release calendar from rules…, US federal holidays) dates each figure; the bridge equation
-  and the dynamic factor model are estimated on the data as known the evening before the advance estimate (Data as
-  known on a day…), the factor model's window giving its nowcast and 90% band; **Track a nowcast** follows the
-  bridge equation's nowcast through the quarter, release day by release day, each day's change split into each
-  indicator's order-free (Shapley) news; and a real-time backtest (2022Q1-2025Q1, every 14 days from 90 days before
-  each quarter's end) uses each day's ALFRED vintages and scores the nowcasts against GDP's first release, beside an
-  AR(1). Every step is one of the app's dialogs. `live=True` runs the same steps on FRED and ALFRED (the vintages
-  through ALFRED's API, which needs a FRED API key). The nowcast band from past errors
-  (`NowcastDensity.with_past_errors`) is not in the demo: it has no dialog yet.
+  release calendar by rule (Release calendar from rules…, US federal holidays) dates each figure; two bridge
+  equations (linear, and with an interaction of payrolls and consumption, which both information criteria prefer)
+  and a dynamic factor model are estimated from 2007 on the data as known the evening before the advance estimate
+  (Data as known on a day…); real-time backtests of both bridge equations (2022Q1-2025Q1, every 14 days from 90 days
+  before each quarter's end) use each day's ALFRED vintages and score the nowcasts against GDP's first release,
+  beside an AR(1) (four weeks after the quarter, RMSE 1.6 with the interaction, 2.7 without); **Nowcast with bands…**
+  gives the eve's nowcast an 80% band from that backtest's errors; and **Track a nowcast** follows the nowcast
+  through the quarter month by month, each step's change split into each indicator's order-free (Shapley) news,
+  which with the interaction differs from the news in the order published. Every step is one of the app's dialogs.
+  `live=True` runs the same steps on FRED and ALFRED (the vintages through ALFRED's API, which needs a FRED API key).
 - **Example datasets `us_activity` and `us_gdp`, and `us_nowcast_vintages.csv`:** the demo's data, exactly as the FRED
   connector reads them for 30 July 2025 (ALFRED's vintage of the day 2025Q2's GDP came out), and every ALFRED vintage
   of the six series from June 2021 to that day as a long vintage file (File → Import vintages… reads it). Works of
