@@ -5070,7 +5070,9 @@ def main_window(session: Session) -> Any:
         if shown:
             top = open_windows.get(shown[-1])
             area = mdi.viewport().rect()
-            if top is not None and area.width() > 200 and area.height() > 200:  # the headline: room for its figure or table
+            if top is not None and len(shown) == 1:  # one result: the whole workspace, to be read at a glance
+                top.showMaximized()
+            elif top is not None and area.width() > 200 and area.height() > 200:  # the headline: room for its figure or table
                 top.resize(max(top.width(), int(area.width() * 0.85)), max(top.height(), int(area.height() * 0.85)))
                 top.move(max(0, min(top.x(), area.width() - top.width())), max(0, min(top.y(), area.height() - top.height())))
             found = objects.findItems(shown[-1], QtNS.MatchFlag.MatchExactly, 0)

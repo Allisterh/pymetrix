@@ -285,6 +285,9 @@ def with_effective_sample(provenance: Any, data: Any, used: Any, **kw: Any) -> A
     from .metadata import series_labels
 
     request = getattr(getattr(data, "meta", None), "vintage", None)
+    added = (getattr(getattr(data, "meta", None), "extra", None) or {}).get("added_from")
+    if added:  # series added from other data (Dataset.add_from): every source asked for
+        request = {"policy": "combined", "parts": [dict(request) if request else {"policy": "unknown"}, *map(dict, added)]}
     labels = series_labels(data, kw.get("variables") or ())  # what the data say the series are, for charts
     out = replace(provenance, **effective_sample(data, used, **kw), vintage_request=dict(request) if request else {"policy": "unknown"},
                   **({"labels": labels} if labels else {}))
