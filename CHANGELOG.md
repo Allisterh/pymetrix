@@ -174,6 +174,9 @@
   not on PyPI; a save over a newer project file is refused as before.
 - **pymetrix-labbook always adds its "What was tried" line to exported reports** (`ReportNote`, extension API 1.6),
   without checking that pymetrix has it: every pymetrix its 0.1.0a27 floor allows does. Reports are unchanged.
+- **pymetrix-labbook reads who acted and which steps are pending from pymetrix directly**: `SessionEvent.actor`
+  and `Session.pending()`, which every pymetrix its 0.1.0a27 floor allows has, without the checks it kept for older
+  versions. Lab books and replay comparisons are unchanged.
 
 ## 0.1.0a27: a welcome tour, weak-instrument diagnostics, news for bridge equations and a Lab Book for referees (11 December 2026)
 

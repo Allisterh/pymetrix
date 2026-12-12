@@ -217,7 +217,7 @@ def merged_fits(session: Any, chain: Any) -> dict[str, dict[str, Any]]:
     scheme and entry the lab book recorded for it; fits the replay did not compute, from the record."""
     recorded = recorded_fits(chain) if chain is not None else {}
     out = dict(recorded)
-    pending = set(session.pending()) if hasattr(session, "pending") else set()
+    pending = set(session.pending())
     for name, obj in session.objects.items():
         if name in pending:
             continue
