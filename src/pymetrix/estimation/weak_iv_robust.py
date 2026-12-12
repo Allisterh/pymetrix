@@ -33,7 +33,7 @@ Sun 2019). With a robust, HAC or clustered covariance the Anderson-Rubin set wit
 With one instrument there is also the tF procedure of Lee, McCrary, Moreira and Porter (2022): keep the 2SLS estimate
 and its t-ratio, but compare |t| with c(F), a critical value that depends on the first-stage F (computed with the same
 covariance as the standard error), instead of 1.96: the interval is the 2SLS one with the standard error multiplied by
-c(F) / 1.96. c(F) is infinite for F <= 3.84, 18.66 at F = 4, 3.43 at F = 10 and 1.96 from F = 104.67 on. It is
+c(F) / 1.96. c(F) is infinite for F <= 3.84, 18.65 at F = 4, 3.43 at F = 10 and 1.96 from F = 104.67 on. It is
 built here by the paper's own construction (``_tf_curve``) and reproduces its table; it is at the 5% level, that of
 the table.
 """
@@ -444,7 +444,7 @@ def tf_threshold() -> float:
 
 def tf_critical(F: float, alpha: float = TF_ALPHA) -> float:
     """The tF critical value c(F) for the 2SLS t-ratio at level ``alpha`` (0.05, the paper's) given the first-stage F:
-    infinite for F <= 1.96^2 = 3.84 (no finite value is valid: the interval is the whole line), 18.66 at F = 4, 3.43
+    infinite for F <= 1.96^2 = 3.84 (no finite value is valid: the interval is the whole line), 18.65 at F = 4, 3.43
     at F = 10, falling to 1.96 at F = 104.67 and 1.96 above."""
     _tf_level(alpha)
     F = float(F)

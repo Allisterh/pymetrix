@@ -28,7 +28,7 @@ scipy,scipy.cluster.hierarchy.linkage,and 1 internal helper,heatmap._cluster_ord
 scipy,scipy.integrate.quad,and 3 internal helpers,estimation.timeseries.negative_share; estimation.weak_iv_robust.clr_pvalue; growth_at_risk.skewt_shortfall
 scipy,scipy.interpolate.BSpline.design_matrix,and 1 internal helper,smooth_lp.spline_basis
 scipy,scipy.io.loadmat,DynareModel (mode_file); and 1 internal helper,pymetrix_macro.dynare.read_mat_data
-scipy,scipy.optimize.brentq,and 4 internal helpers,dml._robustness; estimation.priors._inverse_gamma_specification; estimation.weak_iv_robust.clr_critical; estimation.weak_iv_robust.clr_set
+scipy,scipy.optimize.brentq,and 5 internal helpers,dml._robustness; estimation.priors._inverse_gamma_specification; estimation.weak_iv_robust._tf_curve; estimation.weak_iv_robust.clr_critical; estimation.weak_iv_robust.clr_set
 scipy,scipy.optimize.least_squares,MIDAS (_fit); arfima; bilinear; minimum_distance; and 5 internal helpers,estimation.gmm._minimise; estimation.gmm._moment_gmm.minimise; estimation.methods._solve_nonlinear; estimation.timeseries._fit_arma_garch; pymetrix_macro.growth.steady_state_with_growth
 scipy,scipy.optimize.linprog,and 2 internal helpers,estimation.ml.separation; quantile_var.quantile_regression
 scipy,scipy.optimize.minimize,FactorModel.fit; SmoothTransitionAR.fit; StateSpace.fit; StochasticFrontier (estimation methods) (estimate); TransferFunction.fit; diffusion; duration_model; garch_in_mean; mixed_logit; osr; pooled_mean_group; varma; and 26 internal helpers,bvar._choose; bvar_hierarchical.glp_mode; bvar_hierarchical.independent_search; count_series._maximise; estimation.bayes_arma._Problem.mode; estimation.bayes_equation.estimate; estimation.gmm._cue; estimation.gmm._moment_gmm; estimation.limited.maximise; estimation.ml._ml_explicit; estimation.timeseries._fit_arma; estimation.timeseries._fit_arma_garch; estimation.timeseries._fit_garch; growth_at_risk.fit_skewt; identification_extra.heteroskedasticity_svar; models.plans._within; ms_var_em.polish; nested_logit._maximise; nonparametric._cv_bandwidths; nonparametric._semi_fit; pymetrix_macro.estimation._optimise; simulation_estimators._minimise; structural.estimate_ab; synthdid.simplex_weights; systems._fiml; treatment._weights
@@ -55,8 +55,8 @@ scipy,scipy.special.gammaln,and 14 internal helpers,bvar_hierarchical._log_hyper
 scipy,scipy.special.log_ndtr,and 6 internal helpers,estimation.limited._heckman; estimation.limited._heckman.ll; estimation.limited._tobit.ll; estimation.ml._loglike; estimation.ml._score_hessian; var_conditions.truncated_standard
 scipy,scipy.special.logsumexp,BMA.fit; and 2 internal helpers,count_series._inar_logpmf; estimation.limited._multinomial.probs
 scipy,scipy.special.multigammaln,and 2 internal helpers,bvar._niw; pymetrix_macro.dsge_var.var_posterior
-scipy,scipy.special.ndtr,Probit (mean); and 5 internal helpers,estimation.limited._tobit.mean; expr.functions._normal; fan_charts._half_normal_gap; fan_charts.two_piece_cdf; pymetrix_macro.bayes._mixture_quantiles
-scipy,scipy.special.ndtri,TwoPieceNormal (band); and 2 internal helpers,expr.functions._normal; fan_charts.two_piece_quantile
+scipy,scipy.special.ndtr,Probit (mean); and 6 internal helpers,estimation.limited._tobit.mean; estimation.weak_iv_robust._tf_curve.image; expr.functions._normal; fan_charts._half_normal_gap; fan_charts.two_piece_cdf; pymetrix_macro.bayes._mixture_quantiles
+scipy,scipy.special.ndtri,TwoPieceNormal (band); and 4 internal helpers,estimation.weak_iv_robust._tf_curve; estimation.weak_iv_robust._tf_curve.image; expr.functions._normal; fan_charts.two_piece_quantile
 scipy,scipy.special.ndtri_exp,and 1 internal helper,var_conditions.truncated_standard
 scipy,scipy.special.stdtr,and 1 internal helper,growth_at_risk.skewt_pdf
 scipy,scipy.stats.beta.logpdf,and 1 internal helper,estimation.priors.Beta.logpdf
@@ -81,6 +81,7 @@ scipy,scipy.stats.kurtosis,JarqueBera (tests) (run),
 scipy,scipy.stats.logistic.cdf,and 2 internal helpers,parametric_survival._d_log_f; parametric_survival._d_log_s
 scipy,scipy.stats.ncx2.logpdf,and 1 internal helper,diffusion._cir_logpdf
 scipy,scipy.stats.norm.cdf,Breitung (tests) (run); CUSUM (tests) (run); FisherADF (tests) (run); ImPesaranShin (tests) (run); Kao (tests) (run); LevinLinChu (tests) (run); Pedroni (tests) (run); Westerlund (tests) (run); and 5 internal helpers,models.stochastic._errors; stats.density._a; stats.density.crps_normal; stats.density.pit_mixture; stats.density.pit_normal
+scipy,scipy.stats.norm.isf,and 3 internal helpers,estimation.weak_iv_robust.TFInterval.usual; estimation.weak_iv_robust._tf_critical_root; estimation.weak_iv_robust.tf_factor
 scipy,scipy.stats.norm.logcdf,StochasticFrontier (estimation methods) (estimate),
 scipy,scipy.stats.norm.logpdf,StochasticFrontier (estimation methods) (estimate); diffusion; and 8 internal helpers,bvar_hierarchical._gibbs_log_ml; diffusion._vasicek_logpdf; estimation.limited._heckman; estimation.limited._heckman.ll; estimation.limited._tobit.ll; estimation.ml._score_hessian; parametric_survival._d_log_s; parametric_survival._log_f
 scipy,scipy.stats.norm.logsf,and 2 internal helpers,parametric_survival._d_log_s; parametric_survival._log_s
