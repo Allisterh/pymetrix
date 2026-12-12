@@ -376,7 +376,8 @@ def _one_series(method: Filter, s: pd.Series, f: int, name: str, gaps: str = "re
 
 def trend_cycle(data: Dataset, name: str, method: Filter, gaps: Literal["refuse", "last"] = "refuse") -> tuple[pd.Series, pd.Series]:
     """Trend and cycle of one series, within each entity of a panel. A series with a gap is refused, or with
-    ``gaps="last"`` its last unbroken stretch is filtered (each entity's, in a panel) and earlier periods get none."""
+    ``gaps="last"`` its last unbroken stretch is filtered (each entity's, in a panel) and earlier periods get none;
+    an entity whose last stretch is too short for the filter gets none at all (refused only when every one is)."""
     t = data.time_axis
     if t is None:
         raise SpecificationError("filters need a time axis")
@@ -387,9 +388,20 @@ def trend_cycle(data: Dataset, name: str, method: Filter, gaps: Literal["refuse"
     cycle = pd.Series(np.nan, index=frame.index, name=f"{name}_cycle")
     level = entities[0] if len(entities) == 1 else entities  # one axis: plain keys, not 1-tuples
     groups = frame[name].groupby(level=level) if entities else [(None, frame[name])]
+    refused: SpecificationError | None = None
+    filtered = 0
     for key, s in groups:
-        tr, cy = _one_series(method, s, f, name if key is None else f"{name} ({key})", gaps)
+        try:
+            tr, cy = _one_series(method, s, f, name if key is None else f"{name} ({key})", gaps)
+        except SpecificationError as exc:  # gaps="last" in a panel: an entity whose last stretch is too short gets none
+            if not (entities and gaps == "last"):
+                raise
+            refused = exc
+            continue
         trend.loc[s.index], cycle.loc[s.index] = tr, cy
+        filtered += 1
+    if refused is not None and not filtered:
+        raise refused
     return trend, cycle
 
 

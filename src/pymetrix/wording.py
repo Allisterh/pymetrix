@@ -976,7 +976,7 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
                                 "start": "Start", "end": "End", "reference_start": "Reference start", "reference_end": "Reference end",
                                 "composite": "Composite row", "gap_filter": "Trend for gaps", "frequency": "Calendar frequency",
                                 "fill": "Lower-frequency readings", "changes": "Changes over (periods)", "annotate": "Write values in cells",
-                                "colours": "Colours", "date_format": "Date format", "title": "Title", "calendar": "Release calendar"},
+                                "colours": "Colours", "labels": "Row labels", "date_format": "Date format", "title": "Title", "calendar": "Release calendar"},
     "FitKMeans": {"series": "Series", "data": "Data", "by": "Cluster", "standardize": "Standardise the series",
                   "starts": "Starts", "seed": "Random seed", "max_iter": "Most rounds per start", "missing": "Dates with missing values"},
     "ChooseKMeansClusters": {"series": "Series", "data": "Data", "smallest": "Fewest clusters", "largest": "Most clusters", "by": "Cluster",
