@@ -49,6 +49,8 @@ def test_the_snapshots_are_the_connectors_reads_to_2026q3():
     assert np.isnan(monthly.frame.loc[pd.Period("2025-10", "M"), "cpiaucsl"])  # never published (the US shutdown)
 
 
+# The shock sizes are estimated on a flat likelihood: where the optimiser stops differs by about 0.001 between platforms
+# (BLAS, the compiler), and every number after them with it, so they are checked to 0.005.
 def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     s = demo("qpm")
     assert all(r.ok for r in s.history) and not s.dirty
@@ -57,38 +59,38 @@ def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     assert data.frame.loc[Q, "obs_rs"] == pytest.approx(2.25) and np.isnan(data.frame.loc[pd.Period("2025Q4", "Q"), "obs_l_cpi_rw"])
     assert data.variables["obs_l_s"].label == "Canadian dollars per US dollar (100 x log)"
     fit = dict(zip(s["qpm_fit"].params.names, s["qpm_fit"].params.values))
-    assert fit == pytest.approx({"sd_e_y_gap": 0.805, "sd_e_pi": 2.119, "sd_e_rs": 1.213, "sd_e_z": 2.309}, abs=1e-3)
+    assert fit == pytest.approx({"sd_e_y_gap": 0.805, "sd_e_pi": 2.119, "sd_e_rs": 1.213, "sd_e_z": 2.309}, abs=5e-3)
     own = s["filtered"].frame.loc[Q]  # the QPM's own reading
-    assert own["y_gap"] == pytest.approx(-0.724, abs=1e-3) and own["g_bar"] == pytest.approx(1.555, abs=1e-3)
-    assert own["u_bar"] == pytest.approx(6.178, abs=1e-3)  # the NAIRU, below the 6.43% unemployment rate: slack
+    assert own["y_gap"] == pytest.approx(-0.724, abs=5e-3) and own["g_bar"] == pytest.approx(1.555, abs=5e-3)
+    assert own["u_bar"] == pytest.approx(6.178, abs=5e-3)  # the NAIRU, below the 6.43% unemployment rate: slack
     mvf = dict(zip(s["mvf_fit"].params.names, s["mvf_fit"].params.values))
-    assert mvf["theta"] == pytest.approx(0.083, abs=1e-3) and mvf["beta"] == pytest.approx(0.182, abs=1e-3)
-    assert mvf["tau1"] == pytest.approx(0.474, abs=1e-3)  # Okun's law, estimated on Canada's unemployment rate
+    assert mvf["theta"] == pytest.approx(0.083, abs=5e-3) and mvf["beta"] == pytest.approx(0.182, abs=5e-3)
+    assert mvf["tau1"] == pytest.approx(0.474, abs=5e-3)  # Okun's law, estimated on Canada's unemployment rate
     years = s["potential"].frame  # the multivariate filter's potential growth: faster, with the population surge
-    assert years.loc[pd.Period("2025", "Y"), "g_bar"] == pytest.approx(2.410, abs=1e-3)
-    assert years.loc[pd.Period("2025", "Y"), "g_bar_se"] == pytest.approx(0.361, abs=1e-3)
+    assert years.loc[pd.Period("2025", "Y"), "g_bar"] == pytest.approx(2.410, abs=5e-3)
+    assert years.loc[pd.Period("2025", "Y"), "g_bar_se"] == pytest.approx(0.361, abs=5e-3)
     f = s["filtered_mvf"].frame.loc[Q]  # with it as soft tunes: more slack
-    assert f["y_gap"] == pytest.approx(-1.400, abs=1e-3) and f["y_gap_se"] == pytest.approx(0.571, abs=1e-3)
-    assert f["rr_bar"] == pytest.approx(0.713, abs=1e-3) and f["g_bar"] == pytest.approx(1.788, abs=1e-3)
-    assert f["u_bar"] == pytest.approx(5.995, abs=1e-3) and f["u"] == pytest.approx(6.433, abs=1e-3)
-    assert f["z_bar"] == pytest.approx(99.44, abs=0.01)  # a level (100*log): a little platform noise and f["pi4"] == pytest.approx(2.995, abs=1e-3)
+    assert f["y_gap"] == pytest.approx(-1.400, abs=5e-3) and f["y_gap_se"] == pytest.approx(0.571, abs=5e-3)
+    assert f["rr_bar"] == pytest.approx(0.713, abs=5e-3) and f["g_bar"] == pytest.approx(1.788, abs=5e-3)
+    assert f["u_bar"] == pytest.approx(5.995, abs=5e-3) and f["u"] == pytest.approx(6.433, abs=5e-3)
+    assert f["z_bar"] == pytest.approx(99.44, abs=0.01)  # a level (100*log): a little platform noise and f["pi4"] == pytest.approx(2.995, abs=5e-3)
     assert s["filtered_mvf"].variables["y_gap"].label == "output gap, percent of potential"
     base, bank = s["baseline"].frame, s["rate_held"].frame
-    assert base.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(3.250, abs=1e-3)  # BKL's rule: well above the Bank's
-    assert base.loc[pd.Period("2027Q3", "Q"), "rs"] == pytest.approx(4.156, abs=1e-3)
+    assert base.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(3.250, abs=5e-3)  # BKL's rule: well above the Bank's
+    assert base.loc[pd.Period("2027Q3", "Q"), "rs"] == pytest.approx(4.156, abs=5e-3)
     assert bank.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(2.48, abs=1e-8)  # the Bank's path, held exactly
     assert bank.loc[pd.Period("2027Q1", "Q"), "rs"] == pytest.approx(2.75, abs=1e-8)
     more = s["comparison"].deviations("pi4")["rate_held"]
-    assert more.max() == pytest.approx(0.196, abs=1e-3) and str(more.idxmax()) == "2028Q4"  # inflation higher for longer
+    assert more.max() == pytest.approx(0.196, abs=5e-3) and str(more.idxmax()) == "2028Q4"  # inflation higher for longer
     fan = s["fan"]
     assert fan.description == "CPI inflation, year on year, percent"
     row = fan.parameters.loc[pd.Period("2027Q4", "Q")]
-    assert row["mode"] == pytest.approx(2.506, abs=1e-3) and row["mean"] - row["mode"] == pytest.approx(0.2, abs=1e-9)
-    assert row["uncertainty"] == pytest.approx(1.610, abs=1e-3)  # the draws' standard deviation in that quarter
-    assert fan.probabilities().loc[pd.Period("2027Q4", "Q"), "P(above 3)"] == pytest.approx(0.419, abs=1e-3)
+    assert row["mode"] == pytest.approx(2.506, abs=5e-3) and row["mean"] - row["mode"] == pytest.approx(0.2, abs=1e-9)
+    assert row["uncertainty"] == pytest.approx(1.610, abs=5e-3)  # the draws' standard deviation in that quarter
+    assert fan.probabilities().loc[pd.Period("2027Q4", "Q"), "P(above 3)"] == pytest.approx(0.419, abs=5e-3)
     assert fan.parameters.loc[pd.Period("2028Q1", "Q"), "skew"] == pytest.approx(0, abs=1e-12)  # balanced after five quarters
     rules = s["rules"].prescriptions
-    assert rules.loc[Q, "Taylor (1993)"] == pytest.approx(3.489, abs=1e-3)
+    assert rules.loc[Q, "Taylor (1993)"] == pytest.approx(3.489, abs=5e-3)
 
 
 def test_every_value_of_the_calibration_has_a_source(built):
@@ -216,5 +218,5 @@ def test_the_live_version_reads_statcan_and_fred_with_the_same_results(services,
     assert np.allclose(a[b.columns].to_numpy(float), b.to_numpy(float), equal_nan=True)
     # the same data (FRED's CSV parsed to within a few units in the last place), so the same results to the optimiser's
     # tolerance: the likelihood is flat enough at its peak that the shock sizes, and so the gap, move in the fourth decimal
-    assert s["filtered_mvf"].frame.loc[Q, "y_gap"] == pytest.approx(built["filtered_mvf"].frame.loc[Q, "y_gap"], abs=1e-3)
+    assert s["filtered_mvf"].frame.loc[Q, "y_gap"] == pytest.approx(built["filtered_mvf"].frame.loc[Q, "y_gap"], abs=5e-3)
     assert "statcan://v62305752" in s.script() and "fred://GDPC1,GDPPOT" in s.script()
