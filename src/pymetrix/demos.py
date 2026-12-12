@@ -33,6 +33,11 @@ _DEMOS = {
                    "on the data as they stood each day (a release calendar by rule, ALFRED's vintages), the quarter's "
                    "nowcast tracked release by release with order-free (Shapley) news by indicator, and a real-time backtest "
                    "of 2022Q1-2025Q1 scored against GDP's first release.",
+    "qpm": "A quarterly projection model (QPM) for Canada, from Statistics Canada's and FRED's data to 2026Q3: Berg, Karam "
+           "and Laxton's model calibrated with a source for every value (the Bank of Canada's potential growth and "
+           "neutral rate), its four main shock sizes estimated; the Kalman filter's output gap, neutral real rate and "
+           "trend real exchange rate; a forecast to 2029 with a fan chart and a balance of risks; the Bank's actual "
+           "rate rises of October and December 2026 as a scenario against the baseline; and policy-rule benchmarks.",
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
@@ -52,6 +57,11 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                     ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
                      "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
                      "of the GDP release, and the real-time backtest's accuracy by days from the quarter's end")),
+    "qpm": ((("rules", "Graph"), ("gaps", "Figure"), ("comparison", "Less the baseline"), ("fan", "Graph")),
+            ("the fan chart of Canada's CPI inflation is open: the QPM's forecast from 2026Q3, with the balance of risks "
+             "to the upside (Probabilities: the chance of leaving the 1-3% range); behind it the Bank of Canada's actual "
+             "rate path less the model's baseline, the filtered output gap, neutral real rate and trend real exchange "
+             "rate, and the policy-rule benchmarks; the calibration and each value's source are qpm's Parameters")),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
@@ -61,6 +71,7 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
     "policy_and_nonlinear": "Policy at the lower bound",
     "capital_inflows": "Capital inflows to emerging markets",
     "gdp_nowcast": "Real-time GDP nowcast",
+    "qpm": "Quarterly projection model for Canada",
 }
 
 _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missing() checks they can be had
@@ -73,6 +84,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
                         "AggregateEntities", "Filter"),
     "gdp_nowcast": ("LoadExample", "LoadFromConnector", "ImportVintages", "ReadVintages", "GenerateSeries", "ReleaseCalendarFromRules",
                     "DataAsOf", "FitBridge", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts"),
+    "qpm": ("LoadExample", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo", "LoadTemplate",
+            "EstimateModel", "KalmanFilter", "PlotSeries", "ForecastModel", "MakeFanChart", "CompareScenarios", "PolicyRuleBenchmarks"),
 }
 
 _NK_DATA = '''nk_truth = nk.solve().simulate(120, nk.shock_sd, seed=11)
@@ -102,6 +115,55 @@ _US_LAGS = "gdpc1=30"  # the advance estimate of GDP: about 30 days after the qu
 _US_MASK = "2020-03 to 2021-06"  # the pandemic's months, left out of estimation
 _Z_AGAINST = ("2008Q4", "2019Q4")  # the reference span of the z-scores: the first full 4-quarter sum to the eve of COVID
 _SURGES_FROM = "2007Q1"  # the surge heatmap's first column: Forbes-Warnock's rule needs 27 quarters of history (from 2000Q1)
+
+# The QPM demo (_qpm): Canada, data to 2026Q3 (the last quarter of GDP), forecast to 2029Q4
+_CA_END, _CA_FORECAST, _CA_ESTIMATE = "2026Q3", ("2026Q4", "2029Q4"), ("2000Q1", "2019Q4")
+_CA_READS = (  # dataset, connector, codes, first period, last period: what the snapshots ca_quarterly, ca_monthly, ca_daily hold
+    ("quarterly", "statcan", "v62305752", "1999Q1", "2026Q3"), ("quarterly", "fred", "GDPC1,GDPPOT", "1999Q1", "2026Q3"),
+    ("monthly", "statcan", "v41690914", "1999-01", "2026-09"), ("monthly", "fred", "CPIAUCSL,FEDFUNDS", "1999-01", "2026-09"),
+    ("daily", "statcan", "v39079", "1999-01-01", "2026-09-30"), ("daily", "fred", "DEXCAUS", "1999-01-01", "2026-09-30"))
+_CA_OBSERVED = {  # the QPM's observed series: formula, label, units
+    "obs_l_gdp": ("100*log(v62305752)", "Real GDP, Canada (100 x log)",
+                  "100 x log of millions of chained 2017 dollars, seasonally adjusted at annual rates"),
+    "obs_l_cpi": ("100*log(v41690914)", "Consumer price index, Canada (100 x log)",
+                  "100 x log of the index (2002=100), seasonally adjusted, average of the quarter's months"),
+    "obs_rs": ("v39079", "Policy rate, Bank of Canada (target for the overnight rate)",
+               "percent a year, average of the quarter's business days"),
+    "obs_l_s": ("100*log(dexcaus)", "Canadian dollars per US dollar (100 x log)",
+                "100 x log, average of the quarter's business days; up: the Canadian dollar depreciates"),
+    "obs_y_gap_rw": ("100*log(gdpc1/gdppot)", "US output gap (real GDP against the CBO's potential)",
+                     "percent of potential (100 x log of the ratio)"),
+    "obs_l_cpi_rw": ("100*log(cpiaucsl)", "Consumer price index, United States (100 x log)",
+                     "100 x log of the index (1982-84=100), seasonally adjusted, average of the quarter's months"),
+    "obs_rs_rw": ("fedfunds", "Federal funds rate, effective", "percent a year, average of the quarter's months"),
+}
+_MPR = "Bank of Canada, Monetary Policy Report, April 2026, Appendix"
+_BKL = "Berg, Karam and Laxton (2006, IMF Working Paper 06/81), Table 1: their calibration for Canada"
+_PYMETRIX = "the template's value (pymetrix): BKL publish none"
+_CA_VALUES = "pi_ss=2, g_ss=1.5, rr_bar_ss=0.75, pi_rw_ss=2, rr_bar_rw_ss=1, dz_ss=0"  # the rest: the template's (BKL's)
+_CA_SOURCES = {  # where every value of the calibration comes from (LoadTemplate's Sources; qpm's Parameters and Shocks)
+    "pi_ss": "Bank of Canada: the 2% inflation-control target, the midpoint of its 1-3% range",
+    "g_ss": f"{_MPR}, Table A-1: potential output growth of 1.5% in 2028, the end of its projection (1.2% in 2026, 1.3% in 2027)",
+    "rr_bar_ss": f"{_MPR}: Canada's nominal neutral rate 2.25%-3.25%; the midpoint, 2.75%, less the 2% target",
+    "rr_bar_rw_ss": f"{_MPR}: the US nominal neutral rate 2.5%-3.5% (the Bank's estimate); the midpoint, 3%, less 2%",
+    "pi_rw_ss": "Federal Open Market Committee, Statement on Longer-Run Goals: 2% (for PCE prices; the model's US inflation is "
+                "the CPI's, which has run a little above)",
+    "dz_ss": "assumption: no trend in the real exchange rate, with the same 2% inflation target in both countries",
+    **{p: _BKL for p in ("beta_ld", "beta_lag", "beta_rrgap", "beta_zgap", "beta_rw", "alpha_pild", "alpha_ygap", "alpha_z",
+                         "delta_z", "gamma_rslag", "gamma_pi", "gamma_ygap")},
+    **{p: _PYMETRIX for p in ("rho_g", "rho_rr_bar", "rho_pi_tar", "rho_dz_bar", "rho_pi_rw", "rho_rs_rw", "rho_rr_bar_rw")},
+    "rho_y_rw": "Berg, Karam and Laxton (2006), Table 2: the lag of the US output gap",
+    **{f"sd_{s}": f"estimated: Model > Estimate model (qpm_fit), maximum likelihood, {_CA_ESTIMATE[0]}-{_CA_ESTIMATE[1]}; "
+                  "this value is only the start" for s in ("e_y_gap", "e_pi", "e_rs", "e_z")},
+    **{f"sd_{s}": _PYMETRIX for s in ("e_l_gdp_bar", "e_g_bar", "e_rr_bar", "e_pi_tar", "e_z_bar", "e_dz_bar", "e_y_gap_rw",
+                                      "e_pi_rw", "e_rs_rw", "e_rr_bar_rw")},
+}
+# the Bank of Canada's actual rate after the data: 2.25% to 28 October 2026, 2.5% to 9 December, 2.75% since (its press
+# releases of 28 October and 9 December 2026; Valet's V39079): 2026Q4's business-day average, 2.75% carried to the year's end
+_CA_BANK_PATH = "rs[2026Q4]=2.48, rs[2027Q1]=2.75"
+# the balance of risks to inflation: upside over the next five quarters (judgement: the Bank's statement of 9 December 2026
+# expects producer and import price inflation to push consumer prices up in the months ahead), balanced after
+_CA_SKEW = "2026Q4=0.2, 2027Q1=0.2, 2027Q2=0.2, 2027Q3=0.2, 2027Q4=0.2"
 
 
 def demos() -> dict[str, str]:
@@ -152,7 +214,8 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     """A new session with the demo's steps already run. The capital inflows demo can instead read the IMF
     (``live=True``: the same steps on the data as they are today, which File → Refresh data… brings up to date), for
     its 56 countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED (``live=True``:
-    the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``)."""
+    the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``); the QPM demo,
+    Statistics Canada and FRED (``live=True``: the same periods as published today; no key)."""
     from .commands import AdjustRound, FitEquation, FitVAR, Forecast, GenerateSeries, LoadExample, MakeRound, Session
 
     if name not in _DEMOS:
@@ -165,8 +228,12 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         return s
     if countries is not None and name != "capital_inflows":
         raise SpecificationError("only the capital_inflows demo takes countries=...")
-    if live and name not in ("capital_inflows", "gdp_nowcast"):
-        raise SpecificationError("only the capital_inflows and gdp_nowcast demos read their data live (live=True)")
+    if live and name not in ("capital_inflows", "gdp_nowcast", "qpm"):
+        raise SpecificationError("only the capital_inflows, gdp_nowcast and qpm demos read their data live (live=True)")
+    if name == "qpm":
+        _qpm(s, live)
+        s.dirty = False
+        return s
     if name == "gdp_nowcast":
         _gdp_nowcast(s, live)
         s.dirty = False
@@ -443,3 +510,91 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
     s.run(BacktestNowcasts("bridge", "gy", first, last, low="quarterly", high="monthly", before=90, after=30, step=14,
                            reestimate="quarter", release_lags=_US_LAGS, calendar="calendar", vintages=vintages, outturn="first",
                            name="nowcast_bt"))
+
+
+def _qpm(s: Any, live: bool = False) -> None:
+    """A quarterly projection model (QPM) for Canada: each step a dialog command, on Statistics Canada's and FRED's data.
+
+    Why Canada: a small open economy with an inflation target since 1991 (2%, the midpoint of a 1-3% range), the
+    economy Berg, Karam and Laxton (BKL, 2006) calibrated the QPM template for, and one whose central bank publishes the
+    trends a QPM needs (potential output growth and the neutral rate, each April) and whose statistics are free to
+    read and reuse (Statistics Canada's Open Licence; FRED's US series are in the public domain).
+
+    The data. Offline (the default) three snapshots installed with pymetrix, each exactly what the statcan:// and
+    fred:// connectors read on 12 December 2026, from 1999 to 2026Q3, the last quarter of Canadian GDP (released 28
+    November 2026; scripts/make_ca_qpm.py): ca_quarterly (real GDP, Statistics Canada table 36-10-0104-01, v62305752;
+    US real GDP and the Congressional Budget Office's real potential GDP, FRED GDPC1 and GDPPOT), ca_monthly (the CPI,
+    seasonally adjusted, table 18-10-0006-01, v41690914; the US CPI and the effective federal funds rate, CPIAUCSL and
+    FEDFUNDS) and ca_daily (the Bank of Canada's target for the overnight rate, table 10-10-0139-01, v39079; Canadian
+    dollars per US dollar, the Federal Reserve's H.10, DEXCAUS). Live, the same six reads go to Statistics Canada and
+    FRED, for the same periods: the data as published today (no key needed). Monthly and daily series are averaged to
+    quarters (a quarter missing a month, or a week of business days, is left missing: the US CPI of 2025Q4, whose
+    October was never published, is). The model observes them as BKL's template does: GDP, the CPIs and the exchange
+    rate as 100 times their logs, the rates in percent, the US output gap as 100 times the log of GDP over potential.
+    The data are revised history, not what was known at each date.
+
+    The calibration. BKL's coefficients for Canada (their Table 1), with the steady state set to the Bank of Canada's
+    own estimates (Monetary Policy Report, April 2026, Appendix): potential growth 1.5% (its 2028 figure, the end of
+    its projection), a neutral real rate of 0.75% (the midpoint of its 2.25%-3.25% nominal range less the 2% target)
+    and a US neutral real rate of 1% (its 2.5%-3.5% range for the US, less 2%). The template's own values (3% growth
+    and a 2.7% real rate, from BKL's Canada of the 1990s) would read today's Canada as far below potential and call for
+    rates near 5%. Every value's source is in qpm's Parameters and Shocks (Template model's Sources); those BKL do not
+    publish (the trends' persistence and shock sizes) are the template's. The four main shocks' sizes (output gap,
+    inflation, policy rate, exchange rate) are estimated by maximum likelihood on 2000Q1-2019Q4, before the pandemic,
+    whose quarters would otherwise set them; the forecast's fan comes from them. Headline CPI inflation, energy
+    included, makes the inflation shock large (about 2 points at an annual rate).
+
+    The steps: the Kalman filter (Kalman filter..., with standard errors) estimates the output gap, the neutral real
+    rate and the trend real exchange rate over the history; a figure shows the three. Forecast from estimated model
+    gives the baseline to 2029Q4 from the filtered state of 2026Q3, the policy rate following BKL's rule, with 1,000
+    draws of the estimated shocks; Fan chart... makes the two-piece normal fan of inflation around it, its width from
+    the draws, skewed up by 0.2 points over the first five quarters (judgement: the Bank's statement of 9 December
+    2026 expected producer and import price inflation to push consumer prices up in the months ahead; balanced after),
+    with the chance of leaving the 1-3% range. The scenario is what the Bank did after the data: 2.25% until 28
+    October 2026, 2.5% until 9 December, 2.75% since (2.48% on average in 2026Q4), held as a known path through 2027Q1,
+    the rule after; Compare scenarios gives it less the baseline. Policy-rule benchmarks puts five published rules'
+    prescriptions beside the actual rate, with the QPM's own gap, inflation target and neutral rate.
+
+    What it shows: a gap of about -0.7% in 2026Q3 (standard error about 0.6), a neutral real rate near 0.7%; BKL's rule
+    would raise the rate well above the Bank's 2.75%, and the Bank's lower path leaves inflation higher for longer and
+    needs more tightening later in the model. These are a teaching model's answers: BKL's coefficients are for Canada
+    a generation ago, headline inflation here includes energy, and nothing in the model knows about tariffs or oil.
+    """
+    import json
+
+    from .commands import (AddSeriesFrom, CompareScenarios, ConvertFrequency, EstimateModel, ForecastModel, GenerateSeries, KalmanFilter,
+                           LoadExample, LoadFromConnector, LoadTemplate, MakeFanChart, PlotSeries, PolicyRuleBenchmarks, SeriesInfo)
+
+    if live:  # the same periods as Statistics Canada and FRED publish them today
+        for dataset, provider, codes, start, end in _CA_READS:
+            name = dataset if provider == "statcan" else f"us_{dataset}" if dataset != "daily" else "fx_daily"
+            s.run(LoadFromConnector(provider, codes, start=start, end=end, name=name))
+            if provider == "fred":
+                s.run(AddSeriesFrom(dataset, name))
+    else:
+        for dataset in ("quarterly", "monthly", "daily"):
+            s.run(LoadExample(f"ca_{dataset}", name=dataset))
+    for dataset in ("monthly", "daily"):  # quarterly averages; a quarter missing a month or a week is left missing
+        s.run(ConvertFrequency(dataset, freq="Q", how="mean", name=f"{dataset}_q"))
+        s.run(AddSeriesFrom("quarterly", f"{dataset}_q"))
+    for series, (formula, label, units) in _CA_OBSERVED.items():  # what the QPM observes, as BKL's template names them
+        s.run(GenerateSeries(series, formula, data="quarterly", keep_updated=True))
+        s.run(SeriesInfo("quarterly", series, json.dumps({"label": label, "units": units})))
+    s.run(LoadTemplate("qpm", params=_CA_VALUES, sources="\n".join(f"{k}: {v}" for k, v in _CA_SOURCES.items()), name="qpm"))
+    first, last = _CA_ESTIMATE
+    s.run(EstimateModel("qpm", data="quarterly", estimate="sd_e_y_gap, sd_e_pi, sd_e_rs, sd_e_z", start=first, end=last,
+                        name="qpm_fit"))
+    s.run(KalmanFilter("qpm_fit", data="quarterly", se=True, name="filtered"))
+    s.run(PlotSeries("y_gap, rr_bar, z_bar", data="filtered", layout="each", start="2000Q1", name="gaps",
+                     title="Canada: the output gap, the neutral real interest rate and the trend real exchange rate",
+                     subtitle="the QPM's Kalman-smoothed estimates, 2000Q1-2026Q3",
+                     footnote="Data: Statistics Canada; FRED. Model: Berg, Karam and Laxton (2006), steady state from the Bank of "
+                              "Canada (April 2026)"))
+    start, end = _CA_FORECAST
+    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", draws=1000, seed=1, name="baseline"))
+    s.run(MakeFanChart("baseline", variable="pi4", uncertainty_from="forecast", skew=_CA_SKEW, thresholds="1, 3",
+                       data="filtered", name="fan"))
+    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", hold=_CA_BANK_PATH, free="e_rs", name="bank_path"))
+    s.run(CompareScenarios(solutions="baseline, bank_path", baseline="baseline", variables="pi4, y_gap, rs, z_gap", name="comparison"))
+    s.run(PolicyRuleBenchmarks("rs", "pi4", data="filtered", gap="y_gap", inflation_target="pi_tar", neutral_rate="rr_bar",
+                               name="rules"))

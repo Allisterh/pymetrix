@@ -61,6 +61,15 @@ _DESCRIPTIONS = {
                    "BEA); with us_gdp and us_nowcast_vintages.csv, the GDP nowcast demo's data (scripts/make_us_nowcast.py)",
     "us_gdp": "US real GDP gdpc1, quarterly from 1999, as published by 30 July 2025 (ALFRED: 2025Q2 its advance estimate), "
               "exactly as the FRED connector reads it (public domain: BEA; scripts/make_us_nowcast.py)",
+    "ca_quarterly": "Canada's real GDP (Statistics Canada v62305752, chained 2017 dollars) and US real GDP and the CBO's real "
+                    "potential GDP (FRED GDPC1, GDPPOT), 1999Q1-2026Q3, exactly as the statcan and FRED connectors read them; "
+                    "with ca_monthly and ca_daily, the QPM demo's data (scripts/make_ca_qpm.py)",
+    "ca_monthly": "Canada's CPI, seasonally adjusted (Statistics Canada v41690914), the US CPI and the effective federal "
+                  "funds rate (FRED CPIAUCSL, FEDFUNDS), 1999-01 to 2026-09, exactly as the connectors read them "
+                  "(scripts/make_ca_qpm.py)",
+    "ca_daily": "the Bank of Canada's target for the overnight rate (Statistics Canada v39079) and Canadian dollars per US "
+                "dollar (FRED DEXCAUS), business daily, 1999-01-01 to 2026-09-30, exactly as the connectors read them "
+                "(scripts/make_ca_qpm.py)",
 }
 
 
