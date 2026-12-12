@@ -29,12 +29,20 @@ Andrews' 2016 conditional linear combination tests), but neither has the closed-
 lose power badly when the errors are not homoskedastic (Andrews 2016), and with one instrument, the common case in
 applied work, the robust Anderson-Rubin test is already the efficient robust test (Moreira 2009; Andrews, Stock and
 Sun 2019). With a robust, HAC or clustered covariance the Anderson-Rubin set with that covariance is the one to report.
+
+With one instrument there is also the tF procedure of Lee, McCrary, Moreira and Porter (2022): keep the 2SLS estimate
+and its t-ratio, but compare |t| with c(F), a critical value that depends on the first-stage F (computed with the same
+covariance as the standard error), instead of 1.96: the interval is the 2SLS one with the standard error multiplied by
+c(F) / 1.96. c(F) is infinite for F <= 3.84, 18.66 at F = 4, 3.43 at F = 10 and 1.96 from F = 104.67 on. It is
+built here by the paper's own construction (``_tf_curve``) and reproduces its table; it is at the 5% level, that of
+the table.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -374,6 +382,221 @@ def clr_set(s: Mapping[str, Any], alpha: float = 0.05) -> ConfidenceSet:
                          "conditional likelihood ratio", "classic")
 
 
+# -- the tF procedure (Lee, McCrary, Moreira and Porter 2022) -------------------------------------------------------
+
+TF_ALPHA = 0.05  # the level of LMMP's table, and the one the procedure is given at
+
+
+@lru_cache(maxsize=1)
+def _tf_curve() -> tuple[np.ndarray, np.ndarray, float]:
+    """The tF critical-value function at 5%, built by the paper's construction: (sqrt F, c(F)) on a dense grid from
+    just above F = 1.96^2 to past where c(F) falls to 1.96, and that F (the threshold, 104.67).
+
+    With one instrument, under the null the AR t-ratio t_AR and the first-stage t-ratio f are jointly normal with unit
+    variances, correlation rho and means (0, f0), and the 2SLS t-ratio is t^2 = t_AR^2 / (1 - 2 rho t_AR / f +
+    t_AR^2 / f^2). At the worst case |rho| = 1, t_AR = +-(f - f0) and |t| = |f (f - f0) / f0|. c(F) is the function
+    that rejects |t| > c(f^2) with probability exactly 5% for every f0 there, infinite for F <= 1.96^2. For f0 > 0
+    the rejections are f > s and f < -m, with L(s) = s^2 / (s + c(s^2)) = f0 and N(m) = m^2 / (c(m^2) - m) = f0, so
+    Phi(f0 - s) + Phi(-m - f0) = 0.05; and as L(m) = f0' = f0 m / (m + 2 f0), the curve's point (f0', m) gives its
+    point (f0, s) with f0 = f0' m / (m - 2 f0') and s = f0 - Phi^-1(0.05 - Phi(-m - f0)). From s = 1.96 (1 + f0^2 / 2)
+    at small f0 (the expansion at f0 -> 0) this map traces the whole curve, with no grid to march over. No f between
+    1.96 and f0 is rejected (f (f0 - f) / f0 <= c(f^2)) as long as F stays below about 127, past the threshold, so
+    the two rejection regions are all there is. The result reproduces the paper's table and its threshold."""
+    from scipy.optimize import brentq
+    from scipy.special import ndtr, ndtri
+
+    alpha = TF_ALPHA
+    z = float(-ndtri(alpha / 2))
+    s_end = 10.6  # F = 112.4, past the threshold and short of where a third rejection region appears
+
+    def image(f0p: np.ndarray, m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            f0 = f0p * m / (m - 2 * f0p)
+            return f0, f0 - ndtri(alpha - ndtr(-(m + f0)))
+
+    start = 0.004
+    first = float(image(np.array([start]), np.array([z * (1 + start**2 / 2)]))[0][0])
+    f0 = np.linspace(start, first, 4000, endpoint=False)
+    s = z * (1 + f0**2 / 2)
+    S, F0 = [], []
+    while f0.size:
+        f0, s = image(f0, s)
+        keep = np.isfinite(s) & (f0 > 0) & (s < s_end)
+        f0, s = f0[keep], s[keep]
+        S.append(s)
+        F0.append(f0)
+    root = np.concatenate(S)
+    order = np.argsort(root)
+    root, f0 = root[order], np.concatenate(F0)[order]
+    keep = np.unique(np.floor(root / 2e-4), return_index=True)[1]  # orbits crowd near 1.96: thin to 1/5000 apart
+    root, f0 = root[keep], f0[keep]
+    c = root**2 / f0 - root  # from L(s) = f0
+    c = np.minimum.accumulate(c)  # decreasing (it is, to rounding)
+    at = int(np.nonzero(c < z)[0][0])
+    threshold = float(brentq(lambda r: np.interp(r, root, c) - z, root[at - 1], root[at])) ** 2
+    return root, c, threshold
+
+
+def tf_threshold() -> float:
+    """The first-stage F above which the tF critical value is the usual 1.96 (the factor 1): 104.67."""
+    return _tf_curve()[2]
+
+
+def tf_critical(F: float, alpha: float = TF_ALPHA) -> float:
+    """The tF critical value c(F) for the 2SLS t-ratio at level ``alpha`` (0.05, the paper's) given the first-stage F:
+    infinite for F <= 1.96^2 = 3.84 (no finite value is valid: the interval is the whole line), 18.66 at F = 4, 3.43
+    at F = 10, falling to 1.96 at F = 104.67 and 1.96 above."""
+    _tf_level(alpha)
+    F = float(F)
+    if not np.isfinite(F) or F < 0:
+        raise SpecificationError(f"the first-stage F must be a non-negative number, not {F}")
+    return float(_tf_critical_root(np.array([np.sqrt(F)]))[0])
+
+
+def _tf_critical_root(r: np.ndarray) -> np.ndarray:
+    """c(F) at sqrt(F) = ``r`` (an array, non-negative): infinite at or below the curve's start, 1.96 from the
+    threshold on, interpolated between."""
+    root, c, threshold = _tf_curve()
+    z = float(sps.norm.isf(TF_ALPHA / 2))
+    out = np.interp(r, root, c)
+    out = np.where(r * r >= threshold, z, out)
+    return np.where(r <= root[0], np.inf, out)
+
+
+def tf_factor(F: float, alpha: float = TF_ALPHA) -> float:
+    """The tF standard-error adjustment factor c(F) / 1.96: the 2SLS standard error times it gives the tF interval
+    as estimate +- 1.96 adjusted standard errors (9.52 at F = 4, 1.75 at F = 10, 1 above F = 104.67)."""
+    return tf_critical(F, alpha) / float(sps.norm.isf(TF_ALPHA / 2))
+
+
+def _tf_level(alpha: float) -> None:
+    if abs(float(alpha) - TF_ALPHA) > 1e-12:
+        raise SpecificationError(f"the tF procedure is given at the 5% level (alpha=0.05), the level of Lee, McCrary, "
+                                 f"Moreira and Porter's table, not alpha={alpha}; use the Anderson-Rubin set at other levels")
+
+
+@dataclass(frozen=True)
+class TFInterval:
+    """The tF procedure of Lee, McCrary, Moreira and Porter (2022) for one endogenous regressor and one instrument: the
+    2SLS estimate, its standard error with the fit's covariance, the first-stage F with the same covariance, the
+    critical value c(F) and adjustment factor c(F) / 1.96, and the interval estimate +- c(F) se (the whole line for
+    F <= 3.84). ``value`` is tested: rejected at 5% when |t| > c(F)."""
+
+    parameter: str
+    estimate: float
+    std_error: float
+    F: float
+    critical: float
+    factor: float
+    interval: tuple[float, float]
+    covariance: str
+    value: float = 0.0
+    threshold: float = 104.67
+    level: float = 1 - TF_ALPHA
+
+    @property
+    def adjusted_std_error(self) -> float:
+        """The standard error times the adjustment factor."""
+        return self.std_error * self.factor
+
+    @property
+    def t(self) -> float:
+        """The 2SLS t-ratio of ``value``."""
+        return (self.estimate - self.value) / self.std_error
+
+    @property
+    def rejects(self) -> bool:
+        """Whether the tF test rejects ``value`` at 5%: |t| > c(F)."""
+        return bool(abs(self.t) > self.critical)
+
+    @property
+    def above_threshold(self) -> bool:
+        """F is at or above the threshold (104.67): the factor is 1 and the usual interval is valid."""
+        return self.F >= self.threshold
+
+    @property
+    def bounded(self) -> bool:
+        return bool(np.isfinite(self.critical))
+
+    @property
+    def usual(self) -> tuple[float, float]:
+        """The usual 2SLS interval, estimate +- 1.96 se, which the tF interval contains."""
+        z = float(sps.norm.isf(TF_ALPHA / 2))
+        return (self.estimate - z * self.std_error, self.estimate + z * self.std_error)
+
+    def text(self, digits: int = 4) -> str:
+        if not self.bounded:
+            return "(-∞, ∞), the whole line"
+        lo, hi = self.interval
+        return f"[{lo:.{digits}g}, {hi:.{digits}g}]"
+
+    def reading(self) -> str:
+        """What the factor says, in a sentence."""
+        if not self.bounded:
+            return (f"the first-stage F ({self.F:.2f}) is at most 1.96^2 = 3.84, where no finite critical value is "
+                    "valid: the interval is the whole line")
+        if self.above_threshold:
+            return (f"the first-stage F ({self.F:.2f}) is above {self.threshold:.2f}, so the factor is 1: the usual "
+                    "2SLS interval is valid as it is")
+        return (f"the first-stage F ({self.F:.2f}) is below {self.threshold:.2f}, so the 2SLS standard error is "
+                f"multiplied by {self.factor:.3f} (critical value {self.critical:.3f}, not 1.96)")
+
+    def lines(self) -> list[str]:
+        """The summary's tF line."""
+        return [f"  tF interval (Lee, McCrary, Moreira and Porter) for {self.parameter}: {self.text()}: {self.reading()}"]
+
+    def table(self) -> Table:
+        lo, hi = self.interval
+        ulo, uhi = self.usual
+        rows = [[self.estimate], [self.std_error], [self.F], [self.critical], [self.factor], [self.adjusted_std_error],
+                [lo], [hi], [ulo], [uhi], [self.t]]
+        index = ["2SLS estimate", "std error", "first-stage F", "critical value c(F)", "adjustment factor",
+                 "adjusted std error", "tF lower", "tF upper", "usual lower (±1.96 se)", "usual upper (±1.96 se)",
+                 f"t-ratio of {self.parameter} = {self.value:g}"]
+        notes = [f"95% tF interval for {self.parameter}: {self.text()}; {self.reading()}.",
+                 f"Standard error and first-stage F both with the {self.covariance} covariance, as the procedure requires.",
+                 f"tF test of {self.parameter} = {self.value:g} at 5%: {'rejected' if self.rejects else 'not rejected'} "
+                 f"(|t| = {abs(self.t):.3f} against {self.critical:.3f}).",
+                 "Lee, D. S., McCrary, J., Moreira, M. J. and Porter, J. (2022). Valid t-ratio inference for IV. "
+                 "American Economic Review 112(10), 3260-3290."]
+        return Table(["value"], rows, index=index, title=f"tF procedure (95%) for {self.parameter}", notes=notes)
+
+    def summary(self) -> Table:
+        return self.table()
+
+    def __str__(self) -> str:
+        return str(self.table())
+
+    def _repr_html_(self) -> str:
+        return self.table()._repr_html_()
+
+
+def tf_interval(s: Mapping[str, Any], alpha: float = TF_ALPHA, value: float = 0.0) -> TFInterval:
+    """The tF procedure from ``statistics``' output, which must have one instrument: with one instrument 2SLS is
+    g_y / g_x, its variance V(b) / g_x^2 at b = 2SLS (the residuals e(b) are then the 2SLS residuals) and the
+    first-stage F is g_x^2 / C, so the standard error and the F share the fit's covariance, as the paper requires."""
+    _tf_level(alpha)
+    k = int(s["k"])
+    if k != 1:
+        raise SpecificationError(f"the tF procedure (Lee, McCrary, Moreira and Porter 2022) is for one excluded instrument; "
+                                 f"there are {k} here: use the Anderson-Rubin set, valid with any number")
+    A, B, C, gy, gx = (float(np.ravel(a)[0]) for a in _arrays(s))
+    if not (C > 0 and gx != 0):
+        raise SpecificationError("the first stage has no information: its coefficient or its variance is zero")
+    scale = float(s["scale"])
+    b = gy / gx
+    V = A - b * B + b * b * C
+    if not V > 0:
+        raise SpecificationError("the 2SLS standard error is zero: the equation fits exactly")
+    F = gx * gx / C
+    estimate, se = b * scale, float(np.sqrt(V)) / abs(gx) * scale
+    c = tf_critical(F)
+    interval = (estimate - c * se, estimate + c * se) if np.isfinite(c) else (-np.inf, np.inf)
+    return TFInterval(str(s["endog"]), float(estimate), float(se), float(F), float(c), float(tf_factor(F)),
+                      (float(interval[0]), float(interval[1])), str(s.get("covariance", "classic")), float(value),
+                      tf_threshold())
+
+
 # -- the result -----------------------------------------------------------------------------------------------------
 
 
@@ -381,7 +604,8 @@ def clr_set(s: Mapping[str, Any], alpha: float = 0.05) -> ConfidenceSet:
 class WeakIVRobust:
     """Weak-instrument-robust inference on one endogenous regressor's coefficient (``FittedEquation.weak_iv_robust``):
     the Anderson-Rubin set (``ar``) with the fit's covariance, Moreira's CLR set (``clr``; None unless the covariance
-    is classic), and both tests of ``value``."""
+    is classic), both tests of ``value``, and with one instrument at the 5% level the tF interval (``tf``, Lee, McCrary,
+    Moreira and Porter 2022; None otherwise)."""
 
     parameter: str
     level: float
@@ -396,6 +620,7 @@ class WeakIVRobust:
     covariance: str
     instruments: int
     statistics: Mapping[str, Any] = field(default_factory=dict, repr=False)
+    tf: TFInterval | None = None
 
     def lines(self) -> list[str]:
         """The summary's "Weak-instrument-robust inference" lines."""
@@ -412,12 +637,17 @@ class WeakIVRobust:
         else:
             out.append("  Conditional LR (Moreira): homoskedastic errors only, so not given with this covariance; the "
                        "Anderson-Rubin set above uses the fit's covariance")
+        if self.tf is not None:
+            out += self.tf.lines()
         return out
 
     def table(self) -> Table:
         rows = [["Anderson-Rubin", self.ar.text(), self.ar.kind, self.ar_statistic, self.ar_pvalue]]
         if self.clr is not None:
             rows.append(["Conditional LR (Moreira)", self.clr.text(), self.clr.kind, self.clr_statistic, self.clr_pvalue])
+        if self.tf is not None:
+            rows.append(["tF (Lee, McCrary, Moreira and Porter)", self.tf.text(),
+                         "interval" if self.tf.bounded else "whole line", self.tf.t, float("nan")])
         notes = [f"Coefficient on {self.parameter}; {self.instruments} excluded instrument{'s' if self.instruments != 1 else ''}; "
                  f"{self.covariance} covariance.",
                  f"Tests of {self.parameter} = {self.value:g}: Anderson-Rubin {self.ar_distribution}"
@@ -428,6 +658,15 @@ class WeakIVRobust:
         if self.clr is None:
             notes.append("Conditional LR is for homoskedastic errors only: refit with cov='classic' for it, or rely "
                          "on the Anderson-Rubin set with this covariance.")
+        if self.tf is not None:
+            notes.append(f"tF: the 2SLS interval with the standard error times {self.tf.factor:.3f}, the adjustment factor "
+                         f"at the first-stage F {self.tf.F:.2f} ({self.covariance} covariance); its statistic is the "
+                         f"t-ratio, rejecting {self.parameter} = {self.value:g} at 5% when |t| > {self.tf.critical:.3f}, "
+                         "and it has no p-value. " + self.tf.reading()[0].upper() + self.tf.reading()[1:] + ".")
+        elif self.instruments == 1:
+            notes.append("tF (Lee, McCrary, Moreira and Porter) is given at the 95% level only, that of its table.")
+        else:
+            notes.append("tF (Lee, McCrary, Moreira and Porter) is for one instrument only.")
         return Table(["set", "shape", "statistic", "p-value"], [r[1:] for r in rows], index=[r[0] for r in rows],
                      title=f"Weak-instrument-robust inference ({self.level:.0%}) for {self.parameter}", notes=notes)
 
@@ -442,7 +681,8 @@ class WeakIVRobust:
 
 
 def inference(s: Mapping[str, Any], alpha: float = 0.05, value: float = 0.0) -> WeakIVRobust:
-    """``WeakIVRobust`` from ``statistics``' output: both sets at level 1 - ``alpha`` and both tests of ``value``."""
+    """``WeakIVRobust`` from ``statistics``' output: both sets at level 1 - ``alpha`` and both tests of ``value``, and
+    the tF interval with one instrument at alpha = 0.05."""
     ar = ar_set(s, alpha)
     stat, p, dist, df = ar_test(s, value)
     dist_text = f"F({df[0]}, {df[1]})" if dist == "F" else f"chi-squared({df})"
@@ -451,8 +691,14 @@ def inference(s: Mapping[str, Any], alpha: float = 0.05, value: float = 0.0) -> 
         clr = clr_set(s, alpha)
         t = clr_test(s, value)
         clr_stat, clr_p = t["LR"], t["p-value"]
+    tf = None
+    if int(s["k"]) == 1 and abs(alpha - TF_ALPHA) < 1e-12:
+        try:
+            tf = tf_interval(s, alpha, value)
+        except SpecificationError:
+            tf = None
     return WeakIVRobust(str(s["endog"]), 1 - alpha, float(value), ar, clr, stat, p, dist_text, clr_stat, clr_p,
-                        str(s.get("covariance", "classic")), int(s["k"]), dict(s))
+                        str(s.get("covariance", "classic")), int(s["k"]), dict(s), tf)
 
 
 def from_design(d: Any, endog: Sequence[str], method: Any, data: Any) -> dict[str, Any] | None:
