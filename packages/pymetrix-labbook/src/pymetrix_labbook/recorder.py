@@ -291,18 +291,15 @@ def lab_book(session: Any, new: tuple[Any, ...] = (), opening: bool = False) -> 
     return book
 
 
-def _by(event: Any) -> dict[str, Any] | None:
-    """Who acted, from the event (pymetrix 0.1.0a10 on, extension API 1.5); None from an older pymetrix. A person
-    named otherwise than by the account label is marked declared (``environment.declared_by``)."""
+def _by(event: Any) -> dict[str, Any]:
+    """Who acted, from the event (``SessionEvent.actor``, extension API 1.5). A person named otherwise than by the
+    account label is marked declared (``environment.declared_by``)."""
     from .environment import declared_author, declared_by
 
-    actor = getattr(event, "actor", None)
-    if actor is None:
-        return None
-    by = actor.as_dict()
+    by = event.actor.as_dict()
     author = declared_author(event.session)
     if author and event.kind != "opened" and by.get("kind") == "person" and by.get("name") != author \
-            and getattr(event.session, "actor", None) is not None and event.session.actor.name == author:
+            and event.session.actor is not None and event.session.actor.name == author:
         by["name"] = author  # the event that started the lab book, before the session took on its declared author
     return declared_by(event.session, by)
 
