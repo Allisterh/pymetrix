@@ -102,7 +102,7 @@ GROUPS: dict[str, Group] = {
                   "DescriptiveStatistics", "RoundingCheck", "NewSample", "Slice", "PanelStatistics", "ToWide", "PivotTable",
                   "PlotSeries", "SelectSeries", "SetSample", "ToLong", "LoadData", "LoadExample", "LoadFromConnector",
                   "NewDataset", "ImportEViews", "DataAsOf", "ReadVintages", "ImportVintages", "AnalyseRevisions",
-                  "ReleaseCalendarFromTable", "ReleaseCalendarFromFred", "ReleaseCalendarFromRules", "EnterMatrix", "DefineMatrix", "MatrixFrom"),
+                  "ReleaseCalendarFromTable", "ReleaseCalendarFromFred", "ReleaseCalendarFromRules", "ReleaseCalendarFromVintages", "EnterMatrix", "DefineMatrix", "MatrixFrom"),
         examples=(Example("Load CSV, Excel, Parquet, FRED, World Bank or SDMX data", "Dataset", "topic:data-connectors"),
                   Example("Real-time vintages from ALFRED", "read_vintages", "topic:real-time-data"),
                   Example("Pseudo-real-time data: the dataset as known on a day", "Dataset.as_of",

@@ -95,6 +95,7 @@
   "calendar": "",
   "first": "<required>",
   "high": "data",
+  "label": "",
   "last": "<required>",
   "low": "",
   "model": "<required>",
@@ -2155,6 +2156,11 @@
   "path": "<required>",
   "releases": ""
  },
+ "command pymetrix:release_calendar_from_vintages (schema 1)": {
+  "name": "calendar",
+  "releases": "",
+  "vintages": "<required>"
+ },
  "command pymetrix:rename_series (schema 1)": {
   "data": "<required>",
   "new": "<required>",
@@ -2514,7 +2520,9 @@
   "reestimate": "once",
   "release_lags": "",
   "step": 7,
+  "title": "",
   "variable": "<required>",
+  "vintages": "",
   "weekly": ""
  },
  "command pymetrix:tune_learner (schema 1)": {

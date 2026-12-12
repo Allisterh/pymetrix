@@ -193,6 +193,7 @@
   "pymetrix:release_calendar_from_table": 1,
   "pymetrix:release_calendar_from_fred": 1,
   "pymetrix:release_calendar_from_rules": 2,
+  "pymetrix:release_calendar_from_vintages": 1,
   "pymetrix:apply_transform_codes": 1,
   "pymetrix:fit_pca": 1,
   "pymetrix:fit_factor_model": 1,

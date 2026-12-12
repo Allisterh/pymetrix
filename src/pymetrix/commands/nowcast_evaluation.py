@@ -119,6 +119,16 @@ def _real_time_errors(session: Session, calendar: str, weekly: str, vintages: st
     return errors
 
 
+def _vintage_name_errors(session: Session, vintages: str, names: list[str]) -> list[str]:
+    """Each table of vintages holds a series of the data (checked once the tables are known to be tables)."""
+    from ..vintage_files import VintageArchive
+    from ..vintages import VintageTable
+
+    tables = [n for n in _names(vintages) if isinstance(session.objects.get(n), (VintageTable, VintageArchive))]
+    return [f"{n} holds the vintages of {v}, which is in neither dataset"
+            for n in tables for v in _vintage_series(session.objects[n]) if v not in names]
+
+
 def _real_time_arguments(calendar: str, weekly: str, vintages: str = "") -> dict[str, Any]:
     from ..codec import Ref
 
@@ -200,6 +210,8 @@ class BacktestNowcasts(Command):
     release: Annotated[int, Widget("number", min=1, max=40, advanced=True, show_if=("outturn", ("release",)),
                                    help="which release to score against: 1 the first, 2 the second...")] = 2
     weekly: Annotated[str, Widget("object", source="Dataset", advanced=True, empty="no weekly data", help=_WEEKLY_HELP)] = ""
+    label: Annotated[str, Widget("text", advanced=True, help="the model's name in the backtest's tables and graph, e.g. what "
+                                                             "makes the comparison exploratory; empty = model")] = ""
 
     def validate(self, session: Session) -> list[str]:
         errors = _model_errors(session, self.model, self.variable, self.low, self.high, more=True)
@@ -231,6 +243,8 @@ class BacktestNowcasts(Command):
         extra.update(_real_time_arguments(self.calendar, self.weekly, self.vintages))
         if self.outturn != "latest":
             extra["outturn"] = "first" if self.outturn == "first" else int(self.release)
+        if self.label.strip():
+            extra["label"] = self.label.strip()
         return make_call("pymetrix:nowcast_backtest", output=self.name, recorded_by=self.command_id, model=Ref(self.model), low=Ref(self.low),
                          high=Ref(self.high), variable=self.variable.strip(), quarters=(self.first.strip(), self.last.strip()),
                          days=(-int(self.before), int(self.after)), step=int(self.step), **extra)
@@ -297,7 +311,10 @@ class TrackNowcast(Command):
 
     Advanced settings: a Release calendar dates each figure by its actual release day instead of a fixed lag, and
     adds up the news of series in no group by the release they come out in; Weekly data are made monthly on each day
-    (complete months' means and the month so far) and put beside the monthly indicators.
+    (complete months' means and the month so far) and put beside the monthly indicators; Vintages (tables of them, one
+    per series) make the tracking real time: each day uses the vintage published by then, so each figure is as first
+    published and a later revision is news (a revision) on the day it comes out, instead of the data given cut to
+    what was published each day (which keeps later revisions).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -346,6 +363,12 @@ class TrackNowcast(Command):
                           Widget("choice", advanced=True, label="Order of releases",
                                  help="a bridge equation's or MIDAS model's news: each figure added in the order published, or "
                                       "each release's impact averaged over every order (Shapley values; slower)")] = "as released"
+    vintages: Annotated[str, Widget("object", source="VintageTable,VintageArchive", multiple=True, advanced=True,
+                                    help="tables of vintages, one per series (Vintages from ALFRED…, or Import vintages…): each day uses "
+                                         "the vintage published by then, so figures are as first published and revisions are news "
+                                         "when they come out; empty = the data given, cut to what was published each day")] = ""
+    title: Annotated[str, Widget("text", advanced=True, help="the charts' title, e.g. the question they answer; empty = the "
+                                                             "series and quarter")] = ""
 
     def validate(self, session: Session) -> list[str]:
         errors = _model_errors(session, self.model, self.variable, self.low, self.high)
@@ -362,7 +385,8 @@ class TrackNowcast(Command):
         else:
             days = _day_errors(self.before, self.after, self.step)
         return (_quarter_errors(self.quarter) + days + _group_errors(self.groups, names)
-                + _release_lag_errors(self.release_lags, names) + _real_time_errors(session, self.calendar, self.weekly))
+                + _release_lag_errors(self.release_lags, names) + _real_time_errors(session, self.calendar, self.weekly, self.vintages)
+                + _vintage_name_errors(session, self.vintages, names))
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -375,7 +399,9 @@ class TrackNowcast(Command):
             extra["reestimate"] = self.reestimate
         if self.release_lags.strip():
             extra["lags"] = _release_lags(self.release_lags)
-        extra.update(_real_time_arguments(self.calendar, self.weekly))
+        extra.update(_real_time_arguments(self.calendar, self.weekly, self.vintages))
+        if self.title.strip():
+            extra["label"] = self.title.strip()
         if self.news_order != "as released":
             extra["shapley"] = True
         return make_call("pymetrix:nowcast_tracking", output=self.name, recorded_by=self.command_id, model=Ref(self.model), low=Ref(self.low),

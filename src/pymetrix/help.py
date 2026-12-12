@@ -1674,7 +1674,10 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     federal holidays skipped, or holidays="UK" for bank holidays in England and Wales, "TARGET" for the euro area's
     TARGET2 closing days); merge() puts calendars together. as_of(...,
     calendar=), nowcast_backtest(..., calendar=) and nowcast_tracking(..., calendar=) then date each figure by its
-    actual release, and tracking adds the news up by release.
+    actual release, and tracking adds the news up by release. From vintages (Release calendar from vintages…), each
+    period's day is the first vintage that holds it, so a vintage that only revised earlier figures dates nothing:
+    give the vintages to the backtest or the tracking as well (nowcast_tracking(..., vintages=), Track a nowcast →
+    Vintages), and each revision counts on the day it came out.
 
     Vintages. read_vintages("GDPC1") reads every vintage of a FRED series from ALFRED (a FRED API key is needed): a
     table of reference periods by vintage date, with each period's first, second and latest release.

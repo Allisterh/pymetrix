@@ -26,7 +26,7 @@ from .nowcast import CombineNowcasts, DataAsOf, FillEdge, FitBridge, FitDynamicF
 from .nowcast_evaluation import BacktestNowcasts, NowcastBands, TrackNowcast  # Estimate > Mixed frequency: nowcast backtests, tracking and bands
 from .nowcast_tools import (AnalyseRevisions, ApplyTransformCodes, FitMixedFrequencyBVAR, FitQuantileBridge,  # noqa: F401 - the newer
                             FitTargetedPredictors, ImportVintages, NowcastQuantiles, ReadVintages, ReleaseCalendarFromTable,  # nowcasting tools
-                            ReleaseCalendarFromFred, ReleaseCalendarFromRules, WeeklyToMonthly)
+                            ReleaseCalendarFromFred, ReleaseCalendarFromRules, ReleaseCalendarFromVintages, WeeklyToMonthly)
 from .component_bridges import FitComponentBridge, NowcastComponents  # noqa: F401 - Estimate > Mixed frequency: component bridges
 # data and nowcasting dialogs: frequency conversion, aggregation, connectors, factors (with the ragged-edge tools above)
 from .data_tools import AggregateEntities, ConvertFrequency, LoadFromConnector
