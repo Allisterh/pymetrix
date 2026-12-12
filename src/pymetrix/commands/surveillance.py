@@ -102,6 +102,8 @@ class MakeSurveillanceHeatmap(Command):
         ("Latest heatmap", "the latest normalised readings as one column of colours"),
         ("Normalised", "the normalised values, coloured as the heatmap colours them"),
         ("Readings", "the readings themselves on the heatmap's calendar"),
+        ("Graph: <group>", "with groups and more than 20 rows, the heatmap of each group's rows alone"),
+        ("About", "how the heatmap is made, when its About text is given"),
     )
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -143,6 +145,12 @@ class MakeSurveillanceHeatmap(Command):
     colours: Annotated[Literal["auto", "RdBu_r", "Reds", "Blues", "Greens", "Greys"],
                        Widget("choice", advanced=True, help="the colour scale; automatic: blue to red around zero when readings "
                                                             "fall either side of it, blues otherwise")] = "auto"
+    legend: Annotated[str, Widget("text", advanced=True, help="what the colours show, in words, e.g. rules that flag a surge (0 to 4); "
+                                                       "empty = the normalisation's name")] = ""
+    note: Annotated[str, Widget("text", advanced=True, help="a note shown under the graph and the tables: how to read it, what to "
+                                                     "look at next")] = ""
+    about: Annotated[str, Widget("multiline", advanced=True, help="how the heatmap is made, for its About view: the definitions, "
+                                                           "the data and their caveats (a blank line between paragraphs)")] = ""
     annotate: Annotated[bool, Widget("checkbox", advanced=True, help="write each value in its cell (small heatmaps)")] = False
     date_format: Annotated[str, Widget("text", advanced=True, help="how dates are written under the cells, e.g. %b %y; empty = as periods")] = ""
     title: Annotated[str, Widget("text", advanced=True, help="the heatmap's title; empty = Surveillance heatmap")] = ""
@@ -218,7 +226,7 @@ class MakeSurveillanceHeatmap(Command):
             frequency=self.frequency.strip() or None, fill=self.fill, last=self.last or None,
             changes=tuple(int(float(c)) for c in _names(self.changes)), dendrogram=self.order == "cluster", annotate=self.annotate,
             date_format=self.date_format, title=self.title, cmap="" if self.colours == "auto" else self.colours,
-            labels=_labels(self.labels) or None)
+            labels=_labels(self.labels) or None, legend=self.legend.strip(), note=self.note.strip(), about=self.about.strip())
 
     def to_call(self) -> Any:
         from ..calls import make_call

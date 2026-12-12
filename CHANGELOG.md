@@ -15,7 +15,8 @@
   held) shows that a stress changes a driver against the baseline's flows, not a rebuilt baseline. It opens on each
   country's debt, history and the WEO's projections, each line named by its country, with a heatmap of the
   interest-growth differential by country and South Africa's stress tests behind it. Its steps have no typed code,
-  so a project opened without trusting code computes in full. `live=True` reads the WEO from the IMF through the SDMX connector (File → Refresh data…
+  so a project opened without trusting code computes in full, and the WEO snapshot travels with a saved project and
+  with File → Export → Script with its inputs. `live=True` reads the WEO from the IMF through the SDMX connector (File → Refresh data…
   then brings it up to date) and `countries=[...]` takes other economies. Without the plugin, `missing()` gives its
   install line and the Start window says "Requires the fiscal plugin."; `needs()` names the plugin's dialogs.
 - **Example dataset `weo_fiscal`:** the demo's read, exactly as the SDMX connector returned it: general government
@@ -168,6 +169,23 @@
 - **Surveillance heatmap: Row labels** (Advanced; `SurveillanceSpec(labels=)`): the rows' names as the heatmap and its
   tables show them, `series: name` for each (`gip: Industrial production; gemp: Employment`); its data keep the
   series' names.
+- **Surveillance heatmap: Legend, Note and About** (Advanced; `SurveillanceSpec(legend=, note=, about=)`): what the
+  colours show in words, in place of the normalisation's name (`rules that flag a surge (0 to 4)`); a note under the
+  graph and the tables (how to read it, where to go next); and how the heatmap is made, shown in a new **About** view.
+- **Surveillance heatmap: a region at a time.** A heatmap with groups and more than 20 rows has a **Graph: <group>**
+  view for each group, its average and its rows alone (`plot(group=...)`), readable where the whole is not.
+- **Surveillance heatmap: what the notes say.** The colour note follows the colours (`red is worse, blue is better`
+  on a diverging scale, `the darker, the higher` on a single colour: it said `red is worse` on blue ones too), and
+  notes say what hatching means and that a group's row is the mean over its rows with a value. The Latest table counts
+  the rows whose latest reading is from an earlier period than the latest (`11 of 56 rows' latest readings are from
+  before 2026Q2`) and, for a group's row, how many rows its average is over (**rows with a value**). Provenance gives
+  the periods shown and how many cells have no value.
+- **The capital inflows demo, after review:** it opens on the surge heatmap's Latest view, maximised, with a note on
+  where to go next; **why_brazil** traces one reading, Brazil's 3 of 4 in 2010Q4, to the four rules behind it; each
+  heatmap says what its colours show (rules that flag a surge, or a sudden stop, 0 to 4) and why a cell is hatched,
+  and its About view gives the data, the four rules, which use later quarters (so historical flags can change), and
+  agreement as distinct from severity. Its note on the live version is in About, not a typed step. The country rows
+  are named by their codes alone (`BRA`, not `surges_BRA`).
 
 ### Changed
 
@@ -203,6 +221,18 @@
   so. The historical scenario no longer fails when the baseline has no other flows, and the decomposition chart leaves
   out components that are zero in every year, which pushed the residual onto the real interest rate's colour.
 
+- **A shared project opens without trusting its typed code when that code is only comments** (a note on the steps):
+  there is nothing in it to run, so no question is asked and every other step runs. A shared copy of the capital
+  inflows or GDP nowcast demo opened with nothing trusted rebuilt no results.
+- **pymetrix's own examples are read when a project that is not trusted is opened**: they are installed with it, not
+  files of the user's (`Dataset.example` steps were held as reads outside the project).
+- **The IMF snapshots travel with the capital inflows demo.** A project keeps a copy of an example that is a snapshot of
+  a data service's data (`em_capital_flows`, `em_gdp`), and File → Export → Script with its inputs writes it to
+  `inputs/data` and checks it, as for data read from a file, so a later pymetrix with a newer snapshot still opens
+  the same numbers.
+- **Provenance names every source of a dataset with series added from another** (Add series from another dataset):
+  the capital inflows heatmaps' **data asked for** gave the IMF balance of payments only, not the WEO's GDP, and now
+  gives both with the snapshot's dates (retrieved, BOP updated, WEO released).
 - **A dataset changed in place is out of date when what any of its steps used has changed, not only its last
   step.** A dataset read and then changed by later steps (a series added from another dataset, series generated or
   filtered into it) counted as up to date as long as the last of those steps' inputs had not changed: refreshing

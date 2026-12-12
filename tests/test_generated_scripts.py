@@ -52,7 +52,7 @@ def _signatures(objects: dict) -> dict:
 
 
 @pytest.mark.parametrize("name", sorted(demos()))
-def test_the_generated_script_reproduces_the_session_headless(name):
+def test_the_generated_script_reproduces_the_session_headless(name, tmp_path):
     from pymetrix.demos import _PLUGIN_DIALOGS, missing
 
     gone = {d: why for d, why in missing(name).items() if d in _PLUGIN_DIALOGS}
@@ -70,7 +70,9 @@ def test_the_generated_script_reproduces_the_session_headless(name):
                                             ("PySide6", "shiboken6", "qtpy", "qtconsole", "matplotlib", "IPython"))))
     ''')
     env = {k: v for k, v in os.environ.items() if k not in ("QT_QPA_PLATFORM", "DISPLAY", "MPLBACKEND")}
-    run = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, env=env, timeout=600)
+    script = tmp_path / "probe.py"  # a file, not -c: a long script passes Windows' 32,767-character command line
+    script.write_text(probe, encoding="utf-8")
+    run = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, env=env, timeout=600)
     assert run.returncode == 0, run.stderr[-2000:]
     lines = {line.split(":", 1)[0]: line.split(":", 1)[1] for line in run.stdout.splitlines() if line.startswith(("RESULT:", "LOADED:"))}
     assert json.loads(lines["LOADED"]) == []  # no Qt, no plotting, no IPython

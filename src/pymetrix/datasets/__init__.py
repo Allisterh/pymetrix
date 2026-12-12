@@ -97,5 +97,9 @@ def path(name: str) -> Path:
 
 def load(name: str) -> Dataset:
     from ..data import Dataset
+    from ..models.source_files import confined_to_project
 
-    return Dataset.read(str(path(name)))
+    # an example is installed with pymetrix (or a plugin), not a file of the user's: read even while a project that is
+    # not trusted is opened, which reads nothing outside it
+    with confined_to_project(False):
+        return Dataset.read(str(path(name)))

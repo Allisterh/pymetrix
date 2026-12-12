@@ -519,9 +519,19 @@ def _vintage_text(request: Any) -> str | None:
     if policy == "file":
         return f"file {request.get('source', '')}" + (f", modified {request['modified']}" if request.get("modified") else "")
     if policy == "example":
-        return f"example data {request.get('name', '')} (pymetrix {request.get('package_version', '')})"
+        dates = request.get("dates") or {}
+        when = "; ".join(f"{_date_label(k)} {v}" for k, v in dates.items())
+        return f"example data {request.get('name', '')} (pymetrix {request.get('package_version', '')})" + (f": {when}" if when else "")
+    if policy == "combined":  # series added from other data: each source
+        return "; and ".join(filter(None, (_vintage_text(part) for part in request.get("parts", ()))))
     return {"user": "data given in code (pandas)", "direct": "arrays passed directly to the call (pymetrix.ols)",
             "unknown": "not recorded"}.get(policy, policy)
+
+
+def _date_label(key: str) -> str:
+    """A snapshot's date key in words: "retrieved", "bop_updated" -> "BOP updated", "weo_released" -> "WEO released"."""
+    first, _, rest = key.partition("_")
+    return " ".join(filter(None, (first.upper() if rest and len(first) <= 4 else first, rest.replace("_", " "))))
 
 
 def _readable(key: str, value: Any) -> Any:
@@ -1925,6 +1935,13 @@ def _register_surveillance() -> None:
     def _(obj: SurveillanceHeatmap) -> list[Section]:
         out: list[Section] = [*_figure(obj.plot), ("Latest", obj.latest_table()), *[("Latest heatmap", f) for _, f in _figure(obj.latest_plot)],
                               ("Normalised", obj.table()), ("Readings", obj.raw_table())]
+        groups = list(dict.fromkeys(obj.groups.values()))
+        if len(groups) > 1 and sum(1 for k in obj.kinds.values() if k == "series") > 20:  # too many rows to read at once
+            for g in groups:
+                out += [(f"Graph: {g}", f) for _, f in _figure(lambda g=g: obj.plot(group=g))]
+        about = obj.about_table()
+        if about is not None:
+            out.append(("About", about))
         if obj.spec.composite_rule != "none":
             out.append(("Composite weights", obj.weights_table()))
         if obj.linkage is not None:

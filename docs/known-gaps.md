@@ -777,10 +777,7 @@ an audit of the nowcasting workflow against central-bank practice):
     the WEO's GDP projections;
   - the WEO has no one-off measures, so the demo's structural balance is its cyclically adjusted balance; the WEO's
     own structural balance (`ggsb_npgdp`, IMF staff's gaps and one-offs) is in the data to compare;
-  - the history ends in 2025 for every country, whichever years the WEO marks as estimates;
-  - File → Export → Script with its inputs does not copy the installed `weo_fiscal` snapshot (example datasets are
-    read from the pymetrix installation, as with the other demos), so the script needs pymetrix installed; its
-    dataset meta gives the WEO release and the date it was read.
+  - the history ends in 2025 for every country, whichever years the WEO marks as estimates.
 
 ## Finance (plugin)
 

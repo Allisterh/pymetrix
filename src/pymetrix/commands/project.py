@@ -125,7 +125,7 @@ class ProjectCode:
 
     @property
     def needs_trust(self) -> bool:
-        return bool(self.steps) and not self.trusted
+        return any(not _comment_only(s) for s in self.steps) and not self.trusted  # notes in comments run anyway
 
     @property
     def confined(self) -> bool:
@@ -141,6 +141,14 @@ def _code_steps(commands: list[dict[str, Any]]) -> list[str]:
 
     return [e["fields"]["code"] for e in commands if (e.get("id") == "pymetrix:run_code" or e.get("command") == "RunCode")
             and _python(e["fields"]["code"]) is not None]
+
+
+def _comment_only(code: str) -> bool:
+    """Whether typed code is only comments (a note on the steps): there is nothing in it to run, trusted or not."""
+    from .code import _python
+
+    module = _python(code)
+    return module is not None and not module.body
 
 
 def _entry(command: Any, call: Any = None) -> dict[str, Any]:
@@ -645,12 +653,13 @@ def load_project(path: str | Path, trust: bool | None = None, changed_data: str 
         source_texts = _read_source_texts(z, manifest, path)  # and every version a step read
         attachments = _read_attachments(z, manifest)
         cache = _usable_cache(z, manifest, path, trust)
-    run_code = not steps or (is_trusted(fingerprint) if trust is None else trust)
+    code = [s for s in steps if not _comment_only(s)]  # a note in comments runs (it does nothing) whether trusted or not
+    run_code = not code or (is_trusted(fingerprint) if trust is None else trust)
     if steps and trust is True:
         remember(fingerprint, path.name)
-    if steps and not run_code:
+    if code and not run_code:
         warnings.warn(ProjectTrustWarning(
-            f"{path.name}: {len(steps)} step(s) of typed code were not run, because the project's code is not trusted. "
+            f"{path.name}: {len(code)} step(s) of typed code were not run, because the project's code is not trusted. "
             "Read it with project_code(path).steps; to run it, open the project with load_project(path, trust=True)."), stacklevel=2)
     from ..output import quiet_show
     from ..plugins import load
@@ -1025,9 +1034,10 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
         session.history.append(_deferred(session, stub, note=_wait_note(session.history, waits)))
         deferred |= set(outputs)
         return
-    if read_into and _keep_unread(session, stub, _outside_source(command), deferred):  # no copy: not read when untrusted
-        return
-    if not run_code and isinstance(command, RunCode) and command.replayable:
+    example = type(command).__name__ == "LoadExample" or getattr(command, "function", "") == "pymetrix:dataset.example"
+    if read_into and not example and _keep_unread(session, stub, _outside_source(command), deferred):  # no copy: not read when untrusted
+        return  # (an example, from a project saved without its copy, is installed with pymetrix: read as always)
+    if not run_code and isinstance(command, RunCode) and command.replayable and not _comment_only(command.code):
         session.history.append(CommandRecord(command, command.to_code(), ok=False, error=_NOT_RUN, skipped=True))
         return
     from ..data.conditions import ConditionError, check_condition
