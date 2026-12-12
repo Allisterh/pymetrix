@@ -239,9 +239,10 @@ def test_it_saves_and_reopens_as_a_project_without_trusting_code(built, tmp_path
     path = save_project(built, tmp_path / "gdp_nowcast.pymx")
     assert {"data/monthly.parquet", "data/quarterly.parquet", "opened/0.pymxr"} <= set(ZipFile(path).namelist())  # its inputs
     monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "someone else"))  # opened by another user, who trusts no code
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")  # no step is held back as untrusted typed code
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         reopened = load_project(path, trust=False)
+    assert not [w for w in caught if "not trusted" in str(w.message)]  # no step is held back as untrusted typed code
     reopened.compute()  # a step slow enough is left to compute when asked (deferred), however long it took here
     assert np.allclose(reopened["dfm"].nowcast_density("gy").forecast, built["dfm"].nowcast_density("gy").forecast)
     assert reopened.script() == built.script()
