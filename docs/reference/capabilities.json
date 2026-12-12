@@ -2,11 +2,11 @@
   "title": "Analytical tools",
   "count_definition": "Functions are the public API's functions and the classes a user sets up or fits (an estimator, a test, a filter, an identification scheme, a solver), each counted once: the names in pymetrix.__all__, the settings classes registered in the plugin registries but not exported (the diagnostic tests that test(...) runs, X-13 and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, -psets and -labbook). Not counted: what calls return (fitted results, test results, tables, figures), the methods of results (.irf, .forecast, .test), exceptions, constants, data and metadata records, session settings and plugin plumbing. Dialogs are the commands in the app's menus, the plugins' menus included (not the buttons and panels that edit a figure or a series).",
   "totals": {
-    "functions": 454,
+    "functions": 455,
     "dialogs": 241,
     "groups": 16,
-    "validated": 242,
-    "public_names": 731
+    "validated": 243,
+    "public_names": 732
   },
   "rows": [
     {
@@ -83,9 +83,9 @@
     },
     {
       "group": "Systems, IV & GMM",
-      "functions": 26,
+      "functions": 27,
       "dialogs": 2,
-      "validated": 21,
+      "validated": 22,
       "basic": {
         "label": "Two-stage least squares",
         "name": "IV",

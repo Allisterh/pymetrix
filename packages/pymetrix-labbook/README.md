@@ -65,7 +65,7 @@ note(session, "Kept the full sample: no breaks found", about="O1")
   brief's checks and the latest entries update as you work. **Verify workfile** runs `verify` on the project as last
   saved, **Verify submission…** runs `verify_submission` on a deposit's folder, and **Preview submission…** lists
   what an export into a deposit folder would write (`preview_submission`), writing nothing; each shows the report the
-  command line prints, with Copy.
+  command line prints, with Copy. **Review bundle…** writes a review bundle (see "A review bundle").
 - **What `verify` adds:** a brief written after the work began, objectives with no analysis, analyses linked to no
   objective (exploratory, labelled as such), and hypotheses added only after results on them existed.
 
@@ -502,7 +502,10 @@ zip (`study-review.zip` beside the workfile by default) that a referee or review
   authors and environments, each current fit with its recorded estimates and what the replay compared, what was
   tried, the declared branches and their verdicts, the external preparation steps and their checks, the deposit's
   files with their statuses and citations, the bundle's files with their SHA-256, and **How to check this**: the exact
-  `pymetrix-labbook verify`, `verify --strict`, `verify-submission`, `sessions` and `show` commands to run.
+  `pymetrix-labbook verify`, `verify --strict`, `verify-submission`, `sessions` and `show` commands to run;
+- `REVIEW.html`: the same report as a web page, for a reviewer who would rather not read Markdown. It is one
+  self-contained file, its style inline, with no script and no link to anything outside it, so it opens offline in
+  any browser.
 
 ```text
 # Review bundle: study.pymx
@@ -518,12 +521,19 @@ pymetrix-labbook verify-submission . --strict
 
 The bundle is deterministic: its entries are sorted and each has the same fixed time and permissions, so the same
 inputs give the same bytes. It records no personal path or host name of its own: files are named relative to the
-bundle, and `REVIEW.md` takes out the workfile's folder, writes the home folder as `~` and the host name as `<host>`.
+bundle, and `REVIEW.md` (and `REVIEW.html`, made from its text) takes out the workfile's folder, writes the home
+folder as `~` and the host name as `<host>`. The bundle's file table gives each file's SHA-256, and lists
+`REVIEW.html` without one: the report cannot hold its own digest.
 The workfile and its lab book are included as they are, since their entries are hash-chained: when the lab book
 quotes the folders the work was done in (a file read by its full path, where the project was saved), the bundle says
 so (`ReviewBundle.warnings`, and a note in `REVIEW.md`) without naming them. Declared branches and the prepared files
 of external steps are not included. The bundle is written whether the checks pass or not; the command exits 1 when
 the workfile (or its deposit) does not verify.
+
+In the app, the Lab book panel's **Review bundle…** writes the same bundle from the saved workfile: it asks where to
+save (`study-review.zip` beside the workfile by default), then reports the headline, the exit status the command
+would give (0 verified, 1 not), the warnings and the files, with Copy. Like **Verify workfile**, it bundles the
+project as last saved, and says so when the session has unsaved changes.
 
 ## Limits
 

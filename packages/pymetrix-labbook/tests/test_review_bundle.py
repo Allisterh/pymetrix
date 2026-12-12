@@ -1,7 +1,7 @@
 """A referee's review bundle, external preparation steps and the export preview: ``export_review_bundle`` writes one
-deterministic zip (the workfile, its lab book, the deposit and REVIEW.md) that checks offline and names no personal
-path or host; ``declare_external_step`` records a preparation run outside PyMetrix, which ``verify`` checks where its
-outputs are present; ``preview_submission`` lists what an export would write, writing nothing."""
+deterministic zip (the workfile, its lab book, the deposit, REVIEW.md and REVIEW.html) that checks offline and names
+no personal path or host; ``declare_external_step`` records a preparation run outside PyMetrix, which ``verify``
+checks where its outputs are present; ``preview_submission`` lists what an export would write, writing nothing."""
 
 import json
 import re
@@ -25,7 +25,7 @@ from pymetrix_labbook import (
     verify_submission,
 )
 from pymetrix_labbook.audit import read_lab_book
-from pymetrix_labbook.bundle import FIXED_TIME, REVIEW
+from pymetrix_labbook.bundle import FIXED_TIME, REVIEW, REVIEW_HTML
 from pymetrix_labbook.cli import main
 from pymetrix_labbook.submission import INVENTORY
 
@@ -193,13 +193,16 @@ def test_the_review_bundle_holds_everything_a_referee_needs_and_is_deterministic
     assert made.headline == "Workfile verified. The publication file and its numbers match the revised submission."
     with zipfile.ZipFile(made.path) as z:
         names = z.namelist()
-        assert names == sorted(names) == [REVIEW, INVENTORY, "labbook.jsonl", "results/fit.png", "study.pymx"]
+        assert names == sorted(names) == [REVIEW_HTML, REVIEW, INVENTORY, "labbook.jsonl", "results/fit.png",
+                                              "study.pymx"]
         assert all(i.date_time == FIXED_TIME and i.external_attr >> 16 == 0o100644 for i in z.infolist())
         assert z.read("study.pymx") == path.read_bytes()
         with zipfile.ZipFile(path) as workfile:
             assert z.read("labbook.jsonl") == workfile.read("attachments/labbook/labbook.jsonl")
         review = z.read(REVIEW).decode("utf-8")
-    assert review == made.review
+        page = z.read(REVIEW_HTML).decode("utf-8")
+    assert review == made.review and page == made.html
+    assert [n for n, _, _ in made.files] == names
     for heading in ("## Verification", "## Sessions and authors", "## Fits", "## Declared branches",
                     "## External preparation", "## Submission", "## Contents of this bundle", "## How to check this"):
         assert heading in review
@@ -245,7 +248,7 @@ def test_a_bundle_without_a_deposit_with_branches_and_a_failing_workfile(home, c
     save_project(k7, home / "study-k7")
     made = export_review_bundle(path, home / "review.zip", replay=False)
     with zipfile.ZipFile(made.path) as z:
-        assert z.namelist() == [REVIEW, "labbook.jsonl", "study.pymx"]
+        assert z.namelist() == [REVIEW_HTML, REVIEW, "labbook.jsonl", "study.pymx"]
     assert "- study-k7.pymx: " in made.review and "- study-gone.pymx: missing" in made.review
     assert "No submission inventory (SUBMISSION.json) names this workfile" in made.review
     assert "No preparation step run outside PyMetrix was declared" in made.review
@@ -262,5 +265,60 @@ def test_a_bundle_without_a_deposit_with_branches_and_a_failing_workfile(home, c
     assert main(["review-bundle", str(broken), "--no-replay"]) == 1
     with zipfile.ZipFile(home / "broken-review.zip") as z:
         assert "**NOT VERIFIED: " in z.read(REVIEW).decode("utf-8")
+        assert "<strong>NOT VERIFIED: " in z.read(REVIEW_HTML).decode("utf-8")
     with pytest.raises(ValueError, match="no such workfile"):
         export_review_bundle(home / "nowhere.pymx")
+
+
+def test_review_html_is_the_same_report_as_a_self_contained_page(study, tmp_path):
+    """REVIEW.html: REVIEW.md's content as one web page that reads offline (style inline, no script, no link out),
+    with the same redaction, listed in the bundle's file table, and the same bytes from the same inputs."""
+    deposit, path, _ = study
+    export_submission(path, stage="revised")
+    made = export_review_bundle(path)
+    page = made.html
+    assert page.startswith("<!DOCTYPE html>") and page.endswith("</html>\n") and "<style>" in page
+    lowered = page.lower()
+    for banned in ("<script", "javascript:", "http://", "https://", "//cdn", "<link", "<img", "<iframe", "src=",
+                   "href=", "@import", "url("):
+        assert banned not in lowered, banned
+    for heading in ("Verification", "Sessions and authors", "Fits", "Declared branches", "External preparation",
+                    "Submission", "Contents of this bundle", "How to check this"):
+        assert f"<h2>{heading}</h2>" in page
+    assert "<title>Review bundle: study.pymx</title>" in page and "<h1>Review bundle: study.pymx</h1>" in page
+    assert ("<strong>Workfile verified. The publication file and its numbers match the revised submission.</strong>"
+            in page)
+    assert "<th>Result</th>" in page and "<td>fit</td>" in page and "<code>results/fit.png</code>" in page
+    assert "pymetrix-labbook verify-submission . --strict" in page and "<pre><code>" in page
+    # the file table lists REVIEW.html, in both forms of the report
+    assert "| `REVIEW.html` | – | – (this report as a web page) |" in made.review
+    assert "<td><code>REVIEW.html</code></td>" in page
+    sizes = {n: (size, digest) for n, size, digest in made.files}
+    assert f"| `{REVIEW}` |" not in made.review  # the report cannot hold its own digest
+    assert f"| `study.pymx` | {sizes['study.pymx'][0]} | `{sizes['study.pymx'][1]}` |" in made.review
+    # the same redaction as REVIEW.md: no personal path, home folder or host name
+    assert str(tmp_path) not in page and str(Path.home()) not in page and str(deposit) not in page
+    host = socket.gethostname()
+    assert len(host) < 3 or host.lower() not in set(re.split(r"[^\w.-]+", page.lower()))
+    assert "Note: the lab book quotes the folders" in page
+    # deterministic: the same inputs, the same bytes, wherever the bundle goes (its name is in the commands)
+    (tmp_path / "elsewhere").mkdir()
+    again = export_review_bundle(path, tmp_path / "elsewhere")
+    with zipfile.ZipFile(made.path) as a, zipfile.ZipFile(again.path) as b:
+        assert a.read(REVIEW_HTML) == b.read(REVIEW_HTML) == page.encode("utf-8")
+        info = a.getinfo(REVIEW_HTML)
+        assert info.date_time == FIXED_TIME and info.external_attr >> 16 == 0o100644
+
+
+def test_review_html_renders_the_reports_markdown():
+    from pymetrix_labbook.bundle import _review_html
+
+    page = _review_html("# Review bundle: a<b>.pymx\n\n## Part\n\nText with `x | y` and **bold** & more\n"
+                        "continued.\n\n- one\n  - nested `<i>`\n- two\n\n| A | B |\n|---|---|\n"
+                        "| p \\| q | `r` |\n\n```bash\necho <x> && y\n```\n")
+    assert "<title>Review bundle: a&lt;b&gt;.pymx</title>" in page
+    assert "<p>Text with <code>x | y</code> and <strong>bold</strong> &amp; more continued.</p>" in page
+    assert "<ul><li>\none\n<ul><li>\nnested <code>&lt;i&gt;</code>\n</li></ul>\n</li><li>\ntwo\n</li></ul>" in page
+    assert "<tr><th>A</th><th>B</th></tr>" in page and "<tr><td>p | q</td><td><code>r</code></td></tr>" in page
+    assert "<pre><code>echo &lt;x&gt; &amp;&amp; y</code></pre>" in page
+    assert "<i>" not in page and "<b>" not in page

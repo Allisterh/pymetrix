@@ -10,7 +10,10 @@ The panel docks on the right (View → Lab book). It shows:
 - **Verify workfile**, which runs ``verify`` on the project as last saved, **Verify submission…**, which runs
   ``verify_submission`` on a publication deposit's folder, and **Preview submission…**, which lists what
   ``export_submission`` would write into a deposit folder (``preview_submission``: files, sizes, citations and
-  warnings), writing nothing; each shows the report, as the command line prints it, with Copy.
+  warnings), writing nothing; each shows the report, as the command line prints it, with Copy;
+- **Review bundle…**, which asks where to save (``<workfile>-review.zip`` beside the workfile by default) and writes
+  ``export_review_bundle``'s zip there, then reports its headline, the exit status ``review-bundle`` would give and
+  the bundle's warnings.
 
 Qt is imported only when the panel is built, so the lab book works without the app. The forms' text is parsed by
 plain functions (``parse_pairs``, ``parse_lines``), tested without a window.
@@ -141,7 +144,10 @@ def create_panel(app: Any) -> Any:
     preview_button = QtWidgets.QPushButton("Preview submission…")
     preview_button.setToolTip("List what an export of the saved workfile into a deposit folder would write, and the "
                               "warnings, without writing anything")
-    for b in (curve_button, verify_button, submission_button, preview_button):
+    bundle_button = QtWidgets.QPushButton("Review bundle…")
+    bundle_button.setToolTip("Write one zip a referee can check offline: the saved workfile, its lab book, the deposit "
+                             "when there is one, and REVIEW.md and REVIEW.html")
+    for b in (curve_button, verify_button, submission_button, preview_button, bundle_button):
         more.addWidget(b)
     more.addStretch(1)
     layout.addLayout(more)
@@ -433,7 +439,46 @@ def create_panel(app: Any) -> Any:
         app.status(f"Preview submission: {len(result.files)} publication file(s), {len(result.warnings)} warning(s)")
         return show_report("Preview submission", str(result))
 
+    def review_bundle(target: str | None = None) -> Any:
+        """``export_review_bundle`` of the saved workfile to a zip (asked for when not given; ``<workfile>-review.zip``
+        beside it by default), then what it found: the headline, the exit status and the warnings."""
+        from pathlib import Path
+
+        from .bundle import export_review_bundle
+
+        session = app.session
+        if session.path is None:
+            QtWidgets.QMessageBox.information(panel, "Review bundle", "Save the project first: a review bundle is made "
+                                                                      "from the saved workfile.")
+            return None
+        if target is None:
+            workfile = Path(session.path)
+            target, _ = QtWidgets.QFileDialog.getSaveFileName(panel, "Save the review bundle as",
+                                                              str(workfile.parent / f"{workfile.stem}-review.zip"),
+                                                              "Zip archive (*.zip)")
+            if not target:
+                return None
+        try:
+            made = checking(lambda: export_review_bundle(session.path, target))
+        except (ValueError, OSError) as exc:
+            QtWidgets.QMessageBox.warning(panel, "Review bundle", f"{session.path} cannot be bundled: {exc}")
+            return None
+        unsaved = ("This bundles the workfile as last saved; the session's unsaved changes are not in it.\n\n"
+                   if session.dirty else "")
+        status = 0 if made.ok else 1
+        lines = [f"Wrote {made.path}: {len(made.files)} file(s)", "", made.headline, "",
+                 f"Exit status: {status} ({'verified' if made.ok else 'not verified'}; the bundle is written "
+                 "either way)"]
+        if made.warnings:
+            lines += ["", "Warnings:"] + [f"- {w}" for w in made.warnings]
+        lines += ["", "Files:"] + [f"  - {name} ({size} bytes, SHA-256 {digest[:16]})"
+                                   for name, size, digest in made.files]
+        app.status(f"Review bundle: {made.headline}")
+        return show_report("Review bundle", unsaved + "\n".join(lines))
+
     verify_button.clicked.connect(verify_workfile)
+    bundle_button.clicked.connect(lambda: review_bundle())
+    panel.review_bundle = review_bundle
     submission_button.clicked.connect(lambda: verify_deposit())
     preview_button.clicked.connect(lambda: preview_deposit())
     panel.verify_workfile, panel.verify_submission = verify_workfile, verify_deposit  # for tests
