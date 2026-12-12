@@ -417,8 +417,11 @@ class Dataset:
         from ..datasets import load
 
         data = load(name)
+        # a snapshot of an outside source (a data service) says when it was read and its source's release dates
+        dates = {k: str(v) for k, v in (data.meta.extra or {}).items() if k == "retrieved" or k.endswith(("_updated", "_released"))}
         return Dataset(data.frame, data.axes, data.variables, data.flags,
-                       replace(data.meta, vintage={"policy": "example", "name": name, "package_version": __version__}))
+                       replace(data.meta, vintage={"policy": "example", "name": name, "package_version": __version__,
+                                                   **({"dates": dates} if dates else {})}))
 
     @classmethod
     @api("pymetrix:dataset.empty")
@@ -1363,7 +1366,15 @@ class Dataset:
                 note = f"{_frequency_word(there.freqstr, 0)} values repeated in each {_frequency_word(here_freq, 1)} of the year"
                 var = replace(var, description=" ".join(filter(None, [var.description, f"({note})"])))
             variables[n] = replace(var, name=n)
-        return Dataset(frame, self.axes, variables, self.flags, self.meta)
+        meta = self.meta
+        sources = [*(other.meta.extra or {}).get("added_from", ()), *([dict(other.meta.vintage)] if other.meta.vintage else [])]
+        added = list((meta.extra or {}).get("added_from", ()))
+        for request in sources:  # the data the added series came from: results from this dataset name them too
+            if request not in added and request != meta.vintage:
+                added.append(request)
+        if added:
+            meta = replace(meta, extra={**(meta.extra or {}), "added_from": added})
+        return Dataset(frame, self.axes, variables, self.flags, meta)
 
     @api("pymetrix:dataset.long")
     def long(self, entity: str = "entity", stubs: Sequence[str] | None = None, name: str | None = None,

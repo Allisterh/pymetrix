@@ -23,11 +23,11 @@ _DEMOS = {
                      "and the contribution of each observed series.",
     "policy_and_nonlinear": "The zero lower bound (OccBin), optimal policy under commitment and discretion, the best simple rule, "
                             "a parameter sweep, and a growth model at second order.",
-    "capital_inflows": "Surveillance of capital flows to 56 emerging markets (the IMF's emerging market and middle-income economies "
-                       "with quarterly data; IMF balance of payments, 2000Q1-2026Q2): "
-                       "how many of four published surge rules flag each country, and how many of their mirror images flag a sudden "
-                       "stop, in gross inflows and in net flows; a heatmap of each country's inflows against its own history, by "
-                       "region, and one of the group's inflows by type.",
+    "capital_inflows": "Which emerging markets saw unusual capital inflows? IMF balance of payments data for 56 emerging markets "
+                       "(the IMF's emerging market and middle-income economies with quarterly data, 2000Q1-2026Q2): how many of "
+                       "four published rules flag a surge, or a sudden stop, in each country, in gross inflows and in net flows; one "
+                       "reading traced back to its four rules; each country's inflows against its own history, by region, and the "
+                       "group's inflows by type. Rerun it all in Python from History or Script.",
     "gdp_nowcast": "A real-time nowcast of US real GDP growth in 2025Q2 from five monthly indicators (payrolls, industrial "
                    "production, retail sales, housing starts, real consumption): a bridge equation and a dynamic factor model "
                    "on the data as they stood each day (a release calendar by rule, ALFRED's vintages), the quarter's "
@@ -51,10 +51,10 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                       "the posterior is open (the mode behind it); identification and contributions are in Objects"),
     "policy_and_nonlinear": ((("commitment", "Graph"), ("zlb_episode", "Graph")),
                              "the zero-lower-bound episode is open (optimal policy behind it); the rest is in Objects"),
-    "capital_inflows": ((("inflows_heatmap", "Graph"), ("stops_heatmap", "Graph"), ("surges_heatmap", "Graph")),
-                        ("the surge heatmap is open: how many of four published rules flag a surge of gross inflows (sudden "
-                         "stops and the inflows heatmap behind it; net flows and inflows by type in Objects); Latest shows "
-                         "where each country stands now")),
+    "capital_inflows": ((("surges_heatmap", "Latest"),),
+                        ("the latest surge signals are open: how many of four published rules flag a surge of gross inflows "
+                         "in each country now; Graph is their history (Graph: <region>, one region's), and the notes under "
+                         "the table say where to go next")),
     "gdp_nowcast": ((("nowcast_bt", "Graph"), ("dfm", "Nowcast"), ("tracking", "News flow")),
                     ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
                      "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
@@ -103,9 +103,32 @@ _EM = {"Emerging and Developing Asia": "CHN IDN IND LKA MNG MYS PHL THA WSM",
        "Middle East and Central Asia": "ARM AZE EGY GEO IRQ JOR KAZ LBN PAK QAT",
        "Sub-Saharan Africa": "AGO CPV NAM SYC ZAF"}
 _COVERED = 0.95  # totals over the countries: in a quarter those reporting have at least this share of the group's GDP
-_LIVE_NOTE = '''# The two reads below are snapshots of the IMF's data installed with pymetrix, so this demo opens without the
-# network (each dataset's meta says when it was read). The same project reading the IMF live, which File > Refresh
-# data... brings up to date, is pymetrix.demo("capital_inflows", live=True) (and countries=[...] for others).'''
+# how the capital inflows demo's heatmaps are made, for their About views (paragraphs separated by blank lines)
+_ABOUT = """Data. The IMF's balance of payments (quarterly, US dollars) and the World Economic Outlook's GDP in US dollars
+(annual, the year's GDP in each of its quarters), read through the IMF's SDMX data service. Opened as a demo, the two
+reads are snapshots installed with pymetrix (their Provenance says when they were read and when the IMF last updated
+them), so the demo opens without the network; pymetrix.demo("capital_inflows", live=True) reads the IMF instead, and
+File > Refresh data... then brings every result up to date (countries=[...] for other economies).
+
+Gross inflows are non-residents' net incurrence of liabilities (direct, portfolio debt, portfolio equity and other
+investment), less the IMF's SDR allocations of 2009 and 2021, which are official, not market flows: foreigners' flows.
+Net flows are inflows less residents' outflows (their net acquisition of assets abroad), reserves and derivatives left
+out. Both are 4-quarter sums, % of GDP.
+
+Four published rules, adapted: Forbes and Warnock (2012): the year-on-year change in 4-quarter inflows more than two
+standard deviations above its mean over the last 20 quarters; Ghosh, Qureshi, Kim and Zalduendo (2014): inflows % of
+GDP in the top 30% of both the country's own readings and all the countries' (threshold), and in the highest of three
+k-means clusters of the country's readings (clusters); Hamilton's (2018) regression filter: the cycle more than one of
+the country's standard deviations above trend. Sudden stops are the same rules at the other end. Each rule is applied
+to each country's own data from 2000; a count is blank until all four can be applied.
+
+Historical flags, not monitoring at the time: Ghosh et al.'s rules and the Hamilton filter use the whole sample, so a
+quarter's flags can change when later quarters arrive, even if no old reading is revised; Forbes and Warnock's use only
+the quarters up to it.
+
+Agreement, not severity: a count says how many rules agree, not how large the inflow is; the inflows heatmap shows how
+far each reading is from the country's own 2008Q4-2019Q4 average, in its standard deviations. The rules share the data
+(Ghosh et al.'s two most of all), and a country with a short history has few readings to be unusual against."""
 _GDP_NOTE = '''# The three reads below are snapshots of FRED's and ALFRED's data installed with pymetrix, so this demo opens
 # without the network (each dataset's meta and the vintage file's description say where they are from). The same
 # project reading FRED and ALFRED live (a FRED API key for the vintages) is pymetrix.demo("gdp_nowcast", live=True).'''
@@ -117,7 +140,10 @@ _US_RULES = ("payems: first friday; indpro: 11th business day; rsafs: 11th busin
 _US_LAGS = "gdpc1=30"  # the advance estimate of GDP: about 30 days after the quarter (the calendar's rules are monthly)
 _US_MASK = "2020-03 to 2021-06"  # the pandemic's months, left out of estimation
 _Z_AGAINST = ("2008Q4", "2019Q4")  # the reference span of the z-scores: the first full 4-quarter sum to the eve of COVID
-_SURGES_FROM = "2007Q1"  # the surge heatmap's first column: Forbes-Warnock's rule needs 27 quarters of history (from 2000Q1)
+_SURGES_FROM = "2007Q1"
+_RULES = {"forbes_warnock": "Forbes and Warnock", "ghosh_threshold": "Ghosh et al., threshold",
+          "ghosh_clusters": "Ghosh et al., clusters", "hamilton": "Hamilton filter"}  # the four surge rules, as the rows name them
+_TRACED = ("2009Q1", "2012Q4")  # why_brazil's quarters: Brazil's surge of 2010-2011 and either side  # the surge heatmap's first column: Forbes-Warnock's rule needs 27 quarters of history (from 2000Q1)
 
 # The QPM demo (_qpm): Canada, data to 2026Q3 (the last quarter of GDP), forecast to 2029Q4
 _CA_END, _CA_FORECAST, _CA_ESTIMATE = "2026Q3", ("2026Q4", "2029Q4"), ("2000Q1", "2019Q4")
@@ -385,8 +411,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
         bop, weo = imf_reads(countries)
         s.run(LoadFromConnector("sdmx", bop, start="2000-Q1", options="entity=COUNTRY", name="flows"))
         s.run(LoadFromConnector("sdmx", weo, start="2000", options="entity=COUNTRY&name=gdp", name="gdp"))
-    else:
-        s.run_code(_LIVE_NOTE)
+    else:  # snapshots of the IMF's data installed with pymetrix (live=True reads the IMF: see _ABOUT)
         s.run(LoadExample("em_capital_flows", name="flows"))
         s.run(LoadExample("em_gdp", name="gdp"))
     s.run(GenerateSeries("group_gdp", "sum(gdp, time)", data="gdp"))  # the group's GDP each year, every country in it
@@ -404,7 +429,9 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     rows = ", ".join(f"inflows_{c}" for members in regions.values() for c in members)
     start, end = _Z_AGAINST
     s.run(MakeSurveillanceHeatmap(rows, data="by_country", normalise="zscore", groups=groups, order="group", reference_start=start,
-                                  reference_end=end, start=start, name="inflows_heatmap",
+                                  reference_end=end, start=start, name="inflows_heatmap", about=_ABOUT,
+                                  labels="; ".join(f"inflows_{c}: {c}" for members in regions.values() for c in members),
+                                  note="Red: inflows high for the country, as in a surge; blue: low, as in a sudden stop.",
                                   title=f"Gross capital inflows, 4-quarter sum, % of GDP: z-score against each country's {start}-{end}"))
     # the group's inflows by type: totals over the countries each quarter (on every country's row), as % of their GDP
     gen("reporting", "1 - isna(total)")  # 1 in a quarter the country's four inflows are all in
@@ -416,7 +443,8 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     s.run(MakeSurveillanceHeatmap("em_total_gdp, em_fdi_gdp, em_pdebt_gdp, em_pequity_gdp, em_other_gdp", data="em",
                                   normalise="zscore", reference_start=start, reference_end=end, start=start, name="types_heatmap",
                                   labels="em_total_gdp: Total; em_fdi_gdp: Direct investment; em_pdebt_gdp: Portfolio debt; "
-                                         "em_pequity_gdp: Portfolio equity; em_other_gdp: Other investment",
+                                         "em_pequity_gdp: Portfolio equity; em_other_gdp: Other investment", about=_ABOUT,
+                                  note=f"Totals over the countries reporting, when they have at least {_COVERED:.0%} of the group's GDP.",
                                   title=f"Gross inflows to the {len(countries)} by type, 4-quarter sum, % of their GDP: z-score against {start}-{end}"))
     # four published surge rules, each a 0/1 series per country (see the docstring), their mirror images for sudden
     # stops, and how many agree; for gross inflows (inflows, of total) and net flows (net_gdp, of net)
@@ -436,13 +464,34 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
             rules = " + ".join(f"{prefix}{rule}{end_}" for rule in ("forbes_warnock", "ghosh_threshold", "ghosh_clusters", "hamilton"))
             gen(f"{prefix}{what}", rules)
     s.run(ToWide("flows", "surges, stops, net_surges, net_stops", name="counts"))
+    traced = "BRA" in countries  # one reading traced back to its four rules: Brazil's surge of gross inflows in 2010Q4
+    if traced:
+        s.run(ToWide("flows", ", ".join(_RULES), name="rules"))
+        first, last = _TRACED
+        s.run(MakeSurveillanceHeatmap(", ".join(f"{rule}_BRA" for rule in _RULES), data="rules", normalise="level", composite="none",
+                                      start=first, end=last, name="why_brazil", colours="Reds", annotate=True,
+                                      legend="the rule flags a surge (1) or not (0)",
+                                      labels="; ".join(f"{rule}_BRA: {words}" for rule, words in _RULES.items()), about=_ABOUT,
+                                      note=("The surge heatmap's count for Brazil is the sum of these four rows: 3 of 4 in 2010Q4, "
+                                            "say, when all but Forbes and Warnock's flag it. Brazil's gross inflows themselves are "
+                                            "in inflows_heatmap: its Readings (% of GDP) and Normalised (z-score) views, row "
+                                            "inflows_BRA."),
+                                      title=f"Brazil, {first}-{last}: which of the four rules flag a surge of gross inflows"))
+    start_here = ("Latest: where each country stands now; Graph: their history (Graph: <region>, one region's). "
+                  + ("why_brazil traces one reading, Brazil in 2010Q4, to its four rules. " if traced else "")
+                  + "net_surges_heatmap counts the same rules on net flows: what changes when residents' outflows are included.")
     for what, title in (("net_stops", "Sudden stops of net capital flows"), ("net_surges", "Surges of net capital flows"),
                         ("stops", "Sudden stops of gross capital inflows"), ("surges", "Surges of gross capital inflows")):
         groups = "; ".join(f"{region}: {' '.join(f'{what}_{c}' for c in members)}" for region, members in regions.items())
         rows = ", ".join(f"{what}_{c}" for members in regions.values() for c in members)
+        kind = "surge" if what.endswith("surges") else "sudden stop"
         s.run(MakeSurveillanceHeatmap(rows, data="counts", normalise="level", thresholds="0.5, 1.5, 2.5, 3.5", groups=groups,
                                       order="group", composite="none", start=_SURGES_FROM, name=f"{what}_heatmap",
-                                      colours="Reds" if what.endswith("surges") else "auto",  # surges red, stops blue
+                                      colours="Reds" if what.endswith("surges") else "Blues",  # surges red, stops blue
+                                      legend=f"rules that flag a {kind} (0 to 4)", about=_ABOUT,
+                                      labels="; ".join(f"{what}_{c}: {c}" for members in regions.values() for c in members),
+                                      note=("Hatched: too little history for all four rules. "
+                                            + (start_here if what == "surges" else "")).strip(),
                                       title=f"{title}: how many of four published rules flag one (0 to 4)"))
 
 
@@ -516,7 +565,7 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
             s.run(ReadVintages(sid.upper(), start="1999-01" if sid in ids else "1999Q1", name=f"{sid}_vintages"))
         vintages = ", ".join(f"{sid}_vintages" for sid in [*ids, "gdpc1"])
     else:
-        s.run_code(_GDP_NOTE)
+        s.run_code(_GDP_NOTE)  # comments only: a shared copy opens with it, whether its typed code is trusted or not
         s.run(LoadExample("us_activity", name="monthly"))
         s.run(LoadExample("us_gdp", name="quarterly"))
         s.run(ImportVintages(us_vintages_file(), name="vintages"))
