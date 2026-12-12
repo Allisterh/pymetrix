@@ -88,6 +88,24 @@
   attribution under the IMF's terms for data (the source and terms are in their metadata);
   `scripts/make_em_capital_flows.py` rebuilds them, from the same addresses the live demo reads
   (`pymetrix.demos.imf_reads`).
+- **Demo: a real-time GDP nowcast** (`pymetrix.demo("gdp_nowcast")`, File → Open demo project and the Start window's
+  Demos page): US real GDP growth in 2025Q2 nowcast from five public-domain monthly indicators (payroll employment,
+  industrial production, retail sales, housing starts, real consumption), on the data as they stood each day. A
+  release calendar by rule (Release calendar from rules…, US federal holidays) dates each figure; the bridge equation
+  and the dynamic factor model are estimated on the data as known the evening before the advance estimate (Data as
+  known on a day…), the factor model's window giving its nowcast and 90% band; **Track a nowcast** follows the
+  bridge equation's nowcast through the quarter, release day by release day, each day's change split into each
+  indicator's order-free (Shapley) news; and a real-time backtest (2022Q1-2025Q1, every 14 days from 90 days before
+  each quarter's end) uses each day's ALFRED vintages and scores the nowcasts against GDP's first release, beside an
+  AR(1). Every step is one of the app's dialogs. `live=True` runs the same steps on FRED and ALFRED (the vintages
+  through ALFRED's API, which needs a FRED API key). The nowcast band from past errors
+  (`NowcastDensity.with_past_errors`) is not in the demo: it has no dialog yet.
+- **Example datasets `us_activity` and `us_gdp`, and `us_nowcast_vintages.csv`:** the demo's data, exactly as the FRED
+  connector reads them for 30 July 2025 (ALFRED's vintage of the day 2025Q2's GDP came out), and every ALFRED vintage
+  of the six series from June 2021 to that day as a long vintage file (File → Import vintages… reads it). Works of
+  the US federal government, in the public domain (the source agencies and terms are in their metadata);
+  purchasing managers' surveys are left out (the ISM's are not redistributable). `scripts/make_us_nowcast.py`
+  rebuilds them, through the connector and ALFRED's public download (no API key needed).
 - **Data → Panel → Add series from another dataset…** (`Dataset.add_from`): series from another dataset matched to this one's
   rows by period and, in a panel, by entity code (whatever the axes are called); a lower-frequency series is repeated
   in each period it covers (annual GDP in each quarter of its year), and a series without entities (a world price)
@@ -143,6 +161,10 @@
   (an adjusted forecast round), is recomputed as before. Projects are unchanged.
 - **`news(..., shapley=True)` no longer fails when nothing changed** between the two data sets (no new figures and no
   revisions); the order-free split is then empty and says so.
+- **A FRED read with a vintage gives that vintage.** `fred://GDPC1?vintage=2020-01-30` (and File → Load from
+  connector…'s Vintage for FRED) asked FRED's CSV download for it, which ignores the vintage and returns the latest
+  data, labelled as the vintage; it now reads ALFRED's download, which gives the data as published that day (no API
+  key needed, as before).
 
 ### Plugins
 

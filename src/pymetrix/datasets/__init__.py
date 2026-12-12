@@ -55,6 +55,12 @@ _DESCRIPTIONS = {
                         "inflows demo's data (scripts/make_em_capital_flows.py)",
     "em_gdp": "GDP in US dollars of the 56 emerging markets of em_capital_flows, 2000-2026, from the IMF's World Economic "
               "Outlook, exactly as the IMF SDMX connector reads it (scripts/make_em_capital_flows.py)",
+    "us_activity": "five US monthly activity indicators from 1999 as published by 30 July 2025 (ALFRED): payroll employment "
+                   "payems, industrial production indpro, retail sales rsafs, housing starts houst and real consumption "
+                   "pcec96, exactly as the FRED connector reads them (public domain: BLS, Federal Reserve Board, Census, "
+                   "BEA); with us_gdp and us_nowcast_vintages.csv, the GDP nowcast demo's data (scripts/make_us_nowcast.py)",
+    "us_gdp": "US real GDP gdpc1, quarterly from 1999, as published by 30 July 2025 (ALFRED: 2025Q2 its advance estimate), "
+              "exactly as the FRED connector reads it (public domain: BEA; scripts/make_us_nowcast.py)",
 }
 
 

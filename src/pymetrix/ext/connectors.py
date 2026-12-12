@@ -163,11 +163,15 @@ def read_fred(source: str, **kw: Any) -> Dataset:
     columns, variables = {}, {}
     freqs = set()
     for sid in ids:
-        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={urllib.parse.quote(sid)}"
-        if vintage:
-            url += f"&vintage_date={urllib.parse.quote(str(vintage))}"
+        # a vintage is ALFRED's download: FRED's own ignores vintage_date and gives the latest data
+        url = (f"https://alfred.stlouisfed.org/graph/alfredgraph.csv?id={urllib.parse.quote(sid)}"
+               f"&vintage_date={urllib.parse.quote(str(vintage))}" if vintage else
+               f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={urllib.parse.quote(sid)}")
         table = pd.read_csv(io.BytesIO(_get(url)), na_values=["."])
         date_col = table.columns[0]
+        dated = f"{sid}_{str(vintage).replace('-', '')}" if vintage else ""  # ALFRED names the column GDPC1_20200130
+        if dated and dated in table.columns and sid not in table.columns:
+            table = table.rename(columns={dated: sid})
         if sid not in table.columns:
             raise SpecificationError(f"FRED did not return {sid}: is the ID right?")
         index = _from_dates(pd.DatetimeIndex(pd.to_datetime(table[date_col])))
