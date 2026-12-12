@@ -5167,7 +5167,7 @@ do I… task pages are in the help.
 
 - **A scenario set: several named scenarios against one baseline, compared side by side and reported together.**
   `ScenarioSet` has a `baseline`: the one given (`scenarios(..., baseline="tight")`, the Baseline field of
-  **Model → Compare scenarios…**), else one named "baseline", else the first; `with_baseline(name)` compares the same
+  **Model → Scenarios → Compare scenarios…**), else one named "baseline", else the first; `with_baseline(name)` compares the same
   scenarios with another. `deviations(variable, percent=False)` gives each scenario less the baseline;
   `impact(variables, at="average" | "end" | "peak" | a period)` a scenario per row and a variable per column, how far
   each departs from the baseline; `plot(variables, deviations=True)` the departures, the baseline drawn first in the
@@ -6539,7 +6539,7 @@ do I… task pages are in the help.
     likelihood, with each regime's values estimated as `<parameter>@<regime>` (`phi_pi@2009Q1`, or the regime's name),
     with the parameter's own bounds and prior unless `specs`, `priors` or `bounds` name them. The fitted model keeps its
     regimes at the estimates, and its forecasts continue from the last of them.
-  - **In the app:** Regimes (under Advanced) in **Model → Estimate model…**, **Model → Forecast from estimated model…**
+  - **In the app:** Regimes (under Advanced) in **Model → Estimate model…**, **Model → Analysis → Forecast from estimated model…**
     and **Model → Solve…** (first-order solver), as text, recorded as `regimes="..."`.
   - Checked: regimes equal to the base model, or one regime throughout, give exactly the results without them (path,
     likelihood, estimates, forecast); a path through a new policy response, a temporary peg, a new inflation target and

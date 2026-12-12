@@ -553,11 +553,11 @@ an audit of the nowcasting workflow against central-bank practice):
 ## Models: solution and estimation
 
 - **A calibrated QPM (or any template) in dialogs** (found building the QPM demo, December 2026):
-  - Model → Forecast from estimated model… takes an estimated model only, and Model → Solve model… refuses a
+  - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a
     rational-expectations solution. A wholly calibrated template therefore has no dialog that forecasts it from its
     filtered state, or with draws for a fan; in code, `template.solve().solve(filtered, span)`. The demo estimates the
     four main shock sizes so that it has an estimated model.
-  - Model → Compare scenarios… solves Scenario objects made in code, or compares solutions already made. The demo
+  - Model → Scenarios → Compare scenarios… solves Scenario objects made in code, or compares solutions already made. The demo
     makes each scenario with Forecast from estimated model… and compares the solutions.
   - The sources of a template's values (`Template.with_sources`) are not carried to the estimated model's Parameters
     view.
