@@ -170,10 +170,11 @@ researcher's memory.
    workfile's replay, each apart ("Revised submission adds 1 fit; 2 coefficients changed beyond tolerance").
    `preview_submission` (`submission --dry-run`, and **Preview submission…** in the app) lists what an export would
    write, with each file's size and citations, and warns of undeclared outputs, missing files and unsaved changes,
-   writing nothing. `export_review_bundle` (`pymetrix-labbook review-bundle`) puts the workfile, its lab book, the
-   deposit and a `REVIEW.md` summary (the verify headline, sessions, fits, branches, external steps, and the exact
-   commands to repeat each check) in one deterministic zip a referee checks offline, with no personal path or host
-   name of its own.
+   writing nothing. `export_review_bundle` (`pymetrix-labbook review-bundle`, and **Review bundle…** in the app)
+   puts the workfile, its lab book, the deposit and a `REVIEW.md` summary (the verify headline, sessions, fits,
+   branches, external steps, and the exact commands to repeat each check), with `REVIEW.html`, the same summary as a
+   self-contained web page, in one deterministic zip a referee checks offline, with no personal path or host name of
+   its own.
 4. **What replay cannot check.** It lists typed Python, data read from outside without a fingerprint the verifier can
    reproduce, and steps with random draws but no seed.
 5. **The environment and the scope, as context.** Each open and save records the session's environment (Python,

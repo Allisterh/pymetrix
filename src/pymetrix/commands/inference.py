@@ -1,7 +1,8 @@
 """Dialogs for single-equation tests that need the data as well as the fit, and for heterogeneous panels:
 
 - Test > Weak-instrument tests: Anderson-Rubin and Moreira's conditional likelihood ratio (a test, or the confidence
-  set, found exactly), Stock-Wright S, and the C (difference-in-Sargan) test, on an equation estimated by IV or GMM;
+  set, found exactly), the tF interval (one instrument), Stock-Wright S, and the C (difference-in-Sargan) test, on an
+  equation estimated by IV or GMM;
 - Test > Non-nested tests: Davidson-MacKinnon's J and the Cox test, of one fitted equation against another;
 - Test > Omitted variables: regressors added to a fitted equation, tested jointly (Wald F, LR and LM forms);
 - Test > Gregory-Hansen cointegration test (beside Johansen cointegration);
@@ -72,8 +73,10 @@ def _fitted(session: Session, name: str, what: str) -> list[str]:
 
 # -- weak instruments -----------------------------------------------------------------------------------------------
 
-_IV_TESTS = Literal["anderson_rubin", "anderson_rubin_set", "conditional_lr", "conditional_lr_set", "stock_wright", "c_test"]
+_IV_TESTS = Literal["anderson_rubin", "anderson_rubin_set", "conditional_lr", "conditional_lr_set", "tf_interval", "stock_wright",
+                    "c_test"]
 _AR = ("anderson_rubin", "anderson_rubin_set")
+_TF = ("tf_interval",)
 _CLR = ("conditional_lr", "conditional_lr_set")
 _COVS = ("classic", "white", "hc0", "hc2", "hc3", "hc4", "hc5", "hac")
 
@@ -82,8 +85,8 @@ _COVS = ("classic", "white", "hc0", "hc2", "hc3", "hc4", "hc5", "hac")
 @dataclass(frozen=True)
 class InstrumentTests(Command):
     """Tests for instrumental-variable equations that stay valid however weak the instruments: Anderson-Rubin,
-    Moreira's conditional likelihood ratio and Stock-Wright; and the C test of whether some of the instruments are
-    valid.
+    Moreira's conditional likelihood ratio, the tF interval and Stock-Wright; and the C test of whether some of the
+    instruments are valid.
 
     Choose an equation estimated by IV or GMM (Estimate > Equation, method IV, LIML or GMM) and the data it was fitted
     to; the test uses its equation, its instruments and its sample.
@@ -101,6 +104,11 @@ class InstrumentTests(Command):
     estimate. It assumes homoskedastic errors: with a robust, HAC or clustered fit use Anderson-Rubin with the fit's
     covariance.
 
+    The tF procedure of Lee, McCrary, Moreira and Porter (2022), for one excluded instrument, keeps the 2SLS estimate
+    and its t-ratio but widens the interval by a factor that depends on the first-stage F, both with the fit's
+    covariance: 9.52 at F = 4, 1.75 at F = 10, 1 from F = 104.67 on, and the whole line when F is at most 3.84. It is
+    at the 95% level, that of the paper's table.
+
     Stock and Wright's S tests that every parameter of a GMM equation takes the given values: the continuously updated
     GMM objective there, chi-squared with as many degrees of freedom as instruments, again whatever their strength.
 
@@ -112,7 +120,7 @@ class InstrumentTests(Command):
     maturity: ClassVar[str] = "beta"
     schema_version: ClassVar[int] = 2  # 2: grid empty (the exact set) and cov "as fitted" by default
     example: ClassVar[str] = """
-        from pymetrix import GMM, IV, Dataset, Equation, anderson_rubin, anderson_rubin_set, c_test, conditional_lr_set, stock_wright
+        from pymetrix import GMM, IV, Dataset, Equation, anderson_rubin, anderson_rubin_set, c_test, conditional_lr_set, stock_wright, tf_interval
 
         card = Dataset.example("card")
         eq = Equation("lwage ~ educ + exper + black + south")
@@ -120,6 +128,7 @@ class InstrumentTests(Command):
         anderson_rubin_set(eq, card, "educ", ["nearc4", "nearc2"])                   # the values not rejected, exactly
         anderson_rubin_set(eq, card, "educ", ["nearc4", "nearc2"], cov="white")      # with robust errors
         conditional_lr_set(eq, card, "educ", ["nearc4", "nearc2"])                   # Moreira's CLR set
+        tf_interval(eq, card, "educ", ["nearc4"], cov="white")                     # the tF interval, one instrument
         gmm = GMM(instruments=["nearc4", "nearc2", "exper", "black", "south"])
         c_test(eq, card, gmm, ["nearc2"])                                          # is nearc2 a valid instrument?
         stock_wright(eq, card, gmm, {"const": 4.0, "educ": 0.1, "exper": 0.04, "black": -0.2, "south": -0.1})
@@ -130,17 +139,20 @@ class InstrumentTests(Command):
         ("lower, upper", ("the confidence set's pieces: one for an interval, two rays (-inf to a, b to inf) when "
                           "unbounded, (-inf, inf) for the whole line, none when empty; with a grid, each value, its "
                           "p-value and whether it is in the set")),
+        ("tF interval", ("the 2SLS estimate and standard error, the first-stage F, the adjustment factor and the 95% "
+                         "interval; whether the value is rejected")),
     )
     topics: ClassVar[tuple[str, ...]] = ("instrumental-variables", "diagnostic-tests")
 
     fit: Annotated[str, Widget("object", source="FittedEquation",
                                help="an equation estimated by IV or GMM: its equation, instruments and sample are used")]
-    test: Annotated[_IV_TESTS, Widget("choice", help="Anderson-Rubin or conditional LR (Moreira) test or confidence set (IV or "
-                                                     "GMM fits); Stock-Wright S and the C test (GMM fits)")] = "anderson_rubin"
+    test: Annotated[_IV_TESTS, Widget("choice", help="Anderson-Rubin or conditional LR (Moreira) test or confidence set, or the "
+                                                     "tF interval with one instrument (IV or GMM fits); Stock-Wright S and the "
+                                                     "C test (GMM fits)")] = "anderson_rubin"
     data: Annotated[str, Widget("object", source="Dataset", help="the data the equation was fitted to")] = "data"
-    endog: Annotated[str, Widget("text", show_if=("test", _AR + _CLR),
+    endog: Annotated[str, Widget("text", show_if=("test", _AR + _CLR + _TF),
                                  help="the endogenous regressor whose coefficient is tested; empty = the fit's first")] = ""
-    value: Annotated[float, Widget("number", min=-1e6, max=1e6, step=0.01, show_if=("test", ("anderson_rubin", "conditional_lr")),
+    value: Annotated[float, Widget("number", min=-1e6, max=1e6, step=0.01, show_if=("test", ("anderson_rubin", "conditional_lr", "tf_interval")),
                                    help="the coefficient's value under the null")] = 0.0
     grid: Annotated[str, Widget("text", advanced=True, show_if=("test", ("anderson_rubin_set",)),
                                 help="empty: the set found exactly; or values to test: low, high, points (e.g. -1, 1, 81), "
@@ -148,7 +160,7 @@ class InstrumentTests(Command):
     alpha: Annotated[float, Widget("number", min=0.001, max=0.5, step=0.01, show_if=("test", ("anderson_rubin_set", "conditional_lr_set")),
                                    help="significance level: the set has coverage 1 - alpha")] = 0.05
     cov: Annotated[Literal["as fitted", "classic", "white"], Widget(
-        "choice", show_if=("test", _AR),
+        "choice", show_if=("test", _AR + _TF),
         help="as fitted: the fit's covariance (robust, HAC or clustered as estimated); classic: the exact F test; white: "
              "robust to heteroskedasticity (HC1)")] = "as fitted"
     values: Annotated[str, Widget("text", show_if=("test", ("stock_wright",)),
@@ -157,7 +169,7 @@ class InstrumentTests(Command):
                                    help="the instruments whose validity is tested, among the fit's, e.g. nearc2")] = ""
     name: str = "iv_test"
     instruments: Annotated[str, Widget("text", advanced=True,
-                                       help="Anderson-Rubin and CLR: the excluded instruments; empty = the fit's")] = ""
+                                       help="Anderson-Rubin, CLR and tF: the excluded instruments; empty = the fit's")] = ""
     start: Annotated[str, Widget("period", advanced=True, help="first period; empty = the fit's sample")] = ""
     end: Annotated[str, Widget("period", advanced=True, help="last period; empty = the fit's sample")] = ""
 
@@ -226,9 +238,13 @@ class InstrumentTests(Command):
             return problems
         fit = session.objects[self.fit]
         try:
-            if self.test in _AR + _CLR:
-                if not self._excluded(fit):
+            if self.test in _AR + _CLR + _TF:
+                excluded = self._excluded(fit)
+                if not excluded:
                     return [f"{self.fit} has no excluded instruments: fit it by IV or GMM, or list them under Instruments"]
+                if self.test in _TF and len(excluded) != 1:
+                    return [f"the tF interval is for one excluded instrument; {self.fit} has {len(excluded)} "
+                            f"({', '.join(excluded)}): use the Anderson-Rubin set"]
                 self._endog(fit)
                 if self.test == "anderson_rubin_set":
                     self._grid()
@@ -262,6 +278,9 @@ class InstrumentTests(Command):
         if self.test == "conditional_lr_set":
             return make_call("pymetrix:conditional_lr_set", endog=self._endog(fit), instruments=self._excluded(fit),
                              alpha=self.alpha, **common)
+        if self.test == "tf_interval":
+            return make_call("pymetrix:tf_interval", endog=self._endog(fit), instruments=self._excluded(fit), value=self.value,
+                             **self._cov(fit), **common)
         if self.test == "stock_wright":
             return make_call("pymetrix:stock_wright", method=fit.method, values=_values(self.values), **common)
         return make_call("pymetrix:c_test", method=fit.method, suspect=_names(self.suspect), **common)

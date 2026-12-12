@@ -2932,6 +2932,9 @@ eq.fit(card, method=IV(endog=["educ"], instruments=["nearc4", "nearc2"], cov="wh
                                        # Anderson-Rubin with White's covariance: [0.1729, 0.3651]; no CLR
 anderson_rubin_set(eq, card, "educ", ["nearc4", "nearc2"], cov=Cluster("age"))   # without a fit, any covariance
 conditional_lr_set(eq, card, "educ", ["nearc4", "nearc2"], alpha=0.1)
+one = eq.fit(card, method=IV(endog=["educ"], instruments=["nearc4"]))
+one.tf_interval()                      # tF: F 35.18, factor 1.161, [0.1293, 0.3176] (the usual [0.1424, 0.3045])
+tf_interval(eq, card, "educ", ["nearc4"], cov="white")   # without a fit: F 36.90, factor 1.151
 ```
 
 - **Anderson-Rubin** (1949) regresses y - b x on the exogenous regressors and the excluded instruments and tests the
@@ -2944,14 +2947,21 @@ conditional_lr_set(eq, card, "educ", ["nearc4", "nearc2"], alpha=0.1)
   the same test (CLR in its chi-squared form). It is given for the classic covariance only: robust CLR tests
   (Kleibergen 2005, Andrews 2016) have no exact inversion and can lose power without homoskedasticity, so a robust,
   HAC or clustered fit reports Anderson-Rubin with its own covariance.
+- **tF** (Lee, McCrary, Moreira and Porter 2022), with one instrument: keep the 2SLS estimate and its t-ratio, but
+  compare |t| with c(F) instead of 1.96, c(F) set by the first-stage F computed with the same covariance as the
+  standard error; the interval is the 2SLS one with the standard error times c(F) / 1.96, the adjustment factor
+  (9.52 at F = 4, 1.75 at F = 10, 1 from F = 104.67 on; the whole line for F <= 3.84). c(F) is built by the paper's
+  construction, which makes the test reject exactly 5% at the worst-case correlation whatever the instrument's
+  strength, and matches its table. It is at the 5% level only and refused with several instruments or endogenous
+  regressors.
 - **A set is what the data allow**: a bounded interval; two rays, (-∞, a] ∪ [b, ∞), when the instruments cannot rule
   out large values of either sign; the whole line when they say nothing at that level; and, for Anderson-Rubin with
   more instruments than one, empty when no value fits every instrument (the over-identifying restrictions fail). CLR's
   set is never empty: it holds the LIML estimate. Each is written out as such, with its shape.
 - **Where they show**: the summary, under "Weak-instrument-robust inference", when the fit is cautioned for weak
   instruments; the window's Weak-IV robust tab always; **Test → Weak-instrument tests…** (Anderson-Rubin or
-  conditional LR, a test or the set, "as fitted" covariance by default); LP-IV's `weak_iv_robust()` table and tab, a
-  set at each horizon.
+  conditional LR, a test or the set, or the tF interval, "as fitted" covariance by default); LP-IV's
+  `weak_iv_robust()` table and tab, a set (and, with one instrument, a tF interval) at each horizon.
 
 ## Estimation by simulation
 

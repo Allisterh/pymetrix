@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-432 checks of 254 estimators and functions; 16 public estimators have no outside reference yet (rows with reference "none").
+434 checks of 255 estimators and functions; 16 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -427,6 +427,8 @@ Each row is one test that checks an estimator or function against something outs
 | `TemporalDisaggregation` | published (IMF QNA Manual 2017, Example 6.3, proportional Cholette-Dagum with AR error) | 16 benchmarked quarters (2013 extrapolated), quarterly BI ratios, the bias-adjusted indicator, the historical BI ratio, growth rates, annual totals and the AR extrapolation terms | half the last printed digit (0.05; 0.00005 for the ratios); q4 2012 at four decimals, a whole digit | `tests/test_qna_manual_examples.py::test_proportional_cholette_dagum_reproduces_example_6_3` |  |
 | `TemporalDisaggregation` | published (IMF QNA Manual 2017, Example 6.2, proportional Denton) | 16 benchmarked quarters (2013 extrapolated), quarterly BI ratios, annual totals | half the last printed digit (0.05; 0.00005 for the ratios) | `tests/test_qna_manual_examples.py::test_proportional_denton_reproduces_example_6_2` |  |
 | `terasvirta` | statsmodels OLS auxiliary regressions | statistics and p-values | 1e-9 | `tests/test_threshold_ar.py::test_linearity_tests` |  |
+| `tf_interval` | Lee, McCrary, Moreira and Porter (2022), the construction of c(F) | tF rejects 5% at \|rho\| = 1 for every f0, and no more for \|rho\| < 1 | 2e-4 | `tests/test_weak_iv_tf.py::test_the_construction_has_size_five_percent` |  |
+| `tf_interval` | Lee, McCrary, Moreira and Porter (2022), Table 3 (as in R ivDiag's tF) and text | tF critical values c(F) at 5% from the paper's construction; the 104.67 threshold | 0.01 (table rounding) | `tests/test_weak_iv_tf.py::test_the_critical_values_reproduce_the_published_table` |  |
 | `Theta` | statsmodels ThetaModel | forecasts and parameters | default | `tests/test_wrapper_example.py::test_theta_reproduces_statsmodels` |  |
 | `third_order` | closed form (the exact rule) | levels | 1e-11 | `packages/pymetrix-macro/tests/test_third_order.py::test_levels_equal_the_exact_rule` |  |
 | `ThreeSLS` | linearmodels IV3SLS | coefficients and standard errors | 1e-10 | `tests/test_systems.py::test_three_stage_least_squares_matches_linearmodels` | panel |
