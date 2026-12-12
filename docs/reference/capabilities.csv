@@ -195,6 +195,7 @@ Single equations & tests,TestEach,dialog,Test → Test each selected series…,
 "Systems, IV & GMM",SUR,class,pymetrix,yes
 "Systems, IV & GMM",System,class,pymetrix,yes
 "Systems, IV & GMM",SystemOLS,class,pymetrix,yes
+"Systems, IV & GMM",tf_interval,function,pymetrix,yes
 "Systems, IV & GMM",ThreeSLS,class,pymetrix,yes
 "Systems, IV & GMM",TwoSLS,class,pymetrix,yes
 "Systems, IV & GMM",FitSystem,dialog,Estimate → System of equations…,

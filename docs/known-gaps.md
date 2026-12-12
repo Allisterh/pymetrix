@@ -120,14 +120,15 @@ blocking you, say so: that is how priorities get set.
   Watson 2021) to go with it: a response there is a ratio of two reduced-form quantities at every horizon and
   impulse, with the VAR's coefficients estimated too, so its Anderson-Rubin set is not the single-equation one and is
   not computed; its bootstrap bands are not robust to a weak proxy.
-- **Weak-instrument-robust sets** (`fit.weak_iv_robust()`, `anderson_rubin_set`, `conditional_lr_set`) are for one
+- **Weak-instrument-robust sets** (`fit.weak_iv_robust()`, `anderson_rubin_set`, `conditional_lr_set`, `tf_interval`) are for one
   endogenous regressor in a linear equation: with several, only the joint Anderson-Rubin test of all their
   coefficients is meaningful and there is no projection-based or subvector set (Guggenberger, Kleibergen and
   Mavroeidis), and nonlinear (explicit-form) IV and GMM, systems and panel IV have none. Moreira's CLR is given for
   homoskedastic (classic) errors only; there is no robust CLR (Kleibergen 2005, or Andrews' 2016 conditional linear
-  combination tests), no Kleibergen K (LM) or J test set apart from the LM statistic in `conditional_lr`'s details,
-  and no tF procedure (Lee, McCrary, Moreira and Porter 2022): with one instrument the Anderson-Rubin set is the
-  efficient robust answer, with the fit's covariance. A weighted IV fit's sets use the weighted data; the standalone
+  combination tests), and no Kleibergen K (LM) or J test set apart from the LM statistic in `conditional_lr`'s
+  details. The tF procedure (Lee, McCrary, Moreira and Porter 2022, `tf_interval`) is for one instrument and the 5%
+  level only, that of the paper's table: no 1% or other levels, and no tF for several instruments (its extension
+  to them is not computed). A weighted IV fit's sets use the weighted data; the standalone
   `anderson_rubin` functions take no weights. LP-IV has Anderson-Rubin sets by horizon but its bands are not drawn
   from them, and its bootstrap bands are not robust to weak instruments.
 - **GMM on moment functions** (`MomentGMM`) is code only, with numerical derivatives, and has no dialog (a Python

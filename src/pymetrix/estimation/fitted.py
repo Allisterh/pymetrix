@@ -174,20 +174,39 @@ class FittedEquation(BackendResult):
         clustered), found exactly rather than over a grid, Moreira's conditional likelihood ratio (CLR) set when the
         covariance is classic (CLR here assumes homoskedastic errors), and both tests that the coefficient is
         ``value``. Each set may be an interval, two rays, the whole line or (Anderson-Rubin, over-identified) empty.
-        The summary shows them when the instruments are weak."""
+        With one instrument and ``alpha`` 0.05 it adds the tF interval (``tf_interval``). The summary shows them when
+        the instruments are weak."""
         from .weak_iv_robust import inference
 
+        stats = self._weak_iv_statistics("weak-instrument-robust sets are")
+        if not 0 < alpha < 1:
+            raise SpecificationError(f"alpha is a significance level between 0 and 1, not {alpha}")
+        return inference(stats, alpha, value)
+
+    def tf_interval(self, alpha: float = 0.05, value: float = 0.0) -> Any:
+        """The tF procedure of Lee, McCrary, Moreira and Porter (2022) for a linear IV, LIML, IV-GMM or GMM fit with one
+        endogenous regressor and one excluded instrument (``estimation.weak_iv_robust.tf_interval``): the 2SLS
+        estimate, its standard error with the fit's own covariance (classic, robust, HAC or clustered), the first-stage
+        F with that same covariance, the adjustment factor c(F) / 1.96 and the 95% interval estimate +- c(F) se, the
+        whole line when F <= 3.84; the factor is 1 from F = 104.67 on. ``value`` is tested (rejected when |t| > c(F)).
+        At the 5% level only (``alpha`` 0.05), that of the paper's table; refused with several instruments or
+        endogenous regressors, where the Anderson-Rubin set (``weak_iv_robust``) is the answer."""
+        from .weak_iv_robust import tf_interval
+
+        return tf_interval(self._weak_iv_statistics("the tF procedure is"), alpha, value)
+
+    def _weak_iv_statistics(self, what: str) -> Mapping[str, Any]:
+        """The statistics the weak-instrument-robust inference needs (``weak_iv_robust.statistics``), or why there are
+        none: several endogenous regressors, or a fit that does not keep them."""
         stats = self.extra.get("weak_iv_robust", None)
         if not stats:
             endog = self.extra.get("endog", None) or list(dict(self.extra.get("first_stage_F", None) or {}))
             if len(endog) > 1:
-                raise SpecificationError(f"weak-instrument-robust sets are for one endogenous regressor; this fit has "
+                raise SpecificationError(f"{what} for one endogenous regressor; this fit has "
                                          f"{len(endog)} ({', '.join(map(str, endog))})")
-            raise SpecificationError("weak-instrument-robust sets need a linear IV, LIML, IV-GMM or GMM fit with one "
-                                     "endogenous regressor (a fit saved before pymetrix 0.1.0a28 has to be estimated again)")
-        if not 0 < alpha < 1:
-            raise SpecificationError(f"alpha is a significance level between 0 and 1, not {alpha}")
-        return inference(stats, alpha, value)
+            raise SpecificationError(f"{what} for a linear IV, LIML, IV-GMM or GMM fit with one endogenous regressor "
+                                     "(a fit saved before pymetrix 0.1.0a28 has to be estimated again)")
+        return stats
 
     def _result_cautions(self) -> tuple[str, ...]:
         """What this fit says about itself beyond its optimiser's status (``metadata.result_cautions``): weak
@@ -588,8 +607,9 @@ def forecast_weights(fit: Any, data: Dataset, rows: Any) -> np.ndarray | None:
 WEAK_INSTRUMENTS = "Weak instruments: "  # how a weak-instrument caution starts (metadata.is_result_caution)
 
 _ROBUST_TESTS = ("test the coefficients with the weak-instrument-robust Anderson-Rubin test or confidence set, the conditional "
-                 "likelihood ratio (CLR) set or Stock-Wright (Test → Weak-instrument tests…; fit.weak_iv_robust(), "
-                 "anderson_rubin_set, conditional_lr_set, stock_wright)")
+                 "likelihood ratio (CLR) set or Stock-Wright, or with one instrument use the tF interval (Test → "
+                 "Weak-instrument tests…; fit.weak_iv_robust(), anderson_rubin_set, conditional_lr_set, tf_interval, "
+                 "stock_wright)")
 
 
 def weak_instrument_lines(extra: Mapping[str, Any]) -> list[str]:

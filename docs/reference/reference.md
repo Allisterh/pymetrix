@@ -1,6 +1,6 @@
 # PyMetrix command and function reference
 
-Generated from the code at version 0.1.0a27: 285 dialog commands, 456 API calls, 113 settings classes, 232 other public names and 143 external library functions (`python scripts/make_api_reference.py`).
+Generated from the code at version 0.1.0a27: 285 dialog commands, 457 API calls, 113 settings classes, 232 other public names and 144 external library functions (`python scripts/make_api_reference.py`).
 
 **How to read it.** *UI* means a dialog in the desktop app records it; everything here can also be used headlessly (scripts, notebooks, the MCP server), since every dialog step is recorded as the Python call shown. *Wrapper* means PyMetrix passes the work to one library function, mapping its settings to that function's arguments (the adapter); *PyMetrix* means PyMetrix's own code, with the library functions it calls listed. The library functions are found by scanning the source, following calls up to two steps through PyMetrix's own functions and methods.
 
@@ -258,7 +258,7 @@ Each dialog runs the API call(s) shown, so the same step can be written in Pytho
 | Test → Test each selected series… | `TestEach` | test, data='data', series, selection, options, name='tests' | selection.test | Results | depends on the method chosen | Run the same test on each selected series, e.g. a unit-root test, with the results in one table. Tick the series here, or choose a selection made with Data > Select series. |
 | Test → Threshold VAR linearity (Tsay)… | `ThresholdLinearityTest` | tvar, draws=200, name='tsay', seed=0 | fitted_threshold_var.test | Any |  | Tsay's sup-LR test that a threshold VAR is in fact linear (one regime). |
 | Test → VECM restrictions and stability… | `VECMRestrictionTest` | vecm, test='cointegrating vectors', h_matrix, variables, start, draws=199, name='vecm_test', seed=0 | fitted_vecm.test_beta, fitted_vecm.test_weak_exogeneity, fitted_vecm.fluctuation_test | TestResult |  | Tests on a fitted VECM: Johansen's likelihood-ratio tests of restrictions on the cointegrating vectors and of weak exogeneity, and Hansen and Johansen's fluctuation test of the eigenvalues' constancy. |
-| Test → Weak-instrument tests… | `InstrumentTests` | fit, test='anderson_rubin', data='data', endog, value=0.0, grid, alpha=0.05, cov='as fitted', values, suspect, name='iv_test', instruments, start, end | anderson_rubin, anderson_rubin_set, conditional_lr, conditional_lr_set, stock_wright, c_test | Any |  | Tests for instrumental-variable equations that stay valid however weak the instruments: Anderson-Rubin, Moreira's conditional likelihood ratio and Stock-Wright; and the C test of whether some of the instruments are valid. |
+| Test → Weak-instrument tests… | `InstrumentTests` | fit, test='anderson_rubin', data='data', endog, value=0.0, grid, alpha=0.05, cov='as fitted', values, suspect, name='iv_test', instruments, start, end | anderson_rubin, anderson_rubin_set, conditional_lr, conditional_lr_set, tf_interval, stock_wright, c_test | Any |  | Tests for instrumental-variable equations that stay valid however weak the instruments: Anderson-Rubin, Moreira's conditional likelihood ratio, the tF interval and Stock-Wright; and the C test of whether some of the instruments are valid. |
 | Text → Clean corpus… | `CleanCorpus` | corpus='corpus', lowercase=True, numbers='keep', dates='keep', stopwords='basic', extra_stopwords, min_length=2, strip_boilerplate, name='corpus' | corpus.clean | Corpus |  | Set how a corpus's words become terms: case, stop words, numbers, dates and boilerplate. |
 | Text → Compare numbers of topics… | `TextCompareTopics` | corpus='corpus', level='Documents', numbers='5, 10, 15, 20', engine='variational', seed=20261208, iterations=200, holdout_every=5, min_df=2.0, max_df=0.9, name='topic_comparison' | topic_model.compare | TopicComparison |  | Compare topic models with several numbers of topics: coherence and held-out perplexity. |
 | Text → Complexity… | `TextComplexity` | corpus='corpus', flesch_kincaid=True, reading_ease=True, words_per_sentence=True, syllables_per_word=False, jargon='None', jargon_path, syllables='rules', sentences='rules', name='readability' | complexity | Any |  | Measure readability and jargon: Flesch-Kincaid grade, reading ease, words per sentence, jargon share. |
@@ -714,6 +714,7 @@ Each dialog runs the API call(s) shown, so the same step can be written in Pytho
 | `new_keynesian` | `new_keynesian(sigma=1.0, beta=0.99, kappa=0.1, rho=0.8, phi_pi=1.5, phi_y=0.5, pi_ss=2.0, r_ss=1.0, growth=2.0, shock_sd=None, lower_bound=None)` | Template | Model → Template model… | pymetrix | The three-equation New Keynesian model. ``phi_pi`` above one satisfies the Taylor principle; below one the solution is not unique (``check()`` says so). ``lower_bound`` (percent a year, e.g. 0) puts an effective lower bound on the policy rate: ``i ~ max(rul… |
 | `qpm` | `qpm(open=True, beta_ld=0.1, beta_lag=0.85, beta_rrgap=0.1, beta_zgap=0.05, beta_rw=0.25, alpha_pild=0.2, alpha_ygap=0.3, alpha_z=0.1, delta_z=0.5, gamma_rslag=0.5, gamma_pi=2.0, gamma_ygap=0.5, pi_ss=2.0, g_ss=3.0, rr_bar_ss=2.7, dz_ss=0.0, rho_g=0.9, rho_rr_bar=0.9, rho_pi_tar=0.9, rho_dz_bar=0.9, rho_y_rw=0.85, rho_pi_rw=0.8, rho_rs_rw=0.8, rho_rr_bar_rw=0.9, pi_rw_ss=2.5, rr_bar_rw_ss=2.3, unemployment=False, tau1=0.1, tau2=0.75, tau3=0.025, tau4=0.025, u_ss=5.0, shock_sd=None)` | Template | Model → Template model… | pymetrix | The quarterly projection model (QPM) of Berg, Karam and Laxton (2006), for a small open economy: an IS curve, a Phillips curve, uncovered interest parity with partly backward-looking expectations and a forward-looking policy rule, in gaps from the trends (p… |
 | `rbc` | `rbc(alpha=0.33, beta=0.99, delta=0.025, shock_sd=None)` | Template | Model → Template model… | pymetrix | The stochastic growth model: consumption, capital (end of period) and output, with a technology shock. |
+| `tf_interval` | `tf_interval(equation, data, endog, instruments, alpha=0.05, cov='classic', value=0.0, span=None, hac_lags=None, hac_correction=True)` | Any | Test → Weak-instrument tests… | pymetrix | The tF procedure of Lee, McCrary, Moreira and Porter (2022) for the coefficient on ``endog`` with one excluded instrument: the 2SLS estimate and its standard error with the covariance ``cov`` (``"classic"``, ``"white"``, ``"hc0"``, ``"hac"`` with ``hac_lags… |
 | `Theta.fit` | `Theta.fit(data, span=None)` | FittedTheta | Estimate → Theta method… | **Wrapper** of `statsmodels.tsa.forecasting.theta.ThetaModel` (statsmodels) | Estimate the smoothing parameter and the trend on the periods of ``span``. |
 | `ThresholdAR.fit` | `ThresholdAR.fit(data, span=None)` | FittedThresholdAR | Estimate → Threshold autoregression… | pymetrix | Estimate on the periods of ``span`` (first, last): least squares in each regime at every candidate threshold (and delay, when it is 0), keeping the one with the smallest sum of squared residuals. |
 | `threshold_var` | `threshold_var(data, variables, lags=1, threshold=None, delay=1, trim=0.15, span=None)` | FittedThresholdVAR | Estimate → Threshold VAR… | pymetrix | A two-regime threshold VAR (Tsay 1998), split by ``threshold`` (default: the first variable) ``delay`` periods back. |
@@ -1207,7 +1208,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.integrate.quad` | and 3 internal helpers |
 | `scipy.interpolate.BSpline.design_matrix` | and 1 internal helper |
 | `scipy.io.loadmat` | DynareModel (mode_file); and 1 internal helper |
-| `scipy.optimize.brentq` | and 4 internal helpers |
+| `scipy.optimize.brentq` | and 5 internal helpers |
 | `scipy.optimize.least_squares` | MIDAS (_fit); arfima; bilinear; minimum_distance; and 5 internal helpers |
 | `scipy.optimize.linprog` | and 2 internal helpers |
 | `scipy.optimize.minimize` | FactorModel.fit; SmoothTransitionAR.fit; StateSpace.fit; StochasticFrontier (estimation methods) (estimate); TransferFunction.fit; diffusion; duration_model; garch_in_mean; mixed_logit; osr; pooled_mean_group; varma; and 26 internal helpers |
@@ -1234,8 +1235,8 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.special.log_ndtr` | and 6 internal helpers |
 | `scipy.special.logsumexp` | BMA.fit; and 2 internal helpers |
 | `scipy.special.multigammaln` | and 2 internal helpers |
-| `scipy.special.ndtr` | Probit (mean); and 5 internal helpers |
-| `scipy.special.ndtri` | TwoPieceNormal (band); and 2 internal helpers |
+| `scipy.special.ndtr` | Probit (mean); and 6 internal helpers |
+| `scipy.special.ndtri` | TwoPieceNormal (band); and 4 internal helpers |
 | `scipy.special.ndtri_exp` | and 1 internal helper |
 | `scipy.special.stdtr` | and 1 internal helper |
 | `scipy.stats.beta.logpdf` | and 1 internal helper |
@@ -1260,6 +1261,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.stats.logistic.cdf` | and 2 internal helpers |
 | `scipy.stats.ncx2.logpdf` | and 1 internal helper |
 | `scipy.stats.norm.cdf` | Breitung (tests) (run); CUSUM (tests) (run); FisherADF (tests) (run); ImPesaranShin (tests) (run); Kao (tests) (run); LevinLinChu (tests) (run); Pedroni (tests) (run); Westerlund (tests) (run); and 5 internal helpers |
+| `scipy.stats.norm.isf` | and 3 internal helpers |
 | `scipy.stats.norm.logcdf` | StochasticFrontier (estimation methods) (estimate) |
 | `scipy.stats.norm.logpdf` | StochasticFrontier (estimation methods) (estimate); diffusion; and 8 internal helpers |
 | `scipy.stats.norm.logsf` | and 2 internal helpers |
