@@ -265,3 +265,14 @@ def test_a_project_opened_without_trusting_code_computes_in_full(s, tmp_path):
 
     reopened = load_project(save_project(s, tmp_path / "debt.pymx"), trust=False)
     assert {f"dsa_{c}" for c in COUNTRIES} | {"debt_paths", "rg_heatmap", "growth_ZAF"} <= set(reopened.objects)
+
+
+def test_the_views_the_website_shows_keep_their_names(s):
+    """The pymetrix website's slideshow shows these objects' views and the script's growth_ZAF line: renaming any of
+    them breaks it, so a change here goes with one there."""
+    from pymetrix.views import view_sections
+
+    for obj, view in (("debt_paths", "Figure"), ("dsa_ZAF", "Assumptions"), ("history_ZAF", "Decomposition"),
+                      ("growth_ZAF", "Stress tests"), ("rg_heatmap", "Graph")):
+        assert view in [t for t, _ in view_sections(s[obj])], (obj, view)
+    assert any(line.startswith("growth_ZAF = stress_debt(profile_ZAF") for line in s.script().splitlines())
