@@ -4,6 +4,44 @@
 
 ### Added
 
+- **Demo: a quarterly projection model for Canada** (`pymetrix.demo("qpm")`, File → Open demo project and the Start
+  window's Demos page). Berg, Karam and Laxton's QPM is taken from Statistics Canada's and FRED's data to 2026Q3 to a
+  forecast, with every step a dialog (no typed code, so the project opens untrusted):
+  - the data: monthly and business-daily series are averaged to quarters, and the seven observed series are derived
+    and labelled;
+  - the calibration has a source for every value: BKL's coefficients for Canada, and the steady state from the Bank of
+    Canada's April 2026 estimates (potential growth 1.5%, a neutral real rate of 0.75%, the US's 1%);
+  - the four main shock sizes are estimated on 2000-2019;
+  - the Kalman filter gives the output gap (-0.7% in 2026Q3, standard error 0.6), the neutral real rate and the trend
+    real exchange rate, with a figure of the three;
+  - the forecast runs to 2029Q4, with a fan chart of inflation whose width comes from 1,000 draws of the estimated
+    shocks and whose balance of risks is a stated judgement, with the chance of leaving the 1-3% range;
+  - a scenario holds the Bank of Canada's actual rate rises of October and December 2026, compared with the rule's
+    baseline;
+  - five policy rules' prescriptions sit beside the actual rate, with the QPM's own gap, target and neutral rate.
+
+  The demo opens on the fan chart. `live=True` reads the same periods from Statistics Canada and FRED, which needs
+  no key.
+- **Example datasets `ca_quarterly`, `ca_monthly` and `ca_daily`:** the QPM demo's data. They hold Canada's real GDP,
+  its CPI (seasonally adjusted) and the Bank of Canada's target rate (business daily) from Statistics Canada, and US
+  real GDP, the CBO's potential GDP, the US CPI, the federal funds rate and Canadian dollars per US dollar from FRED,
+  from 1999 to 2026Q3. Each is exactly as the statcan:// and fred:// connectors read it on 12 December 2026, under the
+  Statistics Canada Open Licence or in the public domain. `scripts/make_ca_qpm.py` rebuilds them.
+- **Statistics Canada and Bank of Canada connectors:** `statcan://v62305752,v41690914` reads Statistics Canada's
+  vectors through its Web Data Service, and `boc://V39079,FXUSDCAD` reads the Bank of Canada's series through Valet.
+  Neither needs a key, and both are offered by File → Load from connector…. A StatCan series keeps its title, unit and
+  scale (millions are scale 6), and its vintage is its latest release; a Valet series keeps the Bank's label and unit.
+- **Where a template's values come from:** `Template.with_sources({"g_ss": "...", "sd_e_pi": "..."})`, and **Sources**
+  in Model → Template model… (one `parameter: source` a line, `sd_<shock>` for a shock's size). The window's Parameters
+  and Shocks views show a Source column, and the script keeps the sources.
+- **A fan chart from a model's forecast with draws:** Forecast → Fan chart… takes a forecast from Model → Forecast
+  from estimated model…. With Uncertainty from: forecast, the width in each period is the standard deviation of the
+  forecast's stochastic simulation, so a calibrated or estimated model's forecast gets a fan and a balance of risks
+  without typed code. A fan chart is titled with its variable's description.
+- **Compare scenarios on chosen variables:** `ScenarioSet.showing(variables)`, and **Variables** in Model → Compare
+  scenarios…, put the variables that matter (the policy rate, inflation, the gap) first in a comparison's charts and
+  tables. Each panel is titled with the variable's description.
+
 - **The tF procedure (Lee, McCrary, Moreira and Porter 2022) for one endogenous regressor and one instrument.**
   `fit.tf_interval(value=0)` on a linear IV, LIML, IV-GMM or GMM fit, and `tf_interval(eq, data, endog, [z],
   cov=...)` without one, keep the 2SLS estimate and t-ratio but compare |t| with c(F), a critical value set by the
@@ -165,6 +203,14 @@
   other's refreshed ones, whichever was read first.
 
 ### Fixed
+
+- **Daily data convert to quarters.** Data → Transform → Convert frequency… (`Dataset.to_freq`) left a period
+  missing unless every day of it had a value, so a business-daily series (no weekends, holidays missing) gave no
+  quarters at all. A period of daily data now needs a value in each week that holds at least three of its business
+  days: a quarter the data have not reached yet is still left missing.
+- **An estimated model's filtered variables keep the model's descriptions.** The estimate rebuilt the model without
+  them, so Kalman filter… on an estimated template gave unlabelled `y_gap`, `rr_bar`...; they are labelled again, and
+  `<variable>_se` is labelled as its standard error.
 
 - **A dataset changed in place is out of date when what any of its steps used has changed, not only its last
   step.** A dataset read and then changed by later steps (a series added from another dataset, series generated or

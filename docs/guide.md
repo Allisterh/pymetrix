@@ -1402,13 +1402,17 @@ Dataset.read("worldbank://NY.GDP.MKTP.CD?country=WSM;TON;FJI&date=2000:2023")   
 Dataset.read("sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A?startPeriod=2015-01")
 Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=COUNTRY")      # a panel by a dimension
 register_sdmx_provider("MYCB", "https://data.mycb.org/sdmx/data/{flow}/{key}")  # your own warehouse
+Dataset.read("statcan://v62305752,v41690914?start=2000-01")       # Statistics Canada vectors (one frequency a read)
+Dataset.read("boc://V39079,FXUSDCAD?start=2024-01-01")             # the Bank of Canada's Valet series
 ```
 
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the
 provider's titles, and record their source. When the provider says when the data were
 released or updated (the World Bank, Eurostat, the IMF), that date is the series'
 vintage. The connectors use only the standard library and the providers' public web
-services (`pymetrix.ext.connectors`, a bundled reference plugin).
+services (`pymetrix.ext.connectors`, a bundled reference plugin; Statistics Canada's Web Data Service and the Bank of
+Canada's Valet in `pymetrix.ext.canada`, neither needing a key: a StatCan vector is labelled with its title, unit and
+scale and dated by its latest release, a Valet series by the Bank's label and unit).
 
 **File → Load from connector…** in the app: choose the provider (the connectors installed,
 plugins' included: `pymetrix.io.connectors()`), give the series codes, and optionally the

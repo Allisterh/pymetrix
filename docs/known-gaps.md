@@ -552,6 +552,23 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Models: solution and estimation
 
+- **A calibrated QPM (or any template) in dialogs** (found building the QPM demo, December 2026):
+  - Model → Forecast from estimated model… takes an estimated model only, and Model → Solve model… refuses a
+    rational-expectations solution. A wholly calibrated template therefore has no dialog that forecasts it from its
+    filtered state, or with draws for a fan; in code, `template.solve().solve(filtered, span)`. The demo estimates the
+    four main shock sizes so that it has an estimated model.
+  - Model → Compare scenarios… solves Scenario objects made in code, or compares solutions already made. The demo
+    makes each scenario with Forecast from estimated model… and compares the solutions.
+  - The sources of a template's values (`Template.with_sources`) are not carried to the estimated model's Parameters
+    view.
+  - Kalman filter… on an estimated model takes no Start or End: it filters the data given in full.
+  - Plot series… cannot draw a band from a filtered variable's standard error (`<variable>_se`): its fan kind wants
+    quantile columns.
+- **The QPM template has no energy or oil block:** an oil-price scenario can only be a cost-push shock to headline
+  inflation (`e_pi`), and headline CPI inflation, energy included, makes the estimated inflation shock large. The
+  labour block (`qpm(unemployment=True)`) and a multivariate filter's potential growth as soft tunes are available
+  but are not in the QPM demo. Canada publishes no NAIRU to source the labour block's `u_ss` from.
+
 - **Heterogeneous-agent models** (`pymetrix-ha`, phases 1 and 2 of docs/design/heterogeneous-agents.md). The dialog
   (Model → Heterogeneous-agent model…) offers the three examples only: a model of the user's own blocks is code, and
   is not saved and replayed in a project. A step cannot be cancelled while the library solves, and reports no

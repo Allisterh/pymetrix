@@ -2036,7 +2036,11 @@ add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS or an
-    institution's own SDMX service, and those plugins add. File → Load from connector…
+    institution's own SDMX service, statcan:// for Statistics Canada's vectors (v and a
+    number, shown on every table: statcan://v62305752 is real GDP), boc:// for the Bank of
+    Canada's Valet series (boc://V39079,FXUSDCAD), and those plugins add. Statistics
+    Canada and the Bank of Canada need no key; their series are read by code (File →
+    Browse series… does not search them). File → Load from connector…
     writes the address from a provider, the series codes and the periods wanted; the
     same address typed as the path in File → Load data…, or given to Dataset.read in
     code, reads the same data.
