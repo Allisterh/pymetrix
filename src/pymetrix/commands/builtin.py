@@ -3659,7 +3659,8 @@ class ForecastModel(Command):
     Choose the posterior (Model > Metropolis-Hastings) instead of the estimated model for parameter uncertainty as
     well: the model solved and filtered again at each posterior draw (tick Measurement errors to draw the observed
     series' measurement errors too, for bands in the data's terms). Newer data are filtered with the estimated model
-    first.
+    first; Tunes put judgement on that filtered state (a multivariate filter's potential growth, say), soft with their
+    standard deviations, as Kalman filter's do.
     """
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "forecast-workflow")
@@ -3702,6 +3703,11 @@ class ForecastModel(Command):
                                       help="ranges keep a variable at or below, e.g. pi=3")] = ""
     measurement_errors: Annotated[bool, Widget("checkbox", advanced=True, group="Stochastic simulation",
                                                help="from a posterior: draw the observed series' measurement errors too")] = False
+    tunes: Annotated[str, Widget("text", advanced=True, group="Tunes",
+                                 help="judgement on the filtered state the forecast starts from (give Data): g_bar[2025Q4]=2.2, "
+                                      "several separated by commas; as Model > Analysis > Kalman filter's")] = ""
+    tune_sd: Annotated[str, Widget("text", advanced=True, group="Tunes",
+                                   help="standard deviations that make the tunes soft: g_bar[2025Q4]=0.4; empty = exact")] = ""
 
     schema_version: ClassVar[int] = 2  # 2: target became hold
 
@@ -3725,6 +3731,14 @@ class ForecastModel(Command):
             return [f"scenario: {exc}"]
         if self.source not in session.objects:
             return [f"no estimated model named {self.source!r}"]
+        if (self.tunes.strip() or self.tune_sd.strip()) and not self.data:
+            return ["tunes are judgement on the data filtered again: give the Data to filter (under Advanced)"]
+        if self.tune_sd.strip() and not self.tunes.strip():
+            return ["give the tunes whose standard deviations these are"]
+        try:
+            _paths(self.tunes), _paths(self.tune_sd)
+        except ValueError as exc:
+            return [f"tunes: {exc}"]
         problems = _regime_problems(self.regimes)
         if problems:
             return problems
@@ -3751,6 +3765,10 @@ class ForecastModel(Command):
             extra["regimes"] = self.regimes.strip()
         if self.measurement_errors:
             extra["measurement_errors"] = True
+        if self.tunes.strip():
+            extra["tunes"] = _paths(self.tunes)
+            if self.tune_sd.strip():
+                extra["tune_sd"] = _paths(self.tune_sd)
         return method_call(type(session[self.source]), "forecast", Ref(self.source), output=self.name, recorded_by=self.command_id,
                            span=(self.start, self.end), **extra)
 
