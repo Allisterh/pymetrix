@@ -222,7 +222,7 @@ GROUPS: dict[str, Group] = {
                  "pymetrix.nowcast_tracking", "pymetrix.midas", "pymetrix.mfbvar", "pymetrix.heatmap"),
         commands=("FitBridge", "CombineNowcasts", "FitComponentBridge", "NowcastComponents", "FitDynamicFactor",
                   "FillEdge", "FitMIDAS", "FitMixedFrequencyBVAR", "BacktestNowcasts", "FitQuantileBridge",
-                  "NowcastQuantiles", "RaggedEdge", "RealignEdge", "FitTargetedPredictors", "TrackNowcast",
+                  "NowcastQuantiles", "RaggedEdge", "RealignEdge", "FitTargetedPredictors", "TrackNowcast", "NowcastBands",
                   "MakeSurveillanceHeatmap"),
         examples=(Example("Bridge equations", "Bridge", "topic:nowcasting-models"),
                   Example("Dynamic factor nowcasts with news decompositions", "DynamicFactor", "topic:nowcasting"),

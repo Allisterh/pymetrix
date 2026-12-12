@@ -459,6 +459,7 @@ Nowcasting & mixed frequency,FitMixedFrequencyBVAR,dialog,Estimate → Mixed-fre
 Nowcasting & mixed frequency,FitQuantileBridge,dialog,Estimate → Quantile bridge equation (growth at risk)…,
 Nowcasting & mixed frequency,FitTargetedPredictors,dialog,Estimate → Targeted predictors…,
 Nowcasting & mixed frequency,MakeSurveillanceHeatmap,dialog,Data → Surveillance heatmap…,
+Nowcasting & mixed frequency,NowcastBands,dialog,Estimate → Nowcast with bands…,
 Nowcasting & mixed frequency,NowcastComponents,dialog,Estimate → Component nowcast…,
 Nowcasting & mixed frequency,NowcastQuantiles,dialog,Estimate → Quantile nowcast and growth at risk…,
 Nowcasting & mixed frequency,RaggedEdge,dialog,Estimate → Ragged edge…,

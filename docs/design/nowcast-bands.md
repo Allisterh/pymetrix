@@ -1,8 +1,8 @@
 # Nowcast bands that do not assume normal errors
 
-> **Status (11 December 2026).** Section 2, bands from past errors, is built (`NowcastDensity.with_past_errors`,
-> `NowcastBacktest.errors`). Sections 3 to 5 (a Student-t band, bands from the refresh store's own record, and a
-> dialog) are proposals, not scheduled.
+> **Status (12 December 2026).** Section 2, bands from past errors, is built (`NowcastDensity.with_past_errors`,
+> `NowcastBacktest.errors`), and so is section 5's dialog (Estimate → Mixed frequency → Nowcast with bands…).
+> Sections 3 and 4 (a Student-t band, and bands from the refresh store's own record) are proposals, not scheduled.
 
 ## 1. The problem
 
@@ -66,8 +66,10 @@ days are irregular, so horizons must be binned (say by 15 days); the store needs
 old and new rows are not mixed silently; until 19 quarters are published (about five years of refreshes) the band
 must fall back to normal and say so.
 
-## 5. Proposed: a dialog
+## 5. Built: a dialog
 
-A **Nowcast band from past errors…** dialog (model, data, a backtest, days from the quarter's end, coverage) recording
-`model.nowcast_density(...)` followed by `.with_past_errors(backtest, days=...)`, and a Next step from a nowcast
-backtest's window. It needs a registered call that does both, since a dialog records one call.
+**Estimate → Mixed frequency → Nowcast with bands…** (`NowcastBands`: model, data as known on the day, Band, a
+backtest, days from the quarter's end, coverage) records `model.nowcast_density(...)` followed by
+`.with_past_errors(backtest, days=...)` as one call, the first nested in the second (a dialog's call may chain on
+another), or the density alone for a normal band. A nowcast backtest's window offers it under Next, and the GDP
+nowcast demo uses it (an 80% band from 13 quarters' errors).

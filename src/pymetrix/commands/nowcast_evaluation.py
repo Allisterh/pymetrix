@@ -388,3 +388,119 @@ class TrackNowcast(Command):
     def to_code(self) -> str:
         return self.to_call().to_code()
 
+
+
+_DENSITY_MODELS = "FittedBridge,FittedDynamicFactor,FittedComponentBridge,FittedTargetedPredictors"  # those with a recorded nowcast_density
+
+
+@command(menu="Estimate/Nowcast with bands...")
+@dataclass(frozen=True)
+class NowcastBands(Command):
+    """A model's nowcast with a band around it: a normal band from the model's standard error, or a band made from the
+    errors of its own earlier nowcasts (a backtest), which need not be normal or symmetric.
+
+    Give the data as known on the day (Estimate → Mixed frequency → Data as known on a day…); a dynamic factor model
+    nowcasts from its own data, so it needs only the series to nowcast. Normal: the nowcast plus and minus the normal
+    quantile times the model's standard error. From past errors: the backtest's errors (actual less nowcast) of the
+    nowcasts made Days from the quarter's end (the nearest horizon it has), the band running from the nowcast plus the
+    k_lo-th smallest error to the nowcast plus the k_hi-th, k_hi = ceil((n + 1)(1 + coverage) / 2) and k_lo = n + 1 -
+    k_hi (split-conformal ranks for each tail). If the past errors and the next one are exchangeable, the band covers
+    at least Coverage whatever their distribution: fat tails (a recession quarter) and a bias show in it. It needs at
+    least 2 / (1 - coverage) - 1 errors: 19 for 90%, 9 for 80%. Back-test the same model, on the same settings, at the
+    horizon of the day the nowcast is made.
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = _EXAMPLE + """
+    bridge = Bridge("gy ~ gr + gip").fit(quarterly, monthly)
+    bt = nowcast_backtest(bridge, quarterly, monthly, "gy", quarters=("2015Q1", "2024Q4"), days=(-90, 30), step=30)
+    density = bridge.nowcast_density(quarterly, monthly, coverage=0.8).with_past_errors(bt, days=0)
+    print(density.summary())   # the nowcast, its band, and how the band was made
+    density.plot()
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("Nowcast", "each quarter's nowcast, standard error and band, and how the band was made"),
+        ("Graph", "the nowcast with its band"),
+    )
+    topics: ClassVar[tuple[str, ...]] = _TOPICS
+
+    model: Annotated[str, Widget("object", source=_DENSITY_MODELS, help="a fitted bridge equation, dynamic factor model, component bridge or "
+                                                                       "targeted predictors")]
+    low: Annotated[str, Widget("object", source="Dataset", empty="a dynamic factor model's own data",
+                               help="the quarterly data, as known on the day (not for a dynamic factor model)")] = ""
+    high: Annotated[str, Widget("object", source="Dataset", help="the monthly indicators, as known on the day (not for a dynamic factor "
+                                                                 "model)")] = "data"
+    variable: Annotated[str, Widget("text", help="for a dynamic factor model: the quarterly series to nowcast, e.g. gy")] = ""
+    bands: Annotated[Literal["past errors", "normal"], Widget("choice", help="how the band is made: from a backtest's errors (no "
+                                                                             "normal assumption), or normal from the model's "
+                                                                             "standard error")] = "past errors"
+    backtest: Annotated[str, Widget("object", source="NowcastBacktest", show_if=("bands", ("past errors",)),
+                                    help="a backtest of the same model (Nowcast backtest by release day…): its errors make the band")] = ""
+    days: Annotated[int, Widget("number", min=-730, max=365, show_if=("bands", ("past errors",)),
+                                help="the errors of nowcasts made this many days from the quarter's end (negative before it "
+                                     "ends): as far from it as today; the backtest's nearest horizon is used")] = 0
+    coverage: Annotated[float, Widget("number", min=0.5, max=0.99, step=0.05, help="the band's coverage, e.g. 0.9 for 90%; from "
+                                                                                   "past errors it needs 2 / (1 - coverage) - 1 "
+                                                                                   "errors")] = 0.9
+    name: str = "nowcast_bands"
+    through: Annotated[str, Widget("period", advanced=True, help="nowcast through this quarter, e.g. 2025Q2; empty = the quarter of the "
+                                                                 "latest month")] = ""
+
+    def validate(self, session: Session) -> list[str]:
+        from ..errors import PyMetrixError
+        from ..nowcast import FittedDynamicFactor, error_band
+        from ..nowcast_backtest import NowcastBacktest
+
+        if not self.model:
+            return ["choose the nowcasting model"]
+        obj = session.objects.get(self.model)
+        if obj is None:
+            return [f"no model named {self.model!r}"]
+        if type(obj).__name__ not in _DENSITY_MODELS.split(","):
+            return [f"{self.model} is not a bridge equation, dynamic factor model, component bridge or targeted predictors"]
+        if isinstance(obj, FittedDynamicFactor):
+            errors = [] if self.variable.strip() in obj.spec.quarterly else [
+                f"name the quarterly series to nowcast: one of {', '.join(obj.spec.quarterly)}"]
+        else:
+            errors = _datasets(session, self.low, self.high) if self.low else ["choose the quarterly data, as known on the day"]
+        if self.through.strip():
+            errors += _quarter_errors(self.through)
+        if not 0.5 <= float(self.coverage) < 1:
+            errors.append("the coverage is a probability, e.g. 0.9 for 90%")
+        if self.bands == "past errors" and not errors:
+            if not self.backtest:
+                return ["choose the backtest whose errors make the band (Nowcast backtest by release day…), or a normal band"]
+            bt = session.objects.get(self.backtest)
+            if not isinstance(bt, NowcastBacktest):
+                return [f"{self.backtest} is not a nowcast backtest"]
+            try:
+                error_band(tuple(bt.errors(int(self.days))), float(self.coverage))
+            except (PyMetrixError, ValueError) as exc:  # too few errors for the coverage, or none scored yet
+                errors.append(str(exc))
+        return errors
+
+    def to_call(self, session: Session | None = None) -> Any:
+        from ..calls import make_call, method_call
+        from ..codec import Ref
+        from ..nowcast import FittedBridge, FittedDynamicFactor
+
+        cls = type(session.objects[self.model]) if session is not None and self.model in session.objects else (
+            FittedBridge if self.low else FittedDynamicFactor)  # the recorded code is the same for each kind
+        through = {"through": self.through.strip()} if self.through.strip() else {}
+        last = {"output": self.name, "recorded_by": self.command_id}
+        here = {} if self.bands == "past errors" else last
+        if cls is FittedDynamicFactor:
+            density = method_call(cls, "nowcast_density", Ref(self.model), variable=self.variable.strip(), coverage=float(self.coverage),
+                                  **through, **here)
+        else:
+            density = method_call(cls, "nowcast_density", Ref(self.model), low=Ref(self.low), high=Ref(self.high),
+                                  coverage=float(self.coverage), **through, **here)
+        if self.bands != "past errors":
+            return density
+        return make_call("pymetrix:nowcast_density.with_past_errors", density, errors=Ref(self.backtest), days=int(self.days), **last)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call(session).run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()

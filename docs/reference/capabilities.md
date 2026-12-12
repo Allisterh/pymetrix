@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/make_capabilities.py from the code: edit the script's groups, then rerun it. -->
 
-454 functions in 16 groups, with 241 dialogs in the app's menus; 242 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
+454 functions in 16 groups, with 242 dialogs in the app's menus; 242 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
 
 | Group | Basic | Mid-level | Cutting edge | Functions | Dialogs |
 | --- | --- | --- | --- | ---: | ---: |
@@ -16,13 +16,13 @@
 | VARs & structural identification | [VAR with impulse responses and variance decompositions](pymetrix:topic/var) (`VAR`) | [Johansen cointegration and VECMs](pymetrix:topic/cointegration) (`VECM`) | [Sign-restricted SVAR with narrative restrictions](pymetrix:topic/structural-var) (`SignRestrictions`) | 23 | 19 |
 | Bayesian methods | [Bayesian regression with conjugate priors](pymetrix:topic/bayesian-equations) (`Bayes`) | [Minnesota-prior Bayesian VAR](pymetrix:topic/bayesian-var) (`Minnesota`) | [Hierarchical BVAR prior (Giannone, Lenza and Primiceri 2015)](pymetrix:topic/bayesian-var) (`GLP`) | 7 | 3 |
 | Forecasting & forecast evaluation | [Forecast accuracy (RMSE, MAE, bias)](pymetrix:topic/forecast-workflow) (`forecast_accuracy`) | [Diebold-Mariano test of equal accuracy](pymetrix:topic/forecast-workflow) (`diebold_mariano`) | [Growth at risk: quantile projections with skewed-t densities](pymetrix:topic/growth-at-risk) (`growth_at_risk`) | 18 | 15 |
-| Nowcasting & mixed frequency | [Bridge equations](pymetrix:topic/nowcasting-models) (`Bridge`) | [Dynamic factor nowcasts with news decompositions](pymetrix:topic/nowcasting) (`DynamicFactor`) | [Targeted-predictor factor nowcasts](pymetrix:topic/nowcasting-models) (`TargetedPredictors`) | 13 | 16 |
+| Nowcasting & mixed frequency | [Bridge equations](pymetrix:topic/nowcasting-models) (`Bridge`) | [Dynamic factor nowcasts with news decompositions](pymetrix:topic/nowcasting) (`DynamicFactor`) | [Targeted-predictor factor nowcasts](pymetrix:topic/nowcasting-models) (`TargetedPredictors`) | 13 | 17 |
 | DSGE & model solution | [First-order solution of a Dynare model](pymetrix:topic/dynare-files) (`FirstOrder`) | [Bayesian estimation: Metropolis-Hastings, SMC or NUTS](pymetrix:topic/likelihood-gradient) (`Posterior`) | [Estimation through the OccBin filter (occasionally binding constraints)](pymetrix:topic/forward-looking-models) (`occbin_filter`) | 23 | 20 |
 | Large models & policy simulation | [Solve a backward-looking model (Gauss-Seidel)](pymetrix:topic/howto-solve-a-large-backward-looking-model) (`GaussSeidel`) | [Forward-looking models solved by stacked-time Newton](pymetrix:topic/forward-looking-models) (`PerfectForesight`) | [Optimal policy under commitment and discretion](pymetrix:topic/model-solution) (`optimal_policy`) | 19 | 15 |
 | Machine learning | [Lasso](../features.md#machine-learning) (`Lasso`) | [Gradient boosting (XGBoost)](../features.md#machine-learning) (`XGBoost`) | [Double machine learning](pymetrix:topic/double-ml) (`double_ml`) | 32 | 10 |
 | Finance (plugin) | [Value at risk with backtests](../features.md#finance-plugin) (`pymetrix_finance.value_at_risk`) | [Multivariate GARCH (DCC)](../features.md#finance-plugin) (`pymetrix_finance.mgarch`) | [Vine copulas](../features.md#finance-plugin) (`pymetrix_finance.vine_copula`) | 28 | 28 |
 | Reporting, reproducibility & translation | [Reports to Excel, Word, HTML or Markdown](pymetrix:topic/reports) (`Report`) | [EViews programs translated to Python](pymetrix:topic/howto-translate-an-eviews-program) (`pymetrix_eviews.translate_program`) | [A hash-chained research lab book, verified by replay](../../packages/pymetrix-labbook/README.md) (`pymetrix_labbook.verify`) | 52 | 3 |
-| **Total** | | | | **454** | **241** |
+| **Total** | | | | **454** | **242** |
 
 ## What is counted
 

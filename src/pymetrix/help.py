@@ -1560,7 +1560,9 @@ add_topic("nowcasting", "Nowcasting and the ragged edge", """
     nowcast plus the k-th smallest and largest errors, split conformal's ranks for each
     tail, so it covers at least 90% if past and future errors are alike, needs 19
     errors for a 90% band, and is as asymmetric as the record. The summary says which
-    method made the band.
+    method made the band. In the app, Estimate → Mixed frequency → Nowcast with bands…
+    makes either: a normal band, or one from a backtest's errors (Backtest, and Days
+    from the quarter's end: as far from it as the nowcast is made).
 
     The dynamic factor model can have factor blocks (Factor blocks, e.g. Global: gr,
     gip, pmi, gy; Real: gr, gip, gy; Soft: pmi): a global factor on every series and
@@ -1608,7 +1610,11 @@ add_topic("nowcast-evaluation", "Nowcast backtests and tracking", """
     Track a nowcast does the same each day with Order of releases: order-free (Shapley) under Advanced
     (nowcast_tracking(..., shapley=True)); the news flow, waterfall and contributions then show the Shapley values
     and the Order-free tab lists them beside the impacts in the order published. The refresh store takes shapley =
-    true in its specification (or --shapley) and records the order in its news order column.
+    true in its specification (or --shapley) and records the order in its news order column. The order matters only
+    where a step holds several releases that interact in the model: a bridge equation linear in its indicators is
+    additive in them (each indicator's months are filled from its own history), and on the release calendar's days
+    (Every 0 days) a step mostly holds one release; an interaction (gy ~ payrolls + consumption +
+    payrolls*consumption) with steps a month apart is where the two splits differ.
 
     The window's News flow is the chart central banks publish with their nowcasts: the nowcast as a step line, one
     step on each day the data changed, over bars of each day's change by group (each series alone when no group

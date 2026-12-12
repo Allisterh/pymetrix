@@ -23,7 +23,7 @@ from .disaggregation import Disaggregate, Reconcile
 from .index_numbers import IndexNumbers  # noqa: F401 - Data > Transform > Index numbers
 from .midas import FitMIDAS
 from .nowcast import CombineNowcasts, DataAsOf, FillEdge, FitBridge, FitDynamicFactor, RaggedEdge, RealignEdge
-from .nowcast_evaluation import BacktestNowcasts, TrackNowcast  # Estimate > Mixed frequency: nowcast backtests and tracking
+from .nowcast_evaluation import BacktestNowcasts, NowcastBands, TrackNowcast  # Estimate > Mixed frequency: nowcast backtests, tracking and bands
 from .nowcast_tools import (AnalyseRevisions, ApplyTransformCodes, FitMixedFrequencyBVAR, FitQuantileBridge,  # noqa: F401 - the newer
                             FitTargetedPredictors, ImportVintages, NowcastQuantiles, ReadVintages, ReleaseCalendarFromTable,  # nowcasting tools
                             ReleaseCalendarFromFred, ReleaseCalendarFromRules, WeeklyToMonthly)
