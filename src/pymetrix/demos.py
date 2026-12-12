@@ -34,9 +34,10 @@ _DEMOS = {
                    "nowcast tracked release by release with order-free (Shapley) news by indicator, and a real-time backtest "
                    "of 2022Q1-2025Q1 scored against GDP's first release.",
     "qpm": "A quarterly projection model (QPM) for Canada, from Statistics Canada's and FRED's data to 2026Q3: Berg, Karam "
-           "and Laxton's model calibrated with a source for every value (the Bank of Canada's potential growth and "
+           "and Laxton's model with the multivariate filter's labour block (Okun's law and a NAIRU), calibrated with a "
+           "source for every value (the Bank of Canada's potential growth and "
            "neutral rate), its four main shock sizes estimated; the Kalman filter's output gap, neutral real rate and "
-           "trend real exchange rate, with a multivariate filter's potential growth as soft tunes; a forecast to 2029 "
+           "trend real exchange rate, with the multivariate filter's potential growth as soft tunes; a forecast to 2029 "
            "with a fan chart and a balance of risks; the Bank's actual "
            "rate rises of October and December 2026 as a scenario against the baseline; and policy-rule benchmarks.",
 }
@@ -122,7 +123,7 @@ _SURGES_FROM = "2007Q1"  # the surge heatmap's first column: Forbes-Warnock's ru
 _CA_END, _CA_FORECAST, _CA_ESTIMATE = "2026Q3", ("2026Q4", "2029Q4"), ("2000Q1", "2019Q4")
 _CA_READS = (  # dataset, connector, codes, first period, last period: what the snapshots ca_quarterly, ca_monthly, ca_daily hold
     ("quarterly", "statcan", "v62305752", "1999Q1", "2026Q3"), ("quarterly", "fred", "GDPC1,GDPPOT", "1999Q1", "2026Q3"),
-    ("monthly", "statcan", "v41690914", "1999-01", "2026-09"), ("monthly", "fred", "CPIAUCSL,FEDFUNDS", "1999-01", "2026-09"),
+    ("monthly", "statcan", "v41690914,v2062815", "1999-01", "2026-09"), ("monthly", "fred", "CPIAUCSL,FEDFUNDS", "1999-01", "2026-09"),
     ("daily", "statcan", "v39079", "1999-01-01", "2026-09-30"), ("daily", "fred", "DEXCAUS", "1999-01-01", "2026-09-30"))
 _CA_OBSERVED = {  # the QPM's observed series: formula, label, units
     "obs_l_gdp": ("100*log(v62305752)", "Real GDP, Canada (100 x log)",
@@ -138,12 +139,18 @@ _CA_OBSERVED = {  # the QPM's observed series: formula, label, units
     "obs_l_cpi_rw": ("100*log(cpiaucsl)", "Consumer price index, United States (100 x log)",
                      "100 x log of the index (1982-84=100), seasonally adjusted, average of the quarter's months"),
     "obs_rs_rw": ("fedfunds", "Federal funds rate, effective", "percent a year, average of the quarter's months"),
+    "obs_u": ("v2062815", "Unemployment rate, Canada (Labour Force Survey, 15 years and over)",
+              "percent of the labour force, seasonally adjusted, average of the quarter's months"),
 }
 _MPR = "Bank of Canada, Monetary Policy Report, April 2026, Appendix"
 _BKL = "Berg, Karam and Laxton (2006, IMF Working Paper 06/81), Table 1: their calibration for Canada"
 _PYMETRIX = "the template's value (pymetrix): BKL publish none"
 _CA_G_SS = 1.5  # potential growth in the steady state, percent a year: the Bank of Canada's for 2028 (_CA_SOURCES)
-_CA_VALUES = f"pi_ss=2, g_ss={_CA_G_SS:g}, rr_bar_ss=0.75, pi_rw_ss=2, rr_bar_rw_ss=1, dz_ss=0"  # the rest: the template's (BKL's)
+_CA_U_SS = 7.0  # the NAIRU's anchor, percent: Canada's average unemployment rate, 2000-2019 (_CA_SOURCES)
+_CA_VALUES = f"pi_ss=2, g_ss={_CA_G_SS:g}, rr_bar_ss=0.75, pi_rw_ss=2, rr_bar_rw_ss=1, dz_ss=0, unemployment=1, u_ss={_CA_U_SS:g}"
+_U_SS_SOURCE = ("assumption: Canada's average unemployment rate over 2000-2019, 7.0% (Statistics Canada, Labour Force Survey, "
+                "v2062815); the Bank of Canada publishes no level for the NAIRU. Only the anchor the NAIRU drifts back to "
+                "slowly: the NAIRU itself is filtered from the data")  # the rest: the template's (BKL's)
 _CA_SOURCES = {  # where every value of the calibration comes from (LoadTemplate's Sources; qpm's Parameters and Shocks)
     "pi_ss": "Bank of Canada: the 2% inflation-control target, the midpoint of its 1-3% range",
     "g_ss": f"{_MPR}, Table A-1: potential output growth of 1.5% in 2028, the end of its projection (1.2% in 2026, 1.3% in 2027)",
@@ -156,18 +163,25 @@ _CA_SOURCES = {  # where every value of the calibration comes from (LoadTemplate
                          "delta_z", "gamma_rslag", "gamma_pi", "gamma_ygap")},
     **{p: _PYMETRIX for p in ("rho_g", "rho_rr_bar", "rho_pi_tar", "rho_dz_bar", "rho_pi_rw", "rho_rs_rw", "rho_rr_bar_rw")},
     "rho_y_rw": "Berg, Karam and Laxton (2006), Table 2: the lag of the US output gap",
+    **{p: "the template's quarterly translation (pymetrix) of Blagrave, Garcia-Saltos, Laxton and Zhang (2015), eqs. 6-8: "
+          "Okun's law with a long-run coefficient of 0.4, and the NAIRU's annual speeds of 0.1 as 0.025 a quarter"
+       for p in ("tau1", "tau2", "tau3", "tau4")},
+    "u_ss": _U_SS_SOURCE,
     **{f"sd_{s}": f"estimated: Model > Estimate model (qpm_fit), maximum likelihood, {_CA_ESTIMATE[0]}-{_CA_ESTIMATE[1]}; "
                   "this value is only the start" for s in ("e_y_gap", "e_pi", "e_rs", "e_z")},
     **{f"sd_{s}": _PYMETRIX for s in ("e_l_gdp_bar", "e_g_bar", "e_rr_bar", "e_pi_tar", "e_z_bar", "e_dz_bar", "e_y_gap_rw",
-                                      "e_pi_rw", "e_rs_rw", "e_rr_bar_rw")},
+                                      "e_pi_rw", "e_rs_rw", "e_rr_bar_rw", "e_u_gap", "e_u_bar", "e_g_u_bar")},
 }
 _BLAGRAVE = "Blagrave, Garcia-Saltos, Laxton and Zhang (2015, IMF Working Paper 15/79)"
 _MVF_SOURCES = {  # the multivariate filter's values: estimated with Blagrave et al.'s priors, or their calibration
     **{p: f"estimated: Model > Estimate model (mvf_fit), posterior mode with {_BLAGRAVE}'s Table B1 prior; this value is "
-          "only the prior's mean" for p in ("theta", "phi", "lambda_", "beta")},
+          "only the prior's mean" for p in ("theta", "phi", "lambda_", "beta", "tau1", "tau2")},
+    **{p: f"{_BLAGRAVE}, Table B2: their calibration" for p in ("tau3", "tau4")},
+    "u_ss": _U_SS_SOURCE,
     "sd_e_pi": "estimated: Model > Estimate model (mvf_fit), posterior mode; this value is only the start",
     "g_ss": f"{_MPR}, Table A-1: potential output growth of 1.5% in 2028, as the QPM's",
-    **{f"sd_{s}": f"{_BLAGRAVE}, Table B2: their calibration for advanced economies" for s in ("e_y_gap", "e_l_gdp_bar", "e_g_bar")},
+    **{f"sd_{s}": f"{_BLAGRAVE}, Table B2: their calibration for advanced economies"
+       for s in ("e_y_gap", "e_l_gdp_bar", "e_g_bar", "e_u_gap", "e_u_bar", "e_g_u_bar")},
 }
 _MVF_YEARS = ("2023", "2024", "2025")  # the filter's potential growth in the last three complete years, as soft tunes
 # the Bank of Canada's actual rate after the data: 2.25% to 28 October 2026, 2.5% to 9 December, 2.75% since (its press
@@ -557,14 +571,20 @@ def _qpm(s: Any, live: bool = False) -> None:
     included, makes the inflation shock large (about 2 points at an annual rate).
 
     The steps: the Kalman filter (Kalman filter..., with standard errors) estimates the output gap, the neutral real
-    rate and the trend real exchange rate over the history (filtered, the QPM's own reading). The multivariate filter
-    of Blagrave et al. (2015, annual: GDP and inflation, the years' averages; no unemployment, since Canada publishes
-    no NAIRU to anchor it) is estimated at its posterior mode, and its potential growth for 2023-2025, with its
+    rate and the trend real exchange rate over the history (filtered, the QPM's own reading). The QPM has the
+    multivariate filter's labour block (template qpm with unemployment=1: Okun's law and a NAIRU, in quarterly form),
+    with the Labour Force Survey's unemployment rate observed, so its gap must also explain unemployment; its shock
+    sizes are the template's (estimating the unemployment gap's too leaves the likelihood on a ridge, where the
+    optimiser can take minutes to settle; see docs/known-gaps.md). The NAIRU's anchor (u_ss, 7%) is Canada's average
+    unemployment rate over 2000-2019, an assumption stated as such: the Bank of Canada publishes no level for it, and
+    the NAIRU itself is filtered from the data, drifting back to the anchor only slowly. The multivariate filter of
+    Blagrave et al. (2015, annual: GDP, inflation and unemployment, the years' averages) is estimated at its posterior
+    mode, and its potential growth for 2023-2025, with its
     standard error, goes into the QPM's filter as soft tunes in each year's fourth quarter, recorded with their source
-    (filtered_mvf): it reads faster potential growth through the population surge (about 2.3% against the QPM's own
+    (filtered_mvf): it reads faster potential growth through the population surge (about 2.4% against the QPM's own
     1.6%-1.7%), so more slack now. Both filters use GDP and inflation, so the tunes reuse information: they are
-    judgement about potential growth, not independent evidence. A figure shows the gap, potential growth, the neutral
-    rate and the trend real exchange rate. Forecast from estimated model gives the baseline to 2029Q4 from the tuned
+    judgement about potential growth, not independent evidence. A figure shows the gap, potential growth, the NAIRU,
+    the neutral rate and the trend real exchange rate. Forecast from estimated model gives the baseline to 2029Q4 from the tuned
     state of 2026Q3, the policy rate following BKL's rule, with 1,000
     draws of the estimated shocks; Fan chart... makes the two-piece normal fan of inflation around it, its width from
     the draws, skewed up by 0.2 points over the first five quarters (judgement: the Bank's statement of 9 December
@@ -574,8 +594,8 @@ def _qpm(s: Any, live: bool = False) -> None:
     the rule after; Compare scenarios gives it less the baseline. Policy-rule benchmarks puts five published rules'
     prescriptions beside the actual rate, with the QPM's own gap, inflation target and neutral rate.
 
-    What it shows: a gap of about -1.3% in 2026Q3 with the multivariate filter's potential growth (-0.7% without;
-    standard error about 0.6), a neutral real rate near 0.7%; BKL's rule
+    What it shows: a gap of about -1.4% in 2026Q3 with the multivariate filter's potential growth (-0.7% without;
+    standard error about 0.6), the unemployment rate (6.4%) above a NAIRU near 6%, a neutral real rate near 0.7%; BKL's rule
     would raise the rate well above the Bank's 2.75%, and the Bank's lower path leaves inflation higher for longer and
     needs more tightening later in the model. These are a teaching model's answers: BKL's coefficients are for Canada
     a generation ago, headline inflation here includes energy, and nothing in the model knows about tariffs or oil.
@@ -613,7 +633,7 @@ def _qpm(s: Any, live: bool = False) -> None:
     s.run(ConvertFrequency("quarterly", freq="Y", how="mean", name="annual"))  # a year missing a quarter is left missing
     s.run(GenerateSeries("obs_pi", "obs_l_cpi - obs_l_cpi[-1]", data="annual", keep_updated=True))
     s.run(SeriesInfo("annual", "obs_pi", json.dumps({"label": "CPI inflation, Canada, annual average", "units": "percent"})))
-    s.run(LoadTemplate("mvf", params=f"unemployment=0, g_ss={_CA_G_SS}", name="mvf",
+    s.run(LoadTemplate("mvf", params=f"g_ss={_CA_G_SS:g}, u_ss={_CA_U_SS:g}", name="mvf",
                        sources="\n".join(f"{k}: {v}" for k, v in _MVF_SOURCES.items())))
     s.run(EstimateModel("mvf", data="annual", end=str(int(_CA_END[:4]) - 1), name="mvf_fit"))
     s.run(KalmanFilter("mvf_fit", data="annual", se=True, name="potential"))
@@ -623,7 +643,7 @@ def _qpm(s: Any, live: bool = False) -> None:
     tunes, tune_sd = (", ".join(f"{k}={v:g}" for k, v in d.items()) for d in (growth, error))
     s.run(KalmanFilter("qpm_fit", data="quarterly", se=True, tunes=tunes, tune_sd=tune_sd, tune_source="g_bar=potential",
                        name="filtered_mvf"))
-    s.run(PlotSeries("y_gap, g_bar, rr_bar, z_bar", data="filtered_mvf", layout="each", start="2000Q1", name="gaps",
+    s.run(PlotSeries("y_gap, g_bar, u_bar, rr_bar, z_bar", data="filtered_mvf", layout="each", start="2000Q1", name="gaps",
                      title="Canada: the QPM's gaps and trends, 2000Q1-2026Q3",
                      subtitle="Kalman-smoothed; potential growth tuned to the multivariate filter's for 2023-2025",
                      footnote="Data: Statistics Canada; FRED. Steady state: Bank of Canada (April 2026)"))

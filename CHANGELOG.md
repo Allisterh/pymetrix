@@ -12,11 +12,14 @@
   - the calibration has a source for every value: BKL's coefficients for Canada, and the steady state from the Bank of
     Canada's April 2026 estimates (potential growth 1.5%, a neutral real rate of 0.75%, the US's 1%);
   - the four main shock sizes are estimated on 2000-2019;
-  - the Kalman filter gives the output gap, the neutral real rate and the trend real exchange rate, with a figure;
-  - the multivariate filter of Blagrave et al. (annual GDP and inflation) reads faster potential growth in 2023-2025
-    (about 2.3%, against the QPM's own 1.6%-1.7%), and goes into the QPM's filter as soft tunes with its standard
-    errors and its source: the output gap in 2026Q3 is -1.3% with them (-0.7% without), and the forecast starts
-    from that state;
+  - the QPM has the multivariate filter's labour block (Okun's law and a NAIRU), with the Labour Force Survey's
+    unemployment rate observed; the NAIRU's anchor is Canada's 2000-2019 average, an assumption stated as such;
+  - the Kalman filter gives the output gap, the NAIRU, the neutral real rate and the trend real exchange rate, with
+    a figure;
+  - the multivariate filter of Blagrave et al. (annual GDP, inflation and unemployment) reads faster potential
+    growth in 2023-2025 (about 2.4%, against the QPM's own 1.6%-1.7%), and goes into the QPM's filter as soft tunes
+    with its standard errors and its source: the output gap in 2026Q3 is -1.4% with them (-0.7% without), and the
+    forecast starts from that state;
   - the forecast runs to 2029Q4, with a fan chart of inflation whose width comes from 1,000 draws of the estimated
     shocks and whose balance of risks is a stated judgement, with the chance of leaving the 1-3% range;
   - a scenario holds the Bank of Canada's actual rate rises of October and December 2026, compared with the rule's
@@ -26,7 +29,8 @@
   The demo opens on the fan chart. `live=True` reads the same periods from Statistics Canada and FRED, which needs
   no key.
 - **Example datasets `ca_quarterly`, `ca_monthly` and `ca_daily`:** the QPM demo's data. They hold Canada's real GDP,
-  its CPI (seasonally adjusted) and the Bank of Canada's target rate (business daily) from Statistics Canada, and US
+  its CPI and unemployment rate (seasonally adjusted) and the Bank of Canada's target rate (business daily) from
+  Statistics Canada, and US
   real GDP, the CBO's potential GDP, the US CPI, the federal funds rate and Canadian dollars per US dollar from FRED,
   from 1999 to 2026Q3. Each is exactly as the statcan:// and fred:// connectors read it on 12 December 2026, under the
   Statistics Canada Open Licence or in the public domain. `scripts/make_ca_qpm.py` rebuilds them.

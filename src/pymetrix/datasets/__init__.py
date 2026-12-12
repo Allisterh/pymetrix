@@ -64,7 +64,8 @@ _DESCRIPTIONS = {
     "ca_quarterly": "Canada's real GDP (Statistics Canada v62305752, chained 2017 dollars) and US real GDP and the CBO's real "
                     "potential GDP (FRED GDPC1, GDPPOT), 1999Q1-2026Q3, exactly as the statcan and FRED connectors read them; "
                     "with ca_monthly and ca_daily, the QPM demo's data (scripts/make_ca_qpm.py)",
-    "ca_monthly": "Canada's CPI, seasonally adjusted (Statistics Canada v41690914), the US CPI and the effective federal "
+    "ca_monthly": "Canada's CPI and unemployment rate, seasonally adjusted (Statistics Canada v41690914, v2062815), the US "
+                  "CPI and the effective federal "
                   "funds rate (FRED CPIAUCSL, FEDFUNDS), 1999-01 to 2026-09, exactly as the connectors read them "
                   "(scripts/make_ca_qpm.py)",
     "ca_daily": "the Bank of Canada's target for the overnight rate (Statistics Canada v39079) and Canadian dollars per US "

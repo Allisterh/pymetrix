@@ -7,12 +7,14 @@ demo's offline build (``pymetrix.demo("qpm")``) and its live one (``live=True``,
 on the same kind of data:
 
     ca_quarterly   statcan://v62305752 (real GDP)                      fred://GDPC1,GDPPOT (US real GDP, CBO potential)
-    ca_monthly     statcan://v41690914 (CPI, seasonally adjusted)      fred://CPIAUCSL,FEDFUNDS (US CPI, federal funds rate)
+    ca_monthly     statcan://v41690914,v2062815 (CPI, the unemployment rate; both seasonally adjusted)
+                                                                       fred://CPIAUCSL,FEDFUNDS (US CPI, federal funds rate)
     ca_daily       statcan://v39079 (the Bank of Canada's target rate) fred://DEXCAUS (Canadian dollars per US dollar)
 
 each from 1999 to the end of 2026Q3, the last quarter of Canadian GDP published when they were read (StatCan's
 release of 28 November 2026). No values are changed. The sources and their terms: Statistics Canada, tables
-36-10-0104-01 (GDP, expenditure-based), 18-10-0006-01 (CPI, seasonally adjusted) and 10-10-0139-01 (the Bank of
+36-10-0104-01 (GDP, expenditure-based), 18-10-0006-01 (CPI, seasonally adjusted), 14-10-0287-01 (the Labour Force
+Survey's unemployment rate, 15 years and over, seasonally adjusted) and 10-10-0139-01 (the Bank of
 Canada's target for the overnight rate, business daily), under the Statistics Canada Open Licence; FRED, Federal
 Reserve Bank of St. Louis: GDPC1 (BEA), GDPPOT (Congressional Budget Office), CPIAUCSL (BLS), FEDFUNDS and DEXCAUS
 (Board of Governors, H.15 and H.10), all public domain ("Citation Requested"). No key is needed. Needs the network
@@ -43,13 +45,13 @@ END = "2026Q3"  # the last quarter of Canadian GDP (StatCan, 28 November 2026)
 READS = {  # file -> (address, what), each read from 1999 to the end of END
     "ca_quarterly": (("statcan://v62305752?start=1999Q1", "Canada's real GDP"),
                      ("fred://GDPC1,GDPPOT?start=1999Q1", "US real GDP and the CBO's real potential GDP")),
-    "ca_monthly": (("statcan://v41690914?start=1999-01", "Canada's CPI, seasonally adjusted"),
+    "ca_monthly": (("statcan://v41690914,v2062815?start=1999-01", "Canada's CPI and unemployment rate, seasonally adjusted"),
                    ("fred://CPIAUCSL,FEDFUNDS?start=1999-01", "the US CPI and the effective federal funds rate")),
     "ca_daily": (("statcan://v39079?start=1999-01-01", "the Bank of Canada's target for the overnight rate"),
                  ("fred://DEXCAUS?start=1999-01-01", "Canadian dollars per US dollar (H.10)")),
 }
 TITLES = {"ca_quarterly": "Canada and the US, quarterly: real GDP; US potential GDP",
-          "ca_monthly": "Canada and the US, monthly: consumer prices; the federal funds rate",
+          "ca_monthly": "Canada and the US, monthly: consumer prices; Canada's unemployment rate; the federal funds rate",
           "ca_daily": "Canada, business daily: the policy rate; the Canadian dollar per US dollar"}
 LICENSE = ("Statistics Canada Open Licence (Statistics Canada series); public domain, citation requested (FRED series: "
            "BEA, CBO, BLS, Federal Reserve Board)")
