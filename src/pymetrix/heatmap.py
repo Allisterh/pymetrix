@@ -329,6 +329,9 @@ class SurveillanceSpec:
     date_format: str = ""
     title: str = ""
     labels: Mapping[str, str] | None = None  # the series' names as the heatmap shows them (its rows), e.g. {"gip": "Industry"}
+    legend: str = ""  # what the colours show, in words ("rules that flag a surge (0 to 4)"); empty: the normalisation's name
+    note: str = ""  # a note shown with the heatmap: under its graph and its tables (how to read it, where to go next)
+    about: str = ""  # how the heatmap is made, for its About view: paragraphs separated by blank lines
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "series", tuple(self.series))
@@ -422,6 +425,8 @@ class SurveillanceHeatmap:
     def label(self) -> str:
         """What the colours show: "percentile rank (40-period window)", "z-score (against 2010Q1 to 2019Q4)"."""
         s = self.spec
+        if s.legend:
+            return s.legend
         what = _LABELS[s.normalise]
         if s.normalise == "gap":
             return f"gap from trend ({ {'hp': 'HP filter', 'hamilton': 'Hamilton filter', 'mean': f'{s.window}-period mean'}[s.gap_filter]})"
@@ -431,9 +436,25 @@ class SurveillanceHeatmap:
             return f"{what} (against {s.reference[0]} to {s.reference[1]})"
         return f"{what} ({f'{s.window}-period window' if s.window else 'all periods up to each date'})"
 
+    def _colours(self) -> str:
+        """The colour map the heatmap is drawn with: the one given, else blue to red for a scale that runs either side
+        of a centre and white to blue for one that does not (as ``figures.Heatmap`` chooses)."""
+        if self.spec.cmap:
+            return self.spec.cmap
+        centre, _, _ = self._scale()
+        v = self.values.to_numpy(float)
+        finite = v[np.isfinite(v)]
+        return "RdBu_r" if centre is not None or (finite.size and finite.min() < 0 < finite.max()) else "Blues"
+
     def _notes(self) -> list[str]:
         s = self.spec
-        notes = [f"Colours: {self.label}; red is worse."]
+        diverging = self._colours() in ("RdBu_r", "coolwarm", "bwr", "seismic")
+        notes = [f"Colours: {self.label}; " + ("red is worse, blue is better." if diverging else "the darker, the higher.")]
+        if s.hatch and self.values.isna().to_numpy().any() and "hatched" not in s.note.lower():  # unless the note says why
+            notes.append("Hatched: no value in that period.")
+        group_rows = [n for n, k in self.kinds.items() if k == "group"]
+        if group_rows:
+            notes.append("Group rows (average): the mean over the group's rows with a value in each period.")
         flipped = [n for n, k in self.kinds.items() if k == "series" and n in self._flipped]
         if flipped:
             notes.append(f"Flipped (higher is better): {', '.join(flipped)}.")
@@ -442,7 +463,23 @@ class SurveillanceHeatmap:
                                           "the average of the series" if s.composite_rule == "equal" else
                                           "weighted by the first principal component's loadings ("
                                           + ", ".join(f"{k} {v:.3f}" for k, v in self.weights.items()) + ")") + ".")
+        if s.note:
+            notes.append(s.note)
         return notes
+
+    def _late(self) -> str | None:
+        """How many rows' latest readings are from before the latest date of any, in words; None when all are as late."""
+        rows = [n for n, k in self.kinds.items() if k == "series" and n in self.latest.index]
+        dates = self.latest.loc[rows, "date"].dropna()
+        if dates.empty:
+            return None
+        position = {str(d): k for k, d in enumerate(self.history.index)}
+        last = max(dates, key=lambda d: position.get(str(d), -1))
+        late = sum(1 for d in dates if d != last)
+        if not late:
+            return None
+        return f"{late} of {len(rows)} rows' latest readings are from before {last}" + (
+            f"; {len(rows) - len(dates)} have none." if len(dates) < len(rows) else ".")
 
     @property
     def _flipped(self) -> list[str]:
@@ -483,8 +520,18 @@ class SurveillanceHeatmap:
         shades = self._fills(frame[["normalised"]])
         for i in range(len(frame)):
             fills[i][col] = shades[i][0]
+        late = self._late()
+        notes = [*self._notes()[:1], *([late] if late else []), *self._notes()[1:]]
         return Table([str(c) for c in frame.columns], frame.to_numpy(object).tolist(), self._shown(frame.index),
-                     title=f"Latest readings: {self.label}", notes=self._notes(), index_name="indicator", fills=fills)
+                     title=f"Latest readings: {self.label}", notes=notes, index_name="indicator", fills=fills)
+
+    def about_table(self) -> Table | None:
+        """How the heatmap is made (the spec's ``about``), a paragraph a row; None without one."""
+        paragraphs = [" ".join(p.split()) for p in self.spec.about.split("\n\n") if p.strip()]
+        if not paragraphs:
+            return None
+        return Table(["text"], [[p] for p in paragraphs], [str(k + 1) for k in range(len(paragraphs))],
+                     title=f"About: {self.spec.title or 'Surveillance heatmap'}", index_name="")
 
     def summary(self) -> Table:
         return self.latest_table()
@@ -538,18 +585,31 @@ class SurveillanceHeatmap:
                 out.append(k)
         return out
 
-    def plot(self) -> Figure:
-        """The heatmap: indicators down the side, dates across, the regimes (if any) as bands above."""
+    def plot(self, group: str | None = None) -> Figure:
+        """The heatmap: indicators down the side, dates across, the regimes (if any) as bands above; ``group``, the
+        rows of one group only (its average and its members)."""
         from .figures import Figure, Panel
 
-        n, m = self.values.shape
-        height = max(2.6, min(10.0, 0.3 * n + 1.6 + (0.25 * len(self.bands) if self.bands is not None else 0)))
-        width = max(5.0, min(11.0, 0.18 * m + 3.0))
         title = self.spec.title or "Surveillance heatmap"
         shown = self.values.copy()
+        if group is not None:
+            if group not in set(self.groups.values()):
+                raise NotFoundError(f"no group {group!r}; groups: {', '.join(dict.fromkeys(self.groups.values()))}")
+            shown = shown.loc[[r for r in shown.index if self.groups.get(r) == group]]
+            title = f"{group}: {self.label}"
+        n, m = shown.shape
+        height = max(2.6, min(10.0, 0.3 * n + 1.6 + (0.25 * len(self.bands) if self.bands is not None else 0)))
+        width = max(5.0, min(11.0, 0.18 * m + 3.0))
         shown.index = self._shown(shown.index)
-        return Figure((Panel((self._layer(shown),), legend=False),), title=title, height=height, width=width,
-                      footnote=" ".join(self._notes()[1:]))
+        layer = self._layer(shown)
+        if group is not None:  # one group: no separators between groups
+            from dataclasses import replace
+
+            layer = replace(layer, separators=())
+        from .figures import _notes
+
+        return Figure((Panel((layer,), legend=False),), title=title, height=height, width=width,
+                      footnote=_notes(*self._notes()[1:]))  # each note on lines that fit across the figure
 
     def latest_plot(self) -> Figure:
         """Each row's latest normalised reading as a one-column heatmap, with its value written in."""
@@ -773,13 +833,24 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
     values.columns = index[shown]
     raw_shown = raw[shown][names].T.loc[[n for n in rows if kinds[n] == "series"]]
     latest = _latest(history, raw, kinds, spec.changes, end)
+    if groups:  # how many of a group's rows its average is over, at the group's latest date
+        counts = []
+        position = {str(d): k for k, d in enumerate(history.index)}
+        for name in latest.index:
+            date = latest.loc[name, "date"]
+            members = groups.get(row_group.get(name, ""), []) if kinds.get(name) == "group" else []
+            counts.append(float(history[members].iloc[position[date]].notna().sum()) if members and date is not None else np.nan)
+        latest["rows with a value"] = counts
     bands = _regimes(regimes, data, index[shown])
     from ._capture import provenance_for
 
     first = next(iter(_sources(data, names).values()))
+    cells = values.loc[[n for n in values.index if kinds[n] == "series"]]
     prov = provenance_for(spec, first, [n for n in names if n in first.names], first.frame.index, raw[shown], [],
                           {"type": "surveillance heatmap", "normalise": spec.normalise, "window": spec.window,
                            "reference": None if spec.reference is None else [str(x) for x in spec.reference],
+                           "shown": f"{values.columns[0]} to {values.columns[-1]}",
+                           "cells without a value": f"{int(cells.isna().to_numpy().sum())} of {cells.size}",
                            **({"release calendar": getattr(calendar, "source", "") or "given"} if calendar is not None else {})})
     return SurveillanceHeatmap(spec, values, raw_shown, latest, history, weights, row_group, kinds, tree, leaves, bands, prov)
 
@@ -830,14 +901,18 @@ def surveillance_heatmap(data: Any, series: Sequence[str], normalise: Literal["z
                          fill: Literal["repeat", "once", "latest"] = "repeat", last: int | None = None, changes: Sequence[int] = (3, 6, 12),
                          span: tuple[Any, Any] | None = None, regimes: Any = None, dendrogram: bool = False, cmap: str = "",
                          annotate: bool = False, hatch: str = "///", date_format: str = "", title: str = "",
-                         calendar: Any = None, labels: Mapping[str, str] | None = None) -> SurveillanceHeatmap:
+                         calendar: Any = None, labels: Mapping[str, str] | None = None, legend: str = "", note: str = "",
+                         about: str = "") -> SurveillanceHeatmap:
     """A surveillance heatmap of ``series`` in ``data`` (a Dataset, or a list of datasets of different frequencies):
     each reading coloured by how unusual it is (``normalise``: "zscore", "robust_zscore", "pctrank", "level" or "gap")
     over a trailing ``window``, every period up to the date (``window=None``) or a ``reference`` span. See
     ``pymetrix.heatmap`` for every option; ``SurveillanceSpec(series, ...).draw(data)`` is the same, with the
     settings kept to draw again on newer data. ``calendar``, a ``ReleaseCalendar``, dates the lower-frequency readings
     by their release days under ``fill="latest"``, as ``as_of(..., calendar=)`` cuts the data. ``labels`` names the
-    series' rows as the heatmap shows them ({"gip": "Industrial production"}); its data keep the series' names."""
+    series' rows as the heatmap shows them ({"gip": "Industrial production"}); its data keep the series' names.
+    ``legend`` says what the colours show (instead of the normalisation's name), ``note`` is shown under the graph and
+    the tables, and ``about`` (paragraphs separated by blank lines) is the heatmap's About view."""
     spec = SurveillanceSpec(series, normalise, window, reference, gap_filter, higher_is_worse, thresholds, groups, composite, order,
-                            frequency, fill, last, changes, dendrogram, cmap, annotate, hatch, date_format, title, labels)
+                            frequency, fill, last, changes, dendrogram, cmap, annotate, hatch, date_format, title, labels,
+                            legend, note, about)
     return _draw(spec, data, span, regimes, calendar)
