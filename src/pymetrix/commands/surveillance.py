@@ -41,6 +41,19 @@ def _groups(text: str) -> dict[str, list[str]]:
     return out
 
 
+def _labels(text: str) -> dict[str, str]:
+    """``gip: Industrial production; gemp: Employment`` -> {"gip": "Industrial production", "gemp": "Employment"}."""
+    out: dict[str, str] = {}
+    for part in [p.strip() for p in text.split(";") if p.strip()]:
+        name, colon, label = part.partition(":")
+        if not colon or not name.strip() or not label.strip():
+            from ..errors import SpecificationError
+
+            raise SpecificationError(f"write the labels as series: name, separated by semicolons, not {part!r}")
+        out[name.strip()] = label.strip()
+    return out
+
+
 def _datasets(session: Session, *names: str) -> list[str]:
     from ..data import Dataset
 
@@ -125,6 +138,8 @@ class MakeSurveillanceHeatmap(Command):
                     Widget("choice", advanced=True, help="a lower-frequency reading on the calendar: in each period of its own, in its "
                                                          "last only, or from its release until the next")] = "repeat"
     changes: Annotated[str, Widget("text", advanced=True, help="periods over which the latest table shows changes")] = "3, 6, 12"
+    labels: Annotated[str, Widget("text", advanced=True, help="the rows' names as shown, series: name for each, e.g. "
+                                                       "gip: Industrial production; gemp: Employment; empty = the series' names")] = ""
     colours: Annotated[Literal["auto", "RdBu_r", "Reds", "Blues", "Greens", "Greys"],
                        Widget("choice", advanced=True, help="the colour scale; automatic: blue to red around zero when readings "
                                                             "fall either side of it, blues otherwise")] = "auto"
@@ -165,6 +180,10 @@ class MakeSurveillanceHeatmap(Command):
             errors.append("a window of at least 2 periods (0: every period up to each date)")
         if self.normalise == "gap" and self.gap_filter == "mean" and not self.window:
             errors.append("a gap from a trailing mean needs the window")
+        try:
+            errors += [f"{n!r} (a label) is not among the series shown" for n in _labels(self.labels) if n not in names]
+        except ValueError:
+            errors.append(f"write the labels as series: name, separated by semicolons, not {self.labels!r}")
         if self.order == "group" and not _groups(self.groups):
             errors.append("ordering by group needs the groups")
         if self.clusters:
@@ -198,7 +217,8 @@ class MakeSurveillanceHeatmap(Command):
             groups=groups or None, composite=None if self.composite == "auto" else self.composite, order=self.order,
             frequency=self.frequency.strip() or None, fill=self.fill, last=self.last or None,
             changes=tuple(int(float(c)) for c in _names(self.changes)), dendrogram=self.order == "cluster", annotate=self.annotate,
-            date_format=self.date_format, title=self.title, cmap="" if self.colours == "auto" else self.colours)
+            date_format=self.date_format, title=self.title, cmap="" if self.colours == "auto" else self.colours,
+            labels=_labels(self.labels) or None)
 
     def to_call(self) -> Any:
         from ..calls import make_call

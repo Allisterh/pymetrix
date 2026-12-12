@@ -23,7 +23,8 @@ _DEMOS = {
                      "and the contribution of each observed series.",
     "policy_and_nonlinear": "The zero lower bound (OccBin), optimal policy under commitment and discretion, the best simple rule, "
                             "a parameter sweep, and a growth model at second order.",
-    "capital_inflows": "Surveillance of capital flows to 20 emerging markets (IMF balance of payments, 2000Q1-2026Q2): "
+    "capital_inflows": "Surveillance of capital flows to 56 emerging markets (the IMF's emerging market and middle-income economies "
+                       "with quarterly data; IMF balance of payments, 2000Q1-2026Q2): "
                        "how many of four published surge rules flag each country, and how many of their mirror images flag a sudden "
                        "stop, in gross inflows and in net flows; a heatmap of each country's inflows against its own history, by "
                        "region, and one of the group's inflows by type.",
@@ -66,8 +67,14 @@ _NK_DATA = '''nk_truth = nk.solve().simulate(120, nk.shock_sd, seed=11)
 nk_truth.index = pd.period_range("1995Q1", periods=120, freq="Q", name="time")
 data = nk.measurement.apply(Dataset.from_frame(nk_truth))'''
 
-_EM = {"Latin America": "ARG BRA CHL COL MEX PER", "Asia": "CHN IDN IND MYS PAK PHL THA",
-       "Europe, Middle East and Africa": "HUN KAZ POL ROU TUR UKR ZAF"}  # the 20 of em_capital_flows, by region
+# The 56 of em_capital_flows by the WEO's regions: the IMF's emerging market and middle-income economies (World Economic
+# Outlook, April 2026, statistical appendix Table E) whose quarterly gross inflows are complete from 2014Q4 to 2025Q4
+_EM = {"Emerging and Developing Asia": "CHN IDN IND LKA MNG MYS PHL THA WSM",
+       "Emerging and Developing Europe": "ALB BGR BIH BLR HUN KOS MKD MNE POL ROU RUS SRB TUR UKR",
+       "Latin America and the Caribbean": "ABW ARG BOL BRA CHL COL CRI DOM ECU GTM JAM MEX PAN PER PRY SLV URY VEN",
+       "Middle East and Central Asia": "ARM AZE EGY GEO IRQ JOR KAZ LBN PAK QAT",
+       "Sub-Saharan Africa": "AGO CPV NAM SYC ZAF"}
+_COVERED = 0.95  # totals over the countries: in a quarter those reporting have at least this share of the group's GDP
 _LIVE_NOTE = '''# The two reads below are snapshots of the IMF's data installed with pymetrix, so this demo opens without the
 # network (each dataset's meta says when it was read). The same project reading the IMF live, which File > Refresh
 # data... brings up to date, is pymetrix.demo("capital_inflows", live=True) (and countries=[...] for others).'''
@@ -122,7 +129,7 @@ def imf_reads(countries: Any) -> tuple[str, str]:
 def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = None) -> Any:
     """A new session with the demo's steps already run. The capital inflows demo can instead read the IMF
     (``live=True``: the same steps on the data as they are today, which File → Refresh data… brings up to date), for
-    its 20 countries or for others (``countries``, ISO codes)."""
+    its 56 countries or for others (``countries``, ISO codes)."""
     from .commands import AdjustRound, FitEquation, FitVAR, Forecast, GenerateSeries, LoadExample, MakeRound, Session
 
     if name not in _DEMOS:
@@ -185,9 +192,10 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
 
     Offline (the default) the two reads are the snapshots em_capital_flows and em_gdp, which are exactly what the
     SDMX connector returned for them; live, they are read from the IMF, so the same steps give today's data, for the
-    20 countries or for others, and File > Refresh data... reads them again and brings every result up to date. Each
+    56 countries or for others, and File > Refresh data... reads them again and brings every result up to date. Each
     country's data are as the IMF has them, gaps included: the Hamilton filter uses each country's last unbroken
-    stretch, and totals over the countries are left blank in a quarter some have not reported yet.
+    stretch, and totals over the countries are taken over those that report, when they have at least 95% of the
+    group's GDP (blank otherwise).
 
     Inflows are non-residents' net incurrence of liabilities (direct, portfolio debt, portfolio equity and other
     investment), less the IMF's SDR allocations of 2009 and 2021, which sit in other investment but are official, not
@@ -204,7 +212,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
       last 20 quarters (the quarter itself included). Their episodes also take in the quarters either side above one
       standard deviation; this flags only the core quarters;
     - Ghosh, Qureshi, Kim and Zalduendo (2014, "Surges", Journal of International Economics 92(2); IMF Working Paper
-      12/22), two rules: inflows as % of GDP in the top 30% of both the country's own readings and those of all 20
+      12/22), two rules: inflows as % of GDP in the top 30% of both the country's own readings and those of all the
       countries (threshold); and in the highest of three k-means clusters of the country's own readings (clusters:
       surges, normal flows and outflows; the formula kmeans(inflows, 3, COUNTRY)). They use net flows, annually, less
       official loans to government and exceptional financing; this applies their rules to gross flows less SDR
@@ -235,8 +243,11 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     standard deviation: +2 is two of that period's standard deviations above its average, a level, not a change (as
     the surge rules' are), and not a probability (flows are fat-tailed). The heatmap counts higher as worse, so red
     marks a surge of inflows (the risk of overheating and credit booms) and blue a fall towards a sudden stop (the risk
-    of a financing squeeze); both ends are watched. Totals over the 20 start in 2008, the first year all 20 report,
-    and stop at the last quarter all have reported.
+    of a financing squeeze); both ends are watched. Totals over the countries are summed over those that report in each quarter, when their
+    GDP is at least 95% of the group's (from 2008, when China and India have joined, to the last quarter nearly all
+    have reported); a country that starts late enters them then. The countries joined after 2008 (Uruguay, Egypt,
+    Qatar and others, complete from 2014Q4 at the latest) have shorter histories: their z-scores use the part of
+    the reference span they report, and the rules start when each has the history it needs.
     """
     from .commands import (AddSeriesFrom, AggregateEntities, Filter, GenerateSeries, LoadExample, LoadFromConnector,
                            MakeSurveillanceHeatmap, ToWide)
@@ -256,7 +267,8 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
         s.run_code(_LIVE_NOTE)
         s.run(LoadExample("em_capital_flows", name="flows"))
         s.run(LoadExample("em_gdp", name="gdp"))
-    s.run(AddSeriesFrom("flows", "gdp", "gdp"))  # annual GDP in each quarter of its year
+    s.run(GenerateSeries("group_gdp", "sum(gdp, time)", data="gdp"))  # the group's GDP each year, every country in it
+    s.run(AddSeriesFrom("flows", "gdp", "gdp, group_gdp"))  # annual GDP in each quarter of its year
     gen("fdi", "l_nil_t_d_f")  # gross inflows by type, US dollars
     gen("pdebt", "l_nil_t_p_f3")
     gen("pequity", "l_nil_t_p_f5")
@@ -273,13 +285,16 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
                                   reference_end=end, start=start, name="inflows_heatmap",
                                   title=f"Gross capital inflows, 4-quarter sum, % of GDP: z-score against each country's {start}-{end}"))
     # the group's inflows by type: totals over the countries each quarter (on every country's row), as % of their GDP
-    gen("em_{x}", f"iif(count(total, time) == {len(countries)}, sum({{x}}, time), na)",  # only when all report
-        for_each="fdi pdebt pequity other gdp")
+    gen("reporting", "1 - isna(total)")  # 1 in a quarter the country's four inflows are all in
+    gen("em_{x}", f"iif(sum(reporting*gdp, time) >= {_COVERED}*group_gdp, sum(iif(reporting == 1, {{x}}, 0), time), na)",
+        for_each="fdi pdebt pequity other gdp")  # over those reporting, when they have 95% of the group's GDP
     gen("em_{x}_gdp", "100*movsum(em_{x}, 4)/em_gdp", for_each="fdi pdebt pequity other")
     gen("em_total_gdp", "em_fdi_gdp + em_pdebt_gdp + em_pequity_gdp + em_other_gdp")
     s.run(AggregateEntities("flows", by="time", how="mean", name="em"))  # one row a quarter (the group's are the same in each)
     s.run(MakeSurveillanceHeatmap("em_total_gdp, em_fdi_gdp, em_pdebt_gdp, em_pequity_gdp, em_other_gdp", data="em",
                                   normalise="zscore", reference_start=start, reference_end=end, start=start, name="types_heatmap",
+                                  labels="em_total_gdp: Total; em_fdi_gdp: Direct investment; em_pdebt_gdp: Portfolio debt; "
+                                         "em_pequity_gdp: Portfolio equity; em_other_gdp: Other investment",
                                   title=f"Gross inflows to the {len(countries)} by type, 4-quarter sum, % of their GDP: z-score against {start}-{end}"))
     # four published surge rules, each a 0/1 series per country (see the docstring), their mirror images for sudden
     # stops, and how many agree; for gross inflows (inflows, of total) and net flows (net_gdp, of net)
