@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
@@ -474,13 +475,32 @@ def _redirected(cmd: Any, old: set[str], new: str) -> Any:
 
 def load_target(cmd: Any) -> str | None:
     """The dataset a step reads from a file or a data service (Load data, Load from connector, a recorded
-    ``Dataset.read``), or None for any other step."""
+    ``Dataset.read``), or from an example that is a snapshot of a data service's (``snapshot_example``), or None for
+    any other step."""
     kind = type(cmd).__name__
     if kind in ("LoadData", "LoadFromConnector"):
         return getattr(cmd, "name", None)
+    if kind == "LoadExample" and snapshot_example(getattr(cmd, "dataset", "")):
+        return getattr(cmd, "name", None)
     if kind == "Call" and getattr(cmd, "function", "") == "pymetrix:dataset.read":
         return getattr(cmd, "output", None) or None
+    if kind == "Call" and getattr(cmd, "function", "") == "pymetrix:dataset.example":
+        name = (getattr(cmd, "arguments", None) or {}).get("name")
+        return (getattr(cmd, "output", None) or None) if isinstance(name, str) and snapshot_example(name) else None
     return None
+
+
+@functools.cache
+def snapshot_example(name: str) -> bool:
+    """Whether the example ``name`` is a snapshot of a data service's data (its meta says when it was retrieved), such
+    as the IMF data of the capital inflows demo: a project keeps a copy of it, and a script exported with its inputs
+    reads that copy, as for data read from a file, so a later pymetrix with a newer snapshot still opens the same data."""
+    from ..datasets import load
+
+    try:
+        return "retrieved" in (load(name).meta.extra or {})
+    except Exception:  # noqa: BLE001 - an unknown example (a plugin's, not installed) is not a snapshot
+        return False
 
 
 _FILE_STEPS = ("ImportDynare", "ImportIris", "ImportFRBUS", "ImportEViewsStateSpace", "ReleaseCalendarFromTable")
