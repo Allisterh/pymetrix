@@ -100,6 +100,7 @@ class ScenarioSet:
     desired: Mapping[str, float] = field(default_factory=dict)  # variable -> the value its gap is measured from (0)
     discount: float = 1.0  # the loss's discount factor per period; 1: none
     shown: tuple[str, ...] = ()  # the variables its charts and tables show first (showing); empty: the model's order
+    labels: Mapping[str, str] = field(default_factory=dict)  # scenario -> its name in words, for the charts' legends (showing)
     provenance: Any = field(default=None, repr=False)  # the baseline's (model, data, span), with the scenarios under its method (pymetrix.metadata.Provenance)
 
     def __post_init__(self) -> None:
@@ -127,15 +128,19 @@ class ScenarioSet:
         return replace(self, baseline=name)
 
     @api()
-    def showing(self, variables: Sequence[str] | str) -> ScenarioSet:
+    def showing(self, variables: Sequence[str] | str = (), labels: Mapping[str, str] | None = None) -> ScenarioSet:
         """The same scenarios, their charts and tables showing ``variables`` first (the policy rate, inflation and the
-        gap, say, rather than the model's first variables)."""
+        gap, say, rather than the model's first variables), and their legends naming each scenario in words
+        (``labels``: ``{"rate_held": "Policy rate held at 2.75%"}``)."""
         names = [v.strip() for v in variables.split(",")] if isinstance(variables, str) else [str(v) for v in variables]
         names = [v for v in names if v]
         unknown = [v for v in names if v not in self.variables]
         if unknown:
             raise NotFoundError(f"no {', '.join(map(repr, unknown))} in the scenarios' paths; they have {', '.join(self.variables[:12])}...")
-        return replace(self, shown=tuple(names))
+        stray = [n for n in (labels or {}) if n not in self.solutions]
+        if stray:
+            raise NotFoundError(f"no scenario {stray[0]!r} to label; the scenarios are {', '.join(self.solutions)}")
+        return replace(self, shown=tuple(names) or self.shown, labels={**self.labels, **{k: str(v) for k, v in (labels or {}).items()}})
 
     def label(self, variable: str) -> str:
         """A variable's description, from its solutions' model (its ``labels``) or data, or "" when none has one."""
@@ -276,7 +281,8 @@ class ScenarioSet:
             order = [n for n in frame.columns if n == self.baseline] + [n for n in frame.columns if n != self.baseline]
             label = self.label(v)
             named = f"{label} ({v})" if label else v
-            panels.append(Panel(tuple(Line(frame[n], n) for n in order), title=named if label else f"{v} less {self.baseline}" if deviations else v))
+            named_as = getattr(self, "labels", None) or {}  # (a set saved before labels has none)
+            panels.append(Panel(tuple(Line(frame[n], named_as.get(n, n)) for n in order), title=named if label else f"{v} less {self.baseline}" if deviations else v))
         title = f"Scenarios less {self.baseline}" if deviations else "Scenarios"
         return Figure(tuple(panels), title=title, columns=min(2, len(panels)))
 

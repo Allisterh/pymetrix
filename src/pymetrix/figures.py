@@ -3089,7 +3089,7 @@ def _columns(data: Dataset, frame: pd.DataFrame, names: list[str], kind: str, en
 def series_figure(data: Dataset, names: Sequence[str] | None = None, kind: Kind = "line", layout: Literal["one", "each"] = "one",
                   span: Any = None, entity: Any = None, title: str = "", stacked: bool = False, right: Sequence[str] = (),
                   transform: str = "none", shade: Any = (), total: str | None = None,
-                  coverages: Sequence[float] | None = None, bins: int | None = None) -> Figure:
+                  coverages: Sequence[float] | None = None, bins: int | None = None, overlay: bool = False) -> Figure:
     """Series of a dataset: in one panel or one panel each; for panels, one entity or (for one series) a line per entity.
 
     ``kind``: line, step, bar (side by side), barh (horizontal bars), area, scatter (x first), histogram, box,
@@ -3099,7 +3099,8 @@ def series_figure(data: Dataset, names: Sequence[str] | None = None, kind: Kind 
     series' empirical distribution, in one panel), hist2d (a two-dimensional histogram of y against x, x first), violin
     (each series' density, as box plots are drawn), hexbin (hexagonal bins of y against x, x first) or surface (the
     series side by side along x, the dates along y, the values as heights: a yield curve over time, in 3-D).
-    ``bins``: the histogram's or hist2d's bins, or how many hexagons across for hexbin.
+    ``bins``: the histogram's or hist2d's bins, or how many hexagons across for hexbin. ``overlay``: a fan chart's
+    series in one panel, each with its bands (else one panel each).
     ``stacked`` stacks bars or areas (negative values below zero). ``right`` names series drawn against a right-hand
     axis. ``transform``: none, index (first period shown = 100), change, growth (% on the previous period), yoy (% on a
     year earlier) or log. ``shade``: periods to shade (``"2008Q3:2009Q2, 2020Q1:2020Q2"``), or the name of a 0/1 series
@@ -3118,8 +3119,10 @@ def series_figure(data: Dataset, names: Sequence[str] | None = None, kind: Kind 
             raise SpecificationError("correlations need at least two series")
         corr = data.frame.loc[data.sample_mask(span), names].astype(float).corr()
         figure = heatmap_figure(corr, title=title, label="correlation", center=0.0, vmin=-1.0, vmax=1.0)
+    elif overlay and kind != "fan":
+        raise SpecificationError("overlay is for kind='fan' (other kinds: layout='one')")
     elif kind in ("contributions", "fan", "vintages"):
-        figure = _macro_figure(data, names, kind, span, title, total, coverages)
+        figure = _macro_figure(data, names, kind, span, title, total, coverages, overlay)
     else:
         if total is not None or coverages is not None:
             raise SpecificationError("total is for kind='contributions', coverages for kind='fan'")
@@ -3168,7 +3171,7 @@ def _surface_series_figure(data: Dataset, names: Sequence[str] | None, span: Any
 
 
 def _macro_figure(data: Dataset, names: Sequence[str] | None, kind: str, span: Any, title: str, total: str | None,
-                  coverages: Sequence[float] | None) -> Figure:
+                  coverages: Sequence[float] | None, overlay: bool = False) -> Figure:
     """Contributions, fan and vintages charts of a dataset's series."""
     names = list(names or [])
     if not names:
@@ -3187,6 +3190,13 @@ def _macro_figure(data: Dataset, names: Sequence[str] | None, kind: str, span: A
         raise SpecificationError("total is for kind='contributions'")
     if kind == "vintages":
         return vintages_figure(frame[names], title=title)
+    if overlay:  # every series' fan in one panel, each central line named
+        def named(n: str) -> str:  # the series' own label, short for a legend (its name where it has none)
+            var = data.variables.get(n)
+            return var.label if var is not None and var.label else n
+
+        fans = tuple(Fan.from_frame(frame, n, coverages, color=PALETTE[k % len(PALETTE)], label=named(n)) for k, n in enumerate(names))
+        return Figure((Panel(fans, legend_loc="above"),), title=title)
     panels = [Panel((Fan.from_frame(frame, n, coverages, color=PALETTE[k % len(PALETTE)]),), title=_series_title(n, data) if len(names) > 1 else "",
                     legend=k == 0, legend_loc="above") for k, n in enumerate(names)]
     return Figure(tuple(panels), title=title, columns=2 if len(panels) > 3 else 1)

@@ -3708,6 +3708,9 @@ class ForecastModel(Command):
                                       "several separated by commas; as Model > Analysis > Kalman filter's")] = ""
     tune_sd: Annotated[str, Widget("text", advanced=True, group="Tunes",
                                    help="standard deviations that make the tunes soft: g_bar[2025Q4]=0.4; empty = exact")] = ""
+    tune_source: Annotated[str, Widget("text", advanced=True, group="Tunes",
+                                       help="where the tunes came from, recorded with the forecast: g_bar=potential (a session "
+                                            "object, such as the multivariate filter's estimates)")] = ""
 
     schema_version: ClassVar[int] = 2  # 2: target became hold
 
@@ -3733,12 +3736,16 @@ class ForecastModel(Command):
             return [f"no estimated model named {self.source!r}"]
         if (self.tunes.strip() or self.tune_sd.strip()) and not self.data:
             return ["tunes are judgement on the data filtered again: give the Data to filter (under Advanced)"]
-        if self.tune_sd.strip() and not self.tunes.strip():
-            return ["give the tunes whose standard deviations these are"]
+        if (self.tune_sd.strip() or self.tune_source.strip()) and not self.tunes.strip():
+            return ["give the tunes whose standard deviations or source these are"]
         try:
             _paths(self.tunes), _paths(self.tune_sd)
+            sources = _tune_sources(self.tune_source)
         except ValueError as exc:
             return [f"tunes: {exc}"]
+        missing = [o for o in sources.values() if o not in session.objects]
+        if missing:
+            return [f"tune sources: no object named {missing[0]!r}"]
         problems = _regime_problems(self.regimes)
         if problems:
             return problems
@@ -3769,6 +3776,8 @@ class ForecastModel(Command):
             extra["tunes"] = _paths(self.tunes)
             if self.tune_sd.strip():
                 extra["tune_sd"] = _paths(self.tune_sd)
+            if self.tune_source.strip():  # the source by its name and the object, so the record names it
+                extra["tune_source"] = {v: (o, Ref(o)) for v, o in _tune_sources(self.tune_source).items()}
         return method_call(type(session[self.source]), "forecast", Ref(self.source), output=self.name, recorded_by=self.command_id,
                            span=(self.start, self.end), **extra)
 
@@ -3866,6 +3875,22 @@ def _imported_shocks(equations: str, session: Any) -> tuple[tuple[str, ...], dic
         shocks += [s for s in own if s not in shocks]
         guess.update({k: float(v) for k, v in dict(obj.guess or {}).items()})
     return tuple(shocks), guess
+
+
+def _tune_sources(text: str) -> dict[str, str]:
+    """Tune sources typed in a dialog: ``g_bar=potential`` (a variable and the session object its tunes came from),
+    several separated by commas -> ``{"g_bar": "potential"}``."""
+    import re
+
+    out: dict[str, str] = {}
+    for part in [p.strip() for p in text.split(",") if p.strip()]:
+        m = re.fullmatch(r"([^\W\d]\w*)\s*=\s*([^\W\d]\w*)", part)
+        if not m:
+            raise SpecificationError(f"tune sources: write g_bar=potential (a variable and the object its tunes came from), not {part!r}")
+        if m.group(1) in out:
+            raise SpecificationError(f"tune sources: {m.group(1)} is given twice")
+        out[m.group(1)] = m.group(2)
+    return out
 
 
 def _paths(text: str) -> dict[str, Any]:

@@ -176,13 +176,14 @@ class FittedModel:
     @records_forecast
     def forecast(self, span: tuple[Any, Any], scenario: Any = None, data: Any = None, tunes: Any = None,
                  draws: int | None = None, seed: int | None = 0, occbin: bool | None = None, tune_sd: Any = None,
-                 regimes: Any = None) -> Any:
+                 regimes: Any = None, tune_source: Any = None) -> Any:
         """Forecasts from the end of the data: the model's variables start at their Kalman-smoothed values (from
         ``data`` if given, filtered again with the estimated model; otherwise the data it was estimated on), follow
         the solution under ``scenario`` (shock paths, anticipated or not; targets held by free shocks), and the
         observed series are added in the data's units through the measurement equations. ``tunes`` imposes
         judgement on the filtered variables (``{"y": {"2024Q4": -1.0}}``; give ``data`` with it), exact unless given a
-        standard deviation (``tune_sd``, or a ``(value, sd)`` pair; see ``StateSpaceSystem.filter``). A ``Solution``.
+        standard deviation (``tune_sd``, or a ``(value, sd)`` pair; see ``StateSpaceSystem.filter``), and recorded with
+        where they came from (``tune_source``, as the filter's), so the forecast's provenance names it. A ``Solution``.
         With ``draws``, a stochastic simulation too: the estimated shocks drawn in each period of the span (at the
         estimates: parameters are not drawn), and the observed series of each draw (``Solution.fan``, ``quantiles``).
 
@@ -206,6 +207,8 @@ class FittedModel:
             return self._occbin_forecast(span, scenario, data, tunes, draws, seed, regimes)
         if tunes and data is None:
             raise SpecificationError("give the data to filter again with the tunes: forecast(span, data=..., tunes=...)")
+        if tune_source and not tunes:
+            raise SpecificationError("tune_source says where tunes came from: give the tunes too")
         if data is None:
             smoothed = self.smoothed
         elif self.regimes:  # newer data, through the model's regimes
@@ -215,7 +218,7 @@ class FittedModel:
 
             smoothed = smooth(self.solution, self.system, self.regimes, data, shocks=False).smoothed
         else:
-            smoothed = self.system.filter(data, tunes=tunes, tune_sd=tune_sd)
+            smoothed = self.system.filter(data, tunes=tunes, tune_sd=tune_sd, **({"tune_source": tune_source} if tune_source else {}))
         path = self.solution.solve(smoothed, span, scenario, draws=draws, shock_sd=self.shock_sd if draws else None, seed=seed,
                                    regimes=regimes or None, shock_corr=self._corr if draws else None)
         history = self.data if data is None else data

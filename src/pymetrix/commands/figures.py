@@ -79,6 +79,8 @@ class PlotSeries(Command):
                                  help="the series the parts add up to (empty: their sum)")] = ""
     bins: Annotated[str, Widget("text", show_if=("kind", ("histogram", "hist2d", "hexbin")),
                                 help="the number of bins, or hexagons across (empty: 30)")] = ""
+    overlay: Annotated[bool, Widget("checkbox", show_if=("kind", ("fan",)), label="In one panel",
+                                    help="every series' fan in one panel, to compare them (else one panel each)")] = False
     coverages: Annotated[str, Widget("text", show_if=("kind", ("fan",)),
                                      help="the bands' coverages in %, e.g. 30, 60, 90 (empty: those in the data)")] = ""
     layout: Annotated[Literal["one", "each"], Widget("choice", help="all series in one panel, or one panel each")] = "one"
@@ -126,6 +128,8 @@ class PlotSeries(Command):
             options["total"] = self.total.strip()
         if self.kind == "fan" and self._coverages():
             options["coverages"] = self._coverages()
+        if self.kind == "fan" and self.overlay:
+            options["overlay"] = True
         if self.stacked:
             options["stacked"] = True
         if _names(self.right):

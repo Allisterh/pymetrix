@@ -1911,13 +1911,13 @@ class Dataset:
     def plot(self, names: str | Sequence[str] | None = None, kind: str = "line", layout: str = "one", span: Span | None = None,
              entity: Any = None, title: str = "", stacked: bool = False, right: str | Sequence[str] = (),
              transform: str = "none", shade: Any = (), total: str | None = None, coverages: Sequence[float] | None = None,
-             bins: int | None = None, **options: Any) -> Figure:
+             bins: int | None = None, overlay: bool = False, **options: Any) -> Figure:
         """A figure of series.
 
         ``kind``: line, step, bar (side by side), barh (horizontal bars), area, scatter (x first, then y), histogram,
         box, contributions (the series as stacked parts; ``total`` names the series they add up to, else their sum is
         drawn), fan (each series with its bands from ``{name}_lo90``/``{name}_hi90`` or ``{name}_se`` columns, at
-        ``coverages`` such as (0.3, 0.6, 0.9)), vintages (each series a release of the same data, oldest first),
+        ``coverages`` such as (0.3, 0.6, 0.9); ``overlay=True`` draws them in one panel), vintages (each series a release of the same data, oldest first),
         correlation (a heatmap of the series' correlations), ecdf (each series' empirical distribution, in one panel),
         hist2d (a two-dimensional histogram of y against x, x first), violin (each series' density, as box plots),
         hexbin (hexagonal bins of y against x, x first) or surface (the series side by side along x, the dates along y,
@@ -1937,7 +1937,7 @@ class Dataset:
         else:
             names = [names] if isinstance(names, str) else names
             figure = series_figure(self, names, kind, layout, span, entity, title, stacked, right, transform, shade,  # type: ignore[arg-type]
-                                   total, coverages, bins)
+                                   total, coverages, bins, overlay)
         return figure.with_options(**options) if options else figure
 
     def __sub__(self, other: Dataset) -> Dataset:

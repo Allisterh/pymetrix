@@ -22,11 +22,13 @@
     forecast starts from that state;
   - the forecast runs to 2029Q4, with a fan chart of inflation whose width comes from 1,000 draws of the estimated
     shocks and whose balance of risks is a stated judgement, with the chance of leaving the 1-3% range;
-  - a scenario holds the Bank of Canada's actual rate rises of October and December 2026, compared with the rule's
-    baseline;
-  - five policy rules' prescriptions sit beside the actual rate, with the QPM's own gap, target and neutral rate.
+  - a scenario holds the policy rate at 2.48% in 2026Q4 and 2.75% in 2027Q1 (the Bank of Canada's decisions to 9
+    December 2026, the last carried forward), anticipated in the model, compared with the rule's baseline;
+  - five policy rules' prescriptions sit beside the actual rate, with the QPM's own gap, target and neutral rate;
+  - the model's solution and a policy-rule innovation's impulse responses.
 
-  The demo opens on the fan chart. `live=True` reads the same periods from Statistics Canada and FRED, which needs
+  The demo opens on one chart, "How much slack did Canada have in 2026Q3?": the QPM's own output gap and the gap with
+  the multivariate filter's potential growth, with their bands, the tunes in its footnote and where to go next. `live=True` reads the same periods from Statistics Canada and FRED, which needs
   no key.
 - **Example datasets `ca_quarterly`, `ca_monthly` and `ca_daily`:** the QPM demo's data. They hold Canada's real GDP,
   its CPI and unemployment rate (seasonally adjusted) and the Bank of Canada's target rate (business daily) from
@@ -45,12 +47,18 @@
   from estimated model…. With Uncertainty from: forecast, the width in each period is the standard deviation of the
   forecast's stochastic simulation, so a calibrated or estimated model's forecast gets a fan and a balance of risks
   without typed code. A fan chart is titled with its variable's description.
-- **Tunes in Model → Analysis → Forecast from estimated model…:** Tunes and Tune standard deviations (under
-  Advanced) put judgement on the filtered state a forecast starts from, as Kalman filter's do: a multivariate
-  filter's potential growth as soft tunes, say.
-- **Compare scenarios on chosen variables:** `ScenarioSet.showing(variables)`, and **Variables** in Model → Compare
-  scenarios…, put the variables that matter (the policy rate, inflation, the gap) first in a comparison's charts and
-  tables. Each panel is titled with the variable's description.
+- **Tunes in Model → Analysis → Forecast from estimated model…:** Tunes, Tune standard deviations and Tune sources
+  (under Advanced) put judgement on the filtered state a forecast starts from, as Kalman filter's do: a multivariate
+  filter's potential growth as soft tunes, say. The source (`FittedModel.forecast(..., tune_source=...)`) is kept in
+  the forecast's provenance with the source's fingerprint and data dates.
+- **A fan chart's note:** Forecast → Fan chart… has Note, a line under the chart saying how the fan was made
+  (`fan_chart(..., note=...)`), and its Probabilities say they are each period's own, not a path's.
+- **Fans in one panel:** Data → Plot series… with Kind fan has In one panel (`Dataset.plot(..., kind="fan",
+  overlay=True)`): several series' fans on one axis, to compare two estimates and their uncertainty.
+- **Compare scenarios on chosen variables, in words:** `ScenarioSet.showing(variables, labels=...)`, and **Variables**
+  and **Labels** in Model → Scenarios → Compare scenarios…, put the variables that matter (the policy rate, inflation,
+  the gap) first in a comparison's charts and tables, and name each scenario in words in the legends. Each panel is
+  titled with the variable's description.
 
 - **The tF procedure (Lee, McCrary, Moreira and Porter 2022) for one endogenous regressor and one instrument.**
   `fit.tf_interval(value=0)` on a linear IV, LIML, IV-GMM or GMM fit, and `tf_interval(eq, data, endog, [z],

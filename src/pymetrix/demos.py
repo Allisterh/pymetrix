@@ -38,8 +38,9 @@ _DEMOS = {
            "source for every value (the Bank of Canada's potential growth and "
            "neutral rate), its four main shock sizes estimated; the Kalman filter's output gap, neutral real rate and "
            "trend real exchange rate, with the multivariate filter's potential growth as soft tunes; a forecast to 2029 "
-           "with a fan chart and a balance of risks; the Bank's actual "
-           "rate rises of October and December 2026 as a scenario against the baseline; and policy-rule benchmarks.",
+           "with a fan chart and a judgemental balance of risks; a policy rate held at 2.48% in 2026Q4 and 2.75% in "
+           "2027Q1 (the Bank's decisions to December 2026) against the rule's baseline; and policy-rule benchmarks. It "
+           "opens on the question: how much slack did Canada have in 2026Q3?",
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
@@ -59,12 +60,11 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                     ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
                      "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
                      "of the GDP release, and the real-time backtest's accuracy by days from the quarter's end")),
-    "qpm": ((("gaps", "Figure"), ("comparison", "Less the baseline"), ("fan", "Graph")),
-            ("the fan chart of Canada's CPI inflation is open: the QPM's forecast from 2026Q3, with the balance of risks "
-             "to the upside (Probabilities: the chance of leaving the 1-3% range); behind it the Bank of Canada's actual "
-             "rate path less the model's baseline, and the filtered output gap, potential growth (the multivariate "
-             "filter's as soft tunes), NAIRU, neutral real rate and trend real exchange rate; the policy-rule "
-             "benchmarks are rules, and the calibration with each value's source is qpm's Parameters")),
+    "qpm": ((("slack", "Figure"),),
+            ("how much slack Canada had in 2026Q3 is open, on revised data through 2026Q3: the QPM's own output gap and the "
+             "gap with the multivariate filter's potential growth as soft tunes (the footnote gives the tunes); next: qpm's "
+             "Parameters (the calibration and each value's source), sol and irf (the model solved, a policy-rate shock), "
+             "comparison (a held policy-rate path against the rule), fan (the inflation forecast) and rules")),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
@@ -88,7 +88,7 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
     "gdp_nowcast": ("LoadExample", "LoadFromConnector", "ImportVintages", "ReadVintages", "GenerateSeries", "ReleaseCalendarFromRules",
                     "DataAsOf", "FitBridge", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts"),
     "qpm": ("LoadExample", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo", "LoadTemplate",
-            "EstimateModel", "KalmanFilter", "PlotSeries", "ForecastModel", "MakeFanChart", "CompareScenarios", "PolicyRuleBenchmarks"),
+            "SolveRationalExpectations", "ModelImpulseResponses", "EstimateModel", "KalmanFilter", "PlotSeries", "ForecastModel", "MakeFanChart", "CompareScenarios", "PolicyRuleBenchmarks"),
 }
 
 _NK_DATA = '''nk_truth = nk.solve().simulate(120, nk.shock_sd, seed=11)
@@ -213,6 +213,8 @@ _MVF_YEARS = ("2023", "2024", "2025")  # the filter's potential growth in the la
 # the Bank of Canada's actual rate after the data: 2.25% to 28 October 2026, 2.5% to 9 December, 2.75% since (its press
 # releases of 28 October and 9 December 2026; Valet's V39079): 2026Q4's business-day average, 2.75% carried to the year's end
 _CA_BANK_PATH = "rs[2026Q4]=2.48, rs[2027Q1]=2.75"
+# the scenario in words: the data end in 2026Q3, the rate decisions are those to 9 December 2026 (2.75% carried to the
+# quarter's end), 2027Q1's 2.75% is assumed, and the path is known in advance (anticipated) in the model
 # the balance of risks to inflation: upside over the next five quarters (judgement: the Bank's statement of 9 December 2026
 # expects producer and import price inflation to push consumer prices up in the months ahead), balanced after
 _CA_SKEW = "2026Q4=0.2, 2027Q1=0.2, 2027Q2=0.2, 2027Q3=0.2, 2027Q4=0.2"
@@ -638,14 +640,21 @@ def _qpm(s: Any, live: bool = False) -> None:
     draws of the estimated shocks; Fan chart... makes the two-piece normal fan of inflation around it, its width from
     the draws, skewed up by 0.2 points over the first five quarters (judgement: the Bank's statement of 9 December
     2026 expected producer and import price inflation to push consumer prices up in the months ahead; balanced after),
-    with the chance of leaving the 1-3% range. The scenario is what the Bank did after the data: 2.25% until 28
-    October 2026, 2.5% until 9 December, 2.75% since (2.48% on average in 2026Q4), held as a known path through 2027Q1,
-    the rule after; Compare scenarios gives it less the baseline. Policy-rule benchmarks puts five published rules'
+    with each quarter's own chance of leaving the 1-3% range (not the chance of a path over several quarters); the
+    widths are conditional on the parameters as estimated. The scenario (rate_held) holds the policy rate at 2.48% in
+    2026Q4 and 2.75% in 2027Q1, the rule after: the data end in 2026Q3 (September), but the Bank's decisions to 9
+    December 2026 are known (2.25% until 28 October, 2.5% until 9 December, 2.75% since, carried to the quarter's end:
+    2.48% on average), and 2027Q1's 2.75% is assumed. The path is anticipated in the model (known in advance); Compare
+    scenarios gives it less the baseline, a conditional scenario's effect, not a forecast of the Bank. The demo opens
+    on one chart, How much slack did Canada have in 2026Q3?: the QPM's own output gap and the gap with the
+    multivariate filter's potential growth, with 90% bands given the calibration, its footnote giving the three tunes.
+    The model's solution (sol: its balanced growth path, decision rules and roots) and the response to a +1 point
+    policy-rule innovation (irf) show the model before it meets the data. Policy-rule benchmarks puts five published rules'
     prescriptions beside the actual rate, with the QPM's own gap, inflation target and neutral rate.
 
     What it shows: a gap of about -1.4% in 2026Q3 with the multivariate filter's potential growth (-0.7% without;
     standard error about 0.6), the unemployment rate (6.4%) above a NAIRU near 6%, a neutral real rate near 0.7%; BKL's rule
-    would raise the rate well above the Bank's 2.75%, and the Bank's lower path leaves inflation higher for longer and
+    would raise the rate well above the Bank's 2.75%, and the held lower path leaves inflation higher for longer and
     needs more tightening later in the model. These are a teaching model's answers: BKL's coefficients are for Canada
     a generation ago, headline inflation here includes energy, and nothing in the model knows about tariffs or oil.
     """
@@ -654,7 +663,8 @@ def _qpm(s: Any, live: bool = False) -> None:
     import pandas as pd
 
     from .commands import (AddSeriesFrom, CompareScenarios, ConvertFrequency, EstimateModel, ForecastModel, GenerateSeries, KalmanFilter,
-                           LoadExample, LoadFromConnector, LoadTemplate, MakeFanChart, PlotSeries, PolicyRuleBenchmarks, SeriesInfo)
+                           LoadExample, LoadFromConnector, LoadTemplate, MakeFanChart, ModelImpulseResponses, PlotSeries,
+                           PolicyRuleBenchmarks, SeriesInfo, SolveRationalExpectations)
 
     if live:  # the same periods as Statistics Canada and FRED publish them today
         for dataset, provider, codes, start, end in _CA_READS:
@@ -672,6 +682,8 @@ def _qpm(s: Any, live: bool = False) -> None:
         s.run(GenerateSeries(series, formula, data="quarterly", keep_updated=True))
         s.run(SeriesInfo("quarterly", series, json.dumps({"label": label, "units": units})))
     s.run(LoadTemplate("qpm", params=_CA_VALUES, sources="\n".join(f"{k}: {v}" for k, v in _CA_SOURCES.items()), name="qpm"))
+    s.run(SolveRationalExpectations("qpm", name="sol"))  # its balanced growth path, solution and roots
+    s.run(ModelImpulseResponses("sol", "e_rs", size=1.0, periods=12, name="irf"))  # a +1 point policy-rule innovation
     first, last = _CA_ESTIMATE
     s.run(EstimateModel("qpm", data="quarterly", estimate="sd_e_y_gap, sd_e_pi, sd_e_rs, sd_e_z", start=first, end=last,
                         name="qpm_fit"))
@@ -692,16 +704,36 @@ def _qpm(s: Any, live: bool = False) -> None:
     tunes, tune_sd = (", ".join(f"{k}={v:g}" for k, v in d.items()) for d in (growth, error))
     s.run(KalmanFilter("qpm_fit", data="quarterly", se=True, tunes=tunes, tune_sd=tune_sd, tune_source="g_bar=potential",
                        name="filtered_mvf"))
+    # the question the demo opens on: the QPM's own gap and the gap with the multivariate filter's potential growth
+    for data, suffix, words in (("filtered", "qpm", "QPM's own filter"),
+                                ("filtered_mvf", "mvf", "with the multivariate filter's potential growth")):
+        s.run(GenerateSeries(f"y_gap_{suffix}", "y_gap", data=data))
+        s.run(GenerateSeries(f"y_gap_{suffix}_se", "y_gap_se", data=data))
+        s.run(SeriesInfo(data, f"y_gap_{suffix}", json.dumps({"label": f"Output gap, {words}", "units": "percent of potential"})))
+        s.run(SeriesInfo(data, f"y_gap_{suffix}_se", json.dumps({"label": f"Standard error of the output gap, {words}",
+                                                                 "units": "percentage points"})))
+    s.run(AddSeriesFrom("filtered_mvf", "filtered", "y_gap_qpm, y_gap_qpm_se"))
+    judged_text = "; ".join(f"{k[6:12]} {v:g} (sd {error[k]:g})" for k, v in growth.items())
+    s.run(PlotSeries("y_gap_qpm, y_gap_mvf", data="filtered_mvf", kind="fan", overlay=True, coverages="90", start="2022Q1",
+                     name="slack", title="How much slack did Canada have in 2026Q3?",
+                     subtitle="Revised data through 2026Q3. Output gap, % of potential; 90% bands given the calibration",
+                     footnote=f"Tunes on potential growth from the multivariate filter (potential): {judged_text}.\n"
+                              "Both filters use GDP and inflation: a judgement sensitivity, not independent evidence.\n"
+                              "Next: qpm (calibration and sources), sol and irf (solution, a policy shock), comparison "
+                              "(policy paths), fan."))
     s.run(PlotSeries("y_gap, g_bar, u_bar, rr_bar, z_bar", data="filtered_mvf", layout="each", start="2000Q1", name="gaps",
                      title="Canada: the QPM's gaps and trends, 2000Q1-2026Q3",
                      subtitle="Kalman-smoothed; potential growth tuned to the multivariate filter's for 2023-2025",
                      footnote="Data: Statistics Canada; FRED. Steady state: Bank of Canada (April 2026)"))
     start, end = _CA_FORECAST
-    judged = {"tunes": tunes, "tune_sd": tune_sd}  # from the state with the multivariate filter's potential growth
+    judged = {"tunes": tunes, "tune_sd": tune_sd, "tune_source": "g_bar=potential"}  # the state with the filter's potential growth
     s.run(ForecastModel("qpm_fit", start, end, data="quarterly", draws=1000, seed=1, name="baseline", **judged))
     s.run(MakeFanChart("baseline", variable="pi4", uncertainty_from="forecast", skew=_CA_SKEW, thresholds="1, 3",
-                       data="filtered_mvf", name="fan"))
-    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", hold=_CA_BANK_PATH, free="e_rs", name="bank_path", **judged))
-    s.run(CompareScenarios(solutions="baseline, bank_path", baseline="baseline", variables="pi4, y_gap, rs, z_gap", name="comparison"))
+                       data="filtered_mvf", name="fan",
+                       note="Model-based uncertainty (draws of the estimated shocks, parameters as estimated)\n"
+                            "with a +0.2 pp judgemental mean shift through 2027Q4; probabilities are each quarter's own."))
+    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", hold=_CA_BANK_PATH, free="e_rs", name="rate_held", **judged))
+    s.run(CompareScenarios(solutions="baseline, rate_held", baseline="baseline", variables="pi4, y_gap, rs, z_gap", name="comparison",
+                           labels="baseline: Policy rate by the model's rule\nrate_held: Rate held at 2.48% in 2026Q4, 2.75% in 2027Q1"))
     s.run(PolicyRuleBenchmarks("rs", "pi4", data="filtered_mvf", gap="y_gap", inflation_target="pi_tar", neutral_rate="rr_bar",
                                name="rules"))

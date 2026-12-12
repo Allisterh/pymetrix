@@ -357,6 +357,8 @@ class MakeFanChart(Command):
     thresholds: Annotated[str, Widget("text", help="levels to give the probability of being below and above, e.g. 1, 3")] = ""
     data: Annotated[str, Widget("object", source="Dataset", help="the data, for the history the fan starts from and the "
                                                                  "last period of data; empty = the round's own")] = "data"
+    note: Annotated[str, Widget("text", help="a line under the chart: how the fan was made, e.g. model-based uncertainty "
+                                             "with a judgemental skew")] = ""
     bands: Annotated[Literal["highest-density", "equal-tailed"],
                      Widget("choice", advanced=True, help="highest-density: the narrowest bands, around the mode (the Bank's); "
                                                           "equal-tailed: between quantiles, the same probability in each tail")] = "highest-density"
@@ -403,6 +405,8 @@ class MakeFanChart(Command):
             out["thresholds"] = thresholds
         if self.bands != "highest-density":
             out["bands"] = self.bands
+        if self.note.strip():
+            out["note"] = self.note.strip()
         return out
 
     def to_call(self, session: Session | None = None) -> Any:

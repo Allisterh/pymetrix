@@ -73,12 +73,12 @@ def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     assert f["u_bar"] == pytest.approx(5.995, abs=1e-3) and f["u"] == pytest.approx(6.433, abs=1e-3)
     assert f["z_bar"] == pytest.approx(99.44, abs=0.01)  # a level (100*log): a little platform noise and f["pi4"] == pytest.approx(2.995, abs=1e-3)
     assert s["filtered_mvf"].variables["y_gap"].label == "output gap, percent of potential"
-    base, bank = s["baseline"].frame, s["bank_path"].frame
+    base, bank = s["baseline"].frame, s["rate_held"].frame
     assert base.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(3.250, abs=1e-3)  # BKL's rule: well above the Bank's
     assert base.loc[pd.Period("2027Q3", "Q"), "rs"] == pytest.approx(4.156, abs=1e-3)
     assert bank.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(2.48, abs=1e-8)  # the Bank's path, held exactly
     assert bank.loc[pd.Period("2027Q1", "Q"), "rs"] == pytest.approx(2.75, abs=1e-8)
-    more = s["comparison"].deviations("pi4")["bank_path"]
+    more = s["comparison"].deviations("pi4")["rate_held"]
     assert more.max() == pytest.approx(0.196, abs=1e-3) and str(more.idxmax()) == "2028Q4"  # inflation higher for longer
     fan = s["fan"]
     assert fan.description == "CPI inflation, year on year, percent"
@@ -114,11 +114,17 @@ def test_the_multivariate_filters_potential_growth_goes_in_as_soft_tunes_with_it
     tunes = "tunes={'g_bar': {'2023Q4': 2.41, '2024Q4': 2.47, '2025Q4': 2.41}}"
     assert f"filtered_mvf = qpm_fit.filter(quarterly, {tunes}" in script and "tune_source={'g_bar': ('potential', potential)}" in script
     assert script.count(tunes) == 3  # the filter, and the two forecasts that start from its state
+    assert script.count("tune_source={'g_bar': ('potential', potential)}") == 3  # each records where they came from
+    for name in ("baseline", "rate_held"):
+        tuned = built[name].provenance.method["forecast"]["data"]["lineage"]["tunes"]
+        assert [t["source"]["object"] for t in tuned] == ["potential"] * 3
     assert "tune_sd={'g_bar': {'2023Q4': 0.28, '2024Q4': 0.31, '2025Q4': 0.36}}" in script
     assert ForecastModel("qpm_fit", "2026Q4", "2027Q4", tunes="g_bar[2025Q4]=2").validate(built) == [
         "tunes are judgement on the data filtered again: give the Data to filter (under Advanced)"]
     assert ForecastModel("qpm_fit", "2026Q4", "2027Q4", data="quarterly", tune_sd="g_bar[2025Q4]=0.4").validate(built) == [
-        "give the tunes whose standard deviations these are"]
+        "give the tunes whose standard deviations or source these are"]
+    assert ForecastModel("qpm_fit", "2026Q4", "2027Q4", data="quarterly", tunes="g_bar[2025Q4]=2",
+                         tune_source="g_bar=nothing").validate(built) == ["tune sources: no object named 'nothing'"]
 
 
 def test_its_headline_windows_open_on_views_they_have_and_its_script_has_no_typed_code(built):
@@ -126,14 +132,22 @@ def test_its_headline_windows_open_on_views_they_have_and_its_script_has_no_type
     from pymetrix.views import view_sections
 
     windows, note = headline("qpm")
-    assert windows[-1] == ("fan", "Graph") and "fan chart" in note  # on top: the forecast and its balance of risks
+    assert windows == (("slack", "Figure"),) and "how much slack" in note and "next" in note  # the question, then where to go
     for obj, view in windows:
         assert view in [t for t, _ in view_sections(built[obj])]
     assert title("qpm") == "Quarterly projection model for Canada" and "PolicyRuleBenchmarks" in needs("qpm")
     assert [p.title for p in built["comparison"].plot(deviations=True).panels][0] == "CPI inflation, year on year, percent (pi4)"
+    slack = built["filtered_mvf"].frame.loc[Q]  # the opening chart: both gaps, with their standard errors
+    assert slack["y_gap_qpm"] == pytest.approx(built["filtered"].frame.loc[Q, "y_gap"]) and slack["y_gap_mvf"] == pytest.approx(slack["y_gap"])
+    figure = dict(view_sections(built["slack"]))["Figure"]
+    assert len(figure.panels) == 1 and figure.title == "How much slack did Canada have in 2026Q3?"
+    assert "2023Q4 2.41 (sd 0.28)" in figure.footnote and "Revised data through 2026Q3" in figure.subtitle
+    assert built["irf"] is not None and "Steady state" in [t for t, _ in view_sections(built["sol"])]
+    assert "+0.2 pp judgemental mean shift through 2027Q4" in built["fan"].note
+    assert built["comparison"].labels["rate_held"] == "Rate held at 2.48% in 2026Q4, 2.75% in 2027Q1"
     script = built.script()
     assert "quarterly = Dataset.example('ca_quarterly')" in script and ".with_sources({" in script
-    assert "compare_solutions(baseline=baseline, bank_path=bank_path).showing(['pi4', 'y_gap', 'rs', 'z_gap'])" in script
+    assert "compare_solutions(baseline=baseline, rate_held=rate_held).showing(['pi4', 'y_gap', 'rs', 'z_gap'], labels=" in script
 
 
 def test_it_opens_as_another_user_would_without_asking_to_trust_it(built, tmp_path, monkeypatch, tmp_path_factory):

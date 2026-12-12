@@ -154,6 +154,8 @@ class CompareScenarios(Command):
     name: str = "comparison"
     variables: Annotated[str, Widget("text", help="the variables to show first in the charts and tables, e.g. rs, pi4, y_gap; "
                                                   "empty: the model's first")] = ""
+    labels: Annotated[str, Widget("multiline", help="each scenario's name in words for the legends, one a line: "
+                                                    "rate_held: Policy rate held at 2.75%")] = ""
 
     def _weights(self, text: str) -> dict[str, float]:
         from pymetrix.extension import dialog_values as _calibration
@@ -162,6 +164,12 @@ class CompareScenarios(Command):
 
     def validate(self, session: Session) -> list[str]:
         sols, scens = _names(self.solutions), _names(self.scenarios)
+        try:
+            stray = [n for n in self._labels() if n not in (sols or scens)]
+        except SpecificationError as exc:
+            return [str(exc)]
+        if stray:
+            return [f"a label for {stray[0]!r}, which is not one of the scenarios"]
         try:
             weights, desired = self._weights(self.loss), self._weights(self.desired)
         except ValueError as exc:
@@ -197,7 +205,8 @@ class CompareScenarios(Command):
         base = self.baseline.strip()
         loss = self._weights(self.loss)
         shown = _names(self.variables)
-        made = {} if loss or shown else record  # with a loss or variables, the set is made, then they are set on it (nested)
+        labels = self._labels()
+        made = {} if loss or shown or labels else record  # with a loss or variables, the set is made, then they are set on it (nested)
         if _names(self.solutions):  # the baseline goes first: compare_solutions compares with the first (or "baseline")
             sols = _names(self.solutions)
             order = [base, *[n for n in sols if n != base]] if base else sols
@@ -207,11 +216,20 @@ class CompareScenarios(Command):
                              span=self._span(), data=Ref(self.data) if self.data else None,
                              workers=self.workers if self.workers > 1 else None, baseline=base or None, **made)
         if loss:
-            call = make_call(ScenarioSet.with_loss.__api__.id, call, **({} if shown else record), loss=loss,
+            call = make_call(ScenarioSet.with_loss.__api__.id, call, **({} if shown or labels else record), loss=loss,
                              desired=self._weights(self.desired) or None, discount=self.discount)
-        if shown:
-            call = make_call("pymetrix:scenario_set.showing", call, **record, variables=shown)
+        if shown or labels:
+            call = make_call("pymetrix:scenario_set.showing", call, **record, variables=shown, **({"labels": labels} if labels else {}))
         return call
+
+    def _labels(self) -> dict[str, str]:
+        out: dict[str, str] = {}
+        for line in [x.strip() for x in self.labels.splitlines() if x.strip()]:
+            name, colon, text = line.partition(":")
+            if not colon or not name.strip() or not text.strip():
+                raise SpecificationError(f"write each label as scenario: words, not {line!r}")
+            out[name.strip()] = text.strip()
+        return out
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

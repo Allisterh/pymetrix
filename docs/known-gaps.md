@@ -562,8 +562,6 @@ an audit of the nowcasting workflow against central-bank practice):
   - The sources of a template's values (`Template.with_sources`) are not carried to the estimated model's Parameters
     view.
   - Kalman filter… on an estimated model takes no Start or End: it filters the data given in full.
-  - Plot series… cannot draw a band from a filtered variable's standard error (`<variable>_se`): its fan kind wants
-    quantile columns.
   - Estimating a shock size that sits on a flat ridge (the QPM's unemployment-gap shock on Canada's data) can leave
     L-BFGS-B without a success flag; the estimator then polishes with Nelder-Mead for up to ten times Max
     iterations, re-solving the steady state at every evaluation, which takes minutes. A difference in the data's
@@ -572,8 +570,9 @@ an audit of the nowcasting workflow against central-bank practice):
 - **The QPM template has no energy or oil block:** an oil-price scenario can only be a cost-push shock to headline
   inflation (`e_pi`), and headline CPI inflation, energy included, makes the estimated inflation shock large. The
   QPM demo's NAIRU anchor (`u_ss`) is Canada's 2000-2019 average unemployment rate, an assumption: the Bank of Canada
-  publishes no level for the NAIRU. Forecast from estimated model… takes tunes but not their source
-  (Tune sources is Kalman filter…'s only), so a forecast records the tunes' values, not where they came from.
+  publishes no level for the NAIRU. A fan chart's probabilities are each quarter's own: the chance that inflation
+  stays inside a range over several quarters needs the joint paths (a stochastic simulation's draws), which Fan
+  chart… does not compute.
 
 - **Heterogeneous-agent models** (`pymetrix-ha`, phases 1 and 2 of docs/design/heterogeneous-agents.md). The dialog
   (Model → Heterogeneous-agent model…) offers the three examples only: a model of the user's own blocks is code, and

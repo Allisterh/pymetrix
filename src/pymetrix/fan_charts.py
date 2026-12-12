@@ -280,6 +280,7 @@ class FanChart:
     label: str = ""
     provenance: Any = field(default=None, repr=False)  # the forecast's, with the fan's method and where its uncertainty came from
     description: str = ""  # what the variable is, in words (the data's label for it, or the forecast model's)
+    note: str = ""  # how the fan was made, in words, under the chart (fan_chart's note)
 
     stage = "forecast"
 
@@ -370,7 +371,8 @@ class FanChart:
     def probability_table(self) -> Table:
         frame = self.probabilities()
         frame.index = frame.index.astype(str)
-        return Table.from_frame(frame, title=f"Probabilities for {self.variable}")
+        return Table.from_frame(frame, title=f"Probability that {self.variable} is below or above each threshold in each period "
+                                             "(each period's own probability, not that of a path over several periods)")
 
     def _notes(self) -> tuple[str, ...]:
         src = (self.provenance.method.get("uncertainty", "") if self.provenance is not None and hasattr(self.provenance, "method") else "")
@@ -411,6 +413,8 @@ class FanChart:
         widest = max(self.coverages)
         footnote = (f"Bands of {_pct(min(self.coverages))} to {_pct(widest)}: the outer {_pct(round(1 - widest, 12))} of "
                     "the probability is not drawn.")
+        if getattr(self, "note", ""):  # (a fan chart saved before notes has none)
+            footnote = f"{self.note}\n{footnote}"
         return Figure((Panel(tuple(layers), title=title, legend_loc="above"),), footnote=footnote)
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
@@ -530,7 +534,7 @@ def _backtest_rmse(backtest: Any, variable: str, horizons: np.ndarray) -> tuple[
 def fan_chart(forecast: Any, variable: str | None = None, uncertainty: Any = None, skew: Any = 0.0,
               backtest: Any = None, skew_measure: str = "mean-mode", thresholds: Sequence[float] | float | None = None,
               bands: str = "highest-density", coverages: Sequence[float] = COVERAGES,
-              quantiles: Sequence[float] = QUANTILES, data: Dataset | None = None, label: str = "") -> FanChart:
+              quantiles: Sequence[float] = QUANTILES, data: Dataset | None = None, label: str = "", note: str = "") -> FanChart:
     """A fan chart of a forecast with a judgemental balance of risks: each period's two-piece normal has the forecast
     path as its mode, an uncertainty and a skew (Britton, Fisher and Whitley 1998; see the module notes).
 
@@ -547,7 +551,8 @@ def fan_chart(forecast: Any, variable: str | None = None, uncertainty: Any = Non
     below and above each; ``quantiles`` sets the quantile table, ``coverages`` the bands of the chart (10% to 90% in
     steps of 10%, as the Bank's) and ``bands`` their kind: ``"highest-density"`` (the Bank's: the narrowest band with
     each probability, around the mode) or ``"equal-tailed"`` (between quantiles). ``data`` also gives the history the
-    chart starts from."""
+    chart starts from. ``note`` says how the fan was made, under the chart (model-based uncertainty with a judgemental
+    skew, say)."""
     from ._capture import input_provenance
 
     if bands not in BANDS:
@@ -613,7 +618,7 @@ def fan_chart(forecast: Any, variable: str | None = None, uncertainty: Any = Non
         prov = replace(prov, resolved={**dict(getattr(prov, "resolved", None) or {}), **resolved})
     return FanChart(variable, params, levels, coverages, thresholds, bands,
                     history.rename(variable) if history is not None else None, label or source_label, prov,
-                    _description(forecast, variable, data))
+                    _description(forecast, variable, data), note)
 
 
 def _description(forecast: Any, variable: str, data: Any) -> str:
