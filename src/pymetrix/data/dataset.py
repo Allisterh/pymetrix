@@ -1182,7 +1182,9 @@ class Dataset:
 
     @api("pymetrix:dataset.to_freq")
     def to_freq(self, freq: str, how: str | Mapping[str, str] | None = None) -> Dataset:
-        """Convert to a lower frequency (``"Q"``, ``"Y"``, ``"Y-JUN"``...). Periods with missing sub-periods become NaN.
+        """Convert to a lower frequency (``"Q"``, ``"Y"``, ``"Y-JUN"``...). Periods with missing sub-periods become NaN;
+        from daily data (business days, with weekends and holidays absent or missing), a period with a week of business
+        days without a value (the weeks the data have not reached yet, say).
 
         ``how`` is sum, mean, first, last (or another pandas aggregation), for every series or as a mapping by
         series; series it does not cover follow their ``Variable.measure`` (flows and counts summed, stocks the last
@@ -1197,11 +1199,15 @@ class Dataset:
         numeric = self.frame.select_dtypes("number")
         grouped = numeric.groupby(keys)
         out = grouped.agg({c: self._how(c, how, _OVER_TIME) for c in numeric.columns})
-        counts = grouped.count()
         target = out.index.get_level_values(t.name)
-        expected = np.array(
-            [len(pd.period_range(p.start_time, p.end_time, freq=old.freq)) for p in target]
-        )
+        if old.freqstr in ("D", "B"):  # daily data: weekends and holidays absent or missing, so count weeks, not days
+            week = pd.PeriodIndex(old.asfreq("D"), name="_week").asfreq("W")
+            covered = numeric.notna().groupby([*keys, week]).any().groupby(level=list(range(len(keys)))).sum()
+            counts = covered.reindex(out.index).fillna(0)
+            expected = np.array([pd.bdate_range(p.start_time, p.end_time).to_period("W").nunique() for p in target])
+        else:
+            counts = grouped.count()
+            expected = np.array([len(pd.period_range(p.start_time, p.end_time, freq=old.freq)) for p in target])
         out = out.where(counts.to_numpy() >= expected[:, None])
         axes = tuple(TimeAxis(t.name, out.index.get_level_values(t.name).freqstr, t.calendar) if a is t else a for a in self.axes)
         return Dataset(out, axes, self._static(), meta=self.meta)

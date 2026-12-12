@@ -48,6 +48,20 @@ def test_to_freq_uses_measures(ts):
         ts.to_freq("Y")
 
 
+def test_to_freq_from_business_days_counts_weeks_not_days():
+    days = pd.bdate_range("2024-01-01", "2024-11-15")  # business days: no weekends; New Year's Day and others missing
+    values = pd.Series(np.arange(len(days), dtype=float), index=days)
+    values[[pd.Timestamp("2024-01-01"), pd.Timestamp("2024-07-01")]] = np.nan
+    data = Dataset.from_frame(pd.DataFrame({"fx": values.to_numpy()}, index=pd.PeriodIndex(days, freq="D", name="time")))
+    quarterly = data.to_freq("Q", how="mean")["fx"]
+    by_quarter = values.groupby(values.index.to_period("Q")).mean()
+    assert np.allclose(quarterly.iloc[:3], by_quarter.iloc[:3])  # each complete quarter: the mean of the days it has
+    assert np.isnan(quarterly.iloc[3])  # 2024Q4: the data stop on 15 November, six weeks short
+    gap = data.frame.copy()
+    gap.loc[(gap.index >= pd.Period("2024-05-06", "D")) & (gap.index <= pd.Period("2024-05-10", "D")), "fx"] = np.nan
+    assert np.isnan(Dataset.from_frame(gap).to_freq("Q", how="mean")["fx"].iloc[1])  # a week of business days without a value
+
+
 def test_aggregate_and_pivot(panel):
     variables = {n: Variable(n, measure=Measure.FLOW) for n in panel.names if n != "region"}
     p = Dataset(panel.frame, panel.axes, variables)
