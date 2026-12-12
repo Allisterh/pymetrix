@@ -181,6 +181,7 @@
   "pymetrix:combine_nowcasts": 1,
   "pymetrix:backtest_nowcasts": 1,
   "pymetrix:track_nowcast": 1,
+  "pymetrix:nowcast_bands": 1,
   "pymetrix:tune_learner": 1,
   "pymetrix:fit_quantile_bridge": 1,
   "pymetrix:nowcast_quantiles": 1,
