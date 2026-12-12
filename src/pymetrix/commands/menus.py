@@ -70,8 +70,8 @@ MENU_LAYOUT: dict[str, list[Any]] = {
                              "FitTargetedPredictors", "FitMixedFrequencyBVAR", "FitComponentBridge", "NowcastComponents", SEPARATOR,
                              "RaggedEdge", "DataAsOf", "FillEdge", "RealignEdge", "WeeklyToMonthly", SEPARATOR,
                              "ReadVintages", "AnalyseRevisions", "ReleaseCalendarFromTable", "ReleaseCalendarFromFred",
-                             "ReleaseCalendarFromRules", SEPARATOR, "CombineNowcasts",
-                             "BacktestNowcasts", "TrackNowcast"]),
+                             "ReleaseCalendarFromRules", "ReleaseCalendarFromVintages", SEPARATOR, "CombineNowcasts",
+                             "BacktestNowcasts", "TrackNowcast", "NowcastBands"]),
         ("Factors", ["FitPCA", "FitFactorModel"]),
         ("Clusters", ["FitKMeans", "ChooseKMeansClusters"]),
         ("Treatment effects", ["DifferenceInDifferences", "FitEventStudy", "FitStaggeredDiD", "BaconDecompose",
@@ -129,7 +129,9 @@ MENU_LAYOUT: dict[str, list[Any]] = {
                                                       ("news", "update a nowcast", "news flow")),
                                                  Also("BacktestNowcasts", "Backtest nowcasts by release day...",
                                                       ("nowcast backtest", "evaluate nowcasts")),
-                                                 Also("CombineNowcasts", "Combine nowcasts...")])]),
+                                                 Also("CombineNowcasts", "Combine nowcasts..."),
+                                                 Also("NowcastBands", "Nowcast with bands...",
+                                                      ("nowcast band", "nowcast interval", "past errors", "density"))])]),
     ],
 }
 

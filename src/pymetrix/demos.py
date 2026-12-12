@@ -10,6 +10,7 @@ provenance are those of a real session, and it can be saved, reopened and replay
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from .errors import NotFoundError, SpecificationError
@@ -33,10 +34,13 @@ _DEMOS = {
                            "the WEO's baseline to 2031 with each assumption's source, the Debt Dynamics Tool's stress "
                            "tests, and the cyclically adjusted and structural balances.",
     "gdp_nowcast": "A real-time nowcast of US real GDP growth in 2025Q2 from five monthly indicators (payrolls, industrial "
-                   "production, retail sales, housing starts, real consumption): a bridge equation and a dynamic factor model "
-                   "on the data as they stood each day (a release calendar by rule, ALFRED's vintages), the quarter's "
-                   "nowcast tracked release by release with order-free (Shapley) news by indicator, and a real-time backtest "
-                   "of 2022Q1-2025Q1 scored against GDP's first release.",
+                   "production, retail sales, housing starts, real consumption): bridge equations (linear; and with an "
+                   "interaction of payrolls and consumption, its missing months forecast by a VAR of the indicators together) "
+                   "and a dynamic factor model; the quarter's nowcast tracked release by release on the data as published "
+                   "each day (ALFRED's vintages, each figure on its actual release day) with order-free (Shapley) news by "
+                   "release, exploratory real-time backtests of 2022Q1-2025Q1 up to the day before GDP's first release, "
+                   "scored against it, and the nowcast's band from the backtest's past errors. The data are snapshots of "
+                   "FRED and ALFRED installed with pymetrix (pymetrix.demo(\"gdp_nowcast\", live=True) reads them live).",
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
@@ -55,10 +59,12 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
     "debt_sustainability": ((("stress_ZAF", "Stress tests"), ("rg_heatmap", "Graph"), ("debt_paths", "Figure")),
                             ("debt paths open; behind them: why does South Africa's debt rise under the growth shock? "
                              "(stress_ZAF, growth_ZAF)")),
-    "gdp_nowcast": ((("nowcast_bt", "Graph"), ("dfm", "Nowcast"), ("tracking", "News flow")),
-                    ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
-                     "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
-                     "of the GDP release, and the real-time backtest's accuracy by days from the quarter's end")),
+    "gdp_nowcast": ((("nowcast_bt", "Graph"), ("nowcast_bands", "Graph"), ("tracking", "Waterfall")),
+                    ("what moved the US GDP nowcast for 2025Q2 is open: each release's order-free (Shapley) contribution, "
+                     "on the data as published each day. Next: the tracking's News (each figure's release day, month, "
+                     "first-published reading, expected reading and contribution in GDP points) and News flow; "
+                     "nowcast_bands, the eve's nowcast with its 80% band from 13 past errors; nowcast_bt, the exploratory "
+                     "backtest against an AR(1) (linear_bt, the linear bridge on the same days)")),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
@@ -82,8 +88,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
     "debt_sustainability": ("LoadExample", "LoadFromConnector", "GenerateSeries", "SeriesInfo", "Slice", "ToWide", "RenameSeries", "PlotSeries",
                             "MakeSurveillanceHeatmap", "DebtProfileDialog", "DebtHistory", "DebtSustainability",
                             "DebtStressTests", "CyclicallyAdjustedBalance"),
-    "gdp_nowcast": ("LoadExample", "LoadFromConnector", "ImportVintages", "ReadVintages", "GenerateSeries", "ReleaseCalendarFromRules",
-                    "DataAsOf", "FitBridge", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts"),
+    "gdp_nowcast": ("LoadData", "LoadFromConnector", "ImportVintages", "ReadVintages", "GenerateSeries", "SeriesInfo", "ReleaseCalendarFromVintages",
+                    "DataAsOf", "FitBridge", "FitDynamicFactor", "BacktestNowcasts", "NowcastBands", "TrackNowcast"),
 }
 
 # dialogs a plugin gives (not pymetrix.commands names): the plugin, the module that defines them and how to install it
@@ -130,16 +136,19 @@ the quarters up to it.
 Agreement, not severity: a count says how many rules agree, not how large the inflow is; the inflows heatmap shows how
 far each reading is from the country's own 2008Q4-2019Q4 average, in its standard deviations. The rules share the data
 (Ghosh et al.'s two most of all), and a country with a short history has few readings to be unusual against."""
-_GDP_NOTE = '''# The three reads below are snapshots of FRED's and ALFRED's data installed with pymetrix, so this demo opens
-# without the network (each dataset's meta and the vintage file's description say where they are from). The same
-# project reading FRED and ALFRED live (a FRED API key for the vintages) is pymetrix.demo("gdp_nowcast", live=True).'''
 _US_MONTHLY = {"payems": "payrolls", "indpro": "ip", "rsafs": "retail", "houst": "starts", "pcec96": "consumption"}  # FRED ID -> growth
 _US_TRACKED, _US_AS_OF, _US_EVE = "2025Q2", "2025-07-30", "2025-07-29"  # the quarter, its GDP's advance estimate, the day before
 _US_BACKTEST = ("2022Q1", "2025Q1")  # the quarters the backtest nowcasts: after the pandemic, up to the one before
-_US_RULES = ("payems: first friday; indpro: 11th business day; rsafs: 11th business day; houst: 12th business day; "
-             "pcec96: last friday")  # the rules closest to the agencies' own days, 2021-2025
-_US_LAGS = "gdpc1=30"  # the advance estimate of GDP: about 30 days after the quarter (the calendar's rules are monthly)
+_US_RELEASES = ("Payrolls (BLS): payems; Industrial production (Fed): indpro; Retail sales (Census): rsafs; "
+                "Housing starts (Census): houst; Real consumption (BEA): pcec96; GDP (BEA): gdpc1")  # the releases, named
+_US_LABELS = {"nowcast_bt": "bridge with interaction and VAR fill (exploratory: chosen on these quarters)",
+              "linear_bt": "linear bridge, AR fill"}  # the backtests' models, as their tables and graphs name them
+_GY_INFO = {"label": "Real GDP growth", "units": "% a year (400 x log change)"}
+_US_LAST_DAY = 24  # the backtest's last day after the quarter: before every first release of GDP it scores (the earliest, day 25)
+_US_LAGS = "gdpc1=30"  # the advance estimate of GDP: about 30 days after the quarter (where the calendar has no day)
 _US_MASK = "2020-03 to 2021-06"  # the pandemic's months, left out of estimation
+_US_INTERACTION = "payrolls*consumption"  # the bridge equation's nonlinear term: jobs and spending moving together
+_US_COVERAGE = 0.8  # the band from past errors: 13 backtest quarters allow 80% (90% needs 19)
 _Z_AGAINST = ("2008Q4", "2019Q4")  # the reference span of the z-scores: the first full 4-quarter sum to the eve of COVID
 _SURGES_FROM = "2007Q1"
 _RULES = {"forbes_warnock": "Forbes and Warnock", "ghosh_threshold": "Ghosh et al., threshold",
@@ -573,6 +582,16 @@ def _debt_sustainability(s: Any, live: bool = False, countries: Any = None) -> N
     s.run(MakeSurveillanceHeatmap(", ".join(f"r_g_{c}" for c in order), data="by_country", normalise="level",
                                   thresholds="-4, -2, 0, 2, 4", composite="none", start="2001", labels=labels, name="rg_heatmap",
                                   title="Effective net interest rate less nominal growth, percentage points"))
+
+
+def us_snapshot_file(name: str) -> str:
+    """Where one of the GDP nowcast demo's two FRED snapshots is installed (us_activity or us_gdp, Parquet), for File →
+    Load data…: read as a file, a project and an exported script keep a copy of it."""
+    from .datasets import path
+
+    return str(path(name))
+
+
 def us_vintages_file() -> str:
     """Where the GDP nowcast demo's vintages are installed: us_nowcast_vintages.csv, every ALFRED vintage of its six
     series from mid-2021 to the demo's day, for File → Import vintages… (scripts/make_us_nowcast.py builds it)."""
@@ -598,42 +617,70 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
     change in real GDP's log, an annual rate. The growth rates are kept updated (derived series), so the data as known
     on a day, and each vintage, recompute them from the levels then published.
 
-    A release calendar by rule dates each monthly figure (Release calendar from rules..., US federal holidays): the
-    Employment Situation on the first Friday of the next month, industrial production and retail sales on its 11th
-    business day, housing starts on its 12th, personal consumption on its last Friday (a rule's day on a weekend or
-    holiday moved to the next business day); GDP comes out 30 days after its quarter (its publication lag). Of the
-    rules tried, these come closest to the agencies' own days from mid-2021 to mid-2025 (ALFRED's vintage dates): the
-    first Friday is the payroll release's day 86% of the time, the others 41% to 70%, and within a day 82% to 92%.
-    The vintages are dated by the day each was published.
+    Release calendar from vintages dates each figure by the day ALFRED's vintages first hold it, its actual release
+    day (June 2025's payrolls on 3 July, the day before the holiday). A vintage that only revised earlier figures
+    dates nothing: the calendar holds first releases, and revisions stay in the vintages, where the backtests and the
+    tracking read them on the day they came out. Figures published before June 2021 are all dated by the archive's
+    first vintage; every day the demo uses is later. GDP's figures (and growth, derived from them) are dated by the
+    same calendar; its 30-day publication lag dates any the calendar does not list, and the eve's quarterly data.
 
-    The bridge equation regresses GDP growth on the quarterly means of the five growth rates; the dynamic factor model
-    has one factor common to the five and GDP. Both start in 2007, when monthly real consumption starts (since BEA's
-    2023 comprehensive update), leave the pandemic's months out of estimation (March 2020 to June 2021), and are
-    estimated on the data as known on 29 July 2025 (Data as known on a day...), so the factor model's window shows its
-    nowcast of 2025Q2 and the 90% band from its standard error, the evening before the figure.
+    The bridge equations regress GDP growth on the quarterly means of the five growth rates. The main one (bridge)
+    has an interaction of payrolls and consumption besides, and forecasts the quarter's missing months with a VAR(2)
+    of the five indicators together, given every figure already out (Fill months: indicators together), so a
+    payroll figure moves the forecast of the same month's consumption; linear_bridge has neither, each indicator's
+    months forecast by its own AR(2). The dynamic factor model has one factor common to the five and GDP. All start
+    in 2007, when monthly real consumption starts (since BEA's 2023 comprehensive update), leave the pandemic's months
+    out of estimation (March 2020 to June 2021), and are estimated on the data as known on 29 July 2025 (Data as known
+    on a day...). The interaction is negative: when jobs and spending grow fast together GDP grows by less than the
+    two alone say (they carry the same news), and when both fall together by more. It has the same coefficient on
+    2007-2019 alone (-25, p = 0.08, and Akaike's criterion prefers it there); on 2007-2025 its p-value is 0.007 and
+    both Akaike's and Schwarz's criteria prefer it. It and the VAR were chosen on data that include the backtest's
+    quarters (of the four combinations, this one did best), so the backtest flatters them somewhat; the
+    coefficients are re-estimated each quarter on the data as then known.
 
-    The story: the bridge equation's nowcast fell from 2.0% at the quarter's start to 1.1% the week before the figure,
-    most of it with each month's weak real consumption; the advance estimate was 2.9% (400 times the log change;
-    3.0% at BEA's compound annual rate), a rebound that came from imports falling back after the first quarter's
-    tariff-driven surge, which no monthly activity indicator here measures. The factor model's band (-1.2 to 3.9)
-    holds it. With one indicator per release and each indicator's missing months forecast from its own history, the
-    bridge equation is additive in its releases, so the order-free news equals the news in the order published; the
-    order matters when a day's releases interact (several figures of one series, or revisions with new figures).
-    Over 2022Q1-2025Q1 the backtest's largest misses are the first half of 2022, when GDP's first estimates fell while
-    payrolls boomed (both quarters since revised up); against GDP's first release the bridge equation does no better
-    than the AR(1) by the quarter's end, which is what these five indicators can and cannot see.
+    The backtests are real time and exploratory: each quarter from 2022Q1 to 2025Q1, nowcast every 12 days from 84
+    days before its end to 24 days after, each day from the vintages published by then and dated by the calendar
+    (the parameters re-estimated once a quarter), and scored against GDP's first release, beside an AR(1) on the same
+    days. Day 24 is the last before every one of the 13 first releases (the earliest came 25 days after its quarter,
+    the latest 30), so every nowcast scored is made before its quarter's figure is out; the test checks it. With 13
+    quarters, and a specification chosen on them, the comparison is exploratory (the backtest's graph says so). After
+    the quarter's end the main bridge equation beats the AR(1) (RMSE 1.2 and 1.4 against 1.7, 12 and 24 days after;
+    Diebold-Mariano's p-values 0.03 and 0.03); the linear one does not (2.8 at 24 days). Within the quarter neither
+    does better than the AR(1). The largest misses are the first half of 2022, when GDP's first estimates fell while
+    payrolls boomed (both since revised up).
+
+    Nowcast with bands makes the band of the nowcast on 29 July 2025, the eve of the advance estimate, from the
+    backtest's errors 24 days after the quarter's end (the nearest it has to the eve's 29; 13 errors, all from days
+    before their quarter's figure), with no normal assumption: 13 errors allow an 80% band (the smallest and largest
+    error; 90% needs 19), -1.8 to 4.2 around 1.8, its lower tail longer than the normal 80% band's (-0.4 to 4.0), as
+    the errors' largest are misses on the downside. It holds the advance estimate. The factor model's window shows its
+    own nowcast and the 90% band from its standard error.
 
     Track a nowcast follows the bridge equation's nowcast of 2025Q2 from the quarter's start, on each release day of
-    the calendar, until the advance estimate: each day's change split into each indicator's news (the parameters held
-    fixed, as estimated on the first day), with Order of releases order-free, each release's Shapley value over every
-    order the day's releases could have come in. Its data are the vintage of 30 July 2025 cut to what had been
-    published on each day: values revised later are as they stood that day, values revised within the quarter as
-    revised by 30 July (the tracking takes no vintages). The backtest is real time: each quarter from 2022Q1 to
-    2025Q1, nowcast every 14 days from 90 days before its end to 30 days after, each day from the vintages published
-    by then (the parameters re-estimated once a quarter), and scored against GDP's first release, against an AR(1).
+    the calendar, until the advance estimate, each day on the vintages published by then (Vintages, under Advanced):
+    a figure enters as first published (April's payrolls on 2 May at 0.111%, not the 0.099% of the 30 July
+    vintage), and a later revision counts on the day it came out. Each day's change is split into each release's news
+    and the revisions (the parameters held fixed, as estimated on the first day), with Order of releases order-free,
+    each release's Shapley value over every order the day's releases and revisions could have come in. Industrial
+    production and retail sales came out on the same day in April, May and June 2025, and with the VAR each moves the
+    forecast of the other's and the others' missing months, so the order matters: over the quarter industrial
+    production's news is +0.01 order-free and -0.18 in the order published, retail sales' -2.11 and -1.90 (with each
+    indicator's months forecast alone, the two splits would be the same). The tracking's charts name each release by
+    its source and GDP growth by its units (Series info).
+
+    The story: the nowcast moved from 2.1% at the quarter's start to 1.9% on 18 July, after the last release before
+    the figure: strong payrolls (+2.3) against weak retail sales (-2.1) and real consumption (-0.5), each also moving
+    the VAR's forecast of the others' missing months. Three numbers differ: the tracking's last nowcast (1.86 on 18
+    July, its parameters as estimated on 31 March), the eve's nowcast (1.81 on 29 July, the equation estimated on that
+    day's data: Nowcast with bands), and the advance estimate published on 30 July (2.93), all GDP growth at an annual
+    rate, 400 times the log change (3.0% at BEA's compound annual rate). The rebound came from imports falling back
+    after the first quarter's tariff-driven surge, which no monthly activity indicator here measures. The band from
+    past errors holds it.
     """
-    from .commands import (BacktestNowcasts, DataAsOf, FitBridge, FitDynamicFactor, GenerateSeries, ImportVintages, LoadExample,
-                           LoadFromConnector, ReadVintages, ReleaseCalendarFromRules, TrackNowcast)
+    import pandas as pd
+
+    from .commands import (BacktestNowcasts, DataAsOf, FitBridge, FitDynamicFactor, GenerateSeries, ImportVintages, LoadData,
+                           LoadFromConnector, NowcastBands, ReadVintages, ReleaseCalendarFromVintages, SeriesInfo, TrackNowcast)
 
     ids = list(_US_MONTHLY)
     if live:  # FRED's and ALFRED's data: the two snapshots' reads, and each series' vintages through ALFRED's API
@@ -643,23 +690,29 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
             s.run(ReadVintages(sid.upper(), start="1999-01" if sid in ids else "1999Q1", name=f"{sid}_vintages"))
         vintages = ", ".join(f"{sid}_vintages" for sid in [*ids, "gdpc1"])
     else:
-        s.run_code(_GDP_NOTE)  # comments only: a shared copy opens with it, whether its typed code is trusted or not
-        s.run(LoadExample("us_activity", name="monthly"))
-        s.run(LoadExample("us_gdp", name="quarterly"))
+        s.run(LoadData(us_snapshot_file("us_activity"), name="monthly"))  # read as files: the project and an exported
+        s.run(LoadData(us_snapshot_file("us_gdp"), name="quarterly"))  # script keep copies, checked by their SHA-256
         s.run(ImportVintages(us_vintages_file(), name="vintages"))
         vintages = "vintages"
     s.run(GenerateSeries("gy", "400*dlog(gdpc1)", data="quarterly", keep_updated=True))  # GDP growth, % a year
+    s.run(SeriesInfo("quarterly", "gy", json.dumps(_GY_INFO)))  # its name and units on the charts' axes
     for sid, growth in _US_MONTHLY.items():  # monthly growth, %
         s.run(GenerateSeries(growth, f"100*dlog({sid})", data="monthly", keep_updated=True))
-    s.run(ReleaseCalendarFromRules(_US_RULES, "1999-01", "2026-12", holidays="US federal", name="calendar"))
+    s.run(ReleaseCalendarFromVintages(vintages, releases=_US_RELEASES, name="calendar"))  # each figure's first release day
     s.run(DataAsOf(_US_EVE, data="monthly", calendar="calendar", name="monthly_eve"))  # the evening before the GDP figure
     s.run(DataAsOf(_US_EVE, data="quarterly", release_lags=_US_LAGS, name="quarterly_eve"))
     indicators = list(_US_MONTHLY.values())
-    s.run(FitBridge(f"gy ~ {' + '.join(indicators)}", low="quarterly_eve", high="monthly_eve", mask=_US_MASK, name="bridge"))
+    linear = f"gy ~ {' + '.join(indicators)}"
+    s.run(FitBridge(linear, low="quarterly_eve", high="monthly_eve", mask=_US_MASK, name="linear_bridge"))
+    s.run(FitBridge(f"{linear} + {_US_INTERACTION}", low="quarterly_eve", high="monthly_eve", mask=_US_MASK, fill="var", name="bridge"))
     s.run(FitDynamicFactor(", ".join(indicators), high="monthly_eve", quarterly="gy", low="quarterly_eve", mask=_US_MASK, name="dfm"))
-    s.run(TrackNowcast("bridge", "gy", _US_TRACKED, low="quarterly", high="monthly", before=91, after=31, step=0,
-                       release_lags=_US_LAGS, calendar="calendar", news_order="order-free (Shapley)", name="tracking"))
     first, last = _US_BACKTEST
-    s.run(BacktestNowcasts("bridge", "gy", first, last, low="quarterly", high="monthly", before=90, after=30, step=14,
-                           reestimate="quarter", release_lags=_US_LAGS, calendar="calendar", vintages=vintages, outturn="first",
-                           name="nowcast_bt"))
+    for model, result in (("linear_bridge", "linear_bt"), ("bridge", "nowcast_bt")):
+        s.run(BacktestNowcasts(model, "gy", first, last, low="quarterly", high="monthly", before=90, after=_US_LAST_DAY, step=12,
+                               reestimate="quarter", release_lags=_US_LAGS, calendar="calendar", vintages=vintages, outturn="first",
+                               label=_US_LABELS[result], name=result))
+    eve = (pd.Period(_US_EVE, "D") - pd.Period(_US_TRACKED, "Q").end_time.to_period("D")).n  # the eve: 29 days after the quarter
+    s.run(NowcastBands("bridge", low="quarterly_eve", high="monthly_eve", backtest="nowcast_bt", days=eve, coverage=_US_COVERAGE))
+    s.run(TrackNowcast("bridge", "gy", _US_TRACKED, low="quarterly", high="monthly", before=91, after=31, step=0,
+                       release_lags=_US_LAGS, calendar="calendar", news_order="order-free (Shapley)", vintages=vintages,
+                       title=f"What moved the US GDP nowcast for {_US_TRACKED}?", name="tracking"))

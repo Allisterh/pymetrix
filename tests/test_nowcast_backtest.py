@@ -238,7 +238,8 @@ def test_the_news_flow_draws_the_trackings_numbers(flow):
         np.testing.assert_array_equal(y.iloc[1:].to_numpy(float), parts[name].to_numpy(float))
         assert list(y.index.astype(str)) == list(flow.path.index.astype(str))
     lines = {layer.label: layer for layer in figure.panels[0].layers if type(layer).__name__ == "Line"}
-    assert lines["nowcast"].step and list(lines["nowcast"].y.iloc[:-1]) == list(flow.path["nowcast"])  # held one step past the last day
+    held = lines["nowcast"].y  # every day, each nowcast held until the next, and one step past the last day
+    assert lines["nowcast"].step and held.notna().all() and list(held.reindex(flow.path.index)) == list(flow.path["nowcast"])
     assert lines["nowcast"].y.iloc[-1] == flow.path["nowcast"].iloc[-1]
     assert set(lines["outturn"].y) == {flow.actual} and "outturn 7.24" in figure.subtitle
     by_series = _bars(flow.plot_news_flow(by="indicator"))

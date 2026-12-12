@@ -119,6 +119,16 @@ def _real_time_errors(session: Session, calendar: str, weekly: str, vintages: st
     return errors
 
 
+def _vintage_name_errors(session: Session, vintages: str, names: list[str]) -> list[str]:
+    """Each table of vintages holds a series of the data (checked once the tables are known to be tables)."""
+    from ..vintage_files import VintageArchive
+    from ..vintages import VintageTable
+
+    tables = [n for n in _names(vintages) if isinstance(session.objects.get(n), (VintageTable, VintageArchive))]
+    return [f"{n} holds the vintages of {v}, which is in neither dataset"
+            for n in tables for v in _vintage_series(session.objects[n]) if v not in names]
+
+
 def _real_time_arguments(calendar: str, weekly: str, vintages: str = "") -> dict[str, Any]:
     from ..codec import Ref
 
@@ -200,6 +210,8 @@ class BacktestNowcasts(Command):
     release: Annotated[int, Widget("number", min=1, max=40, advanced=True, show_if=("outturn", ("release",)),
                                    help="which release to score against: 1 the first, 2 the second...")] = 2
     weekly: Annotated[str, Widget("object", source="Dataset", advanced=True, empty="no weekly data", help=_WEEKLY_HELP)] = ""
+    label: Annotated[str, Widget("text", advanced=True, help="the model's name in the backtest's tables and graph, e.g. what "
+                                                             "makes the comparison exploratory; empty = model")] = ""
 
     def validate(self, session: Session) -> list[str]:
         errors = _model_errors(session, self.model, self.variable, self.low, self.high, more=True)
@@ -231,6 +243,8 @@ class BacktestNowcasts(Command):
         extra.update(_real_time_arguments(self.calendar, self.weekly, self.vintages))
         if self.outturn != "latest":
             extra["outturn"] = "first" if self.outturn == "first" else int(self.release)
+        if self.label.strip():
+            extra["label"] = self.label.strip()
         return make_call("pymetrix:nowcast_backtest", output=self.name, recorded_by=self.command_id, model=Ref(self.model), low=Ref(self.low),
                          high=Ref(self.high), variable=self.variable.strip(), quarters=(self.first.strip(), self.last.strip()),
                          days=(-int(self.before), int(self.after)), step=int(self.step), **extra)
@@ -297,7 +311,10 @@ class TrackNowcast(Command):
 
     Advanced settings: a Release calendar dates each figure by its actual release day instead of a fixed lag, and
     adds up the news of series in no group by the release they come out in; Weekly data are made monthly on each day
-    (complete months' means and the month so far) and put beside the monthly indicators.
+    (complete months' means and the month so far) and put beside the monthly indicators; Vintages (tables of them, one
+    per series) make the tracking real time: each day uses the vintage published by then, so each figure is as first
+    published and a later revision is news (a revision) on the day it comes out, instead of the data given cut to
+    what was published each day (which keeps later revisions).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -346,6 +363,12 @@ class TrackNowcast(Command):
                           Widget("choice", advanced=True, label="Order of releases",
                                  help="a bridge equation's or MIDAS model's news: each figure added in the order published, or "
                                       "each release's impact averaged over every order (Shapley values; slower)")] = "as released"
+    vintages: Annotated[str, Widget("object", source="VintageTable,VintageArchive", multiple=True, advanced=True,
+                                    help="tables of vintages, one per series (Vintages from ALFRED…, or Import vintages…): each day uses "
+                                         "the vintage published by then, so figures are as first published and revisions are news "
+                                         "when they come out; empty = the data given, cut to what was published each day")] = ""
+    title: Annotated[str, Widget("text", advanced=True, help="the charts' title, e.g. the question they answer; empty = the "
+                                                             "series and quarter")] = ""
 
     def validate(self, session: Session) -> list[str]:
         errors = _model_errors(session, self.model, self.variable, self.low, self.high)
@@ -362,7 +385,8 @@ class TrackNowcast(Command):
         else:
             days = _day_errors(self.before, self.after, self.step)
         return (_quarter_errors(self.quarter) + days + _group_errors(self.groups, names)
-                + _release_lag_errors(self.release_lags, names) + _real_time_errors(session, self.calendar, self.weekly))
+                + _release_lag_errors(self.release_lags, names) + _real_time_errors(session, self.calendar, self.weekly, self.vintages)
+                + _vintage_name_errors(session, self.vintages, names))
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -375,7 +399,9 @@ class TrackNowcast(Command):
             extra["reestimate"] = self.reestimate
         if self.release_lags.strip():
             extra["lags"] = _release_lags(self.release_lags)
-        extra.update(_real_time_arguments(self.calendar, self.weekly))
+        extra.update(_real_time_arguments(self.calendar, self.weekly, self.vintages))
+        if self.title.strip():
+            extra["label"] = self.title.strip()
         if self.news_order != "as released":
             extra["shapley"] = True
         return make_call("pymetrix:nowcast_tracking", output=self.name, recorded_by=self.command_id, model=Ref(self.model), low=Ref(self.low),
@@ -388,3 +414,119 @@ class TrackNowcast(Command):
     def to_code(self) -> str:
         return self.to_call().to_code()
 
+
+
+_DENSITY_MODELS = "FittedBridge,FittedDynamicFactor,FittedComponentBridge,FittedTargetedPredictors"  # those with a recorded nowcast_density
+
+
+@command(menu="Estimate/Nowcast with bands...")
+@dataclass(frozen=True)
+class NowcastBands(Command):
+    """A model's nowcast with a band around it: a normal band from the model's standard error, or a band made from the
+    errors of its own earlier nowcasts (a backtest), which need not be normal or symmetric.
+
+    Give the data as known on the day (Estimate → Mixed frequency → Data as known on a day…); a dynamic factor model
+    nowcasts from its own data, so it needs only the series to nowcast. Normal: the nowcast plus and minus the normal
+    quantile times the model's standard error. From past errors: the backtest's errors (actual less nowcast) of the
+    nowcasts made Days from the quarter's end (the nearest horizon it has), the band running from the nowcast plus the
+    k_lo-th smallest error to the nowcast plus the k_hi-th, k_hi = ceil((n + 1)(1 + coverage) / 2) and k_lo = n + 1 -
+    k_hi (split-conformal ranks for each tail). If the past errors and the next one are exchangeable, the band covers
+    at least Coverage whatever their distribution: fat tails (a recession quarter) and a bias show in it. It needs at
+    least 2 / (1 - coverage) - 1 errors: 19 for 90%, 9 for 80%. Back-test the same model, on the same settings, at the
+    horizon of the day the nowcast is made.
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = _EXAMPLE + """
+    bridge = Bridge("gy ~ gr + gip").fit(quarterly, monthly)
+    bt = nowcast_backtest(bridge, quarterly, monthly, "gy", quarters=("2015Q1", "2024Q4"), days=(-90, 30), step=30)
+    density = bridge.nowcast_density(quarterly, monthly, coverage=0.8).with_past_errors(bt, days=0)
+    print(density.summary())   # the nowcast, its band, and how the band was made
+    density.plot()
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("Nowcast", "each quarter's nowcast, standard error and band, and how the band was made"),
+        ("Graph", "the nowcast with its band"),
+    )
+    topics: ClassVar[tuple[str, ...]] = _TOPICS
+
+    model: Annotated[str, Widget("object", source=_DENSITY_MODELS, help="a fitted bridge equation, dynamic factor model, component bridge or "
+                                                                       "targeted predictors")]
+    low: Annotated[str, Widget("object", source="Dataset", empty="a dynamic factor model's own data",
+                               help="the quarterly data, as known on the day (not for a dynamic factor model)")] = ""
+    high: Annotated[str, Widget("object", source="Dataset", help="the monthly indicators, as known on the day (not for a dynamic factor "
+                                                                 "model)")] = "data"
+    variable: Annotated[str, Widget("text", help="for a dynamic factor model: the quarterly series to nowcast, e.g. gy")] = ""
+    bands: Annotated[Literal["past errors", "normal"], Widget("choice", help="how the band is made: from a backtest's errors (no "
+                                                                             "normal assumption), or normal from the model's "
+                                                                             "standard error")] = "past errors"
+    backtest: Annotated[str, Widget("object", source="NowcastBacktest", show_if=("bands", ("past errors",)),
+                                    help="a backtest of the same model (Nowcast backtest by release day…): its errors make the band")] = ""
+    days: Annotated[int, Widget("number", min=-730, max=365, show_if=("bands", ("past errors",)),
+                                help="the errors of nowcasts made this many days from the quarter's end (negative before it "
+                                     "ends): as far from it as today; the backtest's nearest horizon is used")] = 0
+    coverage: Annotated[float, Widget("number", min=0.5, max=0.99, step=0.05, help="the band's coverage, e.g. 0.9 for 90%; from "
+                                                                                   "past errors it needs 2 / (1 - coverage) - 1 "
+                                                                                   "errors")] = 0.9
+    name: str = "nowcast_bands"
+    through: Annotated[str, Widget("period", advanced=True, help="nowcast through this quarter, e.g. 2025Q2; empty = the quarter of the "
+                                                                 "latest month")] = ""
+
+    def validate(self, session: Session) -> list[str]:
+        from ..errors import PyMetrixError
+        from ..nowcast import FittedDynamicFactor, error_band
+        from ..nowcast_backtest import NowcastBacktest
+
+        if not self.model:
+            return ["choose the nowcasting model"]
+        obj = session.objects.get(self.model)
+        if obj is None:
+            return [f"no model named {self.model!r}"]
+        if type(obj).__name__ not in _DENSITY_MODELS.split(","):
+            return [f"{self.model} is not a bridge equation, dynamic factor model, component bridge or targeted predictors"]
+        if isinstance(obj, FittedDynamicFactor):
+            errors = [] if self.variable.strip() in obj.spec.quarterly else [
+                f"name the quarterly series to nowcast: one of {', '.join(obj.spec.quarterly)}"]
+        else:
+            errors = _datasets(session, self.low, self.high) if self.low else ["choose the quarterly data, as known on the day"]
+        if self.through.strip():
+            errors += _quarter_errors(self.through)
+        if not 0.5 <= float(self.coverage) < 1:
+            errors.append("the coverage is a probability, e.g. 0.9 for 90%")
+        if self.bands == "past errors" and not errors:
+            if not self.backtest:
+                return ["choose the backtest whose errors make the band (Nowcast backtest by release day…), or a normal band"]
+            bt = session.objects.get(self.backtest)
+            if not isinstance(bt, NowcastBacktest):
+                return [f"{self.backtest} is not a nowcast backtest"]
+            try:
+                error_band(tuple(bt.errors(int(self.days))), float(self.coverage))
+            except (PyMetrixError, ValueError) as exc:  # too few errors for the coverage, or none scored yet
+                errors.append(str(exc))
+        return errors
+
+    def to_call(self, session: Session | None = None) -> Any:
+        from ..calls import make_call, method_call
+        from ..codec import Ref
+        from ..nowcast import FittedBridge, FittedDynamicFactor
+
+        cls = type(session.objects[self.model]) if session is not None and self.model in session.objects else (
+            FittedBridge if self.low else FittedDynamicFactor)  # the recorded code is the same for each kind
+        through = {"through": self.through.strip()} if self.through.strip() else {}
+        last = {"output": self.name, "recorded_by": self.command_id}
+        here = {} if self.bands == "past errors" else last
+        if cls is FittedDynamicFactor:
+            density = method_call(cls, "nowcast_density", Ref(self.model), variable=self.variable.strip(), coverage=float(self.coverage),
+                                  **through, **here)
+        else:
+            density = method_call(cls, "nowcast_density", Ref(self.model), low=Ref(self.low), high=Ref(self.high),
+                                  coverage=float(self.coverage), **through, **here)
+        if self.bands != "past errors":
+            return density
+        return make_call("pymetrix:nowcast_density.with_past_errors", density, errors=Ref(self.backtest), days=int(self.days), **last)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call(session).run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()

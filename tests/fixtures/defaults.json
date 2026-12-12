@@ -7,6 +7,11 @@
   "params": "",
   "start": ""
  },
+ "command pymetrix:add_series_from (schema 1)": {
+  "data": "data",
+  "other": "",
+  "series": ""
+ },
  "command pymetrix:add_to_dataset (schema 2)": {
   "data": "data",
   "item": "<required>",
@@ -90,6 +95,7 @@
   "calendar": "",
   "first": "<required>",
   "high": "data",
+  "label": "",
   "last": "<required>",
   "low": "",
   "model": "<required>",
@@ -663,6 +669,7 @@
  },
  "command pymetrix:filter (schema 1)": {
   "data": "data",
+  "gaps": "refuse",
   "keep_updated": true,
   "method": "HP",
   "name": "",
@@ -706,6 +713,7 @@
  },
  "command pymetrix:fit_bridge (schema 1)": {
   "end": "",
+  "fill": "ar",
   "fill_lags": 2,
   "formula": "<required>",
   "high": "data",
@@ -1764,6 +1772,7 @@
   "calendar": "",
   "changes": "3, 6, 12",
   "clusters": "",
+  "colours": "auto",
   "composite": "auto",
   "data": "data",
   "date_format": "",
@@ -1773,6 +1782,7 @@
   "gap_filter": "hp",
   "groups": "",
   "higher_is_better": "",
+  "labels": "",
   "last": 0,
   "more_data": "",
   "name": "heatmap",
@@ -1867,6 +1877,18 @@
   "second": "<required>",
   "start": "",
   "test": "j"
+ },
+ "command pymetrix:nowcast_bands (schema 1)": {
+  "backtest": "",
+  "bands": "past errors",
+  "coverage": 0.9,
+  "days": 0,
+  "high": "data",
+  "low": "",
+  "model": "<required>",
+  "name": "nowcast_bands",
+  "through": "",
+  "variable": ""
  },
  "command pymetrix:nowcast_components (schema 1)": {
   "coverage": 0.9,
@@ -2133,6 +2155,11 @@
   "name": "calendar",
   "path": "<required>",
   "releases": ""
+ },
+ "command pymetrix:release_calendar_from_vintages (schema 1)": {
+  "name": "calendar",
+  "releases": "",
+  "vintages": "<required>"
  },
  "command pymetrix:rename_series (schema 1)": {
   "data": "<required>",
@@ -2493,7 +2520,9 @@
   "reestimate": "once",
   "release_lags": "",
   "step": 7,
+  "title": "",
   "variable": "<required>",
+  "vintages": "",
   "weekly": ""
  },
  "command pymetrix:tune_learner (schema 1)": {
