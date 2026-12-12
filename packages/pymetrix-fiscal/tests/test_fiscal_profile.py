@@ -184,7 +184,7 @@ def test_financing_needs_without_amortisation_or_short_term_debt_are_partial_in_
     assert figure.footnote == caveat and label in (figure.title, figure.panels[0].title)
     assumptions = full.assumptions_table()
     rows = dict(zip(assumptions.index, assumptions.rows))
-    assert assumptions.columns[:2] == ["units", "source"] and rows["Real GDP growth"][0] == "%"
-    assert rows["Primary balance"][0] == "% of GDP" and rows["Primary balance"][1] == f"dataset: {data.meta.title}"
+    assert assumptions.columns[0] == "units" and assumptions.columns[-1] == "source" and rows["Real GDP growth"][0] == "%"
+    assert rows["Primary balance"][0] == "% of GDP" and rows["Primary balance"][-1] == f"dataset: {data.meta.title}"
     prov = bare.provenance.resolved
     assert prov["history"] == [str(profile.frame.index[0]), "2025"] and prov["data"]["title"] == data.meta.title

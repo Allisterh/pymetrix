@@ -78,10 +78,10 @@ def test_the_snapshot_is_the_read_as_the_connector_returns_it():
 def test_the_demo_builds_offline(offline):
     s = demo("debt_sustainability")
     assert all(r.ok for r in s.history) and not s.dirty
-    assert [type(r.command).__name__ for r in s.history].count("RunCode") == 1  # the note on the live version
+    assert "RunCode" not in [type(r.command).__name__ for r in s.history]  # no typed code: opens untrusted in full
     for c in COUNTRIES:
         assert {f"weo_{c}", f"profile_{c}", f"history_{c}", f"dsa_{c}", f"stress_{c}", f"cab_{c}"} <= set(s.objects)
-    assert {"weo", "by_country", "debt_paths", "rg_heatmap"} <= set(s.objects)
+    assert {"weo", "by_country", "debt_paths", "rg_heatmap", "growth_ZAF"} <= set(s.objects)
 
 
 def test_the_inputs_are_the_weos_series(s):
@@ -137,14 +137,18 @@ def test_the_history_explains_each_countrys_debt(s):
 
 
 def test_the_stress_tests(s):
-    """The Debt Dynamics Tool's scenarios; with no foreign-currency debt, the exchange rate shock is the baseline;
-    a growth shock of one historical standard deviation in 2027-2028, checked by hand."""
+    """The Debt Dynamics Tool's scenarios; with no foreign-currency share in the WEO the exchange rate shock is not
+    evaluated (not drawn as the baseline); a growth shock of one historical standard deviation in 2027-2028, checked
+    by hand. The financing needs are partial: the WEO gives no amortisation or short-term debt."""
     st = s["stress_ZAF"]
     debt = {name: path.frame["debt"] for name, path in st.paths.items()}
     assert list(debt) == ["baseline", "Historical", "Constant primary balance", "Primary balance shock", "Growth shock",
-                          "Interest rate shock", "Exchange rate shock"]
-    np.testing.assert_array_equal(debt["Exchange rate shock"], debt["baseline"])
-    assert "no foreign-currency debt" in st.provenance.resolved["exchange_rate"]
+                          "Interest rate shock"]
+    assert "not supplied" in st.not_evaluated["Exchange rate shock"]
+    assert st.tests_table().rows[-1][1].startswith("not evaluated")
+    base = s["dsa_ZAF"]
+    assert base.not_supplied == ("amortisation", "short_term") and base.financing_label.startswith("Partial financing needs")
+    assert base.financing_table().rows[0][2] == "Not supplied" and "partial" in st.summary().title
     assert debt["Historical"].iloc[-1] == pytest.approx(96.2, abs=0.05) and debt["baseline"].iloc[-1] == pytest.approx(79.8, abs=0.05)
     f = s["weo_ZAF"].frame
     sd = f.loc["2016":"2025", "growth"].std(ddof=1)  # the last 10 years of history
@@ -183,14 +187,16 @@ def test_the_cross_country_views(s):
     for obj, view in headline("debt_sustainability")[0]:
         assert view in [t for t, _ in view_sections(s[obj])]
     wide = s["by_country"].frame
-    assert wide.loc["2031", "debt_BRA"] == pytest.approx(s["dsa_BRA"].frame["debt"].iloc[-1], abs=1e-9)
-    assert s["by_country"].variables["debt_ZAF"].label == "South Africa"
+    assert wide.loc["2031", "BRA"] == pytest.approx(s["dsa_BRA"].frame["debt"].iloc[-1], abs=1e-9)
+    assert s["by_country"].variables["ZAF"].label == "South Africa"  # its line: South Africa (ZAF)
+    assert s["debt_paths"].shade[0][-1] == "2026-2031 WEO projections"
     w = weo("IND")
     interest = (w["ggxonlb_ngdp"] - w["ggxcnl_ngdp"]) * w["ngdp"] / w["ggxwdg"].shift(1)
     nominal = 100 * ((1 + w["ngdp_rpch"] / 100) * (w["ngdp_d"] / w["ngdp_d"].shift(1)) - 1)
     np.testing.assert_allclose(wide["r_g_IND"], interest - nominal, atol=1e-9, equal_nan=True)
     hm = s["rg_heatmap"].to_frame()
     assert hm.shape == (5, 31) and hm.index.tolist() == [f"r_g_{c}" for c in COUNTRIES]  # 2001-2031
+    assert s["rg_heatmap"].spec.labels["r_g_ZAF"] == "South Africa"  # its row, as drawn
     assert (hm.loc["r_g_IND", pd.Period("2026", "Y"):] < 0).all()  # India: growth outruns interest
     assert (hm.loc["r_g_BRA", pd.Period("2026", "Y"):] > 0).all()  # Brazil: interest outruns growth
 
@@ -199,7 +205,6 @@ def test_its_script_and_a_reopened_project_reproduce_it(s, tmp_path):
     from pymetrix.commands import load_project, save_project
 
     script = s.script()
-    assert 'pymetrix.demo("debt_sustainability", live=True)' in script
     assert "weo = Dataset.example('weo_fiscal')" in script and "from pymetrix_fiscal.app import decompose_debt" in script
     assert "profile_ITA = debt_profile(weo_ITA, 'debt'" in script and "span=(None, '2025')" in script
     ns = dict(s.initial)
@@ -238,3 +243,25 @@ def test_the_live_version_takes_other_countries(imf):
     assert s["rg_heatmap"].to_frame().index.tolist() == ["r_g_IND", "r_g_BRA"]
     with pytest.raises(Exception, match="only the capital_inflows and debt_sustainability demos"):
         demo("consumption", countries=["BRA"])
+
+
+def test_a_scenario_holds_the_weos_other_flows(s):
+    """Stressing the baseline is not rebuilding it: growth a point lower in 2027 with the WEO's other flows held raises
+    2027's debt; recomputing those flows against the WEO's path would only absorb the change."""
+    g, base, f = s["growth_ZAF"], s["dsa_ZAF"].frame["debt"], s["weo_ZAF"].frame
+    (name,) = [n for n in g.paths if n != "baseline"]
+    assert "other flows held" in name
+    path = g.paths[name].frame
+    np.testing.assert_allclose(path["other_flows"], s["dsa_ZAF"].frame["other_flows"], rtol=0, atol=1e-12)  # the WEO's
+    r = f.loc["2027"]
+    by_hand = base.loc["2026"] * (1 + r["interest"] / 100) / ((1 + (r["growth"] - 1) / 100) * (1 + r["inflation"] / 100)) \
+        - r["primary_balance"] + r["other_flows"]
+    assert path.loc["2027", "debt"] == pytest.approx(by_hand, abs=1e-9) and path.loc["2027", "debt"] > base.loc["2027"] + 0.5
+    assert "changed by the" in g.paths[name].sources["growth"]
+
+
+def test_a_project_opened_without_trusting_code_computes_in_full(s, tmp_path):
+    from pymetrix.commands import load_project, save_project
+
+    reopened = load_project(save_project(s, tmp_path / "debt.pymx"), trust=False)
+    assert {f"dsa_{c}" for c in COUNTRIES} | {"debt_paths", "rg_heatmap", "growth_ZAF"} <= set(reopened.objects)

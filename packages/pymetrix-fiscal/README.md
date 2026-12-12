@@ -73,7 +73,10 @@ World Economic Outlook for Brazil, India, Italy, Japan and South Africa, 2000-20
 pymetrix (`Dataset.example("weo_fiscal")`, the October 2026 WEO, read on 2026-12-12), or live from the IMF with
 `live=True` (and `countries=[...]` for others). For each country it decomposes the debt's history, projects the
 WEO's baseline with each assumption's source, runs the Debt Dynamics Tool's stress tests and computes the cyclically
-adjusted balance, every step one of the dialogs above, so its script and a saved project reproduce it.
+adjusted balance, every step one of the dialogs above, so its script and a saved project reproduce it. The WEO gives
+no amortisation, short-term debt or foreign-currency share, so the financing needs are shown as partial and the
+exchange rate shock as not evaluated; a scenario for South Africa (growth a point lower in 2027, the WEO's other flows
+held) shows a stress against the baseline's flows.
 
 ## PyMetrix's implementation
 

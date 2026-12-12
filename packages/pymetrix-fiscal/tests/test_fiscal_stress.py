@@ -163,7 +163,7 @@ def test_debt_without_foreign_currency_takes_the_standard_tests_without_an_excha
     summary = result.summary()
     assert summary.index[-1] == "Exchange rate shock" and summary.rows[-1][0] == "not evaluated"
     tests = result.tests_table()
-    assert tests.rows[-1][-1] == f"not evaluated: {why}" and all(r[-1] == "evaluated" for r in tests.rows[:-1])
+    assert tests.rows[-1][1] == f"not evaluated: {why}" and all(r[1] == "evaluated" for r in tests.rows[:-1])
     assert "Exchange rate shock: not evaluated." in result.plot().footnote
     hist = result.paths["Historical"].assumptions
     means = dsa.profile.history_moments(10)[0]

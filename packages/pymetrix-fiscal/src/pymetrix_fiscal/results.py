@@ -224,7 +224,7 @@ class DebtPath:
                      title="The identity's residual (points of GDP)", notes=[note], index_name="year")
 
     def assumptions_table(self) -> Any:
-        """Each input by year, with what it is, its units and where it came from."""
+        """Each input: its units, its values by year and where it came from."""
         from pymetrix.output import Table
 
         from .layout import COLUMNS
@@ -233,9 +233,9 @@ class DebtPath:
             return None
         frame = self.assumptions
         years = [str(c) for c in frame.index]
-        rows = [[COLUMNS.get(c, ("", "", ""))[1] or ("ratio" if c == "average_to_end" else ""), self.sources.get(c, ""),
-                 *[None if pd.isna(v) else float(v) for v in frame[c]]] for c in frame.columns]
-        return Table(["units", "source", *years], rows, index=[_INPUTS.get(c, c) for c in frame.columns], index_name="input",
+        rows = [[COLUMNS.get(c, ("", "", ""))[1] or ("ratio" if c == "average_to_end" else ""),
+                 *[None if pd.isna(v) else float(v) for v in frame[c]], self.sources.get(c, "")] for c in frame.columns]
+        return Table(["units", *years, "source"], rows, index=[_INPUTS.get(c, c) for c in frame.columns], index_name="input",
                      title="The inputs used", notes=[f"{_INPUTS.get(c, c)}: {c} in the layout ({COLUMNS[c][0]})"
                                                      for c in frame.columns if c in COLUMNS])
 
@@ -298,10 +298,10 @@ class StressTestResult:
         from pymetrix.output import Table
 
         tests = getattr(self.tests, "tests", ())
-        rows = [[t.kind, t.describe(), f"not evaluated: {self.not_evaluated[t.name]}" if t.name in self.not_evaluated
-                 else "evaluated"] for t in tests]
+        rows = [[t.kind, f"not evaluated: {self.not_evaluated[t.name]}" if t.name in self.not_evaluated else "evaluated",
+                 t.describe()] for t in tests]
         window = getattr(self.tests, "window", 10)
-        return Table(["kind", "what changes", "status"], rows, index=[t.name for t in tests], index_name="test",
+        return Table(["kind", "status", "what changes"], rows, index=[t.name for t in tests], index_name="test",
                      title=f"Stress tests{': ' + self.tests.name if getattr(self.tests, 'name', '') else ''}",
                      notes=[f"Historical averages and standard deviations over the last {window} years of history."])
 
