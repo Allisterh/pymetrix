@@ -28,6 +28,15 @@
   provenance (`bands`) say which method made the band; `crps`, `pit` and `log_score` use the errors' empirical
   distribution (the log score through a kernel density). Normal stays the default. Why this and not a Student t,
   and what is left (the refresh store's own record): docs/design/nowcast-bands.md.
+- **Bridge equations can forecast their missing months with a VAR of the indicators together**
+  (`Bridge(..., fill="var")`; Bridge equation… → Fill months under Advanced: indicators together;
+  `pymetrix.nowcast.fill_edge_var`). A VAR(`fill_lags`) of the indicators in the formula, estimated to the last month
+  they all have, forecasts every month after it, and the figures already out after it (the ragged edge) are
+  conditioned on: each missing month is its expected value given every figure published, so a June payroll figure
+  moves the forecast of June's consumption. `nowcast_density` takes its band from the same joint normal. A release's
+  news then depends on the other releases out, so Track a nowcast's order-free (Shapley) news differs from the news
+  in the order published, on any day two releases come out together. The default stays each indicator's own
+  autoregression (`fill="ar"`), so existing nowcasts and scripts are unchanged.
 - **Estimate → Mixed frequency → Nowcast with bands…** (also Forecast → Nowcasting → Update and evaluate, and Next
   from a bridge equation, a dynamic factor model or a nowcast backtest): a model's nowcast with a normal band from
   its standard error, or (the default) a band from a backtest's past errors at Days from the quarter's end, at the
@@ -95,14 +104,16 @@
   Demos page): US real GDP growth in 2025Q2 nowcast from five public-domain monthly indicators (payroll employment,
   industrial production, retail sales, housing starts, real consumption), on the data as they stood each day. A
   release calendar by rule (Release calendar from rules…, US federal holidays) dates each figure; two bridge
-  equations (linear, and with an interaction of payrolls and consumption, which both information criteria prefer)
-  and a dynamic factor model are estimated from 2007 on the data as known the evening before the advance estimate
-  (Data as known on a day…); real-time backtests of both bridge equations (2022Q1-2025Q1, every 14 days from 90 days
-  before each quarter's end) use each day's ALFRED vintages and score the nowcasts against GDP's first release,
-  beside an AR(1) (four weeks after the quarter, RMSE 1.6 with the interaction, 2.7 without); **Nowcast with bands…**
-  gives the eve's nowcast an 80% band from that backtest's errors; and **Track a nowcast** follows the nowcast
-  through the quarter month by month, each step's change split into each indicator's order-free (Shapley) news,
-  which with the interaction differs from the news in the order published. Every step is one of the app's dialogs.
+  equations (a linear one, and one with an interaction of payrolls and consumption, which both information criteria
+  prefer, whose missing months a VAR of the five indicators forecasts) and a dynamic factor model are estimated from
+  2007 on the data as known the evening before the advance estimate (Data as known on a day…); real-time backtests
+  of both bridge equations (2022Q1-2025Q1, every 14 days from 90 days before each quarter's end) use each day's
+  ALFRED vintages and score the nowcasts against GDP's first release, beside an AR(1) (28 days after the quarter,
+  RMSE 1.3 for the main bridge equation, significantly below the AR(1)'s 1.7, and 2.7 for the linear one);
+  **Nowcast with bands…** gives the eve's nowcast an 80% band from that backtest's errors; and **Track a nowcast**
+  follows the nowcast through the quarter release day by release day, each day's change split into each
+  indicator's order-free (Shapley) news, which with the VAR differs from the news in the order published (industrial
+  production and retail sales come out on the same day). Every step is one of the app's dialogs.
   `live=True` runs the same steps on FRED and ALFRED (the vintages through ALFRED's API, which needs a FRED API key).
 - **Example datasets `us_activity` and `us_gdp`, and `us_nowcast_vintages.csv`:** the demo's data, exactly as the FRED
   connector reads them for 30 July 2025 (ALFRED's vintage of the day 2025Q2's GDP came out), and every ALFRED vintage

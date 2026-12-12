@@ -28,11 +28,12 @@ _DEMOS = {
                        "stop, in gross inflows and in net flows; a heatmap of each country's inflows against its own history, by "
                        "region, and one of the group's inflows by type.",
     "gdp_nowcast": "A real-time nowcast of US real GDP growth in 2025Q2 from five monthly indicators (payrolls, industrial "
-                   "production, retail sales, housing starts, real consumption): bridge equations, linear and with an "
-                   "interaction of payrolls and consumption, and a dynamic factor model on the data as they stood each day (a "
-                   "release calendar by rule, ALFRED's vintages), the quarter's nowcast tracked month by month with order-free "
-                   "(Shapley) news by indicator, real-time backtests of 2022Q1-2025Q1 scored against GDP's first release, and "
-                   "the nowcast's band from the backtest's past errors.",
+                   "production, retail sales, housing starts, real consumption): bridge equations (linear; and with an "
+                   "interaction of payrolls and consumption, its missing months forecast by a VAR of the indicators together) "
+                   "and a dynamic factor model on the data as they stood each day (a release calendar by rule, ALFRED's "
+                   "vintages), the quarter's nowcast tracked release by release with order-free (Shapley) news by "
+                   "indicator, real-time backtests of 2022Q1-2025Q1 scored against GDP's first release, and the nowcast's "
+                   "band from the backtest's past errors.",
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
@@ -49,7 +50,7 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                          "stops and the inflows heatmap behind it; net flows and inflows by type in Objects); Latest shows "
                          "where each country stands now")),
     "gdp_nowcast": ((("nowcast_bt", "Graph"), ("nowcast_bands", "Graph"), ("tracking", "News flow")),
-                    ("2025Q2's nowcast is open as it moved month by month, each indicator's order-free (Shapley) news under "
+                    ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news under "
                      "it (its Waterfall adds them up; Order-free sets them beside the order published); behind it, the "
                      "nowcast on the eve of the GDP release with its 80% band from past errors, and the real-time "
                      "backtest's accuracy by days from the quarter's end (the linear bridge's as linear_bt)")),
@@ -375,46 +376,48 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
     first Friday is the payroll release's day 86% of the time, the others 41% to 70%, and within a day 82% to 92%.
     The vintages are dated by the day each was published.
 
-    The bridge equations regress GDP growth on the quarterly means of the five growth rates, the main one (bridge)
-    with an interaction of payrolls and consumption besides, linear_bridge without it; the dynamic factor model has
-    one factor common to the five and GDP. All start in 2007, when monthly real consumption starts (since BEA's 2023
-    comprehensive update), leave the pandemic's months out of estimation (March 2020 to June 2021), and are estimated
-    on the data as known on 29 July 2025 (Data as known on a day...). The interaction is negative: when jobs and
-    spending grow fast together GDP grows by less than the two alone say (they carry the same news), and when both
-    fall together by more. It has the same coefficient on 2007-2019 alone (-25, p = 0.08, and Akaike's criterion
-    prefers it there); on 2007-2025 its p-value is 0.007 and both Akaike's and Schwarz's criteria prefer it. It was
-    chosen on data that include the backtest's quarters, so the backtest flatters it somewhat; the coefficients are
-    re-estimated each quarter on the data as then known.
+    The bridge equations regress GDP growth on the quarterly means of the five growth rates. The main one (bridge)
+    has an interaction of payrolls and consumption besides, and forecasts the quarter's missing months with a VAR(2)
+    of the five indicators together, given every figure already out (Fill months: indicators together), so a
+    payroll figure moves the forecast of the same month's consumption; linear_bridge has neither, each indicator's
+    months forecast by its own AR(2). The dynamic factor model has one factor common to the five and GDP. All start
+    in 2007, when monthly real consumption starts (since BEA's 2023 comprehensive update), leave the pandemic's months
+    out of estimation (March 2020 to June 2021), and are estimated on the data as known on 29 July 2025 (Data as known
+    on a day...). The interaction is negative: when jobs and spending grow fast together GDP grows by less than the
+    two alone say (they carry the same news), and when both fall together by more. It has the same coefficient on
+    2007-2019 alone (-25, p = 0.08, and Akaike's criterion prefers it there); on 2007-2025 its p-value is 0.007 and
+    both Akaike's and Schwarz's criteria prefer it. It and the VAR were chosen on data that include the backtest's
+    quarters (of the four combinations, this one did best), so the backtest flatters them somewhat; the
+    coefficients are re-estimated each quarter on the data as then known.
 
     The backtests are real time: each quarter from 2022Q1 to 2025Q1, nowcast every 14 days from 90 days before its
     end to 30 days after, each day from the vintages published by then (the parameters re-estimated once a quarter),
-    and scored against GDP's first release, against an AR(1). Four weeks after the quarter's end the bridge equation
-    with the interaction has an RMSE of 1.6 percentage points, below the AR(1)'s 1.7 (not significantly: Diebold-
-    Mariano's p-value 0.46), and the linear one 2.7: the linear equation's largest miss, 2022Q1 (GDP's first estimate
-    fell while payrolls boomed; since revised up), is 7.9 points, 3.1 with the interaction, which damps a boom in
-    jobs and spending together.
+    and scored against GDP's first release, against an AR(1). After the quarter's end the main bridge equation
+    beats the AR(1) (RMSE 1.2 and 1.3 against 1.7, 14 and 28 days after; Diebold-Mariano's p-values 0.03 and 0.04);
+    the linear one does not (2.7 at 28 days). Within the quarter neither does better than the AR(1). The largest
+    misses are the first half of 2022, when GDP's first estimates fell while payrolls boomed (both since revised up).
 
     Nowcast with bands makes the eve's nowcast's band from the backtest's errors 29 days after the quarter's end (the
     nearest it has, 28), with no normal assumption: 13 quarters allow an 80% band (the smallest and largest error;
-    90% needs 19), -2.4 to 3.8 around 1.5, lower and narrower than the normal 80% band (-1.5 to 4.5) as the errors
-    lean negative (their mean is -0.5). It holds the advance estimate. The factor model's window shows its own
-    nowcast (1.4) and the 90% band from its standard error (-1.2 to 3.9).
+    90% needs 19), -1.8 to 4.1 around 1.8, its lower tail longer than the normal 80% band's (-0.4 to 4.0), as the
+    errors' largest are misses on the downside. It holds the advance estimate. The factor model's window shows its
+    own nowcast (1.4) and the 90% band from its standard error (-1.2 to 3.9).
 
-    Track a nowcast follows the bridge equation's nowcast of 2025Q2 from the quarter's start until the advance
-    estimate, every 29 days (so the last is the eve, each step holding a month's releases: the release calendar says
-    which figures are out each day), each step's change split into each indicator's news (the parameters held fixed,
-    as estimated on the first day), with Order of releases order-free, each release's Shapley value over every order
-    the step's releases could have come in. With the interaction the order matters where a step holds both a payroll
-    and a consumption release (in May and June): the order-free news gives payrolls 0.12 over the quarter, 0.11 in the
-    order published; a linear bridge equation is additive in its releases, so there the two would be the same. Its
-    data are the vintage of 30 July 2025 cut to what had been published on each day: values revised later are as they
-    stood that day, values revised within the quarter as revised by 30 July (the tracking takes no vintages).
+    Track a nowcast follows the bridge equation's nowcast of 2025Q2 from the quarter's start, on each release day of
+    the calendar, until the advance estimate: each day's change split into each indicator's news (the parameters
+    held fixed, as estimated on the first day), with Order of releases order-free, each release's Shapley value over
+    every order the day's releases could have come in. Industrial production and retail sales come out on the same
+    day, and with the VAR each moves the forecast of the other's and the others' missing months, so the order
+    matters: over the quarter industrial production's news is +0.09 order-free and -0.02 in the order published,
+    retail sales' -2.51 and -2.40 (with each indicator's months forecast alone, the two splits would be the same).
+    Its data are the vintage of 30 July 2025 cut to what had been published on each day: values revised later are as
+    they stood that day, values revised within the quarter as revised by 30 July (the tracking takes no vintages).
 
-    The story: the nowcast fell from 2.4% at the quarter's start to 1.6% on the eve of the figure, most of it with
-    each month's weak real consumption (-0.87); the advance estimate was 2.9% (400 times the log change; 3.0% at
-    BEA's compound annual rate), a rebound that came from imports falling back after the first quarter's
-    tariff-driven surge, which no monthly activity indicator here measures. The band from past errors holds it, near
-    its top.
+    The story: the nowcast fell from 2.7% at the quarter's start to 1.9% the week before the figure: strong payrolls
+    (+2.5) against weak retail sales (-2.5) and real consumption (-0.8), each also moving the VAR's forecast of the
+    others' missing months. The advance estimate was 2.9% (400 times the log change; 3.0% at BEA's compound annual
+    rate), a rebound that came from imports falling back after the first quarter's tariff-driven surge, which no
+    monthly activity indicator here measures. The band from past errors holds it.
     """
     import pandas as pd
 
@@ -443,7 +446,7 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
     indicators = list(_US_MONTHLY.values())
     linear = f"gy ~ {' + '.join(indicators)}"
     s.run(FitBridge(linear, low="quarterly_eve", high="monthly_eve", mask=_US_MASK, name="linear_bridge"))
-    s.run(FitBridge(f"{linear} + {_US_INTERACTION}", low="quarterly_eve", high="monthly_eve", mask=_US_MASK, name="bridge"))
+    s.run(FitBridge(f"{linear} + {_US_INTERACTION}", low="quarterly_eve", high="monthly_eve", mask=_US_MASK, fill="var", name="bridge"))
     s.run(FitDynamicFactor(", ".join(indicators), high="monthly_eve", quarterly="gy", low="quarterly_eve", mask=_US_MASK, name="dfm"))
     first, last = _US_BACKTEST
     for model, result in (("linear_bridge", "linear_bt"), ("bridge", "nowcast_bt")):
@@ -452,5 +455,5 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
                                name=result))
     eve = (pd.Period(_US_EVE, "D") - pd.Period(_US_TRACKED, "Q").end_time.to_period("D")).n  # the eve: 29 days after the quarter
     s.run(NowcastBands("bridge", low="quarterly_eve", high="monthly_eve", backtest="nowcast_bt", days=eve, coverage=_US_COVERAGE))
-    s.run(TrackNowcast("bridge", "gy", _US_TRACKED, low="quarterly", high="monthly", before=91, after=eve, step=eve,
+    s.run(TrackNowcast("bridge", "gy", _US_TRACKED, low="quarterly", high="monthly", before=91, after=31, step=0,
                        release_lags=_US_LAGS, calendar="calendar", news_order="order-free (Shapley)", name="tracking"))

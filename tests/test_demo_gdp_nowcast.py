@@ -64,30 +64,32 @@ def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     assert [type(r.command).__name__ for r in s.history].count("RunCode") == 1  # the note on the live version
     tracking = s["tracking"]
     path = tracking.path
-    assert [str(d) for d in path.index] == ["2025-04-04", "2025-05-03", "2025-06-01", "2025-06-30", "2025-07-29"]  # monthly, to the eve
-    assert path["nowcast"].iloc[0] == pytest.approx(2.388, abs=1e-3) and path["nowcast"].iloc[-1] == pytest.approx(1.639, abs=1e-3)
+    assert str(path.index[0]) == "2025-03-31" and str(path.index[-1]) == "2025-07-25"  # the quarter's start to the eve of the figure
+    assert path["nowcast"].iloc[0] == pytest.approx(2.701, abs=1e-3) and path["nowcast"].iloc[-1] == pytest.approx(1.892, abs=1e-3)
     assert tracking.actual == pytest.approx(2.925, abs=1e-3)  # the advance estimate: 3.0% at BEA's compound annual rate
     by = tracking.contributions().sum()
-    assert by.idxmin() == "pcec96" and by["pcec96"] == pytest.approx(-0.870, abs=1e-3)  # weak consumption pulled it down
+    assert by["payems"] == pytest.approx(2.514, abs=1e-3) and by["rsafs"] == pytest.approx(-2.513, abs=1e-3)
+    assert by["pcec96"] == pytest.approx(-0.843, abs=1e-3)
     assert by.sum() == pytest.approx(path["nowcast"].iloc[-1] - path["nowcast"].iloc[0], abs=1e-9)  # the parts add up
-    free = tracking.shapley.groupby("series")[["shapley", "ordered"]].sum()  # the interaction: order matters
-    assert free.loc["payrolls", "shapley"] == pytest.approx(0.119, abs=1e-3) and free.loc["payrolls", "ordered"] == pytest.approx(0.112, abs=1e-3)
+    free = tracking.shapley.groupby("series")[["shapley", "ordered"]].sum()  # same-day releases, filled by a VAR: order matters
+    assert free.loc["ip", "shapley"] == pytest.approx(0.091, abs=1e-3) and free.loc["ip", "ordered"] == pytest.approx(-0.022, abs=1e-3)
+    assert free.loc["retail", "shapley"] == pytest.approx(-2.513, abs=1e-3) and free.loc["retail", "ordered"] == pytest.approx(-2.400, abs=1e-3)
     assert free["shapley"].sum() == pytest.approx(free["ordered"].sum(), abs=1e-9)  # the same change, split differently
-    assert s["bridge"].spec.formula.endswith("+ payrolls*consumption") and "*" not in s["linear_bridge"].spec.formula
+    assert s["bridge"].spec.formula.endswith("+ payrolls*consumption") and s["bridge"].spec.fill == "var"
+    assert "*" not in s["linear_bridge"].spec.formula and s["linear_bridge"].spec.fill == "ar"
     band = s["nowcast_bands"]  # from the backtest's errors, 28 days after the quarter (the nearest to the eve's 29)
     assert band.bands == "past errors" and band.coverage == 0.8 and "at +28 days" in band.bands_text()
     row = band.to_frame().loc[pd.Period("2025Q2", "Q")]
-    assert row["forecast"] == pytest.approx(1.537, abs=1e-3) and row["lower"] == pytest.approx(-2.400, abs=1e-3)
-    assert row["upper"] == pytest.approx(3.796, abs=1e-3) and row["lower"] < tracking.actual < row["upper"]
+    assert row["forecast"] == pytest.approx(1.812, abs=1e-3) and row["lower"] == pytest.approx(-1.813, abs=1e-3)
+    assert row["upper"] == pytest.approx(4.072, abs=1e-3) and row["lower"] < tracking.actual < row["upper"]
     dfm = s["dfm"].nowcast_density("gy").to_frame().loc[pd.Period("2025Q2", "Q")]
     assert dfm["forecast"] == pytest.approx(1.360, abs=1e-3) and dfm["lower"] < tracking.actual < dfm["upper"]
     errors = s["nowcast_bt"].errors(0)  # on the day each quarter ends
     assert len(errors) == 13 and str(errors.index[0]) == "2022Q1" and str(errors.index[-1]) == "2025Q1"
-    assert np.sqrt((errors ** 2).mean()) == pytest.approx(1.828, abs=1e-3)
+    assert np.sqrt((errors ** 2).mean()) == pytest.approx(1.980, abs=1e-3)
     assert np.sqrt((s["linear_bt"].errors(0) ** 2).mean()) == pytest.approx(2.469, abs=1e-3)  # the linear bridge equation
     late = {n: np.sqrt((s[n].errors(28) ** 2).mean()) for n in ("nowcast_bt", "linear_bt")}  # four weeks after the quarter
-    assert late["nowcast_bt"] == pytest.approx(1.613, abs=1e-3) and late["linear_bt"] == pytest.approx(2.653, abs=1e-3)
-
+    assert late["nowcast_bt"] == pytest.approx(1.349, abs=1e-3) and late["linear_bt"] == pytest.approx(2.653, abs=1e-3)
 
 def test_the_backtest_is_real_time_and_scored_against_the_first_release(built):
     nowcasts = built["nowcast_bt"].nowcasts
@@ -100,7 +102,7 @@ def test_the_backtest_is_real_time_and_scored_against_the_first_release(built):
     assert row["actual"] == pytest.approx(2.802, abs=1e-3)  # BEA's 2.8% (since revised up)
     errors = built["linear_bt"].errors(0)  # the largest misses: GDP's first estimates fell in early 2022 as payrolls boomed
     assert errors.abs().idxmax() == pd.Period("2022Q1", "Q") and errors[pd.Period("2022Q1", "Q")] == pytest.approx(-6.814, abs=1e-3)
-    assert built["nowcast_bt"].errors(0)[pd.Period("2022Q1", "Q")] == pytest.approx(-4.391, abs=1e-3)  # damped by the interaction
+    assert built["nowcast_bt"].errors(0)[pd.Period("2022Q1", "Q")] == pytest.approx(-5.752, abs=1e-3)  # damped somewhat
 
 
 def test_its_script_reads_the_snapshots_and_says_how_to_read_them_live(built):
