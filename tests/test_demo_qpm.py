@@ -55,27 +55,34 @@ def test_the_demo_builds_offline_with_the_numbers_it_shows(offline):
     assert data.variables["obs_l_s"].label == "Canadian dollars per US dollar (100 x log)"
     fit = dict(zip(s["qpm_fit"].params.names, s["qpm_fit"].params.values))
     assert fit == pytest.approx({"sd_e_y_gap": 0.804, "sd_e_pi": 2.119, "sd_e_rs": 1.208, "sd_e_z": 2.306}, abs=1e-3)
-    f = s["filtered"].frame.loc[Q]
-    assert f["y_gap"] == pytest.approx(-0.712, abs=1e-3) and f["y_gap_se"] == pytest.approx(0.613, abs=1e-3)
-    assert f["rr_bar"] == pytest.approx(0.693, abs=1e-3) and f["g_bar"] == pytest.approx(1.564, abs=1e-3)
-    assert f["z_bar"] == pytest.approx(99.289, abs=1e-3) and f["pi4"] == pytest.approx(2.995, abs=1e-3)
-    assert s["filtered"].variables["y_gap"].label == "output gap, percent of potential"
+    own = s["filtered"].frame.loc[Q]  # the QPM's own reading
+    assert own["y_gap"] == pytest.approx(-0.712, abs=1e-3) and own["g_bar"] == pytest.approx(1.564, abs=1e-3)
+    mvf = dict(zip(s["mvf_fit"].params.names, s["mvf_fit"].params.values))
+    assert mvf["theta"] == pytest.approx(0.089, abs=1e-3) and mvf["beta"] == pytest.approx(0.181, abs=1e-3)
+    years = s["potential"].frame  # the multivariate filter's potential growth: faster, with the population surge
+    assert years.loc[pd.Period("2025", "Y"), "g_bar"] == pytest.approx(2.236, abs=1e-3)
+    assert years.loc[pd.Period("2025", "Y"), "g_bar_se"] == pytest.approx(0.386, abs=1e-3)
+    f = s["filtered_mvf"].frame.loc[Q]  # with it as soft tunes: more slack
+    assert f["y_gap"] == pytest.approx(-1.263, abs=1e-3) and f["y_gap_se"] == pytest.approx(0.576, abs=1e-3)
+    assert f["rr_bar"] == pytest.approx(0.708, abs=1e-3) and f["g_bar"] == pytest.approx(1.742, abs=1e-3)
+    assert f["z_bar"] == pytest.approx(99.413, abs=1e-3) and f["pi4"] == pytest.approx(2.995, abs=1e-3)
+    assert s["filtered_mvf"].variables["y_gap"].label == "output gap, percent of potential"
     base, bank = s["baseline"].frame, s["bank_path"].frame
-    assert base.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(3.661, abs=1e-3)  # BKL's rule: well above the Bank's
-    assert base.loc[pd.Period("2027Q3", "Q"), "rs"] == pytest.approx(4.866, abs=1e-3)
+    assert base.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(3.332, abs=1e-3)  # BKL's rule: well above the Bank's
+    assert base.loc[pd.Period("2027Q3", "Q"), "rs"] == pytest.approx(4.297, abs=1e-3)
     assert bank.loc[pd.Period("2026Q4", "Q"), "rs"] == pytest.approx(2.48, abs=1e-8)  # the Bank's path, held exactly
     assert bank.loc[pd.Period("2027Q1", "Q"), "rs"] == pytest.approx(2.75, abs=1e-8)
     more = s["comparison"].deviations("pi4")["bank_path"]
-    assert more.max() == pytest.approx(0.303, abs=1e-3) and str(more.idxmax()) == "2028Q4"  # inflation higher for longer
+    assert more.max() == pytest.approx(0.218, abs=1e-3) and str(more.idxmax()) == "2028Q4"  # inflation higher for longer
     fan = s["fan"]
     assert fan.description == "CPI inflation, year on year, percent"
     row = fan.parameters.loc[pd.Period("2027Q4", "Q")]
-    assert row["mode"] == pytest.approx(2.756, abs=1e-3) and row["mean"] - row["mode"] == pytest.approx(0.2, abs=1e-9)
+    assert row["mode"] == pytest.approx(2.556, abs=1e-3) and row["mean"] - row["mode"] == pytest.approx(0.2, abs=1e-9)
     assert row["uncertainty"] == pytest.approx(1.592, abs=1e-3)  # the draws' standard deviation in that quarter
-    assert fan.probabilities().loc[pd.Period("2027Q4", "Q"), "P(above 3)"] == pytest.approx(0.479, abs=1e-3)
+    assert fan.probabilities().loc[pd.Period("2027Q4", "Q"), "P(above 3)"] == pytest.approx(0.430, abs=1e-3)
     assert fan.parameters.loc[pd.Period("2028Q1", "Q"), "skew"] == pytest.approx(0, abs=1e-12)  # balanced after five quarters
     rules = s["rules"].prescriptions
-    assert rules.loc[Q, "Taylor (1993)"] == pytest.approx(3.798, abs=1e-3)
+    assert rules.loc[Q, "Taylor (1993)"] == pytest.approx(3.550, abs=1e-3)
 
 
 def test_every_value_of_the_calibration_has_a_source(built):
@@ -89,6 +96,22 @@ def test_every_value_of_the_calibration_has_a_source(built):
     assert "Berg, Karam and Laxton (2006" in qpm.sources["beta_lag"] and "estimated" in qpm.sources["sd_e_pi"]
     params = dict(view_sections(qpm))["Parameters"]
     assert params.columns[-1] == "source" and all(row[-1] for row in params.rows)
+
+
+def test_the_multivariate_filters_potential_growth_goes_in_as_soft_tunes_with_its_source(built):
+    from pymetrix.commands import ForecastModel
+
+    mvf = built["mvf"]
+    assert set(mvf.sources) == {*mvf.model.params, *(f"sd_{s}" for s in mvf.shocks)} and "Table B2" in mvf.sources["sd_e_g_bar"]
+    script = built.script()
+    tunes = "tunes={'g_bar': {'2023Q4': 2.37, '2024Q4': 2.32, '2025Q4': 2.24}}"
+    assert f"filtered_mvf = qpm_fit.filter(quarterly, {tunes}" in script and "tune_source={'g_bar': ('potential', potential)}" in script
+    assert script.count(tunes) == 3  # the filter, and the two forecasts that start from its state
+    assert "tune_sd={'g_bar': {'2023Q4': 0.3, '2024Q4': 0.33, '2025Q4': 0.39}}" in script
+    assert ForecastModel("qpm_fit", "2026Q4", "2027Q4", tunes="g_bar[2025Q4]=2").validate(built) == [
+        "tunes are judgement on the data filtered again: give the Data to filter (under Advanced)"]
+    assert ForecastModel("qpm_fit", "2026Q4", "2027Q4", data="quarterly", tune_sd="g_bar[2025Q4]=0.4").validate(built) == [
+        "give the tunes whose standard deviations these are"]
 
 
 def test_its_headline_windows_open_on_views_they_have_and_its_script_has_no_typed_code(built):
@@ -117,7 +140,7 @@ def test_it_opens_as_another_user_would_without_asking_to_trust_it(built, tmp_pa
     reopened = load_project(path)
     reopened.compute()
     assert outside_reads(reopened) == [] and all(r.ok for r in reopened.history)
-    assert reopened["filtered"].frame.loc[Q, "y_gap"] == pytest.approx(built["filtered"].frame.loc[Q, "y_gap"])
+    assert reopened["filtered_mvf"].frame.loc[Q, "y_gap"] == pytest.approx(built["filtered_mvf"].frame.loc[Q, "y_gap"])
     assert reopened.script() == built.script()
 
 
@@ -170,5 +193,5 @@ def test_the_live_version_reads_statcan_and_fred_with_the_same_results(services,
     assert np.allclose(a[b.columns].to_numpy(float), b.to_numpy(float), equal_nan=True)
     # the same data (FRED's CSV parsed to within a few units in the last place), so the same results to the optimiser's
     # tolerance: the likelihood is flat enough at its peak that the shock sizes, and so the gap, move in the fourth decimal
-    assert s["filtered"].frame.loc[Q, "y_gap"] == pytest.approx(built["filtered"].frame.loc[Q, "y_gap"], abs=1e-3)
+    assert s["filtered_mvf"].frame.loc[Q, "y_gap"] == pytest.approx(built["filtered_mvf"].frame.loc[Q, "y_gap"], abs=1e-3)
     assert "statcan://v62305752" in s.script() and "fred://GDPC1,GDPPOT" in s.script()

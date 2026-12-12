@@ -566,8 +566,9 @@ an audit of the nowcasting workflow against central-bank practice):
     quantile columns.
 - **The QPM template has no energy or oil block:** an oil-price scenario can only be a cost-push shock to headline
   inflation (`e_pi`), and headline CPI inflation, energy included, makes the estimated inflation shock large. The
-  labour block (`qpm(unemployment=True)`) and a multivariate filter's potential growth as soft tunes are available
-  but are not in the QPM demo. Canada publishes no NAIRU to source the labour block's `u_ss` from.
+  labour block (`qpm(unemployment=True)`) and the multivariate filter's unemployment block are not in the QPM demo:
+  Canada publishes no NAIRU to source `u_ss` from. Forecast from estimated model… takes tunes but not their source
+  (Tune sources is Kalman filter…'s only), so a forecast records the tunes' values, not where they came from.
 
 - **Heterogeneous-agent models** (`pymetrix-ha`, phases 1 and 2 of docs/design/heterogeneous-agents.md). The dialog
   (Model → Heterogeneous-agent model…) offers the three examples only: a model of the user's own blocks is code, and

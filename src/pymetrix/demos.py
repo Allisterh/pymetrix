@@ -36,7 +36,8 @@ _DEMOS = {
     "qpm": "A quarterly projection model (QPM) for Canada, from Statistics Canada's and FRED's data to 2026Q3: Berg, Karam "
            "and Laxton's model calibrated with a source for every value (the Bank of Canada's potential growth and "
            "neutral rate), its four main shock sizes estimated; the Kalman filter's output gap, neutral real rate and "
-           "trend real exchange rate; a forecast to 2029 with a fan chart and a balance of risks; the Bank's actual "
+           "trend real exchange rate, with a multivariate filter's potential growth as soft tunes; a forecast to 2029 "
+           "with a fan chart and a balance of risks; the Bank's actual "
            "rate rises of October and December 2026 as a scenario against the baseline; and policy-rule benchmarks.",
 }
 
@@ -60,8 +61,9 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
     "qpm": ((("rules", "Graph"), ("gaps", "Figure"), ("comparison", "Less the baseline"), ("fan", "Graph")),
             ("the fan chart of Canada's CPI inflation is open: the QPM's forecast from 2026Q3, with the balance of risks "
              "to the upside (Probabilities: the chance of leaving the 1-3% range); behind it the Bank of Canada's actual "
-             "rate path less the model's baseline, the filtered output gap, neutral real rate and trend real exchange "
-             "rate, and the policy-rule benchmarks; the calibration and each value's source are qpm's Parameters")),
+             "rate path less the model's baseline, the filtered output gap, potential growth (the multivariate "
+             "filter's as soft tunes), neutral real rate and trend real exchange rate, and the policy-rule benchmarks; "
+             "the calibration and each value's source are qpm's Parameters")),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
@@ -140,7 +142,8 @@ _CA_OBSERVED = {  # the QPM's observed series: formula, label, units
 _MPR = "Bank of Canada, Monetary Policy Report, April 2026, Appendix"
 _BKL = "Berg, Karam and Laxton (2006, IMF Working Paper 06/81), Table 1: their calibration for Canada"
 _PYMETRIX = "the template's value (pymetrix): BKL publish none"
-_CA_VALUES = "pi_ss=2, g_ss=1.5, rr_bar_ss=0.75, pi_rw_ss=2, rr_bar_rw_ss=1, dz_ss=0"  # the rest: the template's (BKL's)
+_CA_G_SS = 1.5  # potential growth in the steady state, percent a year: the Bank of Canada's for 2028 (_CA_SOURCES)
+_CA_VALUES = f"pi_ss=2, g_ss={_CA_G_SS:g}, rr_bar_ss=0.75, pi_rw_ss=2, rr_bar_rw_ss=1, dz_ss=0"  # the rest: the template's (BKL's)
 _CA_SOURCES = {  # where every value of the calibration comes from (LoadTemplate's Sources; qpm's Parameters and Shocks)
     "pi_ss": "Bank of Canada: the 2% inflation-control target, the midpoint of its 1-3% range",
     "g_ss": f"{_MPR}, Table A-1: potential output growth of 1.5% in 2028, the end of its projection (1.2% in 2026, 1.3% in 2027)",
@@ -158,6 +161,15 @@ _CA_SOURCES = {  # where every value of the calibration comes from (LoadTemplate
     **{f"sd_{s}": _PYMETRIX for s in ("e_l_gdp_bar", "e_g_bar", "e_rr_bar", "e_pi_tar", "e_z_bar", "e_dz_bar", "e_y_gap_rw",
                                       "e_pi_rw", "e_rs_rw", "e_rr_bar_rw")},
 }
+_BLAGRAVE = "Blagrave, Garcia-Saltos, Laxton and Zhang (2015, IMF Working Paper 15/79)"
+_MVF_SOURCES = {  # the multivariate filter's values: estimated with Blagrave et al.'s priors, or their calibration
+    **{p: f"estimated: Model > Estimate model (mvf_fit), posterior mode with {_BLAGRAVE}'s Table B1 prior; this value is "
+          "only the prior's mean" for p in ("theta", "phi", "lambda_", "beta")},
+    "sd_e_pi": "estimated: Model > Estimate model (mvf_fit), posterior mode; this value is only the start",
+    "g_ss": f"{_MPR}, Table A-1: potential output growth of 1.5% in 2028, as the QPM's",
+    **{f"sd_{s}": f"{_BLAGRAVE}, Table B2: their calibration for advanced economies" for s in ("e_y_gap", "e_l_gdp_bar", "e_g_bar")},
+}
+_MVF_YEARS = ("2023", "2024", "2025")  # the filter's potential growth in the last three complete years, as soft tunes
 # the Bank of Canada's actual rate after the data: 2.25% to 28 October 2026, 2.5% to 9 December, 2.75% since (its press
 # releases of 28 October and 9 December 2026; Valet's V39079): 2026Q4's business-day average, 2.75% carried to the year's end
 _CA_BANK_PATH = "rs[2026Q4]=2.48, rs[2027Q1]=2.75"
@@ -545,8 +557,15 @@ def _qpm(s: Any, live: bool = False) -> None:
     included, makes the inflation shock large (about 2 points at an annual rate).
 
     The steps: the Kalman filter (Kalman filter..., with standard errors) estimates the output gap, the neutral real
-    rate and the trend real exchange rate over the history; a figure shows the three. Forecast from estimated model
-    gives the baseline to 2029Q4 from the filtered state of 2026Q3, the policy rate following BKL's rule, with 1,000
+    rate and the trend real exchange rate over the history (filtered, the QPM's own reading). The multivariate filter
+    of Blagrave et al. (2015, annual: GDP and inflation, the years' averages; no unemployment, since Canada publishes
+    no NAIRU to anchor it) is estimated at its posterior mode, and its potential growth for 2023-2025, with its
+    standard error, goes into the QPM's filter as soft tunes in each year's fourth quarter, recorded with their source
+    (filtered_mvf): it reads faster potential growth through the population surge (about 2.3% against the QPM's own
+    1.6%-1.7%), so more slack now. Both filters use GDP and inflation, so the tunes reuse information: they are
+    judgement about potential growth, not independent evidence. A figure shows the gap, potential growth, the neutral
+    rate and the trend real exchange rate. Forecast from estimated model gives the baseline to 2029Q4 from the tuned
+    state of 2026Q3, the policy rate following BKL's rule, with 1,000
     draws of the estimated shocks; Fan chart... makes the two-piece normal fan of inflation around it, its width from
     the draws, skewed up by 0.2 points over the first five quarters (judgement: the Bank's statement of 9 December
     2026 expected producer and import price inflation to push consumer prices up in the months ahead; balanced after),
@@ -555,12 +574,15 @@ def _qpm(s: Any, live: bool = False) -> None:
     the rule after; Compare scenarios gives it less the baseline. Policy-rule benchmarks puts five published rules'
     prescriptions beside the actual rate, with the QPM's own gap, inflation target and neutral rate.
 
-    What it shows: a gap of about -0.7% in 2026Q3 (standard error about 0.6), a neutral real rate near 0.7%; BKL's rule
+    What it shows: a gap of about -1.3% in 2026Q3 with the multivariate filter's potential growth (-0.7% without;
+    standard error about 0.6), a neutral real rate near 0.7%; BKL's rule
     would raise the rate well above the Bank's 2.75%, and the Bank's lower path leaves inflation higher for longer and
     needs more tightening later in the model. These are a teaching model's answers: BKL's coefficients are for Canada
     a generation ago, headline inflation here includes energy, and nothing in the model knows about tariffs or oil.
     """
     import json
+
+    import pandas as pd
 
     from .commands import (AddSeriesFrom, CompareScenarios, ConvertFrequency, EstimateModel, ForecastModel, GenerateSeries, KalmanFilter,
                            LoadExample, LoadFromConnector, LoadTemplate, MakeFanChart, PlotSeries, PolicyRuleBenchmarks, SeriesInfo)
@@ -584,17 +606,33 @@ def _qpm(s: Any, live: bool = False) -> None:
     first, last = _CA_ESTIMATE
     s.run(EstimateModel("qpm", data="quarterly", estimate="sd_e_y_gap, sd_e_pi, sd_e_rs, sd_e_z", start=first, end=last,
                         name="qpm_fit"))
-    s.run(KalmanFilter("qpm_fit", data="quarterly", se=True, name="filtered"))
-    s.run(PlotSeries("y_gap, rr_bar, z_bar", data="filtered", layout="each", start="2000Q1", name="gaps",
-                     title="Canada: the output gap, the neutral real interest rate and the trend real exchange rate",
-                     subtitle="the QPM's Kalman-smoothed estimates, 2000Q1-2026Q3",
-                     footnote="Data: Statistics Canada; FRED. Model: Berg, Karam and Laxton (2006), steady state from the Bank of "
-                              "Canada (April 2026)"))
+    s.run(KalmanFilter("qpm_fit", data="quarterly", se=True, name="filtered"))  # the QPM's own reading
+    # the multivariate filter (Blagrave et al. 2015) on annual GDP and inflation: its potential growth, with its standard
+    # error, into the QPM's filter as soft tunes in each year's fourth quarter (the how-to "Take a multivariate filter's
+    # potential output into a QPM forecast round")
+    s.run(ConvertFrequency("quarterly", freq="Y", how="mean", name="annual"))  # a year missing a quarter is left missing
+    s.run(GenerateSeries("obs_pi", "obs_l_cpi - obs_l_cpi[-1]", data="annual", keep_updated=True))
+    s.run(SeriesInfo("annual", "obs_pi", json.dumps({"label": "CPI inflation, Canada, annual average", "units": "percent"})))
+    s.run(LoadTemplate("mvf", params=f"unemployment=0, g_ss={_CA_G_SS}", name="mvf",
+                       sources="\n".join(f"{k}: {v}" for k, v in _MVF_SOURCES.items())))
+    s.run(EstimateModel("mvf", data="annual", end=str(int(_CA_END[:4]) - 1), name="mvf_fit"))
+    s.run(KalmanFilter("mvf_fit", data="annual", se=True, name="potential"))
+    years = s["potential"].frame
+    growth = {f"g_bar[{y}Q4]": round(float(years.loc[pd.Period(y, "Y"), "g_bar"]), 2) for y in _MVF_YEARS}
+    error = {f"g_bar[{y}Q4]": round(float(years.loc[pd.Period(y, "Y"), "g_bar_se"]), 2) for y in _MVF_YEARS}
+    tunes, tune_sd = (", ".join(f"{k}={v:g}" for k, v in d.items()) for d in (growth, error))
+    s.run(KalmanFilter("qpm_fit", data="quarterly", se=True, tunes=tunes, tune_sd=tune_sd, tune_source="g_bar=potential",
+                       name="filtered_mvf"))
+    s.run(PlotSeries("y_gap, g_bar, rr_bar, z_bar", data="filtered_mvf", layout="each", start="2000Q1", name="gaps",
+                     title="Canada: the QPM's gaps and trends, 2000Q1-2026Q3",
+                     subtitle="Kalman-smoothed; potential growth tuned to the multivariate filter's for 2023-2025",
+                     footnote="Data: Statistics Canada; FRED. Steady state: Bank of Canada (April 2026)"))
     start, end = _CA_FORECAST
-    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", draws=1000, seed=1, name="baseline"))
+    judged = {"tunes": tunes, "tune_sd": tune_sd}  # from the state with the multivariate filter's potential growth
+    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", draws=1000, seed=1, name="baseline", **judged))
     s.run(MakeFanChart("baseline", variable="pi4", uncertainty_from="forecast", skew=_CA_SKEW, thresholds="1, 3",
-                       data="filtered", name="fan"))
-    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", hold=_CA_BANK_PATH, free="e_rs", name="bank_path"))
+                       data="filtered_mvf", name="fan"))
+    s.run(ForecastModel("qpm_fit", start, end, data="quarterly", hold=_CA_BANK_PATH, free="e_rs", name="bank_path", **judged))
     s.run(CompareScenarios(solutions="baseline, bank_path", baseline="baseline", variables="pi4, y_gap, rs, z_gap", name="comparison"))
-    s.run(PolicyRuleBenchmarks("rs", "pi4", data="filtered", gap="y_gap", inflation_target="pi_tar", neutral_rate="rr_bar",
+    s.run(PolicyRuleBenchmarks("rs", "pi4", data="filtered_mvf", gap="y_gap", inflation_target="pi_tar", neutral_rate="rr_bar",
                                name="rules"))

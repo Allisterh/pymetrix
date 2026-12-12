@@ -12,8 +12,11 @@
   - the calibration has a source for every value: BKL's coefficients for Canada, and the steady state from the Bank of
     Canada's April 2026 estimates (potential growth 1.5%, a neutral real rate of 0.75%, the US's 1%);
   - the four main shock sizes are estimated on 2000-2019;
-  - the Kalman filter gives the output gap (-0.7% in 2026Q3, standard error 0.6), the neutral real rate and the trend
-    real exchange rate, with a figure of the three;
+  - the Kalman filter gives the output gap, the neutral real rate and the trend real exchange rate, with a figure;
+  - the multivariate filter of Blagrave et al. (annual GDP and inflation) reads faster potential growth in 2023-2025
+    (about 2.3%, against the QPM's own 1.6%-1.7%), and goes into the QPM's filter as soft tunes with its standard
+    errors and its source: the output gap in 2026Q3 is -1.3% with them (-0.7% without), and the forecast starts
+    from that state;
   - the forecast runs to 2029Q4, with a fan chart of inflation whose width comes from 1,000 draws of the estimated
     shocks and whose balance of risks is a stated judgement, with the chance of leaving the 1-3% range;
   - a scenario holds the Bank of Canada's actual rate rises of October and December 2026, compared with the rule's
@@ -38,6 +41,9 @@
   from estimated model…. With Uncertainty from: forecast, the width in each period is the standard deviation of the
   forecast's stochastic simulation, so a calibrated or estimated model's forecast gets a fan and a balance of risks
   without typed code. A fan chart is titled with its variable's description.
+- **Tunes in Model → Analysis → Forecast from estimated model…:** Tunes and Tune standard deviations (under
+  Advanced) put judgement on the filtered state a forecast starts from, as Kalman filter's do: a multivariate
+  filter's potential growth as soft tunes, say.
 - **Compare scenarios on chosen variables:** `ScenarioSet.showing(variables)`, and **Variables** in Model → Compare
   scenarios…, put the variables that matter (the policy rate, inflation, the gap) first in a comparison's charts and
   tables. Each panel is titled with the variable's description.
