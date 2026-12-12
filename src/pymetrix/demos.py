@@ -60,11 +60,8 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                     ("2025Q2's nowcast is open as it moved release by release, each indicator's order-free (Shapley) news "
                      "under it (its Waterfall adds them up); behind it, the factor model's nowcast and 90% band on the eve "
                      "of the GDP release, and the real-time backtest's accuracy by days from the quarter's end")),
-    "qpm": ((("slack", "Figure"),),
-            ("how much slack Canada had in 2026Q3 is open, on revised data through 2026Q3: the QPM's own output gap and the "
-             "gap with the multivariate filter's potential growth as soft tunes (the footnote gives the tunes); next: qpm's "
-             "Parameters (the calibration and each value's source), sol and irf (the model solved, a policy-rate shock), "
-             "comparison (a held policy-rate path against the rule), fan (the inflation forecast) and rules")),
+    "qpm": ((("slack", "Figure"),),  # short enough for the status bar at 1366 pixels; the chart's footnote says the rest
+            "how much slack in 2026Q3 (revised data); its footnote gives the tunes and where to go next"),
 }
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses

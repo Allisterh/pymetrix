@@ -135,6 +135,7 @@ def test_its_headline_windows_open_on_views_they_have_and_its_script_has_no_type
 
     windows, note = headline("qpm")
     assert windows == (("slack", "Figure"),) and "how much slack" in note and "next" in note  # the question, then where to go
+    assert len(f"Demo qpm: {note}. History shows each step.") <= 130  # it fits the status bar at 1366 pixels (see test_ui_demo_and_start)
     for obj, view in windows:
         assert view in [t for t, _ in view_sections(built[obj])]
     assert title("qpm") == "Quarterly projection model for Canada" and "PolicyRuleBenchmarks" in needs("qpm")

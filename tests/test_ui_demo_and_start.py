@@ -51,6 +51,12 @@ def test_opening_a_demo_shows_its_headline_results(app, name):
         assert top.windowTitle().startswith(f"{obj} — ") and top.widget().current_title() == view  # on the view that shows it
         assert window.objects.currentItem().text(0) == obj  # and selected in Objects
         assert window.statusBar().currentMessage().startswith(f"Demo {name}: ")
+        if name == "qpm":  # its note is whole in the status bar at 1366 pixels, beside the bar's own fields
+            from PySide6.QtGui import QFontMetrics
+
+            bar = window.statusBar()
+            fields = sum(w.width() for w in bar.findChildren(QtWidgets.QLabel) if w.isVisible() and w.parent() is bar)
+            assert QFontMetrics(bar.font()).horizontalAdvance(bar.currentMessage()) <= bar.width() - fields
     finally:
         window.state["session"].dirty = False
         window.close()
