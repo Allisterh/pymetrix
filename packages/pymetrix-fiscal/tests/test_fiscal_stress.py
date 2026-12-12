@@ -146,8 +146,10 @@ def test_provenance_records_the_tests_and_moments(result):
 
 def test_debt_without_foreign_currency_takes_the_standard_tests_without_an_exchange_rate():
     """A profile with no foreign-currency debt and no exchange-rate history (all debt in local currency, as the
-    WEO's debt ratios are given): the historical scenario leaves the exchange rate out, and the depreciation shock
-    revalues nothing, so it is the baseline; the provenance says so. With foreign-currency debt it is still an error."""
+    WEO's debt ratios are given): the historical scenario leaves the exchange rate out, and the depreciation shock is
+    not evaluated, rather than drawn as a copy of the baseline that would read as resilience; every view and the
+    provenance say why, which differs between a share not supplied and a share of zero. With foreign-currency debt
+    and no exchange-rate history it is still an error."""
     frame = pd.read_csv(layout.example_file()).set_index("year")
     local = frame[["debt", "growth", "inflation", "interest_domestic", "primary_balance"]].rename(
         columns={"interest_domestic": "interest"})
@@ -155,13 +157,20 @@ def test_debt_without_foreign_currency_takes_the_standard_tests_without_an_excha
     history, future = local.loc[local["debt"].notna()], local.loc[local["debt"].isna()].drop(columns=["debt"])
     dsa = DSA(DebtProfile(history), Assumptions.from_frame(future))
     result = dsa.stress(StressTests.ddt2021())
-    base = result.paths[dsa.name].debt
-    np.testing.assert_allclose(result.paths["Exchange rate shock"].debt, base, rtol=0, atol=0)
+    assert "Exchange rate shock" not in result.paths and "Exchange rate shock" not in result.indicator("debt")
+    why = result.not_evaluated["Exchange rate shock"]
+    assert "not supplied" in why and result.provenance.resolved["not_evaluated"] == {"Exchange rate shock": why}
+    summary = result.summary()
+    assert summary.index[-1] == "Exchange rate shock" and summary.rows[-1][0] == "not evaluated"
+    tests = result.tests_table()
+    assert tests.rows[-1][-1] == f"not evaluated: {why}" and all(r[-1] == "evaluated" for r in tests.rows[:-1])
+    assert "Exchange rate shock: not evaluated." in result.plot().footnote
     hist = result.paths["Historical"].assumptions
     means = dsa.profile.history_moments(10)[0]
     assert hist["growth"].iloc[1:].tolist() == pytest.approx([means["growth"]] * (len(hist) - 1))
     assert "depreciation" not in hist.columns
-    assert "no foreign-currency debt" in result.provenance.resolved["exchange_rate"]
+    zero = DSA(DebtProfile(history.assign(fx_share=0.0)), Assumptions.from_frame(future)).stress(StressTests.ddt2021())
+    assert "no foreign-currency part" in zero.not_evaluated["Exchange rate shock"]
     with_fx = DSA(DebtProfile(history.assign(fx_share=10.0)), Assumptions.from_frame(future.assign(fx_share=10.0)))
     with pytest.raises(DataError, match="depreciation"):
         with_fx.stress(StressTests.ddt2021())

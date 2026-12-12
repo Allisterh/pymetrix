@@ -122,21 +122,38 @@ class DSA:
         with the same identity."""
         from .stress import StressTests as _Tests
 
+        from .stress import Shock
+
         tests = tests if tests is not None else _Tests.ddt2021()
         self._projection()
         context = self.context(tests.window)
         paths = {self.name: self.project()}
+        skipped: dict[str, str] = {}
+        why = self._no_exchange_rate_test()
         for test in tests.tests:
             if test.name in paths:
                 raise SpecificationError(f"a stress test cannot be called {test.name!r}, the baseline's name")
+            if why and isinstance(test, Shock) and test.variable == "depreciation":
+                skipped[test.name] = why  # it would only repeat the baseline: say so, rather than draw it
+                continue
             inputs = test.apply(self._inputs.copy(), context)
             paths[test.name] = self._path(inputs, test.name, "projection", test=test.record())
         return StressTestResult(paths, tests, self._provenance("stress tests", self._inputs, extra={
             "tests": tests.record(), "window": context.window,
-            **({} if context.foreign_debt else {"exchange_rate": "no foreign-currency debt and no exchange-rate history: "
-                                                                "the exchange rate scenarios leave it as in the baseline"}),
+            **({"not_evaluated": dict(skipped)} if skipped else {}),
             "historical_means": {k: float(v) for k, v in context.means.items() if pd.notna(v)},
-            "historical_sds": {k: float(v) for k, v in context.sds.items() if pd.notna(v)}}))
+            "historical_sds": {k: float(v) for k, v in context.sds.items() if pd.notna(v)}}), skipped)
+
+    def _no_exchange_rate_test(self) -> str:
+        """Why an exchange-rate shock cannot be evaluated ("" when it can): no foreign-currency debt in the history
+        or the projection, because the share was not supplied or because it is zero."""
+        if self._foreign_debt():
+            return ""
+        given = any("fx_share" in frame.columns and frame["fx_share"].notna().any()
+                    for frame in (self.profile.frame, self._inputs) if frame is not None)
+        return ("the debt has no foreign-currency part, so the exchange rate does not move it" if given else
+                "the foreign-currency share of debt was not supplied (the debt is treated as all in local currency, so "
+                "the shock would only repeat the baseline)")
 
     def scenario(self, name: str, **paths: Any) -> DebtPath:
         """An alternative scenario: the baseline with some assumptions replaced (``primary_balance={"2027": 0.5}``,
@@ -187,12 +204,18 @@ class DSA:
             frame["debt_to_revenue"] = 100 * frame["debt"] / inputs["revenue"].astype(float)
         if not ("amortisation" in inputs.columns and inputs["amortisation"].notna().all()):
             notes.append("gross financing needs leave out medium- and long-term amortisation: none was given")
+        not_supplied = tuple(part for part, column in (("amortisation", "amortisation"), ("short_term", "short_term_share"))
+                             if any(n.startswith(f"{column}: not given") for n in notes))
         history = self.profile.debt if kind == "projection" else None
         spec_inputs = inputs.copy()
         prov = self._provenance(kind if test is None else "stress test", spec_inputs, extra={"scenario": name, **(
             {"test": test} if test else {})}, notes=notes)
         shown = tuple(n for n in notes if "not given" not in n or n.startswith("exchange"))  # the rest: provenance's
-        return DebtPath(name, kind, frame, decomps, financing, self.style, initial, history, spec_inputs, shown, prov)
+        sources = dict(self.assumptions.sources) if self.assumptions is not None and kind == "projection" else {}
+        if test is not None:
+            sources = {c: f"{s}; changed by the {name} test" if c in _changed(test) else s for c, s in sources.items()}
+        return DebtPath(name, kind, frame, decomps, financing, self.style, initial, history, spec_inputs, shown, prov,
+                        not_supplied if kind == "projection" else (), sources)
 
     def _provenance(self, what: str, inputs: pd.DataFrame, extra: dict[str, Any] | None = None,
                     notes: list[str] | None = None) -> Any:
@@ -211,8 +234,8 @@ class DSA:
                   "decompositions": "srdsf: SRDSF staff guidance note (IMF 2022), Box 3; mac2013: 2013 MAC DSA staff "
                                     "guidance note, Figure 2, as DDT equation (3)",
                   "label": "PyMetrix's implementation, from the published guidance; not an IMF or World Bank product"}
-        resolved = {"history_end": str(profile.last), "projection": [str(inputs.index[0]), str(inputs.index[-1])],
-                    **(extra or {})}
+        resolved = {"history": [str(profile.frame.index[0]), str(profile.last)], "history_end": str(profile.last),
+                    "projection": [str(inputs.index[0]), str(inputs.index[-1])], **(extra or {})}
         if notes:
             resolved["defaults_used"] = list(notes)
         data = profile.data
@@ -220,8 +243,24 @@ class DSA:
             return Provenance(data_vintages={}, spec=spec, method=method, sample=(str(profile.frame.index[0]), str(profile.last)),
                               nobs=len(profile.frame), dropped=0, package_version=_core_version(), resolved=resolved)
         names = [v for v in profile.mapping.values() if v in data.frame.columns]
+        about = {k: v for k, v in (getattr(data.meta, "extra", None) or {}).items() if isinstance(v, (str, int, float))}
+        if getattr(data.meta, "title", "") or about:  # the data's own record: which release, when it was read
+            resolved["data"] = {**({"title": data.meta.title} if data.meta.title else {}), **about}
         return Provenance.from_data(spec, data, names, profile.frame.index, method, resolved=resolved,
                                     wraps="pymetrix_fiscal.DSA")
+
+
+def _changed(test: dict[str, Any]) -> set[str]:
+    """The inputs a recorded test changes (``StressTest.record()``): a shock's variable, a custom scenario's inputs;
+    the primary balance for the constant primary balance; every driver for the historical scenario."""
+    if "variable" in test:
+        return {"interest", "interest_domestic", "interest_foreign"} if test["variable"] == "interest" else {test["variable"]}
+    if "values" in test or "changes" in test:
+        return set(test.get("values") or {}) | set(test.get("changes") or {})
+    if test.get("kind") == "ConstantPrimaryBalance":
+        return {"primary_balance"}
+    return {"growth", "inflation", "interest", "interest_domestic", "interest_foreign", "depreciation", "primary_balance",
+            "other_flows"}
 
 
 def _core_version() -> str:

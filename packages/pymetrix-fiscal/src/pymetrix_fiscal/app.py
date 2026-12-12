@@ -887,7 +887,7 @@ def _stress_views(obj: StressTestResult) -> list[Any]:
     if len(largest):
         out.append(("Largest deviations", frame_table(largest, "The test that raises each indicator most above the baseline")))
     if getattr(obj.tests, "tests", ()):
-        out.append(("Tests", obj.tests.table()))
+        out.append(("Tests", obj.tests_table()))
     return [*out, *_provenance_view(obj)]
 
 

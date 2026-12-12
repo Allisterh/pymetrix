@@ -151,3 +151,40 @@ def test_assumptions_from_data_name_each_series_source():
     assert a.sources["inflation"].endswith("(inflation2 = inflation + 0)")
     assert a.sources["primary_balance"] == f"dataset: {data.meta.title}"
     assert set(Assumptions.from_data(data, source="budget").sources.values()) == {"budget"}
+
+
+def test_financing_needs_without_amortisation_or_short_term_debt_are_partial_in_every_view():
+    """With no amortisation and no short-term share, the needs are the primary deficit, interest and other flows
+    only: every view names them partial financing needs, shows the parts missing as "Not supplied" rather than 0 and
+    carries the caveat; given both, they are gross financing needs. The assumptions table gives each input's units
+    and source, and the provenance the history's years and the data's own record."""
+    data = Dataset.example("dsa_example")
+    profile = DebtProfile.from_data(data, "debt", growth="growth", inflation="inflation", interest_domestic="interest_domestic",
+                                    interest_foreign="interest_foreign", fx_share="fx_share", exchange_rate="exchange_rate",
+                                    primary_balance="primary_balance", short_term_share="short_term_share")
+    full = DSA(profile, Assumptions.from_data(data)).project()
+    assert full.not_supplied == () and full.financing_label == "Gross financing needs" and not full.financing_caveat()
+    assert full.financing_table().title == "Gross financing needs, per cent of GDP"
+    bare = DSA(DebtProfile.from_data(data, "debt", growth="growth", inflation="inflation", interest_domestic="interest_domestic",
+                                     interest_foreign="interest_foreign", fx_share="fx_share", exchange_rate="exchange_rate",
+                                     primary_balance="primary_balance"),
+               Assumptions(Assumptions.from_data(data).frame.drop(columns=["amortisation", "short_term_share"],
+                                                                  errors="ignore"))).project()
+    label = "Partial financing needs (excludes amortisation and short-term rollover)"
+    assert bare.not_supplied == ("amortisation", "short_term") and bare.financing_label == label
+    (caveat,) = bare.financing_caveat()
+    table = bare.financing_table()
+    assert table.title == f"{label}, per cent of GDP" and table.columns[-1] == label and caveat in table.notes
+    parts = dict(zip(table.columns, table.rows[0]))
+    assert parts["Amortisation (medium and long term)"] == "Not supplied" == parts["Short-term debt at original maturity"]
+    assert parts[label] == pytest.approx(float(bare.gfn.iloc[0]))
+    summary = bare.summary()
+    assert f"{label[:1].lower() + label[1:]}, average" in summary.index and caveat in summary.notes
+    figure = bare.plot_financing()
+    assert figure.footnote == caveat and label in (figure.title, figure.panels[0].title)
+    assumptions = full.assumptions_table()
+    rows = dict(zip(assumptions.index, assumptions.rows))
+    assert assumptions.columns[:2] == ["units", "source"] and rows["Real GDP growth"][0] == "%"
+    assert rows["Primary balance"][0] == "% of GDP" and rows["Primary balance"][1] == f"dataset: {data.meta.title}"
+    prov = bare.provenance.resolved
+    assert prov["history"] == [str(profile.frame.index[0]), "2025"] and prov["data"]["title"] == data.meta.title
