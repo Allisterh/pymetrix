@@ -116,8 +116,8 @@ Demos and labs, most of them on one simulated economy installed with pymetrix:
   - a New Keynesian model estimated from data by maximum likelihood, and what is weakly identified.
 - **Modelling:** [building and estimating models](docs/modelling-quickstart.md) for Dynare and
   IRIS users, and two demo projects in the app (`pymetrix-gui --demo nk_estimation`,
-  `--demo policy_and_nonlinear`): Bayesian estimation, identification, the lower bound, optimal
-  policy and second order.
+  `--demo policy_and_nonlinear`): Bayesian estimation, identification, how long a 2008-09 demand
+  shock keeps the policy rate at the zero lower bound (beside FRED's data), optimal policy and second order.
 - **Policy:** [Lab 3](examples/course/03_forecast_round.ipynb), a quarterly forecast round:
   - VAR forecast, judgement and revisions;
   - a backtest against a Bayesian VAR;

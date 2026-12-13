@@ -87,16 +87,6 @@ def test_the_graph_shows_the_pair_chosen(nk):
     assert session["runs"].plot().panels[0].title == "y, shock to epi"
 
 
-def test_the_demos_sweep_is_of_the_time_at_the_lower_bound():
-    from pymetrix import demo
-
-    runs = demo("policy_and_nonlinear")["runs"]
-    assert runs.what == "occbin" and runs.names == ("rho_d",)
-    assert runs.plot().panels[0].title.endswith("(rate), with the constraints")
-    periods = [row[0] for row in runs.table().rows]
-    assert periods == sorted(periods) and periods[0] == 0 and periods[-1] > periods[2] > 0  # longer with persistence
-
-
 def test_a_sweep_of_occbin_paths_runs_each_with_the_shocks(nk):
     from pymetrix.commands import ParameterSweep, Session
 
@@ -104,8 +94,16 @@ def test_a_sweep_of_occbin_paths_runs_each_with_the_shocks(nk):
     s = sweep(zlb, {"rho_d": [0.8, 0.9]}, "occbin", shocks={"ey": {1: -0.6}}, periods=20, response="rate")
     assert np.allclose(s[{"rho_d": 0.9}].frame.values, occbin(templates.new_keynesian(lower_bound=0.0, rho_d=0.9, rho=0.0),
                                                                 {"ey": {1: -0.6}}, periods=20).frame.values)
+    assert [row[0] for row in s.table().rows] == [0, 3]  # periods at the bound: longer with persistence
+    assert s.plot().panels[0].title.endswith("(rate), with the constraints") and s.table().columns[-1] == "lowest rate without"
     with pytest.raises(NotFoundError):
         sweep(zlb, {"rho_d": [0.8]}, "occbin", shocks={"ey": {1: -0.6}}, response="q")
+    path = occbin(zlb, {"ey": {1: -0.6}}, periods=8, start="2009Q1")  # dated: to set beside data
+    dated = path.dated().frame
+    assert str(dated.index[0]) == "2009Q1" and {"rate", "rate_without", "infl", "y_without"} <= set(dated.columns)
+    assert np.allclose(dated["rate"], 4 * path.frame["i"].to_numpy() + 3)  # the template's measurement: r_ss + pi_ss + 4 i
+    with pytest.raises(SpecificationError):
+        occbin(zlb, {"ey": {1: -0.6}}, periods=8).dated()
     session = Session()
     session.objects["nk_zlb"] = zlb
     assert ParameterSweep("nk_zlb", "rho_d", "0.8", what="occbin").validate(session) == [
