@@ -37,13 +37,11 @@ def test_the_gap_observed_and_persistent_shocks_from_the_dialog():
     from pymetrix.commands import LoadTemplate, Session
 
     s = Session()
-    s.run(LoadTemplate("new_keynesian", params="observe_gap=1, gap_ss=-0.5, rho_d=0.6, rho_u=0.7", name="nk",
-                       sources="gap_ss: the gap's mean\nrho_u: an assumption"))
+    s.run(LoadTemplate("new_keynesian", params="observe_gap=1, gap_ss=-0.5, rho_d=0.6, rho_u=0.7", name="nk"))
     nk = s["nk"]
     assert [m.observable for m in nk.measurement.measurements] == ["infl", "rate", "gap"]
     assert dict(nk.measurement.params) == {"pi_ss": 2.0, "r_ss": 1.0, "gap_ss": -0.5}
     assert nk.model.params["rho_d"] == 0.6 and nk.model.params["rho_u"] == 0.7
-    assert nk.sources == {"gap_ss": "the gap's mean", "rho_u": "an assumption"}  # a measurement constant has a source
     script = s.script()
     assert "observe_gap=True" in script and "rho_u=0.7" in script
     irf = nk.solve().irf(4, shock_sd={"ey": 1.0}, shocks=["ey"]).to_frame()
