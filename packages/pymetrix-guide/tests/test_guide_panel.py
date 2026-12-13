@@ -340,7 +340,7 @@ def test_lab_3_runs_end_to_end_through_show_me(app, tmp_path, monkeypatch):
     for _ in panel.study.intro:  # the introduction's pages, then step 1
         assert not panel.show_button.isEnabled()
         panel.next_button.click()
-    assert panel.progress.text() == "Stage: Data — step 1 of 19 · 0 done"
+    assert panel.progress.text() == "Stage: Data — step 1 of 18 · 0 done"
     for i in range(n):
         assert panel.index == i and not _ticks(panel)[i]
         panel.show_button.click()
@@ -351,8 +351,8 @@ def test_lab_3_runs_end_to_end_through_show_me(app, tmp_path, monkeypatch):
     assert len(s.history) == n and all(r.ok for r in s.history)
     assert (tmp_path / "lab3_report.html").exists() and (tmp_path / "forecasts").is_dir()
     appendix = (tmp_path / "lab3_report.html").read_text(encoding="utf-8")  # the backtest's row: its origins, not the first two
-    assert ("origins 2015Q1 to 2022Q4 (32 re-estimates), estimated on 2000Q3 to 2015Q1 at the first and 2000Q3 to 2022Q4 at the last"
-            in appendix) and "2015Q1 to 2015Q2" not in appendix
+    assert ("origins 2010Q1 to 2018Q4 (36 re-estimates), estimated on 1985Q1 to 2010Q1 at the first and 1985Q1 to 2018Q4 at the last"
+            in appendix) and "2010Q1 to 2010Q2" not in appendix
     assert "forecast_round" in s.script()
     assert "## Finished" in step_markdown(panel.study, n)
 
@@ -361,7 +361,7 @@ def test_the_app_docks_the_guide(app):
     from pymetrix.ui.qt import main_window
 
     s = Session()
-    s.objects["data"] = Dataset.example("sample_macro")
+    s.objects["data"] = Dataset.example("us_macro")
     window = main_window(s)
     try:
         dock = window.plugin_docks["Guide"]
@@ -369,13 +369,13 @@ def test_the_app_docks_the_guide(app):
         panel = dock.widget()
         panel.choose("Lab 3, guided. A quarterly forecast round")
         panel.go(1)
-        assert panel.progress.text() == "Stage: Data — step 2 of 19 · 1 done"  # the data are there already
-        window.app_interface.run(GenerateSeries("ly", "log(y)"))  # the app's runner: the panel follows
-        assert panel.progress.text() == "Stage: Data — step 2 of 19 · 2 done" and panel.check_label.text().startswith("✓ Done")
+        assert panel.progress.text() == "Stage: Data — step 2 of 18 · 1 done"  # the data are there already
+        window.app_interface.run(GenerateSeries("gy", "400*dlog(gdpc1)"))  # the app's runner: the panel follows
+        assert panel.progress.text() == "Stage: Data — step 2 of 18 · 2 done" and panel.check_label.text().startswith("✓ Done")
         window.undo_step()  # Edit → Undo
-        assert panel.progress.text() == "Stage: Data — step 2 of 19 · 1 done" and panel.check_label.text().startswith("To do")
+        assert panel.progress.text() == "Stage: Data — step 2 of 18 · 1 done" and panel.check_label.text().startswith("To do")
         window.redo_step()  # Edit → Redo
-        assert panel.progress.text() == "Stage: Data — step 2 of 19 · 2 done" and panel.check_label.text().startswith("✓ Done")
+        assert panel.progress.text() == "Stage: Data — step 2 of 18 · 2 done" and panel.check_label.text().startswith("✓ Done")
     finally:
         s.dirty = False
         window.close()

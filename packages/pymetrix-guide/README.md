@@ -30,7 +30,7 @@ The steps are ordinary steps of the session: the History, **File → Export → 
 lab book (`pymetrix-labbook`) all record them. The guide keeps no record of its own.
 
 The plugin ships Lab 3 of the example course, the quarterly forecast round (`examples/course/03_forecast_round`), as
-its first case study: an introduction of four pages, then 19 steps in seven stages, from loading the data to the
+its first case study: an introduction of four pages, then 18 steps in seven stages, from loading the data to the
 report. It is a course in the `pymetrix.courses`
 group, *Case studies (pymetrix-guide)*, so it is in the help as well.
 

@@ -1,6 +1,6 @@
 ---
 title: Lab 3, guided. A quarterly forecast round
-summary: The December round for a simulated economy, from the data to the report: a VAR baseline, judgement, revisions since June and the track record
+summary: Where are US growth and inflation heading? The 2026Q3 round on FRED data, from the data to the report: a VAR baseline, judgement, revisions since the last round, its scores and the track record
 course: Case studies (pymetrix-guide)
 level: introductory
 stages: [Data, Model, Baseline, Judgement, Revisions, Evaluate, Report]
@@ -41,8 +41,9 @@ The forecast is only part of a round. The rest is the record: what was done, wit
 - **A forecast round** (**Forecast → Make round**) holds the forecast paths and their uncertainty, when the round
   was made, the last period of data it used, its source and notes. Each adjustment is kept with the value before
   it and the reason (**Forecast → Adjust round**).
-- **A forecast store** (**Forecast → Save round**) is a folder that keeps every round unchanged, so a later round
-  can be compared with it (**Forecast → Compare rounds**) and its forecasts judged against what happened.
+- **Two rounds** in the session can be set side by side (**Forecast → Revisions to a round**), and a round judged
+  against what happened (**Forecast → Score round**). **A forecast store** (**Forecast → Save round**) is a folder
+  that keeps every round unchanged, so later rounds can be compared with it (**Forecast → Compare rounds**).
 - **A backtest** (**Forecast → Backtest**) gives a model's track record, and **Forecast → Compare backtests** tests
   whether one model's forecasts are better than another's by more than chance.
 - **A report** (**File → Export → Report**) puts the round, its judgement and the track record in one document, with
@@ -50,29 +51,35 @@ The forecast is only part of a round. The rest is the record: what was done, wit
 
 ## This scenario
 
-**The data.** `sample_macro` is a simulated quarterly economy from 2000Q1 to 2024Q4: consumption `c`, investment
-`i`, government spending `g` and output `y = c + i + g`. Being simulated, it has a single vintage: past figures are
-never revised.
+**The question.** Where are US growth and inflation heading over the next two years, and what does judgement add?
 
-**The round.** The data end in 2024Q4, so this is the December round: the forecast starts in 2025Q1 and runs
-eight quarters, to 2026Q4.
+**The data.** `us_macro` is FRED's quarterly US data as published by 11 December 2026 (ALFRED's vintage), from
+1960Q1 to 2026Q3: real GDP `gdpc1`, the PCE price index `pcepi` and the federal funds rate `fedfunds`, among others.
+You make GDP growth `gy` and PCE inflation `pi` (the quarter's change, annualised, % a year) and the policy rate `r`.
+The data are revised history: the figures as published by that day, not as they were first published.
 
-**The model.** A VAR with two lags in the logs of output, consumption and investment. Each variable depends on the
-last two quarters of all three, so the model needs no view of what drives what, and its forecasts of the three
-hang together. Two lags keep it small (**Estimate → VARs and local projections → VAR lag selection** is how you
-would check the choice).
+**The round.** The data end in 2026Q3, so this is the 2026Q3 round: the forecast starts in 2026Q4 and runs eight
+quarters, to 2028Q3. It is conditional on the model and the judgement: not a forecast by any institution.
 
-**The judgement.** A port strike will cut output in early 2025, which data to 2024Q4 cannot show. The round lowers
-log output by 0.004 in 2025Q1 and 0.002 in 2025Q2 (about 0.4 and 0.2 per cent), as the effect fades once the
-strike ends. Only output's path changes: consumption and investment keep the model's.
+**The model.** A VAR with two lags in `gy`, `pi` and `r`, estimated on 1985Q1-2019Q4: after the Volcker
+disinflation, before the pandemic, whose quarters (growth of -33% and +30% annualised) would dominate a model this
+size. Each variable depends on the last two quarters of all three, so the model needs no view of what drives what,
+and its forecasts of the three hang together. (A larger VAR in the logs of GDP, consumption and investment with
+inflation and the rate forecasts the rate below zero by 2028: small is better here.)
 
-**The comparisons.** The December round against the June round, made with the data to 2024Q2: what was revised,
-and why? Then the VAR against a Bayesian VAR (a Minnesota prior) in a backtest from 2015Q1 to 2022Q4, four
-quarters ahead: which forecasts output better, and is the difference more than chance?
+**The judgement.** An illustration, not a real event: suppose a harsh winter in January and February 2027 takes 1
+point off annualised growth in 2027Q1, half of it made up in 2027Q2, of the order estimated for the winter of 2014
+(Bloesch and Gourio 2015). Data to 2026Q3 cannot show it. Only growth's path changes: inflation and the rate keep the
+model's.
+
+**The comparisons.** The 2026Q3 round against the round four quarters earlier, rebuilt from the data to 2025Q3: what
+was revised, and why? How did that round do against the four quarters since? Then the VAR against a Bayesian VAR (a
+Minnesota prior) in a backtest of 2010-2019, four quarters ahead: which forecasts growth better, and is the
+difference more than chance?
 
 **By the end** you should be able to explain what the baseline's bands include, what the judgement changed and how
-it is recorded, what drove the revision since June, how far to trust the VAR's forecasts, and where each number in
-the report came from.
+it is recorded, what drove the revisions since the last round, how far to trust the VAR's forecasts, and where each
+number in the report came from.
 
 ## Using the guide
 
@@ -82,208 +89,206 @@ when its result is there; **Undo** takes the tick back and **Redo** gives it aga
 ordinary step: the History, **File → Export → Script** and the saved project keep it.
 
 Each step says why it is done and what to look for in its result. The strip above the step shows where it is in
-the workflow. The `forecast_round` demo project (**File → Open demo project…**) is the December round as step 8
-leaves it, if you want to look ahead.
+the workflow. The `forecast_round` demo project (**File → Open demo project…**) is the 2026Q3 round as step 10
+leaves it, with the revisions and the previous round's scores made without a store (**Forecast → Revisions to a
+round**, **Forecast → Score round**), the logs `ly`, `lc` and `li`, and a chart titled with the question, if you want
+to look ahead.
 
 ---
 
-First, the data: load the example dataset `sample_macro` (**File → Load example data**).
+First, the data: load the example dataset `us_macro` (**File → Load example data**).
 
 ```pymetrix-step
-title: Load the example data
+title: Load the US data
 stage: Data
 command: LoadExample
-settings: {dataset: sample_macro, name: data}
+settings: {dataset: us_macro, name: data}
 check: object data is Dataset
 why: Every forecast starts from the data as they are now; their last period sets where the forecast begins.
-look: The four series c, i, g and y, quarterly from 2000Q1 to 2024Q4: 2024Q4 is the last period of data, so the forecast will start in 2025Q1.
+look: Nine series, quarterly from 1960Q1 to 2026Q3, each with its FRED code and vintage in Variables: 2026Q3 is the last period of data, so the forecast will start in 2026Q4.
 ```
 
-The VAR is in logs. Add log output, `ly = log(y)`, with **Data → Calculate series (fixed values)**.
+The VAR is in growth rates. Add GDP growth, `gy = 400*dlog(gdpc1)`, with **Data → Calculate series (fixed values)**.
 
 ```pymetrix-step
-title: Log output
+title: GDP growth
 stage: Data
 command: GenerateSeries
-settings: {series: ly, formula: "log(y)"}
-check: series ly in data
-why: In logs a change of 0.01 is about 1 per cent, so the judgement and the revisions read as percentages, and steady growth is a straight line.
-look: ly is now in data, next to y.
+settings: {series: gy, formula: "400*dlog(gdpc1)"}
+check: series gy in data
+why: 400 times the change in the log is the quarter's growth at an annual rate, in per cent: the way US GDP growth is reported.
+look: gy is in data. Look at 2020: -33% and +30%, the pandemic's quarters, which is why the model is estimated before them.
 ```
 
-The same for consumption...
+The same for inflation...
 
 ```pymetrix-step
-title: Log consumption
+title: PCE inflation
 stage: Data
 command: GenerateSeries
-settings: {series: lc, formula: "log(c)"}
-check: series lc in data
-why: The VAR forecasts consumption with output and investment, so it needs the log of each.
-look: lc is in data.
+settings: {series: pi, formula: "400*dlog(pcepi)"}
+check: series pi in data
+why: The PCE price index is the one the Federal Reserve's 2% goal refers to.
+look: pi is in data: 4.1% and 4.9% in 2026Q1 and Q2, then 2.1% in 2026Q3.
 ```
 
-... and investment.
+... and the policy rate.
 
 ```pymetrix-step
-title: Log investment
+title: The policy rate
 stage: Data
 command: GenerateSeries
-settings: {series: li, formula: "log(i)"}
-check: series li in data
-why: The third of the model's variables.
-look: li is in data: the three series the VAR will use are ready.
+settings: {series: r, formula: fedfunds}
+check: series r in data
+why: The third of the model's variables: the federal funds rate, the quarter's average.
+look: r is in data: 3.67% in 2026Q3, after the cuts since 2024.
 ```
 
-Estimate a VAR in `ly`, `lc` and `li` with 2 lags (**Estimate → VARs and local projections → VAR**).
+Estimate a VAR in `gy`, `pi` and `r` with 2 lags on 1985Q1-2019Q4 (**Estimate → VARs and local projections → VAR**;
+the **Start** and **End** fields).
 
 ```pymetrix-step
 title: Estimate the VAR
 stage: Model
 command: FitVAR
-settings: {variables: "ly, lc, li", lags: "2", name: var}
+settings: {variables: "gy, pi, r", lags: "2", start: 1985Q1, end: 2019Q4, name: var}
 check: object var is FittedVAR
 why: This is the model behind the baseline, so check it before forecasting with it.
-look: The Summary (the sample starts in 2000Q3, as two quarters go to the lags); the Roots tab (all inside the unit circle, so the VAR is stable, though the largest is close to one, as for trending series in logs); and the Residual correlogram (few correlations outside the 95 per cent band, about what chance gives, so little dynamics is left).
+look: The Summary (140 quarters, 1985Q1 to 2019Q4); the Roots tab (all inside the unit circle, the largest 0.95, so the VAR is stable); and the Residual correlogram (1 of 108 correlations outside the 95 per cent band, so little dynamics is left).
 ```
 
-Forecast two years past the data, 2025Q1 to 2026Q4 (**Forecast → Forecast**).
+Forecast two years past the data, 2026Q4 to 2028Q3 (**Forecast → Forecast**).
 
 ```pymetrix-step
-title: Forecast 2025-2026
+title: Forecast 2026Q4-2028Q3
 stage: Baseline
 command: Forecast
-settings: {fit: var, start: 2025Q1, end: 2026Q4, name: fc}
+settings: {fit: var, start: 2026Q4, end: 2028Q3, name: fc}
 check: object fc is Dataset
-why: The baseline: the model's own forecast, before any judgement, with its uncertainty.
-look: For each variable the path (ly), its standard error (ly_se) and a 95 per cent interval (ly_lower, ly_upper); the standard error grows with the horizon. A least-squares VAR's intervals allow for the shocks only, not for uncertainty about its coefficients, so they are too narrow.
+why: The baseline: the model's own forecast, before any judgement, with its uncertainty. The model was estimated to 2019Q4, but its forecast starts from the latest data: the lags are the quarters before 2026Q4.
+look: For each variable the path (gy), its standard error (gy_se) and a 95 per cent interval: growth 2.5% in 2026Q4, give or take 4 points. A least-squares VAR's intervals allow for the shocks only, not for uncertainty about its coefficients, so they are too narrow.
 ```
 
-Make the forecast the "2024Q4 round" (**Forecast → Make round**). A round records when it was made, the last
+Make the forecast the "2026Q3 round" (**Forecast → Make round**). A round records when it was made, the last
 period of data it used, and its source.
 
 ```pymetrix-step
-title: Make the December round
+title: Make the 2026Q3 round
 stage: Baseline
 command: MakeRound
-settings: {forecast: fc, round_name: "2024Q4 round", name: forecast_round}
+settings: {forecast: fc, round_name: "2026Q3 round", name: forecast_round}
 check: object forecast_round is ForecastRound
 why: A round turns a forecast into a record that can be adjusted, stored, compared with later rounds and published.
-look: The Paths table ("data to 2024Q4") and the Graph tab: a fan chart of each variable after its recent history, with 30, 60 and 90 per cent bands.
+look: The Paths table ("data to 2026Q3") and the Graph tab: a fan chart of each variable after its recent history, with 30, 60 and 90 per cent bands.
 ```
 
-A port strike will cut output in early 2025. Lower `ly` by 0.004 in 2025Q1 and 0.002 in 2025Q2 with
-**Forecast → Adjust round**, giving the reason.
+Suppose a harsh winter in early 2027. Lower `gy` by 1.0 in 2027Q1 and raise it by 0.5 in 2027Q2 with
+**Forecast → Adjust round**, giving the reason and its source.
 
 ```pymetrix-step
 title: Add the judgement
 stage: Judgement
 command: AdjustRound
-settings: {round: forecast_round, variable: ly, changes: "2025Q1=-0.004, 2025Q2=-0.002", reason: "a port strike cuts output in early 2025"}
+settings: {round: forecast_round, variable: gy, changes: "2027Q1=-1.0, 2027Q2=0.5", reason: "Illustrative, not a real event: a harsh winter in January-February 2027. Source: an assumption, of the order estimated for the winter of 2014 (Bloesch and Gourio 2015)"}
 check: step AdjustRound ran on forecast_round
-why: The model has only the data to 2024Q4 and cannot know about the strike; the judgement adds it, and its reason becomes part of the round's record.
-look: The round's Judgement tab: for each period, the value before and after, the change and the reason. In the Graph tab, the output path is lower in 2025Q1 and Q2 and moves the fan with it, by much less than the fan's width; consumption and investment are unchanged.
+why: The model has only the data to 2026Q3 and cannot know about the winter; the judgement adds it, and its reason and source become part of the round's record. Writing "illustrative" in the reason keeps a reader from taking an assumption for news.
+look: The round's Judgement tab: for each period, the value before and after, the change and the reason. In the Graph tab, growth dips to 2.0% in 2027Q1 and rises to 3.25% in 2027Q2, moving the fan with it, by much less than the fan's width; inflation and the rate are unchanged.
 ```
 
-What has changed since the last round? The June round used the data to 2024Q2. Rebuild it: a VAR on the data to
-2024Q2 (the **End** field of the VAR dialog)...
+What has changed since the last round? The round four quarters earlier used the data to 2025Q3. Rebuild it: the same
+VAR (its sample ends in 2019Q4, so its coefficients are the same) forecasting from 2025Q4...
 
 ```pymetrix-step
-title: The June VAR
-stage: Revisions
-command: FitVAR
-settings: {variables: "ly, lc, li", lags: "2", end: 2024Q2, name: var_june}
-check: object var_june is FittedVAR
-why: To compare with the last round, rebuild it as it was: the same model on the data it had.
-look: The Summary: the sample ends in 2024Q2, two quarters before the December VAR's.
-```
-
-... its forecast from 2024Q3...
-
-```pymetrix-step
-title: The June forecast
+title: The previous forecast
 stage: Revisions
 command: Forecast
-settings: {fit: var_june, start: 2024Q3, end: 2026Q4, name: fc_june}
-check: object fc_june is Dataset
-why: The June round forecast from the quarter after its data, to the same end as December's.
-look: The forecast starts in 2024Q3; its 2024Q3 and 2024Q4 values are forecasts of quarters that the December round already has as data.
+settings: {fit: var, start: 2025Q4, end: 2027Q3, name: fc_previous}
+check: object fc_previous is Dataset
+why: To compare with the last round, rebuild it as it was: the same model on the data it had, which end in 2025Q3.
+look: The forecast starts in 2025Q4; its values for 2025Q4 to 2026Q3 are forecasts of quarters the 2026Q3 round already has as data. These are today's figures for 2025, not those published then: a rebuilt round, not the one that could have been made in 2025.
 ```
 
 ... and its round.
 
 ```pymetrix-step
-title: Make the June round
+title: Make the previous round
 stage: Revisions
 command: MakeRound
-settings: {forecast: fc_june, round_name: "2024Q2 round", name: june_round}
-check: object june_round is ForecastRound
-why: As a round it can be stored and compared with December's.
-look: The Paths table says "data to 2024Q2"; the December round's says 2024Q4.
+settings: {forecast: fc_previous, round_name: "2025Q3 round", name: previous_round}
+check: object previous_round is ForecastRound
+why: As a round it can be compared with the 2026Q3 round and scored against what happened since.
+look: The Paths table says "data to 2025Q3"; the 2026Q3 round's says 2026Q3.
 ```
 
-A forecast store is a folder that keeps every round. Save the June round in it (**Forecast → Save round**; the
+A forecast store is a folder that keeps every round. Save the previous round in it (**Forecast → Save round**; the
 folder `forecasts` is next to your project)...
 
 ```pymetrix-step
-title: Save the June round
+title: Save the previous round
 stage: Revisions
 command: SaveRound
-settings: {round: june_round, folder: forecasts, overwrite: true}
-check: step SaveRound ran on june_round
+settings: {round: previous_round, folder: forecasts, overwrite: true}
+check: step SaveRound ran on previous_round
 why: The store keeps each round as it was, so comparisons and later evaluation use the forecast that was made, not a rebuilt one.
 look: A folder forecasts next to the project, with the round's paths and its record: when it was made, the data it used, its notes and judgement.
 ```
 
-... and the December round.
+... and the 2026Q3 round.
 
 ```pymetrix-step
-title: Save the December round
+title: Save the 2026Q3 round
 stage: Revisions
 command: SaveRound
 settings: {round: forecast_round, folder: forecasts, overwrite: true}
 check: step SaveRound ran on forecast_round
-why: Both rounds must be in the store to be compared; the December round goes in with its judgement.
+why: Both rounds must be in the store to be compared; the 2026Q3 round goes in with its judgement.
 look: Overwrite is ticked so that the guide can be run again; in a real store a different round under an existing name is refused, as overwriting loses the earlier record.
 ```
 
-Compare the two rounds for output (**Forecast → Compare rounds**). The December round is higher than the June
-round all the way out. Is that the new data, the judgement, or both?
+Compare the two rounds (**Forecast → Compare rounds**). Growth and the rate are lower than in the previous round in
+2026Q4. Is that the new data, the judgement, or both?
 
 ```pymetrix-step
 title: Compare the rounds
 stage: Revisions
 command: CompareRounds
-settings: {old: "2024Q2 round", new: "2024Q4 round", folder: forecasts, variables: ly, name: revisions}
+settings: {old: "2025Q3 round", new: "2026Q3 round", folder: forecasts, name: revisions}
 check: object revisions exists
 why: Every revision needs an explanation: new data, judgement, or a changed model.
-look: For each quarter, both rounds' paths for ly and the revision (December less June). The judgement lowered only 2025Q1 and Q2: compare those quarters' revisions with the rest.
+look: For each quarter both rounds have, both paths and the revision (2026Q3 less 2025Q3): growth -0.3 in 2026Q4, -0.7 in 2027Q1 and +0.5 in 2027Q2; the rate 0.2 to 0.4 lower. The notes say what changed: the data, the forecast's periods and the judgement, with its reason. The judgement moved only 2027Q1 and Q2: compare those quarters' revisions with the rest.
 ```
 
-How good has the VAR been? A backtest re-estimates the model at every forecast origin from 2015 to 2022 and
-forecasts four quarters ahead (**Forecast → Backtest**).
+How did the previous round do against the four quarters that came in since? **Forecast → Score round** (in
+pymetrix releases after 0.1.0a27) sets each of its forecasts against the outturn: growth's RMSE is 1.73 points (3.26%
+forecast for 2025Q4, 0.21% outturn), inflation was under-predicted by 1.1 points on average (4.1% and 4.9% in 2026Q1
+and Q2), and the funds rate over-predicted by about half a point. Four quarters are a record, not a test: for a
+track record, backtest the model.
+
+How good has the VAR been over many quarters? A backtest re-estimates the model at every forecast origin from 2010 to
+2018 and forecasts four quarters ahead (**Forecast → Backtest**), so every forecast is of a quarter before 2020.
 
 ```pymetrix-step
 title: Backtest the VAR
 stage: Evaluate
 command: RunBacktest
-settings: {fit: var, start: 2015Q1, end: 2022Q4, horizon: 4, name: bt_var}
+settings: {fit: var, start: 2010Q1, end: 2018Q4, horizon: 4, name: bt_var}
 check: object bt_var is Backtest
 why: A forecast is worth as much as the model's track record; the backtest forecasts each quarter from the data before it, as if in real time.
-look: The Accuracy tab: RMSE, MAE and mean error by variable and horizon. Errors grow with the horizon, and a mean error far from zero is a bias. With real data, give the data as they were at each origin (Vintages): revised data flatter the model.
+look: The Accuracy tab: RMSE, MAE and mean error by variable and horizon (growth's RMSE about 1.7 points at every horizon: the VAR adds little beyond the mean). The data are today's: real-time data, as published at each origin, would flatter the model less.
 ```
 
 Would a Bayesian VAR have done better? Estimate one: tick **Bayesian** in the VAR dialog (a Minnesota prior,
-tightness 0.2). Fewer posterior draws than the default keep the backtest quick.
+tightness 0.2, own mean 0 as the series are growth rates and a rate). Fewer posterior draws than the default keep the
+backtest quick.
 
 ```pymetrix-step
 title: Estimate a Bayesian VAR
 stage: Evaluate
 command: FitVAR
-settings: {variables: "ly, lc, li", lags: "2", bayesian: true, tightness: 0.2, draws: 500, name: bvar}
+settings: {variables: "gy, pi, r", lags: "2", start: 1985Q1, end: 2019Q4, bayesian: true, tightness: 0.2, own_mean: 0.0, draws: 500, name: bvar}
 check: object bvar is FittedBVAR
-why: The alternative: the Minnesota prior pulls each equation towards a random walk, which often forecasts better than an unrestricted VAR with many coefficients and a short sample.
-look: Compare its coefficients with the VAR's: the prior pulls them towards a random walk, the second lags most.
+why: The alternative: the Minnesota prior pulls each equation towards white noise around its mean, which often forecasts better than an unrestricted VAR with many coefficients.
+look: Compare its coefficients with the VAR's: the prior pulls them towards zero, the second lags and the other variables' most.
 ```
 
 Backtest it in the same way.
@@ -292,50 +297,52 @@ Backtest it in the same way.
 title: Backtest the Bayesian VAR
 stage: Evaluate
 command: RunBacktest
-settings: {fit: bvar, start: 2015Q1, end: 2022Q4, horizon: 4, name: bt_bvar}
+settings: {fit: bvar, start: 2010Q1, end: 2018Q4, horizon: 4, name: bt_bvar}
 check: object bt_bvar is Backtest
 why: The same origins and horizon as the VAR's backtest, so the two models forecast the same quarters.
-look: Its Accuracy tab next to the VAR's: which has the smaller RMSE for ly four quarters ahead?
+look: Its Accuracy tab next to the VAR's: which has the smaller RMSE for gy four quarters ahead?
 ```
 
-Which forecasts output better four quarters ahead, and is the difference more than chance? The Diebold-Mariano
+Which forecasts growth better four quarters ahead, and is the difference more than chance? The Diebold-Mariano
 test (**Forecast → Compare backtests**) asks.
 
 ```pymetrix-step
 title: Compare the backtests
 stage: Evaluate
 command: CompareBacktests
-settings: {first: bt_var, second: bt_bvar, variable: ly, horizon: 4, name: dm}
+settings: {first: bt_var, second: bt_bvar, variable: gy, horizon: 4, name: dm}
 check: object dm exists
-why: A smaller RMSE over 32 origins may be luck; the test asks whether the difference in squared errors is more than chance, allowing for overlapping four-quarter forecasts.
-look: The statistic and its p-value: a negative statistic favours the first backtest (the VAR). With 32 origins the test has limited power, and failing to reject does not show that the two are equally good.
+why: A smaller RMSE over 36 origins may be luck; the test asks whether the difference in squared errors is more than chance, allowing for overlapping four-quarter forecasts.
+look: The statistic and its p-value: a positive statistic favours the second backtest (the Bayesian VAR). With 36 origins the test has limited power (p about 0.15), and failing to reject does not show that the two are equally good.
 ```
 
-Export the round and the VAR's track record with the `forecast_round` template in the `policy` theme
-(**File → Export → Report**; Markdown, HTML, Word or Excel).
+Export the round, the revisions and the VAR's track record with the `forecast_round` template in the
+`policy` theme (**File → Export → Report**; Markdown, HTML, Word or Excel).
 
 ```pymetrix-step
 title: Export the report
 stage: Report
 command: ExportReport
-settings: {objects: "forecast_round, bt_var", path: lab3_report.html, title: "Quarterly forecast, 2024Q4", template: forecast_round, theme: policy}
+settings: {objects: "forecast_round, revisions, bt_var", path: lab3_report.html, title: "US outlook: the 2026Q3 round", template: forecast_round, theme: policy}
 check: step ExportReport ran on forecast_round
-why: The round is published with its judgement and the model's track record, so a reader can see what is the model's and what is judgement.
-look: Open lab3_report.html: the fan chart, the paths, the judgement with its reason, the track record, and the appendix of where the numbers come from (method, sample, data vintages, pymetrix version). Could a colleague reproduce them?
+why: The round is published with its judgement, the revisions and the model's track record, so a reader can see what is the model's and what is judgement.
+look: Open lab3_report.html: the fan chart, the paths, the judgement with its reason and source, the revisions, the track record, and the appendix of where the numbers come from (method, sample, data vintages, pymetrix version). Could a colleague reproduce them?
 ```
 
-You have made a forecast round from start to finish: the data in logs, a VAR checked before use, a baseline with its
-uncertainty, judgement recorded with its reason, the revisions since June explained, the model's track record
-against an alternative, and a report that says where each number came from.
+You have made a forecast round from start to finish: the data as growth rates, a VAR checked before use, a baseline
+with its uncertainty, judgement recorded with its reason and source, the revisions since the last round explained,
+that round scored against what happened, the model's track record against an alternative, and a report that says
+where each number came from.
 
 **File → Export → Script** gives every step you ran as Python: compare it with the notebook. Save the project, close
 it and open it again: the steps run again and the round is unchanged.
 
 **Where to go next**
 
-- The lab notebook (`examples/course/03_forecast_round.ipynb`) does the same in code, and goes further: a
-  structural fiscal scenario stored as a round, so it reads as a revision to the baseline, and a nowcast of 2025Q1
-  from monthly data (**Estimate → Mixed frequency**).
+- The lab notebook (`examples/course/03_forecast_round.ipynb`) does the same in code, keeps the rounds in a forecast
+  store (**Forecast → Save round**, **Forecast → Compare rounds**), and goes further: a policy scenario (the funds
+  rate held at 3%) stored as a round, so it reads as a revision to the baseline.
+- The `gdp_nowcast` demo project: a nowcast of US GDP growth from monthly data as published each day.
 - The forecasting course pack (`examples/forecasting`): F2 on comparing forecasts (Diebold-Mariano and, for nested
   models, Clark-West), F3 on combining them, F4 on density forecasts (are the fan's bands right?) and F6 on breaks.
 - Related dialogs: **Forecast → Conditional forecast** (judgement as an assumed path for one variable, with the

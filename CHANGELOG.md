@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Forecast → Revisions to a round and Forecast → Score round** (`RoundRevisions`, `ScoreRound`): two rounds in the
+  session side by side with the revisions and what changed between them (`new.compare(old)`, as a store's `compare`
+  gives for saved rounds), and a round against the outturns in the data, period by period, with each variable's RMSE,
+  MAE and mean error for the issued paths and for the model's before judgement (`rnd.score(data)`). Neither needs a
+  forecast store, so neither writes files.
 - **Demo: a quarterly projection model for Canada** (`pymetrix.demo("qpm")`, File → Open demo project and the Start
   window's Demos page). Berg, Karam and Laxton's QPM is taken from Statistics Canada's and FRED's data to 2026Q3 to a
   forecast, with every step a dialog (no typed code, so the project opens untrusted):
@@ -280,6 +285,25 @@
 
 ### Changed
 
+- **The forecast round demo is on US data** (`pymetrix.demo("forecast_round")`, Lab 3). It asks: where are US growth
+  and inflation heading over the next two years, and what does judgement add? The data are the `us_macro` snapshot
+  (FRED, as published by 11 December 2026, to 2026Q3), in place of the simulated `sample_macro`, which stays for
+  everything else. Every step is a dialog:
+  - a VAR(2) in GDP growth, PCE inflation and the federal funds rate (`var`), estimated on 1985Q1-2019Q4 (a larger VAR
+    in the logs of GDP, consumption and investment with inflation and the rate forecast the rate below zero, so it was
+    trimmed); `ly`, `lc` and `li` are still in the data;
+  - its forecast of 2026Q4-2028Q3 (`fc`) and the 2026Q3 round (`forecast_round`): growth of 2.5% in 2026Q4 and about
+    2.7% from mid-2027, inflation about 2.2%, the funds rate drifting to 3.6%;
+  - an illustrative judgement in place of the fictional port strike: a harsh winter in early 2027 (-1.0 point of
+    annualised growth in 2027Q1, +0.5 in 2027Q2), with its reason and source;
+  - the round four quarters earlier, rebuilt from the data to 2025Q3 (`previous_round`), the revisions (`revisions`)
+    and its scores against the outturns of 2025Q4-2026Q3 (`scores`: growth's RMSE 1.73 points, inflation
+    under-predicted by 1.1 points on average);
+  - the report's outline in the Report panel, and the round's fan charts titled with the question (`outlook`), on which
+    the demo opens. `live=True` reads the same ALFRED vintage.
+
+  Lab 3 (notebook and page) and its guided case study are rewritten on the same data; the notebook's structural fiscal
+  scenario is now a policy scenario (the funds rate held at 3%, a conditional forecast on the rate's own shocks).
 - **The consumption demo is on US data** (`pymetrix.demo("consumption")`, Lecture 1). It asks: how much of an extra
   dollar of income do US households spend? The data are FRED's, as published on 11 December 2026 (one ALFRED
   vintage), 1960Q1-2026Q3, in a new example dataset, `us_macro` (real consumption and disposable income, household net
