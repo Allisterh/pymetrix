@@ -290,7 +290,7 @@ def test_the_plugin_ships_lab_3_as_a_course():
     with warnings.catch_warnings():
         warnings.simplefilter("error", CaseStudyWarning)  # an introduction, and every step with its text
         study = check_case_study(folder / "03_forecast_round_guided.md")
-    assert len(study.steps) == 19 and study.demo == "" and course.name == "Case studies (pymetrix-guide)"
+    assert len(study.steps) == 17 and study.demo == "" and course.name == "Case studies (pymetrix-guide)"
     assert [p.title for p in study.intro] == ["Overview: the forecast workflow", "How the app keeps the record", "This scenario",
                                               "Using the guide"]
     assert study.summary and study.stages == ("Data", "Model", "Baseline", "Judgement", "Revisions", "Evaluate", "Report")

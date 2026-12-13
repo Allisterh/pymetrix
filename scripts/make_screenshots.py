@@ -98,7 +98,7 @@ def forecast_round() -> Any:
     from pymetrix import demo
 
     w = window(demo("forecast_round"), bottom=170)
-    side_by_side(w, ("var", "Summary"), ("forecast_round", "Graph"), split=0.42)
+    side_by_side(w, ("var", "Summary"), ("outlook", "Figure"), split=0.42)
     return w
 
 

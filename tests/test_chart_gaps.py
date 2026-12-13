@@ -180,7 +180,8 @@ def _texts(fig: Figure) -> list[str]:
 def test_an_exported_forecast_chart_keeps_its_labels_subtitle_start_and_footnote(forecast_chart, tmp_path):
     fig = forecast_chart
     assert "prediction intervals" in fig.subtitle and fig.footnote.startswith("Dashed line: the forecast starts in")
-    wanted = ["Log of GDP (ly), log of currency units", fig.subtitle, fig.footnote, "forecast"]
+    wanted = [fig.panels[0].title, fig.subtitle, fig.footnote, "forecast"]
+    assert fig.panels[0].title.startswith("Real GDP growth (gy), % a year")
     texts = _texts(fig)
     assert all(any(w in t for t in texts) for w in wanted)
     dashed = [l for ax in fig.draw().axes for l in ax.lines if l.get_linestyle() == "--"]

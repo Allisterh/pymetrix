@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 COURSE = Path(__file__).parents[1] / "examples" / "course"
@@ -77,18 +78,20 @@ def test_the_lab_reaches_its_conclusions(_ran, monkeypatch):
 
 
 def test_the_forecast_lab_reaches_its_conclusions(_ran, monkeypatch):
-    """Lab 3 is also the demo's smoke test: round, judgement, revisions, backtest, report, project."""
+    """Lab 3 is also the demo's smoke test: round, judgement, revisions, scores, backtest, report, project (US data)."""
     pytest.importorskip("statsmodels")
     pytest.importorskip("openpyxl")
     ns = _ran(COURSE / "03_forecast_round.ipynb", monkeypatch)
     assert ns["same"]  # the reopened project rebuilds the adjusted round
-    december = ns["december"]
-    assert len(december.adjustments) == 2 and december.data_end == "2024Q4"
-    assert december.path("ly")["2025Q1"] == pytest.approx(december.base["ly"]["2025Q1"] - 0.004)
+    latest = ns["latest"]
+    assert len(latest.adjustments) == 2 and latest.data_end == "2026Q3" and ns["previous_round"].data_end == "2025Q3"
+    assert latest.path("gy")["2027Q1"] == pytest.approx(latest.base["gy"]["2027Q1"] - 1.0)
+    assert np.allclose(latest.path("gy"), ns["s"]["forecast_round"].path("gy"))  # the dialogs give the notebook's round
     assert {p.suffix for p in ns["saved"]} == {".html", ".xlsx"} and all(p.stat().st_size > 0 for p in ns["saved"])
     assert "Where the numbers come from" in ns["saved"][0].read_text(encoding="utf-8")  # the provenance appendix
+    assert len(ns["scores"].rows) == 12  # the previous round's three variables in the four quarters since
     assert 0 <= ns["dm"].p_value <= 1
-    assert "ForecastRound.from_forecast('2024Q4 round'" in ns["s"].script()
+    assert "ForecastRound.from_forecast('2026Q3 round'" in ns["s"].script()
 
 
 def test_the_student_lab_leaves_the_work_to_students(_ran, monkeypatch):
@@ -98,13 +101,15 @@ def test_the_student_lab_leaves_the_work_to_students(_ran, monkeypatch):
     assert "data" in ns and not {"cons", "inv", "model", "multiplier"} & set(ns)
 
 
-def test_the_forecast_lab_includes_a_structural_scenario(_ran, monkeypatch):
+def test_the_forecast_lab_includes_a_policy_scenario(_ran, monkeypatch):
     pytest.importorskip("statsmodels")
     pytest.importorskip("openpyxl")
     ns = _ran(COURSE / "03_forecast_round.ipynb", monkeypatch)
-    revision = ns["scenario"].to_frame()["y revision"].astype(float)
-    assert 2 < revision.iloc[0] / 5 < revision.iloc[-1] / 5  # an impact multiplier above two, building over time
-    assert "A fiscal scenario" in ns["saved"][0].read_text(encoding="utf-8")
+    frame = ns["scenario"].to_frame()
+    assert np.allclose(ns["rate_cut"].path("r"), 3.0)  # the rate held at 3%
+    assert frame["gy revision"].astype(float).iloc[0] == pytest.approx(0, abs=1e-9)  # the rate's own shocks: none on impact
+    assert frame["pi revision"].astype(float).iloc[1:].lt(0).all()  # and lower inflation after: the price puzzle
+    assert "A policy scenario" in ns["saved"][0].read_text(encoding="utf-8")
 
 
 def test_the_engine_lab_checks_itself(_ran, monkeypatch):

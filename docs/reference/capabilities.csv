@@ -434,8 +434,10 @@ Forecasting & forecast evaluation,FitGrowthAtRisk,dialog,Estimate → Growth at 
 Forecasting & forecast evaluation,Forecast,dialog,Forecast → Forecast…,
 Forecasting & forecast evaluation,MakeFanChart,dialog,Forecast → Fan chart…,
 Forecasting & forecast evaluation,MakeRound,dialog,Forecast → Make round…,
+Forecasting & forecast evaluation,RoundRevisions,dialog,Forecast → Revisions to a round…,
 Forecasting & forecast evaluation,RunBacktest,dialog,Forecast → Backtest…,
 Forecasting & forecast evaluation,SaveRound,dialog,Forecast → Save round…,
+Forecasting & forecast evaluation,ScoreRound,dialog,Forecast → Score round…,
 Forecasting & forecast evaluation,SuperiorPredictiveAbility,dialog,Forecast → Superior predictive ability…,
 Nowcasting & mixed frequency,Bridge,class,pymetrix,yes
 Nowcasting & mixed frequency,ComponentBridge,class,pymetrix,yes

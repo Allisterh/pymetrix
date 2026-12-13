@@ -1137,11 +1137,11 @@ _R_SERIES = {  # the demo's series: formula, label, units, source
     "li": ("log(gpdic1)", "Real gross private domestic investment (log)",
            "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
            "BEA: GPDIC1, via FRED (ALFRED vintage of 2026-12-11)"),
-    "gy": ("400*dlog(gdpc1)", "Real GDP growth", "% a year (on the quarter, annualised: 400 x log change)",
+    "gy": ("400*dlog(gdpc1)", "Real GDP growth", "% a year, annualised",
            "BEA: GDPC1, via FRED (ALFRED vintage of 2026-12-11)"),
-    "pi": ("400*dlog(pcepi)", "PCE inflation", "% a year (on the quarter, annualised: 400 x log change)",
+    "pi": ("400*dlog(pcepi)", "PCE inflation", "% a year, annualised",
            "BEA: PCEPI, via FRED (ALFRED vintage of 2026-12-11)"),
-    "r": ("fedfunds", "Federal funds rate", "% a year (effective rate, average of the quarter's months)",
+    "r": ("fedfunds", "Federal funds rate", "% a year, quarterly average",
           "Federal Reserve Board, H.15: FEDFUNDS, via FRED (ALFRED vintage of 2026-12-11)"),
 }
 _R_JUDGEMENT = "2027Q1=-1.0, 2027Q2=0.5"  # GDP growth, percentage points (annualised)
@@ -1228,8 +1228,7 @@ def _forecast_round(s: Any, live: bool = False) -> None:
     s.run(MakeRound("fc", new, notes=_R_NOTES, name="forecast_round"))  # 3. the round, and judgement
     s.run(AdjustRound("forecast_round", "gy", _R_JUDGEMENT, _R_REASON))
     s.run(Forecast("var", *_R_PREVIOUS, data="data", name="fc_previous"))  # 4. the previous round, and the revisions
-    s.run(MakeRound("fc_previous", old, notes=_R_NOTES.replace("Conditional", "Rebuilt from the same vintage, cut at 2025Q3. "
-                                                                              "Conditional"), name="previous_round"))
+    s.run(MakeRound("fc_previous", old, notes=_R_NOTES, name="previous_round"))  # rebuilt from the same vintage
     s.run(RoundRevisions("previous_round", "forecast_round", name="revisions"))
     s.run(ScoreRound("previous_round", data="data", name="scores"))  # 5. the previous round against the outturns
     s.run(FigureOptions("forecast_round", title=_R_QUESTION, name="outlook",

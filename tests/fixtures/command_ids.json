@@ -26,6 +26,8 @@
   "pymetrix:compare_backtests": 1,
   "pymetrix:compare_many_forecasts": 2,
   "pymetrix:compare_rounds": 1,
+  "pymetrix:round_revisions": 1,
+  "pymetrix:score_round": 1,
   "pymetrix:conditional_forecast": 1,
   "pymetrix:compare_scenarios": 1,
   "pymetrix:correlogram": 2,

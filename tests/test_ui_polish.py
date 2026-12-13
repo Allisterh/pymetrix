@@ -53,11 +53,12 @@ def test_demo_projects(tmp_path):
     assert list(demos()) == ["forecast_round", "consumption", "nk_estimation", "policy_and_nonlinear", "capital_inflows",
                              "debt_sustainability", "gdp_nowcast", "qpm"]
     s = demo("forecast_round")
-    assert sorted(s.objects) == ["data", "fc", "forecast_round", "var"] and len(s["forecast_round"].adjustments) == 2
-    assert "forecast_round.adjust('ly', {'2025Q1': -0.004, '2025Q2': -0.002}" in s.script()
+    assert sorted(s.objects) == ["data", "fc", "fc_previous", "forecast_round", "outlook", "previous_round", "revisions", "scores",
+                                 "var"] and len(s["forecast_round"].adjustments) == 2
+    assert "forecast_round.adjust('gy', {'2027Q1': -1.0, '2027Q2': 0.5}" in s.script()
     reopened = load_project(save_project(s, tmp_path / "demo.pymx"))
     assert reopened.script() == s.script()
-    assert np.allclose(reopened["forecast_round"].paths["ly"], s["forecast_round"].paths["ly"])
+    assert np.allclose(reopened["forecast_round"].paths["gy"], s["forecast_round"].paths["gy"])
     assert demo("consumption")["dynamic"].params.names == ("const", "y", "c[-1]")
     with pytest.raises(KeyError, match="no demo 'x'"):
         demo("x")
