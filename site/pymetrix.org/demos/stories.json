@@ -38,7 +38,7 @@
     },
     {
      "title": "Look across quarters",
-     "caption": "Switch from the latest readings to a regional history. The colour shows how many rules fired. Hatching marks insufficient data.",
+     "caption": "Switch from the latest readings to a regional history. The colour shows how many rules signalled a surge. Hatching marks insufficient data.",
      "image": "demos/capital-flows/02",
      "alt": "Regional heatmap of capital-inflow surge rule counts by country and quarter.",
      "crop": [
