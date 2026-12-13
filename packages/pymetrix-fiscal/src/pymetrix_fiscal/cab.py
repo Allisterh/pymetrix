@@ -179,6 +179,12 @@ class CyclicalAdjustment:
         return {"imf": "aggregate elasticities (IMF TNM 09/05)", "oecd": "disaggregated elasticities",
                 "eu": "budgetary semi-elasticity (European Commission)"}[self.method]
 
+    @property
+    def title(self) -> str:
+        """The result's name in its views: "HP-based cyclically adjusted balance" when the output gap is an HP
+        filter's, since the balance then moves with the filter's choices and its end-point problem."""
+        return "HP-based cyclically adjusted balance" if self.gap_source.startswith("HP") else "Cyclically adjusted balance"
+
     def summary(self) -> Any:
         from pymetrix.output import Table
 
@@ -203,7 +209,7 @@ class CyclicalAdjustment:
         notes = [f"{LABEL}: {self._what()}; ratios in per cent ({'of GDP' if self.method == 'eu' else 'CAB and its parts of potential GDP'})."]
         notes += list(self.notes)
         return Table(["value"], [[r[1]] for r in rows], index=[r[0] for r in rows], index_name="",
-                     title=f"Cyclically adjusted balance{': ' + self.name if self.name else ''}", notes=notes)
+                     title=f"{self.title}{': ' + self.name if self.name else ''}", notes=notes)
 
     def components_table(self) -> Any:
         """By period: the gap, the balance, its cyclical and cyclically adjusted components, one-offs, the structural
@@ -244,7 +250,7 @@ class CyclicalAdjustment:
             lines.append(Line(f["structural"], "structural balance", style=":"))
         return Figure((Panel((*lines, Rule(0.0)), title="Balance", ylabel="per cent"),
                        Panel((Bars(f["gap"], "output gap"), Rule(0.0)), title="Output gap", ylabel="% of potential")),
-                      columns=2, width=10.0, title="Cyclically adjusted balance", footnote=f"{LABEL}.")
+                      columns=2, width=10.0, title=self.title, footnote=f"{LABEL}.")
 
     def plot_components(self) -> Any:
         """The balance as its cyclical and cyclically adjusted parts, as stacked bars."""
@@ -533,6 +539,9 @@ def cyclically_adjusted_balance(data: Any, *, method: str = "imf", revenue: str 
             notes.append("scaling 'actual' (TNM Method 1): the cyclical component is the balance in per cent of GDP "
                          "less the CAB in per cent of potential GDP, so it mixes the two scales")
     structural = cab - one_s
+    if one_offs is None:
+        notes.append("no one-off or temporary measures were given, so the structural balance is the cyclically adjusted "
+                     "balance")
     spb = structural + it_s
     spb_by_period = pd.Series(spb, index=idx)
     if isinstance(idx, pd.PeriodIndex) and len(idx):  # the change on the period before: none after a missing period

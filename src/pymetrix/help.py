@@ -1549,8 +1549,12 @@ add_topic("nowcasting", "Nowcasting and the ragged edge", """
     There are three ways of handling the edge. A model that handles missing values (the
     dynamic factor model, by the Kalman filter) takes the data as they are. Bridge
     equations first fill the missing months with forecasts from a small autoregression
-    of each indicator (Fill the ragged edge…). Vertical realignment shifts each series so
-    that its latest value is treated as current (Realign the ragged edge…). Different
+    of each indicator (Fill the ragged edge…), or, with Fill months: indicators together,
+    from a VAR of the indicators given every figure already out, so that one indicator's
+    newer figures move the others' forecasts (the expected value of each missing month
+    given all the figures published, and its band from the same joint normal). Vertical
+    realignment shifts each series so that its latest value is treated as current
+    (Realign the ragged edge…). Different
     models' nowcasts are often combined (Combine nowcasts…): averages of several models
     are rarely the best in any one quarter but are seldom far off, and inverse mean
     squared errors from a backtest make reasonable weights.
@@ -1568,7 +1572,9 @@ add_topic("nowcasting", "Nowcasting and the ragged edge", """
     nowcast plus the k-th smallest and largest errors, split conformal's ranks for each
     tail, so it covers at least 90% if past and future errors are alike, needs 19
     errors for a 90% band, and is as asymmetric as the record. The summary says which
-    method made the band.
+    method made the band. In the app, Estimate → Mixed frequency → Nowcast with bands…
+    makes either: a normal band, or one from a backtest's errors (Backtest, and Days
+    from the quarter's end: as far from it as the nowcast is made).
 
     The dynamic factor model can have factor blocks (Factor blocks, e.g. Global: gr,
     gip, pmi, gy; Real: gr, gip, gy; Soft: pmi): a global factor on every series and
@@ -1616,7 +1622,13 @@ add_topic("nowcast-evaluation", "Nowcast backtests and tracking", """
     Track a nowcast does the same each day with Order of releases: order-free (Shapley) under Advanced
     (nowcast_tracking(..., shapley=True)); the news flow, waterfall and contributions then show the Shapley values
     and the Order-free tab lists them beside the impacts in the order published. The refresh store takes shapley =
-    true in its specification (or --shapley) and records the order in its news order column.
+    true in its specification (or --shapley) and records the order in its news order column. The order matters only
+    where a step holds several releases that interact in the model. A bridge equation linear in its indicators, each
+    indicator's months filled from its own history, is additive in them, so the two splits agree. They differ when
+    the missing months are forecast by a VAR of the indicators together (Bridge equation… → Fill months: indicators
+    together; Bridge(..., fill="var")), as each release then moves the forecasts of the others' missing months, on any
+    day two releases come out together (industrial production and retail sales, say), or when the equation has an
+    interaction (gy ~ payrolls + consumption + payrolls*consumption) and a step holds both series' releases.
 
     The window's News flow is the chart central banks publish with their nowcasts: the nowcast as a step line, one
     step on each day the data changed, over bars of each day's change by group (each series alone when no group
@@ -1662,7 +1674,10 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     federal holidays skipped, or holidays="UK" for bank holidays in England and Wales, "TARGET" for the euro area's
     TARGET2 closing days); merge() puts calendars together. as_of(...,
     calendar=), nowcast_backtest(..., calendar=) and nowcast_tracking(..., calendar=) then date each figure by its
-    actual release, and tracking adds the news up by release.
+    actual release, and tracking adds the news up by release. From vintages (Release calendar from vintages…), each
+    period's day is the first vintage that holds it, so a vintage that only revised earlier figures dates nothing:
+    give the vintages to the backtest or the tracking as well (nowcast_tracking(..., vintages=), Track a nowcast →
+    Vintages), and each revision counts on the day it came out.
 
     Vintages. read_vintages("GDPC1") reads every vintage of a FRED series from ALFRED (a FRED API key is needed): a
     table of reference periods by vintage date, with each period's first, second and latest release.

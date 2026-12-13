@@ -102,7 +102,8 @@ def test_forecast_nowcasting_opens_the_three_starting_dialogs(window, monkeypatc
     later = _submenu(nowcasting, "Update and evaluate")
     for action in later.actions():
         action.trigger()
-    assert [c.__name__ for c in opened] == ["DataAsOf", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts", "CombineNowcasts"]
+    assert [c.__name__ for c in opened] == ["DataAsOf", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts", "CombineNowcasts",
+                                            "NowcastBands"]
     # Estimate → Mixed frequency is as it was
     mixed = _submenu(win.command_menus["Estimate"], "Mixed frequency")
     assert {"Data as known on a day…", "Dynamic factor model (nowcasting)…", "Track a nowcast…",

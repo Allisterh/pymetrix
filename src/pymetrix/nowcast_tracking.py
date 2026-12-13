@@ -81,6 +81,14 @@ class NowcastTracking:
     components: tuple[str, ...] = ()  # a component bridge's components: the parts of each day's change (news rows by component)
     shapley: pd.DataFrame | None = None  # order-free news (asked for): by day, each release's and revised series' Shapley value
     shapley_method: str = ""  # how the Shapley values were found (exact, or sampled with a seed)
+    axis: str = ""  # the target as the charts' axes name it: its label and units when the data give them, else its name
+
+    def _axis(self) -> str:
+        return self.axis or self.variable
+
+    def _title(self, default: str) -> str:
+        """A chart's title: the label given (a question the chart answers, say), else the chart's own."""
+        return self.label or default
 
     @property
     def order_free(self) -> bool:
@@ -299,13 +307,13 @@ class NowcastTracking:
             parts.index = days[1:]
             bars = contribution_layers(parts)
             layers += [layer for layer in bars if type(layer).__name__ == "Bars"]
-        line = nowcast - nowcast.iloc[0] if cumulative else nowcast
+        line = _held(nowcast - nowcast.iloc[0] if cumulative else nowcast)
         layers.append(Line(line, "change in the nowcast" if cumulative else "nowcast", color="#222222", step=True))
         if np.isfinite(self.actual) and not cumulative:
-            layers.append(Line(pd.Series(self.actual, index=days), "outturn", color="#888888", style="--"))
+            layers.append(Line(pd.Series(self.actual, index=line.index), "outturn", color="#888888", style="--"))
         what = "cumulative contributions" if cumulative else "contributions on each day"
-        return Figure((Panel(tuple(layers), ylabel=self.variable, legend_loc="above"),),
-                      title=f"{self.variable} {self.quarter}: nowcast and {what}")
+        return Figure((Panel(tuple(layers), ylabel=self._axis(), legend_loc="above"),),
+                      title=self._title(f"{self.variable} {self.quarter}: nowcast and {what}"))
 
     def plot_news_flow(self, by: str = "group", top: int | None = 8) -> Any:
         """The news flow: the nowcast as a step line, one step on each day the data changed, over stacked bars of each
@@ -321,7 +329,7 @@ class NowcastTracking:
         gap = int(np.median(np.diff(days.asi8))) if len(days) > 1 else 7
         held = days.append(pd.PeriodIndex([days[-1] + gap], freq="D"))
         values = self.path["nowcast"].to_numpy(float)
-        nowcast = pd.Series(np.append(values, values[-1]), index=held, name="nowcast")
+        nowcast = _held(pd.Series(np.append(values, values[-1]), index=held, name="nowcast"))
         frame, folded = self._flow(by, top)
         colours = self._colours(list(frame.columns))
         layers: list[Any] = [Bars(pd.Series(np.append(np.nan, frame[c].to_numpy(float)), index=days, name=str(c)), str(c), color=colours[c],
@@ -329,13 +337,14 @@ class NowcastTracking:
         layers += [Rule(0.0), Line(nowcast, "nowcast", color=NOWCAST_COLOUR, step=True)]
         known = np.isfinite(self.actual)
         if known:
-            layers.append(Line(pd.Series(self.actual, index=held, name="outturn"), "outturn", color=OUTTURN_COLOUR, style="--"))
+            layers.append(Line(pd.Series(self.actual, index=nowcast.index, name="outturn"), "outturn", color=OUTTURN_COLOUR, style="--"))
         first, last = values[0], values[-1]
         subtitle = f"{first:.2f} on {_day(days[0])} to {last:.2f} on {_day(days[-1])}" + (f"; outturn {self.actual:.2f}" if known else "")
         note = f"Bars: each day's change in the nowcast by {self._what(by)}, adding up to the step in the line."
         if OTHER in frame.columns:
             note += f" other: the {folded} smaller parts." if folded else " other: what the parts leave unexplained."
-        return Figure((Panel(tuple(layers), ylabel=self.variable, legend_loc="above"),), title=f"{self.variable} {self.quarter}: the news flow",
+        return Figure((Panel(tuple(layers), ylabel=self._axis(), legend_loc="above"),),
+                      title=self._title(f"{self.variable} {self.quarter}: the news flow"),
                       subtitle=subtitle, footnote=note)
 
     def plot_waterfall(self, by: str = "group", top: int | None = 8) -> Any:
@@ -372,8 +381,9 @@ class NowcastTracking:
         note = "Each bar starts where the one above it ends."
         if OTHER in frame.columns:
             note += f" other: the {folded} smaller parts." if folded else " other: what the parts leave unexplained."
-        return Figure((Panel(tuple(layers), xlabel=self.variable, legend=False),),
-                      title=f"{self.variable} {self.quarter}: from the first nowcast to the last", subtitle=subtitle, footnote=note)
+        return Figure((Panel(tuple(layers), xlabel=self._axis(), legend=False),),
+                      title=self._title(f"{self.variable} {self.quarter}: from the first nowcast to the last"), subtitle=subtitle,
+                      footnote=note)
 
     def contributions_table(self, by: str = "group", top: int | None = 8) -> Table:
         """The news flow's numbers: on each day, the nowcast, its change and the parts of the change (as
@@ -414,6 +424,16 @@ class NowcastTracking:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _held(line: pd.Series) -> pd.Series:
+    """A step line on days: on every day from its first to its last, each value held until the next, so it is drawn
+    across the days without news rather than broken there."""
+    if len(line) < 2:
+        return line
+    index = pd.PeriodIndex(line.index, freq="D")
+    every = pd.period_range(index[0], index[-1], freq="D")
+    return pd.Series(line.to_numpy(float), index=index).reindex(every).ffill().rename(line.name)
 
 
 def _by(by: str, components: Sequence[str]) -> str:
@@ -475,7 +495,7 @@ def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, qua
                      step: int = 7, groups: Mapping[str, Sequence[str]] | None = None, reestimate: Any = "once",
                      lags: Mapping[str, int] | None = None, label: str = "", calendar: Any = None,
                      weekly: Dataset | None = None, shapley: bool | str = False, draws: int | None = None,
-                     seed: int | None = 0) -> NowcastTracking:
+                     seed: int | None = 0, vintages: Any = None) -> NowcastTracking:
     """Follow the nowcast of ``variable`` for ``quarter`` from ``days[0]`` to ``days[1]`` days around the quarter's end,
     every ``step`` days (stopping when the quarter's figure comes out), from the data as known on each day.
 
@@ -500,9 +520,17 @@ def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, qua
     use them; ``news`` keeps each figure's impact in the order published. A factor model's news has no order to free
     it of (every figure at once), so ``shapley`` changes nothing there, and says so.
 
+    ``vintages``: a ``VintageTable`` (``read_vintages``), a list of them or a dict of them by series, as for
+    ``nowcast_backtest``: each day uses the vintage of each of those series published by then, so a figure is as it
+    was first published and a later revision of it is news (a revision) on the day it comes out; series derived from
+    them are recomputed. Without them the data given are cut to what was published each day, keeping later revisions.
+    ``label``: a name for the tracking, and the charts' title when given (e.g. the question they answer); the charts'
+    axis names the target by its label and units when the data give them (``Dataset.with_info``).
+
     The parts of each day's change (news by figure, revisions, re-estimation) add up to the change exactly."""
     from .metadata import Provenance
     from .nowcast_backtest import _REESTIMATE, _calendar_text, _Known, _reestimate_text
+    from .vintages import as_tables
 
     if variable not in low.names:
         raise SpecificationError(f"no series {variable!r} in the quarterly data")
@@ -523,6 +551,9 @@ def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, qua
         if shapley:
             raise SpecificationError("order-free news (shapley=) is for a bridge equation's or MIDAS model's own tracking; a "
                                      "component bridge's is split by component, each in the order published")
+        if vintages is not None:
+            raise SpecificationError("vintages= is for a bridge equation's, MIDAS model's or factor model's tracking; a component "
+                                     "bridge's follows the data given")
 
         return track_components(spec.spec, low, high, variable, q, days, step, groups, reestimate, lags, label, calendar, weekly)
     group_of = _group_of(groups)
@@ -542,7 +573,11 @@ def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, qua
         dates = [first_day, *[d for d in calendar.release_days(first_day, last_day) if d > first_day]]
     else:
         dates = [_quarter_end(q) + pd.Timedelta(days=d) for d in _offsets(days, int(step))]
-    at, plain = _Known(lags, calendar, None, weekly), _Known(lags, calendar)
+    tables = as_tables(vintages) if vintages is not None else {}
+    unknown = [n for n in tables if n not in low.names and n not in high.names]
+    if unknown:
+        raise SpecificationError(f"vintages are given for {', '.join(unknown)}, which are in neither dataset")
+    at, plain = _Known(lags, calendar, tables or None, weekly), _Known(lags, calendar, tables or None)
     known = []
     for day in dates:  # only the days before the quarter's figure is out
         lo = plain(low, low, day)[0]
@@ -638,6 +673,7 @@ def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, qua
               "reestimate": _reestimate_text(spec, reestimate), "groups": {g: list(v) for g, v in (groups or {}).items()},
               "publication lags": dict(lags) if lags else "each series' release_lag",
               **({"release calendar": _calendar_text(calendar)} if calendar is not None else {}),
+              **({"vintages": sorted(tables)} if tables else {}),
               **({"weekly": f"{', '.join(weekly.names)} by {weekly.frame.index.freqstr}, made monthly on each day (month to date)"}
                  if weekly is not None else {}),
               **({"news order": _order_text(shapley, spec.is_factor, draws, seed)} if shapley else {})},
@@ -651,7 +687,9 @@ def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, qua
         sample=(str(known[0].date()), str(known[-1].date())), nobs=len(path), dropped=len(dates) - len(known), package_version=__version__,
         data_fingerprint=data_fingerprint(high) or "")
     grouped = {str(g): tuple([v] if isinstance(v, str) else v) for g, v in (groups or {}).items()}
-    return NowcastTracking(variable, str(q), path, news_frame, actual, grouped, label, prov, shapley=shapley_frame,
+    info = low.variables.get(variable)
+    axis = ", ".join(x for x in (getattr(info, "label", "") or variable, getattr(info, "units", "")) if x)
+    return NowcastTracking(variable, str(q), path, news_frame, actual, grouped, label, prov, shapley=shapley_frame, axis=axis,
                            shapley_method=shapley_method)
 
 

@@ -199,11 +199,15 @@ def test_the_gap_from_real_gdp():
     np.testing.assert_allclose(hp.frame["gap"], 100 * (np.exp(cycle) - 1), atol=1e-12)
     np.testing.assert_allclose(hp.frame["potential"], data.frame["real_gdp"] / np.exp(cycle), rtol=1e-12)
     assert hp.gap_source == "HP(lambda=100) of log real_gdp" and any("end-point" in n for n in hp.notes)
+    assert hp.title == "HP-based cyclically adjusted balance" and hp.summary().title == hp.title  # named by its gap
+    assert hp.plot().title == hp.title
+    assert any("structural balance is the cyclically adjusted balance" in n for n in hp.notes)  # no one-offs given
     ham = cyclically_adjusted_balance(data, revenue="revenue", expenditure="expenditure", real_gdp="real_gdp",
                                       filter=Hamilton())
     cycle = data.derive(ly="log(real_gdp)").filter("ly", Hamilton()).frame["ly_cycle"].dropna()
     assert str(ham.frame.index[0]) == "2002"  # h + p - 1 = 2 years lost
     np.testing.assert_allclose(ham.frame["gap"], 100 * (np.exp(cycle) - 1), atol=1e-12)
+    assert ham.title == "Cyclically adjusted balance"
     # potential output given; the gap given as a log deviation (a QPM's y_gap)
     f = data.frame.assign(pot=data.frame["real_gdp"] / (1 + data.frame["output_gap"] / 100))
     pot = cyclically_adjusted_balance(f, revenue="revenue", expenditure="expenditure", real_gdp="real_gdp", potential="pot")

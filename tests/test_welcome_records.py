@@ -98,7 +98,7 @@ def test_each_demo_has_a_title_for_people_and_an_unknown_one_its_id():
 
     assert [title(n) for n in demos()] == ["Forecast round", "Consumption function", "New Keynesian estimation",
                                             "Policy at the lower bound", "Capital inflows to emerging markets",
-                                            "Real-time GDP nowcast", "Quarterly projection model for Canada"]
+                                            "Debt sustainability", "Real-time GDP nowcast", "Quarterly projection model for Canada"]
     assert title("a_plugins_demo") == "a_plugins_demo"
 
 
@@ -121,6 +121,35 @@ def test_a_demo_whose_dialogs_cannot_be_had_is_missing_them(monkeypatch):
     assert {"LoadTemplate", "OccasionallyBinding"} <= set(gone) and "pymetrix-macro" in gone["LoadTemplate"]
     assert demo_note(gone) == "Requires the macro plugin."
     assert demo_note({}) == ""
+
+
+def test_a_demo_without_the_fiscal_plugin_says_how_to_install_it(monkeypatch):
+    """The debt sustainability demo's dialogs are pymetrix-fiscal's, found by importing the plugin as the demo does:
+    without it, each is missing with the install line, the Start window says which plugin, and demo() says so too."""
+    import builtins
+
+    import pytest
+
+    from pymetrix import demo
+    from pymetrix.welcome import demo_note
+
+    pytest.importorskip("pymetrix_fiscal")
+    assert missing("debt_sustainability") == {}  # installed here
+    real = builtins.__import__
+
+    def without_fiscal(name, *args, **kwargs):
+        if name.startswith("pymetrix_fiscal"):
+            raise ModuleNotFoundError(f"No module named {name!r}", name="pymetrix_fiscal")
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", without_fiscal)
+    monkeypatch.setattr("importlib.import_module", lambda name, package=None: without_fiscal(name))
+    gone = missing("debt_sustainability")
+    assert set(gone) == {"DebtProfileDialog", "DebtHistory", "DebtSustainability", "DebtStressTests", "CyclicallyAdjustedBalance"}
+    assert "the pymetrix-fiscal plugin, which is not installed" in gone["DebtHistory"] and 'pymetrix[fiscal]' in gone["DebtHistory"]
+    assert demo_note(gone) == "Requires the fiscal plugin."
+    with pytest.raises(AttributeError, match="pymetrix-fiscal plugin"):
+        demo("debt_sustainability")
 
 
 def test_the_start_here_help_page_lists_the_tasks_first_in_the_contents():

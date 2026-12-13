@@ -784,6 +784,23 @@ an audit of the nowcasting workflow against central-bank practice):
   - the gap comes from a series, potential output or a univariate trend filter (HP, Hamilton). There is no production
     function or multivariate filter for potential output in the plugin; a QPM's filtered `y_gap` can be passed as a
     series.
+- **The debt sustainability demo** (`pymetrix.demo("debt_sustainability")`) uses only the IMF's World Economic Outlook:
+  - the WEO has no currency composition of government debt, so the demo treats all of it as local currency. The five
+    default countries borrow mostly in their own currency; the revaluation of the rest falls in the history's
+    residual, and the Debt Dynamics Tool's exchange rate shock is reported as not evaluated. For a country with much foreign-currency
+    debt (`countries=[...]`), add `fx_share` and the exchange rate from another source (the IMF and World Bank's
+    Public Sector Debt Statistics, the debt office) before reading its stress tests;
+  - the effective interest rate is net interest (primary less overall balance) over gross debt, so it is too low
+    where the government earns much on its assets (Japan above all), and the gap falls in the residual;
+  - the baseline's other flows are the stock-flow adjustment the WEO's own debt projection implies, so the baseline
+    is the WEO's path; the IMF staff's projected flows themselves are not published in the WEO;
+  - no amortisation or short-term debt is published in the WEO, so the financing needs are partial (the primary
+    deficit, interest and other flows), and every view names them so;
+  - the output gap is an HP filter's over 2000-2031, so recent years' gaps and cyclically adjusted balances lean on
+    the WEO's GDP projections;
+  - the WEO has no one-off measures, so the demo's structural balance is its cyclically adjusted balance; the WEO's
+    own structural balance (`ggsb_npgdp`, IMF staff's gaps and one-offs) is in the data to compare;
+  - the history ends in 2025 for every country, whichever years the WEO marks as estimates.
 
 ## Finance (plugin)
 

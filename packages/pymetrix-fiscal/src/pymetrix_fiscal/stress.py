@@ -27,6 +27,7 @@ class StressContext:
     means: pd.Series
     sds: pd.Series
     window: str
+    foreign_debt: bool = True  # False: no foreign-currency debt, so the exchange rate moves nothing
 
 
 def _years(inputs: pd.DataFrame, years: tuple[int, int] | None) -> pd.Index:
@@ -81,12 +82,14 @@ class HistoricalScenario(StressTest):
         columns = ["growth", "inflation", *_interest_columns(out), "depreciation", "primary_balance"]
         for c in columns:
             if c not in context.means.index or pd.isna(context.means[c]):
-                if c == "depreciation" and "depreciation" in out:
-                    continue  # no exchange-rate history: the baseline's
+                if c == "depreciation" and ("depreciation" in out or not context.foreign_debt):
+                    continue  # no exchange-rate history: the baseline's (none, when no debt is in foreign currency)
                 raise DataError(f"the historical scenario needs the history of {c}; the profile does not have it")
             out.loc[rows, c] = float(context.means[c])
         flows = float(context.means.get("other_flows", 0.0)) if pd.notna(context.means.get("other_flows", float("nan"))) else 0.0
         resid = float(context.means.get("residual", 0.0)) if pd.notna(context.means.get("residual", float("nan"))) else 0.0
+        if "other_flows" not in out:
+            out["other_flows"] = 0.0  # none in the baseline: none before the scenario starts either
         out.loc[rows, "other_flows"] = flows + resid
         return out
 
@@ -151,6 +154,8 @@ class Shock(StressTest):
                 out[c] = 0.0
             if self.unit == "sd":
                 sd = context.sds.get(c, float("nan"))
+                if pd.isna(sd) and c == "depreciation" and not context.foreign_debt:
+                    continue  # no exchange-rate history and no foreign-currency debt: nothing to revalue
                 if pd.isna(sd):
                     raise DataError(f"the {self.name} needs the historical standard deviation of {c}, which the profile's "
                                     "history does not give")

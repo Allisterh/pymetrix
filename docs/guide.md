@@ -5904,9 +5904,17 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   run (`forecast_round`, Lab 3; `consumption`, Lecture 1; `nk_estimation`, a New
   Keynesian model estimated with its posterior, identification and data
   contributions; `policy_and_nonlinear`, the lower bound, optimal policy, the best
-  simple rule, a sweep and second order), with its history and script, and its
+  simple rule, a sweep and second order; `capital_inflows`, surges and sudden stops
+  of capital flows to 56 emerging markets on the IMF's balance of payments;
+  `debt_sustainability`, the pymetrix-fiscal plugin's debt sustainability analysis
+  and cyclically adjusted balances for Brazil, India, Italy, Japan and South Africa
+  on the IMF's World Economic Outlook; `gdp_nowcast`, a real-time nowcast of US GDP
+  on FRED's and ALFRED's data), with its history and script, and its
   headline results open (the round's fan chart, the dynamic consumption function,
-  the posterior, the zero-lower-bound episode), as the status bar says. In code:
+  the posterior, the zero-lower-bound episode, the surge heatmap, the debt paths,
+  the nowcast's backtest),
+  as the status bar says. A plugin's demo says when the plugin is missing
+  ("Requires the fiscal plugin.") and how to install it. In code:
   `pymetrix.demo("forecast_round")`. The window title names the demo; **File →
   Reload demo project** opens it again as it first was, after trying things in
   it; its steps are in Script, and **File → Export → Script…** saves them as a

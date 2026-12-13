@@ -86,7 +86,9 @@ add_help_topic("debt-sustainability", "Debt sustainability analysis (pymetrix-fi
     country, also `Dataset.example("dsa_example")`).
 
     **In the app:** load the data (File → Load example data…, `dsa_example`, or your own file).
-    - Fiscal → Debt profile… names the series and checks the identity on history.
+    - Fiscal → Debt profile… names the series and checks the identity on history (History to: the last year of
+      history, when the data's later years are a forecast).
+    - Fiscal → Debt history… splits each year's change in debt on history into its drivers and the residual.
     - Fiscal → Debt sustainability… projects the baseline from the projection years of a dataset, or from
       historical averages.
     - Fiscal → Stress tests… runs the Debt Dynamics Tool's scenarios and your own.
@@ -234,14 +236,27 @@ def debt_profile(data: Any, debt: str, *, growth: str | None = None, inflation: 
                  interest_foreign: str | None = None, fx_share: str | None = None, exchange_rate: str | None = None,
                  exchange_rate_avg: str | None = None, other_flows: str | None = None, amortisation: str | None = None,
                  short_term_share: str | None = None, foreign_inflation: str | None = None,
-                 coverage: str = "general government", name: str = "") -> DebtProfile:
+                 coverage: str = "general government", span: Any = None, name: str = "") -> DebtProfile:
     """A debt profile from an annual dataset's series (the Debt profile dialog's call): ``DebtProfile.from_data``
-    with each part of the layout named, in per cent."""
+    with each part of the layout named, in per cent; ``span`` limits the history (first and last year, either
+    ``None``), as when the data's later years are a forecast."""
+    if span is not None:
+        frame = data.frame
+        years = frame[debt].dropna().index if debt in frame.columns else frame.index
+        if len(years):
+            span = (span[0] or str(years.min()), span[1] or str(years.max()))
     return DebtProfile.from_data(data, debt, growth=growth, inflation=inflation, primary_balance=primary_balance,
                                  interest=interest, interest_domestic=interest_domestic, interest_foreign=interest_foreign,
                                  fx_share=fx_share, exchange_rate=exchange_rate, exchange_rate_avg=exchange_rate_avg,
                                  other_flows=other_flows, amortisation=amortisation, short_term_share=short_term_share,
-                                 foreign_inflation=foreign_inflation, coverage=coverage, name=name)
+                                 foreign_inflation=foreign_inflation, coverage=coverage, span=span, name=name)
+
+
+@api("fiscal:decompose_debt")
+def decompose_debt(profile: DebtProfile, *, span: Any = None, style: str = "srdsf", exchange: str = "average") -> DebtPath:
+    """The debt-dynamics identity on the profile's history (the Debt history dialog's call): ``DSA.decompose``,
+    each year's change in debt by component with the residual the identity leaves; ``span`` limits the years."""
+    return DSA(profile, style=style, exchange=exchange).decompose(tuple(span) if span is not None else None)
 
 
 @api("fiscal:project_debt")
@@ -358,6 +373,11 @@ with plugin_context(PLUGIN):  # the module is imported under it already (registe
         foreign_inflation: Annotated[str, Widget("series", depends_on="data", advanced=True,
                                                  help="foreign GDP deflator inflation, per cent (the real exchange rate)")] = ""
         coverage: Annotated[str, Widget("text", help="which public sector the debt covers")] = "general government"
+        start: Annotated[str, Widget("period", advanced=True, label="History from",
+                                     help="the first year of history (empty: the first with the debt ratio)")] = ""
+        end: Annotated[str, Widget("period", label="History to",
+                                   help="the last year of history (empty: the last with the debt ratio); set it when "
+                                        "the data's later years are a forecast, such as the WEO's")] = ""
         name: str = "profile"
 
         def validate(self, session: Session) -> list[str]:
@@ -373,8 +393,64 @@ with plugin_context(PLUGIN):  # the module is imported under it already (registe
                                                    "interest_foreign", "fx_share", "exchange_rate", "exchange_rate_avg",
                                                    "other_flows", "amortisation", "short_term_share", "foreign_inflation")
                      if getattr(self, k)}
+            if self.start.strip() or self.end.strip():
+                named["span"] = (self.start.strip() or None, self.end.strip() or None)
             return make_call("fiscal:debt_profile", output=self.name, recorded_by=self.command_id,
                              data=Ref(self.data), debt=self.debt, coverage=self.coverage, **named)
+
+        def run(self, session: Session) -> Any:
+            return self.to_call().run(session)
+
+        def to_code(self) -> str:
+            return self.to_call().to_code()
+
+    @command(menu="Fiscal/Debt history...", id="fiscal:debt_history")
+    @dataclass(frozen=True)
+    class DebtHistory(Command):
+        """Explain the debt's history: each year's change in the debt ratio by its drivers, and the residual.
+
+        Each year's change is split into the real interest rate, growth, inflation, the exchange rate, the primary
+        deficit and other flows. The debt-dynamics identity applied to the profile's own history (DSA.decompose). The residual is the part
+        of each year's change the drivers do not explain: flows outside the balance (bank support, privatisation,
+        arrears), the revaluation of debt in other currencies when the profile has no currency composition, or a
+        balance whose coverage differs from the debt's. A large residual is a question to ask of the data.
+        """
+
+        maturity: ClassVar[str] = "experimental"
+        topics: ClassVar[tuple[str, ...]] = ("debt-sustainability",)
+        example: ClassVar[str] = """
+            from pymetrix import Dataset
+            from pymetrix_fiscal import DSA, DebtProfile
+
+            data = Dataset.example("dsa_example")
+            profile = DebtProfile.from_data(data, "debt", fx_share="fx_share", growth="growth", inflation="inflation",
+                                            interest_domestic="interest_domestic", interest_foreign="interest_foreign",
+                                            exchange_rate="exchange_rate", primary_balance="primary_balance")
+            history = DSA(profile).decompose()
+            history.decomposition()
+        """
+        results: ClassVar[tuple[tuple[str, str], ...]] = (
+            ("Decomposition", "each year's change in debt by component, the residual included, as stacked bars"),
+            ("Contributions", "the same as a table"),
+            ("Identity check", "each year's change, what the identity explains and the residual"),
+        )
+
+        profile: Annotated[str, Widget("object", source="DebtProfile", help="the debt profile: the history")] = "profile"
+        start: Annotated[str, Widget("period", help="the first year explained (empty: the second year of history)")] = ""
+        end: Annotated[str, Widget("period", help="the last year explained (empty: the last year of history)")] = ""
+        style: Annotated[Literal["SRDSF (real terms)", "2013 MAC DSA"],
+                         Widget("choice", label="Decomposition", help=_STYLE_HELP)] = "SRDSF (real terms)"
+        exchange: Annotated[Literal["Average for flows, end of year for the stock", "End of year throughout"],
+                            Widget("choice", advanced=True, label="Exchange rate", help=_EXCHANGE_HELP)] = \
+            "Average for flows, end of year for the stock"
+        name: str = "history"
+
+        def to_call(self) -> Any:
+            from pymetrix.extension import Ref, make_call
+
+            return make_call("fiscal:decompose_debt", output=self.name, recorded_by=self.command_id,
+                             profile=Ref(self.profile), span=_span(self.start, self.end), style=_STYLES[self.style],
+                             exchange=_EXCHANGE[self.exchange])
 
         def run(self, session: Session) -> Any:
             return self.to_call().run(session)
@@ -811,7 +887,7 @@ def _stress_views(obj: StressTestResult) -> list[Any]:
     if len(largest):
         out.append(("Largest deviations", frame_table(largest, "The test that raises each indicator most above the baseline")))
     if getattr(obj.tests, "tests", ()):
-        out.append(("Tests", obj.tests.table()))
+        out.append(("Tests", obj.tests_table()))
     return [*out, *_provenance_view(obj)]
 
 
@@ -837,11 +913,11 @@ def _workspace_menu_and_report() -> None:
     from pymetrix.extension import MenuLayout, ReportTemplate, Workspace
 
     register("workspaces", Workspace("fiscal", "Fiscal", ("Fiscal",), ("Objects", "History", "Problems"),
-                                     ("DebtProfileDialog", "DebtSustainability", "DebtStressTests",
+                                     ("DebtProfileDialog", "DebtHistory", "DebtSustainability", "DebtStressTests",
                                       "CyclicallyAdjustedBalance"),
-                                     "debt profiles, debt sustainability, stress tests and cyclically adjusted balances"),
+                                     "debt profiles, their history, debt sustainability, stress tests and cyclically adjusted balances"),
              name="fiscal", plugin=PLUGIN)
-    register("menus", MenuLayout("Fiscal", ["DebtProfileDialog", "DebtSustainability", "DebtStressTests", None,
+    register("menus", MenuLayout("Fiscal", ["DebtProfileDialog", "DebtHistory", "DebtSustainability", "DebtStressTests", None,
                                             "CyclicallyAdjustedBalance"]),
              name="fiscal", plugin=PLUGIN)
     register("report_templates", ReportTemplate(

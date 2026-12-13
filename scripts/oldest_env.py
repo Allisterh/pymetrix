@@ -27,7 +27,7 @@ CONSTRAINTS = ROOT / ".github" / "oldest-supported.txt"
 # what CI's oldest job installs editable, besides pymetrix itself with [all]; tests/test_packaging.py checks that the
 # workflow's install line names the same packages
 PLUGINS = ("pymetrix-finance", "pymetrix-labbook", "pymetrix-guide", "pymetrix-assistant", "pymetrix-psets",
-           "pymetrix-seasonal", "pymetrix-eviews", "pymetrix-macro")
+           "pymetrix-seasonal", "pymetrix-eviews", "pymetrix-fiscal", "pymetrix-macro")
 TEST_TOOLS = ("pytest>=9.0.3", "pytest-xdist>=3.5")
 
 

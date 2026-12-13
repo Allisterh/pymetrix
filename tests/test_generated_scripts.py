@@ -53,6 +53,11 @@ def _signatures(objects: dict) -> dict:
 
 @pytest.mark.parametrize("name", sorted(demos()))
 def test_the_generated_script_reproduces_the_session_headless(name, tmp_path):
+    from pymetrix.demos import _PLUGIN_DIALOGS, missing
+
+    gone = {d: why for d, why in missing(name).items() if d in _PLUGIN_DIALOGS}
+    if gone:  # a plugin's demo (debt_sustainability: pymetrix-fiscal) where the plugin is not installed
+        pytest.skip(next(iter(gone.values())))
     session = demo(name)
     expected = {k: v for k, v in _signatures(session.objects).items() if v}
     used = "statsmodels" if statespace._use_statsmodels() else "native"  # the filter the session used, not the setting

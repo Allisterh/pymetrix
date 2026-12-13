@@ -696,8 +696,14 @@ class NowcastBacktest:
         if self.benchmark_label:
             layers.append(Line(frame["benchmark RMSE"].astype(float), f"benchmark ({self.benchmark_label})", style="--"))
         layers.append(Rule(0.0, style=":", vertical=True))
+        counts = sorted({int(n) for n in frame["n"]}) if "n" in frame.columns else []
+        scored = (f"{counts[0]} quarters" if len(counts) == 1 else f"{counts[0]} to {counts[-1]} quarters") if counts else ""
+        note = ", ".join(x for x in (f"{scored} at each horizon" if scored else "",
+                                    f"{self.quarters[0]} to {self.quarters[-1]}" if self.quarters else "") if x)
+        if self.benchmark_label:
+            note += ("; " if note else "") + "the model and the benchmark nowcast on the same days"
         return Figure((Panel(tuple(layers), ylabel="RMSE", xlabel="days from the end of the quarter"),),
-                      title=f"{self.variable}: nowcast accuracy by horizon")
+                      title=f"{self.variable}: nowcast accuracy by horizon", footnote=note[:1].upper() + note[1:] + "." if note else None)
 
     def __repr__(self) -> str:
         return f"<NowcastBacktest {self.label or self.variable}: {len(self.quarters)} quarters, {self.nowcasts['date'].nunique()} days>"

@@ -149,13 +149,18 @@ def slide(id: str) -> Slide:
 
 def demo_note(missing: dict[str, str]) -> str:
     """Why a demo cannot be opened here, in a few words (``missing``: ``pymetrix.demos.missing``): "Requires the macro
-    plugin." for pymetrix-macro's dialogs; empty where nothing is missing."""
+    plugin." for pymetrix-macro's dialogs, "Requires the fiscal plugin." for pymetrix-fiscal's; empty where nothing is
+    missing."""
     if not missing:
         return ""
     from ._macro import DIALOG_NAMES, PLUGIN
+    from .demos import _PLUGIN_DIALOGS
 
     if all(name in DIALOG_NAMES or PLUGIN in why for name, why in missing.items()):
         return "Requires the macro plugin."
+    plugins = {_PLUGIN_DIALOGS.get(name) for name in missing}
+    if len(plugins) == 1 and None not in plugins:
+        return f"Requires the {plugins.pop()} plugin."
     return "Needs " + ", ".join(sorted(missing)) + ", not available here."
 
 

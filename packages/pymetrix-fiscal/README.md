@@ -21,7 +21,7 @@ It needs nothing beyond pymetrix's own dependencies.
   years, a dataset, a forecast round, or the history's averages.
 - **`DSA(profile, assumptions)`** has three verbs:
   - `project()`: the baseline, a `DebtPath`;
-  - `decompose()`: the identity on history, with its residual;
+  - `decompose()`: the identity on history, with its residual (`DSA(profile).decompose()` needs no assumptions);
   - `stress(StressTests.ddt2021())`: the stress tests, a `StressTestResult`.
 - **Each `DebtPath`** has the debt ratio by year and two decompositions of each year's change, which add up exactly:
   - the SRDSF guidance note's Box 3: real interest rate, real growth, real exchange rate, relative inflation;
@@ -44,8 +44,8 @@ It needs nothing beyond pymetrix's own dependencies.
     2014 values by country as `"ec2014:XX"`).
 
   The output gap is a series, or comes from real GDP with potential output or a trend filter (HP, Hamilton).
-- **In the app**: the Fiscal menu (Debt profile…, Debt sustainability…, Stress tests…, Cyclically adjusted
-  balance…), a Fiscal workspace and a `dsa_brief` report template. Each result has its views, among them Debt path,
+- **In the app**: the Fiscal menu (Debt profile…, Debt history…, Debt sustainability…, Stress tests…, Cyclically
+  adjusted balance…), a Fiscal workspace and a `dsa_brief` report template. Each result has its views, among them Debt path,
   Decomposition, Gross financing needs, Stress tests, Heat map, Identity check, Assumptions, Balance, Components,
   Fiscal stance, Elasticities and Provenance.
 
@@ -65,6 +65,18 @@ cab = cyclically_adjusted_balance(Dataset.example("cab_example"), revenue="reven
                                   interest="interest", one_offs="one_offs", gap="output_gap")
 cab.summary()                                   # the balance, its cyclical part, the CAB, the structural balance
 ```
+
+## The demo
+
+`pymetrix.demo("debt_sustainability")` (File → Open demo project… in the app) runs all of it on public data: the IMF
+World Economic Outlook for Brazil, India, Italy, Japan and South Africa, 2000-2031, from a snapshot installed with
+pymetrix (`Dataset.example("weo_fiscal")`, the October 2026 WEO, read on 2026-12-12), or live from the IMF with
+`live=True` (and `countries=[...]` for others). For each country it decomposes the debt's history, projects the
+WEO's baseline with each assumption's source, runs the Debt Dynamics Tool's stress tests and computes the cyclically
+adjusted balance, every step one of the dialogs above, so its script and a saved project reproduce it. The WEO gives
+no amortisation, short-term debt or foreign-currency share, so the financing needs are shown as partial and the
+exchange rate shock as not evaluated; a scenario for South Africa (growth a point lower in 2027, the WEO's other flows
+held) shows a stress against the baseline's flows.
 
 ## PyMetrix's implementation
 

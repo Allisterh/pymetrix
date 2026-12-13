@@ -157,12 +157,14 @@ class ReleaseCalendar:
     @classmethod
     @api("pymetrix:release_calendar.from_vintages")
     def from_vintages(cls, vintages: Any, releases: Mapping[str, Sequence[str]] | None = None) -> ReleaseCalendar:
-        """From vintage tables (``read_vintages``; one, or a dict from series to each): each period's release date is
-        the first vintage in which it has a value. With ALFRED's vintages (each release date of the series), that is the
-        day the figure first came out."""
-        from .vintages import VintageTable
+        """From vintage tables (``read_vintages``; one, a list of them, a dict from series to each, or an archive read
+        from a file, ``read_vintage_file``): each period's release date is the first vintage in which it has a value.
+        With ALFRED's vintages (each release date of the series), that is the day the figure first came out; a vintage
+        that only revised earlier figures dates nothing (its revisions are in the vintages, not the calendar).
+        ``releases``: names for sets of series published together, e.g. {"Employment Situation": ["payems"]}."""
+        from .vintages import as_tables
 
-        tables = {vintages.variable: vintages} if isinstance(vintages, VintageTable) else dict(vintages)
+        tables = as_tables(vintages)
         groups = {str(k): [str(s) for s in ([v] if isinstance(v, str) else v)] for k, v in (releases or {}).items()}
         group_of = {s: g for g, names in groups.items() for s in names}
         rows = []

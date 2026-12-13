@@ -156,7 +156,7 @@ class QuantileBridge:
         if self.form == "bridge":
             return Bridge(self.formula, self.how, self.fill_lags, Quantile(q=q), self.mask)
         formula, indicators = self._months_formula(high)
-        return _MonthsBridge(formula, self.how, self.fill_lags, Quantile(q=q), self.mask, indicators)
+        return _MonthsBridge(formula, self.how, self.fill_lags, Quantile(q=q), self.mask, indicators=indicators)
 
     def _months_formula(self, high: Dataset) -> tuple[str, tuple[str, ...]]:
         """The formula with each indicator's term replaced by its three months."""

@@ -646,6 +646,50 @@ class ReleaseCalendarFromRules(_Runs, Command):
                      releases=_releases(self.releases))
 
 
+@command(menu="Estimate/Release calendar from vintages...")
+@dataclass(frozen=True)
+class ReleaseCalendarFromVintages(_Runs, Command):
+    """The day each figure was first published, read from vintages: each period's release day is the first vintage
+    in which it has a value (with ALFRED's vintages, the day the figure came out).
+
+    A vintage that only revised earlier figures dates nothing: the calendar holds each figure's first release, and
+    the revisions stay in the vintages (give them to Back-test nowcasts… or Track a nowcast… as well, and a revision
+    counts on the day it came out). Releases names sets of series published together, e.g. Employment Situation:
+    payems; series in none stand alone. The calendar holds the days of the past only: for those to come, Release
+    calendar from rules… or from FRED…, and in code cal.merge(other).
+    """
+
+    maturity: ClassVar[str] = "beta"
+    topics: ClassVar[tuple[str, ...]] = _REAL_TIME_TOPICS
+    results: ClassVar[tuple[tuple[str, str], ...]] = (("Summary", "each series and the days its figures first came out"),)
+
+    vintages: Annotated[str, Widget("object", source="VintageTable,VintageArchive", multiple=True,
+                                    help="tables of vintages, one per series (Vintages from ALFRED…, or Import vintages…)")]
+    releases: Annotated[str, Widget("text", help="release: series; release: series, e.g. Employment Situation: payems; "
+                                                 "empty = each series alone")] = ""
+    name: str = "calendar"
+
+    def _tables(self) -> list[str]:
+        return [n.strip() for n in self.vintages.replace(";", ",").split(",") if n.strip()]
+
+    def validate(self, session: Session) -> list[str]:
+        from ..vintage_files import VintageArchive
+        from ..vintages import VintageTable
+
+        tables = self._tables()
+        if not tables:
+            return ["choose the vintages (Vintages from ALFRED…, or Import vintages…)"]
+        return [f"{n} is not a table of vintages (Vintages from ALFRED…, or Import vintages…)" for n in tables
+                if not isinstance(session.objects.get(n), (VintageTable, VintageArchive))]
+
+    def to_call(self) -> Any:
+        from ..codec import Ref
+
+        tables = self._tables()
+        return _call("pymetrix:release_calendar.from_vintages", output=self.name, recorded_by=self.command_id,
+                     vintages=Ref(tables[0]) if len(tables) == 1 else [Ref(n) for n in tables], releases=_releases(self.releases))
+
+
 _HOLIDAYS = {"US federal": "US", "England and Wales": "UK", "euro area (TARGET)": "TARGET", "none": None}  # the choice -> holidays=
 renamed_fields(ReleaseCalendarFromRules.command_id, 1, us_holidays=("holidays", lambda on: "US federal" if on else "none"))
 

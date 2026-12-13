@@ -55,6 +55,9 @@ _DESCRIPTIONS = {
                         "inflows demo's data (scripts/make_em_capital_flows.py)",
     "em_gdp": "GDP in US dollars of the 56 emerging markets of em_capital_flows, 2000-2026, from the IMF's World Economic "
               "Outlook, exactly as the IMF SDMX connector reads it (scripts/make_em_capital_flows.py)",
+    "weo_fiscal": "general government debt, revenue, expenditure, balances and GDP of Brazil, India, Italy, Japan and South "
+                  "Africa, 2000-2031, from the IMF's World Economic Outlook (October 2026; projections from 2026), exactly "
+                  "as the IMF SDMX connector reads it; the debt sustainability demo's data (scripts/make_weo_fiscal.py)",
     "us_activity": "five US monthly activity indicators from 1999 as published by 30 July 2025 (ALFRED): payroll employment "
                    "payems, industrial production indpro, retail sales rsafs, housing starts houst and real consumption "
                    "pcec96, exactly as the FRED connector reads them (public domain: BLS, Federal Reserve Board, Census, "
