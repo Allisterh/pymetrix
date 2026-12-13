@@ -18,7 +18,12 @@ from .errors import NotFoundError, SpecificationError
 __all__ = ["demo", "demos", "headline", "missing", "needs", "title"]
 
 _DEMOS = {
-    "forecast_round": "Lab 3: a quarterly VAR forecast round with judgement (sample_macro, 2025Q1-2026Q4).",
+    "forecast_round": "Where are US growth and inflation heading over the next two years, and what does judgement add? Lab 3 "
+                      "on US data (FRED, as published by 11 December 2026): a VAR in GDP growth, PCE inflation and the federal "
+                      "funds rate (estimated on 1985Q1-2019Q4) forecasts 2026Q4-2028Q3 with a fan; the 2026Q3 round adds an "
+                      "illustrative judgement with its reason and source; the round made four quarters earlier, its "
+                      "revisions and its scores against the outturns; the report's outline. pymetrix.demo(\"forecast_round\", "
+                      "live=True) reads FRED.",
     "consumption": "How much of an extra dollar of income do US households spend? Lecture 1 on US data (FRED, 1960Q1-2026Q3, "
                    "as published by 11 December 2026): a static consumption function and its diagnostics (Breusch-Godfrey, "
                    "White, CUSUM), a dynamic one and an error-correction model with wealth (short- and long-run marginal "
@@ -56,8 +61,9 @@ _DEMOS = {
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
-    "forecast_round": ((("var", "Summary"), ("forecast_round", "Graph")),
-                       "the round's fan chart is open (the VAR behind it); its Judgement view shows the adjustment"),
+    "forecast_round": ((("var", "Summary"), ("scores", "Table"), ("revisions", "Table"), ("forecast_round", "Judgement"),
+                        ("outlook", "Figure")),
+                       "US growth and inflation to 2028Q3; behind: judgement, revisions, scores, the VAR"),
     "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
                     "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("estimated", "Summary"), ("posterior", "Summary")),
@@ -93,7 +99,8 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
 }
 
 _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missing() checks they can be had
-    "forecast_round": ("LoadExample", "GenerateSeries", "FitVAR", "Forecast", "MakeRound", "AdjustRound"),
+    "forecast_round": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
+                       "FitVAR", "Forecast", "MakeRound", "AdjustRound", "RoundRevisions", "ScoreRound", "FigureOptions"),
     "consumption": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                     "FitEquation", "RunTest", "FitRolling", "AddToDataset", "PlotSeries", "Forecast"),
     "nk_estimation": ("LoadTemplate", "EstimateModel", "RunMCMC", "CheckIdentification", "DataContributions"),
@@ -318,8 +325,8 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     date), for their countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED
     (``live=True``: the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``); the
     QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption
-    demo, FRED (``live=True``: the same ALFRED vintage read again; no key)."""
-    from .commands import AdjustRound, FitVAR, Forecast, GenerateSeries, LoadExample, MakeRound, Session
+    and forecast round demos, FRED (``live=True``: the same ALFRED vintage read again; no key)."""
+    from .commands import Session
 
     if name not in _DEMOS:
         raise NotFoundError(f"no demo {name!r}; demos: {', '.join(_DEMOS)}")
@@ -331,9 +338,9 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         return s
     if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
         raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
-    if live and name not in ("consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
-        raise SpecificationError("only the consumption, capital_inflows, debt_sustainability, gdp_nowcast and qpm demos read "
-                                 "their data live (live=True)")
+    if live and name not in ("forecast_round", "consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
+        raise SpecificationError("only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and "
+                                 "qpm demos read their data live (live=True)")
     if name == "qpm":
         _qpm(s, live)
         s.dirty = False
@@ -350,13 +357,7 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         (_capital_inflows if name == "capital_inflows" else _debt_sustainability)(s, live or countries is not None, countries)
         s.dirty = False
         return s
-    s.run(LoadExample())  # forecast_round
-    for series, formula in (("ly", "log(y)"), ("lc", "log(c)"), ("li", "log(i)")):
-        s.run(GenerateSeries(series, formula))
-    s.run(FitVAR("ly, lc, li", lags="2"))
-    s.run(Forecast("var", "2025Q1", "2026Q4", name="fc"))
-    s.run(MakeRound("fc", "2024Q4 round"))
-    s.run(AdjustRound("forecast_round", "ly", "2025Q1=-0.004, 2025Q2=-0.002", "port strike cuts output in early 2025"))
+    _forecast_round(s, live)
     s.dirty = False  # as opened: nothing changed yet
     return s
 
@@ -1119,3 +1120,131 @@ def _consumption(s: Any, live: bool = False) -> None:
                               f"Data: BEA, Federal Reserve Board via FRED (vintage {_C_VINTAGE}). "
                               "Next: static's Diagnostics, dynamic, ecm, forecast."))
     s.run(Forecast("dynamic", "2020Q1", _C_END, dynamic=True, name="forecast"))  # given income as it turned out
+
+
+# The forecast round demo (_forecast_round): Lab 3 on US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)
+_R_QUESTION = "Where are US growth and inflation heading over the next two years, and what does judgement add?"
+_R_FIT = ("1985Q1", "2019Q4")  # after the Volcker disinflation, before the pandemic, whose quarters no VAR of this size fits
+_R_FORECAST = ("2026Q4", "2028Q3")  # eight quarters from the snapshot's last (2026Q3)
+_R_PREVIOUS = ("2025Q4", "2027Q3")  # the previous round's: the data truncated four quarters earlier (to 2025Q3)
+_R_ROUNDS = ("2026Q3 round", "2025Q3 round")  # each round named by its last quarter of data
+_R_SERIES = {  # the demo's series: formula, label, units, source
+    "ly": ("log(gdpc1)", "Real GDP (log)", "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+           "BEA: GDPC1, via FRED (ALFRED vintage of 2026-12-11)"),
+    "lc": ("log(pcecc96)", "Real personal consumption expenditures (log)",
+           "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+           "BEA: PCECC96, via FRED (ALFRED vintage of 2026-12-11)"),
+    "li": ("log(gpdic1)", "Real gross private domestic investment (log)",
+           "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+           "BEA: GPDIC1, via FRED (ALFRED vintage of 2026-12-11)"),
+    "gy": ("400*dlog(gdpc1)", "Real GDP growth", "% a year (on the quarter, annualised: 400 x log change)",
+           "BEA: GDPC1, via FRED (ALFRED vintage of 2026-12-11)"),
+    "pi": ("400*dlog(pcepi)", "PCE inflation", "% a year (on the quarter, annualised: 400 x log change)",
+           "BEA: PCEPI, via FRED (ALFRED vintage of 2026-12-11)"),
+    "r": ("fedfunds", "Federal funds rate", "% a year (effective rate, average of the quarter's months)",
+          "Federal Reserve Board, H.15: FEDFUNDS, via FRED (ALFRED vintage of 2026-12-11)"),
+}
+_R_JUDGEMENT = "2027Q1=-1.0, 2027Q2=0.5"  # GDP growth, percentage points (annualised)
+_R_REASON = ("Illustrative, not a real event: suppose a harsh winter in January-February 2027 takes 1 point off annualised "
+             "growth in 2027Q1, half made up in 2027Q2. Source: an assumption, of the order estimated for the winter of "
+             "2014 (Bloesch and Gourio 2015, Chicago Fed Economic Perspectives 39(1))")
+_R_NOTES = ("VAR(2) in GDP growth, PCE inflation and the federal funds rate, estimated on 1985Q1-2019Q4; FRED data as "
+            "published by 11 December 2026. Conditional on the model and the judgement: not a forecast by any institution.")
+
+
+def _forecast_round(s: Any, live: bool = False) -> None:
+    """Where are US growth and inflation heading over the next two years, and what does judgement add? Lab 3's forecast
+    round on US data: each step a dialog command, on FRED's data.
+
+    The data. Offline (the default) the snapshot us_macro installed with pymetrix, which the consumption demo reads too:
+    FRED's series as ALFRED had them on 11 December 2026, 1960Q1-2026Q3 (2026Q3 the last quarter of GDP), the monthly
+    ones averaged to quarters (scripts/make_us_macro.py). Read as a file, so a project and an exported script keep a
+    copy, checked by its SHA-256. Live, the same two reads go to ALFRED for the same vintage: the same data. All are works
+    of the US government in the public domain (BEA, the Federal Reserve Board; FRED: "Public Domain: Citation
+    Requested"). The demo's series are generated from them, each with its label, units and source (Series info): gy,
+    real GDP growth (GDPC1), and pi, PCE inflation (PCEPI), both the quarter's change annualised (400 x log change); r,
+    the effective federal funds rate (FEDFUNDS, the quarter's average); and the logs of real GDP, consumption and
+    investment (ly, lc, li), Lab 3's variables on sample_macro, there to try the larger VAR.
+
+    The steps. (1) A VAR with two lags in gy, pi and r (Sims 1980), by least squares on 1985Q1-2019Q4: after the
+    Volcker disinflation, before the pandemic, whose quarters (GDP growth of -33% and +30% annualised) would dominate any
+    VAR this size fits. It is stable (largest root 0.95) and leaves little dynamics in its residuals (portmanteau p
+    0.14; 1 of 108 residual correlations outside the 95% band). The larger VAR, in the levels ly, lc, li, pi and r, was
+    tried first and trimmed: on the same sample it forecasts the policy rate below zero by 2028 and GDP flat. (2) Its
+    forecast of 2026Q4-2028Q3, eight quarters from the snapshot's last, with 95% intervals (fc), which allow for the
+    shocks, not for uncertainty about the coefficients. (3) The 2026Q3 round (forecast_round): the forecast as a record
+    of when, from which data and with which notes, whose fan has 30%, 60% and 90% bands; then the judgement, GDP growth
+    lowered by 1 point in 2027Q1 and raised by 0.5 in 2027Q2 for an illustrative harsh winter, with its reason and its
+    source (Judgement). It is an assumption, not a real event: of the order estimated for the winter of 2014 (Bloesch
+    and Gourio 2015). (4) The round four quarters earlier (previous_round), rebuilt from the same vintage cut at 2025Q3:
+    the same VAR (its sample ends in 2019Q4) forecasting 2025Q4-2027Q3; and the revisions to the overlapping quarters,
+    with what changed between the rounds (revisions: Forecast > Revisions to a round). (5) The previous round against
+    the four quarters that came in since, 2025Q4-2026Q3 (scores: Forecast > Score round). (6) The report's outline in
+    the Report panel: the fan charts, the judgement, the revisions, the scores and the VAR; exporting it (the Report
+    panel's Export..., or File > Export > Report) writes the file, which opening a demo never does. The demo opens on
+    the round's fan charts, titled with the question (outlook).
+
+    What it shows (vintage of 11 December 2026). Growth of 2.5% in 2026Q4 and about 2.7% a year from mid-2027 (the
+    model's 3.0% in 2027Q1 lowered to 2.0% by the judgement, 2.75% raised to 3.25% in 2027Q2), with a 90% band about
+    7 points wide; PCE inflation of 2.1% in 2026Q4 and about 2.2% after, near the Federal Reserve's 2% goal; the funds
+    rate drifting from 3.75% to 3.6% by 2028Q3. Against the 2025Q3 round, growth is revised down 0.3 points in 2026Q4,
+    down 0.7 in 2027Q1 and up 0.5 in 2027Q2 (mostly the judgement), inflation down by up to 0.2 points and the rate by
+    0.2-0.4 points: the data since 2025Q3 (rate cuts, and inflation of 4.1% and 4.9% in 2026Q1 and Q2 that fell back to
+    2.1% in 2026Q3). The 2025Q3
+    round itself missed growth (RMSE 1.73 points over four quarters, worst in 2025Q4: 3.26% forecast, 0.21% outturn),
+    under-predicted inflation (mean error +1.12) and over-predicted the funds rate by about half a point throughout
+    (mean error -0.52). Four quarters are a record, not a test: the lab's backtest is the model's track record.
+
+    References: Bloesch, J. and Gourio, F. (2015), "The effect of winter weather on U.S. economic activity", Federal
+    Reserve Bank of Chicago, Economic Perspectives 39(1); Clements, M. P. and Hendry, D. F. (1998), Forecasting Economic
+    Time Series, Cambridge University Press; Diebold, F. X. and Mariano, R. S. (1995), "Comparing predictive accuracy",
+    Journal of Business and Economic Statistics 13(3); Litterman, R. B. (1986), "Forecasting with Bayesian vector
+    autoregressions: five years of experience", Journal of Business and Economic Statistics 4(1); Sims, C. A. (1980),
+    "Macroeconomics and reality", Econometrica 48(1); Stock, J. H. and Watson, M. W. (2001), "Vector autoregressions",
+    Journal of Economic Perspectives 15(4).
+
+    Caveats, on the chart's notes: conditional on the model and the judgement, not a forecast by any institution; the
+    data are as published at the snapshot's vintage (revised history), so the previous round is rebuilt, not the one
+    that could have been made in 2025, and it is scored against revised outturns, not first releases; the judgement is
+    illustrative.
+    """
+    from .commands import (AddSeriesFrom, AdjustRound, ConvertFrequency, FigureOptions, FitVAR, Forecast, GenerateSeries, LoadData,
+                           LoadFromConnector, MakeRound, RoundRevisions, ScoreRound, SeriesInfo)
+
+    if live:  # ALFRED's vintage read again, as the consumption demo reads it: the same data as the snapshot
+        (quarterly, q_start, q_end), (monthly, m_start, m_end) = _C_READS
+        s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
+        s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
+        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom("data", "monthly_q"))
+    else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
+        s.run(LoadData(us_macro_file(), name="data"))
+    for series, (formula, label, units, source) in _R_SERIES.items():  # 1. the data
+        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
+    s.run(FitVAR("gy, pi, r", lags="2", start=_R_FIT[0], end=_R_FIT[1], name="var"))  # the model
+    s.run(Forecast("var", *_R_FORECAST, data="data", name="fc"))  # 2. the baseline
+    new, old = _R_ROUNDS
+    s.run(MakeRound("fc", new, notes=_R_NOTES, name="forecast_round"))  # 3. the round, and judgement
+    s.run(AdjustRound("forecast_round", "gy", _R_JUDGEMENT, _R_REASON))
+    s.run(Forecast("var", *_R_PREVIOUS, data="data", name="fc_previous"))  # 4. the previous round, and the revisions
+    s.run(MakeRound("fc_previous", old, notes=_R_NOTES.replace("Conditional", "Rebuilt from the same vintage, cut at 2025Q3. "
+                                                                              "Conditional"), name="previous_round"))
+    s.run(RoundRevisions("previous_round", "forecast_round", name="revisions"))
+    s.run(ScoreRound("previous_round", data="data", name="scores"))  # 5. the previous round against the outturns
+    s.run(FigureOptions("forecast_round", title=_R_QUESTION, name="outlook",
+                        subtitle=f"The {new}: a VAR's forecast to {_R_FORECAST[1]}, with judgement; 30%, 60% and 90% bands",
+                        footnote="Conditional on the model and an illustrative judgement (a harsh winter in early 2027): not a "
+                                 "forecast by any institution.\nData: BEA, Federal Reserve Board via FRED, as published by "
+                                 f"11 December 2026 (vintage {_C_VINTAGE}). Next: Judgement, revisions, scores."))
+    # 6. the report: its outline, in the Report panel (saved with the project); exporting it writes the file (File >
+    # Export > Report), which opening a demo never does
+    s.add_report_heading(f"US outlook: the {new}", level=1)
+    s.add_report_text(f"{_R_QUESTION} {_R_NOTES}")
+    s.add_to_report("outlook", caption="Growth, inflation and the policy rate: the round's fan charts")
+    s.add_to_report("forecast_round", "Judgement", caption="The judgement, with its reason and source (illustrative)")
+    s.add_report_heading("Since the last round", level=2)
+    s.add_to_report("revisions", caption=f"Revisions from the {old} (data to 2025Q3) to the {new}")
+    s.add_to_report("scores", caption=f"The {old} against the outturns, 2025Q4-2026Q3")
+    s.add_report_heading("The model", level=2)
+    s.add_to_report("var", "Summary", caption=f"VAR(2) in gy, pi and r, {_R_FIT[0]}-{_R_FIT[1]}")

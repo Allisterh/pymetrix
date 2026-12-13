@@ -79,7 +79,9 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
                  ("Compare scenarios…", "CompareScenarios", "solutions", "model")),
     "ForecastRound": (("Adjust round…", "AdjustRound", "round", "forecast"), ("Fan chart…", "MakeFanChart", "forecast", "forecast"),
                       ("Save round…", "SaveRound", "round", "forecast"),
-                      ("Compare with a saved round…", "CompareRounds", "new", "forecast")),
+                      ("Compare with a saved round…", "CompareRounds", "new", "forecast"),
+                      ("Revisions from another round…", "RoundRevisions", "new", "forecast"),
+                      ("Score against the outturns…", "ScoreRound", "round", "forecast")),
     # nowcasting and factors
     "FittedBridge": (("Combine nowcasts…", "CombineNowcasts", "models", "estimate"),
                      ("Nowcast with bands…", "NowcastBands", "model", "estimate")),

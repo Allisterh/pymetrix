@@ -408,6 +408,41 @@ class ForecastRound:
                  *self._override_notes(), *self._interval_notes()]
         return Table.from_frame(frame, title=self.name, notes=notes)
 
+    @api()
+    def compare(self, earlier: ForecastRound, variables: Sequence[str] | None = None) -> Table:
+        """This round against an ``earlier`` one, both in the session (a store's ``compare`` reads them from its folder):
+        each variable's two paths and the revision (this round less the earlier), period by period, over the periods
+        either has; the notes say what changed between them besides the numbers: the data they started from, the model
+        and its sample, the forecast's settings and periods, the conditions and the judgement. A revision with none of
+        these changed is the model's alone."""
+        if not isinstance(earlier, ForecastRound):
+            raise SpecificationError(f"compare a round with another round, not {type(earlier).__name__}")
+        return _revisions_table(earlier, self, variables)
+
+    @api()
+    def score(self, data: Dataset, variables: Sequence[str] | None = None) -> Table:
+        """The round's forecasts against the outturns in ``data``: for each variable and forecast period with an outturn,
+        the horizon (quarters after the round's last data), the issued forecast, the model's before judgement, the
+        outturn and the error (outturn less forecast). The notes give each variable's RMSE, MAE and mean error over those
+        periods, for the issued paths and for the model's, so the judgement is scored too. The outturns are ``data`` as
+        it is (its vintage: revised figures, not the first releases the round would have been judged on at the time)."""
+        frame = _round_scores(self, data, variables)
+        rows = [[r.variable, r.period, int(r.horizon), r.forecast, r.model, r.outturn, r.error] for r in frame.itertuples()]
+        notes = []
+        for v, part in frame.groupby("variable", sort=False):
+            e, m = part["error"].to_numpy(float), (part["outturn"] - part["model"]).to_numpy(float)
+            notes.append(f"{v}: {len(e)} outturn{'s' if len(e) != 1 else ''} ({part['period'].iloc[0]} to {part['period'].iloc[-1]}); "
+                         f"RMSE {np.sqrt(np.mean(e ** 2)):.3g}, MAE {np.mean(np.abs(e)):.3g}, mean error {np.mean(e):.3g}"
+                         + (f" (the model's before judgement: RMSE {np.sqrt(np.mean(m ** 2)):.3g}, mean error {np.mean(m):.3g})"
+                            if not np.allclose(e, m) else ""))
+        unscored = [str(p) for p in self.paths.index if str(p) not in set(frame["period"])]
+        if unscored:
+            notes.append(f"No outturn yet for {unscored[0]}" + (f" to {unscored[-1]}" if len(unscored) > 1 else "") + ".")
+        notes.append(f"Error: outturn less forecast. Outturns: {getattr(getattr(data, 'meta', None), 'title', '') or 'the data'} as given "
+                     "(revised data, not the first releases).")
+        return Table(["variable", "period", "horizon", "forecast", "model", "outturn", "error"], rows,
+                     title=f"{self.name} against the outturns", notes=notes)
+
     def intervals_text(self) -> str:
         """What the round's intervals are, in a sentence: "90% intervals: the forecast's own quantiles of simulated
         paths, shock uncertainty only; ranges: rate 2.1 to 2.25 in 2025Q1"; or that none were recorded."""
@@ -850,36 +885,14 @@ class ForecastStore:
     def revisions(self, old: str, new: str, variables: Sequence[str] | None = None) -> pd.DataFrame:
         """Two rounds side by side, with the revision (new less old), period by period: columns ``<v> (<round>)`` and
         ``<v> revision``, indexed by period."""
-        a, b = self.load(old), self.load(new)
-        names = list(variables) if variables else [v for v in b.variables if v in a.variables]
-        frame = pd.DataFrame(index=a.paths.index.union(b.paths.index))
-        for v in names:
-            frame[f"{v} ({old})"] = a.paths[v]
-            frame[f"{v} ({new})"] = b.paths[v]
-            frame[f"{v} revision"] = b.paths[v] - a.paths[v]
-        return frame
+        return _revisions(self.load(old), self.load(new), variables, old, new)
 
     @api()
     def compare(self, old: str, new: str, variables: Sequence[str] | None = None) -> Table:
         """``revisions`` as a table, with what changed between the rounds in its notes (``changes`` in full): the data
         they started from, the model and its sample, the forecast's settings and periods, the conditions and the
         judgement. A revision with none of these changed is the model's alone."""
-        frame = self.revisions(old, new, variables)
-        frame.index = frame.index.astype(str)
-        rows = _round_changes(self.load(old), self.load(new))
-        changed = sorted({r[0] for r in rows if r[0] not in ("unchanged", "cannot tell")}, key=_CHANGE_ORDER.index)
-        unknown = [r[1] for r in rows if r[0] == "cannot tell"]
-        if changed:
-            notes = [f"What changed: {', '.join(changed)} (see changes())."]
-        elif unknown:
-            notes = [(f"Nothing else recorded changed between the rounds but the paths; cannot tell whether the {', '.join(unknown)} "
-                      "changed, as a round does not record them (saved by pymetrix 0.1.0a25 or before, or made without a fit).")]
-        else:
-            notes = ["Nothing recorded changed between the rounds but the paths."]
-        notes += [_change_note(*r) for r in rows if r[0] not in ("unchanged", "cannot tell")][:12]
-        if changed and unknown:
-            notes.append(f"Cannot tell whether the {', '.join(unknown)} changed: not recorded in one or both rounds.")
-        return Table.from_frame(frame, title=f"Revisions from {old} to {new}", notes=notes)
+        return _revisions_table(self.load(old), self.load(new), variables, old, new)
 
     @api()
     def changes(self, old: str, new: str) -> Table:
@@ -1159,6 +1172,69 @@ def _round_changes(a: ForecastRound, b: ForecastRound) -> list[tuple[str, str, s
             rows.append(("unchanged", what, "none", "none"))
     item("notes", "notes", a.notes, b.notes)
     return rows
+
+
+def _revisions(a: ForecastRound, b: ForecastRound, variables: Sequence[str] | None = None, old: str | None = None,
+               new: str | None = None) -> pd.DataFrame:
+    """Rounds ``a`` (earlier) and ``b`` side by side: ``<v> (<old>)``, ``<v> (<new>)`` and ``<v> revision`` (b less a)."""
+    old, new = old or a.name, new or b.name
+    names = list(variables) if variables else [v for v in b.variables if v in a.variables]
+    missing = [v for v in names if v not in a.variables or v not in b.variables]
+    if missing:
+        raise NotFoundError(f"not in both rounds: {', '.join(missing)}")
+    frame = pd.DataFrame(index=a.paths.index.union(b.paths.index))
+    for v in names:
+        frame[f"{v} ({old})"] = a.paths[v]
+        frame[f"{v} ({new})"] = b.paths[v]
+        frame[f"{v} revision"] = b.paths[v] - a.paths[v]
+    return frame
+
+
+def _revisions_table(a: ForecastRound, b: ForecastRound, variables: Sequence[str] | None = None, old: str | None = None,
+                     new: str | None = None) -> Table:
+    """``_revisions`` as a table, with what changed between the rounds in its notes."""
+    old, new = old or a.name, new or b.name
+    frame = _revisions(a, b, variables, old, new)
+    frame.index = frame.index.astype(str)
+    rows = _round_changes(a, b)
+    changed = sorted({r[0] for r in rows if r[0] not in ("unchanged", "cannot tell")}, key=_CHANGE_ORDER.index)
+    unknown = [r[1] for r in rows if r[0] == "cannot tell"]
+    if changed:
+        notes = [f"What changed: {', '.join(changed)} (see changes())."]
+    elif unknown:
+        notes = [(f"Nothing else recorded changed between the rounds but the paths; cannot tell whether the {', '.join(unknown)} "
+                  "changed, as a round does not record them (saved by pymetrix 0.1.0a25 or before, or made without a fit).")]
+    else:
+        notes = ["Nothing recorded changed between the rounds but the paths."]
+    notes += [_change_note(*r) for r in rows if r[0] not in ("unchanged", "cannot tell")][:12]
+    if changed and unknown:
+        notes.append(f"Cannot tell whether the {', '.join(unknown)} changed: not recorded in one or both rounds.")
+    return Table.from_frame(frame, title=f"Revisions from {old} to {new}", notes=notes)
+
+
+def _round_scores(rnd: ForecastRound, data: Any, variables: Sequence[str] | None = None) -> pd.DataFrame:
+    """A round's forecasts against the outturns in ``data``: one row per variable and period with an outturn (variable,
+    period, horizon, forecast, model, outturn, error)."""
+    names = list(variables) if variables else [v for v in rnd.variables if v in data.names]
+    missing = [v for v in names if v not in rnd.variables or v not in data.names]
+    if missing:
+        raise NotFoundError(f"not in both the round and the data: {', '.join(missing)}")
+    if not names:
+        raise SpecificationError(f"the data have none of the round's variables ({', '.join(rnd.variables)})")
+    freq = rnd.paths.index.freq
+    end = pd.Period(rnd.data_end, freq=freq) if rnd.data_end else None
+    rows = []
+    for v in names:
+        actual = data[v]
+        for period, value in rnd.paths[v].items():
+            if period in actual.index and np.isfinite(actual[period]) and np.isfinite(value):
+                outturn = float(actual[period])
+                rows.append({"variable": v, "period": str(period), "horizon": (period - end).n if end is not None else np.nan,
+                             "forecast": float(value), "model": float(rnd.base[v][period]), "outturn": outturn,
+                             "error": outturn - float(value)})
+    if not rows:
+        raise DataError(f"no outturns yet for {rnd.name}'s forecasts ({rnd.paths.index[0]} to {rnd.paths.index[-1]})")
+    return pd.DataFrame(rows)
 
 
 def _store_codec() -> None:

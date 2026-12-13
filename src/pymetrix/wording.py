@@ -737,6 +737,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "AdjustRound": {"how": "Adjust by", "variable": "Variable", "changes": "Changes by period"},
     "MakeRound": {"variables": "Variables", "forecast": "Forecast or solution", "data": "Data used for this forecast"},
     "CompareRounds": {"variables": "Variables", "old": "Earlier round", "new": "Later round", "folder": "Round store"},
+    "RoundRevisions": {"variables": "Variables", "old": "Earlier round", "new": "Later round"},
+    "ScoreRound": {"variables": "Variables", "round": "Round", "data": "Data with the outturns"},
     "RenameSeries": {"old": "Series", "new": "New name"},
     "Slice": {"entity": "Entity", "period": "Period"},
     "ToLong": {"entity": "Entity axis name", "series_name": "Series name"},
