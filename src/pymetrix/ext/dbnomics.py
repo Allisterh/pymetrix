@@ -129,8 +129,8 @@ def read_dbnomics(source: str, **kw: Any) -> Dataset:
     errors = payload.get("errors") or []
     if errors:
         e = errors[0]
-        where = "/".join(str(e.get(k, "")) for k in ("provider_code", "dataset_code", "series_code"))
-        raise SpecificationError(f"DBnomics has no series {where}: {e.get('message', 'is the code right?')}")
+        missing = "/".join(str(e.get(k, "")) for k in ("provider_code", "dataset_code", "series_code"))
+        raise SpecificationError(f"DBnomics has no series {missing}: {e.get('message', 'is the code right?')}")
     docs = {(d["provider_code"], d["dataset_code"], d["series_code"]): d for d in payload.get("series", {}).get("docs", [])}
     providers = payload.get("providers") or {}
     datasets = payload.get("datasets") or {}
