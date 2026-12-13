@@ -94,8 +94,8 @@ Applied work goes from the data, to a model, to checking it, to reading its coef
 
 ## This scenario
 
-Consumption and income in a simulated economy, 2000Q1 to 2024Q4. The question: how much of an extra unit of
-income is spent, at once and in the long run? ...
+US real consumption and real disposable income (FRED), 1960Q1 to 2019Q4, before the pandemic. The question: how
+much of an extra dollar of income is spent, within the quarter and in the long run? ...
 
 ---
 
@@ -113,7 +113,7 @@ look: The Durbin-Watson statistic: well below 2, the residuals are positively au
 ````
 
 The plugin's Lab 3 is a full example: four introduction pages, seven stages, and a why and a look for each of its
-19 steps.
+18 steps.
 
 ## 3. Name the dialog and its settings
 
@@ -151,7 +151,9 @@ With `demo: consumption` in the front matter, the case study starts from that de
 (`pymetrix.demos()` lists them). The panel offers to open it, and **Start over** opens it again as it first was.
 Either asks to save unsaved work first, as File → Open demo project does. (With a pymetrix before extension API
 1.7 the panel cannot open a demo itself, and says where to find it in the File menu.)
-Choose a demo that does not already hold the results your steps make, or their ticks will show at once.
+Choose a demo that does not already hold the results your steps make, or their ticks will show at once: the
+consumption demo, US data from FRED with its series c, y, w and r, already holds static, dynamic, ecm, rolling and
+forecast, so name your steps' results otherwise (`fit`, say).
 Without a demo the case study starts from whatever is open; say in the text if it needs an empty project
 (**File → New session**). `level: introductory` is shown next to the title in the panel's list.
 

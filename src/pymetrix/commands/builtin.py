@@ -379,14 +379,16 @@ class OpenResult(Command):
 @command(menu="Data/Add results to dataset...")
 @dataclass(frozen=True)
 class AddToDataset(Command):
-    """Add residuals, fitted values, volatilities, forecast columns, components or factor scores to a dataset as new series.
+    """Add residuals, fitted values, volatilities, forecast columns, components, factor scores or a rolling fit's
+    coefficient paths to a dataset as new series.
 
     Choose the source object and the item to add. The dataset is replaced by an extended copy; give the new series a
-    name or accept source_item.
+    name or accept source_item. A rolling or recursive fit's coefficients (coef:) and standard errors (se:) are dated
+    by each window's last period.
     """
 
-    source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,Dataset",
-                                  help="a fit, a forecast, principal components or a factor analysis, or another dataset")]
+    source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,RollingFit,Dataset",
+                                  help="a fit, a forecast, principal components, a factor analysis, a rolling fit, or another dataset")]
     item: Annotated[str, Widget("item", depends_on="source", help="residuals, fitted values, volatility, or a column")]
     data: Annotated[str, Widget("object", source="Dataset", help="the dataset to add the series to (it is replaced by the extended one)")] = "data"
     series_name: Annotated[str, Widget("text", help="name of the new series; empty = the source's name and the item's")] = ""

@@ -120,6 +120,9 @@ def result_items(obj: Any) -> list[str]:
         return [f"scores:{c}" for c in obj.loadings.columns]
     if type(obj).__name__ == "FittedFactorModel":  # regression (Thomson) and Bartlett factor scores
         return [f"{how}:{c}" for how in ("regression", "bartlett") for c in obj.loadings.columns]
+    if type(obj).__name__ == "RollingFit":  # each coefficient's path and its standard errors, by the window's last period
+        names = obj.params.names
+        return [f"coef:{c}" for c in names] + [f"se:{c}" for c in names]
     return []
 
 
@@ -140,6 +143,8 @@ def result_series(obj: Any, item: str) -> Any:
         return obj.scores[key]
     if kind in ("regression", "bartlett"):
         return obj.scores(kind)[key]
+    if kind in ("coef", "se"):  # a rolling or recursive fit's: dated by each window's last period
+        return (obj.params if kind == "coef" else obj.se)[key]
     raise NotFoundError(f"{item!r} is not available from this object")
 
 
@@ -151,7 +156,8 @@ def result_code(source: str, item: str) -> str:
     return {"extra": f"{source}.extra[{key!r}]", "column": f"{source}[{key!r}]", "resid": f"{source}.resid[{key!r}]",
             "smoothed": f"{source}.smoothed[{key!r}]", "filtered": f"{source}.filtered[{key!r}]",
             "scores": f"{source}.scores[{key!r}]", "regression": f"{source}.scores()[{key!r}]",
-            "bartlett": f"{source}.scores('bartlett')[{key!r}]"}[kind]
+            "bartlett": f"{source}.scores('bartlett')[{key!r}]", "coef": f"{source}.params[{key!r}]",
+            "se": f"{source}.se[{key!r}]"}[kind]
 
 
 def standard_modules() -> dict[str, Any]:

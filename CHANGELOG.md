@@ -4,6 +4,11 @@
 
 ### Added
 
+- **Forecast → Revisions to a round and Forecast → Score round** (`RoundRevisions`, `ScoreRound`): two rounds in the
+  session side by side with the revisions and what changed between them (`new.compare(old)`, as a store's `compare`
+  gives for saved rounds), and a round against the outturns in the data, period by period, with each variable's RMSE,
+  MAE and mean error for the issued paths and for the model's before judgement (`rnd.score(data)`). Neither needs a
+  forecast store, so neither writes files.
 - **Demo: a quarterly projection model for Canada** (`pymetrix.demo("qpm")`, File → Open demo project and the Start
   window's Demos page). Berg, Karam and Laxton's QPM is taken from Statistics Canada's and FRED's data to 2026Q3 to a
   forecast, with every step a dialog (no typed code, so the project opens untrusted):
@@ -290,6 +295,50 @@
 
 ### Changed
 
+- **The forecast round demo is on US data** (`pymetrix.demo("forecast_round")`, Lab 3). It asks: where are US growth
+  and inflation heading over the next two years, and what does judgement add? The data are the `us_macro` snapshot
+  (FRED, as published by 11 December 2026, to 2026Q3), in place of the simulated `sample_macro`, which stays for
+  everything else. Every step is a dialog:
+  - a VAR(2) in GDP growth, PCE inflation and the federal funds rate (`var`), estimated on 1985Q1-2019Q4 (a larger VAR
+    in the logs of GDP, consumption and investment with inflation and the rate forecast the rate below zero, so it was
+    trimmed); `ly`, `lc` and `li` are still in the data;
+  - its forecast of 2026Q4-2028Q3 (`fc`) and the 2026Q3 round (`forecast_round`): growth of 2.5% in 2026Q4 and about
+    2.7% from mid-2027, inflation about 2.2%, the funds rate drifting to 3.6%;
+  - an illustrative judgement in place of the fictional port strike: a harsh winter in early 2027 (-1.0 point of
+    annualised growth in 2027Q1, +0.5 in 2027Q2), with its reason and source;
+  - the round four quarters earlier, rebuilt from the data to 2025Q3 (`previous_round`), the revisions (`revisions`)
+    and its scores against the outturns of 2025Q4-2026Q3 (`scores`: growth's RMSE 1.73 points, inflation
+    under-predicted by 1.1 points on average);
+  - the report's outline in the Report panel, and the round's fan charts titled with the question (`outlook`), on which
+    the demo opens. `live=True` reads the same ALFRED vintage.
+
+  Lab 3 (notebook and page) and its guided case study are rewritten on the same data; the notebook's structural fiscal
+  scenario is now a policy scenario (the funds rate held at 3%, a conditional forecast on the rate's own shocks).
+- **The consumption demo is on US data** (`pymetrix.demo("consumption")`, Lecture 1). It asks: how much of an extra
+  dollar of income do US households spend? The data are FRED's, as published on 11 December 2026 (one ALFRED
+  vintage), 1960Q1-2026Q3, in a new example dataset, `us_macro` (real consumption and disposable income, household net
+  worth, the 3-month bill and federal funds rates, real GDP and investment, the PCE price index and CBO's potential
+  GDP; the monthly series averaged to quarters; `scripts/make_us_macro.py`), in place of the simulated
+  `sample_macro`, which stays for everything else. Every step is a dialog, and the fits end in 2019Q4, before the
+  pandemic's income support:
+  - the static consumption function (`static`, c on y in logs) and its diagnostics: a Durbin-Watson of 0.24, and
+    Breusch-Godfrey's, White's and the CUSUM test all reject;
+  - the dynamic one (`dynamic`, with c[-1]) and an error-correction model with wealth (`ecm`, Davidson, Hendry, Srba
+    and Yeo 1978): about 23 cents of an extra dollar spent within the quarter and 73 in the long run, the
+    elasticities times the mean ratio of consumption to income (the propensities at the means, as the chart says);
+  - the propensity within the quarter over 40-quarter rolling windows (`rolling`): 0.34 on average in windows ending
+    before the 2001 tax rebates, 0.05 in those that take in the 2001 and 2008 rebates, below zero with the pandemic's
+    payments;
+  - a forecast of spending since 2020 from the dynamic fit, given income as it turned out: below its band from
+    2020Q1 to 2021Q1 (12% below the line in 2020Q2), inside it since.
+
+  The demo opens on the question, the rolling propensity with its 90% band; `live=True` reads FRED again for the
+  same vintage. The objects `data`, `static` and `dynamic` keep their names. Lecture 1 and its notebook, the Start
+  window's estimation preview and the guide's example are rewritten for the new data.
+
+- **Data → Add results to dataset… takes a rolling or recursive fit**: each coefficient's path (coef:) and its
+  standard errors (se:), dated by each window's last period, to plot or use in later steps.
+
 - **`pymetrix[all]` asks for the plugins released with 0.1.0a27, now that they are on PyPI:** pymetrix-macro,
   pymetrix-labbook, pymetrix-guide and pymetrix-assistant 0.1.0a2 and pymetrix-eviews 0.1.0a3, or later. It asks for
   pymetrix-finance 0.1.0a3 or later too (it was 0.1.0a2), the release on PyPI.
@@ -315,6 +364,18 @@
   other's refreshed ones, whichever was read first.
 
 ### Fixed
+
+- **FRED and ALFRED answer pymetrix again.** They closed the connection without a reply (RemoteDisconnected) to a
+  request whose User-Agent was only `pymetrix/<version>`, so `fred://` reads, the QPM and consumption demos' live
+  builds and the snapshot scripts failed. Every connector (FRED, the World Bank, SDMX, Statistics Canada, the Bank of
+  Canada) now sends one User-Agent, `pymetrix/<version> (+https://pymetrix.org)`.
+
+- **A dataset's Variables view gives each series' vintage in words** ("released 2026-12-11"), not as a raw
+  dictionary, so it reads in the grid and a saved result keeps it exactly.
+
+- **FRED: a vintage on a day the series was not released.** `fred://GDPC1?vintage=2026-12-11` failed with "FRED did
+  not return GDPC1" when GDP was not released on that day: ALFRED names the column by its last release before it
+  (GDPC1_20261210), which is now read.
 
 - **Daily data convert to quarters.** Data → Transform → Convert frequency… (`Dataset.to_freq`) left a period
   missing unless every day of it had a value, so a business-daily series (no weekends, holidays missing) gave no

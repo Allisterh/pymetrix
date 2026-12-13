@@ -242,7 +242,7 @@ def test_the_live_version_takes_other_countries(imf):
     assert {"dsa_IND", "dsa_BRA"} <= set(s.objects) and "dsa_ITA" not in s.objects
     assert s["rg_heatmap"].to_frame().index.tolist() == ["r_g_IND", "r_g_BRA"]
     with pytest.raises(Exception, match="only the capital_inflows and debt_sustainability demos"):
-        demo("consumption", countries=["BRA"])
+        demo("forecast_round", countries=["BRA"])
 
 
 def test_a_scenario_holds_the_weos_other_flows(s):

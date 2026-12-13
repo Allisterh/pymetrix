@@ -34,11 +34,11 @@ def test_a_log_of_a_labelled_series_is_labelled():
 
 def test_the_demos_data_describe_the_forecast_variables(round_session):
     data = round_session["data"]
-    assert [data.variables[v].label for v in ("ly", "lc", "li")] == ["Log of GDP", "Log of Consumption", "Log of Investment"]
+    assert [data.variables[v].label for v in ("gy", "pi", "r")] == ["Real GDP growth", "PCE inflation", "Federal funds rate"]
 
 
-UNITS = "log of currency units"
-TITLES = [f"Log of GDP (ly), {UNITS}", f"Log of Consumption (lc), {UNITS}", f"Log of Investment (li), {UNITS}"]
+def _titles(data):  # each panel as the round's chart names it: the label, the name and the units, from the data
+    return [f"{data.variables[v].label} ({v}), {data.variables[v].units}" for v in ("gy", "pi", "r")]
 
 
 def _start_lines(fig):
@@ -50,6 +50,7 @@ def _start_lines(fig):
 def test_the_rounds_fan_chart_names_each_series_and_marks_the_forecast_start(round_session):
     rnd = round_session["forecast_round"]
     fig = rnd.plot()
+    TITLES = _titles(round_session["data"])
     assert [p.title for p in fig.panels] == TITLES
     first = str(rnd.paths.index[0])
     assert _start_lines(fig) == [[first]] * 3  # a dashed line at the first forecast period, in every panel
@@ -71,8 +72,9 @@ def test_the_figure_code_draws_the_labels_and_the_start_line(round_session):
     from pymetrix.figure_code import matplotlib_code
 
     code = matplotlib_code(round_session["forecast_round"].plot())
-    assert repr(TITLES[0]) in code
-    assert "axvline(pd.Period('2025Q1').start_time" in code and "the forecast starts in 2025Q1" in code
+    assert repr(_titles(round_session["data"])[0]) in code
+    first = str(round_session["forecast_round"].paths.index[0])  # 2026Q4: after the data
+    assert f"axvline(pd.Period('{first}').start_time" in code and f"the forecast starts in {first}" in code
     exec(code, {})  # the code runs
 
 
@@ -80,8 +82,9 @@ def test_a_forecasts_chart_names_its_series_and_marks_the_start(round_session):
     from pymetrix.figures import forecast_figure
 
     fig = forecast_figure(round_session["fc"], round_session["data"])
-    assert fig.panels[0].title == TITLES[0]
-    assert _start_lines(fig)[0] == ["2025Q1"] and fig.footnote.startswith("Dashed line: the forecast starts in 2025Q1")
+    first = str(round_session["fc"].frame.index[0])
+    assert fig.panels[0].title == _titles(round_session["data"])[0]
+    assert _start_lines(fig)[0] == [first] and fig.footnote.startswith(f"Dashed line: the forecast starts in {first}")
     alone = forecast_figure(round_session["fc"])  # no history shown: nothing to mark
     assert _start_lines(alone)[0] == [] and alone.footnote == ""
 
@@ -100,11 +103,11 @@ def test_a_stored_round_keeps_its_labels(round_session, tmp_path):
 
     store = ForecastStore(tmp_path)
     rnd = round_session["forecast_round"]
-    assert rnd.labels["ly"] == {"label": "Log of GDP", "units": "log of currency units"}
+    assert rnd.labels["gy"]["label"] == "Real GDP growth" and rnd.labels["gy"]["units"].startswith("% a year")
     store.save(rnd)
     loaded = store.load(rnd.name)
     assert dict(loaded.labels) == {k: dict(v) for k, v in rnd.labels.items()}
-    assert loaded.plot().panels[0].title == TITLES[0]
+    assert loaded.plot().panels[0].title == _titles(round_session["data"])[0]
 
 
 # ---------------------------------------------------------------------------------------------

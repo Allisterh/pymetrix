@@ -157,7 +157,7 @@ def test_tables_read_cleanly_and_copy_exact_numbers(window):
     from pymetrix.output import bounds_text
     from pymetrix.ui.qt import _selected_text
 
-    window.show_object("dynamic")
+    window.show_object("static")  # its constant: p < 0.0001
     tabs = window.mdi.activeSubWindow().widget()
     summary = tabs.grids["Summary"]
     p_col = [summary.horizontalHeaderItem(c).text() for c in range(summary.columnCount())].index("p>|t|")

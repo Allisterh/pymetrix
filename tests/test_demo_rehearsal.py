@@ -108,9 +108,9 @@ def test_the_demo_script_runs_through_the_app(app):
         # 0:03 a step of your own, a test on it, a new sample, recalculation
         session = window.state["session"]
         steps = len(session.history)
-        app["pending"].append({"formula": "c ~ y + c[-1] + i"})
+        app["pending"].append({"formula": "c ~ y + c[-1] + w"})
         _menu(window, "Estimate/Equation")
-        assert len(session.history) == steps + 1 and "c ~ y + c[-1] + i" in session.history[-1].code
+        assert len(session.history) == steps + 1 and "c ~ y + c[-1] + w" in session.history[-1].code
         app["pending"].append({"source": "fit", "test": "breusch_godfrey"})
         _menu(window, "Test/Run test")
         assert len(session.history) == steps + 2 and session.history[-1].ok
@@ -130,7 +130,7 @@ def test_the_demo_script_runs_through_the_app(app):
         button = next(b for b in window.mdi.activeSubWindow().widget().findChildren(QtWidgets.QAbstractButton)
                       if b.text() == "Copy the step's code")
         button.click()
-        assert QtWidgets.QApplication.clipboard().text().startswith("fit = Equation('c ~ y + c[-1] + i')")
+        assert QtWidgets.QApplication.clipboard().text().startswith("fit = Equation('c ~ y + c[-1] + w')")
 
         # 0:07 models and Bayesian estimation
         app["item"] = "nk_estimation"

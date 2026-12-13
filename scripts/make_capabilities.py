@@ -209,7 +209,7 @@ GROUPS: dict[str, Group] = {
         modules=("pymetrix.forecasting", "pymetrix.stats.evaluation", "pymetrix.stats.forecast", "pymetrix.stats.signals",
                  "pymetrix.growth_at_risk", "pymetrix.fan_charts"),
         commands=("AdjustRound", "RunBacktest", "BinaryForecastScores", "CombineForecasts", "CompareBacktests",
-                  "CompareManyForecasts", "CompareRounds", "ConditionalForecast", "Forecast", "MakeFanChart", "MakeRound", "SaveRound",
+                  "CompareManyForecasts", "CompareRounds", "ConditionalForecast", "Forecast", "MakeFanChart", "MakeRound", "RoundRevisions", "SaveRound", "ScoreRound",
                   "SuperiorPredictiveAbility", "FitGrowthAtRisk", "EvaluateEarlyWarning"),
         examples=(Example("Forecast accuracy (RMSE, MAE, bias)", "forecast_accuracy", "topic:forecast-workflow"),
                   Example("Diebold-Mariano test of equal accuracy", "diebold_mariano", "topic:forecast-workflow"),

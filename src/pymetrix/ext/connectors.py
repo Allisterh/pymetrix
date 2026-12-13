@@ -59,12 +59,19 @@ __all__ = ["PLUGIN", "read_fred", "read_sdmx", "read_worldbank", "register_sdmx_
 TIMEOUT = 60
 
 
+def user_agent() -> str:
+    """The one User-Agent every pymetrix connector sends (this module's and Statistics Canada's and the Bank of
+    Canada's): its name and version with its site, the usual form for a client. FRED and ALFRED close the connection
+    without a reply when it is the name and version alone."""
+    return f"pymetrix/{__version__} (+https://pymetrix.org)"
+
+
 def _get(url: str) -> bytes:
     """Fetch a URL (tests replace this to use recorded responses)."""
     from ..models.source_files import refuse_outside_read
 
     refuse_outside_read(urllib.parse.urlsplit(url).netloc or "a data service")  # opening a project that is not trusted
-    request = urllib.request.Request(url, headers={"User-Agent": f"pymetrix/{__version__}"})
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent()})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
             return response.read()
@@ -177,9 +184,11 @@ def read_fred(source: str, **kw: Any) -> Dataset:
                f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={urllib.parse.quote(sid)}")
         table = pd.read_csv(io.BytesIO(_get(url)), na_values=["."])
         date_col = table.columns[0]
-        dated = f"{sid}_{str(vintage).replace('-', '')}" if vintage else ""  # ALFRED names the column GDPC1_20200130
-        if dated and dated in table.columns and sid not in table.columns:
-            table = table.rename(columns={dated: sid})
+        # ALFRED names the column by the vintage's own day, GDPC1_20200130: the day asked for, or the last release
+        # before it when the series was not released that day
+        dated = [c for c in table.columns if vintage and re.fullmatch(rf"{re.escape(sid)}_\d{{8}}", str(c))]
+        if len(dated) == 1 and sid not in table.columns:
+            table = table.rename(columns={dated[0]: sid})
         if sid not in table.columns:
             raise SpecificationError(f"FRED did not return {sid}: is the ID right?")
         index = _from_dates(pd.DatetimeIndex(pd.to_datetime(table[date_col])))

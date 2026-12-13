@@ -53,11 +53,12 @@ def test_demo_projects(tmp_path):
     assert list(demos()) == ["forecast_round", "consumption", "nk_estimation", "policy_and_nonlinear", "capital_inflows",
                              "debt_sustainability", "gdp_nowcast", "qpm"]
     s = demo("forecast_round")
-    assert sorted(s.objects) == ["data", "fc", "forecast_round", "var"] and len(s["forecast_round"].adjustments) == 2
-    assert "forecast_round.adjust('ly', {'2025Q1': -0.004, '2025Q2': -0.002}" in s.script()
+    assert sorted(s.objects) == ["data", "fc", "fc_previous", "forecast_round", "outlook", "previous_round", "revisions", "scores",
+                                 "var"] and len(s["forecast_round"].adjustments) == 2
+    assert "forecast_round.adjust('gy', {'2027Q1': -1.0, '2027Q2': 0.5}" in s.script()
     reopened = load_project(save_project(s, tmp_path / "demo.pymx"))
     assert reopened.script() == s.script()
-    assert np.allclose(reopened["forecast_round"].paths["ly"], s["forecast_round"].paths["ly"])
+    assert np.allclose(reopened["forecast_round"].paths["gy"], s["forecast_round"].paths["gy"])
     assert demo("consumption")["dynamic"].params.names == ("const", "y", "c[-1]")
     with pytest.raises(KeyError, match="no demo 'x'"):
         demo("x")
@@ -100,7 +101,7 @@ def test_result_windows_copy_and_fields(window):
     texts = tabs.copy_texts["Coefficients"]
     assert texts["python"] == "from pymetrix.views import view\nview(dynamic, 'Coefficients').to_frame()"
     assert texts["markdown"].startswith("| ") and texts["values"].count("\n") == 3 and "\t" in texts["excel"]
-    assert "Made by: dynamic = Equation('c ~ y + c[-1]').fit(data, method=OLS())" in tabs.copy_texts["Python access"]["markdown"]
+    assert "Made by: dynamic = Equation('c ~ y + c[-1]').fit(data, span=(None, '2019Q4'), method=OLS())" in tabs.copy_texts["Python access"]["markdown"]
     window.show_object("data")
     data_tabs = window.mdi.activeSubWindow().widget()
     assert "Python access" not in [data_tabs.tabText(i) for i in range(data_tabs.count())]  # data, not a result
@@ -110,7 +111,7 @@ def test_filter_zoom_and_demo_menu(window, monkeypatch):
     window.object_filter.setText("fitted")
     visible = [window.objects.topLevelItem(i).text(0) for i in range(window.objects.topLevelItemCount())
                if not window.objects.topLevelItem(i).isHidden()]
-    assert visible == ["dynamic", "static"]  # matched by type
+    assert visible == ["dynamic", "ecm", "static"]  # matched by type
     window.object_filter.setText("")
     window.show_object("dynamic")
     sub = window.mdi.activeSubWindow()

@@ -20,6 +20,7 @@ def responses(monkeypatch):
     asked: list[str] = []
     routes = {
         "alfredgraph.csv?id=GDPC1&vintage_date=2020-01-30": "alfred_gdpc1_20200130.csv",
+        "alfredgraph.csv?id=GDPC1&vintage_date=2020-02-03": "alfred_gdpc1_20200130.csv",  # no release that day: the last one's
         "fredgraph.csv?id=GDPC1": "fred_gdpc1.csv",
         "fredgraph.csv?id=UNRATE": "fred_unrate.csv",
         "worldbank.org/v2/country/WSM;TON/indicator/NY.GDP.MKTP.CD": None,  # by page
@@ -57,6 +58,9 @@ def test_fred(responses):
     assert responses[-1].startswith("https://alfred.stlouisfed.org/graph/alfredgraph.csv?")  # FRED's own download ignores vintages
     assert old["gdpc1"][pd.Period("2019Q3", "Q")] == pytest.approx(19121.112)  # as ALFRED had it on 2020-01-30, not as revised since
     assert str(old.frame.index[-1]) == "2019Q4"
+    # a day GDP was not released: ALFRED names the column by the last release before it (GDPC1_20200130)
+    later = Dataset.read("fred://GDPC1?vintage=2020-02-03")
+    assert later["gdpc1"][pd.Period("2019Q3", "Q")] == pytest.approx(19121.112)
     with pytest.raises(ValueError, match="different frequencies"):
         Dataset.read("fred://GDPC1,UNRATE")
     monthly = Dataset.read("fred://UNRATE")
@@ -169,3 +173,33 @@ def test_an_external_reference_is_kept_saved_and_dropped_with_replaced_values(tm
     back = Dataset.read(tmp_path / "d.parquet").variables["y"]
     assert back.external_ref == "psets://national-accounts/gdp/2026-09" and back.source_id == "GDP"
     assert data.with_series(y=data["y"] * 2).variables["y"].external_ref == ""
+
+
+def test_requests_name_pymetrix_and_its_site(monkeypatch):
+    """One User-Agent for every connector: FRED and ALFRED drop a request whose User-Agent is only pymetrix/<version>
+    (RemoteDisconnected); the site after it is the usual form, and what they answer."""
+    import urllib.request
+
+    from pymetrix import __version__
+    from pymetrix.ext import canada
+
+    sent = []
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b"observation_date,GDPC1\n2024-01-01,1.0\n"
+
+    def urlopen(request, timeout=None):
+        sent.append(request.get_header("User-agent"))
+        return Answer()
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    Dataset.read("fred://GDPC1")
+    canada._fetch("https://www150.statcan.gc.ca/t1/wds/rest/getAllCubesListLite")  # the same, from every connector
+    assert sent == [f"pymetrix/{__version__} (+https://pymetrix.org)"] * 2

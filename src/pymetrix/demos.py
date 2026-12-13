@@ -18,8 +18,17 @@ from .errors import NotFoundError, SpecificationError
 __all__ = ["demo", "demos", "headline", "missing", "needs", "title"]
 
 _DEMOS = {
-    "forecast_round": "Lab 3: a quarterly VAR forecast round with judgement (sample_macro, 2025Q1-2026Q4).",
-    "consumption": "Lecture 1: a consumption function, its diagnostics and a dynamic version (sample_macro).",
+    "forecast_round": "Where are US growth and inflation heading over the next two years, and what does judgement add? Lab 3 "
+                      "on US data (FRED, as published by 11 December 2026): a VAR in GDP growth, PCE inflation and the federal "
+                      "funds rate (estimated on 1985Q1-2019Q4) forecasts 2026Q4-2028Q3 with a fan; the 2026Q3 round adds an "
+                      "illustrative judgement with its reason and source; the round made four quarters earlier, its "
+                      "revisions and its scores against the outturns; the report's outline. pymetrix.demo(\"forecast_round\", "
+                      "live=True) reads FRED.",
+    "consumption": "How much of an extra dollar of income do US households spend? Lecture 1 on US data (FRED, 1960Q1-2026Q3, "
+                   "as published by 11 December 2026): a static consumption function and its diagnostics (Breusch-Godfrey, "
+                   "White, CUSUM), a dynamic one and an error-correction model with wealth (short- and long-run marginal "
+                   "propensities to consume), the propensity over 40-quarter rolling windows, and a forecast of spending "
+                   "since 2020 from income. pymetrix.demo(\"consumption\", live=True) reads FRED.",
     "nk_estimation": "A New Keynesian model estimated on (simulated) data: posterior mode, Metropolis-Hastings, identification "
                      "and the contribution of each observed series.",
     "policy_and_nonlinear": "The zero lower bound (OccBin), optimal policy under commitment and discretion, the best simple rule, "
@@ -52,10 +61,10 @@ _DEMOS = {
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
-    "forecast_round": ((("var", "Summary"), ("forecast_round", "Graph")),
-                       "the round's fan chart is open (the VAR behind it); its Judgement view shows the adjustment"),
-    "consumption": ((("static", "Summary"), ("dynamic", "Summary")),
-                    "the dynamic consumption function is open (the static one behind it); see its Diagnostics"),
+    "forecast_round": ((("var", "Summary"), ("forecast_round", "Judgement"), ("outlook", "Figure")),
+                       "US growth and inflation to 2028Q3; behind: judgement, VAR; see revisions, scores"),
+    "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
+                    "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("estimated", "Summary"), ("posterior", "Summary")),
                       "the posterior is open (the mode behind it); identification and contributions are in Objects"),
     "policy_and_nonlinear": ((("commitment", "Graph"), ("zlb_episode", "Graph")),
@@ -89,8 +98,10 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
 }
 
 _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missing() checks they can be had
-    "forecast_round": ("LoadExample", "GenerateSeries", "FitVAR", "Forecast", "MakeRound", "AdjustRound"),
-    "consumption": ("LoadExample", "FitEquation"),
+    "forecast_round": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
+                       "FitVAR", "Forecast", "MakeRound", "AdjustRound", "RoundRevisions", "ScoreRound", "FigureOptions"),
+    "consumption": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
+                    "FitEquation", "RunTest", "FitRolling", "AddToDataset", "PlotSeries", "Forecast"),
     "nk_estimation": ("LoadTemplate", "EstimateModel", "RunMCMC", "CheckIdentification", "DataContributions"),
     "policy_and_nonlinear": ("LoadTemplate", "OccasionallyBinding", "SolveOptimalPolicy", "OptimalSimpleRule",
                              "ParameterSweep", "SolveSecondOrder"),
@@ -312,24 +323,29 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     read the IMF (``live=True``: the same steps on the data as they are today, which File → Refresh data… brings up to
     date), for their countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED
     (``live=True``: the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``); the
-    QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key)."""
-    from .commands import AdjustRound, FitEquation, FitVAR, Forecast, GenerateSeries, LoadExample, MakeRound, Session
+    QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption
+    and forecast round demos, FRED (``live=True``: the same ALFRED vintage read again; no key)."""
+    from .commands import Session
 
     if name not in _DEMOS:
         raise NotFoundError(f"no demo {name!r}; demos: {', '.join(_DEMOS)}")
     s = Session()
     s.demo = name
+    if live and name not in ("forecast_round", "consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
+        raise SpecificationError("only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and "
+                                 "qpm demos read their data live (live=True)")
     if name in ("nk_estimation", "policy_and_nonlinear"):
         _models(s, name)
         s.dirty = False  # as opened: nothing changed yet
         return s
     if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
         raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
-    if live and name not in ("capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
-        raise SpecificationError("only the capital_inflows, debt_sustainability, gdp_nowcast and qpm demos read their data "
-                                 "live (live=True)")
     if name == "qpm":
         _qpm(s, live)
+        s.dirty = False
+        return s
+    if name == "consumption":
+        _consumption(s, live)
         s.dirty = False
         return s
     if name == "gdp_nowcast":
@@ -340,17 +356,7 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         (_capital_inflows if name == "capital_inflows" else _debt_sustainability)(s, live or countries is not None, countries)
         s.dirty = False
         return s
-    s.run(LoadExample())
-    if name == "forecast_round":
-        for series, formula in (("ly", "log(y)"), ("lc", "log(c)"), ("li", "log(i)")):
-            s.run(GenerateSeries(series, formula))
-        s.run(FitVAR("ly, lc, li", lags="2"))
-        s.run(Forecast("var", "2025Q1", "2026Q4", name="fc"))
-        s.run(MakeRound("fc", "2024Q4 round"))
-        s.run(AdjustRound("forecast_round", "ly", "2025Q1=-0.004, 2025Q2=-0.002", "port strike cuts output in early 2025"))
-    else:
-        s.run(FitEquation("c ~ y", name="static"))
-        s.run(FitEquation("c ~ y + c[-1]", name="dynamic"))
+    _forecast_round(s, live)
     s.dirty = False  # as opened: nothing changed yet
     return s
 
@@ -958,3 +964,285 @@ def _qpm(s: Any, live: bool = False) -> None:
                            labels="baseline: Policy rate by the model's rule\nrate_held: Rate held at 2.48% in 2026Q4, 2.75% in 2027Q1"))
     s.run(PolicyRuleBenchmarks("rs", "pi4", data="filtered_mvf", gap="y_gap", inflation_target="pi_tar", neutral_rate="rr_bar",
                                name="rules"))
+
+
+# The consumption demo (_consumption): US data from FRED, one ALFRED vintage, 1960Q1-2026Q3; fits to 2019Q4
+_C_VINTAGE, _C_START, _C_END = "2026-12-11", "1960Q1", "2026Q3"  # scripts/make_us_macro.py: the snapshot us_macro
+_C_FIT_END = "2019Q4"  # the fits end before the pandemic, whose income support (2020-2021) no consumption function fits
+_C_READS = (("PCECC96,GDPC1,GPDIC1,TNWBSHNO,GDPPOT", "1960Q1", "2026Q3"),  # quarterly
+            ("DSPIC96,PCEPI,TB3MS,FEDFUNDS", "1960-01", "2026-09"))  # monthly, averaged to quarters
+_C_SERIES = {  # the demo's series: formula, label, units, source
+    "c": ("log(pcecc96)", "Real personal consumption expenditures (log)",
+          "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+          "BEA: PCECC96, via FRED (ALFRED vintage of 2026-12-11)"),
+    "y": ("log(dspic96)", "Real disposable personal income (log)",
+          "log of billions of chained 2017 dollars, seasonally adjusted at annual rates, average of the quarter's months",
+          "BEA: DSPIC96, via FRED (ALFRED vintage of 2026-12-11)"),
+    "w": ("log(tnwbshno/pcepi)", "Real household net worth (log)",
+          "log of households' and nonprofits' net worth at the quarter's end (millions of dollars) over the PCE price "
+          "index (2017=100, average of the quarter's months)",
+          "Federal Reserve Board, Financial Accounts of the United States (Z.1), B.101: TNWBSHNO; BEA: PCEPI; via FRED "
+          "(ALFRED vintage of 2026-12-11)"),
+    "r": ("tb3ms", "3-month Treasury bill rate", "percent a year, average of the quarter's months",
+          "Federal Reserve Board, H.15: TB3MS, via FRED (ALFRED vintage of 2026-12-11)"),
+}
+_C_QUESTION = "How much of an extra dollar of income do US households spend?"
+_C_EVENTS = "2001Q3=2001 tax rebates, 2008Q2=2008 stimulus payments, 2020Q2=2020 payments"  # when each enters the windows
+_C_ROLLING = 40  # quarters: ten years in each window
+_C_MPC = {"label": "Spending out of an extra dollar of income within the quarter (40-quarter rolling windows)",
+          "units": "dollars of real consumption per dollar of real disposable income (chained 2017 dollars)",
+          "source": "rolling: the slope of d(pcecc96) ~ d(dspic96) by least squares in each 40-quarter window, dated by "
+                    "its last quarter (BEA: PCECC96, DSPIC96, via FRED)"}
+_C_MPC_SE = {"label": "Standard error of the within-quarter MPC", "units": "dollars per dollar",
+             "source": "rolling: the slope's standard error in each window (classic)"}
+
+
+def us_macro_file() -> str:
+    """Where the consumption demo's FRED snapshot is installed (us_macro, Parquet), for File → Load data…: read as a
+    file, a project and an exported script keep a copy of it (scripts/make_us_macro.py builds it)."""
+    from .datasets import path
+
+    return str(path("us_macro"))
+
+
+def mpcs(ecm: Any, data: Any, end: str = _C_FIT_END) -> dict[str, float]:
+    """The consumption demo's marginal propensities to consume from its error-correction model, ``d(c) ~ d(y) + d(w) +
+    c[-1] + y[-1] + w[-1]`` in logs: the elasticities (short run, the coefficient on d(y); long run, -y[-1]/c[-1]; of
+    wealth, -w[-1]/c[-1]) times the sample's mean ratio of consumption to income (or to real net worth, in the same
+    units), over the fit's own sample (``data`` from 1960 to ``end``). An elasticity times a ratio at the means: the
+    propensities of the average quarter, not constants of the model."""
+    import pandas as pd
+
+    p = dict(zip(ecm.params.names, (float(v) for v in ecm.params.values)))
+    frame = data.frame.loc[pd.Period(_C_START, "Q"):pd.Period(end, "Q")]
+    ratio_y = float((frame["pcecc96"] / frame["dspic96"]).mean())  # both billions of chained 2017 dollars
+    ratio_w = float((frame["pcecc96"] / (frame["tnwbshno"] / frame["pcepi"] * 100 / 1000)).mean())  # net worth in billions of 2017 dollars
+    out = {"elasticity_short": p["d(y)"], "elasticity_long": -p["y[-1]"] / p["c[-1]"], "elasticity_wealth": -p["w[-1]"] / p["c[-1]"],
+           "c_over_y": ratio_y, "c_over_w": ratio_w}
+    out.update(short=out["elasticity_short"] * ratio_y, long=out["elasticity_long"] * ratio_y,
+               wealth=out["elasticity_wealth"] * ratio_w, adjustment=-p["c[-1]"])
+    return out
+
+
+def _consumption(s: Any, live: bool = False) -> None:
+    """How much of an extra dollar of income do US households spend? Lecture 1's consumption function on US data:
+    each step a dialog command, on FRED's data.
+
+    The data. Offline (the default) the snapshot us_macro installed with pymetrix: nine series as ALFRED had them on
+    11 December 2026, 1960Q1-2026Q3 (2026Q3 the last quarter of real consumption and of the Financial Accounts),
+    exactly what the FRED connector returns for them (scripts/make_us_macro.py), the monthly ones averaged to quarters.
+    Read as a file, so a project and an exported script keep a copy, checked by its SHA-256. Live, the same two reads go
+    to ALFRED for the same vintage, and the monthly series are averaged to quarters by Convert frequency: the same data.
+    All are works of the US government in the public domain (BEA, the Federal Reserve Board, CBO; FRED: "Public Domain:
+    Citation Requested"). The demo's series are generated from them: c, log real consumption (PCECC96); y, log real
+    disposable income (DSPIC96); w, log real household net worth (TNWBSHNO, nominal, over the PCE price index PCEPI);
+    r, the 3-month bill rate (TB3MS), there to try in an equation of one's own. Each has its label, units and source
+    (Series info).
+
+    The steps. A static consumption function, c on y by least squares (static: Keynes's, as an elasticity), and its
+    diagnostics: Breusch and Godfrey's test for serial correlation (4 lags), White's for heteroskedasticity, and the
+    CUSUM of recursive residuals for stability. A Durbin-Watson near 0.2 and all three rejected: the static fit's
+    R-squared near 1 is two trending series, not a consumption function (Granger and Newbold 1974). A dynamic one, c on
+    y and its own lag (dynamic: a partial adjustment, Brown 1952), and an error-correction model with wealth (ecm:
+    Davidson, Hendry, Srba and Yeo 1978; wealth as in Ando and Modigliani's life-cycle model, 1963), d(c) on d(y), d(w)
+    and the lagged levels c, y and w, whose coefficients give the long run (Engle and Granger 1987). Its residuals pass
+    the CUSUM test but still fail Breusch and Godfrey's and White's, so its standard errors are Newey and West's (HAC);
+    a lag of d(c), or DHSY's four-quarter differences, are the next things to try. All three are
+    estimated on 1960Q1-2019Q4: the pandemic's income support (2020-2021) moved income far from spending in a way no
+    consumption function of this kind fits. The fits are in logs, so their coefficients are elasticities; the marginal
+    propensities to consume (MPC) are those elasticities times the sample's mean ratio of consumption to income (0.89),
+    the propensities of the average quarter (``mpcs``). The rolling window (rolling) regresses the change in real
+    consumption on the change in real disposable income, both in chained 2017 dollars, over 40-quarter windows from
+    1960 to 2026: its slope is the share of an extra dollar spent within the quarter, in dollars, at each window's end,
+    with its standard error; the demo opens on it with its 90% band (extra_dollar), the ECM's two propensities marked.
+    Last, a dynamic forecast of c from 2020Q1 to 2026Q3 from the dynamic fit, given income as it turned out, with its
+    95% interval (forecast): what the pre-pandemic consumption function says households would have spent.
+
+    What it shows (vintage of 11 December 2026): about 23 cents of an extra dollar spent within the quarter and 73 in
+    the long run (ecm), with about 3 cents of an extra dollar of wealth a year; the dynamic fit's are 7 and 90 cents.
+    The within-quarter propensity averaged 0.34 in the windows ending before the 2001 tax rebates (0.05 to 0.58) and
+    0.05 in those ending from 2001Q3 to 2019Q4 (-0.06 to 0.22), which take in the 2001 rebates and the 2008 stimulus
+    payments, sent in a lump and spent over months (Johnson, Parker and Souleles 2006; Parker, Souleles, Johnson and
+    McClelland 2013); with the pandemic's payments it falls below zero (-0.79 in 2020Q3, -0.30 at the end): income
+    rose as spending fell. Spending fell below the forecast's band from 2020Q1 to 2021Q1 (12% below it in 2020Q2:
+    lockdowns, then excess saving) and has been inside it, a little below the line, since 2021Q2.
+
+    References: Ando, A. and Modigliani, F. (1963), "The 'life cycle' hypothesis of saving", American Economic Review
+    53(1); Brown, T. M. (1952), "Habit persistence and lags in consumer behaviour", Econometrica 20(3); Davidson, J.,
+    Hendry, D., Srba, F. and Yeo, S. (1978), "Econometric modelling of the aggregate time-series relationship between
+    consumers' expenditure and income", Economic Journal 88; Engle, R. F. and Granger, C. W. J. (1987), "Co-integration
+    and error correction", Econometrica 55(2); Granger, C. W. J. and Newbold, P. (1974), "Spurious regressions in
+    econometrics", Journal of Econometrics 2(2); Johnson, D. S., Parker, J. A. and Souleles, N. S. (2006), "Household
+    expenditure and the income tax rebates of 2001", American Economic Review 96(5); Kaplan, G. and Violante, G. L.
+    (2014), "A model of the consumption response to fiscal stimulus payments", Econometrica 82(4); Parker, J. A.,
+    Souleles, N. S., Johnson, D. S. and McClelland, R. (2013), "Consumer spending and the economic stimulus payments
+    of 2008", American Economic Review 103(6).
+
+    Caveats, on the charts' notes: aggregate data, so a propensity of the average dollar, not of any household (those
+    with little cash spend much more: Kaplan and Violante 2014); logs, so elasticities, the MPCs at the means; chained
+    dollars do not add up exactly; the vintage's data are revised history, not what was known at the time.
+    """
+    from .commands import (AddSeriesFrom, AddToDataset, ConvertFrequency, FitEquation, FitRolling, Forecast, GenerateSeries,
+                           LoadData, LoadFromConnector, PlotSeries, RunTest, SeriesInfo)
+
+    if live:  # ALFRED's vintage read again: the two reads of the snapshot, the monthly one averaged to quarters
+        (quarterly, q_start, q_end), (monthly, m_start, m_end) = _C_READS
+        s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
+        s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
+        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom("data", "monthly_q"))
+    else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
+        s.run(LoadData(us_macro_file(), name="data"))
+    for series, (formula, label, units, source) in _C_SERIES.items():
+        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
+    s.run(FitEquation("c ~ y", name="static", end=_C_FIT_END))  # Keynes's consumption function, in logs
+    s.run(RunTest("static", "breusch_godfrey", options="lags=4", name="serial_correlation"))
+    s.run(RunTest("static", "white", name="heteroskedasticity"))
+    s.run(RunTest("static", "cusum", name="stability"))
+    s.run(FitEquation("c ~ y + c[-1]", name="dynamic", end=_C_FIT_END))  # partial adjustment
+    # DHSY, with wealth; HAC standard errors: its residuals still fail Breusch-Godfrey's and White's tests (not CUSUM)
+    s.run(FitEquation("d(c) ~ d(y) + d(w) + c[-1] + y[-1] + w[-1]", cov="hac", name="ecm", end=_C_FIT_END))
+    s.run(FitRolling("d(pcecc96) ~ d(dspic96)", window=_C_ROLLING, name="rolling"))  # dollars on dollars: the MPC itself
+    s.run(AddToDataset("rolling", "coef:d(dspic96)", series_name="mpc"))
+    s.run(AddToDataset("rolling", "se:d(dspic96)", series_name="mpc_se"))
+    s.run(SeriesInfo("data", "mpc", json.dumps(_C_MPC)))
+    s.run(SeriesInfo("data", "mpc_se", json.dumps(_C_MPC_SE)))
+    m = mpcs(s["ecm"], s["data"])
+    s.run(PlotSeries("mpc", data="data", kind="fan", coverages="90", start="1970Q1", name="extra_dollar", title=_C_QUESTION,
+                     reference=f"{m['long']:.2f}=ecm: long run, {m['short']:.2f}=ecm: short run, 0", events=_C_EVENTS,
+                     subtitle=f"Spent within the quarter: {_C_ROLLING}-quarter rolling windows, each dated by its last quarter; 90% bands",
+                     footnote=f"ecm, 1960Q1-{_C_FIT_END}: MPCs {m['short']:.2f} (short run) and {m['long']:.2f} (long run), "
+                              f"its elasticities {m['elasticity_short']:.3f} and {m['elasticity_long']:.3f} times the mean "
+                              f"ratio of consumption to income, {m['c_over_y']:.3f}.\n"
+                              "Aggregate data: the average dollar's propensity, not any household's. Chained 2017 dollars.\n"
+                              f"Data: BEA, Federal Reserve Board via FRED (vintage {_C_VINTAGE}). "
+                              "Next: static's Diagnostics, dynamic, ecm, forecast."))
+    s.run(Forecast("dynamic", "2020Q1", _C_END, dynamic=True, name="forecast"))  # given income as it turned out
+
+
+# The forecast round demo (_forecast_round): Lab 3 on US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)
+_R_QUESTION = "Where are US growth and inflation heading over the next two years, and what does judgement add?"
+_R_FIT = ("1985Q1", "2019Q4")  # after the Volcker disinflation, before the pandemic, whose quarters no VAR of this size fits
+_R_FORECAST = ("2026Q4", "2028Q3")  # eight quarters from the snapshot's last (2026Q3)
+_R_PREVIOUS = ("2025Q4", "2027Q3")  # the previous round's: the data truncated four quarters earlier (to 2025Q3)
+_R_ROUNDS = ("2026Q3 round", "2025Q3 round")  # each round named by its last quarter of data
+_R_SERIES = {  # the demo's series: formula, label, units, source
+    "ly": ("log(gdpc1)", "Real GDP (log)", "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+           "BEA: GDPC1, via FRED (ALFRED vintage of 2026-12-11)"),
+    "lc": ("log(pcecc96)", "Real personal consumption expenditures (log)",
+           "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+           "BEA: PCECC96, via FRED (ALFRED vintage of 2026-12-11)"),
+    "li": ("log(gpdic1)", "Real gross private domestic investment (log)",
+           "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+           "BEA: GPDIC1, via FRED (ALFRED vintage of 2026-12-11)"),
+    "gy": ("400*dlog(gdpc1)", "Real GDP growth", "% a year, annualised",
+           "BEA: GDPC1, via FRED (ALFRED vintage of 2026-12-11)"),
+    "pi": ("400*dlog(pcepi)", "PCE inflation", "% a year, annualised",
+           "BEA: PCEPI, via FRED (ALFRED vintage of 2026-12-11)"),
+    "r": ("fedfunds", "Federal funds rate", "% a year, quarterly average",
+          "Federal Reserve Board, H.15: FEDFUNDS, via FRED (ALFRED vintage of 2026-12-11)"),
+}
+_R_JUDGEMENT = "2027Q1=-1.0, 2027Q2=0.5"  # GDP growth, percentage points (annualised)
+_R_REASON = ("Illustrative, not a real event: suppose a harsh winter in January-February 2027 takes 1 point off annualised "
+             "growth in 2027Q1, half made up in 2027Q2. Source: an assumption, of the order estimated for the winter of "
+             "2014 (Bloesch and Gourio 2015, Chicago Fed Economic Perspectives 39(1))")
+_R_NOTES = ("VAR(2) in GDP growth, PCE inflation and the federal funds rate, estimated on 1985Q1-2019Q4; FRED data as "
+            "published by 11 December 2026. Conditional on the model and the judgement: not a forecast by any institution.")
+
+
+def _forecast_round(s: Any, live: bool = False) -> None:
+    """Where are US growth and inflation heading over the next two years, and what does judgement add? Lab 3's forecast
+    round on US data: each step a dialog command, on FRED's data.
+
+    The data. Offline (the default) the snapshot us_macro installed with pymetrix, which the consumption demo reads too:
+    FRED's series as ALFRED had them on 11 December 2026, 1960Q1-2026Q3 (2026Q3 the last quarter of GDP), the monthly
+    ones averaged to quarters (scripts/make_us_macro.py). Read as a file, so a project and an exported script keep a
+    copy, checked by its SHA-256. Live, the same two reads go to ALFRED for the same vintage: the same data. All are works
+    of the US government in the public domain (BEA, the Federal Reserve Board; FRED: "Public Domain: Citation
+    Requested"). The demo's series are generated from them, each with its label, units and source (Series info): gy,
+    real GDP growth (GDPC1), and pi, PCE inflation (PCEPI), both the quarter's change annualised (400 x log change); r,
+    the effective federal funds rate (FEDFUNDS, the quarter's average); and the logs of real GDP, consumption and
+    investment (ly, lc, li), Lab 3's variables on sample_macro, there to try the larger VAR.
+
+    The steps. (1) A VAR with two lags in gy, pi and r (Sims 1980), by least squares on 1985Q1-2019Q4: after the
+    Volcker disinflation, before the pandemic, whose quarters (GDP growth of -33% and +30% annualised) would dominate any
+    VAR this size fits. It is stable (largest root 0.95) and leaves little dynamics in its residuals (portmanteau p
+    0.14; 1 of 108 residual correlations outside the 95% band). The larger VAR, in the levels ly, lc, li, pi and r, was
+    tried first and trimmed: on the same sample it forecasts the policy rate below zero by 2028 and GDP flat. (2) Its
+    forecast of 2026Q4-2028Q3, eight quarters from the snapshot's last, with 95% intervals (fc), which allow for the
+    shocks, not for uncertainty about the coefficients. (3) The 2026Q3 round (forecast_round): the forecast as a record
+    of when, from which data and with which notes, whose fan has 30%, 60% and 90% bands; then the judgement, GDP growth
+    lowered by 1 point in 2027Q1 and raised by 0.5 in 2027Q2 for an illustrative harsh winter, with its reason and its
+    source (Judgement). It is an assumption, not a real event: of the order estimated for the winter of 2014 (Bloesch
+    and Gourio 2015). (4) The round four quarters earlier (previous_round), rebuilt from the same vintage cut at 2025Q3:
+    the same VAR (its sample ends in 2019Q4) forecasting 2025Q4-2027Q3; and the revisions to the overlapping quarters,
+    with what changed between the rounds (revisions: Forecast > Revisions to a round). (5) The previous round against
+    the four quarters that came in since, 2025Q4-2026Q3 (scores: Forecast > Score round). (6) The report's outline in
+    the Report panel: the fan charts, the judgement, the revisions, the scores and the VAR; exporting it (the Report
+    panel's Export..., or File > Export > Report) writes the file, which opening a demo never does. The demo opens on
+    the round's fan charts, titled with the question (outlook).
+
+    What it shows (vintage of 11 December 2026). Growth of 2.5% in 2026Q4 and about 2.7% a year from mid-2027 (the
+    model's 3.0% in 2027Q1 lowered to 2.0% by the judgement, 2.75% raised to 3.25% in 2027Q2), with a 90% band about
+    7 points wide; PCE inflation of 2.1% in 2026Q4 and about 2.2% after, near the Federal Reserve's 2% goal; the funds
+    rate drifting from 3.75% to 3.6% by 2028Q3. Against the 2025Q3 round, growth is revised down 0.3 points in 2026Q4,
+    down 0.7 in 2027Q1 and up 0.5 in 2027Q2 (mostly the judgement), inflation down by up to 0.2 points and the rate by
+    0.2-0.4 points: the data since 2025Q3 (rate cuts, and inflation of 4.1% and 4.9% in 2026Q1 and Q2 that fell back to
+    2.1% in 2026Q3). The 2025Q3
+    round itself missed growth (RMSE 1.73 points over four quarters, worst in 2025Q4: 3.26% forecast, 0.21% outturn),
+    under-predicted inflation (mean error +1.12) and over-predicted the funds rate by about half a point throughout
+    (mean error -0.52). Four quarters are a record, not a test: the lab's backtest is the model's track record.
+
+    References: Bloesch, J. and Gourio, F. (2015), "The effect of winter weather on U.S. economic activity", Federal
+    Reserve Bank of Chicago, Economic Perspectives 39(1); Clements, M. P. and Hendry, D. F. (1998), Forecasting Economic
+    Time Series, Cambridge University Press; Diebold, F. X. and Mariano, R. S. (1995), "Comparing predictive accuracy",
+    Journal of Business and Economic Statistics 13(3); Litterman, R. B. (1986), "Forecasting with Bayesian vector
+    autoregressions: five years of experience", Journal of Business and Economic Statistics 4(1); Sims, C. A. (1980),
+    "Macroeconomics and reality", Econometrica 48(1); Stock, J. H. and Watson, M. W. (2001), "Vector autoregressions",
+    Journal of Economic Perspectives 15(4).
+
+    Caveats, on the chart's notes: conditional on the model and the judgement, not a forecast by any institution; the
+    data are as published at the snapshot's vintage (revised history), so the previous round is rebuilt, not the one
+    that could have been made in 2025, and it is scored against revised outturns, not first releases; the judgement is
+    illustrative.
+    """
+    from .commands import (AddSeriesFrom, AdjustRound, ConvertFrequency, FigureOptions, FitVAR, Forecast, GenerateSeries, LoadData,
+                           LoadFromConnector, MakeRound, RoundRevisions, ScoreRound, SeriesInfo)
+
+    if live:  # ALFRED's vintage read again, as the consumption demo reads it: the same data as the snapshot
+        (quarterly, q_start, q_end), (monthly, m_start, m_end) = _C_READS
+        s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
+        s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
+        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom("data", "monthly_q"))
+    else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
+        s.run(LoadData(us_macro_file(), name="data"))
+    for series, (formula, label, units, source) in _R_SERIES.items():  # 1. the data
+        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
+    s.run(FitVAR("gy, pi, r", lags="2", start=_R_FIT[0], end=_R_FIT[1], name="var"))  # the model
+    s.run(Forecast("var", *_R_FORECAST, data="data", name="fc"))  # 2. the baseline
+    new, old = _R_ROUNDS
+    s.run(MakeRound("fc", new, notes=_R_NOTES, name="forecast_round"))  # 3. the round, and judgement
+    s.run(AdjustRound("forecast_round", "gy", _R_JUDGEMENT, _R_REASON))
+    s.run(Forecast("var", *_R_PREVIOUS, data="data", name="fc_previous"))  # 4. the previous round, and the revisions
+    s.run(MakeRound("fc_previous", old, notes=_R_NOTES, name="previous_round"))  # rebuilt from the same vintage
+    s.run(RoundRevisions("previous_round", "forecast_round", name="revisions"))
+    s.run(ScoreRound("previous_round", data="data", name="scores"))  # 5. the previous round against the outturns
+    s.run(FigureOptions("forecast_round", title=_R_QUESTION, name="outlook",
+                        subtitle=f"The {new}: a VAR's forecast to {_R_FORECAST[1]}, with judgement; 30%, 60% and 90% bands",
+                        footnote="Conditional on the model and an illustrative judgement (a harsh winter in early 2027): not a "
+                                 "forecast by any institution.\nData: BEA, Federal Reserve Board via FRED, as published by "
+                                 f"11 December 2026 (vintage {_C_VINTAGE}). Next: Judgement, revisions, scores."))
+    # 6. the report: its outline, in the Report panel (saved with the project); exporting it writes the file (File >
+    # Export > Report), which opening a demo never does
+    s.add_report_heading(f"US outlook: the {new}", level=1)
+    s.add_report_text(f"{_R_QUESTION} {_R_NOTES}")
+    s.add_to_report("outlook", caption="Growth, inflation and the policy rate: the round's fan charts")
+    s.add_to_report("forecast_round", "Judgement", caption="The judgement, with its reason and source (illustrative)")
+    s.add_report_heading("Since the last round", level=2)
+    s.add_to_report("revisions", caption=f"Revisions from the {old} (data to 2025Q3) to the {new}")
+    s.add_to_report("scores", caption=f"The {old} against the outturns, 2025Q4-2026Q3")
+    s.add_report_heading("The model", level=2)
+    s.add_to_report("var", "Summary", caption=f"VAR(2) in gy, pi and r, {_R_FIT[0]}-{_R_FIT[1]}")

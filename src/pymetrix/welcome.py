@@ -64,8 +64,8 @@ SLIDES: tuple[Slide, ...] = (
     Slide("forecast", "Forecast", "Run a forecast round.",
           "Open a quarterly VAR forecast, see the uncertainty bands, and inspect a judgemental adjustment with its "
           "reason.", "forecast.png",
-          "Preview of the forecast demo: log output observed to 2024Q4, then the forecast with uncertainty bands to "
-          "2026Q4, and the judgement \"port strike cuts output in early 2025\".",
+          "Preview of the forecast demo: US GDP growth observed to 2026Q3, then the forecast with uncertainty bands to "
+          "2028Q3, and the judgement for an illustrative harsh winter in 2027Q1-Q2.",
           Action("demo", "forecast_round", "Open forecast demo",
                  "a finished quarterly VAR forecast round with judgement: its fan chart opens, and History shows each step"),
           Action("topic", "howto-run-a-forecast-round", "Read the forecast walkthrough",
@@ -85,10 +85,11 @@ SLIDES: tuple[Slide, ...] = (
     Slide("estimation", "Estimation", "Fit and check an equation.",
           "Open a consumption equation, inspect the residuals, and compare the static and dynamic specifications.",
           "estimation.png",
-          "Preview of the consumption demo: the residuals of the dynamic consumption function over the sample, "
-          "with its Diagnostics view named.",
+          "Preview of the consumption demo: the residuals of the static US consumption function, 1960 to 2019, "
+          "long swings with a Durbin-Watson statistic of 0.24, with its Diagnostics view named.",
           Action("demo", "consumption", "Open estimation demo",
-                 "a static and a dynamic consumption function: the dynamic one opens, with its Diagnostics a click away"),
+                 "US consumption and income: how much of an extra dollar households spend, from a static fit, its "
+                 "diagnostics and a dynamic one"),
           Action("topic", "howto-estimate-and-test-an-equation", "Read the estimation walkthrough",
                  "estimating an equation and testing its residuals, in the app and in Python"),
           "howto-estimate-and-test-an-equation",

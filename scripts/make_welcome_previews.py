@@ -6,7 +6,8 @@
 Each preview is 900 by 420 pixels on a transparent background, drawn in mid-tone colours that read on a light and a
 dark window alike (the app's palette shows through), then reduced to a palette of colours so each file stays small.
 They are illustrative, labelled "Preview" in the app, and may drift a little from the live output; any text in them
-is the demo's own (the forecast's judgement reason, the demos' names, the consumption demo's steps). The models
+is the demo's own (the forecast's judgement reason, the demos' names, the consumption demo's steps, their sample
+left out to fit the line). The models
 preview is a drawn diagram of the policy demo's steps, so the pymetrix-macro plugin is not needed to draw it.
 """
 
@@ -84,17 +85,18 @@ def forecast():
 
     s = demo("forecast_round")
     rnd = s.objects["forecast_round"]
-    actual = s.objects["data"].frame["ly"].loc[:"2024Q4"].tail(12)
-    future = rnd.paths["ly"]
-    se = rnd.paths["ly_se"].to_numpy()
-    adjusted = [a for a in rnd.adjustments if a["variable"] == "ly"]
-    reason = adjusted[0]["reason"]  # the demo's own: "port strike cuts output in early 2025"
+    actual = s.objects["data"].frame["gy"].loc[:rnd.data_end].tail(12)
+    future = rnd.paths["gy"]
+    se = rnd.paths["gy_se"].to_numpy()
+    adjusted = [a for a in rnd.adjustments if a["variable"] == "gy"]
+    changes = ", ".join(f"{a['change']:+.1f}" for a in adjusted)  # the demo's: -1.0 in 2027Q1, +0.5 in 2027Q2
     when = f"{adjusted[0]['period']}–{adjusted[-1]['period'][-2:]}" if len(adjusted) > 1 else adjusted[0]["period"]
+    reason = f"an illustrative harsh winter ({changes} points)"
     x = np.arange(len(actual))
     p = np.arange(x[-1], len(actual) + len(future))
     y = np.r_[actual.iloc[-1], future.to_numpy()]
     fig = figure()
-    heading(fig, "Log output", f"Quarterly VAR · observed through {actual.index[-1]}")
+    heading(fig, "US GDP growth, % a year", f"Quarterly VAR · FRED data through {actual.index[-1]}")
     ax = axes(fig, (0.09, 0.27, 0.88, 0.53))
     for width, alpha in ((1.645, 0.16), (1.04, 0.22), (0.52, 0.30)):
         d = np.r_[0, se * width]
@@ -111,7 +113,7 @@ def forecast():
                          facecolor=FILL, edgecolor=EDGE, linewidth=1)
     fig.patches.append(box)
     fig.text(0.05, 0.085, "Judgement", fontsize=14, fontweight="bold", va="center")
-    fig.text(0.19, 0.085, f"ly, {when}: {reason}", fontsize=14, va="center")
+    fig.text(0.19, 0.085, f"gy, {when}: {reason}", fontsize=14, va="center")
     save(fig, slide("forecast").asset)
 
 
@@ -143,9 +145,10 @@ def estimation():
     from pymetrix import demo
 
     s = demo("consumption")
-    resid = s.objects["dynamic"].resid
+    resid = s.objects["static"].resid
     fig = figure()
-    heading(fig, "dynamic: c ~ y + c[-1]", "Residuals · OLS on sample_macro")
+    dw = s.objects["static"].stats["durbin_watson"]
+    heading(fig, "static: c ~ y", f"Residuals · OLS on US data, 1960-2019 · Durbin-Watson {dw:.2f}")
     for k, tab in enumerate(("Summary", "Graph", "Diagnostics")):
         x = 0.55 + k * 0.145
         chosen = tab == "Diagnostics"
@@ -220,7 +223,9 @@ def models():
 def reproducibility():
     from pymetrix import demo
 
-    code = [line for line in demo("consumption").script().splitlines() if line and not line.startswith("from ")]
+    steps = ("static = ", "serial_correlation = ", "dynamic = ")  # three of its steps: two fits and a test between
+    code = [line.replace("span=(None, '2019Q4'), ", "") for line in demo("consumption").script().splitlines()
+            if line.startswith(steps)]
     fig = figure()
     heading(fig, "History → Python", "The consumption demo's steps, as File → Export → Script saves them")
     fig.patches.append(FancyBboxPatch((0.03, 0.30), 0.94, 0.47, boxstyle="round,pad=0,rounding_size=0.015",

@@ -533,6 +533,80 @@ class CompareRounds(Command):
         return self.to_call().to_code()
 
 
+@command(menu="Forecast/Revisions to a round...")
+@dataclass(frozen=True)
+class RoundRevisions(Command):
+    """Two rounds in the session side by side, with the revisions between them: no store needed.
+
+    For each variable the table shows both rounds' paths and the revision (the later round less the earlier), period by
+    period, over the periods either has. Its notes say what changed between the rounds besides the numbers: the data
+    they started from, the model and its sample, the forecast's settings and periods, the conditions, and each judgement
+    added, removed or changed with its reason. Compare rounds does the same for rounds saved in a store.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = _TOPICS
+
+    old: Annotated[str, Widget("object", source="ForecastRound", help="the earlier round; revisions are measured from it")]
+    new: Annotated[str, Widget("object", source="ForecastRound", help="the later round; each revision is its value less the earlier one's")]
+    variables: Annotated[str, Widget("text", help="variables; empty = all both rounds have")] = ""
+    name: str = "revisions"
+
+    def validate(self, session: Session) -> list[str]:
+        problems = [f"no object named {n!r}" for n in (self.old, self.new) if n not in session.objects]
+        if not problems and self.old == self.new:
+            problems.append("choose two different rounds")
+        return problems
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        return make_call("pymetrix:forecast_round.compare", Ref(self.new), output=self.name, recorded_by=self.command_id,
+                         earlier=Ref(self.old), variables=_names(self.variables) or None)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Forecast/Score round...")
+@dataclass(frozen=True)
+class ScoreRound(Command):
+    """A round's forecasts against what happened: each forecast period with an outturn in the data, its horizon, the
+    issued forecast, the model's before judgement, the outturn and the error (outturn less forecast).
+
+    The notes give each variable's RMSE, MAE and mean error, for the issued paths and, where judgement changed them,
+    for the model's, so the judgement is scored too. The outturns are the data as they are now: revised figures, not
+    the first releases the round would have been judged on at the time (load a vintage to score against those). A
+    handful of outturns is a record, not a test: Backtest gives a model's track record over many origins.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = _TOPICS
+
+    round: Annotated[str, Widget("object", source="ForecastRound", help="the round to score, made before the outturns came in")]
+    data: Annotated[str, Widget("object", source="Dataset", help="the data with the outturns")] = "data"
+    variables: Annotated[str, Widget("text", help="variables; empty = all the round's that the data have")] = ""
+    name: str = "scores"
+
+    def validate(self, session: Session) -> list[str]:
+        return [f"no object named {n!r}" for n in (self.round, self.data) if n not in session.objects]
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        return make_call("pymetrix:forecast_round.score", Ref(self.round), output=self.name, recorded_by=self.command_id,
+                         data=Ref(self.data), variables=_names(self.variables) or None)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
 @command(menu="Forecast/Backtest...")
 @dataclass(frozen=True)
 class RunBacktest(Command):
