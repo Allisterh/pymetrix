@@ -45,6 +45,7 @@ import pandas as pd
 from pymetrix.extension import api
 from pymetrix.output import Table
 from pymetrix import ModelError
+from pymetrix.errors import SpecificationError
 
 __all__ = ["OccBinPath", "occbin"]
 
@@ -158,6 +159,25 @@ class OccBinPath:
     steady: Mapping[str, float] = field(default_factory=dict)
     provenance: Any = field(default=None, repr=False)  # the model, the shocks and the method (pymetrix.metadata.Provenance)
     labels: Any = field(default_factory=dict)  # the model's: {name: {"label", "units"}}, for charts
+    start: str | None = None  # the period of the first shock (period 1), when the path is dated: see dated()
+    measured: pd.DataFrame | None = None  # a template's observed series (its measurement equations) with the constraints
+    measured_linear: pd.DataFrame | None = None  # and without them
+
+    def dated(self) -> Any:
+        """The paths as a dataset dated from ``start`` (the period of the first shock), to put beside data (Data >
+        Add to dataset): each variable with the constraints under its own name and without them as ``<name>_without``,
+        and a template's observed series in the data's units (the New Keynesian template's ``rate`` and ``infl``,
+        percent a year), the same way."""
+        from pymetrix.data import Dataset
+
+        if not self.start:
+            raise SpecificationError("the path is not dated: give the period of the first shock (start=, e.g. '2009Q1')")
+        parts = [self.frame, self.linear.add_suffix("_without")]
+        if self.measured is not None and self.measured_linear is not None:
+            parts += [self.measured, self.measured_linear.add_suffix("_without")]
+        frame = pd.concat(parts, axis=1)
+        frame.index = pd.period_range(pd.Period(self.start), periods=len(frame), name="time")
+        return Dataset.from_frame(frame)
 
     def summary(self) -> Table:
         rows = []
@@ -481,14 +501,15 @@ def _simulate(pw: _Piecewise, x0: np.ndarray, E: np.ndarray, anticipated: bool) 
 @api("pymetrix:occbin")
 def occbin(obj: Any, shocks: Mapping[str, Any], periods: int = 40, anticipated: bool = False, horizon: int | None = None,
            shock_names: Sequence[str] | None = None, initial: Mapping[str, float] | None = None, max_iter: int = 100,
-           regimes: Any = None) -> OccBinPath:
+           regimes: Any = None, start: str | None = None) -> OccBinPath:
     """The piecewise-linear path of ``obj`` (a template, a Dynare or IRIS model, or a Model) after ``shocks``
     (``{"ey": {1: -3.0}}``: shock ey of -3 in period 1; or a list of values from period 1): see the module docstring.
     ``initial`` gives starting levels (default: the steady state); ``horizon`` how far ahead each solution looks.
     ``regimes``: parameters or equations that change at known periods (``Regime(5, {"phi_pi": 2.0})``, or text such as
     ``"5..8: rho=1"``; periods numbered from 1), known in advance (or surprises, ``expected=False``: ``"5 surprise:
     rho=1"``), combined with the constraints: each period's matrices are those of its known regime and of the
-    constraints' regime (see ``_Piecewise``)."""
+    constraints' regime (see ``_Piecewise``). ``start`` dates the path (the period of the first shock, e.g.
+    ``"2009Q1"``): ``dated()`` then gives it as a dataset, a template's observed series included, to set beside data."""
     model, names, guess = _source(obj, shock_names)
     pw = _Piecewise(model, names, guess, int(horizon or max(4 * periods, 100)), max_iter, regimes=regimes, first=1, length=periods)
     steady, constraints, index, n = pw.steady, pw.constraints, pw.index, pw.n
@@ -529,14 +550,46 @@ def occbin(obj: Any, shocks: Mapping[str, Any], periods: int = 40, anticipated: 
 
     prov = input_provenance({"model": model_record(model), "shocks": {n: [float(v) for v in E[:, j]] for j, n in enumerate(names) if np.any(E[:, j])},
                              "periods": int(periods), "anticipated": bool(anticipated), "initial": dict(initial or {}) or None,
-                             "regimes": str(regimes) if regimes else None},
+                             "regimes": str(regimes) if regimes else None, **({"start": str(start)} if start is not None else {})},
                             {"type": "piecewise-linear solution (OccBin; Guerrieri and Iacoviello 2015)",
                              "constraints": [c.label for c in constraints], "horizon": int(horizon or max(4 * periods, 100)),
                              "iterations": int(iterations), "max_iter": int(max_iter)}, converged=int(iterations) < int(max_iter),
                             wraps="pymetrix.occbin")
+    measured = _measured(obj, levels, steady), _measured(obj, linear, steady)
+    if start is not None:
+        pd.Period(start)  # a period, or the error says what is wrong with it
     return OccBinPath(levels, dev, pd.DataFrame(binding, index=idx, columns=[c.label for c in constraints]), linear,
                       pd.DataFrame(E, index=idx, columns=list(names)), tuple(c.label for c in constraints), iterations, anticipated,
-                      steady, prov, _model_labels(obj, model))
+                      steady, prov, {**_measured_labels(obj, measured[0]), **_model_labels(obj, model)},
+                      str(start) if start is not None else None, *measured)
+
+
+def _measured_labels(obj: Any, measured: pd.DataFrame | None) -> dict[str, dict[str, str]]:
+    """What a template's observed series are ("policy interest rate", "percent a year"), for charts of them."""
+    if measured is None:
+        return {}
+    m = obj.measurement
+    labels, units = dict(getattr(m, "labels", {}) or {}), dict(getattr(m, "units", {}) or {})
+    return {c: {"label": labels.get(c, c), "units": units.get(c, "")} for c in measured.columns if c in labels or c in units}
+
+
+def _measured(obj: Any, levels: pd.DataFrame, steady: Mapping[str, float]) -> pd.DataFrame | None:
+    """A template's observed series along ``levels`` (its measurement equations, lags before period 1 at the steady
+    state); None for a model without measurement equations, or with ones the path cannot give."""
+    from pymetrix.data import Dataset
+
+    measurement = getattr(obj, "measurement", None)
+    if measurement is None or not getattr(measurement, "measurements", None):
+        return None
+    first = pd.DataFrame([{v: steady[v] for v in levels.columns}], index=[0])
+    frame = pd.concat([first, levels])
+    frame.index = pd.period_range("2000Q1", periods=len(frame), freq="Q", name="time")  # any dates: only the lags matter
+    try:
+        out = measurement.apply(Dataset.from_frame(frame)).frame.iloc[1:]
+    except Exception:  # noqa: BLE001 - observed series of variables the path leaves out (trends, other data): none
+        return None
+    out.index = levels.index
+    return out
 
 
 def _model_labels(obj: Any, model: Any) -> dict[str, dict[str, str]]:

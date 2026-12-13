@@ -113,17 +113,22 @@ takes a simulation plan (exogenize, endogenize, anticipated or not), and `tunes=
 ```python
 from pymetrix import occbin, optimal_policy, osr, second_order, sweep
 
-loss = {"pi": 1.0, "y": 0.25}
+calibration = dict(sigma=1, beta=0.995, kappa=0.17, rho=0, phi_pi=1.5, phi_y=0.125, r_ss=2, pi_ss=2, rho_d=0.9)
+nk = templates.new_keynesian(**calibration)      # Galí's baseline; rho_d: a demand shock that lasts
+loss = {"pi": 1.0, "y": 0.019}                    # Galí's welfare-based weight on the output gap, kappa/epsilon
 commitment = optimal_policy(nk, "i", loss, kind="commitment")
 discretion = optimal_policy(nk, "i", loss, kind="discretion")
 best_rule = osr(nk, ["phi_pi", "phi_y"], loss, bounds={"phi_pi": (1.01, 10), "phi_y": (0, 5)})
 assert commitment.loss() < discretion.loss() < best_rule.loss
 
-zlb = templates.new_keynesian(lower_bound=0)     # the policy rate cannot go below 0% a year
-episode = occbin(zlb, {"ey": {t: -2.5 for t in (1, 2, 3, 4)}}, periods=20, anticipated=True)
-assert episode.binding.to_numpy().any()          # which periods the bound binds
+zlb = templates.new_keynesian(lower_bound=0, **calibration)   # the policy rate cannot go below 0% a year
+episode = occbin(zlb, {"ey": {1: -0.6}}, periods=40, start="2009Q1")
+assert episode.binding.iloc[:, 0].sum() == 3     # quarters at the floor
+path = episode.dated()                            # a dataset from 2009Q1: rate and rate_without, in percent a year
+assert 4 - path["rate_without"].min() > 5         # the shock cuts the rate without the bound by 5.1 points
 
-runs = sweep(nk, {"phi_pi": [1.2, 1.5, 2.0, 3.0]}, "irf", periods=12)
+runs = sweep(zlb, {"rho_d": [0.8, 0.85, 0.9, 0.925, 0.95]}, "occbin", shocks={"ey": {1: -0.6}}, response="rate")
+runs.table()                                      # quarters at the floor, run by run: 0, 1, 3, 5, 9
 rbc = templates.rbc()
 rbc2 = second_order(rbc.model, rbc.shocks, rbc.shock_sd)   # Dynare order=2: ghx, ghu, ghxx, ghxu, ghuu, ghs2
 ```
@@ -136,7 +141,8 @@ anticipated paths; `PerfectForesight(terminal="growth")` ends them on a balanced
 
 `pymetrix-gui --demo nk_estimation` (or **File → Open demo project…**) opens section 3 as a project, built one dialog at
 a time, with 3000 draws a chain (300 do not converge with these shocks) and a source for every value;
-`pymetrix-gui --demo policy_and_nonlinear` opens section 5. **History** lists the steps, **Script** shows them as
+`pymetrix-gui --demo policy_and_nonlinear` opens section 5, beside the federal funds rate and PCE inflation of
+2006-2016 (an illustrative calibration, each value with its source, not an estimate of the episode). **History** lists the steps, **Script** shows them as
 code like the above, and **File → Export → Script…** saves it. The script runs in plain Python, with no display:
 
 ```python

@@ -224,9 +224,12 @@ def test_the_live_version_reads_fred_and_alfred_with_the_same_results(fred, buil
     assert "a stand-in key" not in script
 
 
-def test_every_demo_but_one_reads_live():
-    with pytest.raises(Exception, match="every demo but policy_and_nonlinear reads its data live"):
-        demo("policy_and_nonlinear", live=True)
+def test_every_demo_reads_live_and_two_take_countries():
+    import inspect
+
+    from pymetrix.demos import demo as build
+
+    assert "live" in build.__kwdefaults__ and "live=True)" not in inspect.getsource(build).split('"""')[-1]  # none refuses it
     with pytest.raises(Exception, match="only the capital_inflows and debt_sustainability demos take countries"):
         demo("gdp_nowcast", countries=["USA"])
 

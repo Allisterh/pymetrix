@@ -309,5 +309,3 @@ def test_the_live_version_takes_other_countries_and_totals_only_quarters_nearly_
                                                             "Sub-Saharan Africa (average)", "surges_ZAF"]
     em = s["em"].frame["em_total_gdp"]  # South Africa: about 7% of the four's GDP, so the three are not enough
     assert np.isfinite(em[pd.Period("2026Q1", "Q")]) and np.isnan(em[pd.Period("2026Q2", "Q")])
-    with pytest.raises(Exception, match="every demo but policy_and_nonlinear reads its data live"):
-        demo("policy_and_nonlinear", live=True)

@@ -15,7 +15,11 @@
     c = compare_solutions(baseline=sol1, tight=sol2)    # solutions already computed (Model > Solve model)
 
 ``what`` is what each run of a sweep computes: ``"irf"``, ``"moments"``, ``"fevd"``, ``"steady_state"``,
-``"solution"``, or a function of the model with the run's values (``lambda m: m.solve().irf(8)``). Parameters are
+``"solution"``, ``"occbin"`` (the piecewise-linear path after ``shocks=``, as ``occbin``: how long a constraint such as
+a lower bound binds, run by run), or a function of the model with the run's values (``lambda m: m.solve().irf(8)``).
+
+    s = sweep(nk_zlb, {"rho_d": [0.8, 0.9, 0.95]}, "occbin", shocks={"ey": {1: -0.6}}, periods=40, response="rate")
+    s.table()                          # each run: the periods each constraint binds, the response's lowest value Parameters are
 the model's calibrated parameters, or shock sizes as ``sd_<shock>``. A run that fails (no steady state, no unique
 stable solution) is kept with its error rather than stopping the others.
 
@@ -46,7 +50,7 @@ from pymetrix.extension import scenario_guarded as _guarded, run_scenarios as _r
 
 __all__ = ["ScenarioSet", "SweepResult", "compare_solutions", "scenarios", "sweep"]
 
-_WHAT = ("irf", "moments", "fevd", "steady_state", "solution")
+_WHAT = ("irf", "moments", "fevd", "steady_state", "solution", "occbin")
 
 
 # --- parameter sweeps -----------------------------------------------------------------------------------
@@ -82,6 +86,12 @@ def _compute(obj: Any, what: Any, options: Mapping[str, Any]) -> Any:
     shock_sd = getattr(obj, "shock_sd", None) or None
     if what == "steady_state":
         return obj.steady_state()
+    if what == "occbin":
+        from .occbin import occbin
+
+        if not options.get("shocks"):
+            raise SpecificationError("a sweep of OccBin paths needs the shocks, e.g. shocks={'ey': {1: -3}}")
+        return occbin(obj, options["shocks"], periods=int(options.get("periods", 40)), anticipated=bool(options.get("anticipated", False)))
     solution = obj.solve()
     if what == "solution":
         return solution
@@ -143,6 +153,8 @@ class SweepResult:
         """One value per run. For impulse responses: ``table(response, shock, horizon=h)`` (every horizon without
         ``horizon``); steady states: ``table(variable)``; moments: ``table(variable, statistic="std. dev.")`` (or
         "autocorr. 1" ...)."""
+        if self.what == "occbin":
+            return self._occbin_table(*args)
         if self.what == "irf":
             response, shock = args
             frame = self.values(lambda r: dict(enumerate(r[response, shock].to_numpy())))
@@ -162,6 +174,27 @@ class SweepResult:
             raise SpecificationError("table() works for sweeps of irf, steady_state or moments; use values(function) for others")
         return _table(frame, title, self)
 
+    def _occbin_table(self, response: str | None = None) -> Table:
+        """Each run's OccBin path: the periods each constraint binds (how many, and when), and the response's lowest
+        value with the constraints and without them."""
+        from .occbin import _spells
+
+        response = response or self.options.get("response")
+
+        def row(path: Any) -> dict[str, Any]:
+            out: dict[str, Any] = {}
+            for name in path.constraints:
+                periods = [int(p) for p in path.binding.index[path.binding[name]]]
+                out[f"{name}: periods"] = len(periods)
+                out[f"{name}: binds in"] = _spells(periods) or "never"
+            if response:
+                with_, without = _occbin_series(path, response)
+                out[f"lowest {response}"], out[f"lowest {response} without"] = float(with_.min()), float(without.min())
+            return out
+
+        frame = self.values(row)
+        return _table(frame, "Occasionally binding constraints, run by run" + (f"; {response}" if response else ""), self)
+
     def summary(self) -> Table:
         rows = [[self.label(p), "ok" if e is None else e] for p, e in zip(self.points, self.errors)]
         failed = sum(e is not None for e in self.errors)
@@ -173,6 +206,8 @@ class SweepResult:
         and shock)."""
         from pymetrix.figures import Figure, Line, Panel
 
+        if self.what == "occbin":
+            return self._occbin_plot(response)
         if self.what != "irf":
             raise SpecificationError("plot() draws sweeps of impulse responses; for others, plot the values in a table")
         first = next((r for r in self.results if r is not None), None)
@@ -183,11 +218,35 @@ class SweepResult:
         lines = tuple(Line(r[response, shock], self.label(p)) for p, r in zip(self.points, self.results) if r is not None)
         return Figure((Panel(lines, title=f"{response}, shock to {shock}", xlabel="periods"),), title="Parameter sweep")
 
+    def _occbin_plot(self, response: str | None = None) -> Any:
+        """Each run's OccBin path of ``response`` (by default the sweep's, else the first variable), overlaid: with
+        the constraints (solid)."""
+        from pymetrix.figures import Figure, Line, Panel
+
+        first = next((r for r in self.results if r is not None), None)
+        if first is None:
+            raise SpecificationError("every run failed")
+        response = response or self.options.get("response") or list(first.frame.columns)[0]
+        lines = tuple(Line(_occbin_series(r, response)[0], self.label(p)) for p, r in zip(self.points, self.results) if r is not None)
+        labels = dict(getattr(first, "labels", {}) or {})
+        words = (labels.get(response) or {}).get("label") if isinstance(labels.get(response), Mapping) else None
+        return Figure((Panel(lines, title=f"{words or response} ({response}), with the constraints", xlabel="periods"),),
+                      title="Parameter sweep: OccBin paths")
+
     def __repr__(self) -> str:
         return f"<SweepResult: {len(self)} runs of {self.what} over {', '.join(self.names)}>"
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _occbin_series(path: Any, name: str) -> tuple[pd.Series, pd.Series]:
+    """A variable of an OccBin path, or one of a template's observed series (``rate``), with and without the constraints."""
+    for with_, without in ((path.frame, path.linear), (path.measured, path.measured_linear)):
+        if with_ is not None and name in with_.columns:
+            return with_[name], without[name]
+    known = list(path.frame.columns) + (list(path.measured.columns) if path.measured is not None else [])
+    raise NotFoundError(f"no variable {name!r} in the OccBin paths; they have {', '.join(known)}")
 
 
 def _table(frame: pd.DataFrame, title: str, sweep: SweepResult) -> Table:
@@ -224,7 +283,12 @@ def sweep(obj: Any, values: Mapping[str, Sequence[float]], what: Any = "irf", gr
     _with_values(obj, dict(zip(names, points[0])))  # unknown names fail now, not once per run
     runs = _run_all(_sweep_job, [(obj, dict(zip(names, p)), what, dict(options)) for p in points], workers)
     label = what if isinstance(what, str) else getattr(what, "__name__", "function")
-    if response or shock:
+    if what == "occbin" and response:
+        first = next((r for r, e in runs if e is None), None)
+        if first is not None:
+            _occbin_series(first, response)  # a variable or observed series of the paths, or the error says what they have
+        options["response"] = response
+    elif response or shock:
         if what != "irf":
             raise SpecificationError("response= and shock= choose the impulse response to draw: for what='irf'")
         first = next((r for r, e in runs if e is None), None)
