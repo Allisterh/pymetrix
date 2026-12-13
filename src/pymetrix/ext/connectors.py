@@ -57,12 +57,18 @@ __all__ = ["PLUGIN", "read_fred", "read_sdmx", "read_worldbank", "register_sdmx_
 TIMEOUT = 60
 
 
+def user_agent() -> str:
+    """The User-Agent pymetrix's connectors send: its name and version with its site, the usual form for a client.
+    FRED and ALFRED close the connection without a reply when it is the name and version alone."""
+    return f"pymetrix/{__version__} (+https://pymetrix.org)"
+
+
 def _get(url: str) -> bytes:
     """Fetch a URL (tests replace this to use recorded responses)."""
     from ..models.source_files import refuse_outside_read
 
     refuse_outside_read(urllib.parse.urlsplit(url).netloc or "a data service")  # opening a project that is not trusted
-    request = urllib.request.Request(url, headers={"User-Agent": f"pymetrix/{__version__}"})
+    request = urllib.request.Request(url, headers={"User-Agent": user_agent()})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
             return response.read()

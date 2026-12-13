@@ -154,3 +154,31 @@ def test_an_external_reference_is_kept_saved_and_dropped_with_replaced_values(tm
     back = Dataset.read(tmp_path / "d.parquet").variables["y"]
     assert back.external_ref == "psets://national-accounts/gdp/2026-09" and back.source_id == "GDP"
     assert data.with_series(y=data["y"] * 2).variables["y"].external_ref == ""
+
+
+def test_requests_name_pymetrix_and_its_site(monkeypatch):
+    """FRED and ALFRED drop a request whose User-Agent is only pymetrix/<version> (RemoteDisconnected); the site after
+    it is the usual form, and what they answer."""
+    import urllib.request
+
+    from pymetrix import __version__
+
+    sent = []
+
+    class Answer:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b"observation_date,GDPC1\n2024-01-01,1.0\n"
+
+    def urlopen(request, timeout=None):
+        sent.append(request.get_header("User-agent"))
+        return Answer()
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    Dataset.read("fred://GDPC1")
+    assert sent == [f"pymetrix/{__version__} (+https://pymetrix.org)"]
