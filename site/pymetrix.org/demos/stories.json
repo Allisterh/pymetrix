@@ -1,0 +1,325 @@
+{
+ "about": "Demo stories for the pymetrix.org preview: one record per demo, six slides each. Images are captured from the desktop app at 1600x1000; scripts/make_site_demos.py makes the web sizes.",
+ "export_menu": "File → Export → Script with its inputs…",
+ "open_menu": "File → Open demo project…",
+ "stories": [
+  {
+   "slug": "capital-flows",
+   "label": "Capital flows",
+   "title": "Which emerging markets saw unusual inflows?",
+   "demo": "capital_inflows",
+   "demo_name": "Capital inflows to emerging markets",
+   "source": "IMF Balance of Payments and World Economic Outlook · frozen snapshot",
+   "requires": null,
+   "capture_commit": "9a6e5b71136397c5f29770a27b2802a582fdac4c",
+   "slides": [
+    {
+     "title": "Scan the latest signals",
+     "caption": "Scan 56 emerging markets and see how many rules flag a surge in gross capital inflows. Each row shows its observation quarter.",
+     "image": "demos/capital-flows/01",
+     "alt": "Latest country-level inflow surge signals with dates and counts of rules triggered.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Look across quarters",
+     "caption": "Switch from the latest readings to a regional history. The colour shows how many rules fired. Hatching marks insufficient data.",
+     "image": "demos/capital-flows/02",
+     "alt": "Regional heatmap of capital-inflow surge rule counts by country and quarter.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Explain Brazil’s signal",
+     "caption": "Brazil triggered three of four rules in 2010Q4. See exactly which measures agreed and which one did not.",
+     "image": "demos/capital-flows/03",
+     "alt": "Four-rule comparison for Brazil, with three flags in the fourth quarter of 2010.",
+     "note": "2010Q4 is the column between the 2010Q3 and 2011Q1 axis labels.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Change the flow measure",
+     "caption": "Switch to net flows to include residents’ outflows. Test whether the same episode still stands out.",
+     "image": "demos/capital-flows/04",
+     "alt": "Regional heatmap of surge signals calculated from net capital flows.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Check the method",
+     "caption": "Inspect the IMF snapshot and the four rule adaptations. Some rules use the full sample, so a refresh can change historical signals.",
+     "image": "demos/capital-flows/05",
+     "alt": "Method and source notes for the four rules and the IMF data.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Replay the workflow",
+     "caption": "Export the analysis as Python with its frozen inputs. Rebuild the charts and inspect each transformation.",
+     "image": "demos/capital-flows/06",
+     "alt": "Generated Python showing the recorded steps for the surge heatmap."
+    }
+   ]
+  },
+  {
+   "slug": "gdp-nowcasting",
+   "label": "GDP nowcasting",
+   "title": "What moved the US GDP nowcast?",
+   "demo": "gdp_nowcast",
+   "demo_name": "Real-time GDP nowcast",
+   "source": "FRED and ALFRED · GDP scored against BEA’s first release",
+   "requires": null,
+   "capture_commit": "df62671262d50ce079a06c3bd228d63963167832",
+   "slides": [
+    {
+     "title": "Explain the revision",
+     "caption": "Follow the US GDP nowcast for 2025Q2. The waterfall shows which data releases lifted or lowered it.",
+     "image": "demos/gdp-nowcasting/01",
+     "alt": "Waterfall of release contributions between the first and last US GDP nowcasts for 2025Q2.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Inspect a release",
+     "caption": "Open a release to see what the model expected, what was first reported and how much it moved the GDP estimate.",
+     "image": "demos/gdp-nowcasting/02",
+     "alt": "Release table with dated indicator readings, expectations and contributions to the nowcast.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Follow the updates",
+     "caption": "Rebuild the information available on each release day from ALFRED. Track how a monthly data surprise changes the quarterly estimate.",
+     "image": "demos/gdp-nowcasting/03",
+     "alt": "GDP nowcast path across the quarter with coloured bars showing the contribution of incoming releases.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Score before release",
+     "caption": "Compare the bridge model with an AR(1) on historical release dates, using the first GDP release to score the errors.",
+     "image": "demos/gdp-nowcasting/04",
+     "alt": "Historical nowcast errors by horizon for the bridge model and autoregressive benchmark.",
+     "note": "Exploratory comparison on 13 quarters; specification selected over the evaluation sample.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Put a range around it",
+     "caption": "Put an 80% empirical band around the eve-of-release estimate using 13 past errors.",
+     "image": "demos/gdp-nowcasting/05",
+     "alt": "Table showing the eve-of-release estimate and an 80 percent empirical interval based on past nowcast errors.",
+     "note": "Eve-of-release estimate using revised readings masked to July 29. The band uses errors at day +24 after quarter end.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Replay the workflow",
+     "caption": "Export the calculation with the vintage archive. Another analyst can rerun the model and trace the news contributions.",
+     "image": "demos/gdp-nowcasting/06",
+     "alt": "Generated Python showing how the tracker uses release dates and archived vintages."
+    }
+   ]
+  },
+  {
+   "slug": "debt-sustainability",
+   "label": "Debt sustainability",
+   "title": "How sensitive is South Africa’s debt to growth?",
+   "demo": "debt_sustainability",
+   "demo_name": "Debt sustainability",
+   "source": "Illustrative debt dynamics · IMF World Economic Outlook, October 2026",
+   "requires": "the fiscal add-on (pymetrix-fiscal)",
+   "capture_commit": "cfcf41aefdc3dc2464ff2f4e90fe4ce2e87ab5af",
+   "slides": [
+    {
+     "title": "Compare the debt paths",
+     "caption": "Compare general-government debt across five economies. The shaded years are IMF World Economic Outlook projections.",
+     "image": "demos/debt-sustainability/01",
+     "alt": "Gross debt as a share of GDP in five economies, with WEO projection years shaded.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Inspect the baseline",
+     "caption": "See what goes into South Africa’s baseline: real growth, the effective interest rate, the primary balance and the other flows implied by the WEO path.",
+     "image": "demos/debt-sustainability/02",
+     "alt": "South African debt projection inputs, by year, with their units and sources.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Break down past changes",
+     "caption": "Decompose historical debt changes into growth, interest, the primary balance and a residual that reconciles the totals.",
+     "image": "demos/debt-sustainability/03",
+     "alt": "Historical debt contributions showing how the components add up to South Africa’s change in debt.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Change one assumption",
+     "caption": "Reduce 2027 real growth by one percentage point and hold other flows fixed. Trace how the change carries through the debt path.",
+     "image": "demos/debt-sustainability/04",
+     "alt": "South African debt under the WEO baseline and a scenario with lower 2027 growth.",
+     "crop": [
+      474,
+      148,
+      554,
+      580
+     ]
+    },
+    {
+     "title": "Read one pressure indicator",
+     "caption": "Compare effective net interest rates with nominal growth. A positive gap puts upward pressure on debt.",
+     "image": "demos/debt-sustainability/05",
+     "alt": "Heatmap of effective net interest rates minus nominal GDP growth by economy and year.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Replay the workflow",
+     "caption": "Share the WEO snapshot, the baseline and the exact scenario so another economist can run the same comparison.",
+     "image": "demos/debt-sustainability/06",
+     "alt": "Generated Python showing the one-year growth scenario and the source of the assumptions."
+    }
+   ]
+  },
+  {
+   "slug": "canada-qpm",
+   "label": "Canada QPM",
+   "title": "How much slack did Canada have?",
+   "demo": "qpm",
+   "demo_name": "Quarterly projection model for Canada",
+   "source": "Teaching QPM · revised data through 2026Q3 · Statistics Canada and FRED",
+   "requires": "the macro add-on (pymetrix-macro)",
+   "capture_commit": "8eac43f628c86b209fde005db79d6a5fda05a430",
+   "slides": [
+    {
+     "title": "Start with two estimates",
+     "caption": "Compare Canada’s output gap under the QPM’s own state estimates and after using a multivariate filter to inform potential growth.",
+     "image": "demos/canada-qpm/01",
+     "alt": "Two estimates of Canada’s output gap with conditional uncertainty bands through 2026Q3.",
+     "note": "Teaching QPM, using revised data. Both filters use GDP and inflation; the second estimate adds a soft tune on potential growth from overlapping inputs, so the change shows sensitivity to judgement, not independent evidence.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Inspect the calibration",
+     "caption": "See which settings come from the published calibration, which come from Bank of Canada estimates and which are modelling assumptions.",
+     "image": "demos/canada-qpm/02",
+     "alt": "Quarterly projection model parameter table with values and source descriptions.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Solve and apply a shock",
+     "caption": "Solve the model and trace its response to a one-percentage-point policy-rate innovation.",
+     "image": "demos/canada-qpm/03",
+     "alt": "Impulse responses to a one-percentage-point innovation in the QPM’s policy rule.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Compare policy paths",
+     "caption": "Hold the policy rate at specified values for two quarters. See how the resulting forecasts differ from the model’s policy rule.",
+     "image": "demos/canada-qpm/04",
+     "alt": "Differences between the held-rate scenario and baseline for inflation, the output gap, rates and the exchange-rate gap.",
+     "note": "A conditional scenario: the rate is held by assumption, not forecast.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Show forecast uncertainty",
+     "caption": "Show the range of inflation outcomes and the near-term upside judgement separately from the model’s simulated uncertainty.",
+     "image": "demos/canada-qpm/05",
+     "alt": "Canadian inflation fan chart with model-based bands and a disclosed judgemental shift.",
+     "note": "The judgemental mean shift is +0.2 percentage points through 2027Q4. Probabilities apply to each quarter.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Replay the workflow",
+     "caption": "Rerun the calculation from the same data, model and settings. The recorded forecast connects the potential-growth judgement to its source.",
+     "image": "demos/canada-qpm/06",
+     "alt": "Generated Python showing the named model and the recorded scenarios used for the policy comparison."
+    }
+   ]
+  }
+ ]
+}

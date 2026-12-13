@@ -89,6 +89,53 @@
   footer .wrap { padding-top: 22px; padding-bottom: 26px; }
   footer a { color: #c9cfd0; }
   footer p { margin: 0 0 8px; }
+
+  /* demo previews (content: demos/stories.json) and the story they open */
+  .showcase { padding: 40px 0 8px; }
+  .showcase .lead { color: var(--text-soft); margin: -8px 0 18px; max-width: 46rem; }
+  .preview { background: var(--card-bg); border: 1px solid var(--card-line); border-top: 3px solid var(--orange);
+             border-radius: 4px; padding: 16px; }
+  .preview-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between;
+                 margin-bottom: 14px; }
+  .chips, .steps { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip, .ctl, .story button { font: inherit; font-size: .9rem; color: var(--text); background: transparent;
+         border: 1px solid var(--card-line); border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .chip[aria-current="true"] { background: var(--slate); border-color: var(--slate); color: #fff; }
+  .chip:hover, .ctl:hover, .story button:hover { border-color: var(--orange); }
+  .chip:focus-visible, .ctl:focus-visible, .story button:focus-visible, .preview a:focus-visible,
+  .story a:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  .preview-slide { display: grid; gap: 18px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  .shot { display: block; margin: 0; aspect-ratio: 16 / 10; background: var(--band-bg); border: 1px solid var(--card-line);
+          border-radius: 4px; overflow: hidden; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .preview-text .kicker, .story .kicker { color: var(--link); font-size: .85rem; font-weight: 700; text-transform: uppercase;
+                                          letter-spacing: .04em; margin: 0 0 4px; }
+  .preview-text h3 { font-size: 1.3rem; line-height: 1.3; margin: 0 0 10px; }
+  .preview-text p { color: var(--text-soft); margin: 0 0 14px; }
+  .see { display: inline-block; background: var(--orange); color: var(--slate-dark); border-radius: 4px;
+         padding: 8px 18px; font-weight: 700; }
+  .see:hover, .see:focus { background: var(--orange-light); text-decoration: none; }
+  .source { font-size: .85rem; color: var(--text-soft); }
+  @media (max-width: 760px) { .preview-slide { grid-template-columns: 1fr; } }
+
+  .story { width: min(1120px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 0;
+           border-radius: 6px; background: var(--bg); color: var(--text); box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+  .story::backdrop { background: rgba(10, 16, 18, .72); }
+  .story-inner { padding: 16px 20px 20px; }
+  .story-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+  .story h2 { font-size: 1.3rem; margin: 0 0 12px; }
+  .story-body { display: grid; gap: 18px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+  .story h3 { font-size: 1.1rem; margin: 0 0 8px; }
+  .story p { margin: 0 0 12px; }
+  .story .note { border-left: 3px solid var(--orange); padding-left: 10px; color: var(--text-soft); font-size: .92rem; }
+  .story .zoom { font-size: .88rem; display: inline-block; margin-top: 6px; }
+  .story .try { background: var(--band-bg); border-radius: 4px; padding: 12px 14px; margin-top: 4px; }
+  .story .try h4 { margin: 0 0 6px; font-size: 1rem; }
+  .story .try p { font-size: .92rem; margin: 0 0 8px; }
+  .story-nav { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 16px;
+               border-top: 1px solid var(--card-line); padding-top: 12px; }
+  .story button[disabled] { opacity: .4; cursor: default; }
+  @media (max-width: 760px) { .story-body { grid-template-columns: 1fr; } .story-inner { padding: 12px; } }
 </style>
 </head>
 <body>
@@ -124,6 +171,36 @@
     </div>
   </div>
 </div>
+
+<section class="showcase" aria-labelledby="see">
+  <div class="wrap">
+    <h2 id="see">See it at work</h2>
+    <p class="lead">Four worked examples that ship with the desktop app, each a project you can open, check and
+    replay. Pick one to follow the workflow, step by step.</p>
+    <div class="preview" id="preview" role="region" aria-roledescription="carousel" aria-label="Demo previews" hidden>
+      <div class="preview-bar">
+        <div class="chips" role="group" aria-label="Choose a demo"></div>
+        <div class="steps">
+          <button type="button" class="ctl" data-go="-1" aria-label="Previous demo">&larr; Previous</button>
+          <button type="button" class="ctl" id="pause" aria-pressed="false">Pause</button>
+          <button type="button" class="ctl" data-go="1" aria-label="Next demo">Next &rarr;</button>
+        </div>
+      </div>
+      <div class="preview-slide" aria-live="off">
+        <a class="shot" tabindex="-1" aria-hidden="true"><img alt="" width="1600" height="1000"></a>
+        <div class="preview-text">
+          <p class="kicker"></p>
+          <h3></h3>
+          <p class="caption"></p>
+          <a class="see">See the workflow</a>
+          <p class="source"></p>
+        </div>
+      </div>
+    </div>
+    <noscript><p>The demo previews need JavaScript. The demos themselves are in the desktop app: File &rarr; Open demo
+    project&hellip; (<a href="https://docs.pymetrix.org/install/">install instructions</a>).</p></noscript>
+  </div>
+</section>
 
 <main class="wrap">
   <section aria-labelledby="ways">
@@ -183,5 +260,200 @@
     (<a href="https://docs.pymetrix.org/project/trademarks/">trademarks</a>). &copy; 2026</p>
   </div>
 </footer>
+
+<dialog class="story" id="story" aria-labelledby="story-title">
+  <div class="story-inner">
+    <div class="story-head">
+      <div><p class="kicker" id="story-label"></p><h2 id="story-title"></h2></div>
+      <button type="button" id="story-close">Close</button>
+    </div>
+    <div class="story-body">
+      <div>
+        <figure class="shot"><img id="story-img" alt="" width="1600" height="1000"></figure>
+        <a class="zoom" id="story-zoom" target="_blank" rel="noopener">Open the full-size screenshot</a>
+      </div>
+      <div>
+        <h3 id="story-slide-title"></h3>
+        <p id="story-caption"></p>
+        <p class="note" id="story-note" hidden></p>
+        <p class="source" id="story-source"></p>
+        <div class="try" id="story-try" hidden>
+          <h4>Try this demo</h4>
+          <p><a href="https://docs.pymetrix.org/install/">Install PyMetrix</a>, start the desktop app
+          (<code>pymetrix-gui</code>), then choose <strong id="try-open"></strong> and
+          <strong id="try-name"></strong>.<span id="try-needs"></span></p>
+          <p>To replay it elsewhere, <strong id="try-export"></strong> writes the script and the files it reads to an
+          empty folder.</p>
+        </div>
+      </div>
+    </div>
+    <div class="story-nav">
+      <button type="button" id="story-prev">&larr; Previous</button>
+      <span id="story-count" aria-live="polite"></span>
+      <button type="button" id="story-next">Next &rarr;</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  var DELAY = 8000, KEY = "pymetrix-preview-paused";
+  var root = document.getElementById("preview");
+  var dialog = document.getElementById("story");
+  if (!root || !window.fetch || !dialog || typeof dialog.showModal !== "function") return;
+  var $ = function (id) { return document.getElementById(id); };
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var content, stories, index = 0, timer = null, hover = false, focused = false, paused = false;
+  var story = null, slide = 0, opener = null, pushed = false;
+  try { paused = window.sessionStorage.getItem(KEY) === "1"; } catch (e) { /* storage unavailable */ }
+
+  // each image comes 800 and 1600 pixels wide (a narrower crop at its own width: never enlarged)
+  var SIZES = "(min-width: 1120px) 660px, (min-width: 760px) 60vw, 100vw";
+  function src(slideRec, width) { return slideRec.image + "-" + width + ".webp"; }
+  function fill(img, slideRec) {
+    var w = slideRec.crop ? slideRec.crop[2] : 1600, h = slideRec.crop ? slideRec.crop[3] : 1000;
+    img.width = w; img.height = h;
+    img.sizes = SIZES;
+    img.srcset = w > 800 ? src(slideRec, 800) + " 800w, " + src(slideRec, 1600) + " " + Math.min(w, 1600) + "w" : "";
+    img.src = src(slideRec, 800);
+    img.alt = slideRec.alt;
+  }
+  function preload(slideRec, done) {  // calls done once the image is loaded (or has failed), so text and image change together
+    var img = new Image();
+    img.onload = img.onerror = function () { done(); };
+    fill(img, slideRec);
+  }
+
+  // the rotating preview: each demo's first slide
+  function show(i, after) {  // the text changes with the image, once that has loaded
+    var k = (i + stories.length) % stories.length;
+    index = k;
+    root.querySelectorAll(".chip").forEach(function (c, n) { c.setAttribute("aria-current", n === k ? "true" : "false"); });
+    preload(stories[k].slides[0], function () { if (index === k) paint(k); if (after) after(); });
+  }
+  function paint(k) {
+    var s = stories[k], first = s.slides[0], href = "#demo/" + s.slug;
+    fill(root.querySelector(".shot img"), first);
+    root.querySelector(".shot").href = href;
+    root.querySelector(".kicker").textContent = s.label;
+    root.querySelector(".preview-text h3").textContent = s.title;
+    root.querySelector(".caption").textContent = first.caption;
+    root.querySelector(".source").textContent = s.source;
+    var see = root.querySelector(".see");
+    see.href = href;
+    see.setAttribute("aria-label", "See the workflow: " + s.title);
+  }
+  function rotating() { return !(paused || reduced || hover || focused || dialog.open || document.hidden); }
+  function schedule() {
+    clearTimeout(timer);
+    root.querySelector(".preview-slide").setAttribute("aria-live", rotating() ? "off" : "polite");
+    if (!rotating()) return;
+    timer = setTimeout(function () {
+      var next = (index + 1) % stories.length;
+      if (rotating()) show(next, schedule); else schedule();
+    }, DELAY);
+  }
+  function setPaused(value) {
+    paused = value;
+    var b = $("pause");
+    b.setAttribute("aria-pressed", value ? "true" : "false");
+    b.textContent = value ? "Play" : "Pause";
+    b.setAttribute("aria-label", value ? "Resume rotating the demos" : "Pause rotating the demos");
+    try { window.sessionStorage.setItem(KEY, value ? "1" : "0"); } catch (e) { /* storage unavailable */ }
+    schedule();
+  }
+
+  // the story: six slides, moved through by hand
+  function go(n) {  // to slide n of the open story, once its image has loaded
+    slide = n;
+    preload(story.slides[n], function () { if (slide === n) render(); });
+  }
+  function render() {
+    var s = story, r = s.slides[slide], last = slide === s.slides.length - 1;
+    $("story-label").textContent = s.label;
+    $("story-title").textContent = s.title;
+    fill($("story-img"), r);
+    $("story-zoom").href = r.image + ".png";
+    $("story-slide-title").textContent = (slide + 1) + ". " + r.title;
+    $("story-caption").textContent = r.caption;
+    $("story-note").hidden = !r.note;
+    $("story-note").textContent = r.note || "";
+    $("story-source").textContent = "Source: " + s.source;
+    $("story-try").hidden = !last;
+    $("try-open").textContent = content.open_menu;
+    $("try-name").textContent = s.demo_name;
+    $("try-needs").textContent = s.requires ? " It needs " + s.requires + ", included in pymetrix[all]." : "";
+    $("try-export").textContent = content.export_menu;
+    $("story-count").textContent = "Slide " + (slide + 1) + " of " + s.slides.length;
+    var active = document.activeElement;
+    $("story-prev").disabled = slide === 0;
+    $("story-next").disabled = last;
+    if (active && active.disabled) (active === $("story-next") ? $("story-prev") : $("story-next")).focus();
+  }
+  function find(slug) {
+    for (var k = 0; k < stories.length; k++) if (stories[k].slug === slug) return k;
+    return -1;
+  }
+  function openFromHash() {
+    var m = /^#demo\/([a-z0-9-]+)$/.exec(location.hash), k = m ? find(m[1]) : -1;
+    if (k < 0) { if (dialog.open) dialog.close(); return; }
+    story = stories[k]; slide = 0;
+    show(k);
+    render();
+    if (!dialog.open) dialog.showModal();
+    $("story-next").focus();
+    schedule();
+  }
+  function close() {
+    if (pushed) { pushed = false; history.back(); return; }  // the hashchange closes the dialog
+    history.replaceState(null, "", location.pathname + location.search);
+    dialog.close();
+  }
+
+  fetch("demos/stories.json").then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (data) {
+    content = data; stories = data.stories;
+    var chips = root.querySelector(".chips");
+    stories.forEach(function (s, k) {
+      var c = document.createElement("button");
+      c.type = "button"; c.className = "chip"; c.textContent = s.label;
+      c.addEventListener("click", function () { show(k); schedule(); });
+      chips.appendChild(c);
+    });
+    root.querySelectorAll("[data-go]").forEach(function (b) {
+      b.addEventListener("click", function () { show(index + Number(b.getAttribute("data-go"))); schedule(); });
+    });
+    $("pause").addEventListener("click", function () { setPaused(!paused); });
+    root.addEventListener("mouseenter", function () { hover = true; schedule(); });
+    root.addEventListener("mouseleave", function () { hover = false; schedule(); });
+    root.addEventListener("focusin", function () { focused = true; schedule(); });
+    root.addEventListener("focusout", function (e) { if (!root.contains(e.relatedTarget)) { focused = false; schedule(); } });
+    document.addEventListener("visibilitychange", schedule);
+    root.addEventListener("click", function (e) {
+      var a = e.target.closest("a[href^='#demo/']");
+      if (a) { opener = root.querySelector(".see"); pushed = true; }
+    });
+    $("story-prev").addEventListener("click", function () { if (slide > 0) go(slide - 1); });
+    $("story-next").addEventListener("click", function () { if (slide < story.slides.length - 1) go(slide + 1); });
+    $("story-close").addEventListener("click", close);
+    dialog.addEventListener("cancel", function (e) { e.preventDefault(); close(); });  // Escape
+    dialog.addEventListener("close", function () {
+      if (/^#demo\//.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
+      pushed = false;
+      (opener || root.querySelector(".see")).focus();
+      opener = null;
+      schedule();
+    });
+    window.addEventListener("hashchange", openFromHash);
+    root.hidden = false;
+    show(0);
+    setPaused(paused);
+    if (/^#demo\//.test(location.hash)) openFromHash();
+  }).catch(function () { /* no content: the section keeps its lead text only */ });
+})();
+</script>
 </body>
 </html>
