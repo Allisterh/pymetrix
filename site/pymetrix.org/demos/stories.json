@@ -544,6 +544,96 @@
      "alt": "The Report panel’s outline beside the outlook chart, with the Script panel below."
     }
    ]
+  },
+  {
+   "slug": "zero-lower-bound",
+   "label": "Zero lower bound",
+   "title": "How long does a 2008–09 demand shock keep rates at the floor?",
+   "demo": "policy_and_nonlinear",
+   "demo_name": "Monetary policy at the zero lower bound",
+   "source": "FRED (Federal Reserve Board, BEA) · vintage of 11 December 2026 · frozen snapshot",
+   "requires": "the macro add-on (pymetrix-macro)",
+   "capture_commit": "f863b465fe252bb7ebea0f39c7df82f311f611a9",
+   "intro": {
+    "kicker": "Policy analysis",
+    "headline": "Monetary policy at the zero lower bound",
+    "method": "The three-equation New Keynesian model, calibrated with a source for every value (Galí 2015; Eggertsson and Woodford 2003; Holston, Laubach and Williams 2017), solved with a 0% floor on the policy rate by OccBin (Guerrieri and Iacoviello 2015), beside the federal funds rate and PCE inflation from FRED. An illustrative calibration, not an estimate of the episode.",
+    "points": [
+     "A demand shock sized so the rate without the floor falls 5.1 points, as the Fed’s did from 2007Q1 to 2009Q1",
+     "3 quarters at the floor in the model against 28 in the data (2009Q1–2015Q4)",
+     "The floor doubles the output gap’s trough; persistence turns 0 quarters at the floor into 9"
+    ],
+    "graphic": "irf"
+   },
+   "slides": [
+    {
+     "title": "Start from the episode",
+     "caption": "The federal funds rate fell 5.1 points, from 5.26% in 2007Q1 to 0.18% in 2009Q1, and averaged below 0.25% for 28 quarters. PCE inflation, at an annual rate, dipped below zero in 2008Q4.",
+     "image": "demos/zero-lower-bound/01",
+     "alt": "The federal funds rate and quarterly PCE inflation, 2006 to 2016, with the floor at 0%.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Hit the floor",
+     "caption": "A demand shock that would cut the model’s rate 5.1 points without the floor holds it at 0% for 3 quarters, 2009Q1–2009Q3. The Fed stayed there 28. The difference is what the model leaves out: a financial crisis, a lower natural rate after it, and forward guidance.",
+     "image": "demos/zero-lower-bound/02",
+     "alt": "The federal funds rate beside the model's policy rate with and without the lower bound, 2006 to 2016.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ],
+     "note": "An illustrative calibration, not an estimate of the episode."
+    },
+    {
+     "title": "Count the cost",
+     "caption": "The same shock with and without the floor. The output gap’s trough doubles, from −0.5% to −1.0%, and inflation falls to −1.8% rather than −1.3%. The model’s gap is far smaller than the episode’s (about −6% in CBO’s estimates).",
+     "image": "demos/zero-lower-bound/03",
+     "alt": "The model's output gap and inflation with and without the lower bound, 2009 to 2012.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Commit, or decide each quarter",
+     "caption": "Optimal policy under commitment and under discretion, with Galí’s welfare-based loss (output gap weight κ/ε = 0.019). Commitment’s loss is 0.028 against discretion’s 0.036: the gain from steering expectations.",
+     "image": "demos/zero-lower-bound/04",
+     "alt": "Impulse responses under optimal commitment beside the discretion solution's loss.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Find the best simple rule",
+     "caption": "The Taylor-rule coefficients that minimise the same loss. φπ goes to its upper bound of 10: in this model, the harder the rule leans on inflation, the better. Its loss, 0.051, is above commitment’s.",
+     "image": "demos/zero-lower-bound/05",
+     "alt": "The optimal simple rule's coefficients, phi_pi 10 and phi_y 0.31, and its loss.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Make the shock last",
+     "caption": "The same shock with persistence from 0.8 to 0.95: from 0 quarters at the floor to 1, 3, 5 and 9. The spell is the expected life of the shock, and longer spells cost more than in proportion.",
+     "image": "demos/zero-lower-bound/06",
+     "alt": "The model's policy rate after the same shock for five values of its persistence, overlaid."
+    }
+   ]
   }
  ]
 }
