@@ -17,7 +17,7 @@
     "headline": "Capital flow surges across 56 emerging markets",
     "method": "Four published surge rules (Forbes and Warnock 2012; two from Ghosh, Qureshi, Kim and Zalduendo 2014; a deviation from Hamilton’s regression-filter trend) applied to IMF balance of payments data, 2000Q1–2026Q2.",
     "points": [
-     "A heatmap of how many rules fire, country by country and quarter by quarter",
+     "A heatmap of how many rules signal a surge, country by country and quarter by quarter",
      "One signal traced back to the rules that raised it",
      "Gross inflows against net flows, residents’ outflows included"
     ],
