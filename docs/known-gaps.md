@@ -564,9 +564,10 @@ an audit of the nowcasting workflow against central-bank practice):
   - Kalman filter… on an estimated model takes no Start or End: it filters the data given in full.
   - Estimating a shock size that sits on a flat ridge (the QPM's unemployment-gap shock on Canada's data) can leave
     L-BFGS-B without a success flag; the estimator then polishes with Nelder-Mead for up to ten times Max
-    iterations, re-solving the steady state at every evaluation, which takes minutes. A difference in the data's
-    last decimal places can tip it either way. The demo estimates four shock sizes and keeps the template's for the
-    rest.
+    iterations. When only shock sizes (or measurement errors) are estimated, each evaluation now reuses the solved
+    model, so that takes seconds; with structural parameters free, each evaluation solves the model again and it
+    can take minutes. A difference in the data's last decimal places can tip it either way. The demo estimates
+    four shock sizes and keeps the template's for the rest.
 - **The QPM template has no energy or oil block:** an oil-price scenario can only be a cost-push shock to headline
   inflation (`e_pi`), and headline CPI inflation, energy included, makes the estimated inflation shock large. The
   QPM demo's NAIRU anchor (`u_ss`) is Canada's 2000-2019 average unemployment rate, an assumption: the Bank of Canada

@@ -55,8 +55,11 @@ def test_opening_a_demo_shows_its_headline_results(app, name):
             from PySide6.QtGui import QFontMetrics
 
             bar = window.statusBar()
-            fields = sum(w.width() for w in bar.findChildren(QtWidgets.QLabel) if w.isVisible() and w.parent() is bar)
-            assert QFontMetrics(bar.font()).horizontalAdvance(bar.currentMessage()) <= bar.width() - fields
+            # text measured as on a desktop at the standard 96 dpi: a headless platform that renders text at 192 dpi in
+            # a window still 1366 pixels wide (Windows CI) would otherwise count every character twice
+            scale = max(bar.logicalDpiX() / 96, 1.0)
+            fields = sum(w.width() for w in bar.findChildren(QtWidgets.QLabel) if w.isVisible() and w.parent() is bar) / scale
+            assert QFontMetrics(bar.font()).horizontalAdvance(bar.currentMessage()) / scale <= bar.width() - fields
     finally:
         window.state["session"].dirty = False
         window.close()

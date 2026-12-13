@@ -472,14 +472,21 @@ class _Likelihood:
         values only, not on what was evaluated before (views, responses, Metropolis-Hastings in between). ``fresh``:
         solved from no start at all, the last solution left alone too."""
         # the same model at these values, sharing its compiled structure (fixed and fitted parameters kept)
-        m = self._base().with_parameters({n: v for n, v in values.items() if n in self.structural})
-        ss = m.steady_state(guess=dict(self.guess) or None, growth=self.growth)
-        linear = m.linearize(ss, shocks=self.shocks)
-        if start is not None or fresh:
-            solution = linear.solve(start=start)
+        structural = {n: v for n, v in values.items() if n in self.structural}
+        key = tuple(sorted((n, float(v)) for n, v in structural.items()))
+        last = self.__dict__.get("_last_structure")
+        if start is None and not fresh and last is not None and last[0] == key:
+            m, solution = last[1], last[2]  # only shock sizes (or measurement errors) changed: the same model and solution
         else:
-            solution = linear.solve(start=self.__dict__.get("_warm"))
-            object.__setattr__(self, "_warm", solution)  # the next trial value starts from this solution
+            m = self._base().with_parameters(structural)
+            ss = m.steady_state(guess=dict(self.guess) or None, growth=self.growth)
+            linear = m.linearize(ss, shocks=self.shocks)
+            if start is not None or fresh:
+                solution = linear.solve(start=start)
+            else:
+                solution = linear.solve(start=self.__dict__.get("_warm"))
+                object.__setattr__(self, "_warm", solution)  # the next trial value starts from this solution
+                object.__setattr__(self, "_last_structure", (key, m, solution))
         sds = {s: values.get(f"sd_{s}", self.sd[f"sd_{s}"]) for s in self.shocks}
         system = solution.system(self.measurement_at(values), sds, shock_corr=self.shock_corr(values) or None)
         return m, solution, system
@@ -579,7 +586,7 @@ class _Likelihood:
 
     def __getstate__(self) -> dict[str, Any]:
         """Saved without the last solution (a starting point only, and large) and the cached model (rebuilt)."""
-        return {k: v for k, v in self.__dict__.items() if k not in ("_warm", "_base_model")}
+        return {k: v for k, v in self.__dict__.items() if k not in ("_warm", "_base_model", "_last_structure")}
 
     def evaluator(self, solution: Any) -> Any:
         """``FittedModel.evaluate`` (``evaluate``), each build starting from ``solution``, the one at the estimates."""

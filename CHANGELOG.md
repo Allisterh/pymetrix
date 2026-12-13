@@ -239,6 +239,11 @@
 
 ### Fixed
 
+- **Estimating only shock sizes no longer solves the model at every trial value** (Model → Estimation → Estimate
+  model…, `Template.estimate`): the steady state and solution do not depend on them, so the last ones are reused and
+  only the state-space form is rebuilt. The QPM demo's estimate of four shock sizes takes about a third of the time,
+  and a slow fallback search (Nelder-Mead after L-BFGS-B stops short, which a platform's numerics can trigger) takes
+  seconds rather than many minutes.
 - **Daily data convert to quarters.** Data → Transform → Convert frequency… (`Dataset.to_freq`) left a period
   missing unless every day of it had a value, so a business-daily series (no weekends, holidays missing) gave no
   quarters at all. A period of daily data now needs a value in each week that holds at least three of its business
