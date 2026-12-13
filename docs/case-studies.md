@@ -113,7 +113,7 @@ look: The Durbin-Watson statistic: well below 2, the residuals are positively au
 ````
 
 The plugin's Lab 3 is a full example: four introduction pages, seven stages, and a why and a look for each of its
-17 steps.
+18 steps.
 
 ## 3. Name the dialog and its settings
 

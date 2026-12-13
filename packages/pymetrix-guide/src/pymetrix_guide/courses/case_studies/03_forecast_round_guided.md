@@ -89,8 +89,10 @@ when its result is there; **Undo** takes the tick back and **Redo** gives it aga
 ordinary step: the History, **File → Export → Script** and the saved project keep it.
 
 Each step says why it is done and what to look for in its result. The strip above the step shows where it is in
-the workflow. The `forecast_round` demo project (**File → Open demo project…**) is the 2026Q3 round as step 12
-leaves it (with the logs `ly`, `lc` and `li` and a chart titled with the question besides), if you want to look ahead.
+the workflow. The `forecast_round` demo project (**File → Open demo project…**) is the 2026Q3 round as step 10
+leaves it, with the revisions and the previous round's scores made without a store (**Forecast → Revisions to a
+round**, **Forecast → Score round**), the logs `ly`, `lc` and `li`, and a chart titled with the question, if you want
+to look ahead.
 
 ---
 
@@ -218,30 +220,49 @@ why: As a round it can be compared with the 2026Q3 round and scored against what
 look: The Paths table says "data to 2025Q3"; the 2026Q3 round's says 2026Q3.
 ```
 
-Compare the two rounds (**Forecast → Revisions to a round**). Growth and the rate are lower than in the previous
-round in 2026Q4. Is that the new data, the judgement, or both?
+A forecast store is a folder that keeps every round. Save the previous round in it (**Forecast → Save round**; the
+folder `forecasts` is next to your project)...
 
 ```pymetrix-step
-title: The revisions
+title: Save the previous round
 stage: Revisions
-command: RoundRevisions
-settings: {old: previous_round, new: forecast_round, name: revisions}
+command: SaveRound
+settings: {round: previous_round, folder: forecasts, overwrite: true}
+check: step SaveRound ran on previous_round
+why: The store keeps each round as it was, so comparisons and later evaluation use the forecast that was made, not a rebuilt one.
+look: A folder forecasts next to the project, with the round's paths and its record: when it was made, the data it used, its notes and judgement.
+```
+
+... and the 2026Q3 round.
+
+```pymetrix-step
+title: Save the 2026Q3 round
+stage: Revisions
+command: SaveRound
+settings: {round: forecast_round, folder: forecasts, overwrite: true}
+check: step SaveRound ran on forecast_round
+why: Both rounds must be in the store to be compared; the 2026Q3 round goes in with its judgement.
+look: Overwrite is ticked so that the guide can be run again; in a real store a different round under an existing name is refused, as overwriting loses the earlier record.
+```
+
+Compare the two rounds (**Forecast → Compare rounds**). Growth and the rate are lower than in the previous round in
+2026Q4. Is that the new data, the judgement, or both?
+
+```pymetrix-step
+title: Compare the rounds
+stage: Revisions
+command: CompareRounds
+settings: {old: "2025Q3 round", new: "2026Q3 round", folder: forecasts, name: revisions}
 check: object revisions exists
 why: Every revision needs an explanation: new data, judgement, or a changed model.
 look: For each quarter both rounds have, both paths and the revision (2026Q3 less 2025Q3): growth -0.3 in 2026Q4, -0.7 in 2027Q1 and +0.5 in 2027Q2; the rate 0.2 to 0.4 lower. The notes say what changed: the data, the forecast's periods and the judgement, with its reason. The judgement moved only 2027Q1 and Q2: compare those quarters' revisions with the rest.
 ```
 
-How did the previous round do? Score it against the four quarters that came in since (**Forecast → Score round**).
-
-```pymetrix-step
-title: Score the previous round
-stage: Evaluate
-command: ScoreRound
-settings: {round: previous_round, data: data, name: scores}
-check: object scores exists
-why: A forecast is accountable: once the outturns are in, each forecast is set against them, and the errors become part of the record.
-look: Growth's errors from -3.1 (2025Q4: 3.26% forecast, 0.21% outturn) to +1.4; RMSE 1.73 points. Inflation was under-predicted (mean error +1.12: 4.1% and 4.9% in 2026Q1 and Q2), the rate over-predicted by about half a point throughout. Four quarters are a record, not a test.
-```
+How did the previous round do against the four quarters that came in since? **Forecast → Score round** (in
+pymetrix releases after 0.1.0a27) sets each of its forecasts against the outturn: growth's RMSE is 1.73 points (3.26%
+forecast for 2025Q4, 0.21% outturn), inflation was under-predicted by 1.1 points on average (4.1% and 4.9% in 2026Q1
+and Q2), and the funds rate over-predicted by about half a point. Four quarters are a record, not a test: for a
+track record, backtest the model.
 
 How good has the VAR been over many quarters? A backtest re-estimates the model at every forecast origin from 2010 to
 2018 and forecasts four quarters ahead (**Forecast → Backtest**), so every forecast is of a quarter before 2020.
@@ -295,17 +316,17 @@ why: A smaller RMSE over 36 origins may be luck; the test asks whether the diffe
 look: The statistic and its p-value: a positive statistic favours the second backtest (the Bayesian VAR). With 36 origins the test has limited power (p about 0.15), and failing to reject does not show that the two are equally good.
 ```
 
-Export the round, the revisions, the scores and the VAR's track record with the `forecast_round` template in the
+Export the round, the revisions and the VAR's track record with the `forecast_round` template in the
 `policy` theme (**File → Export → Report**; Markdown, HTML, Word or Excel).
 
 ```pymetrix-step
 title: Export the report
 stage: Report
 command: ExportReport
-settings: {objects: "forecast_round, revisions, scores, bt_var", path: lab3_report.html, title: "US outlook: the 2026Q3 round", template: forecast_round, theme: policy}
+settings: {objects: "forecast_round, revisions, bt_var", path: lab3_report.html, title: "US outlook: the 2026Q3 round", template: forecast_round, theme: policy}
 check: step ExportReport ran on forecast_round
-why: The round is published with its judgement, the revisions, the last round's scores and the model's track record, so a reader can see what is the model's and what is judgement.
-look: Open lab3_report.html: the fan chart, the paths, the judgement with its reason and source, the revisions, the scores, the track record, and the appendix of where the numbers come from (method, sample, data vintages, pymetrix version). Could a colleague reproduce them?
+why: The round is published with its judgement, the revisions and the model's track record, so a reader can see what is the model's and what is judgement.
+look: Open lab3_report.html: the fan chart, the paths, the judgement with its reason and source, the revisions, the track record, and the appendix of where the numbers come from (method, sample, data vintages, pymetrix version). Could a colleague reproduce them?
 ```
 
 You have made a forecast round from start to finish: the data as growth rates, a VAR checked before use, a baseline
