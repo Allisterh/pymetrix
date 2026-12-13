@@ -20,6 +20,7 @@ def responses(monkeypatch):
     asked: list[str] = []
     routes = {
         "alfredgraph.csv?id=GDPC1&vintage_date=2020-01-30": "alfred_gdpc1_20200130.csv",
+        "alfredgraph.csv?id=GDPC1&vintage_date=2020-02-03": "alfred_gdpc1_20200130.csv",  # no release that day: the last one's
         "fredgraph.csv?id=GDPC1": "fred_gdpc1.csv",
         "fredgraph.csv?id=UNRATE": "fred_unrate.csv",
         "worldbank.org/v2/country/WSM;TON/indicator/NY.GDP.MKTP.CD": None,  # by page
@@ -55,6 +56,9 @@ def test_fred(responses):
     assert responses[-1].startswith("https://alfred.stlouisfed.org/graph/alfredgraph.csv?")  # FRED's own download ignores vintages
     assert old["gdpc1"][pd.Period("2019Q3", "Q")] == pytest.approx(19121.112)  # as ALFRED had it on 2020-01-30, not as revised since
     assert str(old.frame.index[-1]) == "2019Q4"
+    # a day GDP was not released: ALFRED names the column by the last release before it (GDPC1_20200130)
+    later = Dataset.read("fred://GDPC1?vintage=2020-02-03")
+    assert later["gdpc1"][pd.Period("2019Q3", "Q")] == pytest.approx(19121.112)
     with pytest.raises(ValueError, match="different frequencies"):
         Dataset.read("fred://GDPC1,UNRATE")
     monthly = Dataset.read("fred://UNRATE")

@@ -74,6 +74,12 @@ _DESCRIPTIONS = {
     "ca_daily": "the Bank of Canada's target for the overnight rate (Statistics Canada v39079) and Canadian dollars per US "
                 "dollar (FRED DEXCAUS), business daily, 1999-01-01 to 2026-09-30, exactly as the connectors read them "
                 "(scripts/make_ca_qpm.py)",
+    "us_macro": "US quarterly macro data, 1960Q1-2026Q3, as published by 11 December 2026 (ALFRED): real consumption "
+                "pcecc96, real disposable income dspic96, household net worth tnwbshno (nominal), the 3-month bill rate "
+                "tb3ms, real GDP gdpc1, real investment gpdic1, the PCE price index pcepi, the federal funds rate "
+                "fedfunds and CBO's real potential GDP gdppot; the monthly series averaged to quarters; exactly as the "
+                "FRED connector reads them otherwise (public domain: BEA, Federal Reserve Board, CBO); the consumption "
+                "demo's data (scripts/make_us_macro.py)",
 }
 
 
