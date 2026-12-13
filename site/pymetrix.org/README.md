@@ -16,3 +16,25 @@ npx wrangler pages deploy site/pymetrix.org --project-name=<the pymetrix.org pro
 Deploy the documentation site first, so the page's links lead somewhere. tests/test_docs_site.py checks that every
 link to docs.pymetrix.org names a page the documentation site has, so a renamed page fails the tests here, not on
 the live site.
+
+## The demo previews
+
+"See it at work" rotates the first slide of four demo stories and opens each as a six-slide story
+(`https://pymetrix.org/#demo/<slug>`: capital-flows, gdp-nowcasting, debt-sustainability, canada-qpm). Everything
+the section shows comes from one content file, `demos/stories.json`: per story its demo (the id and the name File →
+Open demo project… lists), source line and add-on, and per slide the title, caption, alternative text, an optional
+note shown beside it, and an optional crop. The images are captures of the desktop app at 1600×1000: put them in a
+folder as `<slug>/01.png` … `06.png` and run
+
+```bash
+python scripts/make_site_demos.py <captures folder> --commit <the revision captured>
+```
+
+which keeps each PNG (the "full-size screenshot" link) and writes the 800- and 1600-pixel WebP copies the page
+shows, cropped as the content file says. Recapture whenever a demo changes what a slide shows, and check each
+slide's values, dates and notes against the new images. tests/test_site_demos.py checks the content file against
+the app's demos and that every image is there.
+
+The images now are the reference captures that came with the storyboards (each story's capture_commit names the
+revision they were taken from, three of them demo branches before they reached main); recapture from the release
+build when convenient.
