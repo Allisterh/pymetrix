@@ -59,7 +59,7 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
     "forecast_round": ((("var", "Summary"), ("forecast_round", "Graph")),
                        "the round's fan chart is open (the VAR behind it); its Judgement view shows the adjustment"),
     "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
-                    "how much of an extra dollar US households spend; behind it ecm and static's Diagnostics"),
+                    "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("estimated", "Summary"), ("posterior", "Summary")),
                       "the posterior is open (the mode behind it); identification and contributions are in Objects"),
     "policy_and_nonlinear": ((("commitment", "Graph"), ("zlb_episode", "Graph")),
@@ -971,23 +971,30 @@ _C_VINTAGE, _C_START, _C_END = "2026-12-11", "1960Q1", "2026Q3"  # scripts/make_
 _C_FIT_END = "2019Q4"  # the fits end before the pandemic, whose income support (2020-2021) no consumption function fits
 _C_READS = (("PCECC96,GDPC1,GPDIC1,TNWBSHNO,GDPPOT", "1960Q1", "2026Q3"),  # quarterly
             ("DSPIC96,PCEPI,TB3MS,FEDFUNDS", "1960-01", "2026-09"))  # monthly, averaged to quarters
-_C_SERIES = {  # the demo's series: formula, label, units
+_C_SERIES = {  # the demo's series: formula, label, units, source
     "c": ("log(pcecc96)", "Real personal consumption expenditures (log)",
-          "log of billions of chained 2017 dollars, seasonally adjusted at annual rates (BEA: PCECC96)"),
+          "log of billions of chained 2017 dollars, seasonally adjusted at annual rates",
+          "BEA: PCECC96, via FRED (ALFRED vintage of 2026-12-11)"),
     "y": ("log(dspic96)", "Real disposable personal income (log)",
-          "log of billions of chained 2017 dollars, seasonally adjusted at annual rates, average of the quarter's months "
-          "(BEA: DSPIC96)"),
+          "log of billions of chained 2017 dollars, seasonally adjusted at annual rates, average of the quarter's months",
+          "BEA: DSPIC96, via FRED (ALFRED vintage of 2026-12-11)"),
     "w": ("log(tnwbshno/pcepi)", "Real household net worth (log)",
-          "log of households' and nonprofits' net worth at the quarter's end (Federal Reserve Board, Financial Accounts "
-          "Z.1: TNWBSHNO, millions of dollars) over the PCE price index (BEA: PCEPI, 2017=100, average of the quarter's months)"),
-    "r": ("tb3ms", "3-month Treasury bill rate", "percent a year, average of the quarter's months (Federal Reserve Board, "
-                                                 "H.15: TB3MS)"),
+          "log of households' and nonprofits' net worth at the quarter's end (millions of dollars) over the PCE price "
+          "index (2017=100, average of the quarter's months)",
+          "Federal Reserve Board, Financial Accounts of the United States (Z.1), B.101: TNWBSHNO; BEA: PCEPI; via FRED "
+          "(ALFRED vintage of 2026-12-11)"),
+    "r": ("tb3ms", "3-month Treasury bill rate", "percent a year, average of the quarter's months",
+          "Federal Reserve Board, H.15: TB3MS, via FRED (ALFRED vintage of 2026-12-11)"),
 }
 _C_QUESTION = "How much of an extra dollar of income do US households spend?"
 _C_EVENTS = "2001Q3=2001 tax rebates, 2008Q2=2008 stimulus payments, 2020Q2=2020 payments"  # when each enters the windows
 _C_ROLLING = 40  # quarters: ten years in each window
 _C_MPC = {"label": "Spending out of an extra dollar of income within the quarter (40-quarter rolling windows)",
-          "units": "dollars of real consumption per dollar of real disposable income (chained 2017 dollars)"}
+          "units": "dollars of real consumption per dollar of real disposable income (chained 2017 dollars)",
+          "source": "rolling: the slope of d(pcecc96) ~ d(dspic96) by least squares in each 40-quarter window, dated by "
+                    "its last quarter (BEA: PCECC96, DSPIC96, via FRED)"}
+_C_MPC_SE = {"label": "Standard error of the within-quarter MPC", "units": "dollars per dollar",
+             "source": "rolling: the slope's standard error in each window (classic)"}
 
 
 def us_macro_file() -> str:
@@ -1038,7 +1045,9 @@ def _consumption(s: Any, live: bool = False) -> None:
     R-squared near 1 is two trending series, not a consumption function (Granger and Newbold 1974). A dynamic one, c on
     y and its own lag (dynamic: a partial adjustment, Brown 1952), and an error-correction model with wealth (ecm:
     Davidson, Hendry, Srba and Yeo 1978; wealth as in Ando and Modigliani's life-cycle model, 1963), d(c) on d(y), d(w)
-    and the lagged levels c, y and w, whose coefficients give the long run (Engle and Granger 1987). All three are
+    and the lagged levels c, y and w, whose coefficients give the long run (Engle and Granger 1987). Its residuals pass
+    the CUSUM test but still fail Breusch and Godfrey's and White's, so its standard errors are Newey and West's (HAC);
+    a lag of d(c), or DHSY's four-quarter differences, are the next things to try. All three are
     estimated on 1960Q1-2019Q4: the pandemic's income support (2020-2021) moved income far from spending in a way no
     consumption function of this kind fits. The fits are in logs, so their coefficients are elasticities; the marginal
     propensities to consume (MPC) are those elasticities times the sample's mean ratio of consumption to income (0.89),
@@ -1051,10 +1060,23 @@ def _consumption(s: Any, live: bool = False) -> None:
 
     What it shows (vintage of 11 December 2026): about 23 cents of an extra dollar spent within the quarter and 73 in
     the long run (ecm), with about 3 cents of an extra dollar of wealth a year; the dynamic fit's are 7 and 90 cents.
-    The within-quarter propensity was 0.2 to 0.5 in windows ending before 2001 and near zero or below in windows that
-    take in the 2001 tax rebates, the 2008 stimulus payments and the pandemic's payments, which households were sent
-    in a lump and spent over months (Johnson, Parker and Souleles 2006; Parker, Souleles, Johnson and McClelland 2013).
-    Spending fell well below the forecast in 2020 and 2021 (excess saving) and was back inside its band from 2022.
+    The within-quarter propensity averaged 0.34 in the windows ending before the 2001 tax rebates (0.05 to 0.58) and
+    0.05 in those ending from 2001Q3 to 2019Q4 (-0.06 to 0.22), which take in the 2001 rebates and the 2008 stimulus
+    payments, sent in a lump and spent over months (Johnson, Parker and Souleles 2006; Parker, Souleles, Johnson and
+    McClelland 2013); with the pandemic's payments it falls below zero (-0.79 in 2020Q3, -0.30 at the end): income
+    rose as spending fell. Spending fell below the forecast's band from 2020Q1 to 2021Q1 (12% below it in 2020Q2:
+    lockdowns, then excess saving) and has been inside it, a little below the line, since 2021Q2.
+
+    References: Ando, A. and Modigliani, F. (1963), "The 'life cycle' hypothesis of saving", American Economic Review
+    53(1); Brown, T. M. (1952), "Habit persistence and lags in consumer behaviour", Econometrica 20(3); Davidson, J.,
+    Hendry, D., Srba, F. and Yeo, S. (1978), "Econometric modelling of the aggregate time-series relationship between
+    consumers' expenditure and income", Economic Journal 88; Engle, R. F. and Granger, C. W. J. (1987), "Co-integration
+    and error correction", Econometrica 55(2); Granger, C. W. J. and Newbold, P. (1974), "Spurious regressions in
+    econometrics", Journal of Econometrics 2(2); Johnson, D. S., Parker, J. A. and Souleles, N. S. (2006), "Household
+    expenditure and the income tax rebates of 2001", American Economic Review 96(5); Kaplan, G. and Violante, G. L.
+    (2014), "A model of the consumption response to fiscal stimulus payments", Econometrica 82(4); Parker, J. A.,
+    Souleles, N. S., Johnson, D. S. and McClelland, R. (2013), "Consumer spending and the economic stimulus payments
+    of 2008", American Economic Review 103(6).
 
     Caveats, on the charts' notes: aggregate data, so a propensity of the average dollar, not of any household (those
     with little cash spend much more: Kaplan and Violante 2014); logs, so elasticities, the MPCs at the means; chained
@@ -1071,19 +1093,21 @@ def _consumption(s: Any, live: bool = False) -> None:
         s.run(AddSeriesFrom("data", "monthly_q"))
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
-    for series, (formula, label, units) in _C_SERIES.items():
+    for series, (formula, label, units, source) in _C_SERIES.items():
         s.run(GenerateSeries(series, formula, data="data"))
-        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units})))
+        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
     s.run(FitEquation("c ~ y", name="static", end=_C_FIT_END))  # Keynes's consumption function, in logs
     s.run(RunTest("static", "breusch_godfrey", options="lags=4", name="serial_correlation"))
     s.run(RunTest("static", "white", name="heteroskedasticity"))
     s.run(RunTest("static", "cusum", name="stability"))
     s.run(FitEquation("c ~ y + c[-1]", name="dynamic", end=_C_FIT_END))  # partial adjustment
-    s.run(FitEquation("d(c) ~ d(y) + d(w) + c[-1] + y[-1] + w[-1]", name="ecm", end=_C_FIT_END))  # DHSY, with wealth
+    # DHSY, with wealth; HAC standard errors: its residuals still fail Breusch-Godfrey's and White's tests (not CUSUM)
+    s.run(FitEquation("d(c) ~ d(y) + d(w) + c[-1] + y[-1] + w[-1]", cov="hac", name="ecm", end=_C_FIT_END))
     s.run(FitRolling("d(pcecc96) ~ d(dspic96)", window=_C_ROLLING, name="rolling"))  # dollars on dollars: the MPC itself
     s.run(AddToDataset("rolling", "coef:d(dspic96)", series_name="mpc"))
     s.run(AddToDataset("rolling", "se:d(dspic96)", series_name="mpc_se"))
     s.run(SeriesInfo("data", "mpc", json.dumps(_C_MPC)))
+    s.run(SeriesInfo("data", "mpc_se", json.dumps(_C_MPC_SE)))
     m = mpcs(s["ecm"], s["data"])
     s.run(PlotSeries("mpc", data="data", kind="fan", coverages="90", start="1970Q1", name="extra_dollar", title=_C_QUESTION,
                      reference=f"{m['long']:.2f}=ecm: long run, {m['short']:.2f}=ecm: short run, 0", events=_C_EVENTS,

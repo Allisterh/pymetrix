@@ -6,7 +6,8 @@
 Each preview is 900 by 420 pixels on a transparent background, drawn in mid-tone colours that read on a light and a
 dark window alike (the app's palette shows through), then reduced to a palette of colours so each file stays small.
 They are illustrative, labelled "Preview" in the app, and may drift a little from the live output; any text in them
-is the demo's own (the forecast's judgement reason, the demos' names, the consumption demo's steps). The models
+is the demo's own (the forecast's judgement reason, the demos' names, the consumption demo's steps, their sample
+left out to fit the line). The models
 preview is a drawn diagram of the policy demo's steps, so the pymetrix-macro plugin is not needed to draw it.
 """
 
@@ -143,9 +144,10 @@ def estimation():
     from pymetrix import demo
 
     s = demo("consumption")
-    resid = s.objects["dynamic"].resid
+    resid = s.objects["static"].resid
     fig = figure()
-    heading(fig, "dynamic: c ~ y + c[-1]", "Residuals · OLS on sample_macro")
+    dw = s.objects["static"].stats["durbin_watson"]
+    heading(fig, "static: c ~ y", f"Residuals · OLS on US data, 1960-2019 · Durbin-Watson {dw:.2f}")
     for k, tab in enumerate(("Summary", "Graph", "Diagnostics")):
         x = 0.55 + k * 0.145
         chosen = tab == "Diagnostics"
@@ -220,7 +222,9 @@ def models():
 def reproducibility():
     from pymetrix import demo
 
-    code = [line for line in demo("consumption").script().splitlines() if line and not line.startswith("from ")]
+    steps = ("static = ", "serial_correlation = ", "dynamic = ")  # three of its steps: two fits and a test between
+    code = [line.replace("span=(None, '2019Q4'), ", "") for line in demo("consumption").script().splitlines()
+            if line.startswith(steps)]
     fig = figure()
     heading(fig, "History → Python", "The consumption demo's steps, as File → Export → Script saves them")
     fig.patches.append(FancyBboxPatch((0.03, 0.30), 0.94, 0.47, boxstyle="round,pad=0,rounding_size=0.015",

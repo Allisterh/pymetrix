@@ -280,6 +280,31 @@
 
 ### Changed
 
+- **The consumption demo is on US data** (`pymetrix.demo("consumption")`, Lecture 1). It asks: how much of an extra
+  dollar of income do US households spend? The data are FRED's, as published on 11 December 2026 (one ALFRED
+  vintage), 1960Q1-2026Q3, in a new example dataset, `us_macro` (real consumption and disposable income, household net
+  worth, the 3-month bill and federal funds rates, real GDP and investment, the PCE price index and CBO's potential
+  GDP; the monthly series averaged to quarters; `scripts/make_us_macro.py`), in place of the simulated
+  `sample_macro`, which stays for everything else. Every step is a dialog, and the fits end in 2019Q4, before the
+  pandemic's income support:
+  - the static consumption function (`static`, c on y in logs) and its diagnostics: a Durbin-Watson of 0.24, and
+    Breusch-Godfrey's, White's and the CUSUM test all reject;
+  - the dynamic one (`dynamic`, with c[-1]) and an error-correction model with wealth (`ecm`, Davidson, Hendry, Srba
+    and Yeo 1978): about 23 cents of an extra dollar spent within the quarter and 73 in the long run, the
+    elasticities times the mean ratio of consumption to income (the propensities at the means, as the chart says);
+  - the propensity within the quarter over 40-quarter rolling windows (`rolling`): 0.34 on average in windows ending
+    before the 2001 tax rebates, 0.05 in those that take in the 2001 and 2008 rebates, below zero with the pandemic's
+    payments;
+  - a forecast of spending since 2020 from the dynamic fit, given income as it turned out: below its band from
+    2020Q1 to 2021Q1 (12% below the line in 2020Q2), inside it since.
+
+  The demo opens on the question, the rolling propensity with its 90% band; `live=True` reads FRED again for the
+  same vintage. The objects `data`, `static` and `dynamic` keep their names. Lecture 1 and its notebook, the Start
+  window's estimation preview and the guide's example are rewritten for the new data.
+
+- **Data → Add results to dataset… takes a rolling or recursive fit**: each coefficient's path (coef:) and its
+  standard errors (se:), dated by each window's last period, to plot or use in later steps.
+
 - **`pymetrix[all]` asks for the plugins released with 0.1.0a27, now that they are on PyPI:** pymetrix-macro,
   pymetrix-labbook, pymetrix-guide and pymetrix-assistant 0.1.0a2 and pymetrix-eviews 0.1.0a3, or later. It asks for
   pymetrix-finance 0.1.0a3 or later too (it was 0.1.0a2), the release on PyPI.
@@ -305,6 +330,10 @@
   other's refreshed ones, whichever was read first.
 
 ### Fixed
+
+- **FRED: a vintage on a day the series was not released.** `fred://GDPC1?vintage=2026-12-11` failed with "FRED did
+  not return GDPC1" when GDP was not released on that day: ALFRED names the column by its last release before it
+  (GDPC1_20261210), which is now read.
 
 - **Daily data convert to quarters.** Data → Transform → Convert frequency… (`Dataset.to_freq`) left a period
   missing unless every day of it had a value, so a business-daily series (no weekends, holidays missing) gave no

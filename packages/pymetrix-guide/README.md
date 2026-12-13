@@ -58,8 +58,8 @@ A case study is a Markdown file in a course folder. Narrative text goes between 
 
 ````markdown
 ---
-title: Lecture 1, guided. A consumption function
-summary: A dynamic consumption function and its long-run propensity   # optional
+title: Lecture 1, guided. How much of an extra dollar do US households spend?
+summary: A dynamic consumption function and its long-run propensity, on US data   # optional
 stages: [Data, Model, Interpret]   # optional: the workflow's stages, in order
 demo: consumption              # optional: the demo project it starts from
 level: introductory            # optional
@@ -75,7 +75,8 @@ The workflow in general, in the setting of the example: the first page of the in
 
 ## This scenario
 
-The data, the model and why, what is compared: the second page.
+The data, the model and why, what is compared: the second page. (Here: the consumption demo's US data from FRED,
+logs of real consumption c and real disposable income y, fitted to 2019Q4, before the pandemic.)
 
 ---
 
@@ -85,10 +86,10 @@ Text before a step is that step's text: what to do.
 title: Fit the consumption function
 stage: Model
 command: FitEquation
-settings: {formula: "c ~ y + c[-1]", name: fit}
+settings: {formula: "c ~ y + c[-1]", end: 2019Q4, name: fit}
 check: object fit is FittedEquation
 why: The dynamic version: consumption adjusts to income over time.
-look: The coefficient on c[-1]: the larger it is, the slower the adjustment.
+look: The coefficient on c[-1]: the larger it is, the slower the adjustment (about 0.92 on the demo's data).
 ```
 
 Text after the last step closes the case study: a recap, and where to go next.

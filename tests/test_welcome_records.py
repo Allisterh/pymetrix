@@ -81,11 +81,12 @@ def test_a_demos_needs_are_the_dialogs_its_steps_run():
     module = importlib.import_module("pymetrix.demos")  # the module (pymetrix.demos is also the function)
     tree = ast.parse(inspect.getsource(module))
     imported = {}
-    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("demo", "_models", "_capital_inflows", "_gdp_nowcast", "_qpm")):
+    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("demo", "_models", "_capital_inflows", "_gdp_nowcast", "_qpm", "_consumption")):
         imported[fn.name] = {a.name for n in ast.walk(fn) if isinstance(n, ast.ImportFrom) for a in n.names}
     macro = set(needs("nk_estimation")) | set(needs("policy_and_nonlinear"))
     assert macro == imported["_models"]
-    assert set(needs("forecast_round")) | set(needs("consumption")) <= imported["demo"]
+    assert set(needs("forecast_round")) <= imported["demo"]
+    assert set(needs("consumption")) == imported["_consumption"]
     assert set(needs("capital_inflows")) == imported["_capital_inflows"] and missing("capital_inflows") == {}
     assert set(needs("gdp_nowcast")) == imported["_gdp_nowcast"] and missing("gdp_nowcast") == {}
     assert set(needs("qpm")) == imported["_qpm"] and missing("qpm") == {}

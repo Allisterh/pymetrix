@@ -61,6 +61,18 @@ series are the Board's and in the public domain under its [website terms](https:
 ("may be copied and distributed without permission"; the Board is cited as the source); FRED is credited as the
 source it was retrieved from.
 
+### US macroeconomic data (BEA, Federal Reserve Board, CBO, via FRED)
+
+`src/pymetrix/datasets/us_macro.parquet`.
+
+Nine quarterly series, 1960Q1-2026Q3, as published on 11 December 2026 (ALFRED's vintage), retrieved through
+[FRED](https://fred.stlouisfed.org/), Federal Reserve Bank of St. Louis, by `scripts/make_us_macro.py`: real
+consumption, real disposable income, real GDP, real investment and the PCE price index (US Bureau of Economic
+Analysis); household net worth (Board of Governors of the Federal Reserve System, Financial Accounts Z.1); the
+3-month Treasury bill and effective federal funds rates (the Board, H.15); real potential GDP (Congressional Budget
+Office). Works of the US federal government, in the public domain (FRED: "Public Domain: Citation Requested"); the
+agencies and FRED are cited as the sources. Not endorsed by them.
+
 ### Simulated datasets (BSD-3-Clause)
 
 Every other bundled dataset is simulated by pymetrix and is under pymetrix's own licence: `sample_macro`,
