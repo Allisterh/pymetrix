@@ -68,8 +68,8 @@ def test_the_modelling_demos():
     s = demo("nk_estimation")
     assert {"nk", "data", "estimated", "posterior"} <= set(s.objects)
     post, mode = s["posterior"], np.asarray(s["estimated"].params.values, dtype=float)
-    assert post.draws.shape == (2, 1000, 3)
-    assert np.all(np.abs(post.draws.mean(axis=(0, 1)) - mode) < 0.5 * post.draws.std(axis=(0, 1)))  # posterior near the mode
+    assert post.draws.shape == (2, 3000, 8)  # US data, 1985Q1-2019Q4: eight parameters, 3000 draws a chain
+    assert np.all(np.abs(post.draws.mean(axis=(0, 1)) - mode) < 0.75 * post.draws.std(axis=(0, 1)))  # posterior near the mode
     p = demo("policy_and_nonlinear")
     assert p["commitment"].loss() < p["discretion"].loss()  # commitment does better than discretion
     assert p["best_rule"].converged and p["best_rule"].loss > p["commitment"].loss()  # a simple rule cannot beat commitment

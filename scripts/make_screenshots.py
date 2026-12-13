@@ -10,11 +10,13 @@ off-screen. Settings go to a temporary home folder, so the screenshots never sho
 
 The scenes:
 - ``round``: a quarterly forecast round, the VAR beside the forecast fan chart;
-- ``dsge``: Bayesian estimation of a New Keynesian model, prior and posterior beside the parameters;
+- ``dsge``: a New Keynesian model estimated on US data: how strongly has the Fed responded to inflation? Each
+  parameter's prior and posterior beside the posterior's summary;
 - ``hd``: a structural VAR's historical decomposition into identified shocks;
 - ``irf``: structural VAR impulse responses with bootstrap bands;
 - ``event``: an event study of a staggered policy, with the dialog that set it up;
-- ``record``: an estimated model's provenance above the Script panel, the analysis as Python that replays.
+- ``record``: an estimated model's provenance (US data, its sample and how it was estimated) above the Script panel,
+  the analysis as Python that replays.
 """
 
 from __future__ import annotations
@@ -106,7 +108,7 @@ def dsge() -> Any:
     from pymetrix import demo
 
     w = window(demo("nk_estimation"))
-    side_by_side(w, ("posterior", "Graph"), ("estimated", "Parameters"))
+    side_by_side(w, ("posterior", "Summary"), ("fed_response", "Figure"), split=0.42)
     return w
 
 

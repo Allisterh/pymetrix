@@ -59,14 +59,15 @@ class Template:
     @api()
     def with_sources(self, sources: Mapping[str, str]) -> Template:
         """The template with where its values come from: a parameter's source by its name (``{"g_ss": "Bank of
-        Canada, Monetary Policy Report"}``), a shock size's by ``sd_<shock>``. Added to those it has; shown beside each
+        Canada, Monetary Policy Report"}``), a shock size's by ``sd_<shock>``, a measurement equation's constant by its
+        name (``pi_ss``). Added to those it has; shown beside each
         value (the Parameters and Shocks views' Source column). A source says where a value comes from, not that it is
         right: the calibration is still the modeller's choice."""
-        known = {*self.model.params, *(f"sd_{s}" for s in self.shocks)}
+        known = {*self.model.params, *(f"sd_{s}" for s in self.shocks), *(getattr(self.measurement, "params", None) or {})}
         unknown = [k for k in sources if k not in known]
         if unknown:
             raise SpecificationError(f"no parameter or shock size {', '.join(map(repr, unknown))} in {self.name}: give a "
-                                     "parameter's name, or sd_<shock> for a shock's size")
+                                     "parameter's name (or a measurement constant's), or sd_<shock> for a shock's size")
         empty = [k for k, v in sources.items() if not str(v).strip()]
         if empty:
             raise SpecificationError(f"give a source for {', '.join(empty)}")

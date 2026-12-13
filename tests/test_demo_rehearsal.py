@@ -132,14 +132,15 @@ def test_the_demo_script_runs_through_the_app(app):
         button.click()
         assert QtWidgets.QApplication.clipboard().text().startswith("fit = Equation('c ~ y + c[-1] + w')")
 
-        # 0:07 models and Bayesian estimation
+        # 0:07 models and Bayesian estimation: a New Keynesian model on US data, opened on phi_pi's posterior
         app["item"] = "nk_estimation"
         _menu(window, "File/Open demo project")
         session = window.state["session"]
-        assert session.demo == "nk_estimation" and "posterior" in session.objects
+        assert session.demo == "nk_estimation" and {"posterior", "fed_response", "identification"} <= set(session.objects)
+        assert session["data"].meta.extra["vintage"] == "2026-12-11"  # the FRED snapshot, not simulated data
         window.show_object("posterior")
         notes = " ".join(session["posterior"].summary().notes)
-        assert "Acceptance rate" in notes and "Log marginal data density" in notes
+        assert "Acceptance rate" in notes and "Log marginal data density" in notes and "3000 draws" in notes
         app["item"] = "policy_and_nonlinear"
         _menu(window, "File/Open demo project")
         for name in ("zlb_episode", "commitment", "discretion"):

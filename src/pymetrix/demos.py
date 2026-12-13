@@ -29,8 +29,12 @@ _DEMOS = {
                    "White, CUSUM), a dynamic one and an error-correction model with wealth (short- and long-run marginal "
                    "propensities to consume), the propensity over 40-quarter rolling windows, and a forecast of spending "
                    "since 2020 from income. pymetrix.demo(\"consumption\", live=True) reads FRED.",
-    "nk_estimation": "A New Keynesian model estimated on (simulated) data: posterior mode, Metropolis-Hastings, identification "
-                     "and the contribution of each observed series.",
+    "nk_estimation": "How strongly has the Fed responded to inflation? A New Keynesian model estimated on US data (FRED, "
+                     "1985Q1-2019Q4, as published by 11 December 2026): the CBO output gap, PCE inflation and the federal "
+                     "funds rate; AR(1) demand and cost-push shocks, priors from Smets and Wouters (2007) with their sources; "
+                     "the posterior mode, Metropolis-Hastings (3000 draws, 2 chains), the posterior of the response to "
+                     "inflation against its prior, identification, each observed series' contribution and impulse responses "
+                     "with posterior bands. pymetrix.demo(\"nk_estimation\", live=True) reads FRED.",
     "policy_and_nonlinear": "The zero lower bound (OccBin), optimal policy under commitment and discretion, the best simple rule, "
                             "a parameter sweep, and a growth model at second order.",
     "capital_inflows": "Which emerging markets saw unusual capital inflows? IMF balance of payments data for 56 emerging markets "
@@ -65,8 +69,8 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                        "US growth and inflation to 2028Q3; behind: judgement, VAR; see revisions, scores"),
     "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
                     "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
-    "nk_estimation": ((("estimated", "Summary"), ("posterior", "Summary")),
-                      "the posterior is open (the mode behind it); identification and contributions are in Objects"),
+    "nk_estimation": ((("identification", "Identification"), ("posterior", "Summary"), ("fed_response", "Figure")),
+                      "how strongly the Fed responded to inflation; behind: posterior, identification"),
     "policy_and_nonlinear": ((("commitment", "Graph"), ("zlb_episode", "Graph")),
                              "the zero-lower-bound episode is open (optimal policy behind it); the rest is in Objects"),
     "capital_inflows": ((("surges_heatmap", "Latest"),),
@@ -102,7 +106,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
                        "FitVAR", "Forecast", "MakeRound", "AdjustRound", "RoundRevisions", "ScoreRound", "FigureOptions"),
     "consumption": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                     "FitEquation", "RunTest", "FitRolling", "AddToDataset", "PlotSeries", "Forecast"),
-    "nk_estimation": ("LoadTemplate", "EstimateModel", "RunMCMC", "CheckIdentification", "DataContributions"),
+    "nk_estimation": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
+                      "LoadTemplate", "EstimateModel", "RunMCMC", "FigureOptions", "CheckIdentification", "DataContributions"),
     "policy_and_nonlinear": ("LoadTemplate", "OccasionallyBinding", "SolveOptimalPolicy", "OptimalSimpleRule",
                              "ParameterSweep", "SolveSecondOrder"),
     "capital_inflows": ("LoadExample", "LoadFromConnector", "AddSeriesFrom", "GenerateSeries", "ToWide", "MakeSurveillanceHeatmap",
@@ -121,10 +126,6 @@ _PLUGIN_DIALOGS = {name: "fiscal" for name in ("DebtProfileDialog", "DebtHistory
                                                "CyclicallyAdjustedBalance")}
 _PLUGINS = {"fiscal": ("pymetrix-fiscal", "pymetrix_fiscal.app", 'python -m pip install "pymetrix[fiscal]" (in a clone of '
                                                                   "pymetrix: python -m pip install -e packages/pymetrix-fiscal)")}
-
-_NK_DATA = '''nk_truth = nk.solve().simulate(120, nk.shock_sd, seed=11)
-nk_truth.index = pd.period_range("1995Q1", periods=120, freq="Q", name="time")
-data = nk.measurement.apply(Dataset.from_frame(nk_truth))'''
 
 # The 56 of em_capital_flows by the WEO's regions: the IMF's emerging market and middle-income economies (World Economic
 # Outlook, April 2026, statistical appendix Table E) whose quarterly gross inflows are complete from 2014Q4 to 2025Q4
@@ -323,23 +324,26 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     read the IMF (``live=True``: the same steps on the data as they are today, which File → Refresh data… brings up to
     date), for their countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED
     (``live=True``: the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``); the
-    QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption
-    and forecast round demos, FRED (``live=True``: the same ALFRED vintage read again; no key)."""
+    QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption,
+    forecast round and New Keynesian estimation demos, FRED (``live=True``: the same ALFRED vintage read again; no key)."""
     from .commands import Session
 
     if name not in _DEMOS:
         raise NotFoundError(f"no demo {name!r}; demos: {', '.join(_DEMOS)}")
     s = Session()
     s.demo = name
-    if live and name not in ("forecast_round", "consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
-        raise SpecificationError("only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and "
-                                 "qpm demos read their data live (live=True)")
-    if name in ("nk_estimation", "policy_and_nonlinear"):
+    if live and name == "policy_and_nonlinear":
+        raise SpecificationError("every demo but policy_and_nonlinear reads its data live (live=True)")
+    if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
+        raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
+    if name == "policy_and_nonlinear":
         _models(s, name)
         s.dirty = False  # as opened: nothing changed yet
         return s
-    if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
-        raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
+    if name == "nk_estimation":
+        _nk_estimation(s, live)
+        s.dirty = False
+        return s
     if name == "qpm":
         _qpm(s, live)
         s.dirty = False
@@ -362,19 +366,10 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
 
 
 def _models(s: Any, name: str) -> None:
-    """The modelling demos: each step a dialog command (data simulated by a typed step), as in the app."""
-    from .commands import (CheckIdentification, DataContributions, EstimateModel, LoadTemplate, OccasionallyBinding,  # pymetrix-macro's
-                           OptimalSimpleRule, ParameterSweep, RunMCMC, SolveOptimalPolicy, SolveSecondOrder)
+    """The policy demo: each step a dialog command, as in the app."""
+    from .commands import (LoadTemplate, OccasionallyBinding, OptimalSimpleRule, ParameterSweep,  # pymetrix-macro's
+                           SolveOptimalPolicy, SolveSecondOrder)
 
-    if name == "nk_estimation":
-        s.run(LoadTemplate("new_keynesian", name="nk"))
-        s.run_code(_NK_DATA)
-        s.run(EstimateModel("nk", estimate="kappa, rho, sd_ei",
-                            priors="kappa=Gamma(0.15, 0.05); rho=Beta(0.7, 0.1); sd_ei=InvGamma1(0.2, inf)", name="estimated"))
-        s.run(RunMCMC("estimated", draws=1000, chains=2, seed=1, name="posterior"))
-        s.run(CheckIdentification("estimated"))
-        s.run(DataContributions("estimated", horizon=8))
-        return
     s.run(LoadTemplate("new_keynesian", params="lower_bound=0", name="nk_zlb"))
     s.run(OccasionallyBinding("nk_zlb", "ey[1:4]=-2.5", periods=20, anticipated=True, name="zlb_episode"))
     s.run(LoadTemplate("new_keynesian", name="nk"))
@@ -1246,3 +1241,149 @@ def _forecast_round(s: Any, live: bool = False) -> None:
     s.add_to_report("scores", caption=f"The {old} against the outturns, 2025Q4-2026Q3")
     s.add_report_heading("The model", level=2)
     s.add_to_report("var", "Summary", caption=f"VAR(2) in gy, pi and r, {_R_FIT[0]}-{_R_FIT[1]}")
+
+
+# The New Keynesian estimation demo (_nk_estimation): US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)
+_NK_QUESTION = "How strongly has the Fed responded to inflation?"
+_NK_FIT = ("1985Q1", "2019Q4")  # after the Volcker disinflation, before the pandemic (as the forecast round's VAR)
+_NK_READS = (("GDPC1,GDPPOT", "1984Q1", "2019Q4"),  # live: quarterly
+             ("PCEPI,FEDFUNDS", "1984-01", "2019-12"))  # monthly, averaged to quarters (1984: the first quarter's change)
+_NK_SERIES = {  # the observed series: formula, label, units, source
+    "gap": ("100*log(gdpc1/gdppot)", "Output gap", "percent of potential output (100 x log)",
+            "BEA: GDPC1; Congressional Budget Office: GDPPOT (real potential GDP); via FRED (ALFRED vintage of 2026-12-11)"),
+    "infl": ("400*dlog(pcepi)", "PCE inflation", "percent a year: the quarter's change, annualised (400 x log change)",
+             "BEA: PCEPI, the average of the quarter's months, via FRED (ALFRED vintage of 2026-12-11)"),
+    "rate": ("fedfunds", "Federal funds rate, effective", "percent a year, average of the quarter's months",
+             "Federal Reserve Board, H.15: FEDFUNDS, via FRED (ALFRED vintage of 2026-12-11)"),
+}
+_SW = "Smets and Wouters (2007), American Economic Review 97(3), Table 1A"
+_NK_PRIORS = {  # estimated: prior (mean, standard deviation, as in Dynare) and where it comes from; phi_pi first (the question)
+    "phi_pi": ("Normal(1.5, 0.25)", f"{_SW}: r_pi, the response to inflation, Normal(1.5, 0.25)"),
+    "kappa": ("Gamma(0.5, 0.25)", "a loose Gamma(0.5, 0.25) for the Phillips curve's slope, after the small-scale New "
+                                  "Keynesian models of An and Schorfheide (2007, Econometric Reviews 26) and Herbst and "
+                                  "Schorfheide (2016, Bayesian Estimation of DSGE Models, chapter 2), not their exact values "
+                                  "(their tables were not checked)"),
+    "rho": ("Beta(0.75, 0.1)", f"{_SW}: rho, interest-rate smoothing, Beta(0.75, 0.10)"),
+    "rho_d": ("Beta(0.5, 0.2)", f"{_SW}: the AR(1) coefficients of the shocks, Beta(0.5, 0.20)"),
+    "rho_u": ("Beta(0.5, 0.2)", f"{_SW}: the AR(1) coefficients of the shocks, Beta(0.5, 0.20)"),
+    **{f"sd_{e}": ("InvGamma1(0.2, inf)", f"a loose inverse gamma (mean 0.2, infinite standard deviation), the form of "
+                                          f"{_SW.split(',')[0]}'s shock sizes (theirs: mean 0.1, 2 degrees of freedom)")
+       for e in ("ey", "epi", "ei")},
+}
+_NK_FIXED = {  # calibrated: value and where it comes from
+    "sigma": (1.0, "Galí (2015), Monetary Policy, Inflation, and the Business Cycle, 2nd ed., chapter 3: log utility"),
+    "beta": (0.99, "Galí (2015), chapter 3: quarterly, a steady real rate of about 4% a year"),
+    "phi_y": (0.125, "Taylor (1993), Carnegie-Rochester Conference Series 39: 0.5 on the output gap in the annual rate, "
+                     f"0.125 in the model's quarterly rate; the mean of {_SW.split(',')[0]}'s prior for r_y. Fixed: "
+                     "estimated, the posterior has two modes (phi_pi about 2.3 and about 1.1)"),
+}
+_NK_CAVEATS = ("phi_pi is conditional on phi_y = 0.125 (with 0.5 it is about 1.2). \"Above 1\" is a teaching shorthand: "
+               "with smoothing,\nthe rule can be determinate below 1 (the generalised Taylor principle). The sample includes "
+               "the zero lower bound\n(2009-15) and the rule is linear; on 1987-2007 the answer is similar (about 2.2).")
+
+
+def nk_means(data: Any, span: tuple[str, str] = _NK_FIT) -> dict[str, float]:
+    """The New Keynesian estimation demo's steady-state constants: the observed series' means over the fit's sample,
+    so the model fits the data demeaned (gap_ss, the gap's mean; pi_ss, inflation's; r_ss, the funds rate's less
+    inflation's), rounded to 4 decimals as LoadTemplate's Parameters show them."""
+    frame = data.frame.loc[span[0]:span[1], ["gap", "infl", "rate"]]
+    m = frame.mean()
+    return {"gap_ss": round(float(m["gap"]), 4), "pi_ss": round(float(m["infl"]), 4),
+            "r_ss": round(float(m["rate"] - m["infl"]), 4)}
+
+
+def _nk_estimation(s: Any, live: bool = False) -> None:
+    """How strongly has the Fed responded to inflation? A New Keynesian model estimated on US data: each step a dialog
+    command, on FRED's data.
+
+    The data. Offline (the default) the snapshot us_macro installed with pymetrix, which the consumption and forecast
+    round demos read too: FRED's series as ALFRED had them on 11 December 2026, the monthly ones averaged to quarters
+    (scripts/make_us_macro.py). Read as a file, so a project and an exported script keep a copy, checked by its SHA-256.
+    Live, GDPC1 and GDPPOT, PCEPI and FEDFUNDS are read from ALFRED for the same vintage and the monthly ones averaged
+    to quarters by Convert frequency: the same data. All are works of the US government in the public domain (BEA, CBO,
+    the Federal Reserve Board; FRED: "Public Domain: Citation Requested"). The observed series, each with its label,
+    units and source (Series info): gap, the output gap, 100 x log(GDPC1/GDPPOT) with the CBO's potential; infl, PCE
+    inflation, 400 x the quarter's log change of PCEPI; rate, the effective federal funds rate (FEDFUNDS).
+
+    The model. The new_keynesian template (Galí 2015, chapter 3): an IS curve, a Phillips curve and a Taylor rule with
+    smoothing, i = rho i[-1] + (1 - rho)(phi_pi pi + phi_y y) + ei. Two of its options take it to these data: the output
+    gap observed as it is (observe_gap=1: gap = gap_ss + y, in place of GDP growth) and AR(1) demand and cost-push
+    shocks (rho_d, rho_u), as in Smets and Wouters (2007): with serially uncorrelated shocks the model has almost no
+    persistence and fits far worse (its log likelihood about 300 lower). The constants gap_ss, pi_ss and r_ss are the
+    series' means over 1985Q1-2019Q4 (``nk_means``), so the model fits the data demeaned. sigma = 1 and beta = 0.99 are
+    Galí's; phi_y = 0.125 is Taylor's (1993) 0.5 on the gap in the annual rate, and Smets and Wouters's prior mean. It
+    is fixed: estimated, the posterior has two modes (phi_pi about 2.3 with kappa about 0.8, and phi_pi about 1.1 with
+    a Phillips curve almost flat), and a chain stays in the one it starts in. The template's Sources give every value's
+    source and every prior's (the Parameters view).
+
+    The steps. (1) The data and the template with its priors: phi_pi Normal(1.5, 0.25), rho Beta(0.75, 0.10), rho_d
+    and rho_u Beta(0.5, 0.2) (Smets and Wouters 2007, Table 1A); kappa Gamma(0.5, 0.25), a loose prior after An and
+    Schorfheide (2007) and Herbst and Schorfheide (2016), not their exact values (their tables were not checked); the
+    shock sizes a loose inverse gamma. (2) The posterior mode (estimated), by the Kalman filter on 1985Q1-2019Q4: after the Volcker
+    disinflation, before the pandemic. (3) Random-walk Metropolis-Hastings (posterior): 2 chains of 3000 draws after
+    3000 of burn-in; the summary's notes give the acceptance rates and its R-hat column the convergence (1000 draws a
+    chain do not converge reliably with the AR(1) shocks). (4) phi_pi's posterior against its prior (fed_response, the
+    posterior's Graph with the question as its title; phi_pi the first panel). (5) Identification (Iskrev 2010): the
+    Jacobian of the observables' moments has full rank, but kappa and sd_epi are almost collinear (0.999), as are rho_d
+    and sd_ey and rho_u and kappa: a steeper Phillips curve with smaller cost-push shocks moves the moments of inflation
+    much as a flatter one with larger shocks, and a more persistent shock much as a larger one; rho is flagged too,
+    closest to rho_d. The priors and the other moments tell them apart; phi_pi and sd_ei are identified. (6) Each observed series' contribution to the smoothed
+    variables (contributions, 8 quarters) and the impulse responses with posterior bands (the posterior's Impulse
+    responses view: the model solved at 200 draws, the median and the 90% band).
+
+    What it shows (vintage of 11 December 2026): phi_pi about 2.37, with a 90% HPD interval of about 2.13 to 2.61,
+    against the prior's 1.5 +/- 0.25: the data move it about 3.5 prior standard deviations, and above 1 throughout.
+    kappa about 0.69, rho about 0.85, rho_d about 0.96 and rho_u about 0.97.
+
+    References: An, S. and Schorfheide, F. (2007), "Bayesian analysis of DSGE models", Econometric Reviews 26(2-4);
+    Clarida, R., Galí, J. and Gertler, M. (2000), "Monetary policy rules and macroeconomic stability: evidence and some
+    theory", Quarterly Journal of Economics 115(1); Galí, J. (2015), Monetary Policy, Inflation, and the Business
+    Cycle, 2nd ed., Princeton University Press; Herbst, E. P. and Schorfheide, F. (2016), Bayesian Estimation of DSGE
+    Models, Princeton University Press; Iskrev, N. (2010), "Local identification in DSGE models", Journal of Monetary
+    Economics 57(2); Lubik, T. A. and Schorfheide, F. (2004), "Testing for indeterminacy: an application to U.S.
+    monetary policy", American Economic Review 94(1); Smets, F. and Wouters, R. (2007), "Shocks and frictions in US
+    business cycles: a Bayesian DSGE approach", American Economic Review 97(3); Taylor, J. B. (1993), "Discretion versus
+    policy rules in practice", Carnegie-Rochester Conference Series on Public Policy 39; Woodford, M. (2003), Interest
+    and Prices, Princeton University Press.
+
+    Caveats, on the chart's notes: phi_pi is conditional on phi_y = 0.125 (with the template's 0.5 it is about 1.2);
+    "phi_pi above 1" is a teaching shorthand, since with smoothing and a flat Phillips curve a rule can be determinate
+    with phi_pi below 1 (the generalised Taylor principle: Woodford 2003, chapter 4); the sample includes the zero
+    lower bound of 2009-15 while the rule is linear, and on 1987Q1-2007Q4 the answer is similar (about 2.2); the
+    vintage's data are revised history, not what the Fed saw at the time.
+    """
+    from .commands import (AddSeriesFrom, CheckIdentification, ConvertFrequency, DataContributions, EstimateModel,  # pymetrix-macro's
+                           FigureOptions, GenerateSeries, LoadData, LoadFromConnector, LoadTemplate, RunMCMC, SeriesInfo)
+
+    if live:  # ALFRED's vintage read again, as the consumption demo reads it: the same data as the snapshot
+        (quarterly, q_start, q_end), (monthly, m_start, m_end) = _NK_READS
+        s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
+        s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
+        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom("data", "monthly_q"))
+    else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
+        s.run(LoadData(us_macro_file(), name="data"))
+    for series, (formula, label, units, source) in _NK_SERIES.items():  # 1. the observed series
+        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
+    means = nk_means(s["data"])  # 1. the model: the gap observed, AR(1) shocks, every value's source
+    fixed = ", ".join(f"{k}={v:g}" for k, (v, _) in _NK_FIXED.items())
+    params = f"{fixed}, observe_gap=1, rho_d=0.5, rho_u=0.5, " + ", ".join(f"{k}={v:g}" for k, v in means.items())
+    sources = {**{k: src for k, (_, src) in _NK_FIXED.items()},
+               **{k: f"the mean of {series} over {_NK_FIT[0]}-{_NK_FIT[1]}" + (" less the mean of infl" if k == "r_ss" else "")
+                  for k, series in (("gap_ss", "gap"), ("pi_ss", "infl"), ("r_ss", "rate"))},
+               **{k: f"estimated (this value only the start); prior {prior}: {src}" for k, (prior, src) in _NK_PRIORS.items()}}
+    s.run(LoadTemplate("new_keynesian", params=params, name="nk", sources="\n".join(f"{k}: {v}" for k, v in sources.items())))
+    s.run(EstimateModel("nk", estimate=", ".join(_NK_PRIORS), priors="; ".join(f"{k}={p}" for k, (p, _) in _NK_PRIORS.items()),
+                        start=_NK_FIT[0], end=_NK_FIT[1], name="estimated"))  # 2. the posterior mode
+    s.run(RunMCMC("estimated", draws=3000, chains=2, seed=1, name="posterior"))  # 3. Metropolis-Hastings
+    post = s["posterior"]
+    low, high = (float(v) for v in post.summary().to_frame().loc["phi_pi", ["HPD 90% low", "HPD 90% high"]])
+    s.run(FigureOptions("posterior", title=_NK_QUESTION, name="fed_response", columns=4,  # 4. phi_pi: posterior and prior
+                        subtitle=f"phi_pi (first panel): posterior mean {post.mean['phi_pi']:.2f}, 90% HPD {low:.2f}-{high:.2f}; "
+                                 "prior dashed",
+                        footnote=f"{_NK_CAVEATS}\nNew Keynesian model, {_NK_FIT[0]}-{_NK_FIT[1]}. Data: BEA, CBO, Federal "
+                                 f"Reserve Board via FRED (vintage {_C_VINTAGE}).\nNext: identification, contributions, "
+                                 "posterior's Impulse responses."))
+    s.run(CheckIdentification("estimated"))  # 5. identification
+    s.run(DataContributions("estimated", horizon=8))  # 6. each series' contribution; the posterior's Impulse responses view

@@ -103,7 +103,7 @@ a demo (also **File → Open demo project…**); `--maximized` fills the screen.
 
 ## Try the demos
 
-Demos and labs, most of them on one simulated economy installed with pymetrix:
+Demos and labs, most of them on real data (FRED, the IMF, Statistics Canada) in snapshots installed with pymetrix:
 
 - **Teaching:** [Lecture 1](examples/course/01_consumption.md), a consumption function linked
   into the help (OLS against IV: simultaneity bias, and the true parameters recovered), and the
@@ -116,7 +116,8 @@ Demos and labs, most of them on one simulated economy installed with pymetrix:
   - a New Keynesian model estimated from data by maximum likelihood, and what is weakly identified.
 - **Modelling:** [building and estimating models](docs/modelling-quickstart.md) for Dynare and
   IRIS users, and two demo projects in the app (`pymetrix-gui --demo nk_estimation`,
-  `--demo policy_and_nonlinear`): Bayesian estimation, identification, the lower bound, optimal
+  `--demo policy_and_nonlinear`): how strongly has the Fed responded to inflation? A New Keynesian
+  model estimated on US data (Bayesian estimation, identification); the lower bound, optimal
   policy and second order.
 - **Policy:** [Lab 3](examples/course/03_forecast_round.ipynb), a quarterly forecast round for the US
   (FRED data to 2026Q3):

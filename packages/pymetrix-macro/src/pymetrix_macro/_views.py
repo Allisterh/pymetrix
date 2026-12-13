@@ -173,8 +173,17 @@ def register_model_views() -> None:
 
     @register_view(Posterior)
     def _(obj: Posterior) -> list[Section]:
+        def responses() -> object:  # with posterior bands: the model solved at 200 draws, once (kept with the posterior)
+            if "irf" not in obj._cache:
+                try:
+                    obj._cache["irf"] = obj.irf(20)
+                except Exception as exc:  # noqa: BLE001 - a posterior whose model gives no responses: no tab
+                    raise ValueError(str(exc)) from None
+            return obj._cache["irf"].plot()
+
+        irf = _figure(responses)
         return [("Summary", obj.summary()), *_figure(obj.plot), *[("Chains", s) for _, s in _figure(obj.trace)],
-                ("Monte Carlo errors", obj.mcse()),
+                *[("Impulse responses", f) for _, f in irf], ("Monte Carlo errors", obj.mcse()),
                 ("Draws", _frame_table(obj.to_frame().set_index(["chain", "draw"]), "Kept draws, with the log posterior"))]
 
 
@@ -239,6 +248,10 @@ def register_model_views() -> None:
         out: list[Section] = [("Equations", system.equations_table()), ("Parameters", params)]
         if obj.measurement is not None:
             out.append(("Measurement", obj.measurement.table()))
+            constants = [k for k in obj.measurement.params if k in sources]
+            if constants:  # the measurement equations' constants with where each comes from
+                out.append(("Measurement constants", Table(["value", "source"], [[obj.measurement.params[k], sources[k]] for k in constants],
+                                                           index=constants, title="Measurement constants, with where each value comes from")))
         shocks = list(obj.shock_sd)
         if sources:
             out.append(("Shocks", Table(["standard deviation", "source"], [[obj.shock_sd[s], sources.get(f"sd_{s}", "")] for s in shocks],

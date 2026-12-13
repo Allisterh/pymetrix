@@ -413,9 +413,9 @@ home = true
 [[gallery]]
 name = "dsge-posterior"
 demo = "nk_estimation"
-object = "posterior"
-caption = "Bayesian DSGE estimation: prior and posterior"
-alt = "For each estimated parameter of the New Keynesian model, the prior density and the posterior from the sampler, with the posterior mode marked."
+object = "fed_response"
+caption = "Bayesian DSGE estimation on US data: how strongly has the Fed responded to inflation?"
+alt = "For each of eight parameters of a New Keynesian model estimated on US data, 1985-2019, the prior density (dashed) and the posterior from the sampler; the first panel, the response to inflation, has its posterior near 2.4, well above its prior centred on 1.5."
 link = "guide.md"
 
 [[gallery]]

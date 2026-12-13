@@ -161,7 +161,8 @@ python -c "import pymetrix; print(pymetrix.__version__); print(pymetrix.demo('nk
 pymetrix-gui --demo nk_estimation
 ```
 
-The first prints the version and a posterior from a small New Keynesian model (about a minute the first time). The
+The first prints the version and a posterior from a small New Keynesian model estimated on US data, from a FRED
+snapshot installed with pymetrix, so nothing downloads (about a minute the first time). The
 second opens the desktop app on the same demo, built one dialog at a time: **History** lists the
 steps and **Script** shows them as Python. **File → Open demo project…** lists the others.
 

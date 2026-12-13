@@ -7,7 +7,8 @@ detail on each area, and [validation](validation.md) has what the numbers are ch
 conventions, closed forms.
 
 The code blocks run in order, as one script; a test runs them as written, so they stay correct.
-The data are simulated from the model, so nothing needs downloading.
+The data are US data from FRED (the output gap, PCE inflation and the federal funds rate) in a snapshot installed
+with pymetrix, so nothing needs downloading.
 
 ## 1. A model from equations
 
@@ -70,15 +71,22 @@ Both give a template, so everything below works on them too. Pass a file path in
 ## 3. Data, estimation and the posterior
 
 ```python
-from pymetrix.estimation.priors import Beta, Gamma, InvGamma1
+import numpy as np
+from pymetrix.estimation.priors import Beta, Gamma, InvGamma1, Normal
 
-truth = nk.solve().simulate(120, nk.shock_sd, seed=11)
-truth.index = pd.period_range("1995Q1", periods=120, freq="Q", name="time")
-data = nk.measurement.apply(Dataset.from_frame(truth))     # inflation, the policy rate and GDP growth, in percent
-
-fit = nk.estimate(data, estimate=["kappa", "rho", "sd_ei"],
-                  priors={"kappa": Gamma(0.15, 0.05), "rho": Beta(0.7, 0.1), "sd_ei": InvGamma1(0.2, float("inf"))})
-print(fit.summary())                             # the posterior mode with standard errors
+us = Dataset.example("us_macro").frame           # FRED as ALFRED had it on 11 December 2026, installed with pymetrix
+frame = pd.DataFrame({"gap": 100*np.log(us["gdpc1"]/us["gdppot"]),   # the CBO output gap, percent of potential
+                      "infl": 400*np.log(us["pcepi"]).diff(),        # PCE inflation, percent a year
+                      "rate": us["fedfunds"]}).loc["1985Q1":"2019Q4"] # the federal funds rate
+data = Dataset.from_frame(frame)
+m = frame.mean()                                 # the model fits the data demeaned
+nk_us = templates.new_keynesian(phi_y=0.125, observe_gap=True, rho_d=0.5, rho_u=0.5,   # the gap observed; AR(1) shocks
+                                gap_ss=m["gap"], pi_ss=m["infl"], r_ss=m["rate"] - m["infl"])
+fit = nk_us.estimate(data, estimate=["phi_pi", "kappa", "rho", "rho_d", "rho_u", "sd_ey", "sd_epi", "sd_ei"],
+                     priors={"phi_pi": Normal(1.5, 0.25), "kappa": Gamma(0.5, 0.25), "rho": Beta(0.75, 0.1),
+                             "rho_d": Beta(0.5, 0.2), "rho_u": Beta(0.5, 0.2),
+                             **{s: InvGamma1(0.2, float("inf")) for s in ("sd_ey", "sd_epi", "sd_ei")}})
+print(fit.summary())                             # the posterior mode with standard errors: phi_pi about 2.3
 post = fit.mcmc(draws=300, chains=2, seed=1)     # random-walk Metropolis-Hastings; use thousands of draws in practice
 print(post.summary())                            # mean, HPD intervals, R-hat, effective draws, marginal density
 ident = fit.identification()                     # can the data tell the parameters apart?
@@ -91,7 +99,7 @@ the posterior means are within 0.08 standard deviations.
 ## 4. Forecasts and decompositions
 
 ```python
-forecast = fit.forecast(("2025Q1", "2026Q4"))   # from the smoothed state, observed series in data units
+forecast = fit.forecast(("2020Q1", "2021Q4"))   # from the smoothed state at the sample's end, in data units
 shocks = fit.decompose()                         # each shock's contribution to the filtered history
 by_series = fit.contributions(horizon=8)         # each observed series' contribution, history and forecast
 moments = fit.moments()                          # theoretical moments of the estimated model
@@ -126,7 +134,8 @@ anticipated paths; `PerfectForesight(terminal="growth")` ends them on a balanced
 
 ## 6. The same in the app, and back to code
 
-`pymetrix-gui --demo nk_estimation` (or **File → Open demo project…**) opens sections 3 and 4 as a project, built one dialog at a time;
+`pymetrix-gui --demo nk_estimation` (or **File → Open demo project…**) opens section 3 as a project, built one dialog at
+a time, with 3000 draws a chain (300 do not converge with these shocks) and a source for every value;
 `pymetrix-gui --demo policy_and_nonlinear` opens section 5. **History** lists the steps, **Script** shows them as
 code like the above, and **File → Export → Script…** saves it. The script runs in plain Python, with no display:
 

@@ -221,7 +221,9 @@ _TEMPLATES = ("new_keynesian", "rbc", "gap_model", "qpm", "mvf", "mvf_quarterly"
 class LoadTemplate(Command):
     """Load a template model: a small standard model with calibrated parameters, shocks and measurement equations.
 
-    new_keynesian is the three-equation New Keynesian model; rbc the stochastic growth model; gap_model a small
+    new_keynesian is the three-equation New Keynesian model (in Parameters, rho_d and rho_u make the demand and
+    cost-push shocks AR(1) with that persistence, and observe_gap=1 observes the output gap, gap = gap_ss + y, instead
+    of GDP growth); rbc the stochastic growth model; gap_model a small
     semi-structural projection model with an unobserved output gap; qpm the quarterly projection model of Berg, Karam
     and Laxton (2006) for a small open economy, with trends and levels (GDP, the CPI and the exchange rate in 100*log),
     open=0 in Parameters for the closed economy and unemployment=1 for the multivariate filter's labour block (Okun's
@@ -281,6 +283,8 @@ class LoadTemplate(Command):
         for flag in ("inflation", "unemployment", "emerging", "capacity", "expectations"):
             if name == "mvf" and flag in values:  # switches typed as 0 or 1
                 values[flag] = bool(values[flag])
+        if name == "new_keynesian" and "observe_gap" in values:  # a switch typed as 0 or 1
+            values["observe_gap"] = bool(values["observe_gap"])
         if name == "mvf" and "consensus" in values:  # consensus=1: both series
             values["consensus"] = "both" if values["consensus"] else None
         call = make_call(f"pymetrix:templates.{name}", **({} if sources else record), **values, **({"shock_sd": sd} if sd else {}))

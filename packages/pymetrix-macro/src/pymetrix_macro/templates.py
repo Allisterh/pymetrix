@@ -13,7 +13,8 @@ parameters, the shocks, their sizes, a starting guess for the steady state, and 
 link the model to the kind of data it is usually fitted to. Copy the equations to start a model of your own.
 
 - ``new_keynesian``: the textbook three-equation model (Galí 2015, chapter 3), variables in percent
-  deviations from the steady state, quarterly. Observed: annualised inflation, the policy rate, GDP growth.
+  deviations from the steady state, quarterly. Observed: annualised inflation, the policy rate, GDP growth
+  (``observe_gap=True``: the output gap instead); ``rho_d`` and ``rho_u`` make the demand and cost-push shocks AR(1).
 - ``rbc``: the stochastic growth model with log utility, full depreciation of the time endowment and a
   technology shock (King, Plosser and Rebelo 1988), as in the Dynare examples. Variables in levels.
 - ``gap_model``: a small semi-structural model of the kind used in central banks' quarterly projection
@@ -145,10 +146,18 @@ def _bounded(name: str, low: float, high: float) -> Param:
 @api("pymetrix:templates.new_keynesian")
 def new_keynesian(sigma: float = 1.0, beta: float = 0.99, kappa: float = 0.1, rho: float = 0.8, phi_pi: float = 1.5,
                   phi_y: float = 0.5, pi_ss: float = 2.0, r_ss: float = 1.0, growth: float = 2.0,
-                  shock_sd: Mapping[str, float] | None = None, lower_bound: float | None = None) -> Template:
+                  shock_sd: Mapping[str, float] | None = None, lower_bound: float | None = None,
+                  rho_d: float | None = None, rho_u: float | None = None, observe_gap: bool = False,
+                  gap_ss: float = 0.0) -> Template:
     """The three-equation New Keynesian model. ``phi_pi`` above one satisfies the Taylor principle;
     below one the solution is not unique (``check()`` says so). ``lower_bound`` (percent a year, e.g. 0) puts an
-    effective lower bound on the policy rate: ``i ~ max(rule, i_floor)``, solved by ``occbin``."""
+    effective lower bound on the policy rate: ``i ~ max(rule, i_floor)``, solved by ``occbin``. ``rho_d`` (0 to 1)
+    makes the demand shock persistent: ey moves a demand shifter ``d ~ rho_d*d[-1] + ey`` that enters the IS curve
+    in its place (a fall in the natural rate of interest that lasts, as in Eggertsson and Woodford 2003); without it,
+    ey is serially uncorrelated. ``rho_u`` does the same for the cost-push shock: epi moves ``u ~ rho_u*u[-1] + epi``
+    in the Phillips curve (Galí 2015, chapter 5's AR(1) cost-push shock). With both, the disturbances are AR(1) as in
+    Smets and Wouters (2007). ``observe_gap=True`` observes the output gap itself, ``gap = gap_ss + y`` (percent of
+    potential, such as 100*log(GDPC1/GDPPOT) with the CBO's potential), in place of GDP growth."""
     params = {"sigma": sigma, "beta": beta, "kappa": kappa, "rho": rho, "phi_pi": phi_pi, "phi_y": phi_y}
     rule = "rho*i[-1] + (1 - rho)*(phi_pi*pi + phi_y*y) + ei"
     policy_params: list[Any] = [_bounded("rho", 0, 1), "phi_pi", "phi_y"]
@@ -156,16 +165,33 @@ def new_keynesian(sigma: float = 1.0, beta: float = 0.99, kappa: float = 0.1, rh
         params["i_floor"] = (lower_bound - r_ss - pi_ss) / 4
         rule = f"max({rule}, i_floor)"
         policy_params.append("i_floor")
+    demand = []
+    if rho_d is not None:  # a persistent demand shifter in place of the serially uncorrelated shock
+        params["rho_d"] = rho_d
+        demand = [Equation("d ~ rho_d*d[-1] + ey", params=[_bounded("rho_d", 0, 1)], name="demand")]
+    cost_push = []
+    if rho_u is not None:  # a persistent cost-push shifter in place of the serially uncorrelated shock
+        params["rho_u"] = rho_u
+        cost_push = [Equation("u ~ rho_u*u[-1] + epi", params=[_bounded("rho_u", 0, 1)], name="cost_push")]
     model = Model([
-        Equation("y ~ y[+1] - (1/sigma)*(i - pi[+1]) + ey", params=[_bounded("sigma", 0, 1e9)], name="IS"),
-        Equation("pi ~ beta*pi[+1] + kappa*y + epi", params=[_bounded("beta", 0, 1), _bounded("kappa", 0, 1e9)], name="Phillips"),
+        Equation(f"y ~ y[+1] - (1/sigma)*(i - pi[+1]) + {'d' if demand else 'ey'}", params=[_bounded("sigma", 0, 1e9)], name="IS"),
+        Equation(f"pi ~ beta*pi[+1] + kappa*y + {'u' if cost_push else 'epi'}",
+                 params=[_bounded("beta", 0, 1), _bounded("kappa", 0, 1e9)], name="Phillips"),
         Equation(f"i ~ {rule}", params=policy_params, name="policy"),
+        *demand,
+        *cost_push,
     ], params=params, roles={"ey": Role.SHOCK, "epi": Role.SHOCK, "ei": Role.SHOCK})
+    if observe_gap:  # the output gap observed, in place of GDP growth
+        output, output_params = "gap = gap_ss + y", {"gap_ss": gap_ss}
+        output_units, output_labels = {"gap": "percent of potential"}, {"gap": "output gap"}
+    else:
+        output, output_params = "growth = g + 4*(y - y[-1])", {"g": growth}
+        output_units, output_labels = {"growth": "percent a year"}, {"growth": "GDP growth"}
     measurement = MeasurementMap(
-        ["infl = pi_ss + 4*pi", "rate = r_ss + pi_ss + 4*i", "growth = g + 4*(y - y[-1])"],
-        params={"pi_ss": pi_ss, "r_ss": r_ss, "g": growth},
-        units={"infl": "percent a year", "rate": "percent a year", "growth": "percent a year"},
-        labels={"infl": "inflation", "rate": "policy interest rate", "growth": "GDP growth"},
+        ["infl = pi_ss + 4*pi", "rate = r_ss + pi_ss + 4*i", output],
+        params={"pi_ss": pi_ss, "r_ss": r_ss, **output_params},
+        units={"infl": "percent a year", "rate": "percent a year", **output_units},
+        labels={"infl": "inflation", "rate": "policy interest rate", **output_labels},
     )
     return Template("new_keynesian", model, ("ey", "epi", "ei"), dict(shock_sd or {"ey": 0.5, "epi": 0.3, "ei": 0.2}), measurement,
                     description="Output gap, inflation and the policy rate in percent deviations; quarterly.")

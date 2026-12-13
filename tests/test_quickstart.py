@@ -13,4 +13,4 @@ def test_the_quickstart_runs_as_written():
     scope: dict = {"__name__": "quickstart"}
     for i, block in enumerate(blocks, 1):
         exec(compile(block, f"{DOC.name}, block {i}", "exec"), scope)
-    assert scope["post"].draws.shape == (2, 300, 3)
+    assert scope["post"].draws.shape == (2, 300, 8)

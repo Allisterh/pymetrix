@@ -167,10 +167,16 @@ def test_first_order_matches_the_decision_rules_and_moments():
     assert np.allclose(model_sol.sd()["y"].to_numpy(), np.sqrt(np.cumsum(0.81 ** np.arange(8))), rtol=4 * np.sqrt(2 / D))
 
 
-def test_estimated_model_forecasts_draw_the_estimated_shocks():
-    session = pytest.importorskip("pymetrix").demo("nk_estimation")
+@pytest.fixture(scope="module")
+def nk_demo():
+    """The New Keynesian estimation demo, built once (some 20 s): fitted on US data to 2019Q4, so forecasts start in 2020Q1."""
+    return pytest.importorskip("pymetrix").demo("nk_estimation")
+
+
+def test_estimated_model_forecasts_draw_the_estimated_shocks(nk_demo):
+    session = nk_demo
     fit = next(v for v in session.objects.values() if type(v).__name__ == "FittedModel")
-    out = fit.forecast(("2025Q1", "2026Q4"), draws=400, seed=8)
+    out = fit.forecast(("2020Q1", "2021Q4"), draws=400, seed=8)
     sims = out.simulation
     observed = [m.observable for m in fit.measurement.measurements]
     assert set(observed) <= set(sims.names)
@@ -226,7 +232,7 @@ def test_same_seed_same_draws_and_refusals():
         Model([Equation("y = 0.5*y[+1] + e")]).solve(Dataset.from_frame(data.frame.assign(e=0.0)), SPAN, solver=PerfectForesight(), draws=10)
 
 
-def test_dialogs_record_the_simulation():
+def test_dialogs_record_the_simulation(nk_demo):
     data = _data()
     session = Session()
     session.objects["data"] = data
@@ -234,9 +240,9 @@ def test_dialogs_record_the_simulation():
     sol = session.run(SolveModel("eq", "2020Q1", "2022Q4", draws=200, seed=3, errors="bootstrap"))
     assert sol.simulation.values.shape == (200, 12, 1)
     assert "draws=200, seed=3, errors='bootstrap'" in session.script()
-    demo = pytest.importorskip("pymetrix").demo("nk_estimation")
+    demo = nk_demo
     name = next(k for k, v in demo.objects.items() if type(v).__name__ == "FittedModel")
-    out = demo.run(ForecastModel(name, "2025Q1", "2025Q4", draws=100, seed=1))
+    out = demo.run(ForecastModel(name, "2020Q1", "2020Q4", draws=100, seed=1))
     assert out.simulation.values.shape[0] == 100 and "draws=100, seed=1" in demo.script()
 
 

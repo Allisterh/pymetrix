@@ -285,6 +285,30 @@
 
 ### Changed
 
+- **The New Keynesian estimation demo is on US data** (`pymetrix.demo("nk_estimation")`). It asks: how strongly has
+  the Fed responded to inflation? The data are the `us_macro` snapshot (FRED, as published by 11 December 2026) in
+  place of data simulated from the model: the CBO output gap (100 x log(GDPC1/GDPPOT)), PCE inflation and the federal
+  funds rate, 1985Q1-2019Q4. Every step is a dialog, with no typed code:
+  - the `new_keynesian` template with the gap observed and AR(1) demand and cost-push shocks (the template options
+    below); sigma = 1 and beta = 0.99 (Galí 2015), phi_y fixed at 0.125 (Taylor 1993, in the quarterly rate), the
+    measurement constants the sample's means; every value's source and every prior's in the template's Sources;
+  - priors from Smets and Wouters (2007) for phi_pi, rho and the shocks' persistence; kappa's a loose Gamma(0.5, 0.25)
+    after An and Schorfheide (2007) and Herbst and Schorfheide (2016), not their exact values;
+  - the posterior mode (`estimated`) and Metropolis-Hastings, 2 chains of 3000 draws (`posterior`; R-hat at most about
+    1.02): phi_pi 2.37, 90% HPD 2.13-2.61, against a Normal(1.5, 0.25) prior; kappa 0.69, rho 0.85;
+  - phi_pi's posterior against its prior, titled with the question (`fed_response`), on which the demo opens; its
+    notes say that phi_pi is conditional on phi_y, that "above 1" is a teaching shorthand (the generalised Taylor
+    principle), and that the sample includes the zero lower bound while the rule is linear (1987-2007 gives about 2.2);
+  - identification, with kappa and sd_epi almost collinear, and each observed series' contribution.
+
+  `live=True` reads the same ALFRED vintage. The modelling quickstart's section 3 estimates the same model on the same
+  data. Every demo but `policy_and_nonlinear` now reads its data live.
+- **The `new_keynesian` template** observes the output gap with `observe_gap=True` (`gap = gap_ss + y`, in place of GDP
+  growth), and `rho_u` makes the cost-push shock AR(1) (`u ~ rho_u*u[-1] + epi`), as `rho_d` does the demand shock; both
+  from Model → Template model's Parameters (`observe_gap=1, rho_d=0.5, rho_u=0.5`). The defaults are unchanged.
+- **A posterior** (Model → Metropolis-Hastings) has an **Impulse responses** view: the model solved at 200 draws, the
+  median and the 90% band. **A template's Sources** can name its measurement equations' constants (`pi_ss`), shown in
+  a Measurement constants view.
 - **The forecast round demo is on US data** (`pymetrix.demo("forecast_round")`, Lab 3). It asks: where are US growth
   and inflation heading over the next two years, and what does judgement add? The data are the `us_macro` snapshot
   (FRED, as published by 11 December 2026, to 2026Q3), in place of the simulated `sample_macro`, which stays for
