@@ -5902,8 +5902,8 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
 - **File → Open demo project…** lists the demos, each with what it shows and the windows it opens (Up and Down
   move, Enter or a click opens one), and opens a session with the demo's steps already
   run (`forecast_round`, Lab 3; `consumption`, Lecture 1; `nk_estimation`, a New
-  Keynesian model estimated with its posterior, identification and data
-  contributions; `policy_and_nonlinear`, the lower bound, optimal policy, the best
+  Keynesian model estimated on US data (how strongly has the Fed responded to
+  inflation?) with its posterior, identification and data contributions; `policy_and_nonlinear`, the lower bound, optimal policy, the best
   simple rule, a sweep and second order; `capital_inflows`, surges and sudden stops
   of capital flows to 56 emerging markets on the IMF's balance of payments;
   `debt_sustainability`, the pymetrix-fiscal plugin's debt sustainability analysis
