@@ -46,7 +46,8 @@ class OccasionallyBinding(Command):
     do not take into account the chance that future shocks will push the economy to the constraint, so
     precautionary effects of the constraint are missed. Compare the constrained and unconstrained paths to see how
     much the constraint amplifies the shock. If the regime sequence does not settle, raise the guesses allowed or try
-    a smaller shock.
+    a smaller shock. Start (advanced) dates the paths from the period of the first shock, so Data > Add to dataset can
+    put them, a template's observed series too (the policy rate in percent a year), beside the data.
     """
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models",)
@@ -59,6 +60,8 @@ class OccasionallyBinding(Command):
     horizon: Annotated[int | None, Widget("number", min=1, max=10_000, advanced=True,
                                           help="periods over which the regimes are solved; empty = automatic (beyond the shown periods)")] = None
     max_iter: Annotated[int, Widget("number", min=1, max=10_000, advanced=True, help="iterations on the guessed sequence of regimes before giving up; raise it if it does not converge")] = 100
+    start: Annotated[str, Widget("period", advanced=True, help="date the paths: the period of the first shock, e.g. 2009Q1; "
+                                                               "Data > Add to dataset then puts them beside data")] = ""
 
     def validate(self, session: Session) -> list[str]:
         if self.source not in session.objects:
@@ -70,7 +73,16 @@ class OccasionallyBinding(Command):
         if not shocks:
             return ["give at least one shock, e.g. ey[1]=-3"]
         late = [f"{n}[{t}]" for n, path in shocks.items() for t in path if t > self.periods]
-        return [f"{', '.join(late)} after the last period ({self.periods})"] if late else []
+        if late:
+            return [f"{', '.join(late)} after the last period ({self.periods})"]
+        if self.start.strip():
+            import pandas as pd
+
+            try:
+                pd.Period(self.start.strip())
+            except ValueError:
+                return [f"{self.start!r} is not a period (e.g. 2009Q1)"]
+        return []
 
     def to_call(self) -> Any:
         from pymetrix.extension import make_call
@@ -78,7 +90,8 @@ class OccasionallyBinding(Command):
 
         return make_call("pymetrix:occbin", output=self.name, recorded_by=self.command_id, obj=Ref(self.source),
                          shocks=_shocks(self.shocks), periods=self.periods, anticipated=self.anticipated,
-                         **{k: getattr(self, k) for k, d in (("horizon", None), ("max_iter", 100)) if getattr(self, k) != d})
+                         **{k: getattr(self, k) for k, d in (("horizon", None), ("max_iter", 100)) if getattr(self, k) != d},
+                         **({"start": self.start.strip()} if self.start.strip() else {}))
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

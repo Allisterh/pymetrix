@@ -73,9 +73,9 @@ def test_the_modelling_demos():
     p = demo("policy_and_nonlinear")
     assert p["commitment"].loss() < p["discretion"].loss()  # commitment does better than discretion
     assert p["best_rule"].converged and p["best_rule"].loss > p["commitment"].loss()  # a simple rule cannot beat commitment
-    floor = p["nk_zlb"].model.params["i_floor"]
+    floor = p["nk_zlb"].model.params["i_floor"]  # -1: a 0% floor 4 points below the steady-state rate
     assert p["zlb_episode"].frame["i"].min() == pytest.approx(floor) and p["zlb_episode"].binding.to_numpy().any()
-    assert p["runs"].points == ((1.2,), (1.5,), (2.0,), (3.0,))
+    assert p["runs"].points == ((0.8,), (0.85,), (0.9,), (0.925,), (0.95,))  # the shock's persistence, rho_d
 
 
 @pytest.fixture

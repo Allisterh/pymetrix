@@ -73,10 +73,47 @@ Analysis); household net worth (Board of Governors of the Federal Reserve System
 Office). Works of the US federal government, in the public domain (FRED: "Public Domain: Citation Requested"); the
 agencies and FRED are cited as the sources. Not endorsed by them.
 
+### US activity and GDP, with their release vintages (BEA, BLS, Federal Reserve Board, Census Bureau, via FRED and ALFRED)
+
+`src/pymetrix/datasets/us_activity.parquet`, `us_gdp.parquet` and `us_nowcast_vintages.csv`.
+
+Payroll employment (US Bureau of Labor Statistics), industrial production (Board of Governors of the Federal Reserve
+System), retail sales and housing starts (US Census Bureau; housing starts with the US Department of Housing and Urban
+Development), real consumption and real GDP (US Bureau of Economic Analysis), monthly or quarterly from 1999 as
+published by 30 July 2025, with each series' earlier releases, retrieved through [FRED](https://fred.stlouisfed.org/)
+and [ALFRED](https://alfred.stlouisfed.org/), Federal Reserve Bank of St. Louis, by `scripts/make_us_nowcast.py`.
+Works of the US federal government, in the public domain (FRED: "Public Domain: Citation Requested"); the agencies
+and FRED/ALFRED are cited as the sources. Not endorsed by them.
+
+### Canada and US data for the QPM demo (Statistics Canada; BEA, BLS, CBO, Federal Reserve Board via FRED)
+
+`src/pymetrix/datasets/ca_quarterly.parquet`, `ca_monthly.parquet` and `ca_daily.parquet`.
+
+Canada's real GDP, CPI, unemployment rate and the Bank of Canada's target for the overnight rate, from
+[Statistics Canada](https://www.statcan.gc.ca/), under the [Statistics Canada Open
+Licence](https://www.statcan.gc.ca/en/terms-conditions/open-licence); and US real GDP, the CBO's real potential GDP, the US CPI,
+the effective federal funds rate and the Canadian dollar exchange rate, retrieved through
+[FRED](https://fred.stlouisfed.org/), Federal Reserve Bank of St. Louis (works of the US federal government, in the
+public domain; FRED: "Public Domain: Citation Requested"). 1999 to 2026, by `scripts/make_ca_qpm.py`. Statistics
+Canada, the US agencies and FRED are cited as the sources. Not endorsed by them.
+
+### IMF balance of payments and World Economic Outlook data
+
+`src/pymetrix/datasets/em_capital_flows.parquet`, `em_gdp.parquet` and `weo_fiscal.parquet`.
+
+Gross capital flows of 56 emerging markets from the International Monetary Fund's Balance of Payments and
+International Investment Position Statistics, and GDP and general government fiscal data from its World Economic
+Outlook database (October 2026), retrieved from [data.imf.org](https://data.imf.org/) by
+`scripts/make_em_capital_flows.py` and `scripts/make_weo_fiscal.py`. Redistributed under the IMF's [terms for
+data](https://www.imf.org/en/About/copyright-and-terms) (users may download, extract, copy, publish and distribute
+data with attribution; the changes are stated in each dataset's description). Not endorsed by the IMF. For commercial
+reuse of IMF data, the IMF asks users to request permission.
+
 ### Simulated datasets (BSD-3-Clause)
 
 Every other bundled dataset is simulated by pymetrix and is under pymetrix's own licence: `sample_macro`,
-`sample_monthly`, `policy_panel`, `rd_sample` and `synth_panel` in `src/pymetrix/datasets/` (and the copies of the
+`sample_monthly`, `sample_open_economy`, `crisis_panel`, `policy_panel`, `rd_sample` and `synth_panel` in
+`src/pymetrix/datasets/` (and the copies of the
 first two in `examples/`), and `event_returns`, `intraday_returns`, `option_chain` and `yield_curves` in the finance
 plugin.
 

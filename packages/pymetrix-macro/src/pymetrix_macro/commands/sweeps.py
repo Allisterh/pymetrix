@@ -51,6 +51,11 @@ class ParameterSweep(Command):
     of determinacy or of a steady state, which is itself informative. Each run changes only the parameters named;
     everything else stays as calibrated, so a sweep traces partial effects, not a re-estimated model.
 
+    OccBin paths (a model with max or min, such as the New Keynesian template with a lower bound) run the shocks given
+    under OccBin through each run's model and show how long the constraint binds in each, and the paths of Response
+    (a variable, or a template's observed series such as rate) overlaid: how the time at a lower bound depends on a
+    shock's persistence, say.
+
     Some responses barely move, and their lines overlap: in the New Keynesian template, with its serially
     uncorrelated shocks, a smoothed policy rule and a flat Phillips curve, output's response to a demand shock changes
     by under 1% between phi_pi = 1.2 and 3, while its response to a cost-push shock doubles. Response and shock
@@ -66,10 +71,14 @@ class ParameterSweep(Command):
     values2: Annotated[str, Widget("text", help=_VALUES_HELP, group="Second parameter")] = ""
     grid: Annotated[Literal["product", "zip"], Widget("choice", help="every combination, or the values paired in order",
                                                       group="Second parameter")] = "product"
-    what: Annotated[Literal["irf", "moments", "fevd", "steady_state"], Widget("choice", help="impulse responses, unconditional moments, variance decompositions, or the steady state")] = "irf"
-    periods: Annotated[int, Widget("number", min=1, max=400, help="periods of impulse responses and decompositions")] = 20
+    what: Annotated[Literal["irf", "moments", "fevd", "steady_state", "occbin"],
+                    Widget("choice", help="impulse responses, unconditional moments, variance decompositions, the steady "
+                                          "state, or OccBin paths after the shocks below (a model with max or min)")] = "irf"
+    periods: Annotated[int, Widget("number", min=1, max=400, help="periods of impulse responses, decompositions and OccBin paths")] = 20
     response: Annotated[str, Widget("text", advanced=True, group="Graph", help="the variable whose impulse responses the graph shows, e.g. y; empty = the first")] = ""
     shock: Annotated[str, Widget("text", advanced=True, group="Graph", help="the shock they respond to, e.g. epi; empty = the first")] = ""
+    shocks: Annotated[str, Widget("text", advanced=True, group="OccBin", help="for OccBin paths: e.g. ey[1]=-3 or ez[2:4]=-1 "
+                                                                          "(periods count from 1), unexpected period by period")] = ""
     workers: Annotated[int, Widget("number", min=1, max=64, advanced=True, help="processes to run in parallel; each takes about a second to start, so only for slow runs")] = 1
     name: str = "runs"
 
@@ -92,6 +101,14 @@ class ParameterSweep(Command):
             return ["give each parameter some values"]
         if self.parameter2.strip() and self.parameter2.strip() == self.parameter.strip():
             return ["sweep two different parameters"]
+        if self.what == "occbin":
+            from .occbin import _shocks
+
+            try:
+                if not _shocks(self.shocks):
+                    return ["give the shocks for the OccBin paths, e.g. ey[1]=-3 (under OccBin)"]
+            except ValueError as exc:
+                return [str(exc)]
         return []
 
     def _options(self) -> dict[str, Any]:
@@ -100,10 +117,16 @@ class ParameterSweep(Command):
             options["grid"] = self.grid
         if self.workers > 1:
             options["workers"] = self.workers
-        if self.what in ("irf", "fevd"):
+        if self.what in ("irf", "fevd", "occbin"):
             options["periods"] = self.periods
         if self.what == "irf":
             options.update({k: v.strip() for k, v in (("response", self.response), ("shock", self.shock)) if v.strip()})
+        if self.what == "occbin":
+            from .occbin import _shocks
+
+            options["shocks"] = _shocks(self.shocks)
+            if self.response.strip():
+                options["response"] = self.response.strip()
         return options
 
     def to_call(self) -> Any:
@@ -142,6 +165,8 @@ class CompareScenarios(Command):
                                 group="Or solve scenarios")] = ""
     start: Annotated[str, Widget("period", group="Or solve scenarios")] = ""
     end: Annotated[str, Widget("period", group="Or solve scenarios")] = ""
+    shocks: Annotated[str, Widget("text", advanced=True, group="OccBin", help="for OccBin paths: e.g. ey[1]=-3 or ez[2:4]=-1 "
+                                                                          "(periods count from 1), unexpected period by period")] = ""
     workers: Annotated[int, Widget("number", min=1, max=64, advanced=True, help="processes to run in parallel")] = 1
     baseline: Annotated[str, Widget("text", help="the scenario (or solution) the others are compared with; empty: one named "
                                          "baseline, else the first")] = ""

@@ -31,8 +31,14 @@ _DEMOS = {
                    "since 2020 from income. pymetrix.demo(\"consumption\", live=True) reads FRED.",
     "nk_estimation": "A New Keynesian model estimated on (simulated) data: posterior mode, Metropolis-Hastings, identification "
                      "and the contribution of each observed series.",
-    "policy_and_nonlinear": "The zero lower bound (OccBin), optimal policy under commitment and discretion, the best simple rule, "
-                            "a parameter sweep, and a growth model at second order.",
+    "policy_and_nonlinear": "Monetary policy at the zero lower bound: how long does a demand shock the size of 2008-09 keep "
+                            "the policy rate at the floor? A calibrated New Keynesian model with a lower bound on the rate "
+                            "(OccBin), a source for every value, beside the federal funds rate and PCE inflation of 2006-2016 "
+                            "(FRED): the shock sized so the rate without the bound falls as far as the Fed's cut of 2007-09, "
+                            "its cost with and without the bound, optimal policy under commitment and discretion, the best "
+                            "simple rule, the time at the floor as the shock's persistence varies, and a growth model at "
+                            "second order. An illustrative calibration, not an estimate of the episode. "
+                            "pymetrix.demo(\"policy_and_nonlinear\", live=True) reads FRED.",
     "capital_inflows": "Which emerging markets saw unusual capital inflows? IMF balance of payments data for 56 emerging markets "
                        "(the IMF's emerging market and middle-income economies with quarterly data, 2000Q1-2026Q2): how many of "
                        "four published rules flag a surge, or a sudden stop, in each country, in gross inflows and in net flows; one "
@@ -67,8 +73,8 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
                     "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("estimated", "Summary"), ("posterior", "Summary")),
                       "the posterior is open (the mode behind it); identification and contributions are in Objects"),
-    "policy_and_nonlinear": ((("commitment", "Graph"), ("zlb_episode", "Graph")),
-                             "the zero-lower-bound episode is open (optimal policy behind it); the rest is in Objects"),
+    "policy_and_nonlinear": ((("runs", "Graph"), ("cost", "Figure"), ("floor", "Figure")),
+                             "how long at the floor (illustrative); behind it: cost, runs (persistence)"),
     "capital_inflows": ((("surges_heatmap", "Latest"),),
                         ("the latest surge signals are open: how many of four published rules flag a surge of gross inflows "
                          "in each country now; Graph is their history (Graph: <region>, one region's), and the notes under "
@@ -90,7 +96,7 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
     "forecast_round": "Forecast round",
     "consumption": "Consumption function",
     "nk_estimation": "New Keynesian estimation",
-    "policy_and_nonlinear": "Policy at the lower bound",
+    "policy_and_nonlinear": "Monetary policy at the zero lower bound",
     "capital_inflows": "Capital inflows to emerging markets",
     "debt_sustainability": "Debt sustainability",
     "gdp_nowcast": "Real-time GDP nowcast",
@@ -103,7 +109,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
     "consumption": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                     "FitEquation", "RunTest", "FitRolling", "AddToDataset", "PlotSeries", "Forecast"),
     "nk_estimation": ("LoadTemplate", "EstimateModel", "RunMCMC", "CheckIdentification", "DataContributions"),
-    "policy_and_nonlinear": ("LoadTemplate", "OccasionallyBinding", "SolveOptimalPolicy", "OptimalSimpleRule",
+    "policy_and_nonlinear": ("LoadData", "LoadFromConnector", "ConvertFrequency", "GenerateSeries", "SeriesInfo", "PlotSeries",
+                             "LoadTemplate", "OccasionallyBinding", "AddToDataset", "SolveOptimalPolicy", "OptimalSimpleRule",
                              "ParameterSweep", "SolveSecondOrder"),
     "capital_inflows": ("LoadExample", "LoadFromConnector", "AddSeriesFrom", "GenerateSeries", "ToWide", "MakeSurveillanceHeatmap",
                         "AggregateEntities", "Filter"),
@@ -324,22 +331,29 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     date), for their countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED
     (``live=True``: the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``); the
     QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption
-    and forecast round demos, FRED (``live=True``: the same ALFRED vintage read again; no key)."""
+    demo, FRED (``live=True``: the same ALFRED vintage read again; no key); the forecast round demo, FRED (``live=True``:
+    the same ALFRED vintage read again; no key); the zero-lower-bound demo (policy_and_nonlinear), FRED for its data
+    context (``live=True``: the federal funds rate and the PCE price index, the same ALFRED vintage; no key)."""
     from .commands import Session
 
     if name not in _DEMOS:
         raise NotFoundError(f"no demo {name!r}; demos: {', '.join(_DEMOS)}")
     s = Session()
     s.demo = name
-    if live and name not in ("forecast_round", "consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
-        raise SpecificationError("only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and "
-                                 "qpm demos read their data live (live=True)")
-    if name in ("nk_estimation", "policy_and_nonlinear"):
+    _LIVE = ("forecast_round", "consumption", "policy_and_nonlinear", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm")
+    if live and name not in _LIVE:
+        raise SpecificationError("only the forecast_round, consumption, policy_and_nonlinear, capital_inflows, debt_sustainability, "
+                                 "gdp_nowcast and qpm demos read their data live (live=True)")
+    if name == "nk_estimation":
         _models(s, name)
         s.dirty = False  # as opened: nothing changed yet
         return s
     if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
         raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
+    if name == "policy_and_nonlinear":
+        _zlb(s, live)
+        s.dirty = False
+        return s
     if name == "qpm":
         _qpm(s, live)
         s.dirty = False
@@ -362,29 +376,16 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
 
 
 def _models(s: Any, name: str) -> None:
-    """The modelling demos: each step a dialog command (data simulated by a typed step), as in the app."""
-    from .commands import (CheckIdentification, DataContributions, EstimateModel, LoadTemplate, OccasionallyBinding,  # pymetrix-macro's
-                           OptimalSimpleRule, ParameterSweep, RunMCMC, SolveOptimalPolicy, SolveSecondOrder)
+    """The New Keynesian estimation demo: each step a dialog command (data simulated by a typed step), as in the app."""
+    from .commands import CheckIdentification, DataContributions, EstimateModel, LoadTemplate, RunMCMC  # pymetrix-macro's
 
-    if name == "nk_estimation":
-        s.run(LoadTemplate("new_keynesian", name="nk"))
-        s.run_code(_NK_DATA)
-        s.run(EstimateModel("nk", estimate="kappa, rho, sd_ei",
-                            priors="kappa=Gamma(0.15, 0.05); rho=Beta(0.7, 0.1); sd_ei=InvGamma1(0.2, inf)", name="estimated"))
-        s.run(RunMCMC("estimated", draws=1000, chains=2, seed=1, name="posterior"))
-        s.run(CheckIdentification("estimated"))
-        s.run(DataContributions("estimated", horizon=8))
-        return
-    s.run(LoadTemplate("new_keynesian", params="lower_bound=0", name="nk_zlb"))
-    s.run(OccasionallyBinding("nk_zlb", "ey[1:4]=-2.5", periods=20, anticipated=True, name="zlb_episode"))
     s.run(LoadTemplate("new_keynesian", name="nk"))
-    s.run(SolveOptimalPolicy("nk", "i", "pi=1, y=0.25", kind="commitment", name="commitment"))
-    s.run(SolveOptimalPolicy("nk", "i", "pi=1, y=0.25", kind="discretion", name="discretion"))
-    s.run(OptimalSimpleRule("nk", "phi_pi, phi_y", "pi=1, y=0.25", lower="phi_pi=1.01, phi_y=0", upper="phi_pi=10, phi_y=5"))
-    # output's response to a cost-push shock doubles across phi_pi; to a demand shock it barely moves (see the help)
-    s.run(ParameterSweep("nk", "phi_pi", "1.2, 1.5, 2, 3", what="irf", periods=12, response="y", shock="epi"))
-    s.run(LoadTemplate("rbc", name="rbc"))
-    s.run(SolveSecondOrder("rbc", name="rbc_second"))
+    s.run_code(_NK_DATA)
+    s.run(EstimateModel("nk", estimate="kappa, rho, sd_ei",
+                        priors="kappa=Gamma(0.15, 0.05); rho=Beta(0.7, 0.1); sd_ei=InvGamma1(0.2, inf)", name="estimated"))
+    s.run(RunMCMC("estimated", draws=1000, chains=2, seed=1, name="posterior"))
+    s.run(CheckIdentification("estimated"))
+    s.run(DataContributions("estimated", horizon=8))
 
 
 def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
@@ -1119,6 +1120,191 @@ def _consumption(s: Any, live: bool = False) -> None:
                               f"Data: BEA, Federal Reserve Board via FRED (vintage {_C_VINTAGE}). "
                               "Next: static's Diagnostics, dynamic, ecm, forecast."))
     s.run(Forecast("dynamic", "2020Q1", _C_END, dynamic=True, name="forecast"))  # given income as it turned out
+
+
+# The zero-lower-bound demo (_zlb, the demo policy_and_nonlinear): a calibrated New Keynesian model with a floor on the
+# policy rate, beside the US federal funds rate and PCE inflation of 2006-2016 (the snapshot us_macro, or FRED live)
+_ZLB_QUESTION = "How long does a demand shock the size of 2008–09 keep the policy rate at the floor?"
+_ZLB_CAVEAT = "Illustrative calibration, not an estimate of the episode"
+_ZLB_VALUES = "sigma=1, beta=0.995, kappa=0.17, rho=0, phi_pi=1.5, phi_y=0.125, r_ss=2, pi_ss=2, rho_d=0.9"
+_ZLB_SHOCK = "ey[1]=-0.6"  # sized so the rate without the bound falls about as far as the Fed's cut of 2007-09 (_zlb)
+_ZLB_STEADY_RATE = 4.0  # the model's policy rate in the steady state, percent a year: r_ss + pi_ss
+_ZLB_START = "2009Q1"  # the model's first quarter: the first at the floor (the target range 0-0.25% from 16 December 2008)
+_ZLB_SPAN = ("2006Q1", "2016Q4")  # the data context
+_ZLB_CUT = ("2007Q1", "2009Q1")  # the cut: the quarterly average federal funds rate at its peak and at the floor
+_ZLB_FLOOR = 0.25  # a quarter is at the floor when the federal funds rate averages below this (the target range's top)
+_ZLB_WEIGHTS = "pi=1, y=0.019"  # the welfare-based loss: kappa/epsilon on the output gap (see _ZLB_SOURCES)
+_ZLB_PERSISTENCE = "0.8, 0.85, 0.9, 0.925, 0.95"  # rho_d, around Eggertsson and Woodford's 0.9
+_ZLB_MONTHLY = ("FEDFUNDS,PCEPI", "2005-01", "2016-12")  # live: FRED's monthly series, averaged to quarters (2005: a lag)
+_GALI = "Galí (2015), Monetary Policy, Inflation, and the Business Cycle, 2nd ed., chapter 3"
+_ZLB_SOURCES = {  # where every value of the calibration comes from (LoadTemplate's Sources; the Parameters and Shocks views)
+    "sigma": f"{_GALI}: log utility in consumption (sigma = 1)",
+    "beta": "0.995: a steady real rate of 2% a year, the natural rate r_ss (Galí's 0.99 gives 4%, far above the US "
+            "natural rate before the crisis)",
+    "kappa": f"{_GALI}: the slope his baseline implies (Calvo probability 3/4, inverse Frisch elasticity 5, alpha 1/4, "
+             "epsilon 9), 0.17 with beta = 0.995",
+    "rho": f"{_GALI}: his Taylor rule has no smoothing (with the template's 0.8 the rate falls slowly, and a shock that "
+           "cuts it 5 points is several times larger)",
+    "phi_pi": "Taylor (1993), Carnegie-Rochester Conference Series 39; Galí (2015), chapter 3: 1.5",
+    "phi_y": "Taylor (1993): 0.5 on the output gap in the annual rate, 0.125 in the model's quarterly rate (Galí 2015, "
+             "chapter 3)",
+    "i_floor": "lower_bound = 0: the federal funds target range of 0-0.25% from 16 December 2008 to 16 December 2015, as a "
+               "floor of 0% a year; in the model's quarterly units (0 - r_ss - pi_ss)/4 = -1, with r_ss = 2 (Holston, "
+               "Laubach and Williams 2017, Journal of International Economics 108, S59-S75: the US natural rate 2.3% in "
+               "2007, on the eve of the crisis) and pi_ss = 2 (the FOMC's longer-run goal for PCE inflation, January 2012)",
+    "rho_d": "Eggertsson and Woodford (2003), Brookings Papers on Economic Activity 2003(1): the natural rate falls to "
+             "-2% a year and stays there with probability 0.9 a quarter (10 quarters expected); here the persistence of an AR(1) demand shifter",
+    **{f"sd_{s}": "the template's (pymetrix): the shock sizes behind the optimal-policy losses, not estimated"
+       for s in ("ey", "epi", "ei")},
+}
+_ZLB_WEIGHT_SOURCE = (f"the welfare-based loss of {_GALI.split(',')[0]}, chapter 5: the output gap weighted by kappa/epsilon "
+                      "= 0.17/9 = 0.019 against quarterly inflation")
+_ZLB_LABELS = {  # the data and the model's paths in them: label, units
+    "fedfunds": ("Federal funds rate, effective", "percent a year, average of the quarter's months"),
+    "pce_infl": ("PCE inflation", "percent a year: the quarter's change in the PCE price index, annualised (400 x log change)"),
+    "model_rate": ("Policy rate in the model, with the lower bound", "percent a year"),
+    "model_rate_without": ("Policy rate in the model, without the bound", "percent a year"),
+    "model_infl": ("Inflation in the model, with the lower bound", "percent a year, quarter on quarter annualised"),
+    "model_infl_without": ("Inflation in the model, without the bound", "percent a year, quarter on quarter annualised"),
+    "model_y": ("Output gap in the model, with the lower bound", "percent of potential"),
+    "model_y_without": ("Output gap in the model, without the bound", "percent of potential"),
+}
+
+
+def zlb_numbers(s: Any) -> dict[str, Any]:
+    """The zero-lower-bound demo's headline numbers from its session: the Fed's cut and its quarters at the floor in
+    the data, the model's cut without the bound and its quarters at the floor, and the cost of the floor (the output
+    gap's and inflation's troughs and the output gap summed over the path, with the bound and without)."""
+    import pandas as pd
+
+    rate = s["us"].frame["fedfunds"]
+    first, last = (pd.Period(p, "Q") for p in _ZLB_SPAN)
+    path = s["zlb_episode"]
+    floor = [int(p) for p in path.binding.index[path.binding.iloc[:, 0]]]
+    data_floor = rate.loc[first:last][rate.loc[first:last] < _ZLB_FLOOR]
+    return {"fed_cut": float(rate.loc[pd.Period(_ZLB_CUT[0], "Q")] - rate.loc[pd.Period(_ZLB_CUT[1], "Q")]),
+            "data_quarters": len(data_floor), "data_from": str(data_floor.index[0]), "data_to": str(data_floor.index[-1]),
+            "model_cut": float(_ZLB_STEADY_RATE - path.measured_linear["rate"].min()),
+            "model_quarters": len(floor), "model_to": str(pd.Period(_ZLB_START, "Q") + len(floor) - 1) if floor else "",
+            "y_min": float(path.frame["y"].min()), "y_min_without": float(path.linear["y"].min()),
+            "y_sum": float(path.frame["y"].sum()), "y_sum_without": float(path.linear["y"].sum()),
+            "infl_min": float(path.measured["infl"].min()), "infl_min_without": float(path.measured_linear["infl"].min())}
+
+
+def _zlb(s: Any, live: bool = False) -> None:
+    """Monetary policy at the zero lower bound: how long does a demand shock the size of 2008-09 keep the policy rate at
+    the floor? Each step a dialog command; the model is calibrated, not estimated, and the data are context, not
+    evidence it fits: an illustrative calibration, not an estimate of the episode.
+
+    The data. The effective federal funds rate (FEDFUNDS) and the PCE price index (PCEPI), quarterly averages of
+    the months, from the snapshot us_macro installed with pymetrix (ALFRED's vintage of 11 December 2026, read as a file:
+    scripts/make_us_macro.py, the consumption demo's data); live, the same two monthly series read from FRED for the same
+    vintage and averaged to quarters by Convert frequency (no key). PCE inflation is the quarter's change at an annual
+    rate (400 x log change), as the model's. The federal funds rate fell from 5.26% in 2007Q1 to 0.18% in 2009Q1, 5.1
+    points, and averaged below 0.25% for 28 quarters, 2009Q1-2015Q4 (the target range of 0-0.25% from 16 December
+    2008 to 16 December 2015).
+
+    The model. The New Keynesian template (Galí 2015, chapter 3: an IS curve, a Phillips curve and a Taylor rule, in
+    quarterly percent deviations) with a floor on the policy rate (lower_bound=0: i ~ max(rule, i_floor)) and a
+    persistent demand shifter d ~ rho_d d[-1] + ey in the IS curve, a fall in the natural rate that lasts. The values,
+    each with its source (nk_zlb's Parameters and Shocks): Galí's baseline for sigma, kappa and the rule (phi_pi 1.5,
+    phi_y 0.125, no smoothing); beta 0.995 for a natural rate of 2% (Holston, Laubach and Williams 2017) and an
+    inflation target of 2% (the FOMC's, 2012), so a steady-state policy rate of 4% and a floor 4 points below it;
+    Eggertsson and Woodford's (2003) persistence of 0.9 a quarter. The shock (ey = -0.6 in 2009Q1, from the steady
+    state) is sized so the policy rate without the bound falls 5.1 points, as the Fed's did from 2007Q1 to 2009Q1: the
+    size of 2008-09 measured by the policy response it called for. The model's path starts in 2009Q1, the first quarter
+    at the floor.
+
+    The steps. (1) The data context: the federal funds rate and PCE inflation, 2006-2016 (episode). (2) The bound
+    (OccBin: Guerrieri and Iacoviello 2015): zlb_episode, the piecewise-linear path with the floor, dated from 2009Q1,
+    its rate, inflation and output gap added to the data beside the federal funds rate (Add to dataset); the demo opens
+    on floor, the question. (3) The cost: the same shock with and without the bound (cost): the output gap's trough
+    doubles and inflation falls further. (4) Optimal policy without the bound, under commitment and under discretion,
+    with Galí's welfare-based loss (the output gap weighted kappa/epsilon = 0.019 against quarterly inflation): the
+    commitment's loss is lower, the gain from steering expectations. (5) The best simple rule (best_rule): phi_pi and
+    phi_y minimising the same loss within bounds; phi_pi goes to its bound of 10 (in this model the harder the rule
+    leans on inflation, the better), so its value says more about the bound than about policy. (6) The time at the
+    floor as the shock's persistence varies (runs: rho_d from 0.8 to 0.95, the same shock): from none to 9 quarters,
+    and the cost rises faster than the spell, as expected deflation raises the real rate the floor holds up. (7) A
+    growth model at second order (rbc_second), the nonlinear half of the old demo: risk corrections to the steady state.
+
+    What it shows: 3 quarters at the floor (2009Q1-2009Q3) in the model against 28 in the data. A demand shock the size
+    of the Fed's cut keeps this model at the floor for a fraction of the time the Fed stayed there: the spell is the
+    expected life of the shock, and the Fed's was longer because of what the model leaves out (a financial crisis and
+    deleveraging, a lower natural rate after it, forward guidance and asset purchases, the Fed's caution about lifting
+    off). The output gap's trough is -1.0% with the bound against -0.5% without (CBO's gap was about -6%): the shock
+    sized by the rate cut is small in output, another reason not to read the episode off the model.
+
+    References: Eggertsson, G. and Woodford, M. (2003), "The zero bound on interest rates and optimal monetary
+    policy", Brookings Papers on Economic Activity 2003(1); Galí, J. (2015), Monetary Policy, Inflation, and the
+    Business Cycle, 2nd ed., Princeton University Press; Guerrieri, L. and Iacoviello, M. (2015), "OccBin: a toolkit for
+    solving dynamic models with occasionally binding constraints easily", Journal of Monetary Economics 70; Holston,
+    K., Laubach, T. and Williams, J. C. (2017), "Measuring the natural rate of interest: international trends and
+    determinants", Journal of International Economics 108; Taylor, J. B. (1993), "Discretion versus policy rules in
+    practice", Carnegie-Rochester Conference Series on Public Policy 39; Federal Open Market Committee (2012),
+    Statement on Longer-Run Goals and Monetary Policy Strategy.
+    """
+    from .commands import (AddToDataset, ConvertFrequency, GenerateSeries, LoadData, LoadFromConnector, LoadTemplate,
+                           OccasionallyBinding, OptimalSimpleRule, ParameterSweep, PlotSeries, SeriesInfo, SolveOptimalPolicy,
+                           SolveSecondOrder)
+
+    def info(series: str) -> None:
+        label, units = _ZLB_LABELS[series]
+        s.run(SeriesInfo("us", series, json.dumps({"label": label, "units": units})))
+
+    # (1) the data context: the federal funds rate and PCE inflation, 2006-2016
+    if live:  # FRED's monthly series, the same vintage as the snapshot, averaged to quarters
+        codes, first, last = _ZLB_MONTHLY
+        s.run(LoadFromConnector("fred", codes, start=first, end=last, vintage=_C_VINTAGE, name="monthly"))
+        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="us"))
+    else:  # the consumption demo's snapshot, read as a file: the project and an exported script keep a copy
+        s.run(LoadData(us_macro_file(), name="us"))
+    s.run(GenerateSeries("pce_infl", "400*log(pcepi/pcepi[-1])", data="us"))
+    for series in ("fedfunds", "pce_infl"):
+        info(series)
+    start, end = _ZLB_SPAN
+    s.run(PlotSeries("fedfunds, pce_infl", data="us", start=start, end=end, name="episode", reference="0=the floor",
+                     events="2008Q4=target range 0-0.25%, 2015Q4=lift-off",
+                     title="The federal funds rate and PCE inflation, 2006-2016",
+                     subtitle="Percent a year: quarterly averages; PCE inflation the quarter's change, annualised",
+                     footnote=f"Data: FRED (FEDFUNDS, PCEPI), ALFRED vintage of {_C_VINTAGE}."))
+    # (2) the bound: the calibrated model, its sources, and the shock's path with the floor (OccBin), dated
+    sources = "\n".join(f"{k}: {v}" for k, v in _ZLB_SOURCES.items())
+    s.run(LoadTemplate("new_keynesian", params=f"{_ZLB_VALUES}, lower_bound=0", sources=sources, name="nk_zlb"))
+    s.run(OccasionallyBinding("nk_zlb", _ZLB_SHOCK, periods=40, start=_ZLB_START, name="zlb_episode"))
+    for item in ("rate", "rate_without", "infl", "infl_without", "y", "y_without"):
+        s.run(AddToDataset("zlb_episode", f"path:{item}", data="us", series_name=f"model_{item}"))
+        info(f"model_{item}")
+    n = zlb_numbers(s)
+    s.run(PlotSeries("fedfunds, model_rate, model_rate_without", data="us", start=start, end=end, name="floor",
+                     reference="0=the floor", title=_ZLB_QUESTION,
+                     subtitle=f"{_ZLB_CAVEAT}. Percent a year; the model from {_ZLB_START}",
+                     footnote=f"At the floor: {n['model_quarters']} quarters in the model ({_ZLB_START}-{n['model_to']}), "
+                              f"{n['data_quarters']} in the data ({n['data_from']}-{n['data_to']}).\n"
+                              f"The shock (ey = -0.6) cuts the rate without the bound {n['model_cut']:.1f} points, as the "
+                              f"Fed cut {n['fed_cut']:.1f} ({_ZLB_CUT[0]}-{_ZLB_CUT[1]}).\n"
+                              "Calibration: Galí (2015), Eggertsson and Woodford (2003); sources in nk_zlb. Data: FRED."))
+    # (3) the cost: the same shock with and without the bound
+    s.run(PlotSeries("model_y, model_y_without, model_infl, model_infl_without", data="us", start=_ZLB_START, end="2012Q4",
+                     name="cost", reference="0", title="The cost of the floor: the same shock with and without the bound",
+                     subtitle=f"{_ZLB_CAVEAT}. Output gap, % of potential; inflation, % a year",
+                     footnote=f"Output gap's trough {n['y_min']:.1f}% with the bound, {n['y_min_without']:.1f}% without; "
+                              f"summed over ten years {n['y_sum']:.1f} against {n['y_sum_without']:.1f}.\n"
+                              f"Inflation's trough {n['infl_min']:.1f}% against {n['infl_min_without']:.1f}%. "
+                              "The model's gap is far smaller than the episode's (CBO: about -6%)."))
+    # (4) optimal policy, without the bound: commitment and discretion, with the welfare-based loss, discounted as the
+    # households discount (beta)
+    no_bound = {k: v for k, v in _ZLB_SOURCES.items() if k != "i_floor"}
+    s.run(LoadTemplate("new_keynesian", params=_ZLB_VALUES, sources="\n".join(f"{k}: {v}" for k, v in no_bound.items()), name="nk"))
+    s.run(SolveOptimalPolicy("nk", "i", _ZLB_WEIGHTS, kind="commitment", beta=0.995, name="commitment"))
+    s.run(SolveOptimalPolicy("nk", "i", _ZLB_WEIGHTS, kind="discretion", beta=0.995, name="discretion"))
+    # (5) the best simple rule for the same loss
+    s.run(OptimalSimpleRule("nk", "phi_pi, phi_y", _ZLB_WEIGHTS, lower="phi_pi=1.01, phi_y=0", upper="phi_pi=10, phi_y=5"))
+    # (6) the time at the floor as the shock's persistence varies: the same shock, rho_d around Eggertsson and Woodford's
+    s.run(ParameterSweep("nk_zlb", "rho_d", _ZLB_PERSISTENCE, what="occbin", periods=40, shocks=_ZLB_SHOCK, response="rate"))
+    # (7) the nonlinear half: a growth model at second order
+    s.run(LoadTemplate("rbc", name="rbc"))
+    s.run(SolveSecondOrder("rbc", name="rbc_second"))
 
 
 # The forecast round demo (_forecast_round): Lab 3 on US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)
