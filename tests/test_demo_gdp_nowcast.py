@@ -225,8 +225,8 @@ def test_the_live_version_reads_fred_and_alfred_with_the_same_results(fred, buil
 
 
 def test_only_five_demos_read_live():
-    with pytest.raises(Exception, match="only the consumption, capital_inflows, debt_sustainability, gdp_nowcast and qpm demos"):
-        demo("forecast_round", live=True)
+    with pytest.raises(Exception, match="only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and"):
+        demo("nk_estimation", live=True)
     with pytest.raises(Exception, match="only the capital_inflows and debt_sustainability demos take countries"):
         demo("gdp_nowcast", countries=["USA"])
 

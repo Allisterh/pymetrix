@@ -331,15 +331,15 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         raise NotFoundError(f"no demo {name!r}; demos: {', '.join(_DEMOS)}")
     s = Session()
     s.demo = name
+    if live and name not in ("forecast_round", "consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
+        raise SpecificationError("only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and "
+                                 "qpm demos read their data live (live=True)")
     if name in ("nk_estimation", "policy_and_nonlinear"):
         _models(s, name)
         s.dirty = False  # as opened: nothing changed yet
         return s
     if countries is not None and name not in ("capital_inflows", "debt_sustainability"):
         raise SpecificationError("only the capital_inflows and debt_sustainability demos take countries=...")
-    if live and name not in ("forecast_round", "consumption", "capital_inflows", "debt_sustainability", "gdp_nowcast", "qpm"):
-        raise SpecificationError("only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and "
-                                 "qpm demos read their data live (live=True)")
     if name == "qpm":
         _qpm(s, live)
         s.dirty = False
