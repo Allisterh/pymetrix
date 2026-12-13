@@ -560,7 +560,17 @@ def occbin(obj: Any, shocks: Mapping[str, Any], periods: int = 40, anticipated: 
         pd.Period(start)  # a period, or the error says what is wrong with it
     return OccBinPath(levels, dev, pd.DataFrame(binding, index=idx, columns=[c.label for c in constraints]), linear,
                       pd.DataFrame(E, index=idx, columns=list(names)), tuple(c.label for c in constraints), iterations, anticipated,
-                      steady, prov, _model_labels(obj, model), str(start) if start is not None else None, *measured)
+                      steady, prov, {**_measured_labels(obj, measured[0]), **_model_labels(obj, model)},
+                      str(start) if start is not None else None, *measured)
+
+
+def _measured_labels(obj: Any, measured: pd.DataFrame | None) -> dict[str, dict[str, str]]:
+    """What a template's observed series are ("policy interest rate", "percent a year"), for charts of them."""
+    if measured is None:
+        return {}
+    m = obj.measurement
+    labels, units = dict(getattr(m, "labels", {}) or {}), dict(getattr(m, "units", {}) or {})
+    return {c: {"label": labels.get(c, c), "units": units.get(c, "")} for c in measured.columns if c in labels or c in units}
 
 
 def _measured(obj: Any, levels: pd.DataFrame, steady: Mapping[str, float]) -> pd.DataFrame | None:
