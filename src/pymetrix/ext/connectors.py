@@ -60,8 +60,8 @@ TIMEOUT = 60
 
 
 def user_agent() -> str:
-    """The one User-Agent every pymetrix connector sends (this module's and Statistics Canada's and the Bank of
-    Canada's): its name and version with its site, the usual form for a client. FRED and ALFRED close the connection
+    """The one User-Agent every pymetrix connector sends (this module's, the Pacific Data Hub's and DBnomics' through
+    ``_get``, and Statistics Canada's and the Bank of Canada's): its name and version with its site, the usual form for a client. FRED and ALFRED close the connection
     without a reply when it is the name and version alone."""
     return f"pymetrix/{__version__} (+https://pymetrix.org)"
 

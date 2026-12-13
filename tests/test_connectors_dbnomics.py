@@ -194,3 +194,35 @@ def test_a_providers_html_description_is_shown_as_text():
     found = _dataset_info({"provider_code": "OECD", "code": "DSD_REG_ECO@DF_ECO", "nb_series": 10, "nb_matching_series": 2,
                            "description": "<p style='x'>Regional GDP &amp; income.</p>\n  <p><strong>Source</strong>: WPTI</p>"})
     assert found.notes == "Regional GDP & income.\nSource : WPTI\n\n2 of its 10 series match" and found.code == "OECD/DSD_REG_ECO@DF_ECO"
+
+
+def test_dbnomics_and_the_pacific_data_hub_send_the_connectors_user_agent(monkeypatch, tmp_path):
+    """Both go through the connectors' one fetch, so they send its User-Agent (the shared policy)."""
+    import urllib.request
+
+    sent = []
+
+    class Reply:
+        def __init__(self, body: bytes) -> None:
+            self.body = body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self) -> bytes:
+            return self.body
+
+    def urlopen(request, timeout=None):
+        sent.append((request.full_url, request.get_header("User-agent")))
+        if "db.nomics" in request.full_url:
+            return Reply(_series({"series_ids": "IMF/CPI/M.FJ.PCPI_IX"}))
+        return Reply((FIX.parent / "pdh_cpi.csv").read_bytes())
+
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX")
+    Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")
+    assert [ua for _, ua in sent] == [ext.user_agent()] * 2 and ext.user_agent().endswith("(+https://pymetrix.org)")
