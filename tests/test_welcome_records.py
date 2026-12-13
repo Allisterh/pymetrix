@@ -71,8 +71,9 @@ def test_the_previews_ship_in_the_wheel():
 def test_the_forecast_preview_says_the_demos_own_judgement():
     """Text in a preview is the demo's: the forecast round's reason for its judgement (pymetrix.demos)."""
     source = inspect.getsource(__import__("pymetrix.demos", fromlist=["demo"]).demo)
-    assert "port strike cuts output in early 2025" in source
-    assert "port strike cuts output in early 2025" in slide("forecast").alt
+    source = inspect.getsource(__import__("pymetrix.demos", fromlist=["demo"]))
+    assert "a harsh winter in January-February 2027" in source and '_R_JUDGEMENT = "2027Q1=-1.0, 2027Q2=0.5"' in source
+    assert "illustrative harsh winter in 2027Q1-Q2" in slide("forecast").alt
 
 
 def test_a_demos_needs_are_the_dialogs_its_steps_run():
@@ -81,11 +82,11 @@ def test_a_demos_needs_are_the_dialogs_its_steps_run():
     module = importlib.import_module("pymetrix.demos")  # the module (pymetrix.demos is also the function)
     tree = ast.parse(inspect.getsource(module))
     imported = {}
-    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("demo", "_models", "_capital_inflows", "_gdp_nowcast", "_qpm", "_consumption")):
+    for fn in (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("demo", "_models", "_capital_inflows", "_gdp_nowcast", "_qpm", "_consumption", "_forecast_round")):
         imported[fn.name] = {a.name for n in ast.walk(fn) if isinstance(n, ast.ImportFrom) for a in n.names}
     macro = set(needs("nk_estimation")) | set(needs("policy_and_nonlinear"))
     assert macro == imported["_models"]
-    assert set(needs("forecast_round")) <= imported["demo"]
+    assert set(needs("forecast_round")) == imported["_forecast_round"]
     assert set(needs("consumption")) == imported["_consumption"]
     assert set(needs("capital_inflows")) == imported["_capital_inflows"] and missing("capital_inflows") == {}
     assert set(needs("gdp_nowcast")) == imported["_gdp_nowcast"] and missing("gdp_nowcast") == {}

@@ -61,9 +61,8 @@ _DEMOS = {
 }
 
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
-    "forecast_round": ((("var", "Summary"), ("scores", "Table"), ("revisions", "Table"), ("forecast_round", "Judgement"),
-                        ("outlook", "Figure")),
-                       "US growth and inflation to 2028Q3; behind: judgement, revisions, scores, the VAR"),
+    "forecast_round": ((("var", "Summary"), ("forecast_round", "Judgement"), ("outlook", "Figure")),
+                       "US growth and inflation to 2028Q3; behind: judgement, VAR; see revisions, scores"),
     "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
                     "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("estimated", "Summary"), ("posterior", "Summary")),
