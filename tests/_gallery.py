@@ -519,6 +519,7 @@ def _policy_rules() -> Any:
 BUILDERS: dict[str, Callable[[], Any]] = {
     "Equation": lambda: __import__("pymetrix").Equation("c ~ y + c[-1]"),
     "Series": lambda: _macro()["c"],
+    "DataFrame": lambda: _macro().frame,  # a pandas frame in the workspace, as a typed step leaves one
     "Table": lambda: _macro().summary() if hasattr(_macro(), "summary") else __import__("pymetrix").Table(["a"], [[1.0]]),
     "Figure": lambda: _macro().plot(["c", "y"]),
     "Sample": lambda: __import__("pymetrix").Sample(("2005Q1", "2020Q4")),
