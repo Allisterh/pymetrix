@@ -83,6 +83,23 @@ blocking you, say so: that is how priorities get set.
   on hand-written ECB-, Eurostat- and IMF-like answers only, not yet on any provider's live answer, and the request
   used (`categoryscheme/{agency}/all/latest?references=parentsandsiblings`) has not been checked against each
   provider's documentation. A category tree is read whole, once a week; Eurostat's may be large on first use.
+- **The Pacific Data Hub** (`sdmx://SPC/...`, SPC .Stat, an NSI web service) is read through its SDMX 2.1 REST
+  service as SDMX-CSV 1.0 (`format=csvfile` in the URL; with no format it answers SDMX-ML generic data, which the
+  SDMX reader does not read). Its SDMX 3.0 service (`/rest/v2`, SDMX-JSON 2.0 by default) is not used. Its answers
+  carry no release date (no `LAST UPDATE` column; the HTTP `Last-Modified` header is not read), so its series have no
+  vintage, and no titles, so a series is labelled by its key. Its full data structures are large (about 750 KB for
+  `DF_CPI` with every code list), kept a week as other metadata. Its datasets record the Pacific Data Hub's terms of
+  use by address only: the terms page (pacificdata.org) could not be reached from the build machine, and a dataflow's
+  own licence, where it differs, is not read.
+- **DBnomics** (`dbnomics://`, v22 API) reads series of one frequency at a time, at DBnomics' annual, quarterly,
+  monthly, weekly or daily frequencies (bi-annual and other series are refused), up to 1000 series in one read. Its
+  vintage is DBnomics' `updated_at` for the dataset, which for some providers is when DBnomics last fetched it rather
+  than when the provider released it, and DBnomics may lag the provider. A unit comes only from a UNIT or
+  UNIT_MEASURE dimension and a scale from a UNIT_MULT dimension or attribute: other datasets' units are in the series
+  title only. The licence is each provider's terms-of-use address as DBnomics gives it (none for some providers),
+  not the licence text. Search with no source finds datasets (DBnomics' own search), not series; series are searched
+  within one dataset (Source: PROVIDER/DATASET). A dataset's series are listed up to the first 1000 (narrow them by a
+  dimension's code in the tree, or search). DBnomics' observation-level attributes (flags, notes) are not kept.
 - **Calculate series for each** (Data → Calculate series (fixed values)… with For each; `Dataset.with_each`) matches names with
   `*` and `?` only (no `[...]` sets or regular expressions) and does not take a named selection or metadata in the
   dialog: type the names, pick them in the series list, or pass `data.series(units=...)` to `with_each` in code. The

@@ -1,5 +1,5 @@
 ---
-summary: find series at FRED, the IMF, the ECB, Eurostat or the World Bank, load them, and get the same data again from the script.
+summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub or DBnomics, load them, and get the same data again from the script.
 audience: everyone, newcomers first
 order: 2
 ---
@@ -18,11 +18,12 @@ the search, so the script runs without the browser.
   current dollars for Samoa and Tonga (`NY.GDP.MKTP.CD`).
 - For FRED, whether you will search. Reading a FRED series by its ID needs nothing; searching FRED needs a free API
   key from the St. Louis Fed (set `FRED_API_KEY`, or type it in the browser, which keeps it for the session only).
-  The World Bank and the SDMX providers (the ECB, Eurostat, the OECD, the IMF, the BIS) need no key.
+  The World Bank, the SDMX providers (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub) and
+  DBnomics need no key.
 
 ## In the app
 
-1. File → Browse series…, with Provider: SDMX (ECB, Eurostat, OECD, IMF, BIS or your own), Source: ECB. Type
+1. File → Browse series…, with Provider: SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub or your own), Source: ECB. Type
    `exchange rates` in the search box and press Search.
 2. Choose the row Exchange Rates (Code: ECB/EXR). Its dimensions appear under Series key, a box each. Choose FREQ:
    M, CURRENCY: USD and GBP, CURRENCY_DENOM: EUR, EXR_TYPE: SP00 and EXR_SUFFIX: A. The Key line shows the address,
@@ -35,6 +36,12 @@ the search, so the script runs without the browser.
 5. For the World Bank: Data service: worldbank, Series codes: NY.GDP.MKTP.CD, and under Advanced settings, Other
    parameters: country=WSM;TON. Save as: wb. Several countries make a panel, by country and year. In Browse series…
    the World Bank's countries are ticked in the Countries box instead.
+
+6. For Pacific data, Source: SPC (the Pacific Data Hub) lists the Pacific Community's dataflows, such as Consumer
+   Price Index (Inflation rate and Index) (`SPC/DF_CPI`) and national accounts; their keys are built the same way.
+7. DBnomics (Provider: DBnomics) gathers other providers' series. Search finds datasets; double-click one (or open it
+   in the tree, under its provider) and the Source becomes that dataset, such as `IMF/CPI`, so the next search is in its
+   series. Its dimensions in the tree (Reference Area › Fiji) narrow the series listed.
 
 Each load is one line of View → Script, `fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')`,
 which reads the series afresh when the script runs.
@@ -61,6 +68,14 @@ connectors.to_frame(found)[["code", "title"]]
 fx.write("fx.parquet")                                               # the values as loaded, to keep them
 ```
 
+Pacific series come from the Pacific Data Hub, or from other providers through DBnomics:
+
+```python
+inflation = Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")            # Fiji's annual inflation, SPC .Stat
+cpi = Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX")                # the IMF's CPI for Fiji, through DBnomics
+cpi.variables["m_fj_pcpi_ix"].source                                 # 'International Monetary Fund (IMF) / CPI via DBnomics: M.FJ.PCPI_IX'
+```
+
 ## Check the result
 
 - The dataset's summary line: `fx` is monthly, `gdp` quarterly, `wb` a panel of two countries. A frequency other than
@@ -68,7 +83,8 @@ fx.write("fx.parquet")                                               # the value
 - The Variables tab: each series' label is the provider's title ("US dollar/Euro ECB reference exchange rate"), and
   its source names the provider and the code (`ECB SDMX: EXR/M.USD+GBP.EUR.SP00.A`,
   `FRED, Federal Reserve Bank of St. Louis: GDPC1`). Where the provider says when it last updated the data (the
-  World Bank, Eurostat, the IMF), that date is the series' vintage.
+  World Bank, Eurostat, the IMF), that date is the series' vintage. A series read through DBnomics names the original
+  provider, not DBnomics, and keeps the provider's terms of use; the dataset's licence (`cpi.meta.license`) is theirs.
 - The first and last values against the provider's own web page for the series.
 - View → Script: the address, and no search or key in it.
 
@@ -85,6 +101,8 @@ fx.write("fx.parquet")                                               # the value
 - **Searches and lists are kept for a while.** Searches are cached for a day and lists of dataflows and codes for a
   week; tick Ask again (skip the cache) in the browser, or pass `refresh=True`, when a provider has just added
   something.
+- **DBnomics is not the source.** Cite the provider its series' source names (the IMF above), under the terms of use
+  each keeps; DBnomics may lag the provider's own release, so check the last update against the provider's site.
 - **SDMX keys are positional.** Each dimension has its place in the key, in the dataflow's order; build it in the
   browser or with `structure(...).address(...)` rather than by hand.
 

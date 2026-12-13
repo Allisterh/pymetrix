@@ -71,6 +71,8 @@ ROUTES = [  # (a pattern in the URL, the recorded response): the first that matc
     ("worldbank.org/v2/topic?", "search/wb_topics.json"),
     ("worldbank.org/v2/country?", "search/wb_countries.json"),
     ("worldbank.org/v2/country/WSM;TON/indicator/NY.GDP.MKTP.CD", "wb_page{page}.json"),
+    ("pacificdata.org/rest/data/DF_CPI/A.FJ.INF._T", "pdh_cpi.csv"),
+    ("api.db.nomics.world/v22/series?series_ids=IMF/CPI/M.FJ.PCPI_IX&", "dbnomics/series_observations.json"),
 ]
 
 
@@ -324,6 +326,11 @@ def test_load_data_with_browse_series(ran):
     assert sorted(wb.frame.index.get_level_values("country").unique()) == ["TON", "WSM"]
     assert wb.variables["ny_gdp_mktp_cd"].vintage.released is not None  # the World Bank says when it last updated
     assert s["connectors"].to_frame(s["found"])["code"].iloc[0] == "NY.GDP.MKTP.CD"
+    inflation, cpi = s["inflation"], s["cpi"]
+    assert list(inflation["df_cpi"])[:3] == [-1.7, 1.5, 6.1] and "Pacific Data Hub" in inflation.meta.license
+    source = cpi.variables["m_fj_pcpi_ix"].source
+    assert source == "International Monetary Fund (IMF) / CPI via DBnomics: M.FJ.PCPI_IX" and f"'{source}'" in text
+    assert cpi.meta.license.startswith("International Monetary Fund (IMF) terms of use") and "Fiji" in text
     from pymetrix import Dataset
 
     assert Dataset.read(str(s["__folder__"] / "fx.parquet")).frame.equals(fx.frame)  # the values as loaded, kept
