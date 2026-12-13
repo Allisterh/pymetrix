@@ -331,6 +331,10 @@
 
 ### Fixed
 
+- **FRED and ALFRED answer pymetrix again.** They closed the connection without a reply (RemoteDisconnected) to a
+  request whose User-Agent was only `pymetrix/<version>`, so `fred://` reads, the QPM and consumption demos' live
+  builds and the snapshot scripts failed; the connectors now send `pymetrix/<version> (+https://pymetrix.org)`.
+
 - **FRED: a vintage on a day the series was not released.** `fred://GDPC1?vintage=2026-12-11` failed with "FRED did
   not return GDPC1" when GDP was not released on that day: ALFRED names the column by its last release before it
   (GDPC1_20261210), which is now read.
