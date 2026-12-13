@@ -211,12 +211,12 @@ def _boxes(fig, steps, top=0.70, height=0.105, gap=0.03, arrows=True, split=0.42
 
 def models():
     fig = figure()
-    heading(fig, "policy_and_nonlinear", "A New Keynesian model at the lower bound, step by step")
-    _boxes(fig, [("Load template", "new_keynesian, lower_bound=0"),
-                 ("Occasionally binding", "ey[1:4]=-2.5 for 20 periods: the bound binds"),
+    heading(fig, "policy_and_nonlinear", "Monetary policy at the zero lower bound, step by step")
+    _boxes(fig, [("Load data", "federal funds rate and PCE inflation, 2006-2016"),
+                 ("Occasionally binding", "a 2008-09-sized shock: 3 quarters at 0%"),
                  ("Optimal policy", "commitment and discretion"),
                  ("Best simple rule", "phi_pi and phi_y"),
-                 ("Parameter sweep", "phi_pi = 1.2, 1.5, 2, 3")])
+                 ("Parameter sweep", "the shock's persistence, rho_d = 0.8 to 0.95")])
     save(fig, slide("models").asset)
 
 

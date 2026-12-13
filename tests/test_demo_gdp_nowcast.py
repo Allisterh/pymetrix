@@ -224,8 +224,8 @@ def test_the_live_version_reads_fred_and_alfred_with_the_same_results(fred, buil
     assert "a stand-in key" not in script
 
 
-def test_only_five_demos_read_live():
-    with pytest.raises(Exception, match="only the forecast_round, consumption, capital_inflows, debt_sustainability, gdp_nowcast and"):
+def test_only_six_demos_read_live():
+    with pytest.raises(Exception, match="only the forecast_round, consumption, policy_and_nonlinear, capital_inflows, debt_sustainability, gdp_nowcast and"):
         demo("nk_estimation", live=True)
     with pytest.raises(Exception, match="only the capital_inflows and debt_sustainability demos take countries"):
         demo("gdp_nowcast", countries=["USA"])

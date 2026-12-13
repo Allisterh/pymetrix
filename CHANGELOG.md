@@ -353,6 +353,24 @@
   ran (it was alphabetical), so a dataset that took series from another (Add series from another dataset) takes the
   other's refreshed ones, whichever was read first.
 
+- **The policy demo asks how long a 2008-09 demand shock keeps the policy rate at the zero lower bound**
+  (`pymetrix.demo("policy_and_nonlinear")`, now "Monetary policy at the zero lower bound"). The New Keynesian template
+  stays calibrated, now with a source for every value (Galí 2015's baseline, a 2% natural rate from Holston, Laubach and
+  Williams 2017, the FOMC's 2% goal, Eggertsson and Woodford 2003's persistence of 0.9), and is drawn beside the
+  federal funds rate and PCE inflation of 2006-2016 from the `us_macro` snapshot (`live=True` reads FRED). Every step is
+  a dialog:
+  - the data context (`episode`): the federal funds rate fell 5.1 points from 2007Q1 to 2009Q1 and averaged below
+    0.25% for 28 quarters (2009Q1-2015Q4);
+  - the bound (OccBin, `zlb_episode`): a demand shock sized so the rate without the bound falls as far (5.1 points)
+    keeps the model at the floor for 3 quarters, dated from 2009Q1 beside the data (`floor`, the chart the demo opens
+    on; "illustrative calibration, not an estimate of the episode");
+  - the cost (`cost`): the output gap's trough doubles with the bound (-1.0% against -0.5%) and inflation falls further;
+  - optimal policy under commitment and discretion with Galí's welfare-based loss (commitment's loss 0.028,
+    discretion's 0.036), and the best simple rule (`best_rule`, with φπ at its upper bound);
+  - the time at the floor as the shock's persistence varies (`runs`, ρ from 0.8 to 0.95: from none to 9 quarters),
+    in place of the sweep of φπ;
+  - the growth model at second order (`rbc_second`), as before.
+
 ### Fixed
 
 - **FRED and ALFRED answer pymetrix again.** They closed the connection without a reply (RemoteDisconnected) to a
@@ -410,6 +428,14 @@
 
 ### Plugins
 
+- **pymetrix-macro: OccBin in parameter sweeps, dated OccBin paths and a persistent demand shock.** Model →
+  Parameter sweep… runs OccBin paths (`sweep(..., "occbin", shocks=...)`, what=occbin with the shocks under OccBin): the
+  periods each constraint binds and the lowest value of a variable, run by run, with the paths overlaid. Occasionally
+  binding constraints… dates the paths from a start period (`occbin(..., start="2009Q1")`); `OccBinPath.dated()` gives
+  them as a dataset, with a template's observed series (the policy rate in percent a year) with and without the
+  constraints, and Data → Add to dataset puts them beside data (items `path:`). `templates.new_keynesian(rho_d=...)`
+  makes the demand shock an AR(1) demand shifter, a fall in the natural rate that lasts; without it the model is as
+  before.
 - **pymetrix-macro estimates shock sizes without solving the model at every trial value** (Model → Estimation →
   Estimate model…, `Template.estimate`): when a trial value changes only shock sizes or measurement errors, the steady
   state and solution are the last ones, and only the state-space form is rebuilt. The QPM demo's estimate of four

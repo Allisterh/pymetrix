@@ -105,12 +105,15 @@ SLIDES: tuple[Slide, ...] = (
           "howto-nowcast-gdp",
           "How does the GDP nowcast walkthrough show which releases moved the estimate?"),
     Slide("models", "Models", "Explore a policy model.",
-          "See a New Keynesian model at the lower bound, then use the modelling guide to bring in a model of your own.",
+          "See how long a demand shock the size of 2008-09 keeps a New Keynesian model at the zero lower bound, then use "
+          "the modelling guide to bring in a model of your own.",
           "models.png",
-          "Preview of the policy demo's steps: a New Keynesian model with an interest-rate lower bound, an "
-          "occasionally binding episode, optimal policy, the best simple rule and a parameter sweep.",
+          "Preview of the zero-lower-bound demo's steps: the federal funds rate and PCE inflation of 2006-2016, a "
+          "calibrated New Keynesian model at the floor, the cost of the bound, optimal policy, the best simple rule and "
+          "the time at the floor as the shock's persistence varies.",
           Action("demo", "policy_and_nonlinear", "Open policy demo",
-                 "the zero lower bound, optimal policy under commitment and discretion, and a parameter sweep"),
+                 "the zero lower bound beside the US data, optimal policy under commitment and discretion, and a sweep "
+                 "of the shock's persistence"),
           Action("topic", "howto-bring-in-an-iris-or-dynare-model", "Read the model guide",
                  "bringing an IRIS or Dynare model across, then checking and solving it"),
           "howto-bring-in-an-iris-or-dynare-model",
