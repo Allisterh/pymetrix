@@ -89,6 +89,9 @@ def register_model_views() -> None:
                 pairs.insert(0, chosen)
             for response, shock in pairs:
                 out.append((f"{response}, shock to {shock}", obj.table(response, shock)))
+        elif obj.what == "occbin" and first is not None:
+            out += _figure(obj.plot)
+            out.append(("Constraints", obj.table()))
         elif obj.what == "steady_state" and first is not None:
             out.append(("Steady states", _frame_table(obj.values(lambda r: {v: float(x) for v, x in r.values.items()}), "Steady state of each run")))
         elif obj.what == "moments" and first is not None:

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from pymetrix import Dataset, Scenario, compare_solutions, scenarios, sweep, templates
+from pymetrix import Dataset, Scenario, compare_solutions, occbin, scenarios, sweep, templates
 from pymetrix.commands import CompareScenarios, LoadTemplate, ParameterSweep, Session
 from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix_macro.commands.sweeps import _values
@@ -87,11 +87,29 @@ def test_the_graph_shows_the_pair_chosen(nk):
     assert session["runs"].plot().panels[0].title == "y, shock to epi"
 
 
-def test_the_demo_opens_on_the_cost_push_shock():
+def test_the_demos_sweep_is_of_the_time_at_the_lower_bound():
     from pymetrix import demo
 
     runs = demo("policy_and_nonlinear")["runs"]
-    assert runs.plot().panels[0].title == "y, shock to epi"
+    assert runs.what == "occbin" and runs.names == ("rho_d",)
+    assert runs.plot().panels[0].title.endswith("(rate), with the constraints")
+    periods = [row[0] for row in runs.table().rows]
+    assert periods == sorted(periods) and periods[0] == 0 and periods[-1] > periods[2] > 0  # longer with persistence
+
+
+def test_a_sweep_of_occbin_paths_runs_each_with_the_shocks(nk):
+    from pymetrix.commands import ParameterSweep, Session
+
+    zlb = templates.new_keynesian(lower_bound=0.0, rho_d=0.9, rho=0.0)
+    s = sweep(zlb, {"rho_d": [0.8, 0.9]}, "occbin", shocks={"ey": {1: -0.6}}, periods=20, response="rate")
+    assert np.allclose(s[{"rho_d": 0.9}].frame.values, occbin(templates.new_keynesian(lower_bound=0.0, rho_d=0.9, rho=0.0),
+                                                                {"ey": {1: -0.6}}, periods=20).frame.values)
+    with pytest.raises(NotFoundError):
+        sweep(zlb, {"rho_d": [0.8]}, "occbin", shocks={"ey": {1: -0.6}}, response="q")
+    session = Session()
+    session.objects["nk_zlb"] = zlb
+    assert ParameterSweep("nk_zlb", "rho_d", "0.8", what="occbin").validate(session) == [
+        "give the shocks for the OccBin paths, e.g. ey[1]=-3 (under OccBin)"]
 
 
 def test_failed_runs_are_kept_and_names_checked(nk):

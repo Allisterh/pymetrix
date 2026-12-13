@@ -145,10 +145,14 @@ def _bounded(name: str, low: float, high: float) -> Param:
 @api("pymetrix:templates.new_keynesian")
 def new_keynesian(sigma: float = 1.0, beta: float = 0.99, kappa: float = 0.1, rho: float = 0.8, phi_pi: float = 1.5,
                   phi_y: float = 0.5, pi_ss: float = 2.0, r_ss: float = 1.0, growth: float = 2.0,
-                  shock_sd: Mapping[str, float] | None = None, lower_bound: float | None = None) -> Template:
+                  shock_sd: Mapping[str, float] | None = None, lower_bound: float | None = None,
+                  rho_d: float | None = None) -> Template:
     """The three-equation New Keynesian model. ``phi_pi`` above one satisfies the Taylor principle;
     below one the solution is not unique (``check()`` says so). ``lower_bound`` (percent a year, e.g. 0) puts an
-    effective lower bound on the policy rate: ``i ~ max(rule, i_floor)``, solved by ``occbin``."""
+    effective lower bound on the policy rate: ``i ~ max(rule, i_floor)``, solved by ``occbin``. ``rho_d`` (0 to 1)
+    makes the demand shock persistent: ey moves a demand shifter ``d ~ rho_d*d[-1] + ey`` that enters the IS curve
+    in its place (a fall in the natural rate of interest that lasts, as in Eggertsson and Woodford 2003); without it,
+    ey is serially uncorrelated."""
     params = {"sigma": sigma, "beta": beta, "kappa": kappa, "rho": rho, "phi_pi": phi_pi, "phi_y": phi_y}
     rule = "rho*i[-1] + (1 - rho)*(phi_pi*pi + phi_y*y) + ei"
     policy_params: list[Any] = [_bounded("rho", 0, 1), "phi_pi", "phi_y"]
@@ -156,10 +160,15 @@ def new_keynesian(sigma: float = 1.0, beta: float = 0.99, kappa: float = 0.1, rh
         params["i_floor"] = (lower_bound - r_ss - pi_ss) / 4
         rule = f"max({rule}, i_floor)"
         policy_params.append("i_floor")
+    demand = []
+    if rho_d is not None:  # a persistent demand shifter in place of the serially uncorrelated shock
+        params["rho_d"] = rho_d
+        demand = [Equation("d ~ rho_d*d[-1] + ey", params=[_bounded("rho_d", 0, 1)], name="demand")]
     model = Model([
-        Equation("y ~ y[+1] - (1/sigma)*(i - pi[+1]) + ey", params=[_bounded("sigma", 0, 1e9)], name="IS"),
+        Equation(f"y ~ y[+1] - (1/sigma)*(i - pi[+1]) + {'d' if demand else 'ey'}", params=[_bounded("sigma", 0, 1e9)], name="IS"),
         Equation("pi ~ beta*pi[+1] + kappa*y + epi", params=[_bounded("beta", 0, 1), _bounded("kappa", 0, 1e9)], name="Phillips"),
         Equation(f"i ~ {rule}", params=policy_params, name="policy"),
+        *demand,
     ], params=params, roles={"ey": Role.SHOCK, "epi": Role.SHOCK, "ei": Role.SHOCK})
     measurement = MeasurementMap(
         ["infl = pi_ss + 4*pi", "rate = r_ss + pi_ss + 4*i", "growth = g + 4*(y - y[-1])"],
