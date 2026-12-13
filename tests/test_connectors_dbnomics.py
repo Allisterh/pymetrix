@@ -186,3 +186,11 @@ def test_the_browser_opens_a_dataset_searches_its_series_and_loads(net, qapp, mo
     ns: dict = {}
     exec(script, ns)
     assert ns["cpi"].frame.equals(s["cpi"].frame)
+
+
+def test_a_providers_html_description_is_shown_as_text():
+    from pymetrix.ext.dbnomics import _dataset_info
+
+    found = _dataset_info({"provider_code": "OECD", "code": "DSD_REG_ECO@DF_ECO", "nb_series": 10, "nb_matching_series": 2,
+                           "description": "<p style='x'>Regional GDP &amp; income.</p>\n  <p><strong>Source</strong>: WPTI</p>"})
+    assert found.notes == "Regional GDP & income.\nSource : WPTI\n\n2 of its 10 series match" and found.code == "OECD/DSD_REG_ECO@DF_ECO"

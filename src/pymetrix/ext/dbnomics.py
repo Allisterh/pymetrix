@@ -22,7 +22,9 @@ gives the whole history, cut here.
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import urllib.parse
 from collections.abc import Mapping
 from datetime import date, datetime
@@ -216,10 +218,17 @@ def _series_info(doc: Mapping[str, Any], dataset: Mapping[str, Any] | None = Non
                       source=f"{name} ({pid}) / {did} via DBnomics")
 
 
+def _plain(text: Any) -> str:
+    """A provider's description as plain text: some (the OECD's) are HTML."""
+    text = re.sub(r"(?i)<br\s*/?>|</p>|</li>", "\n", str(text or ""))
+    text = html.unescape(re.sub(r"<[^>]+>", " ", text))
+    return "\n".join(" ".join(line.split()) for line in text.splitlines() if line.strip())
+
+
 def _dataset_info(doc: Mapping[str, Any]) -> SeriesInfo:
     pid = str(doc.get("provider_code", ""))
     matching = doc.get("nb_matching_series")
-    notes = "\n\n".join(p for p in (str(doc.get("description") or "").strip(),
+    notes = "\n\n".join(p for p in (_plain(doc.get("description")),
                                     f"{matching} of its {doc.get('nb_series', '?')} series match" if matching is not None else
                                     f"{doc.get('nb_series', '?')} series" if doc.get("nb_series") is not None else "") if p)
     return SeriesInfo("dbnomics", f"{pid}/{doc.get('code', '')}", title=str(doc.get("name") or ""), notes=notes,
