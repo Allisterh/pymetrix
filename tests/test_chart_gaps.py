@@ -191,7 +191,7 @@ def test_an_exported_forecast_chart_keeps_its_labels_subtitle_start_and_footnote
     from PIL import Image
 
     png = Image.open(fig.save(str(tmp_path / "f.png")))
-    assert "Log of GDP (ly), log of currency units" in png.info["Description"]
+    assert "Real GDP growth (gy), % a year, annualised" in png.info["Description"]
 
 
 def test_a_report_keeps_the_forecast_charts_texts(forecast_chart, tmp_path):
@@ -199,12 +199,12 @@ def test_a_report_keeps_the_forecast_charts_texts(forecast_chart, tmp_path):
 
     rep = Report("Round").add(forecast_chart, caption="The forecast")
     page = html.unescape((tmp_path / "r.html").read_text(encoding="utf-8") if rep.save(str(tmp_path / "r.html")) else "")
-    assert "Log of GDP (ly), log of currency units" in page and "Dashed line: the forecast starts in" in page
+    assert "Real GDP growth (gy), % a year, annualised" in page and "Dashed line: the forecast starts in" in page
     pytest.importorskip("docx")
     rep.save(str(tmp_path / "r.docx"))
     with zipfile.ZipFile(tmp_path / "r.docx") as z:
         document = html.unescape(z.read("word/document.xml").decode("utf-8"))
-    assert "Log of GDP (ly), log of currency units" in document and "prediction intervals" in document
+    assert "Real GDP growth (gy), % a year, annualised" in document and "prediction intervals" in document
 
 
 # ---------------------------------------------------------------------------------------------

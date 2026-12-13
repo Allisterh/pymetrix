@@ -118,14 +118,14 @@ Demos and labs, most of them on one simulated economy installed with pymetrix:
   IRIS users, and two demo projects in the app (`pymetrix-gui --demo nk_estimation`,
   `--demo policy_and_nonlinear`): Bayesian estimation, identification, the lower bound, optimal
   policy and second order.
-- **Policy:** [Lab 3](examples/course/03_forecast_round.ipynb), a quarterly forecast round:
-  - VAR forecast, judgement and revisions;
-  - a backtest against a Bayesian VAR;
-  - a structural fiscal scenario;
+- **Policy:** [Lab 3](examples/course/03_forecast_round.ipynb), a quarterly forecast round for the US
+  (FRED data to 2026Q3):
+  - VAR forecast of growth, inflation and the policy rate, judgement with its reason and source, and the
+    revisions since the last round;
+  - the last round scored against the outturns, and a backtest against a Bayesian VAR;
+  - a policy scenario (the funds rate held at 3%);
   - a report with provenance, also from the `forecast_round` template in the policy theme;
-  - the project reopened;
-  - a nowcast of the quarter in progress from monthly indicators (bridge equation and dynamic
-    factor model), with the news as the quarter's figures arrive.
+  - the project reopened.
 - **Forecasting course:** [six labs](examples/forecasting/README.md) following the topics of Elliott and
   Timmermann's *Economic Forecasting*:
   - loss functions, forecast comparison, combination, densities, many predictors, and breaks;
