@@ -51,7 +51,7 @@ LICENSE = ("Source: International Monetary Fund, Balance of Payments and Interna
            "(BOP) and World Economic Outlook database (WEO), https://data.imf.org. Redistributed under the IMF's terms "
            "for data (https://www.imf.org/en/About/copyright-and-terms: users may download, extract, copy, publish and "
            "distribute data with attribution; the changes are stated in the description). Not endorsed by the IMF. "
-           "For commercial reuse of IMF data, the IMF asks users to request permission (copyright@imf.org).")
+           "For commercial reuse of IMF data, the IMF asks users to request permission (its copyright and usage page says how).")
 
 
 def _vintage(data: Dataset) -> tuple[str, str]:
