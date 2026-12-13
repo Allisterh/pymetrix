@@ -1291,11 +1291,12 @@ def _zlb(s: Any, live: bool = False) -> None:
                               f"summed over ten years {n['y_sum']:.1f} against {n['y_sum_without']:.1f}.\n"
                               f"Inflation's trough {n['infl_min']:.1f}% against {n['infl_min_without']:.1f}%. "
                               "The model's gap is far smaller than the episode's (CBO: about -6%)."))
-    # (4) optimal policy, without the bound: commitment and discretion, with the welfare-based loss
+    # (4) optimal policy, without the bound: commitment and discretion, with the welfare-based loss, discounted as the
+    # households discount (beta)
     no_bound = {k: v for k, v in _ZLB_SOURCES.items() if k != "i_floor"}
     s.run(LoadTemplate("new_keynesian", params=_ZLB_VALUES, sources="\n".join(f"{k}: {v}" for k, v in no_bound.items()), name="nk"))
-    s.run(SolveOptimalPolicy("nk", "i", _ZLB_WEIGHTS, kind="commitment", name="commitment"))
-    s.run(SolveOptimalPolicy("nk", "i", _ZLB_WEIGHTS, kind="discretion", name="discretion"))
+    s.run(SolveOptimalPolicy("nk", "i", _ZLB_WEIGHTS, kind="commitment", beta=0.995, name="commitment"))
+    s.run(SolveOptimalPolicy("nk", "i", _ZLB_WEIGHTS, kind="discretion", beta=0.995, name="discretion"))
     # (5) the best simple rule for the same loss
     s.run(OptimalSimpleRule("nk", "phi_pi, phi_y", _ZLB_WEIGHTS, lower="phi_pi=1.01, phi_y=0", upper="phi_pi=10, phi_y=5"))
     # (6) the time at the floor as the shock's persistence varies: the same shock, rho_d around Eggertsson and Woodford's
