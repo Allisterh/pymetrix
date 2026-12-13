@@ -364,6 +364,186 @@
      "alt": "Generated Python showing the named model and the recorded scenarios used for the policy comparison."
     }
    ]
+  },
+  {
+   "slug": "consumption",
+   "label": "Consumption",
+   "title": "How much of an extra dollar of income do US households spend?",
+   "demo": "consumption",
+   "demo_name": "Consumption function",
+   "source": "FRED (BEA, Federal Reserve Board, CBO) · vintage of 11 December 2026 · frozen snapshot",
+   "requires": null,
+   "capture_commit": "6afb755dfe42a751fb679f16c210e0b2eb119892",
+   "intro": {
+    "kicker": "Teaching econometrics",
+    "headline": "The US consumption function, 1960–2026",
+    "method": "A static consumption function and its diagnostics, then a dynamic model and an error-correction model with wealth (Davidson, Hendry, Srba and Yeo 1978), fitted on FRED data for 1960Q1–2019Q4; the propensity to consume over 40-quarter rolling windows; a forecast of spending since 2020.",
+    "points": [
+     "About 23 cents of an extra dollar are spent within the quarter, 73 cents in the long run",
+     "An R² of 0.999 with a Durbin–Watson of 0.24: why the static model misleads",
+     "Spending out of an extra dollar within the quarter, before and after the 2001 rebates"
+    ],
+    "graphic": "scatter"
+   },
+   "slides": [
+    {
+     "title": "Load nine FRED series at one vintage",
+     "caption": "Real consumption, real disposable income, household net worth and interest rates, quarterly from 1960Q1 to 2026Q3, as published on 11 December 2026. Every series keeps its FRED source and vintage.",
+     "image": "demos/consumption/01",
+     "alt": "Small multiples of the nine US series, 1960 to 2026.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Fit the textbook consumption function",
+     "caption": "Log consumption on log income, 1960–2019: an elasticity of 1.04 and an R² of 0.999. The Durbin–Watson statistic of 0.24 is the warning sign.",
+     "image": "demos/consumption/02",
+     "alt": "Regression summary of log consumption on log income, with coefficients, R² and Durbin–Watson.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Let the diagnostics reject it",
+     "caption": "Breusch–Godfrey and RESET reject with p < 0.0001. The demo’s test steps add White’s test (p = 0.0003) and the CUSUM test of stability (p < 0.0001). Two trending series, not yet a consumption function.",
+     "image": "demos/consumption/03",
+     "alt": "Diagnostics table of the static fit: serial correlation, heteroskedasticity, normality and RESET.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Add dynamics and wealth",
+     "caption": "An error-correction model with real household net worth: income elasticities of 0.265 in the short run and 0.827 in the long run. At the mean ratio of consumption to income (0.885), that is 23 cents spent within the quarter and 73 in the long run, plus about 3 cents per extra dollar of wealth.",
+     "image": "demos/consumption/04",
+     "alt": "Summary of the error-correction model with HAC standard errors.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Watch the propensity change",
+     "caption": "Spending out of an extra dollar within the quarter, over 40-quarter rolling windows: 0.34 on average before the 2001 tax rebates, 0.05 afterwards, and below zero once pandemic payments raised income as spending fell.",
+     "image": "demos/consumption/05",
+     "alt": "Rolling marginal propensity to consume with its 90% band; the 2001, 2008 and 2020 payments are marked, with the error-correction model’s short- and long-run values as reference lines.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ],
+     "note": "Aggregate data: the propensities are the average dollar’s, not any household’s. The fits are in logs, so the propensities are elasticities times the mean ratio of consumption to income."
+    },
+    {
+     "title": "Forecast spending since 2020",
+     "caption": "The pre-pandemic dynamic model, given income as it turned out: spending ran below its 95% band from 2020Q1 to 2021Q1 (12% below in 2020Q2), then came back inside it from 2021Q2. Every step is a dialog, so History and the exported script replay it.",
+     "image": "demos/consumption/06",
+     "alt": "Dynamic forecast of log consumption with its 95% interval against actual spending, 2020Q1 to 2026Q3."
+    }
+   ]
+  },
+  {
+   "slug": "forecast-round",
+   "label": "Forecast round",
+   "title": "Where are US growth and inflation heading, and what does judgement add?",
+   "demo": "forecast_round",
+   "demo_name": "Forecast round",
+   "source": "FRED (BEA, Federal Reserve Board) · vintage of 11 December 2026 · frozen snapshot",
+   "requires": null,
+   "capture_commit": "e336389977a11de33f8054cf301e4bff42b2d880",
+   "intro": {
+    "kicker": "Forecast rounds",
+    "headline": "A quarterly forecast round for the US",
+    "method": "A VAR in GDP growth, PCE inflation and the federal funds rate, estimated on 1985Q1–2019Q4 with FRED data as published by 11 December 2026. It forecasts 2026Q4–2028Q3, adds a judgement with its reason and source, and is compared and scored against last year’s round.",
+    "points": [
+     "A fan chart for growth, inflation and the policy rate through 2028",
+     "Judgement on the record, with its reason and source",
+     "This round against the last, and the last against the outturns"
+    ],
+    "graphic": "fan"
+   },
+   "slides": [
+    {
+     "title": "Three series, one VAR",
+     "caption": "FRED’s real GDP, PCE prices and federal funds rate as published by 11 December 2026, to 2026Q3. A VAR with two lags is fitted on 1985Q1–2019Q4, after the Volcker disinflation and before the pandemic quarters. It is stable (largest root 0.95) and leaves little in its residuals (portmanteau p = 0.14).",
+     "image": "demos/forecast-round/01",
+     "alt": "The US data in small multiples beside the VAR’s summary table.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Eight quarters ahead",
+     "caption": "The model’s forecast for 2026Q4–2028Q3: growth of 2.5% in 2026Q4, inflation of 2.1% and the funds rate at 3.75%. The 95% interval for growth is about ±4 points, and covers shocks only, not uncertainty about the coefficients.",
+     "image": "demos/forecast-round/02",
+     "alt": "Forecasts of growth, inflation and the policy rate with 95% prediction intervals, 2026Q4 to 2028Q3.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Judgement, with its reason and source",
+     "caption": "The forecast becomes the 2026Q3 round. An illustrative harsh winter in early 2027 lowers 2027Q1 growth from 3.0% to 2.0% and raises 2027Q2 from 2.75% to 3.25%, of the order estimated for the winter of 2014 (Bloesch and Gourio 2015). The Judgement view keeps each value before and after, and the reason.",
+     "image": "demos/forecast-round/03",
+     "alt": "The round’s Judgement table beside the outlook fan charts for growth, inflation and the funds rate.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ],
+     "note": "Conditional on the model and an illustrative judgement (not a real event), not a forecast by any institution."
+    },
+    {
+     "title": "What changed since the last round",
+     "caption": "The 2025Q3 round, rebuilt from the same vintage cut four quarters earlier. Against it, growth is revised down 0.3 points in 2026Q4 and 0.7 in 2027Q1 and up 0.5 in 2027Q2, mostly the judgement. The funds rate is 0.2–0.4 points lower after a year of cuts.",
+     "image": "demos/forecast-round/04",
+     "alt": "Last year’s round as fan charts beside the table of revisions and the notes on what changed.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Score last year’s round",
+     "caption": "The 2025Q3 round against the four quarters since. Growth: RMSE 1.73 points (3.3% forecast for 2025Q4 against 0.2% outturn). Inflation came in 1.1 points higher than forecast on average; the funds rate half a point lower. Four quarters are a record, not a test.",
+     "image": "demos/forecast-round/05",
+     "alt": "Table of last year’s forecasts against the outturns, with errors and summary scores.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Build the report",
+     "caption": "The Report panel collects the fan charts, the judgement, the revisions, the scores and the VAR, ready to export with an appendix of data vintages, samples and methods. Every step is a dialog, so History and the exported script replay the round.",
+     "image": "demos/forecast-round/06",
+     "alt": "The Report panel’s outline beside the outlook chart, with the Script panel below."
+    }
+   ]
   }
  ]
 }
