@@ -212,7 +212,7 @@ def models():
     fig = figure()
     heading(fig, "policy_and_nonlinear", "Monetary policy at the zero lower bound, step by step")
     _boxes(fig, [("Load data", "federal funds rate and PCE inflation, 2006-2016"),
-                 ("Occasionally binding", "a 2008-09-sized demand shock: 3 quarters at the floor"),
+                 ("Occasionally binding", "a 2008-09-sized shock: 3 quarters at 0%"),
                  ("Optimal policy", "commitment and discretion"),
                  ("Best simple rule", "phi_pi and phi_y"),
                  ("Parameter sweep", "the shock's persistence, rho_d = 0.8 to 0.95")])
