@@ -1,6 +1,6 @@
 """The demo stories on pymetrix.org (site/pymetrix.org/demos/stories.json, images made by scripts/make_site_demos.py):
-each names a demo the app has, by its title in the app, has six slides with alternative text, and every image the
-page asks for is there."""
+each names a demo the app has, by its title in the app, opens on a title slide (the demo and its method, with a drawn
+motif), has six slides with alternative text, and every image the page asks for is there."""
 
 import json
 from importlib import import_module
@@ -20,6 +20,15 @@ def test_each_story_is_a_demo_named_as_the_app_names_it():
         assert story["demo_name"] == demos.title(story["demo"])  # "Try this demo" names it as File -> Open demo project...
 
 
+def test_each_story_opens_on_a_title_slide():
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    for story in CONTENT["stories"]:
+        intro = story["intro"]
+        assert intro["kicker"] and intro["headline"] and intro["method"], story["slug"]
+        assert len(intro["points"]) == 3 and all(intro["points"]), story["slug"]
+        assert f"    {intro['graphic']}: function (g)" in page, intro["graphic"]  # a motif the page draws
+
+
 def test_each_slide_has_its_images_and_words():
     for story in CONTENT["stories"]:
         assert len(story["slides"]) == 6, story["slug"]
@@ -37,5 +46,6 @@ def test_each_slide_has_its_images_and_words():
 def test_the_page_reads_the_content_file():
     page = (SITE / "index.html").read_text(encoding="utf-8")
     assert 'fetch("demos/stories.json")' in page
-    for element in ("preview", "story", "story-prev", "story-next", "story-close", "story-count", "story-try", "pause"):
+    for element in ("preview", "story", "story-prev", "story-next", "story-close", "story-count", "story-try", "pause",
+                    "story-intro", "story-body", "intro-headline", "intro-method", "intro-points", "intro-art"):
         assert f'id="{element}"' in page, element

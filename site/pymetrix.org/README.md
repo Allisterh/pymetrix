@@ -19,10 +19,12 @@ the live site.
 
 ## The demo previews
 
-"See it at work" rotates the first slide of four demo stories and opens each as a six-slide story
+"See it at work" rotates the first slide of four demo stories and opens each as a story: a title slide, then six steps
 (`https://pymetrix.org/#demo/<slug>`: capital-flows, gdp-nowcasting, debt-sustainability, canada-qpm). Everything
 the section shows comes from one content file, `demos/stories.json`: per story its demo (the id and the name File →
-Open demo project… lists), source line and add-on, and per slide the title, caption, alternative text, an optional
+Open demo project… lists), source line and add-on; its title slide (`intro`: kicker, headline, method, three points and
+`graphic`, one of the motifs the page draws: heatmap, waterfall, fan, irf; drawn, not data, so no image to
+recapture); and per slide the title, caption, alternative text, an optional
 note shown beside it, and an optional crop. The images are captures of the desktop app at 1600×1000: put them in a
 folder as `<slug>/01.png` … `06.png` and run
 

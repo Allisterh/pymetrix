@@ -136,6 +136,32 @@
                border-top: 1px solid var(--card-line); padding-top: 12px; }
   .story button[disabled] { opacity: .4; cursor: default; }
   @media (max-width: 760px) { .story-body { grid-template-columns: 1fr; } .story-inner { padding: 12px; } }
+
+  /* each story's title slide: the demo and its method in large type, with a drawn motif (decorative, not data) */
+  .story.on-intro .story-head h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+                                   white-space: nowrap; }
+  .title-card { display: grid; gap: 24px; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: center;
+                background: linear-gradient(135deg, var(--slate-light) 0%, var(--slate) 45%, var(--slate-dark) 100%);
+                color: #fff; border-top: 4px solid var(--orange); border-radius: 6px; padding: 32px 36px; min-height: 440px; }
+  .title-card[hidden], .story-body[hidden] { display: none; }
+  .story .title-card .kicker { color: var(--orange-light); font-size: .9rem; letter-spacing: .08em; margin-bottom: 10px; }
+  .story .title-card h3 { font-size: clamp(1.8rem, 3.4vw, 2.75rem); line-height: 1.1; font-weight: 800; margin: 0 0 14px;
+                          letter-spacing: -.01em; }
+  .story .title-card .question { font-size: clamp(1.05rem, 1.6vw, 1.3rem); color: var(--orange-light); margin: 0 0 18px; }
+  .story .title-card .method { color: #d5dcdd; font-size: .98rem; margin: 0 0 16px; max-width: 40rem; }
+  .story .title-card .method strong { display: block; color: #fff; font-size: .8rem; text-transform: uppercase;
+                                      letter-spacing: .08em; margin-bottom: 2px; }
+  .title-card ul { list-style: none; margin: 0 0 18px; padding: 0; }
+  .title-card li { position: relative; padding-left: 20px; margin: 0 0 6px; color: #eef1f1; }
+  .title-card li::before { content: ""; position: absolute; left: 0; top: .55em; width: 9px; height: 9px;
+                           background: var(--orange); border-radius: 2px; }
+  .story .title-card .in-app { font-size: .88rem; color: var(--muted); margin: 0; }
+  .story .title-card .in-app span { color: #fff; font-weight: 600; }
+  .title-art svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 760px) {
+    .title-card { grid-template-columns: 1fr; padding: 20px; min-height: 0; }
+    .title-art { max-width: 260px; }
+  }
 </style>
 </head>
 <body>
@@ -267,7 +293,18 @@
       <div><p class="kicker" id="story-label"></p><h2 id="story-title"></h2></div>
       <button type="button" id="story-close">Close</button>
     </div>
-    <div class="story-body">
+    <div class="title-card" id="story-intro" hidden>
+      <div>
+        <p class="kicker"><span id="intro-kicker"></span> &middot; worked demo</p>
+        <h3 id="intro-headline"></h3>
+        <p class="question" id="intro-question"></p>
+        <p class="method"><strong>Method</strong><span id="intro-method"></span></p>
+        <ul id="intro-points"></ul>
+        <p class="in-app">In the desktop app: <span id="intro-demo"></span></p>
+      </div>
+      <div class="title-art" id="intro-art" aria-hidden="true"></div>
+    </div>
+    <div class="story-body" id="story-body">
       <div>
         <figure class="shot"><img id="story-img" alt="" width="1600" height="1000"></figure>
         <a class="zoom" id="story-zoom" target="_blank" rel="noopener">Open the full-size screenshot</a>
@@ -325,6 +362,69 @@
     fill(img, slideRec);
   }
 
+  // the title slides' motifs: drawn, not data (aria-hidden); each story's intro names one
+  var NS = "http://www.w3.org/2000/svg", ORANGE = "#de7324", LIGHT = "#f6b37c", FAINT = "rgba(255,255,255,.14)";
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var a in attrs) e.setAttribute(a, attrs[a]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function line(points) { return points.map(function (p) { return p[0].toFixed(1) + "," + p[1].toFixed(1); }).join(" "); }
+  var ART = {
+    heatmap: function (g) {  // countries by quarters, a wave of surges across them
+      for (var r = 0; r < 8; r++) for (var c = 0; c < 12; c++) {
+        var wave = Math.exp(-Math.pow(c - 6.5 - (r % 3) * .5, 2) / 3), v = .15 + .85 * wave * (((r * 7 + c * 5) % 4) / 3);
+        el("rect", { x: 26 + c * 30, y: 30 + r * 28, width: 26, height: 24, rx: 3, fill: ORANGE, "fill-opacity": v.toFixed(2) }, g);
+      }
+      el("rect", { x: 23 + 7 * 30, y: 27 + 2 * 28, width: 32, height: 30, rx: 4, fill: "none", stroke: "#fff", "stroke-width": 2.5 }, g);
+    },
+    waterfall: function (g) {  // a nowcast moved release by release
+      var base = 250, y = 150, x = 30, steps = [22, -14, 30, -9, 18, -6];
+      el("line", { x1: 20, y1: base, x2: 380, y2: base, stroke: FAINT, "stroke-width": 2 }, g);
+      el("rect", { x: x, y: y, width: 34, height: base - y, rx: 3, fill: "rgba(255,255,255,.55)" }, g);
+      steps.forEach(function (d, k) {
+        var nx = x + 48, ny = y - d;
+        el("line", { x1: x + 34, y1: y, x2: nx, y2: y, stroke: "rgba(255,255,255,.45)", "stroke-dasharray": "4 4" }, g);
+        el("rect", { x: nx, y: Math.min(y, ny), width: 34, height: Math.abs(d), rx: 3, fill: d > 0 ? LIGHT : "#8fa3a8" }, g);
+        x = nx; y = ny;
+      });
+      el("line", { x1: x + 34, y1: y, x2: x + 48, y2: y, stroke: "rgba(255,255,255,.45)", "stroke-dasharray": "4 4" }, g);
+      el("rect", { x: x + 48, y: y, width: 34, height: base - y, rx: 3, fill: ORANGE }, g);
+    },
+    fan: function (g) {  // a debt path, history then a widening fan
+      var hist = [], t, split = 230;
+      for (t = 0; t <= 10; t++) hist.push([30 + t * 20, 210 - t * 7 - 12 * Math.sin(t / 1.6)]);
+      el("rect", { x: split, y: 20, width: 150, height: 250, fill: "rgba(255,255,255,.06)" }, g);
+      [[70, .18], [45, .28], [22, .45]].forEach(function (b) {
+        var up = [], down = [];
+        for (t = 0; t <= 7; t++) { var x = split + t * 21, m = 133 - t * 6, w = b[0] * t / 7; up.push([x, m - w]); down.unshift([x, m + w * .8]); }
+        el("polygon", { points: line(up.concat(down)), fill: ORANGE, "fill-opacity": b[1] }, g);
+      });
+      var mid = []; for (t = 0; t <= 7; t++) mid.push([split + t * 21, 133 - t * 6]);
+      el("polyline", { points: line(hist), fill: "none", stroke: "#fff", "stroke-width": 3, "stroke-linejoin": "round" }, g);
+      el("polyline", { points: line(mid), fill: "none", stroke: LIGHT, "stroke-width": 3, "stroke-dasharray": "7 5" }, g);
+    },
+    irf: function (g) {  // responses to a policy-rate shock, dying away
+      el("line", { x1: 20, y1: 150, x2: 380, y2: 150, stroke: FAINT, "stroke-width": 2 }, g);
+      [[95, 4.5, 0, "#fff"], [-70, 7, .9, ORANGE], [-45, 9, 1.6, LIGHT]].forEach(function (c) {
+        var pts = [];
+        for (var t = 0; t <= 60; t++) {
+          var s = t / 60 * 12, hump = c[2] ? Math.sin(Math.PI * Math.min(s / (c[2] * 4), 1) / 2) : 1;
+          pts.push([24 + t * 6, 150 - c[0] * Math.exp(-s / c[1]) * hump * Math.cos(s / 4.2)]);
+        }
+        el("polyline", { points: line(pts), fill: "none", stroke: c[3], "stroke-width": 3.5, "stroke-linecap": "round" }, g);
+      });
+    }
+  };
+  function art(kind) {
+    var box = $("intro-art");
+    while (box.firstChild) box.removeChild(box.firstChild);
+    if (!ART[kind]) return;
+    var svg = el("svg", { viewBox: "0 0 400 290", focusable: "false" }, box);
+    ART[kind](el("g", {}, svg));
+  }
+
   // the rotating preview: each demo's first slide
   function show(i, after) {  // the text changes with the image, once that has loaded
     var k = (i + stories.length) % stories.length;
@@ -364,18 +464,47 @@
     schedule();
   }
 
-  // the story: six slides, moved through by hand
+  // the story: a title slide (slide 0), then six steps, moved through by hand
   function go(n) {  // to slide n of the open story, once its image has loaded
     slide = n;
-    preload(story.slides[n], function () { if (slide === n) render(); });
+    if (n === 0) { render(); return; }
+    preload(story.slides[n - 1], function () { if (slide === n) render(); });
+  }
+  function intro(s) {
+    var i = s.intro;
+    $("intro-kicker").textContent = i.kicker;
+    $("intro-headline").textContent = i.headline;
+    $("intro-question").textContent = s.title;
+    $("intro-method").textContent = i.method;
+    var list = $("intro-points");
+    while (list.firstChild) list.removeChild(list.firstChild);
+    i.points.forEach(function (p) { var li = document.createElement("li"); li.textContent = p; list.appendChild(li); });
+    $("intro-demo").textContent = s.demo_name + (s.requires ? ", with " + s.requires : "");
+    art(i.graphic);
   }
   function render() {
-    var s = story, r = s.slides[slide], last = slide === s.slides.length - 1;
+    var s = story, steps = s.slides.length, first = slide === 0, last = slide === steps;
     $("story-label").textContent = s.label;
     $("story-title").textContent = s.title;
+    dialog.classList.toggle("on-intro", first);
+    $("story-intro").hidden = !first;
+    $("story-body").hidden = first;
+    dialog.scrollTop = 0;
+    $("story-next").textContent = first ? "Start \u2192" : "Next \u2192";
+    var active = document.activeElement;
+    $("story-prev").disabled = first;
+    $("story-next").disabled = last;
+    if (active && active.disabled) (active === $("story-next") ? $("story-prev") : $("story-next")).focus();
+    if (first) {
+      intro(s);
+      $("story-count").textContent = "Overview \u00b7 " + steps + " steps";
+      preload(s.slides[0], function () {});  // ready for the first step
+      return;
+    }
+    var r = s.slides[slide - 1];
     fill($("story-img"), r);
     $("story-zoom").href = r.image + ".png";
-    $("story-slide-title").textContent = (slide + 1) + ". " + r.title;
+    $("story-slide-title").textContent = slide + ". " + r.title;
     $("story-caption").textContent = r.caption;
     $("story-note").hidden = !r.note;
     $("story-note").textContent = r.note || "";
@@ -385,11 +514,7 @@
     $("try-name").textContent = s.demo_name;
     $("try-needs").textContent = s.requires ? " It needs " + s.requires + ", included in pymetrix[all]." : "";
     $("try-export").textContent = content.export_menu;
-    $("story-count").textContent = "Slide " + (slide + 1) + " of " + s.slides.length;
-    var active = document.activeElement;
-    $("story-prev").disabled = slide === 0;
-    $("story-next").disabled = last;
-    if (active && active.disabled) (active === $("story-next") ? $("story-prev") : $("story-next")).focus();
+    $("story-count").textContent = "Step " + slide + " of " + steps;
   }
   function find(slug) {
     for (var k = 0; k < stories.length; k++) if (stories[k].slug === slug) return k;
@@ -402,7 +527,8 @@
     show(k);
     render();
     if (!dialog.open) dialog.showModal();
-    $("story-next").focus();
+    $("story-next").focus({ preventScroll: true });  // the title slide opens at its top, on a phone too
+    dialog.scrollTop = 0;
     schedule();
   }
   function close() {
@@ -437,7 +563,7 @@
       if (a) { opener = root.querySelector(".see"); pushed = true; }
     });
     $("story-prev").addEventListener("click", function () { if (slide > 0) go(slide - 1); });
-    $("story-next").addEventListener("click", function () { if (slide < story.slides.length - 1) go(slide + 1); });
+    $("story-next").addEventListener("click", function () { if (slide < story.slides.length) go(slide + 1); });
     $("story-close").addEventListener("click", close);
     dialog.addEventListener("cancel", function (e) { e.preventDefault(); close(); });  // Escape
     dialog.addEventListener("close", function () {

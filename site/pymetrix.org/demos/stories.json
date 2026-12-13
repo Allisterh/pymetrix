@@ -1,5 +1,5 @@
 {
- "about": "Demo stories for the pymetrix.org preview: one record per demo, six slides each. Images are captured from the desktop app at 1600x1000; scripts/make_site_demos.py makes the web sizes.",
+ "about": "Demo stories for the pymetrix.org preview: one record per demo, a title slide (intro: words and a drawn graphic, no image) and six slides each. Images are captured from the desktop app at 1600x1000; scripts/make_site_demos.py makes the web sizes.",
  "export_menu": "File → Export → Script with its inputs…",
  "open_menu": "File → Open demo project…",
  "stories": [
@@ -12,6 +12,17 @@
    "source": "IMF Balance of Payments and World Economic Outlook · frozen snapshot",
    "requires": null,
    "capture_commit": "9a6e5b71136397c5f29770a27b2802a582fdac4c",
+   "intro": {
+    "kicker": "Early-warning signals",
+    "headline": "Capital flow surges across 56 emerging markets",
+    "method": "Four published surge rules (Forbes and Warnock 2012; two from Ghosh, Qureshi, Kim and Zalduendo 2014; a deviation from Hamilton’s regression-filter trend) applied to IMF balance of payments data, 2000Q1–2026Q2.",
+    "points": [
+     "A heatmap of how many rules fire, country by country and quarter by quarter",
+     "One signal traced back to the rules that raised it",
+     "Gross inflows against net flows, residents’ outflows included"
+    ],
+    "graphic": "heatmap"
+   },
    "slides": [
     {
      "title": "Scan the latest signals",
@@ -91,6 +102,17 @@
    "source": "FRED and ALFRED · GDP scored against BEA’s first release",
    "requires": null,
    "capture_commit": "df62671262d50ce079a06c3bd228d63963167832",
+   "intro": {
+    "kicker": "Nowcasting",
+    "headline": "Nowcasting US GDP in real time",
+    "method": "Bridge equations and a dynamic factor model on five monthly indicators, run on the data as published each day (ALFRED’s vintages), with each release’s news measured by Shapley values.",
+    "points": [
+     "A waterfall of the releases that moved the 2025Q2 nowcast",
+     "Real-time backtests scored against GDP’s first release",
+     "An 80% band from the nowcast’s past errors"
+    ],
+    "graphic": "waterfall"
+   },
    "slides": [
     {
      "title": "Explain the revision",
@@ -171,6 +193,17 @@
    "source": "Illustrative debt dynamics · IMF World Economic Outlook, October 2026",
    "requires": "the fiscal add-on (pymetrix-fiscal)",
    "capture_commit": "cfcf41aefdc3dc2464ff2f4e90fe4ce2e87ab5af",
+   "intro": {
+    "kicker": "Fiscal analysis",
+    "headline": "Public debt dynamics in five economies",
+    "method": "The debt-dynamics identity (growth, interest, the primary balance and a residual) on the IMF World Economic Outlook’s data and baseline to 2031, with scenarios and stress tests.",
+    "points": [
+     "What drove each country’s debt since 2000",
+     "The baseline, with each assumption’s source",
+     "A growth shock carried through South Africa’s debt path"
+    ],
+    "graphic": "fan"
+   },
    "slides": [
     {
      "title": "Compare the debt paths",
@@ -249,6 +282,17 @@
    "source": "Teaching QPM · revised data through 2026Q3 · Statistics Canada and FRED",
    "requires": "the macro add-on (pymetrix-macro)",
    "capture_commit": "8eac43f628c86b209fde005db79d6a5fda05a430",
+   "intro": {
+    "kicker": "Structural forecasting",
+    "headline": "A quarterly projection model for Canada",
+    "method": "Berg, Karam and Laxton’s QPM with a multivariate filter’s labour block, calibrated with a source for every value; the Kalman filter’s output gap, a forecast to 2029 and a conditional policy path.",
+    "points": [
+     "The output gap under two readings of potential growth",
+     "The model’s response to a policy-rate shock",
+     "A fan chart with a judgemental balance of risks"
+    ],
+    "graphic": "irf"
+   },
    "slides": [
     {
      "title": "Start with two estimates",
