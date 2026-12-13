@@ -1,0 +1,53 @@
+{
+ "_meta": {
+  "args": {
+   "limit": 1000,
+   "offset": 0
+  },
+  "version": "22.1.17"
+ },
+ "nb_datasets": 47633,
+ "nb_series": 1729181383,
+ "providers": {
+  "docs": [
+   {
+    "code": "ECB",
+    "indexed_at": "2026-12-12T05:09:00.721Z",
+    "name": "European Central Bank",
+    "region": "EA",
+    "slug": "ecb",
+    "terms_of_use": "https://www.ecb.europa.eu/home/disclaimer/html/index.en.html",
+    "website": "https://www.ecb.europa.eu/"
+   },
+   {
+    "code": "Eurostat",
+    "indexed_at": "2026-01-22T22:10:23.499Z",
+    "name": "Eurostat",
+    "region": "EU",
+    "slug": "eurostat",
+    "terms_of_use": "https://ec.europa.eu/eurostat/about/policies/copyright",
+    "website": "https://ec.europa.eu/eurostat"
+   },
+   {
+    "code": "IMF",
+    "indexed_at": "2025-09-04T02:25:25.926Z",
+    "name": "International Monetary Fund",
+    "region": "World",
+    "slug": "imf",
+    "terms_of_use": "http://datahelp.imf.org/tos",
+    "website": "https://www.imf.org/"
+   },
+   {
+    "code": "WB",
+    "indexed_at": "2024-09-19T06:51:52.592Z",
+    "name": "World Bank",
+    "region": "World",
+    "slug": "wb",
+    "website": "https://www.worldbank.org/"
+   }
+  ],
+  "limit": 1000,
+  "num_found": 4,
+  "offset": 0
+ }
+}

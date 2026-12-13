@@ -1,0 +1,7 @@
+DATAFLOW,FREQ,GEO_PICT,INDICATOR,COMMODITY,TIME_PERIOD,OBS_VALUE,OBS_STATUS,UNIT_MULT,UNIT_MEASURE,BASE_PER,OBS_COMMENT
+SPC:DF_CPI(3.2),A,FJ,INF,_T,2020,-1.7,,,PERCENT,,
+SPC:DF_CPI(3.2),A,FJ,INF,_T,2021,1.5,,,PERCENT,,
+SPC:DF_CPI(3.2),A,FJ,INF,_T,2022,6.1,,,PERCENT,,
+SPC:DF_CPI(3.2),A,FJ,INF,_T,2023,2.9,,,PERCENT,,
+SPC:DF_CPI(3.2),A,FJ,INF,_T,2024,3.9,E,,PERCENT,,Annual average inflation calculated from quarterly average indexes sourced from  Fiji Bureau of Statistics
+SPC:DF_CPI(3.2),A,FJ,INF,_T,2025,-1.4,E,,PERCENT,,Annual average inflation calculated from quarterly average indexes sourced from  Fiji Bureau of Statistics

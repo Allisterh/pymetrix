@@ -1,0 +1,49 @@
+{
+ "_meta": {
+  "args": {
+   "limit": 3,
+   "offset": 0,
+   "q": "fiji consumer prices"
+  },
+  "version": "22.1.17"
+ },
+ "results": {
+  "docs": [
+   {
+    "code": "IFS",
+    "description": "The International Financial Statistics database covers about 200 countries and areas, with some aggregates calculated for selected regions, plus some world totals. Topics covered include balance of payments, commodity prices, exchange rates,  fund position, government finance, industrial production,",
+    "indexed_at": "2025-08-26T03:17:14.422Z",
+    "name": "International Financial Statistics (IFS)",
+    "nb_matching_series": 9,
+    "nb_series": 193984,
+    "provider_code": "IMF",
+    "provider_name": "International Monetary Fund",
+    "updated_at": "2025-08-25T00:00:00Z"
+   },
+   {
+    "code": "61611BM001",
+    "indexed_at": "2026-06-27T02:12:59.412Z",
+    "name": "International comparison of consumer prices, Parity of consumer prices, Exchange rate, Level of prices, Purchasing power, Germany, States / ISO currency code, Months, Year",
+    "nb_matching_series": 4,
+    "nb_series": 772,
+    "provider_code": "DESTATIS",
+    "provider_name": "Federal Statistical Office Germany",
+    "updated_at": "2016-03-10T00:00:00Z",
+    "description": ""
+   },
+   {
+    "code": "WEO:2008-04",
+    "indexed_at": "2022-04-05T19:33:36.459Z",
+    "name": "WEO by countries (2008-04 release)",
+    "nb_matching_series": 4,
+    "nb_series": 5973,
+    "provider_code": "IMF",
+    "provider_name": "International Monetary Fund",
+    "description": ""
+   }
+  ],
+  "limit": 3,
+  "num_found": 43,
+  "offset": 0
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "_meta": {
+  "args": {
+   "limit": 50,
+   "offset": 0
+  },
+  "version": "22.1.17"
+ },
+ "datasets": {
+  "docs": [
+   {
+    "attributes_labels": {
+     "COMMON_REFERENCE_PERIOD": "Common Reference Period",
+     "OBS_STATUS": "Observation Status (incl. Confidentiality)",
+     "REFERENCE_PERIOD": "Reference Period",
+     "TIME_FORMAT": "Time format",
+     "UNIT_MULT": "Scale"
+    },
+    "attributes_values_labels": {
+     "TIME_FORMAT": {
+      "P1D": "Daily",
+      "P1M": "Monthly",
+      "P1Y": "Annual",
+      "P3M": "Quarterly",
+      "P6M": "Bi-annual",
+      "P7D": "Weekly"
+     },
+     "UNIT_MULT": {
+      "0": "Units",
+      "1": "Tens",
+      "10": "Ten Billions",
+      "11": "Hundred Billions",
+      "12": "Trillions",
+      "13": "Ten Trillions"
+     }
+    },
+    "code": "CPI",
+    "description": "Consumer price indexes (CPIs) are index numbers that measure changes in the prices of goods and services purchased or otherwise acquired by households, which households use directly, or indirectly, to satisfy their own needs and wants. In practice, most CPIs are calculated as weighted averages of th",
+    "dimensions_codes_order": [
+     "FREQ",
+     "REF_AREA",
+     "INDICATOR"
+    ],
+    "dimensions_labels": {
+     "FREQ": "Frequency",
+     "INDICATOR": "Indicator",
+     "REF_AREA": "Reference Area"
+    },
+    "dimensions_values_labels": {
+     "FREQ": {
+      "A": "Annual",
+      "B": "Bi-annual",
+      "D": "Daily",
+      "M": "Monthly",
+      "Q": "Quarterly",
+      "W": "Weekly"
+     },
+     "INDICATOR": {
+      "PCPIA_IX": "Clothing and footwear",
+      "PCPI_IX": "Consumer Price Index, All items",
+      "PCPI_PC_CP_A_PT": "Consumer Price Index, All items, Percentage change, Previous year"
+     },
+     "REF_AREA": {
+      "FJ": "Fiji",
+      "TO": "Tonga",
+      "WS": "Samoa"
+     }
+    },
+    "indexed_at": "2025-08-31T11:54:51.710Z",
+    "name": "Consumer Price Index (CPI)",
+    "nb_series": 29801,
+    "notes": [
+     "Code: CPI",
+     "Temporal Coverage: Monthly, quarterly and annual data."
+    ],
+    "provider_code": "IMF",
+    "provider_name": "International Monetary Fund",
+    "updated_at": "2025-08-30"
+   }
+  ],
+  "limit": 50,
+  "num_found": 1,
+  "offset": 0
+ }
+}

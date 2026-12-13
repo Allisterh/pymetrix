@@ -5,7 +5,9 @@ Dataset.read("provider://codes")``, so the script replays without the browser (o
 dataflow, then codes for its dimensions; the key is previewed as it is built. An SDMX provider's dataflows are in its own
 category folders where it publishes useful ones, else grouped by family (``pymetrix.ext.dataflow_groups``) or ID prefix
 (``pymetrix.ext.browse_folders`` has the rule; the tree's header says which), and the search box's words filter them
-as typed, at any depth. A long World Bank topic or source has a folder per indicator-code prefix (NY., SL., ...). The
+as typed, at any depth. A long World Bank topic or source has a folder per indicator-code prefix (NY., SL., ...).
+DBnomics: providers, then their folders and datasets, then a dataset's dimensions (a code narrows its series); opening a
+dataset (or double-clicking one found) makes it the Source, so the search box searches its series. The
 table's columns sort by clicking their headings; a third click returns to the provider's order (a search's relevance).
 With a dataflow chosen, the search box can search the names and descriptions of its dimensions' codes instead
 ("In WEO's codes"); a code found is chosen by double-clicking it (or Enter).
@@ -27,6 +29,7 @@ CODE_COLUMNS = ("Name", "Code", "Dimension", "Description")  # the table's colum
 QUERY_HINT = "words in the title or code, e.g. unemployment rate"
 KEY_HINT = "Choose a dataflow on the left; its dimensions appear here to pick codes from."
 WB_SOURCES = (("2", "World Development Indicators"), ("all", "All indicators (large)"))
+DBNOMICS_ALL = "All datasets"  # DBnomics' Source: datasets of every provider; PROVIDER or PROVIDER/DATASET narrows it
 TREE_HEADER = "Browse"
 SORT_TIP = "Click to sort by this column, again for the reverse; a third click returns to the provider's order"
 
@@ -82,7 +85,8 @@ class SeriesBrowser:
 
         top = QtWidgets.QHBoxLayout()
         self.provider = QtWidgets.QComboBox()
-        self.descriptions = {k: c for k, c in connectors().items() if c.search}
+        # DBnomics, an aggregator of the other providers' series, comes after them (the first provider is shown on opening)
+        self.descriptions = dict(sorted(((k, c) for k, c in connectors().items() if c.search), key=lambda kc: kc[0] == "dbnomics"))
         for key, conn in self.descriptions.items():
             self.provider.addItem(conn.label, key)
         top.addWidget(QtWidgets.QLabel("Provider"))
@@ -226,6 +230,8 @@ class SeriesBrowser:
         text = self.source.currentText().strip()
         index = self.source.findText(text)
         data = self.source.itemData(index) if index >= 0 else None
+        if index >= 0 and data == "":  # DBnomics' All datasets
+            return ""
         return str(data) if data else text.split(" ", 1)[0]
 
     def _error(self, exc: BaseException | str) -> None:
@@ -255,8 +261,10 @@ class SeriesBrowser:
         elif key == "worldbank":
             for code, label in WB_SOURCES:
                 self.source.addItem(f"{code} {label}", code)
+        elif key == "dbnomics":
+            self.source.addItem(DBNOMICS_ALL, "")
         self.source.blockSignals(False)
-        has_source = key in ("sdmx", "worldbank")
+        has_source = key in ("sdmx", "worldbank", "dbnomics")
         self.source_label.setVisible(has_source)
         self.source.setVisible(has_source)
         self.key_box.setVisible(key == "sdmx")
@@ -269,8 +277,18 @@ class SeriesBrowser:
             self._load_countries()
 
     def _source_changed(self) -> None:
+        if self.provider_key() == "dbnomics":  # where to search; the tree (providers and datasets) stays
+            return
         self._forget_structure()  # the dataflow chosen was the last provider's
         self._fill_tree()
+
+    def set_source(self, text: str) -> None:
+        """Put ``text`` in the Source box (DBnomics: a dataset, PROVIDER/DATASET, whose series the search box searches)."""
+        index = self.source.findData(text)
+        if index >= 0:
+            self.source.setCurrentIndex(index)
+        else:
+            self.source.setEditText(text)
 
     def _forget_structure(self) -> None:
         self.structure = None
@@ -407,6 +425,8 @@ class SeriesBrowser:
         if key == "worldbank" and path.startswith("country/"):
             self.choose_countries([path.partition("/")[2]], add=True)
             return
+        if key == "dbnomics" and show and path.count("/") >= 1 and not path.split("/")[1].startswith("@"):
+            self.set_source("/".join(path.split("/")[:2]))  # a dataset: the search box now searches its series
         try:
             listing = self.api.browse(key, path, refresh=self.refresh.isChecked())
         except (PyMetrixError, ConnectionError) as exc:
@@ -480,7 +500,8 @@ class SeriesBrowser:
             return self.search_codes(words)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            found = self.api.search(self.provider_key(), words, source=self.source_value() if self.provider_key() in ("sdmx", "worldbank") else "",
+            found = self.api.search(self.provider_key(), words,
+                                    source=self.source_value() if self.provider_key() in ("sdmx", "worldbank", "dbnomics") else "",
                                     refresh=self.refresh.isChecked())
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
@@ -524,12 +545,28 @@ class SeriesBrowser:
         self.details.clear()
 
     def choose_found(self, row: int) -> None:
-        """Choose the code found in ``row`` of the table (as double-clicking it does), adding it to its dimension."""
+        """Choose the code found in ``row`` of the table (as double-clicking it does), adding it to its dimension; a
+        DBnomics dataset found is opened instead: its series are listed and it becomes the Source to search in."""
+        if not self.found_codes and 0 <= row < len(self.results) and self.results[row].kind == "dataset":
+            self.open_dataset(self.results[row].code)
+            return
         if not self.found_codes or not 0 <= row < len(self.found_codes):
             return
         dim, code, _name, _notes = self.found_codes[row]
         self.choose(dim, sorted(set(self.choices().get(dim, [])) | {code}))
         self._ok(f"{dim} {code} chosen (the key is below, under Series key)")
+
+    def open_dataset(self, code: str) -> list[Any]:
+        """List a DBnomics dataset's series (``PROVIDER/DATASET``) and make it the Source, so a search is in its series."""
+        try:
+            listing = self.api.browse(self.provider_key(), code, refresh=self.refresh.isChecked())
+        except (PyMetrixError, ConnectionError) as exc:
+            self._error(exc)
+            return []
+        self.set_source(code)
+        self._show(list(listing.series))
+        self._ok(f"{code}: {len(listing.series)} series listed; the search box now searches its series")
+        return list(listing.series)
 
     def _show(self, found: list[Any]) -> None:
         """List series (or dataflows) in the table, in the order given: the provider's (a search's relevance)."""
@@ -630,7 +667,8 @@ class SeriesBrowser:
                  ("Source", s.source), ("Address", s.address if s.kind == "series" else "")]
         rows = "".join(f"<tr><td><b>{k}</b></td><td>{html.escape(v)}</td></tr>" for k, v in facts if v)
         notes = "".join(f"<p>{html.escape(p)}</p>" for p in s.notes.split("\n\n") if p.strip())
-        self.details.setHtml(f"<h3>{html.escape(s.title or s.code)}</h3><table>{rows}</table>{notes}")
+        more = "<p>Double-click to list its series and search in them.</p>" if s.kind == "dataset" else ""
+        self.details.setHtml(f"<h3>{html.escape(s.title or s.code)}</h3><table>{rows}</table>{notes}{more}")
         if structure and s.kind == "dataflow" and len(chosen) == 1:
             self.show_structure(s.code)
 
@@ -777,7 +815,7 @@ class SeriesBrowser:
         chosen = [s for s in self.selected() if s.kind == "series"]
         if not chosen:
             raise SpecificationError("select one or more series in the list")
-        if key == "fred":
+        if key in ("fred", "dbnomics"):
             freqs = sorted({s.frequency for s in chosen if s.frequency})
             if len(freqs) > 1:
                 raise SpecificationError(f"the series are {' and '.join(freqs)}: load series of one frequency at a time")

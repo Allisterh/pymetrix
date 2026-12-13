@@ -1,0 +1,465 @@
+{
+ "_meta": {
+  "args": {
+   "align_periods": false,
+   "facets": false,
+   "format": "json",
+   "limit": 1000,
+   "metadata": true,
+   "observations": true,
+   "offset": 0,
+   "series_ids": [
+    [
+     "IMF",
+     "CPI",
+     "M.FJ.PCPI_IX"
+    ],
+    [
+     "IMF",
+     "CPI",
+     "M.FJ.PCPI_PC_CP_A_PT"
+    ],
+    [
+     "IMF",
+     "CPI",
+     "A.FJ.PCPI_IX"
+    ],
+    [
+     "IMF",
+     "IFS",
+     "Q.FJ.11____XDC"
+    ],
+    [
+     "ECB",
+     "EXR",
+     "M.USD.EUR.SP00.A"
+    ]
+   ]
+  },
+  "version": "22.1.17"
+ },
+ "datasets": {
+  "ECB/EXR": {
+   "code": "EXR",
+   "dimensions_codes_order": [
+    "FREQ",
+    "CURRENCY",
+    "CURRENCY_DENOM",
+    "EXR_TYPE",
+    "EXR_SUFFIX"
+   ],
+   "dimensions_labels": {
+    "CURRENCY": "Currency",
+    "CURRENCY_DENOM": "Currency denominator",
+    "EXR_SUFFIX": "Series variation - EXR context",
+    "EXR_TYPE": "Exchange rate type",
+    "FREQ": "Frequency"
+   },
+   "dimensions_values_labels": {
+    "CURRENCY": {
+     "USD": "US dollar"
+    },
+    "CURRENCY_DENOM": {
+     "EUR": "Euro"
+    },
+    "EXR_SUFFIX": {
+     "A": "Average"
+    },
+    "EXR_TYPE": {
+     "SP00": "Spot"
+    },
+    "FREQ": {
+     "A": "Annual",
+     "B": "Daily - businessweek",
+     "D": "Daily",
+     "E": "Event (not supported)",
+     "H": "Half-yearly",
+     "M": "Monthly",
+     "N": "Minutely",
+     "Q": "Quarterly",
+     "S": "Half-yearly, semester (value introduced in 2009 but H existed and is used in ESCB context)",
+     "W": "Weekly"
+    }
+   },
+   "indexed_at": "2026-12-12T05:09:00.721Z",
+   "name": "Exchange Rates",
+   "nb_series": 4027,
+   "provider_code": "ECB",
+   "provider_name": "European Central Bank",
+   "description": "",
+   "notes": null,
+   "attributes_values_labels": {}
+  },
+  "IMF/CPI": {
+   "attributes_labels": {
+    "COMMON_REFERENCE_PERIOD": "Common Reference Period",
+    "OBS_STATUS": "Observation Status (incl. Confidentiality)",
+    "REFERENCE_PERIOD": "Reference Period",
+    "TIME_FORMAT": "Time format",
+    "UNIT_MULT": "Scale"
+   },
+   "attributes_values_labels": {
+    "TIME_FORMAT": {
+     "P1D": "Daily",
+     "P1M": "Monthly",
+     "P1Y": "Annual",
+     "P3M": "Quarterly",
+     "P6M": "Bi-annual",
+     "P7D": "Weekly"
+    },
+    "UNIT_MULT": {
+     "0": "Units",
+     "1": "Tens",
+     "10": "Ten Billions",
+     "11": "Hundred Billions",
+     "12": "Trillions",
+     "13": "Ten Trillions"
+    }
+   },
+   "code": "CPI",
+   "description": "Consumer price indexes (CPIs) are index numbers that measure changes in the prices of goods and services purchased or otherwise acquired by households, which households use directly, or indirectly, to satisfy their own needs and wants. In practice, most CPIs are calculated as weighted averages of th",
+   "dimensions_codes_order": [
+    "FREQ",
+    "REF_AREA",
+    "INDICATOR"
+   ],
+   "dimensions_labels": {
+    "FREQ": "Frequency",
+    "INDICATOR": "Indicator",
+    "REF_AREA": "Reference Area"
+   },
+   "dimensions_values_labels": {
+    "FREQ": {
+     "A": "Annual",
+     "B": "Bi-annual",
+     "D": "Daily",
+     "M": "Monthly",
+     "Q": "Quarterly",
+     "W": "Weekly"
+    },
+    "INDICATOR": {
+     "PCPIA_IX": "Clothing and footwear",
+     "PCPI_IX": "Consumer Price Index, All items",
+     "PCPI_PC_CP_A_PT": "Consumer Price Index, All items, Percentage change, Previous year"
+    },
+    "REF_AREA": {
+     "FJ": "Fiji",
+     "TO": "Tonga",
+     "WS": "Samoa"
+    }
+   },
+   "indexed_at": "2025-08-31T11:54:51.710Z",
+   "name": "Consumer Price Index (CPI)",
+   "nb_series": 29801,
+   "notes": [
+    "Code: CPI",
+    "Temporal Coverage: Monthly, quarterly and annual data."
+   ],
+   "provider_code": "IMF",
+   "provider_name": "International Monetary Fund",
+   "updated_at": "2025-08-30"
+  },
+  "IMF/IFS": {
+   "attributes_labels": {
+    "BASE_YEAR": "Base Year",
+    "OBS_STATUS": "Observation Status (incl. Confidentiality)",
+    "TIME_FORMAT": "Time format",
+    "UNIT_MULT": "Scale"
+   },
+   "attributes_values_labels": {
+    "TIME_FORMAT": {
+     "P1D": "Daily",
+     "P1M": "Monthly",
+     "P1Y": "Annual",
+     "P3M": "Quarterly",
+     "P6M": "Bi-annual",
+     "P7D": "Weekly"
+    },
+    "UNIT_MULT": {
+     "0": "Units",
+     "1": "Tens",
+     "10": "Ten Billions",
+     "11": "Hundred Billions",
+     "12": "Trillions",
+     "13": "Ten Trillions"
+    }
+   },
+   "code": "IFS",
+   "description": "The International Financial Statistics database covers about 200 countries and areas, with some aggregates calculated for selected regions, plus some world totals. Topics covered include balance of payments, commodity prices, exchange rates,  fund position, government finance, industrial production,",
+   "dimensions_codes_order": [
+    "FREQ",
+    "REF_AREA",
+    "INDICATOR"
+   ],
+   "dimensions_labels": {
+    "FREQ": "Frequency",
+    "INDICATOR": "Indicator",
+    "REF_AREA": "Reference Area"
+   },
+   "dimensions_values_labels": {
+    "FREQ": {
+     "A": "Annual",
+     "B": "Bi-annual",
+     "D": "Daily",
+     "M": "Monthly",
+     "Q": "Quarterly",
+     "W": "Weekly"
+    },
+    "INDICATOR": {
+     "11____XDC": "Monetary, Monetary Authorities, Foreign Assets (Non-Standardized Presentation), Domestic Currency",
+     "12A___XDC": "Monetary, Monetary Authorities, Claims on Central Government (Non-Standardized Presentation), Domestic Currency"
+    },
+    "REF_AREA": {
+     "FJ": "Fiji",
+     "WS": "Samoa"
+    }
+   },
+   "indexed_at": "2025-08-26T03:17:14.422Z",
+   "name": "International Financial Statistics (IFS)",
+   "nb_series": 193984,
+   "notes": [
+    "Temporal Coverage: Data available starting in the 1948 for many IMF member countries. Varies by country.",
+    "Geographic Coverage: IFS covers 194 countries and areas.\n\nUnder the Fund’s legal framework, the member in effective control of a territory must report data respecting that territory. With respect to data on any territory whose status is the subject of a dispute between members, the IMF’s use of data on that territory provided by a member, either for surveillance or any other Fund activities, does not constitute a judgment by the IMF on the status of that territory."
+   ],
+   "provider_code": "IMF",
+   "provider_name": "International Monetary Fund",
+   "updated_at": "2025-08-25"
+  }
+ },
+ "errors": null,
+ "providers": {
+  "ECB": {
+   "attribution": null,
+   "code": "ECB",
+   "description": null,
+   "indexed_at": "2026-12-12T05:09:00.721Z",
+   "name": "European Central Bank",
+   "region": "EA",
+   "slug": "ecb",
+   "terms_of_use": "https://www.ecb.europa.eu/home/disclaimer/html/index.en.html",
+   "website": "https://www.ecb.europa.eu/"
+  },
+  "IMF": {
+   "attribution": null,
+   "code": "IMF",
+   "description": null,
+   "indexed_at": "2025-09-04T02:25:25.926Z",
+   "name": "International Monetary Fund",
+   "region": "World",
+   "slug": "imf",
+   "terms_of_use": "http://datahelp.imf.org/tos",
+   "website": "https://www.imf.org/"
+  }
+ },
+ "series": {
+  "docs": [
+   {
+    "@frequency": "monthly",
+    "dataset_code": "CPI",
+    "dataset_name": "Consumer Price Index (CPI)",
+    "dimensions": {
+     "FREQ": "M",
+     "INDICATOR": "PCPI_IX",
+     "REF_AREA": "FJ"
+    },
+    "indexed_at": "2025-08-31T11:54:51.710Z",
+    "observations_attributes": [
+     [
+      "REFERENCE_PERIOD",
+      "2014A"
+     ]
+    ],
+    "period": [
+     "2025-01",
+     "2025-02",
+     "2025-03",
+     "2025-04",
+     "2025-05",
+     "2025-06"
+    ],
+    "period_start_day": [
+     "2025-01-01",
+     "2025-02-01",
+     "2025-03-01",
+     "2025-04-01",
+     "2025-05-01",
+     "2025-06-01"
+    ],
+    "provider_code": "IMF",
+    "series_code": "M.FJ.PCPI_IX",
+    "series_name": "Monthly – Fiji – Consumer Price Index, All items",
+    "value": [
+     127.3,
+     125.7,
+     126.5,
+     125.7,
+     126.1,
+     126.3
+    ]
+   },
+   {
+    "@frequency": "monthly",
+    "dataset_code": "CPI",
+    "dataset_name": "Consumer Price Index (CPI)",
+    "dimensions": {
+     "FREQ": "M",
+     "INDICATOR": "PCPI_PC_CP_A_PT",
+     "REF_AREA": "FJ"
+    },
+    "indexed_at": "2025-08-31T11:54:51.710Z",
+    "period": [
+     "2025-01",
+     "2025-02",
+     "2025-03",
+     "2025-04",
+     "2025-05",
+     "2025-06"
+    ],
+    "period_start_day": [
+     "2025-01-01",
+     "2025-02-01",
+     "2025-03-01",
+     "2025-04-01",
+     "2025-05-01",
+     "2025-06-01"
+    ],
+    "provider_code": "IMF",
+    "series_code": "M.FJ.PCPI_PC_CP_A_PT",
+    "series_name": "Monthly – Fiji – Consumer Price Index, All items, Percentage change, Previous year",
+    "value": [
+     4.00326797385621,
+     1.37096774193548,
+     1.52487961476725,
+     -0.867507886435331,
+     0.0793650793650794,
+     -0.551181102362205
+    ]
+   },
+   {
+    "@frequency": "annual",
+    "dataset_code": "CPI",
+    "dataset_name": "Consumer Price Index (CPI)",
+    "dimensions": {
+     "FREQ": "A",
+     "INDICATOR": "PCPI_IX",
+     "REF_AREA": "FJ"
+    },
+    "indexed_at": "2025-08-31T11:54:51.710Z",
+    "observations_attributes": [
+     [
+      "REFERENCE_PERIOD",
+      "2014A"
+     ]
+    ],
+    "period": [
+     "2019",
+     "2020",
+     "2021",
+     "2022",
+     "2023",
+     "2024"
+    ],
+    "period_start_day": [
+     "2019-01-01",
+     "2020-01-01",
+     "2021-01-01",
+     "2022-01-01",
+     "2023-01-01",
+     "2024-01-01"
+    ],
+    "provider_code": "IMF",
+    "series_code": "A.FJ.PCPI_IX",
+    "series_name": "Annual – Fiji – Consumer Price Index, All items",
+    "value": [
+     115.275,
+     112.283333333333,
+     112.458333333333,
+     117.541666666667,
+     120.066666666667,
+     125.483333333333
+    ]
+   },
+   {
+    "@frequency": "quarterly",
+    "dataset_code": "IFS",
+    "dataset_name": "International Financial Statistics (IFS)",
+    "dimensions": {
+     "FREQ": "Q",
+     "INDICATOR": "11____XDC",
+     "REF_AREA": "FJ"
+    },
+    "indexed_at": "2025-08-26T03:17:14.422Z",
+    "period": [
+     "2009-Q4",
+     "2010-Q1",
+     "2010-Q2",
+     "2010-Q3",
+     "2010-Q4",
+     "2011-Q1"
+    ],
+    "period_start_day": [
+     "2009-10-01",
+     "2010-01-01",
+     "2010-04-01",
+     "2010-07-01",
+     "2010-10-01",
+     "2011-01-01"
+    ],
+    "provider_code": "IMF",
+    "series_code": "Q.FJ.11____XDC",
+    "series_name": "Quarterly – Fiji – Monetary, Monetary Authorities, Foreign Assets (Non-Standardized Presentation), Domestic Currency, Millions",
+    "value": [
+     1092.00727498093,
+     1074.0401128889,
+     1100.357080168,
+     1192.04778693815,
+     1302.36575207312,
+     1278.76996904896
+    ]
+   },
+   {
+    "@frequency": "monthly",
+    "dataset_code": "EXR",
+    "dataset_name": "Exchange Rates",
+    "dimensions": {
+     "CURRENCY": "USD",
+     "CURRENCY_DENOM": "EUR",
+     "EXR_SUFFIX": "A",
+     "EXR_TYPE": "SP00",
+     "FREQ": "M"
+    },
+    "indexed_at": "2026-12-12T05:09:00.721Z",
+    "period": [
+     "2026-06",
+     "2026-07",
+     "2026-08",
+     "2026-09",
+     "2026-10",
+     "2026-11"
+    ],
+    "period_start_day": [
+     "2026-06-01",
+     "2026-07-01",
+     "2026-08-01",
+     "2026-09-01",
+     "2026-10-01",
+     "2026-11-01"
+    ],
+    "provider_code": "ECB",
+    "series_code": "M.USD.EUR.SP00.A",
+    "series_name": "Monthly – US dollar – Euro – Spot – Average",
+    "value": [
+     1.1518,
+     1.1417478260869562,
+     1.1593095238095241,
+     1.1513227272727276,
+     1.1201590909090908,
+     1.1063523809523812
+    ]
+   }
+  ],
+  "limit": 1000,
+  "num_found": 5,
+  "offset": 0
+ }
+}
