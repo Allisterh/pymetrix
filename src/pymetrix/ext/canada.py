@@ -26,7 +26,6 @@ from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
-from .._version import __version__
 from ..errors import SpecificationError
 from ..io.registry import Connector, register_reader
 from ..metadata import Variable, Vintage
@@ -49,7 +48,9 @@ def _fetch(url: str, body: Any = None) -> bytes:
 
     refuse_outside_read(urllib.parse.urlsplit(url).netloc or "a data service")  # opening a project that is not trusted
     data = json.dumps(body).encode() if body is not None else None
-    headers = {"User-Agent": f"pymetrix/{__version__}", **({"Content-Type": "application/json"} if data else {})}
+    from .connectors import user_agent
+
+    headers = {"User-Agent": user_agent(), **({"Content-Type": "application/json"} if data else {})}
     request = urllib.request.Request(url, data=data, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here

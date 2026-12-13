@@ -119,6 +119,9 @@ def _(obj: Dataset) -> list[Section]:
     rows = []
     for var in obj.variables.values():
         row = {k: v for k, v in var.to_dict().items() if k not in ("extra", "recipe")}
+        if isinstance(row.get("vintage"), dict):  # in words, as a cell shows it and a saved result keeps it
+            v = row["vintage"]
+            row["vintage"] = ", ".join(f"{k} {v[k]}" for k in ("released", "revision") if v.get(k) is not None) or None
         row.update(_described(row))
         row.update({k: v for k, v in var.extra.items() if isinstance(v, (str, int, float)) and k not in row})  # e.g. X-13's model
         row["kept up to date"] = "yes" if var.recipe is not None else None
