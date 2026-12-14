@@ -60,6 +60,9 @@ H.15 release, retrieved through [FRED](https://fred.stlouisfed.org/), Federal Re
 series are the Board's and in the public domain under its [website terms](https://www.federalreserve.gov/disclaimer.htm)
 ("may be copied and distributed without permission"; the Board is cited as the source); FRED is credited as the
 source it was retrieved from.
+The Treasury yield curve demo (`pymetrix.demo("treasury_curve")`) is built on this snapshot; with `live=True` it
+reads the same ten FRED series (GS3M to GS30) again. Its chart of the spread marks the NBER's recession dates
+(National Bureau of Economic Research, Business Cycle Dating Committee), facts stated with the NBER as the source.
 
 ### US macroeconomic data (BEA, Federal Reserve Board, CBO, via FRED)
 

@@ -119,6 +119,9 @@ Demos and labs, most of them on real data (FRED, the IMF, Statistics Canada) in 
   `--demo policy_and_nonlinear`): how strongly has the Fed responded to inflation? A New Keynesian
   model estimated on US data (Bayesian estimation, identification); how long a 2008-09 demand
   shock keeps the policy rate at the zero lower bound (beside FRED's data), optimal policy and second order.
+- **Finance:** a demo project on the pymetrix-finance plugin (`pymetrix-gui --demo treasury_curve`): how
+  unusual was the US Treasury curve's inversion of 2022-25? The 10-year less 3-month spread since 1982 beside the
+  NBER's recessions, Nelson-Siegel factors of every month's curve, and a dynamic Nelson-Siegel forecast.
 - **Policy:** [Lab 3](examples/course/03_forecast_round.ipynb), a quarterly forecast round for the US
   (FRED data to 2026Q3):
   - VAR forecast of growth, inflation and the policy rate, judgement with its reason and source, and the
