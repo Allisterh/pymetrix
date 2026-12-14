@@ -134,7 +134,7 @@ def test_the_demos_task_lists_every_demo_and_disables_those_it_cannot_open(app, 
         assert (card.note == "Requires the macro plugin.") is unavailable
         assert card.heading.text() == f"<b>{title(name)}</b>" and name in card.toolTip()
         assert card.description.text() == demos()[name]
-    first, second = t.demo_rows["forecast_round"], t.demo_rows["consumption"]
+    first, second = t.demo_rows["forecast_round"], t.demo_rows["forecast_comparison"]  # the first two
     assert first.y() == second.y() and first.x() < second.x()  # two columns
     t.resize(360, 900)
     _settle(app, 20)
