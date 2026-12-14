@@ -3,6 +3,7 @@
     gdp = read_vintages("GDPC1")                         # every ALFRED vintage (needs a FRED API key)
     gdp = read_vintages("GDPC1", vintages=["2020-01-30", "2021-07-29"])   # the data as they stood on those days
     tables = read_vintages(["GDPC1", "PAYEMS"])          # several series in one call: {"gdpc1": ..., "payems": ...}
+    rgdp = read_vintages("philly://ROUTPUT")             # the Philadelphia Fed's real-time data set (no key)
     read_vintages("GDPC1", refresh=True)                 # ask ALFRED again rather than use the cached copy (cache=False: no cache)
     vintage_cache_info()                                 # what is kept: series, window, when fetched, size
     clear_vintage_cache(older_than=30)                   # forget copies fetched over 30 days ago (series=: one series')
@@ -34,6 +35,14 @@ fetched), as does the provenance of what is made from it (a revision analysis, a
 fetched before a given age) and ``configure_vintage_cache(max_mb=)`` sets a size limit for the session, kept by
 removing the copies fetched longest ago whenever a new one is written (no limit unless one is set). Several series are read one after another,
 with a pause between requests (``PAUSE`` seconds) to stay well inside FRED's limit of 120 requests a minute.
+
+The Philadelphia Fed's Real-Time Data Set for Macroeconomists (RTDSM; ``pymetrix.ext.philly``) is read by giving an
+address rather than a FRED ID: ``read_vintages("philly://ROUTPUT")`` gives every quarterly vintage of real output,
+``"philly://RUC?vintages=monthly"`` every monthly vintage of the unemployment rate, as the same ``VintageTable``. The
+Bank's workbooks name each vintage by its quarter or month (ROUTPUT65Q4, EMPLOY98M11); the table's columns are the
+days those vintages stand for, the 15th of the quarter's middle month or of the month (1965Q4: 15 November 1965;
+1998M11: 15 November 1998), as the RTDSM's documentation dates them. No key is needed; the workbook is kept in the
+same cache, by the same rules, and its units and the Bank's terms are kept with the table (``units``, ``license``).
 
 Revision analysis follows Mankiw and Shapiro (1986) and Aruoba (2008): with ``r = final - first`` the revision,
 "news" says the first release is an efficient forecast of the final value, so ``r`` is unrelated to the first release
@@ -95,6 +104,8 @@ class VintageTable:
     source: str = ""
     retrieved: str = ""  # when the vintages were fetched (from ALFRED: the request's time, also for a cached copy)
     cached: str = ""  # set when read from a cached copy: where, and when that copy was fetched
+    units: str = ""  # the series' units, where the provider gives them (the RTDSM's documentation)
+    license: str = ""  # the provider's terms of use and the attribution it asks for
 
     def __post_init__(self) -> None:
         frame = self.values.copy()
@@ -197,7 +208,8 @@ class VintageTable:
         else:
             raise SpecificationError(f"transform is dlog, pch or d (with a factor, e.g. 400*dlog), not {how!r}")
         out = out * factor_value * (scale if scale is not None else 1.0)
-        return VintageTable(self.variable, out, f"{self.source}; {how}" if self.source else how, self.retrieved, self.cached)
+        return VintageTable(self.variable, out, f"{self.source}; {how}" if self.source else how, self.retrieved, self.cached,
+                            f"{how} of {self.units}" if self.units else "", self.license)
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         """The vintages (rows: periods; columns: vintage dates as text), or the table of the window's ``view``."""
@@ -222,8 +234,12 @@ class VintageTable:
         series = self.values[used].rename(self.variable)
         frame = series.to_frame()
         frame.index.name = "time"
-        var = Variable(self.variable, source=self.source, vintage=Vintage(used.date()))
+        var = Variable(self.variable, units=self.units, source=self.source, vintage=Vintage(used.date()))
         data = Dataset.from_frame(frame, variables={self.variable: var})
+        if self.license:
+            from dataclasses import replace as _replace
+
+            data = Dataset(data.frame, data.axes, data.variables, data.flags, _replace(data.meta, license=self.license))
         if when is None:
             return data
         from dataclasses import replace
@@ -239,6 +255,10 @@ class VintageTable:
                  f"({self.vintage_dates[0].date()} to {self.vintage_dates[-1].date()})" if len(periods) and self.values.shape[1] else self.variable]
         if self.source:
             notes.append(f"Source: {self.source}")
+        if self.units:
+            notes.append(f"Units: {self.units}")
+        if self.license:
+            notes.append(f"Terms: {self.license}")
         tail = self.triangle(4).tail(8)
         frame = pd.concat([tail, self.latest().reindex(tail.index).rename("latest"),
                            first.reindex(tail.index).dt.strftime("%Y-%m-%d").rename("first published")], axis=1)
@@ -329,12 +349,14 @@ def _from_cache(sid: str, window: tuple[str, str], request: str) -> tuple[list[d
     return rows, fetched.isoformat(timespec="seconds")
 
 
-def _to_cache(sid: str, window: tuple[str, str], request: str, rows: list[dict[str, Any]], fetched: str, key: str) -> None:
-    """Keep ALFRED's observations and the request without its key (an answer that echoed the key has it taken out)."""
+def _to_cache(sid: str, window: tuple[str, str], request: str, rows: list[dict[str, Any]], fetched: str, key: str,
+              series: str | None = None) -> None:
+    """Keep ALFRED's observations and the request without its key (an answer that echoed the key has it taken out).
+    ``series`` is the name listed (default ``sid``: a FRED ID; an RTDSM address for the Philadelphia Fed's)."""
     from .connectors import _known_secrets
 
-    text = json.dumps({"series": sid, "request": request, "fetched": fetched, "observations": rows})
-    for value in _known_secrets([key]):
+    text = json.dumps({"series": series or sid, "request": request, "fetched": fetched, "observations": rows})
+    for value in _known_secrets([key] if key else []):
         text = text.replace(value, "***")
     path = _cache_path(sid, window)
     try:
@@ -361,7 +383,8 @@ def _entries() -> list[dict[str, Any]]:
                                "observations": 0, "bytes": size, "file": str(path)}
         try:
             entry = json.loads(path.read_text(encoding="utf-8"))
-            query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(str(entry.get("request", ""))).query))
+            parts = urllib.parse.urlsplit(str(entry.get("request", "")))
+            query = dict(urllib.parse.parse_qsl(parts.query)) | dict(urllib.parse.parse_qsl(parts.fragment))
             fetched = pd.Timestamp(datetime.fromisoformat(str(entry["fetched"])))
             end = query.get("realtime_end", "")
             row |= {"series": str(entry.get("series", "")), "realtime_start": query.get("realtime_start", ""), "realtime_end": end,
@@ -472,7 +495,13 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
 
     ALFRED's answers are kept on disk (``vintage_cache_dir()``; never the key): a copy that a new vintage could change
     is used for a day, one of past vintages for good. ``refresh`` asks ALFRED again; ``cache=False`` uses no copy and
-    keeps none. A table read from a copy says so (``cached``), and when it was fetched (``retrieved``)."""
+    keeps none. A table read from a copy says so (``cached``), and when it was fetched (``retrieved``).
+
+    An address ``philly://VARIABLE`` (e.g. "philly://ROUTPUT"; ``?vintages=monthly`` for the monthly vintages) reads
+    the Philadelphia Fed's Real-Time Data Set for Macroeconomists instead, with no key: the same table, its columns
+    the days the vintages stand for (the 15th of a quarterly vintage's middle month, of a monthly vintage's month),
+    named as ``philly://`` names it (routput), with the RTDSM's units and the Bank's terms (``units``, ``license``).
+    A list may mix FRED IDs and addresses."""
     if not isinstance(series, str):
         ids = [str(s) for s in series]
         if not ids:
@@ -493,6 +522,8 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
 def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any, api_key: str | None, cache: bool,
               refresh: bool) -> tuple[VintageTable, bool]:
     """One series' vintages, and whether ALFRED was asked (not a cached copy)."""
+    if str(series).strip().lower().startswith("philly://"):
+        return _read_philly(str(series).strip(), vintages, start, end, cache, refresh)
     from .connectors import redact
     from .ext.connectors import _from_dates, _ident
 
@@ -538,6 +569,85 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
         frame = frame.loc[(frame.index >= lo) & (frame.index <= hi)]
     note = f"ALFRED, Federal Reserve Bank of St. Louis: {sid}" + (f", vintages of {', '.join(str(c.date()) for c in chosen)}" if chosen else ", every vintage")
     return VintageTable(_ident(sid), frame, note, fetched, cached), asked
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the Philadelphia Fed's Real-Time Data Set for Macroeconomists
+
+
+def _read_philly(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
+                 refresh: bool) -> tuple[VintageTable, bool]:
+    """One RTDSM variable's vintages (``philly://ROUTPUT``), and whether the Bank was asked (not a cached copy).
+
+    The workbook is cached as ALFRED's answers are: as observations (period, vintage, value; the missing left out)
+    with the window of real time they cover. Every vintage: a copy used for a day. Chosen days: the vintages in force
+    on some day between the first and the last, a copy used for good once that last day was past when fetched."""
+    from .ext import philly
+    from .ext.connectors import _ident
+
+    variable, query = philly.address(source)
+    by = philly.vintage_frequency(query.get("vintages"))
+    data_freq = philly.data_frequency(variable, query.get("data"))
+    url = philly.workbook_url(variable, by, data_freq)
+    params = {**({"vintages": "monthly"} if by == "M" else {}), **({"data": query["data"]} if query.get("data") else {})}
+    canonical = f"philly://{variable}" + (f"?{urllib.parse.urlencode(params)}" if params else "")  # as listed in the cache
+    chosen = sorted({_day(v) for v in vintages}) if vintages else []
+    window = (str(chosen[0].date()), str(chosen[-1].date())) if chosen else (EARLIEST, LATEST)
+    request = f"{url}#{urllib.parse.urlencode({'realtime_start': window[0], 'realtime_end': window[1]})}"
+    key = canonical.upper()
+    use = _cache_on(cache)
+    found = _from_cache(key, window, request) if use and not refresh else None
+    if found is not None:
+        rows, fetched = found
+        cached = f"a cached copy of the Philadelphia Fed's workbook (fetched {fetched}; {_cache_path(key, window).name})"
+        asked = False
+        wide = pd.DataFrame(rows)
+        labels = sorted(set(wide["vintage"]), key=philly.vintage_date) if len(wide) else []
+        frame = wide.pivot(index="period", columns="vintage", values="value").astype(float)
+        frame.index = pd.PeriodIndex([pd.Period(str(p)) for p in frame.index])
+        frame = frame.sort_index()[labels]
+    else:
+        try:
+            content = philly.download(url)
+        except ConnectionError as exc:
+            raise VintageError(f"the Philadelphia Fed's workbook of {variable} could not be read: {exc}") from None
+        frame = philly.parse_workbook(content, variable)
+        fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True
+        if chosen:  # the vintages in force on some day of the window: the one at its start, and those dated within it
+            dates = [philly.vintage_date(c) for c in frame.columns]
+            first = max((i for i, d in enumerate(dates) if d <= chosen[0]), default=0)
+            frame = frame[[c for i, (c, d) in enumerate(zip(frame.columns, dates)) if i >= first and d <= chosen[-1]]]
+        if use and frame.size:
+            grid = frame.to_numpy(float)
+            rows = [{"period": str(p), "vintage": str(v), "value": float(grid[i, j])}
+                    for i, p in enumerate(frame.index) for j, v in enumerate(frame.columns) if np.isfinite(grid[i, j])]
+            # a period no vintage of the window has a value for: kept once, as missing, so the copy has every period
+            rows += [{"period": str(p), "vintage": str(frame.columns[0]), "value": None}
+                     for i, p in enumerate(frame.index) if not np.isfinite(grid[i]).any()]
+            _to_cache(key, window, request, rows, fetched, "", series=canonical)
+    if not frame.shape[1]:
+        raise VintageError(f"the Philadelphia Fed's workbook holds no vintage of {variable}" + (" by then" if chosen else ""))
+    days = pd.DatetimeIndex([philly.vintage_date(c) for c in frame.columns])
+    values = pd.DataFrame(frame.to_numpy(float), index=frame.index, columns=days)
+    labels = list(frame.columns)
+    if chosen:  # each day: the vintage then in force (all missing before the first)
+        cols = {}
+        for day in chosen:
+            live = [i for i, d in enumerate(days) if d <= day]
+            cols[day] = values.iloc[:, live[-1]] if live else pd.Series(np.nan, index=values.index)
+        values = pd.DataFrame(cols)
+    if start is not None or end is not None:
+        periods = values.index
+        lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
+        hi = pd.Period(str(end), freq=periods.freq) if end is not None else periods[-1]
+        values = values.loc[(values.index >= lo) & (values.index <= hi)]
+    kind = "monthly" if by == "M" else "quarterly"
+    which = (f"vintages in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
+             f"every {kind} vintage, {labels[0]} to {labels[-1]}")
+    dated = "the 15th of its month" if by == "M" else "the 15th of its quarter's middle month"
+    note = f"{philly.SOURCE}: {variable} ({which}; each vintage dated {dated})"
+    info = philly.VARIABLES.get(variable)
+    return VintageTable(_ident(variable), values, note, fetched, cached, info[1] if info else "", philly.TERMS), asked
 
 
 # ---------------------------------------------------------------------------------------------------------------------
