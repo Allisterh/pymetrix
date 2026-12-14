@@ -3095,7 +3095,8 @@ def _fit_data_notes(session: Session, values: Mapping[str, Any], allow_empty: bo
     elif allow_empty and not data:
         candidates = datasets_with(session, forecast_series(session.objects[fit]))
         which = f" ({', '.join(candidates)} have its series)" if len(candidates) > 1 else ""
-        notes["data"] = (f"Choose the data to forecast from: the data {fit} was estimated on is not recorded{which}.", "hold")
+        task = "backtest on" if what == "Backtest" else "forecast from"
+        notes["data"] = (f"Choose the data to {task}: the data {fit} was estimated on is not recorded{which}.", "hold")
     return notes
 
 

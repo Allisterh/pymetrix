@@ -547,8 +547,44 @@ def test_backtest_starts_on_the_data_the_model_was_estimated_on(window, monkeypa
     notes = RunBacktest.form_notes(s, {"fit": "release_fit", "data": "data"})
     assert notes["data"] == ("Backtest uses data; model estimated on release", "warning")
     assert RunBacktest.follows(s, {"fit": "release_fit"}) == {"data": "release"}
-    # the estimation data not recorded, two datasets with its series: Data is left as it is
+    # the estimation data not recorded, two datasets with its series: Data is left empty, for a choice (as Forecast's)
     bare = Session()
     bare.objects["data"], bare.objects["release"] = _releases()
     bare.objects["fit"] = s["release_fit"]
-    assert RunBacktest.follows(bare, {"fit": "fit"}) == {}
+    assert RunBacktest.follows(bare, {"fit": "fit"}) == {"data": ""}
+
+
+def test_backtest_asks_for_the_data_when_the_estimation_data_is_not_known():
+    """The fit's estimation data not recorded and two datasets with its series: Backtest's Data starts empty and OK
+    waits for a choice, as Forecast's does (not the dataset called data, picked silently); choosing one runs. With one
+    dataset holding its series, that one is chosen; a recorded estimation data fills an empty Data in the step."""
+    from pymetrix.commands import RunBacktest
+    from pymetrix.ui.qt import command_dialog
+
+    s = Session()
+    s.objects["data"], s.objects["release"] = _releases()
+    made = _session()
+    s.objects["fit"] = made["release_fit"]
+    dialog = command_dialog(RunBacktest, s, initial=prefilled(RunBacktest, fit="fit"))
+    dialog.editors["start"].set("2022Q1")
+    dialog.editors["end"].set("2023Q4")
+    dialog.editors["horizon"].set(2)
+    assert dialog.editors["data"].get() == ""
+    assert dialog.ok_gate.held() and "Choose the data to backtest on" in dialog.ok_gate.reason()
+    assert "data, release have its series" in dialog.field_notes["data"].text()
+    assert RunBacktest("fit", "2022Q1", "2023Q4", data="").validate(s) == [
+        "choose the data to backtest on: the data fit was estimated on is not recorded"]
+    dialog.findChild(QtWidgets.QDialogButtonBox).accepted.emit()
+    assert "backtest_result" not in s.objects  # not run
+    dialog.editors["data"].set("release")
+    assert not dialog.ok_gate.held()
+    dialog.findChild(QtWidgets.QDialogButtonBox).accepted.emit()
+    assert s.producer("backtest_result").command.data == "release"
+    # one dataset with its series: that one, as Forecast's
+    one = Session()
+    one.objects["macro"] = _releases()[1]
+    one.objects["fit"] = made["release_fit"]
+    assert RunBacktest.follows(one, {"fit": "fit"}) == {"data": "macro"}
+    # recorded: an empty Data is the estimation data, named in the step
+    step = RunBacktest("release_fit", "2022Q1", "2023Q4", data="", horizon=2).as_recorded(made)
+    assert step.data == "release" and step.validate(made) == []
