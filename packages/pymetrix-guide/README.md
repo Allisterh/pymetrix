@@ -4,7 +4,7 @@ Guided case studies for pymetrix, as a plugin: a trainee follows a workflow step
 through the app's real dialogs, and each step is checked as they go. Experimental.
 
 ```bash
-pip install --pre "pymetrix[guide]"            # from PyPI (0.1.0a2 adds the How do I walkthroughs to the case studies)
+pip install --pre "pymetrix[guide]"            # from PyPI (0.1.0a3; 0.1.0a2 added the How do I walkthroughs to the case studies)
 pip install -e packages/pymetrix-guide          # from the repository
 ```
 

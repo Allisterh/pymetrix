@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
 # sequence-jacobian 1.0.0 declares no dependencies of its own (its setup.cfg asks for numpy, scipy and numba), so they
 # are declared here; numba at the floor the core's [fast] extra uses, numpy and scipy at the core's floors
-dependencies = ["pymetrix>=0.1.0a27", "sequence-jacobian>=1.0,<2", "numba>=0.60", "numpy>=1.26", "scipy>=1.11"]
+dependencies = ["pymetrix>=0.1.0a28", "sequence-jacobian>=1.0,<2", "numba>=0.60", "numpy>=1.26", "scipy>=1.11"]
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

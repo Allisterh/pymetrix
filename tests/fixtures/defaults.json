@@ -297,12 +297,15 @@
   "desired": "",
   "discount": 1.0,
   "end": "",
+  "labels": "",
   "loss": "",
   "name": "comparison",
   "scenarios": "",
+  "shocks": "",
   "solutions": "",
   "source": "",
   "start": "",
+  "variables": "",
   "workers": 1
  },
  "command pymetrix:conditional_forecast (schema 1)": {
@@ -1446,6 +1449,9 @@
   "shocks": true,
   "source": "<required>",
   "start": "<required>",
+  "tune_sd": "",
+  "tune_source": "",
+  "tunes": "",
   "unanticipated": ""
  },
  "command pymetrix:freeze_series (schema 1)": {
@@ -1730,6 +1736,7 @@
   "name": "template",
   "params": "",
   "shock_sd": "",
+  "sources": "",
   "template": "new_keynesian"
  },
  "command pymetrix:long_memory (schema 1)": {
@@ -1750,6 +1757,7 @@
   "data": "data",
   "forecast": "<required>",
   "name": "fan",
+  "note": "",
   "skew": "0",
   "skew_measure": "mean-mode",
   "thresholds": "",
@@ -1768,6 +1776,7 @@
   "variables": ""
  },
  "command pymetrix:make_surveillance_heatmap (schema 1)": {
+  "about": "",
   "annotate": false,
   "calendar": "",
   "changes": "3, 6, 12",
@@ -1784,9 +1793,11 @@
   "higher_is_better": "",
   "labels": "",
   "last": 0,
+  "legend": "",
   "more_data": "",
   "name": "heatmap",
   "normalise": "zscore",
+  "note": "",
   "order": "given",
   "reference_end": "",
   "reference_start": "",
@@ -1912,7 +1923,8 @@
   "name": "constrained",
   "periods": 40,
   "shocks": "<required>",
-  "source": "<required>"
+  "source": "<required>",
+  "start": ""
  },
  "command pymetrix:occbin_filter (schema 1)": {
   "data": "data",
@@ -1977,6 +1989,7 @@
   "periods": 20,
   "response": "",
   "shock": "",
+  "shocks": "",
   "source": "<required>",
   "values": "<required>",
   "values2": "",
@@ -2011,6 +2024,7 @@
   "log_scale": false,
   "lowest": "",
   "name": "figure",
+  "overlay": false,
   "reference": "",
   "right": "",
   "same_scale": false,
@@ -2166,6 +2180,12 @@
   "new": "<required>",
   "old": "<required>"
  },
+ "command pymetrix:round_revisions (schema 1)": {
+  "name": "revisions",
+  "new": "<required>",
+  "old": "<required>",
+  "variables": ""
+ },
  "command pymetrix:rounding_check (schema 1)": {
   "add_flags": false,
   "bases": "5, 10",
@@ -2247,6 +2267,12 @@
   "folder": "forecasts",
   "overwrite": false,
   "round": "<required>"
+ },
+ "command pymetrix:score_round (schema 1)": {
+  "data": "data",
+  "name": "scores",
+  "round": "<required>",
+  "variables": ""
  },
  "command pymetrix:seasonal_adjust (schema 1)": {
   "data": "data",

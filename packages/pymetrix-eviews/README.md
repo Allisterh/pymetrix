@@ -209,7 +209,7 @@ translates as the package writes it.
 ## Installing
 
 ```bash
-pip install --pre pymetrix-eviews          # from PyPI (0.1.0a3, which needs pymetrix 0.1.0a27; also in pymetrix[all])
+pip install --pre pymetrix-eviews          # from PyPI (0.1.0a4, which needs pymetrix 0.1.0a28; also in pymetrix[all])
 pip install -e packages/pymetrix-eviews    # or from a clone of the pymetrix repository
 ```
 

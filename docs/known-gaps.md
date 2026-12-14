@@ -1,15 +1,15 @@
 # Known gaps
 
-pymetrix is at version 0.1.0a27, a development build. This page lists what is missing or rough, so nobody has to
+pymetrix is at version 0.1.0a28, a development build. This page lists what is missing or rough, so nobody has to
 discover it the hard way. After the project's own status, its sections follow the areas of [features.md](features.md). The [design document](design.md) has a "Not yet" list for each area;
 this page collects the ones that matter most to a first-time user. If something here is
 blocking you, say so: that is how priorities get set.
 
 ## Project and release
 
-- **A development build, pre-release on PyPI.** pymetrix 0.1.0a27 is on PyPI (`pip install --pre pymetrix`), and so
-  are the plugins pymetrix-finance and pymetrix-eviews (0.1.0a3), pymetrix-guide, pymetrix-labbook, pymetrix-assistant
-  and pymetrix-macro (0.1.0a2), and pymetrix-seasonal and pymetrix-fiscal (0.1.0a1; `pip install --pre pymetrix-seasonal`, say); pymetrix-psets, pymetrix-ha,
+- **A development build, pre-release on PyPI.** pymetrix 0.1.0a28 is on PyPI (`pip install --pre pymetrix`), and so
+  are the plugins pymetrix-finance and pymetrix-eviews (0.1.0a4), pymetrix-guide, pymetrix-labbook and pymetrix-macro
+  (0.1.0a3), pymetrix-assistant and pymetrix-fiscal (0.1.0a2), and pymetrix-seasonal (0.1.0a1; `pip install --pre pymetrix-seasonal`, say); pymetrix-psets, pymetrix-ha,
   pymetrix-r, pymetrix-official-stats and pymetrix-text are installed from the repository. Alpha versions: APIs may still change. No installer yet; see [installing pymetrix](install.md). A one-step installer for
   locked-down Windows machines is not started (proposed in a [design note](design/windows-installer.md)); `pymetrix-gui --shortcut` makes a desktop shortcut once installed.
 - **One developer so far.** Most code was written quickly, with AI assistance, and checked

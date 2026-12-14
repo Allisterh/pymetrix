@@ -25,7 +25,7 @@ scenarios and stochastic simulation, which single-equation forecasts and systems
 pip install "pymetrix[macro]"
 ```
 
-It needs pymetrix 0.1.0a27 or later (0.1.0a1 needed 0.1.0a26). `pymetrix[all]` installs it too.
+It needs pymetrix 0.1.0a28 or later (0.1.0a2 needed 0.1.0a27, 0.1.0a1 0.1.0a26). `pymetrix[all]` installs it too.
 
 `pymetrix-macro[fast]` adds numba, which compiles the Kalman filter's loops (as pymetrix's own `[fast]`).
 

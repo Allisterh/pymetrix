@@ -1,14 +1,42 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
+
+The main additions, each detailed in its section below:
+
+- **Demos on real data:** a quarterly projection model for Canada (Statistics Canada and FRED), debt sustainability
+  for five countries on the IMF's World Economic Outlook (with pymetrix-fiscal), surveillance of capital inflows to 56
+  emerging markets and a real-time US GDP nowcast on ALFRED's vintages; the consumption, forecast round, New Keynesian
+  estimation and zero-lower-bound demos move from simulated to US data. Each opens on a question, its steps are
+  dialogs with no typed code, and `live=True` reads the same data from the source. pymetrix.org tells each as a story.
+- **Data:** connectors for the Pacific Data Hub, DBnomics, Statistics Canada and the Bank of Canada; a FRED read with
+  a vintage gives that vintage; series added from another dataset, k-means clusters in formulas and filters over a
+  series' last unbroken stretch.
+- **Weak instruments:** the tF procedure (Lee, McCrary, Moreira and Porter 2022) for one instrument, and
+  weak-instrument-robust Anderson-Rubin and CLR sets found exactly, with every covariance a fit takes, LP-IV's by
+  horizon.
+- **Nowcasting:** order-free (Shapley) news in tracking and the refresh store, tracking on vintages, release calendars
+  from vintages, bands from a backtest's past errors, and bridge equations whose missing months a VAR of the
+  indicators forecasts.
+- **Forecasting:** two forecast rounds' revisions and a round's scores without a store; tunes and fan charts for a
+  model's forecast; scenarios compared on chosen variables, in words; where a template's values come from.
+- **Results that stay current:** a dataset changed in place goes out of date when anything any of its steps used
+  changes, and a dialog's setting is no longer taken for a read of an object of the same name.
+- **Plugins:** pymetrix-fiscal 0.1.0a2 (debt history, partial financing needs said so), pymetrix-labbook 0.1.0a3 (the
+  review bundle in the app and as a web page), pymetrix-macro 0.1.0a3 (OccBin in sweeps, dated OccBin paths, faster
+  shock-size estimation), pymetrix-guide 0.1.0a3 (Lab 3 on US data); pymetrix-eviews and pymetrix-finance 0.1.0a4 drop
+  what they kept for older cores.
+
+**Results that change:** Test → Weak-instrument tests… now uses the fit's own covariance and finds the set exactly, so
+a robust, HAC or clustered fit's Anderson-Rubin test changes (steps saved before keep what they ran with);
+`anderson_rubin` with fixed effects counts the absorbed effects in its degrees of freedom; `fred://` with a vintage
+gives the data as published that day, not the latest; daily data converted to quarters give quarters where business
+days were missing; an equation with ARMA errors and a GARCH variance has a new data fingerprint; the consumption,
+forecast round, New Keynesian and zero-lower-bound demos give different numbers, on US data; File → Refresh data…
+runs steps in the order they first ran. See Changed and Fixed.
 
 ### Added
 
-- **Forecast → Revisions to a round and Forecast → Score round** (`RoundRevisions`, `ScoreRound`): two rounds in the
-  session side by side with the revisions and what changed between them (`new.compare(old)`, as a store's `compare`
-  gives for saved rounds), and a round against the outturns in the data, period by period, with each variable's RMSE,
-  MAE and mean error for the issued paths and for the model's before judgement (`rnd.score(data)`). Neither needs a
-  forecast store, so neither writes files.
 - **Demo: a quarterly projection model for Canada** (`pymetrix.demo("qpm")`, File → Open demo project and the Start
   window's Demos page). Berg, Karam and Laxton's QPM is taken from Statistics Canada's and FRED's data to 2026Q3 to a
   forecast, with every step a dialog (no typed code, so the project opens untrusted):
@@ -41,39 +69,6 @@
   real GDP, the CBO's potential GDP, the US CPI, the federal funds rate and Canadian dollars per US dollar from FRED,
   from 1999 to 2026Q3. Each is exactly as the statcan:// and fred:// connectors read it on 12 December 2026, under the
   Statistics Canada Open Licence or in the public domain. `scripts/make_ca_qpm.py` rebuilds them.
-- **Pacific Data Hub and DBnomics connectors:** `sdmx://SPC/DF_CPI/A.FJ.INF._T` (also `PDH`) reads the Pacific
-  Community's .Stat service, the Pacific Data Hub: national accounts, prices, trade and more for the Pacific Island
-  countries, through its SDMX 2.1 service, with its dataflows searchable and each dimension's codes listed in File →
-  Browse series…, and the Pacific Data Hub's terms of use kept as the dataset's licence. `dbnomics://IMF/CPI/M.FJ.PCPI_IX`
-  reads series of many providers through DBnomics with no key, and File → Browse series… (Provider: DBnomics) searches
-  its datasets, then a dataset's series, and browses providers, datasets and their dimensions. A series read through
-  DBnomics is described as the original provider's ("International Monetary Fund (IMF) / CPI via DBnomics:
-  M.FJ.PCPI_IX"), with the provider's terms of use and the DBnomics address it came from; the dataset's licence is the
-  providers' terms. In code: `pymetrix.connectors.search("dbnomics", ..., source="IMF/CPI")` and
-  `browse("dbnomics", "IMF/CPI/REF_AREA=FJ")`.
-- **Statistics Canada and Bank of Canada connectors:** `statcan://v62305752,v41690914` reads Statistics Canada's
-  vectors through its Web Data Service, and `boc://V39079,FXUSDCAD` reads the Bank of Canada's series through Valet.
-  Neither needs a key, and both are offered by File → Load from connector…. A StatCan series keeps its title, unit and
-  scale (millions are scale 6), and its vintage is its latest release; a Valet series keeps the Bank's label and unit.
-- **Where a template's values come from:** `Template.with_sources({"g_ss": "...", "sd_e_pi": "..."})`, and **Sources**
-  in Model → Template model… (one `parameter: source` a line, `sd_<shock>` for a shock's size). The window's Parameters
-  and Shocks views show a Source column, and the script keeps the sources.
-- **A fan chart from a model's forecast with draws:** Forecast → Fan chart… takes a forecast from Model → Forecast
-  from estimated model…. With Uncertainty from: forecast, the width in each period is the standard deviation of the
-  forecast's stochastic simulation, so a calibrated or estimated model's forecast gets a fan and a balance of risks
-  without typed code. A fan chart is titled with its variable's description.
-- **Tunes in Model → Analysis → Forecast from estimated model…:** Tunes, Tune standard deviations and Tune sources
-  (under Advanced) put judgement on the filtered state a forecast starts from, as Kalman filter's do: a multivariate
-  filter's potential growth as soft tunes, say. The source (`FittedModel.forecast(..., tune_source=...)`) is kept in
-  the forecast's provenance with the source's fingerprint and data dates.
-- **A fan chart's note:** Forecast → Fan chart… has Note, a line under the chart saying how the fan was made
-  (`fan_chart(..., note=...)`), and its Probabilities say they are each period's own, not a path's.
-- **Fans in one panel:** Data → Plot series… with Kind fan has In one panel (`Dataset.plot(..., kind="fan",
-  overlay=True)`): several series' fans on one axis, to compare two estimates and their uncertainty.
-- **Compare scenarios on chosen variables, in words:** `ScenarioSet.showing(variables, labels=...)`, and **Variables**
-  and **Labels** in Model → Scenarios → Compare scenarios…, put the variables that matter (the policy rate, inflation,
-  the gap) first in a comparison's charts and tables, and name each scenario in words in the legends. Each panel is
-  titled with the variable's description.
 - **Demo: debt sustainability** (`pymetrix.demo("debt_sustainability")`, File → Open demo project and the Start
   window's Demos page; needs the pymetrix-fiscal plugin): Brazil, India, Italy, Japan and South Africa on the IMF's
   World Economic Outlook, 2000-2031, each step one of the app's dialogs. For each country: the debt profile with its
@@ -93,116 +88,6 @@
   gross debt, revenue, expenditure, overall, primary and structural balances, and GDP, of the five countries,
   2000-2031, from the October 2026 WEO, read on 2026-12-12 (scripts/make_weo_fiscal.py; the IMF's terms in its
   license).
-- **pymetrix-fiscal: Fiscal → Debt history…** records `DSA.decompose()` on a profile (`decompose_debt(profile)`):
-  each year's change in debt by its drivers, with the residual. `DSA(profile)` now takes no assumptions for that;
-  `project()` and `stress()` say they need them. **Debt profile…** takes **History from/to** (`span=`), for data whose
-  later years are a forecast, such as the WEO's. `Assumptions.from_data` names each column's source from the series'
-  own metadata (SeriesInfo, a connector) or the formula it was generated by, instead of the dataset's title for all.
-- **pymetrix-fiscal: partial financing needs and untestable shocks are said so.** Without amortisation or a
-  short-term share, every financing view (table, chart, summary, stress tests) names the needs partial financing
-  needs, shows the parts missing as "Not supplied" rather than 0 and says what is left out. With no foreign-currency
-  debt the exchange rate shock is not evaluated, with the reason (the share not supplied, or zero), rather than drawn
-  as a copy of the baseline; the Tests view gives each test's status. The Assumptions view gives each input's units
-  and source beside its values, and a test's changed inputs say so; the provenance adds the history's years and the
-  data's own record (title, release, retrieval date). A cyclically adjusted balance on an HP gap is titled
-  "HP-based cyclically adjusted balance", and its notes say when no one-offs were given.
-- **The tF procedure (Lee, McCrary, Moreira and Porter 2022) for one endogenous regressor and one instrument.**
-  `fit.tf_interval(value=0)` on a linear IV, LIML, IV-GMM or GMM fit, and `tf_interval(eq, data, endog, [z],
-  cov=...)` without one, keep the 2SLS estimate and t-ratio but compare |t| with c(F), a critical value set by the
-  first-stage F, instead of 1.96: they report the first-stage F, the standard-error adjustment factor c(F) / 1.96 and
-  the 95% interval estimate ± c(F) se, with the standard error and the F from the same covariance as the fit
-  (classic, White, HC0, HAC or clustered; with one instrument under a robust covariance the F is the effective F), as
-  the paper requires. The factor is 9.52 at F = 4 and 1.75 at F = 10; the interval is the whole line for F <= 3.84;
-  from F = 104.67 on the factor is 1 and the result says the usual interval is valid as it is. c(F) is built by the
-  paper's own construction (the critical value that rejects exactly 5% at the worst-case correlation for every
-  first-stage strength, traced without a grid), not read off a table, and tests check it against the paper's 5%
-  table (to its two decimals), its 104.67 threshold and its size. With one instrument `fit.weak_iv_robust()` carries
-  it (`.tf`), the summary shows it under "Weak-instrument-robust inference" when the instruments are weak, the
-  weak-instrument caution names it, **Test → Weak-instrument tests…** offers "tF interval (one instrument)", and
-  LP-IV's Weak-IV robust table adds each horizon's tF interval and factor. It is given at the 5% level only, that of
-  the paper's table, and refused with several instruments or endogenous regressors (the Anderson-Rubin set is the
-  answer there).
-- **Order-free news in nowcast tracking, the refresh store and Track a nowcast.** `nowcast_tracking(...,
-  shapley=True)` (or `"figure"`, with `draws` and `seed`, 0 by default) splits each day's change of a bridge
-  equation's or MIDAS model's nowcast into each release's and each revised series' Shapley value, its impact averaged
-  over every order the releases could have come in, as `news(..., shapley=True)` does between two data sets. The
-  contributions, news flow, waterfall and contributions table then use the Shapley values; `track.shapley` and
-  `shapley_table()` (the window's **Order-free** tab) list them beside the impacts in the order published; the
-  summary, provenance (`news order`) and method say which split was used. A factor model's news is all the figures at
-  once, so asking changes nothing there and the provenance says so. The refresh store takes `shapley = true` (or
-  `"figure"`, with `draws` and `seed`) in its specification, `shapley=` in `nowcast_refresh` or `--shapley` on the
-  command line: its `news` and `revisions` are then the Shapley values' totals, a new `news order` column says which
-  split made each row (`as released`, `order-free (...)`, or a factor model's `all at once`), the values go to
-  `<store>_shapley.csv`, and the report adds them. **Estimate → Mixed frequency → Update and evaluate → Track a
-  nowcast (news by indicator)…** has **Order of releases** under Advanced: as released (the default) or order-free
-  (Shapley); the script gains `shapley=True`.
-- **Nowcast bands from past errors.** `NowcastDensity.with_past_errors(errors, days=None)` makes a nowcast's band
-  from the model's own past errors instead of a normal density: the nowcast plus the k_lo-th and k_hi-th smallest of
-  n errors, k_hi = ceil((n + 1)(1 + coverage) / 2) and k_lo = n + 1 - k_hi, split conformal's ranks for each tail,
-  so it covers at least the coverage if past and future errors are exchangeable, whatever their distribution
-  (fat-tailed, skewed). `errors` is a nowcast backtest (its errors at `days` from the quarter's end, the nearest
-  horizon it has: `NowcastBacktest.errors(days)`), a list of errors (actual less nowcast) or one per period. A 90%
-  band needs 19 errors and is refused with fewer. The summary's first note, the figure's title, the repr and the
-  provenance (`bands`) say which method made the band; `crps`, `pit` and `log_score` use the errors' empirical
-  distribution (the log score through a kernel density). Normal stays the default. Why this and not a Student t,
-  and what is left (the refresh store's own record): docs/design/nowcast-bands.md.
-- **Bridge equations can forecast their missing months with a VAR of the indicators together**
-  (`Bridge(..., fill="var")`; Bridge equation… → Fill months under Advanced: indicators together;
-  `pymetrix.nowcast.fill_edge_var`). A VAR(`fill_lags`) of the indicators in the formula, estimated to the last month
-  they all have, forecasts every month after it, and the figures already out after it (the ragged edge) are
-  conditioned on: each missing month is its expected value given every figure published, so a June payroll figure
-  moves the forecast of June's consumption. `nowcast_density` takes its band from the same joint normal. A release's
-  news then depends on the other releases out, so Track a nowcast's order-free (Shapley) news differs from the news
-  in the order published, on any day two releases come out together. The default stays each indicator's own
-  autoregression (`fill="ar"`), so existing nowcasts and scripts are unchanged.
-- **Estimate → Release calendar from vintages…** (`ReleaseCalendar.from_vintages`, which now also takes a list of
-  vintage tables or an imported archive): each figure's first release day, read from vintages (with ALFRED's, the
-  day it came out), with Releases naming the series published together. A vintage that only revised earlier figures
-  dates nothing; the revisions stay in the vintages.
-- **Track a nowcast on vintages** (`nowcast_tracking(..., vintages=)`; Track a nowcast… → Vintages under Advanced):
-  each day uses the vintage of each series published by then, so a figure is as first published and a later
-  revision is news (a revision) on the day it comes out. Without vintages the tracking is as before. Chart title
-  (`label=`) titles the tracking's charts, and their axis names the target by its label and units when the data
-  give them (Series info, `Dataset.with_info`). The news flow's nowcast line is held across the days between
-  releases instead of drawn as a dash on each release day.
-- **Back-test nowcasts: Label** (under Advanced; `label=` as before) names the model in the backtest's tables and
-  graph, and the graph's footnote says how many quarters each horizon scores and that the model and the benchmark
-  nowcast on the same days.
-- **Estimate → Mixed frequency → Nowcast with bands…** (also Forecast → Nowcasting → Update and evaluate, and Next
-  from a bridge equation, a dynamic factor model or a nowcast backtest): a model's nowcast with a normal band from
-  its standard error, or (the default) a band from a backtest's past errors at Days from the quarter's end, at the
-  Coverage chosen; validation says how many errors the coverage needs. It records
-  `model.nowcast_density(low, high, coverage=...).with_past_errors(backtest, days=...)` (a dynamic factor model's
-  `nowcast_density("gy")`); the window is the density's (Nowcast, Graph).
-- **Weak-instrument-robust confidence sets, found exactly.** With one endogenous regressor, every linear IV, LIML,
-  IV-GMM and GMM fit keeps what the Anderson-Rubin and conditional likelihood ratio (CLR) tests need, and
-  `fit.weak_iv_robust(alpha=0.05, value=0)` gives both sets and both tests of `value`: the Anderson-Rubin set with the
-  fit's own covariance (classic, the F test exact with normal errors; White, HC0 to HC5, HAC or clustered, a Wald
-  test with that covariance), and Moreira's (2003) CLR set when the covariance is classic. Neither uses a grid: the
-  Anderson-Rubin set is where a quadratic matrix inequality holds (its ends the real roots of a quadratic
-  eigenvalue problem; one quadratic with one instrument or classic errors), and the CLR set is {b : T'T(b) >= q*}
-  (Mikusheva 2010), q* from the CLR critical value, itself one integral (no simulation). A set is an interval, two
-  rays, the whole line or (Anderson-Rubin, over-identified) empty, and says so ("(-∞, -1.5] ∪ [0.25, ∞)", "empty:
-  ... the over-identifying restrictions themselves are rejected"); with several instruments and a robust covariance
-  it may be a union of more pieces. A fit with weak instruments shows them in its summary under
-  "Weak-instrument-robust inference", and every such fit's window has a **Weak-IV robust** tab. CLR is given for
-  homoskedastic errors only: its robust versions (Kleibergen's, Andrews' conditional linear combination tests) have
-  no exact inversion and can lose power without homoskedasticity, and with one instrument the robust Anderson-Rubin
-  test is already the efficient one.
-- **`conditional_lr` and `conditional_lr_set`** test and invert Moreira's CLR on an equation and data, as
-  `anderson_rubin` does; `anderson_rubin` and `anderson_rubin_set` take every covariance a fit takes (`cov="hc3"`,
-  `"hac"` with `hac_lags`, `Cluster(...)`), and `anderson_rubin_set` without a grid returns the exact set (a
-  `ConfidenceSet`; with a grid, the table as before). **Test → Weak-instrument tests…** offers the conditional LR
-  test and set, finds the Anderson-Rubin set exactly unless a grid is given, and uses the fit's covariance ("as
-  fitted"), which the generated script writes out (a `Cluster(...)` included).
-- **LP-IV: an Anderson-Rubin set at every horizon.** `FittedLocalProjection.weak_iv_robust()` (and the result's
-  Weak-IV robust tab) gives each horizon's set for the response at the bands' coverage, with the horizon's HAC,
-  robust or clustered covariance and in the responses' scale; the weak-instrument caution points to it.
-- **Checks:** the robust Anderson-Rubin statistic equals R's sandwich (`vcovHC` HC0, HC1 and HC3, `vcovCL`,
-  `NeweyWest`) to 1e-9; the sets' ends are where statsmodels' Wald tests reject, for each covariance; the classic set
-  is the quadratic inequality solved by hand in each of the four shapes; the Anderson-Rubin F's minimum is
-  linearmodels' LIML estimate, at (kappa - 1)(n - L)/k; the CLR p-value matches two million simulated draws; LR and
-  T'T match a hand computation from the reduced form; both tests keep their 5% size with weak instruments.
 - **Demo: capital inflows to emerging markets** (`pymetrix.demo("capital_inflows")`, File → Open demo project and the
   Start window's Demos page): surveillance of gross capital inflows (non-residents' net incurrence of liabilities:
   direct, portfolio debt, portfolio equity and other investment less the IMF's SDR allocations) to 56 emerging
@@ -219,12 +104,20 @@
   region with a composite, and one of the group's inflows by type, its rows named in words (totals over the countries that report, in a
   quarter they have at least 95% of the group's GDP). Surges are shaded white to red, sudden stops white
   to blue. Every step is one of the app's dialogs.
-- **The capital inflows demo, live:** `pymetrix.demo("capital_inflows", live=True)` runs the same steps on the IMF's
+
+  Live: `pymetrix.demo("capital_inflows", live=True)` runs the same steps on the IMF's
   data as they are today, read through the SDMX connector (File → Load from connector…), and `countries=[...]` for
   other economies (grouped by region where known, "Other" otherwise). File → Refresh data… reads the IMF again and
   the results are recomputed from it. Totals over the countries are left blank in a quarter those that have
   reported have less than 95% of the group's GDP. The rules that use the whole sample (Ghosh et al.'s, the Hamilton fit) can change past flags when a
   quarter is added.
+
+  After review, it opens on the surge heatmap's Latest view, maximised, with a note on
+  where to go next; **why_brazil** traces one reading, Brazil's 3 of 4 in 2010Q4, to the four rules behind it; each
+  heatmap says what its colours show (rules that flag a surge, or a sudden stop, 0 to 4) and why a cell is hatched,
+  and its About view gives the data, the four rules, which use later quarters (so historical flags can change), and
+  agreement as distinct from severity. Its note on the live version is in About, not a typed step. The country rows
+  are named by their codes alone (`BRA`, not `surges_BRA`).
 - **Example datasets `em_capital_flows` and `em_gdp`:** the demo's two reads, exactly as the SDMX connector returned
   them on 12 December 2026: the IMF's balance of payments (BPM6; gross inflows and outflows by direct, portfolio and
   other investment, and the SDR allocations; quarterly, US dollars, 2000Q1-2026Q2, gaps as the IMF has them) and its
@@ -260,6 +153,143 @@
   the US federal government, in the public domain (the source agencies and terms are in their metadata);
   purchasing managers' surveys are left out (the ISM's are not redistributable). `scripts/make_us_nowcast.py`
   rebuilds them, through the connector and ALFRED's public download (no API key needed).
+- **Demo stories on pymetrix.org:** the landing page's **See it at work** shows the first slide of each demo story
+  (capital flows, GDP nowcasting, debt sustainability, the Canada QPM, consumption, the forecast round, the zero
+  lower bound and New Keynesian estimation), and each opens as a title slide and six steps from the demo in the app,
+  ending with how to open it (File → Open demo project…). `site/pymetrix.org/demos/stories.json` holds them, and
+  `tests/test_site_demos.py` checks them against the app's demos.
+- **Pacific Data Hub and DBnomics connectors:** `sdmx://SPC/DF_CPI/A.FJ.INF._T` (also `PDH`) reads the Pacific
+  Community's .Stat service, the Pacific Data Hub: national accounts, prices, trade and more for the Pacific Island
+  countries, through its SDMX 2.1 service, with its dataflows searchable and each dimension's codes listed in File →
+  Browse series…, and the Pacific Data Hub's terms of use kept as the dataset's licence. `dbnomics://IMF/CPI/M.FJ.PCPI_IX`
+  reads series of many providers through DBnomics with no key, and File → Browse series… (Provider: DBnomics) searches
+  its datasets, then a dataset's series, and browses providers, datasets and their dimensions. A series read through
+  DBnomics is described as the original provider's ("International Monetary Fund (IMF) / CPI via DBnomics:
+  M.FJ.PCPI_IX"), with the provider's terms of use and the DBnomics address it came from; the dataset's licence is the
+  providers' terms. In code: `pymetrix.connectors.search("dbnomics", ..., source="IMF/CPI")` and
+  `browse("dbnomics", "IMF/CPI/REF_AREA=FJ")`.
+- **Statistics Canada and Bank of Canada connectors:** `statcan://v62305752,v41690914` reads Statistics Canada's
+  vectors through its Web Data Service, and `boc://V39079,FXUSDCAD` reads the Bank of Canada's series through Valet.
+  Neither needs a key, and both are offered by File → Load from connector…. A StatCan series keeps its title, unit and
+  scale (millions are scale 6), and its vintage is its latest release; a Valet series keeps the Bank's label and unit.
+- **Forecast → Revisions to a round and Forecast → Score round** (`RoundRevisions`, `ScoreRound`): two rounds in the
+  session side by side with the revisions and what changed between them (`new.compare(old)`, as a store's `compare`
+  gives for saved rounds), and a round against the outturns in the data, period by period, with each variable's RMSE,
+  MAE and mean error for the issued paths and for the model's before judgement (`rnd.score(data)`). Neither needs a
+  forecast store, so neither writes files.
+- **Where a template's values come from:** `Template.with_sources({"g_ss": "...", "sd_e_pi": "..."})`, and **Sources**
+  in Model → Template model… (one `parameter: source` a line, `sd_<shock>` for a shock's size). The window's Parameters
+  and Shocks views show a Source column, and the script keeps the sources. A template's Sources can also name its measurement
+  equations' constants (`pi_ss`), shown in a Measurement constants view.
+- **Tunes in Model → Analysis → Forecast from estimated model…:** Tunes, Tune standard deviations and Tune sources
+  (under Advanced) put judgement on the filtered state a forecast starts from, as Kalman filter's do: a multivariate
+  filter's potential growth as soft tunes, say. The source (`FittedModel.forecast(..., tune_source=...)`) is kept in
+  the forecast's provenance with the source's fingerprint and data dates.
+- **Fan charts:**
+  - **From a model's forecast with draws:** Forecast → Fan chart… takes a forecast from Model → Forecast
+    from estimated model…. With Uncertainty from: forecast, the width in each period is the standard deviation of the
+    forecast's stochastic simulation, so a calibrated or estimated model's forecast gets a fan and a balance of risks
+    without typed code. A fan chart is titled with its variable's description.
+  - **A note:** Forecast → Fan chart… has Note, a line under the chart saying how the fan was made
+    (`fan_chart(..., note=...)`), and its Probabilities say they are each period's own, not a path's.
+  - **Fans in one panel:** Data → Plot series… with Kind fan has In one panel (`Dataset.plot(..., kind="fan",
+    overlay=True)`): several series' fans on one axis, to compare two estimates and their uncertainty.
+- **Compare scenarios on chosen variables, in words:** `ScenarioSet.showing(variables, labels=...)`, and **Variables**
+  and **Labels** in Model → Scenarios → Compare scenarios…, put the variables that matter (the policy rate, inflation,
+  the gap) first in a comparison's charts and tables, and name each scenario in words in the legends. Each panel is
+  titled with the variable's description.
+- **The tF procedure (Lee, McCrary, Moreira and Porter 2022) for one endogenous regressor and one instrument.**
+  `fit.tf_interval(value=0)` on a linear IV, LIML, IV-GMM or GMM fit, and `tf_interval(eq, data, endog, [z],
+  cov=...)` without one, keep the 2SLS estimate and t-ratio but compare |t| with c(F), a critical value set by the
+  first-stage F, instead of 1.96: they report the first-stage F, the standard-error adjustment factor c(F) / 1.96 and
+  the 95% interval estimate ± c(F) se, with the standard error and the F from the same covariance as the fit
+  (classic, White, HC0, HAC or clustered; with one instrument under a robust covariance the F is the effective F), as
+  the paper requires. The factor is 9.52 at F = 4 and 1.75 at F = 10; the interval is the whole line for F <= 3.84;
+  from F = 104.67 on the factor is 1 and the result says the usual interval is valid as it is. c(F) is built by the
+  paper's own construction (the critical value that rejects exactly 5% at the worst-case correlation for every
+  first-stage strength, traced without a grid), not read off a table, and tests check it against the paper's 5%
+  table (to its two decimals), its 104.67 threshold and its size. With one instrument `fit.weak_iv_robust()` carries
+  it (`.tf`), the summary shows it under "Weak-instrument-robust inference" when the instruments are weak, the
+  weak-instrument caution names it, **Test → Weak-instrument tests…** offers "tF interval (one instrument)", and
+  LP-IV's Weak-IV robust table adds each horizon's tF interval and factor. It is given at the 5% level only, that of
+  the paper's table, and refused with several instruments or endogenous regressors (the Anderson-Rubin set is the
+  answer there).
+- **Weak-instrument-robust confidence sets, found exactly.** With one endogenous regressor, every linear IV, LIML,
+  IV-GMM and GMM fit keeps what the Anderson-Rubin and conditional likelihood ratio (CLR) tests need, and
+  `fit.weak_iv_robust(alpha=0.05, value=0)` gives both sets and both tests of `value`: the Anderson-Rubin set with the
+  fit's own covariance (classic, the F test exact with normal errors; White, HC0 to HC5, HAC or clustered, a Wald
+  test with that covariance), and Moreira's (2003) CLR set when the covariance is classic. Neither uses a grid: the
+  Anderson-Rubin set is where a quadratic matrix inequality holds (its ends the real roots of a quadratic
+  eigenvalue problem; one quadratic with one instrument or classic errors), and the CLR set is {b : T'T(b) >= q*}
+  (Mikusheva 2010), q* from the CLR critical value, itself one integral (no simulation). A set is an interval, two
+  rays, the whole line or (Anderson-Rubin, over-identified) empty, and says so ("(-∞, -1.5] ∪ [0.25, ∞)", "empty:
+  ... the over-identifying restrictions themselves are rejected"); with several instruments and a robust covariance
+  it may be a union of more pieces. A fit with weak instruments shows them in its summary under
+  "Weak-instrument-robust inference", and every such fit's window has a **Weak-IV robust** tab. CLR is given for
+  homoskedastic errors only: its robust versions (Kleibergen's, Andrews' conditional linear combination tests) have
+  no exact inversion and can lose power without homoskedasticity, and with one instrument the robust Anderson-Rubin
+  test is already the efficient one.
+- **`conditional_lr` and `conditional_lr_set`** test and invert Moreira's CLR on an equation and data, as
+  `anderson_rubin` does; `anderson_rubin` and `anderson_rubin_set` take every covariance a fit takes (`cov="hc3"`,
+  `"hac"` with `hac_lags`, `Cluster(...)`), and `anderson_rubin_set` without a grid returns the exact set (a
+  `ConfidenceSet`; with a grid, the table as before). **Test → Weak-instrument tests…** offers the conditional LR
+  test and set, finds the Anderson-Rubin set exactly unless a grid is given, and uses the fit's covariance ("as
+  fitted"), which the generated script writes out (a `Cluster(...)` included).
+- **LP-IV: an Anderson-Rubin set at every horizon.** `FittedLocalProjection.weak_iv_robust()` (and the result's
+  Weak-IV robust tab) gives each horizon's set for the response at the bands' coverage, with the horizon's HAC,
+  robust or clustered covariance and in the responses' scale; the weak-instrument caution points to it.
+- **Order-free news in nowcast tracking, the refresh store and Track a nowcast.** `nowcast_tracking(...,
+  shapley=True)` (or `"figure"`, with `draws` and `seed`, 0 by default) splits each day's change of a bridge
+  equation's or MIDAS model's nowcast into each release's and each revised series' Shapley value, its impact averaged
+  over every order the releases could have come in, as `news(..., shapley=True)` does between two data sets. The
+  contributions, news flow, waterfall and contributions table then use the Shapley values; `track.shapley` and
+  `shapley_table()` (the window's **Order-free** tab) list them beside the impacts in the order published; the
+  summary, provenance (`news order`) and method say which split was used. A factor model's news is all the figures at
+  once, so asking changes nothing there and the provenance says so. The refresh store takes `shapley = true` (or
+  `"figure"`, with `draws` and `seed`) in its specification, `shapley=` in `nowcast_refresh` or `--shapley` on the
+  command line: its `news` and `revisions` are then the Shapley values' totals, a new `news order` column says which
+  split made each row (`as released`, `order-free (...)`, or a factor model's `all at once`), the values go to
+  `<store>_shapley.csv`, and the report adds them. **Estimate → Mixed frequency → Update and evaluate → Track a
+  nowcast (news by indicator)…** has **Order of releases** under Advanced: as released (the default) or order-free
+  (Shapley); the script gains `shapley=True`.
+- **Nowcast bands from past errors.** `NowcastDensity.with_past_errors(errors, days=None)` makes a nowcast's band
+  from the model's own past errors instead of a normal density: the nowcast plus the k_lo-th and k_hi-th smallest of
+  n errors, k_hi = ceil((n + 1)(1 + coverage) / 2) and k_lo = n + 1 - k_hi, split conformal's ranks for each tail,
+  so it covers at least the coverage if past and future errors are exchangeable, whatever their distribution
+  (fat-tailed, skewed). `errors` is a nowcast backtest (its errors at `days` from the quarter's end, the nearest
+  horizon it has: `NowcastBacktest.errors(days)`), a list of errors (actual less nowcast) or one per period. A 90%
+  band needs 19 errors and is refused with fewer. The summary's first note, the figure's title, the repr and the
+  provenance (`bands`) say which method made the band; `crps`, `pit` and `log_score` use the errors' empirical
+  distribution (the log score through a kernel density). Normal stays the default. Why this and not a Student t,
+  and what is left (the refresh store's own record): docs/design/nowcast-bands.md.
+  - **Estimate → Mixed frequency → Nowcast with bands…** (also Forecast → Nowcasting → Update and evaluate, and Next
+    from a bridge equation, a dynamic factor model or a nowcast backtest): a model's nowcast with a normal band from
+    its standard error, or (the default) a band from a backtest's past errors at Days from the quarter's end, at the
+    Coverage chosen; validation says how many errors the coverage needs. It records
+    `model.nowcast_density(low, high, coverage=...).with_past_errors(backtest, days=...)` (a dynamic factor model's
+    `nowcast_density("gy")`); the window is the density's (Nowcast, Graph).
+- **Bridge equations can forecast their missing months with a VAR of the indicators together**
+  (`Bridge(..., fill="var")`; Bridge equation… → Fill months under Advanced: indicators together;
+  `pymetrix.nowcast.fill_edge_var`). A VAR(`fill_lags`) of the indicators in the formula, estimated to the last month
+  they all have, forecasts every month after it, and the figures already out after it (the ragged edge) are
+  conditioned on: each missing month is its expected value given every figure published, so a June payroll figure
+  moves the forecast of June's consumption. `nowcast_density` takes its band from the same joint normal. A release's
+  news then depends on the other releases out, so Track a nowcast's order-free (Shapley) news differs from the news
+  in the order published, on any day two releases come out together. The default stays each indicator's own
+  autoregression (`fill="ar"`), so existing nowcasts and scripts are unchanged.
+- **Estimate → Release calendar from vintages…** (`ReleaseCalendar.from_vintages`, which now also takes a list of
+  vintage tables or an imported archive): each figure's first release day, read from vintages (with ALFRED's, the
+  day it came out), with Releases naming the series published together. A vintage that only revised earlier figures
+  dates nothing; the revisions stay in the vintages.
+- **Track a nowcast on vintages** (`nowcast_tracking(..., vintages=)`; Track a nowcast… → Vintages under Advanced):
+  each day uses the vintage of each series published by then, so a figure is as first published and a later
+  revision is news (a revision) on the day it comes out. Without vintages the tracking is as before. Chart title
+  (`label=`) titles the tracking's charts, and their axis names the target by its label and units when the data
+  give them (Series info, `Dataset.with_info`). The news flow's nowcast line is held across the days between
+  releases instead of drawn as a dash on each release day.
+- **Back-test nowcasts: Label** (under Advanced; `label=` as before) names the model in the backtest's tables and
+  graph, and the graph's footnote says how many quarters each horizon scores and that the model and the benchmark
+  nowcast on the same days.
 - **Data → Panel → Add series from another dataset…** (`Dataset.add_from`): series from another dataset matched to this one's
   rows by period and, in a panel, by entity code (whatever the axes are called); a lower-frequency series is repeated
   in each period it covers (annual GDP in each quarter of its year), and a series without entities (a world price)
@@ -270,28 +300,23 @@
 - **Filters: Gaps** (Advanced; `data.filter(..., gaps="last")`): a series with a gap inside it can be filtered over its
   last unbroken stretch (each entity's, in a panel) instead of refused, the periods before left without trend or
   cycle; in a panel, an entity whose last stretch is too short gets none. Refusing stays the default.
-- **Surveillance heatmap: Colours** (Advanced; `SurveillanceSpec(cmap=)`): the colour scale, blue to red or white to
-  red, blue, green or grey, in place of the automatic one (blue to red around zero, blues otherwise).
-- **Surveillance heatmap: Row labels** (Advanced; `SurveillanceSpec(labels=)`): the rows' names as the heatmap and its
-  tables show them, `series: name` for each (`gip: Industrial production; gemp: Employment`); its data keep the
-  series' names.
-- **Surveillance heatmap: Legend, Note and About** (Advanced; `SurveillanceSpec(legend=, note=, about=)`): what the
-  colours show in words, in place of the normalisation's name (`rules that flag a surge (0 to 4)`); a note under the
-  graph and the tables (how to read it, where to go next); and how the heatmap is made, shown in a new **About** view.
-- **Surveillance heatmap: a region at a time.** A heatmap with groups and more than 20 rows has a **Graph: <group>**
-  view for each group, its average and its rows alone (`plot(group=...)`), readable where the whole is not.
-- **Surveillance heatmap: what the notes say.** The colour note follows the colours (`red is worse, blue is better`
-  on a diverging scale, `the darker, the higher` on a single colour: it said `red is worse` on blue ones too), and
-  notes say what hatching means and that a group's row is the mean over its rows with a value. The Latest table counts
-  the rows whose latest reading is from an earlier period than the latest (`11 of 56 rows' latest readings are from
-  before 2026Q2`) and, for a group's row, how many rows its average is over (**rows with a value**). Provenance gives
-  the periods shown and how many cells have no value.
-- **The capital inflows demo, after review:** it opens on the surge heatmap's Latest view, maximised, with a note on
-  where to go next; **why_brazil** traces one reading, Brazil's 3 of 4 in 2010Q4, to the four rules behind it; each
-  heatmap says what its colours show (rules that flag a surge, or a sudden stop, 0 to 4) and why a cell is hatched,
-  and its About view gives the data, the four rules, which use later quarters (so historical flags can change), and
-  agreement as distinct from severity. Its note on the live version is in About, not a typed step. The country rows
-  are named by their codes alone (`BRA`, not `surges_BRA`).
+- **Surveillance heatmap: colours, row labels, a legend, a note and About, and a region at a time.**
+  - **Colours** (Advanced; `SurveillanceSpec(cmap=)`): the colour scale, blue to red or white to
+    red, blue, green or grey, in place of the automatic one (blue to red around zero, blues otherwise).
+  - **Row labels** (Advanced; `SurveillanceSpec(labels=)`): the rows' names as the heatmap and its
+    tables show them, `series: name` for each (`gip: Industrial production; gemp: Employment`); its data keep the
+    series' names.
+  - **Legend, Note and About** (Advanced; `SurveillanceSpec(legend=, note=, about=)`): what the
+    colours show in words, in place of the normalisation's name (`rules that flag a surge (0 to 4)`); a note under the
+    graph and the tables (how to read it, where to go next); and how the heatmap is made, shown in a new **About** view.
+  - **A region at a time.** A heatmap with groups and more than 20 rows has a **Graph: <group>**
+    view for each group, its average and its rows alone (`plot(group=...)`), readable where the whole is not.
+  - **What the notes say.** The colour note follows the colours (`red is worse, blue is better`
+    on a diverging scale, `the darker, the higher` on a single colour: it said `red is worse` on blue ones too), and
+    notes say what hatching means and that a group's row is the mean over its rows with a value. The Latest table counts
+    the rows whose latest reading is from an earlier period than the latest (`11 of 56 rows' latest readings are from
+    before 2026Q2`) and, for a group's row, how many rows its average is over (**rows with a value**). Provenance gives
+    the periods shown and how many cells have no value.
 
 ### Changed
 
@@ -319,12 +344,6 @@
 
   `live=True` reads the same ALFRED vintage. The modelling quickstart's section 3 estimates the same model on the same
   data. Every demo now reads its data live, so `demo()` no longer refuses `live=True`.
-- **The `new_keynesian` template** observes the output gap with `observe_gap=True` (`gap = gap_ss + y`, in place of GDP
-  growth), and `rho_u` makes the cost-push shock AR(1) (`u ~ rho_u*u[-1] + epi`), as `rho_d` does the demand shock; both
-  from Model → Template model's Parameters (`observe_gap=1, rho_d=0.5, rho_u=0.5`). The defaults are unchanged.
-- **A posterior** (Model → Metropolis-Hastings) has an **Impulse responses** view: the model solved at 200 draws, the
-  median and the 90% band. **A template's Sources** can name its measurement equations' constants (`pi_ss`), shown in
-  a Measurement constants view.
 - **The forecast round demo is on US data** (`pymetrix.demo("forecast_round")`, Lab 3). It asks: where are US growth
   and inflation heading over the next two years, and what does judgement add? The data are the `us_macro` snapshot
   (FRED, as published by 11 December 2026, to 2026Q3), in place of the simulated `sample_macro`, which stays for
@@ -365,14 +384,28 @@
   The demo opens on the question, the rolling propensity with its 90% band; `live=True` reads FRED again for the
   same vintage. The objects `data`, `static` and `dynamic` keep their names. Lecture 1 and its notebook, the Start
   window's estimation preview and the guide's example are rewritten for the new data.
-
+- **The policy demo asks how long a 2008-09 demand shock keeps the policy rate at the zero lower bound**
+  (`pymetrix.demo("policy_and_nonlinear")`, now "Monetary policy at the zero lower bound"). The New Keynesian template
+  stays calibrated, now with a source for every value (Galí 2015's baseline, a 2% natural rate from Holston, Laubach and
+  Williams 2017, the FOMC's 2% goal, Eggertsson and Woodford 2003's persistence of 0.9), and is drawn beside the
+  federal funds rate and PCE inflation of 2006-2016 from the `us_macro` snapshot (`live=True` reads FRED). Every step is
+  a dialog:
+  - the data context (`episode`): the federal funds rate fell 5.1 points from 2007Q1 to 2009Q1 and averaged below
+    0.25% for 28 quarters (2009Q1-2015Q4);
+  - the bound (OccBin, `zlb_episode`): a demand shock sized so the rate without the bound falls as far (5.1 points)
+    keeps the model at the floor for 3 quarters, dated from 2009Q1 beside the data (`floor`, the chart the demo opens
+    on; "illustrative calibration, not an estimate of the episode");
+  - the cost (`cost`): the output gap's trough doubles with the bound (-1.0% against -0.5%) and inflation falls further;
+  - optimal policy under commitment and discretion with Galí's welfare-based loss (commitment's loss 0.028,
+    discretion's 0.036), and the best simple rule (`best_rule`, with φπ at its upper bound);
+  - the time at the floor as the shock's persistence varies (`runs`, ρ from 0.8 to 0.95: from none to 9 quarters),
+    in place of the sweep of φπ;
+  - the growth model at second order (`rbc_second`), as before.
 - **Data → Add results to dataset… takes a rolling or recursive fit**: each coefficient's path (coef:) and its
   standard errors (se:), dated by each window's last period, to plot or use in later steps.
-
 - **`pymetrix[all]` asks for the plugins released with 0.1.0a27, now that they are on PyPI:** pymetrix-macro,
   pymetrix-labbook, pymetrix-guide and pymetrix-assistant 0.1.0a2 and pymetrix-eviews 0.1.0a3, or later. It asks for
   pymetrix-finance 0.1.0a3 or later too (it was 0.1.0a2), the release on PyPI.
-
 - **Test → Weak-instrument tests… uses the fit's covariance and finds the set exactly by default.** Its Covariance
   now starts at "as fitted" (it was classic) and its Grid empty (it was -1, 1, 81), so the Anderson-Rubin test of a
   robust, HAC or clustered fit (GMM fits are White by default) now uses that covariance, and the set comes as
@@ -393,24 +426,6 @@
   ran (it was alphabetical), so a dataset that took series from another (Add series from another dataset) takes the
   other's refreshed ones, whichever was read first.
 
-- **The policy demo asks how long a 2008-09 demand shock keeps the policy rate at the zero lower bound**
-  (`pymetrix.demo("policy_and_nonlinear")`, now "Monetary policy at the zero lower bound"). The New Keynesian template
-  stays calibrated, now with a source for every value (Galí 2015's baseline, a 2% natural rate from Holston, Laubach and
-  Williams 2017, the FOMC's 2% goal, Eggertsson and Woodford 2003's persistence of 0.9), and is drawn beside the
-  federal funds rate and PCE inflation of 2006-2016 from the `us_macro` snapshot (`live=True` reads FRED). Every step is
-  a dialog:
-  - the data context (`episode`): the federal funds rate fell 5.1 points from 2007Q1 to 2009Q1 and averaged below
-    0.25% for 28 quarters (2009Q1-2015Q4);
-  - the bound (OccBin, `zlb_episode`): a demand shock sized so the rate without the bound falls as far (5.1 points)
-    keeps the model at the floor for 3 quarters, dated from 2009Q1 beside the data (`floor`, the chart the demo opens
-    on; "illustrative calibration, not an estimate of the episode");
-  - the cost (`cost`): the output gap's trough doubles with the bound (-1.0% against -0.5%) and inflation falls further;
-  - optimal policy under commitment and discretion with Galí's welfare-based loss (commitment's loss 0.028,
-    discretion's 0.036), and the best simple rule (`best_rule`, with φπ at its upper bound);
-  - the time at the floor as the shock's persistence varies (`runs`, ρ from 0.8 to 0.95: from none to 9 quarters),
-    in place of the sweep of φπ;
-  - the growth model at second order (`rbc_second`), as before.
-
 ### Fixed
 
 - **A setting that equals an object's name is not a read.** A dialog's fields counted as reads whenever their text
@@ -418,7 +433,15 @@
   `group` and went out of date when it changed. Settings (choices, numbers, checkboxes, periods, series, levels,
   columns and file paths) are not reads now; fields that can name an object, such as the figure a text field names in
   Figure options, still are.
-
+- **A dataset changed in place is out of date when what any of its steps used has changed, not only its last
+  step.** A dataset read and then changed by later steps (a series added from another dataset, series generated or
+  filtered into it) counted as up to date as long as the last of those steps' inputs had not changed: refreshing
+  only the other dataset (File → Refresh data…), or changing it, left the series added from it, and everything
+  computed from them, silently stale. Now each of those steps counts: the dataset is marked out of date (Automatic
+  mode recomputes it), and recalculating runs its steps again in order, from the data as read (not read again; the
+  step that put it back is recorded as its load, as when the project is opened), or from the step that made it, so
+  a formula of a series itself (`x = x + 100`) is applied once. A result made by one step, and a result other than a dataset changed in place
+  (an adjusted forecast round), is recomputed as before. Projects are unchanged.
 - **An equation with ARMA errors and a GARCH variance fingerprints the periods it conditions on.** Its likelihood
   conditions on the first p periods, which are not in its sample but whose data move the estimates, and its data
   fingerprint covered the sample alone: with `y ~ x`, AR(1) errors and GARCH(1,1), changing x in the first period
@@ -426,32 +449,6 @@
   other fits' cover the presample their lags read; the sample, presample and N are unchanged, and unchanged data give
   the same fingerprint. ARMA errors alone (exact likelihood) already covered every period. Projects saved before open
   as they did: their fits are made again on opening, with the new fingerprint, and are not out of date.
-
-- **FRED and ALFRED answer pymetrix again.** They closed the connection without a reply (RemoteDisconnected) to a
-  request whose User-Agent was only `pymetrix/<version>`, so `fred://` reads, the QPM and consumption demos' live
-  builds and the snapshot scripts failed. Every connector (FRED, the World Bank, SDMX, Statistics Canada, the Bank of
-  Canada) now sends one User-Agent, `pymetrix/<version> (+https://pymetrix.org)`.
-
-- **A dataset's Variables view gives each series' vintage in words** ("released 2026-12-11"), not as a raw
-  dictionary, so it reads in the grid and a saved result keeps it exactly.
-
-- **FRED: a vintage on a day the series was not released.** `fred://GDPC1?vintage=2026-12-11` failed with "FRED did
-  not return GDPC1" when GDP was not released on that day: ALFRED names the column by its last release before it
-  (GDPC1_20261210), which is now read.
-
-- **Daily data convert to quarters.** Data → Transform → Convert frequency… (`Dataset.to_freq`) left a period
-  missing unless every day of it had a value, so a business-daily series (no weekends, holidays missing) gave no
-  quarters at all. A period of daily data now needs a value in each week that holds at least three of its business
-  days: a quarter the data have not reached yet is still left missing.
-- **An estimated model's filtered variables keep the model's descriptions.** The estimate rebuilt the model without
-  them, so Kalman filter… on an estimated template gave unlabelled `y_gap`, `rr_bar`...; they are labelled again, and
-  `<variable>_se` is labelled as its standard error.
-- **pymetrix-fiscal: stress tests on debt with no foreign-currency part.** With no foreign-currency debt and no
-  exchange-rate history, `StressTests.ddt2021()` failed (the historical scenario and the depreciation shock asked for
-  the exchange rate's history); they now leave the exchange rate as in the baseline, and the result's provenance says
-  so. The historical scenario no longer fails when the baseline has no other flows, and the decomposition chart leaves
-  out components that are zero in every year, which pushed the residual onto the real interest rate's colour.
-
 - **A shared project opens without trusting its typed code when that code is only comments** (a note on the steps):
   there is nothing in it to run, so no question is asked and every other step runs. A shared copy of the capital
   inflows or GDP nowcast demo opened with nothing trusted rebuilt no results.
@@ -464,24 +461,49 @@
 - **Provenance names every source of a dataset with series added from another** (Add series from another dataset):
   the capital inflows heatmaps' **data asked for** gave the IMF balance of payments only, not the WEO's GDP, and now
   gives both with the snapshot's dates (retrieved, BOP updated, WEO released).
-- **A dataset changed in place is out of date when what any of its steps used has changed, not only its last
-  step.** A dataset read and then changed by later steps (a series added from another dataset, series generated or
-  filtered into it) counted as up to date as long as the last of those steps' inputs had not changed: refreshing
-  only the other dataset (File → Refresh data…), or changing it, left the series added from it, and everything
-  computed from them, silently stale. Now each of those steps counts: the dataset is marked out of date (Automatic
-  mode recomputes it), and recalculating runs its steps again in order, from the data as read (not read again; the
-  step that put it back is recorded as its load, as when the project is opened), or from the step that made it, so
-  a formula of a series itself (`x = x + 100`) is applied once. A result made by one step, and a result other than a dataset changed in place
-  (an adjusted forecast round), is recomputed as before. Projects are unchanged.
-- **`news(..., shapley=True)` no longer fails when nothing changed** between the two data sets (no new figures and no
-  revisions); the order-free split is then empty and says so.
+- **FRED and ALFRED answer pymetrix again.** They closed the connection without a reply (RemoteDisconnected) to a
+  request whose User-Agent was only `pymetrix/<version>`, so `fred://` reads, the QPM and consumption demos' live
+  builds and the snapshot scripts failed. Every connector (FRED, the World Bank, SDMX, Statistics Canada, the Bank of
+  Canada) now sends one User-Agent, `pymetrix/<version> (+https://pymetrix.org)`.
 - **A FRED read with a vintage gives that vintage.** `fred://GDPC1?vintage=2020-01-30` (and File → Load from
   connector…'s Vintage for FRED) asked FRED's CSV download for it, which ignores the vintage and returns the latest
   data, labelled as the vintage; it now reads ALFRED's download, which gives the data as published that day (no API
-  key needed, as before).
+  key needed, as before). A vintage on a day the series was not released (`fred://GDPC1?vintage=2026-12-11`, when
+  GDP was not released that day) failed with "FRED did not return GDPC1": ALFRED names the column by its last
+  release before it (GDPC1_20261210), which is now read.
+- **A dataset's Variables view gives each series' vintage in words** ("released 2026-12-11"), not as a raw
+  dictionary, so it reads in the grid and a saved result keeps it exactly.
+- **Daily data convert to quarters.** Data → Transform → Convert frequency… (`Dataset.to_freq`) left a period
+  missing unless every day of it had a value, so a business-daily series (no weekends, holidays missing) gave no
+  quarters at all. A period of daily data now needs a value in each week that holds at least three of its business
+  days: a quarter the data have not reached yet is still left missing.
+- **`news(..., shapley=True)` no longer fails when nothing changed** between the two data sets (no new figures and no
+  revisions); the order-free split is then empty and says so.
+- **Usage counts kept by several pymetrix processes at once are no longer lost.** A flush that waited for another
+  pymetrix's lock on `usage.json` wrote anyway, over that writer's counts (and on Windows a lock being deleted was
+  taken as no lock at all); the counts now stay pending for the next flush, and the flush at exit waits longer
+  and then writes.
 
 ### Plugins
 
+- **pymetrix-fiscal: Fiscal → Debt history…** records `DSA.decompose()` on a profile (`decompose_debt(profile)`):
+  each year's change in debt by its drivers, with the residual. `DSA(profile)` now takes no assumptions for that;
+  `project()` and `stress()` say they need them. **Debt profile…** takes **History from/to** (`span=`), for data whose
+  later years are a forecast, such as the WEO's. `Assumptions.from_data` names each column's source from the series'
+  own metadata (SeriesInfo, a connector) or the formula it was generated by, instead of the dataset's title for all.
+- **pymetrix-fiscal: partial financing needs and untestable shocks are said so.** Without amortisation or a
+  short-term share, every financing view (table, chart, summary, stress tests) names the needs partial financing
+  needs, shows the parts missing as "Not supplied" rather than 0 and says what is left out. With no foreign-currency
+  debt the exchange rate shock is not evaluated, with the reason (the share not supplied, or zero), rather than drawn
+  as a copy of the baseline; the Tests view gives each test's status. The Assumptions view gives each input's units
+  and source beside its values, and a test's changed inputs say so; the provenance adds the history's years and the
+  data's own record (title, release, retrieval date). A cyclically adjusted balance on an HP gap is titled
+  "HP-based cyclically adjusted balance", and its notes say when no one-offs were given.
+- **pymetrix-fiscal: stress tests on debt with no foreign-currency part.** With no foreign-currency debt and no
+  exchange-rate history, `StressTests.ddt2021()` failed (the historical scenario and the depreciation shock asked for
+  the exchange rate's history); they now leave the exchange rate as in the baseline, and the result's provenance says
+  so. The historical scenario no longer fails when the baseline has no other flows, and the decomposition chart leaves
+  out components that are zero in every year, which pushed the residual onto the real interest rate's colour.
 - **pymetrix-macro: OccBin in parameter sweeps, dated OccBin paths and a persistent demand shock.** Model →
   Parameter sweep… runs OccBin paths (`sweep(..., "occbin", shocks=...)`, what=occbin with the shocks under OccBin): the
   periods each constraint binds and the lowest value of a variable, run by run, with the paths overlaid. Occasionally
@@ -490,14 +512,26 @@
   constraints, and Data → Add to dataset puts them beside data (items `path:`). `templates.new_keynesian(rho_d=...)`
   makes the demand shock an AR(1) demand shifter, a fall in the natural rate that lasts; without it the model is as
   before.
+- **pymetrix-macro: the `new_keynesian` template** observes the output gap with `observe_gap=True` (`gap = gap_ss +
+  y`, in place of GDP growth), and `rho_u` makes the cost-push shock AR(1) (`u ~ rho_u*u[-1] + epi`), as `rho_d` does
+  the demand shock; both from Model → Template model's Parameters (`observe_gap=1, rho_d=0.5, rho_u=0.5`). The
+  defaults are unchanged.
+- **pymetrix-macro: a posterior** (Model → Metropolis-Hastings) has an **Impulse responses** view: the model solved
+  at 200 draws, the median and the 90% band.
 - **pymetrix-macro estimates shock sizes without solving the model at every trial value** (Model → Estimation →
   Estimate model…, `Template.estimate`): when a trial value changes only shock sizes or measurement errors, the steady
   state and solution are the last ones, and only the state-space form is rebuilt. The QPM demo's estimate of four
   shock sizes takes about a third of the time, and a slow fallback search (Nelder-Mead after L-BFGS-B stops short,
   which a platform's numerics can trigger) takes seconds rather than many minutes.
-- **pymetrix-eviews checks a model's text only with `pymetrix.extension.check_eviews`** (extension API 1.16); its
-  fallback to the core's `ModelSource`, for a pymetrix older than 0.1.0a26, is gone, as its floor is 0.1.0a27. The same
-  models are read and refused with the same messages.
+- **pymetrix-macro: an estimated model's filtered variables keep the model's descriptions.** The estimate rebuilt
+  the model without them, so Kalman filter… on an estimated template gave unlabelled `y_gap`, `rr_bar`...; they are labelled again, and
+  `<variable>_se` is labelled as its standard error.
+- **pymetrix-labbook's review bundle in the app, and as a web page.** The Lab book panel's **Review bundle…** asks
+  where to save (`<workfile>-review.zip` beside the saved workfile by default), writes the bundle, and reports its
+  headline, the exit status `review-bundle` would give, its warnings and its files. The bundle now holds
+  `REVIEW.html` beside `REVIEW.md`: the same report as one self-contained page (style inline, no script, no link out)
+  that reads offline in any browser, with the same paths and host name taken out; the bundle's file table lists it,
+  `ReviewBundle.html` holds its text, and the same inputs still give the same bytes.
 - **pymetrix-labbook catches `ProjectChangedOnDisk` directly**, without the check it kept while pymetrix 0.1.0a27 was
   not on PyPI; a save over a newer project file is refused as before.
 - **pymetrix-labbook always adds its "What was tried" line to exported reports** (`ReportNote`, extension API 1.6),
@@ -505,12 +539,29 @@
 - **pymetrix-labbook reads who acted and which steps are pending from pymetrix directly**: `SessionEvent.actor`
   and `Session.pending()`, which every pymetrix its 0.1.0a27 floor allows has, without the checks it kept for older
   versions. Lab books and replay comparisons are unchanged.
-- **pymetrix-labbook's review bundle in the app, and as a web page.** The Lab book panel's **Review bundle…** asks
-  where to save (`<workfile>-review.zip` beside the saved workfile by default), writes the bundle, and reports its
-  headline, the exit status `review-bundle` would give, its warnings and its files. The bundle now holds
-  `REVIEW.html` beside `REVIEW.md`: the same report as one self-contained page (style inline, no script, no link out)
-  that reads offline in any browser, with the same paths and host name taken out; the bundle's file table lists it,
-  `ReviewBundle.html` holds its text, and the same inputs still give the same bytes.
+- **pymetrix-eviews checks a model's text only with `pymetrix.extension.check_eviews`** (extension API 1.16); its
+  fallback to the core's `ModelSource`, for a pymetrix older than 0.1.0a26, is gone, as its floor is 0.1.0a27. The same
+  models are read and refused with the same messages.
+- **pymetrix-guide: Lab 3's guided case study follows the forecast round demo on US data** (the `us_macro` snapshot,
+  new in this release, so its floor is pymetrix 0.1.0a28), keeping to released dialogs: the forecast store for the
+  revisions.
+
+### Development
+
+- **Weak-instrument-robust sets are checked against other implementations:** the robust Anderson-Rubin statistic
+  equals R's sandwich (`vcovHC` HC0, HC1 and HC3, `vcovCL`, `NeweyWest`) to 1e-9; the sets' ends are where
+  statsmodels' Wald tests reject, for each covariance; the classic set is the quadratic inequality solved by hand in each of the four shapes; the Anderson-Rubin F's minimum is
+  linearmodels' LIML estimate, at (kappa - 1)(n - L)/k; the CLR p-value matches two million simulated draws; LR and
+  T'T match a hand computation from the reduced form; both tests keep their 5% size with weak instruments.
+- **The release CI's intermittent failures are gone.** Tests that reopen a saved project in Manual mode record their
+  steps as quick ones (or compute what was deferred), so a slow runner's first load no longer defers them; the
+  dataset view's timing bounds are 4 s and 30 s; compiled and interpreted runs alternate in the speed tests; the
+  disaggregation dialog's Litterman fit is compared with the API's to 1e-7; the Qt system libraries' apt steps are
+  tried three times.
+- **The oldest-versions job tests this checkout's pymetrix-fiscal**, not the one on PyPI that `[all]` installed, and
+  `scripts/oldest_env.py` does the same.
+- **THIRD-PARTY-NOTICES.md lists the real-data snapshots** (the US nowcast data and vintages, the QPM demo's Canada
+  and US data, the IMF's balance of payments and WEO data); it said every other bundled dataset was simulated.
 
 ## 0.1.0a27: a welcome tour, weak-instrument diagnostics, news for bridge equations and a Lab Book for referees (11 December 2026)
 

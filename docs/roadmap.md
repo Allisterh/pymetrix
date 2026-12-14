@@ -4,10 +4,10 @@ Draft roadmap for discussion, October 2026.
 
 This roadmap is founder-led until the project has active maintainers beyond the project lead. It is intended to make early review more concrete, not to lock the project into a fixed public plan.
 
-> **Where things stand (11 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
-> the development build 0.1.0a27 is on PyPI as a pre-release (`pip install --pre pymetrix`), with eight first-party
-> plugins (pymetrix-finance and pymetrix-eviews 0.1.0a3; pymetrix-guide, pymetrix-labbook, pymetrix-assistant and
-> pymetrix-macro 0.1.0a2; pymetrix-seasonal and pymetrix-fiscal 0.1.0a1). The first demos have not been scheduled yet.** The three demos, built from a wheel into
+> **Where things stand (14 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
+> the development build 0.1.0a28 is on PyPI as a pre-release (`pip install --pre pymetrix`), with eight first-party
+> plugins (pymetrix-finance and pymetrix-eviews 0.1.0a4; pymetrix-guide, pymetrix-labbook and pymetrix-macro 0.1.0a3;
+> pymetrix-assistant and pymetrix-fiscal 0.1.0a2; pymetrix-seasonal 0.1.0a1). The first demos have not been scheduled yet.** The three demos, built from a wheel into
 > a clean environment, run end to end as notebooks and in the app, and the modelling side is checked against Dynare
 > 6.0 (fs2000, Smets-Wouters). The documentation is published as a site, [docs.pymetrix.org](https://docs.pymetrix.org),
 > with a [design principles](principles.md) page, How do I walkthroughs, API pages by area and a validation register.
@@ -26,6 +26,11 @@ This roadmap is founder-led until the project has active maintainers beyond the 
 >   news figure by figure for bridge equations and MIDAS, forecasts that start on the data their model was estimated
 >   on, a refused save over another session's newer save, and a lab book that verifies and compares publication
 >   deposits for referees; pymetrix-text gained topic models.
+> - **0.1.0a28** put the demos on real data (a QPM for Canada, debt sustainability on the IMF's WEO, capital inflows to
+>   emerging markets, a real-time GDP nowcast, and US data for the consumption, forecast round, New Keynesian and
+>   zero-lower-bound demos), with stories for them on pymetrix.org; added the Pacific Data Hub, DBnomics, Statistics
+>   Canada and Bank of Canada connectors, the tF procedure and exact weak-instrument-robust sets, and order-free news
+>   and bands from past errors in nowcasting; and made results go out of date whenever a dataset's steps' inputs change.
 >
 > The [changelog](../CHANGELOG.md) has the detail. Decisions already taken are recorded in
 > [GOVERNANCE.md](../GOVERNANCE.md#decided); this page marks them below.

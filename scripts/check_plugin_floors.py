@@ -35,9 +35,7 @@ from packaging.version import Version
 ROOT = Path(__file__).resolve().parents[1]
 
 # plugin -> (the pymetrix it really needs, why); its floor is raised with that release (docs/releasing.md)
-PENDING: dict[str, tuple[str, str]] = {
-    "pymetrix-guide": ("0.1.0a28", "Lab 3, guided, loads the us_macro example data, new after 0.1.0a27"),
-}
+PENDING: dict[str, tuple[str, str]] = {}
 
 
 def floor_spec(plugin: str) -> SpecifierSet:

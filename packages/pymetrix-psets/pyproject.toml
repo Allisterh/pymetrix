@@ -14,7 +14,7 @@ authors = [{ name = "Geoffrey Heenan" }]
 # PSETS itself is not a dependency: it is not on PyPI, and its base install brings the Excel add-in's packages. It
 # is installed from its repository (see the README); until it is, the plugin is listed as unavailable, with how to
 # install it.
-dependencies = ["pymetrix>=0.1.0a27"]  # with the extension API 1.13 (only public names)
+dependencies = ["pymetrix>=0.1.0a28"]  # with the extension API 1.13 (only public names)
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

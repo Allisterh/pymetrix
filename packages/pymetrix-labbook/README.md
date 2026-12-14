@@ -6,7 +6,7 @@ cancelled, failed or removed, as well as the steps kept. A reviewer can then see
 one reported. The design is in pymetrix's `docs/design/research-audit.md`; this is its first stage.
 
 ```bash
-pip install --pre "pymetrix[labbook]"           # from PyPI (0.1.0a2; also in pymetrix[all])
+pip install --pre "pymetrix[labbook]"           # from PyPI (0.1.0a3; also in pymetrix[all])
 pip install -e packages/pymetrix-labbook        # or from a clone of the pymetrix repository
 ```
 
