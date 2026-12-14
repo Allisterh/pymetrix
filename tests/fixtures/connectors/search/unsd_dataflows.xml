@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<message:Structure xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:structure="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <message:Header>
+    <message:ID>IREF000001</message:ID>
+    <message:Test>false</message:Test>
+    <message:Prepared>2026-12-14T09:00:00</message:Prepared>
+    <message:Sender id="UNSD" />
+  </message:Header>
+  <message:Structures>
+    <structure:Dataflows>
+      <structure:Dataflow id="DF_SDG_GLH" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">SDG Global Database: global, regional and country data</common:Name>
+        <common:Description xml:lang="en">Data for the Sustainable Development Goals' indicators, compiled by the UN Statistics Division from the custodian agencies.</common:Description>
+        <structure:Structure>
+          <Ref id="SDG" version="1.0" agencyID="IAEG-SDGs" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_UNDATA_ENERGY" agencyID="UNSD" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">UNdata: Energy Statistics Database</common:Name>
+        <structure:Structure>
+          <Ref id="ENERGY" version="1.0" agencyID="UNSD" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_UNDATA_WPP" agencyID="UNSD" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">UNdata: World Population Prospects</common:Name>
+        <structure:Structure>
+          <Ref id="WPP" version="1.0" agencyID="UNSD" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+    </structure:Dataflows>
+  </message:Structures>
+</message:Structure>

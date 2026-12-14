@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<message:Structure xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:structure="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <message:Header>
+    <message:ID>IREF000001</message:ID>
+    <message:Test>false</message:Test>
+    <message:Prepared>2026-12-14T09:00:00</message:Prepared>
+    <message:Sender id="ILO" />
+  </message:Header>
+  <message:Structures>
+    <structure:Dataflows>
+      <structure:Dataflow id="DF_UNE_DEA_SEX_AGE_RT" agencyID="ILO" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Unemployment rate by sex and age (%)</common:Name>
+        <common:Description xml:lang="en">The unemployment rate is the number of persons who are unemployed as a percent of the total number of persons in the labour force.</common:Description>
+        <structure:Structure>
+          <Ref id="UNE_DEA_SEX_AGE_RT" version="1.0" agencyID="ILO" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_EAP_DWAP_SEX_AGE_RT" agencyID="ILO" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Labour force participation rate by sex and age (%)</common:Name>
+        <structure:Structure>
+          <Ref id="EAP_DWAP_SEX_AGE_RT" version="1.0" agencyID="ILO" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_EAR_4MTH_SEX_ECO_CUR_NB" agencyID="ILO" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Mean nominal monthly earnings of employees by sex and economic activity</common:Name>
+        <structure:Structure>
+          <Ref id="EAR_4MTH_SEX_ECO_CUR_NB" version="1.0" agencyID="ILO" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+    </structure:Dataflows>
+  </message:Structures>
+</message:Structure>
