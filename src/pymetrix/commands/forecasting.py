@@ -636,9 +636,10 @@ class RunBacktest(Command):
     fit: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedExponentialSmoothing,FittedSARIMA,FittedTheta,FittedSTLForecast,FittedBMA,FittedThresholdAR,FittedLearner", help="the estimate to re-estimate at each origin")]
     start: Annotated[str, Widget("period", help="first period at which the model is re-estimated and forecasts made; leave enough data before it")]
     end: Annotated[str, Widget("period", help="last forecast origin; forecasts whose targets lie beyond the data have no error")]
-    data: Annotated[str, Widget("object", source="Dataset",
+    data: Annotated[str, Widget("object", source="Dataset", empty="estimation data",
                                 help="the data the model is re-estimated on and its forecasts scored against: the data it was "
-                                     "estimated on, unless you choose other data (said beside the field)")] = "data"
+                                     "estimated on, unless you choose other data (said beside the field); empty = the estimation "
+                                     "data")] = "data"
     horizon: Annotated[int, Widget("number", min=1, max=40, help="longest horizon forecast at each origin; every horizon from 1 up to it is kept")] = 8
     window: Annotated[int, Widget("number", min=0, max=1000, advanced=True,
                                   help="estimate on the last N periods to each origin (a rolling window); 0 = all of them (expanding)")] = 0
@@ -648,25 +649,36 @@ class RunBacktest(Command):
 
     note_fields: ClassVar[tuple[str, ...]] = ("fit", "data")  # the dialog's lines under these fields (form_notes)
 
+    def as_recorded(self, session: Session) -> RunBacktest:
+        """The step as recorded: Data left empty is the data the model was estimated on, named (as Forecast's)."""
+        from dataclasses import replace
+
+        from .sources import made_from
+
+        source = made_from(session, self.fit) if not self.data else None
+        return replace(self, data=source) if source else self
+
     @staticmethod
     def follows(session: Session, values: Mapping[str, Any]) -> dict[str, Any]:
         """Data follows the model chosen, as Forecast's: the dataset it was estimated on, as the session recorded it;
-        when that is not recorded, the one dataset with the series it reads (several: the field is left as it is)."""
+        when that is not recorded, the one dataset with the series it reads, or (several have them) none, for a choice."""
         from .builtin import _data_of_fit
 
-        return _data_of_fit(session, values, allow_empty=False)
+        return _data_of_fit(session, values)
 
     @staticmethod
     def form_notes(session: Session, values: Mapping[str, Any]) -> dict[str, tuple[str, str]]:
         """"Estimated on: release" under the model; other data chosen than that, said under Data ("Backtest uses data;
-        model estimated on release")."""
+        model estimated on release"); or (not recorded, several datasets with its series) the choice to make, which
+        holds OK."""
         from .builtin import _fit_data_notes
 
-        return _fit_data_notes(session, values, allow_empty=False, what="Backtest")
+        return _fit_data_notes(session, values, allow_empty=True, what="Backtest")
 
     def validate(self, session: Session) -> list[str]:
-        missing = [n for n in (self.fit, self.data) if n not in session.objects]
-        problems = [f"no object named {n!r}" for n in missing] + ([] if self.start and self.end else ["give the first and last origins"])
+        missing = [n for n in (self.fit, *([self.data] if self.data else [])) if n not in session.objects]
+        problems = [f"no object named {n!r}" for n in missing] + ([] if self.data else [f"choose the data to backtest on: the data {self.fit} was estimated on is not recorded"])
+        problems += [] if self.start and self.end else ["give the first and last origins"]
         try:
             vintages = _vintages(self.vintages)
         except SpecificationError as exc:

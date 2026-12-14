@@ -295,6 +295,12 @@
 
 ### Changed
 
+- **Backtest asks for the data when the model's estimation data are not known.** Forecast → Backtest took the
+  dataset called `data` when nothing recorded where the model was estimated and several datasets had its series, a
+  silent and arbitrary choice; Forecast → Forecast left Data empty and asked. Backtest now does as Forecast: Data
+  starts empty, "Choose the data to backtest on: the data fit was estimated on is not recorded (data, release have
+  its series)" is said under it, and OK waits for a choice. Where the estimation data are recorded, or one dataset
+  has the series, Data still starts on that dataset; an empty Data in a step is the recorded estimation data, named.
 - **The New Keynesian estimation demo is on US data** (`pymetrix.demo("nk_estimation")`). It asks: how strongly has
   the Fed responded to inflation? The data are the `us_macro` snapshot (FRED, as published by 11 December 2026) in
   place of data simulated from the model: the CBO output gap (100 x log(GDPC1/GDPPOT)), PCE inflation and the federal

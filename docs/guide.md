@@ -824,8 +824,10 @@ release"). Choosing another dataset is allowed and said, under **Data** before t
 runs and in the forecast's window afterwards ("Forecast uses data; model estimated on
 release"); where nothing records the estimation data and several datasets have the
 model's series, **Data** starts empty and OK waits for a choice. **Backtest…** does the same:
-**Data** starts on the model's estimation data, and other data chosen are said under it
-("Backtest uses data; model estimated on release"). **Make forecast round…**
+**Data** starts on the model's estimation data, other data chosen are said under it
+("Backtest uses data; model estimated on release"), and where the estimation data are not
+recorded and several datasets have the model's series, **Data** starts empty and OK waits
+for a choice ("Choose the data to backtest on"). **Make forecast round…**
 starts **Data used for this forecast** on the dataset the forecast was made from, and its
 preview's **Last observed** row (e.g. "Last observed gdp: 2024Q4") is the cutoff the round
 records; for a model solution or a forecast placed in the session, whose data are not
