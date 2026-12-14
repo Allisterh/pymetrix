@@ -271,7 +271,11 @@ def explicit_design(
     )
 
 
-def provenance(eq: Equation, method: Any, data: Dataset, used: pd.Index, dropped: int, extra_variables: Sequence[str] = ()) -> Provenance:
+def provenance(eq: Equation, method: Any, data: Dataset, used: pd.Index, dropped: int, extra_variables: Sequence[str] = (),
+               read: pd.Index | None = None) -> Provenance:
+    """A fit's provenance over the rows ``used``. Its data fingerprint covers the rows ``read`` when given: those used
+    and those the fit only conditioned on (the first p periods of ARMA errors with a GARCH variance), whose values
+    change the estimates as well."""
     t = data.time_axis
     span = None
     if t is not None:
@@ -281,7 +285,7 @@ def provenance(eq: Equation, method: Any, data: Dataset, used: pd.Index, dropped
     from .._capture import fingerprint
     from ..adapters import native
 
-    used_frame = data.frame.loc[used, [n for n in names if n in data.frame.columns]]
+    used_frame = data.frame.loc[used if read is None else read, [n for n in names if n in data.frame.columns]]
     return Provenance(
         data_vintages={v: data.variables[v].vintage for v in names},
         spec=to_jsonable(eq),

@@ -413,6 +413,14 @@
 
 ### Fixed
 
+- **An equation with ARMA errors and a GARCH variance fingerprints the periods it conditions on.** Its likelihood
+  conditions on the first p periods, which are not in its sample but whose data move the estimates, and its data
+  fingerprint covered the sample alone: with `y ~ x`, AR(1) errors and GARCH(1,1), changing x in the first period
+  changed the coefficients but not `provenance.data_fingerprint`. The fingerprint now covers those periods too, as
+  other fits' cover the presample their lags read; the sample, presample and N are unchanged, and unchanged data give
+  the same fingerprint. ARMA errors alone (exact likelihood) already covered every period. Projects saved before open
+  as they did: their fits are made again on opening, with the new fingerprint, and are not out of date.
+
 - **FRED and ALFRED answer pymetrix again.** They closed the connection without a reply (RemoteDisconnected) to a
   request whose User-Agent was only `pymetrix/<version>`, so `fred://` reads, the QPM and consumption demos' live
   builds and the snapshot scripts failed. Every connector (FRED, the World Bank, SDMX, Statistics Canada, the Bank of
