@@ -73,11 +73,14 @@ ROUTES = [  # (a pattern in the URL, the recorded response): the first that matc
     ("worldbank.org/v2/country/WSM;TON/indicator/NY.GDP.MKTP.CD", "wb_page{page}.json"),
     ("pacificdata.org/rest/data/DF_CPI/A.FJ.INF._T", "pdh_cpi.csv"),
     ("api.db.nomics.world/v22/series?series_ids=IMF/CPI/M.FJ.PCPI_IX&", "dbnomics/series_observations.json"),
+    ("data.api.abs.gov.au/rest/data/CPI/1.10001.10.50.Q", "abs_cpi.csv"),
+    ("sdmx.ilo.org/rest/data/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15", "ilo_une.csv"),
 ]
 
 
-def _recorded(url: str) -> bytes:
-    """A connector's request answered from the recorded responses (tests/fixtures/connectors): never the network."""
+def _recorded(url: str, headers=None) -> bytes:
+    """A connector's request answered from the recorded responses (tests/fixtures/connectors): never the network
+    (``headers``, such as the Accept header some SDMX providers are asked with, do not change the answer)."""
     page = re.search(r"[?&]page=(\d+)", url)
     for pattern, name in ROUTES:
         if pattern in url:

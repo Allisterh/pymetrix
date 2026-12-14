@@ -1408,6 +1408,10 @@ Dataset.read("statcan://v62305752,v41690914?start=2000-01")       # Statistics C
 Dataset.read("boc://V39079,FXUSDCAD?start=2024-01-01")             # the Bank of Canada's Valet series
 Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                      # the Pacific Data Hub (SPC .Stat): Fiji's inflation
 Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX,M.FJ.PCPI_PC_CP_A_PT")  # DBnomics: PROVIDER/DATASET/SERIES
+Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")                     # the Australian Bureau of Statistics: the CPI
+Dataset.read("sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01")               # the Deutsche Bundesbank: US dollars per euro
+Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
+Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.<5Y")  # the UN's SDG Global Database
 ```
 
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the
@@ -1429,6 +1433,15 @@ DBnomics address the values came from (`access`), and the dataset's `meta.licens
 DBnomics passes them on. A read takes series of one frequency; after the first, a series of the same dataset is
 given by its code alone.
 
+Four more SDMX providers are named like the others, each with another name it can be given: the **Australian Bureau
+of Statistics** (`ABS`, also `AUSSTATS`: its Data API), the **Deutsche Bundesbank** (`BBK`, also `BUNDESBANK`), the
+**ILO** (`ILO`, also `ILOSTAT`) and the **UN Statistics Division** (`UNSD`, also `UNDATA`: data.un.org's SDMX service,
+which carries the SDG Global Database, whose dataflow belongs to the IAEG-SDGs and is written
+`IAEG-SDGs,DF_SDG_GLH`, and UNdata's own datasets). Their dataflows are searchable and their datasets carry the
+provider's licence or terms in `meta.license`: CC BY 4.0 for the ABS (attribute the Australian Bureau of Statistics),
+the Bundesbank's, ILOSTAT's and UNdata's terms of use for the others. The Bundesbank's series keep its units, scale and
+English title, which it gives in attributes of its own (`BBK_UNIT`, `BBK_UNIT_MULT`, `BBK_TITLE_ENG`).
+
 **File → Load from connector…** in the app: choose the provider (the connectors installed,
 plugins' included: `pymetrix.io.connectors()`), give the series codes, and optionally the
 first and last periods and, for FRED, a vintage date; the dialog writes the address, the
@@ -1445,6 +1458,7 @@ connectors.search("sdmx", "exchange rates", source="ECB")     # a provider's dat
 connectors.search("fred", "unemployment rate")               # needs FRED_API_KEY (or connectors.set_api_key)
 connectors.browse("worldbank", "topics")                     # sources, topics, countries; FRED categories by ID
 connectors.search("sdmx", "consumer price", source="SPC")     # the Pacific Data Hub's dataflows
+connectors.search("sdmx", "unemployment rate", source="ILO")  # likewise ABS, BBK (BUNDESBANK) and UNSD
 connectors.search("dbnomics", "consumer prices")              # DBnomics' datasets, of every provider
 connectors.search("dbnomics", "fiji all items", source="IMF/CPI")  # the series of one dataset
 connectors.browse("dbnomics", "IMF/CPI/REF_AREA=FJ")          # providers, datasets, then a dimension's code narrows
