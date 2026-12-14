@@ -191,6 +191,7 @@ SDMX_STRUCTURES: dict[str, tuple[str, str, str]] = {
     "OECD": ("https://sdmx.oecd.org/public/rest", "all", "all"),
     "IMF": ("https://api.imf.org/external/sdmx/2.1", "all", "all"),
     "BIS": ("https://stats.bis.org/api/v1", "BIS", "all"),
+    "SPC": ("https://stats-sdmx-disseminate.pacificdata.org/rest", "SPC", "all"),
 }
 
 

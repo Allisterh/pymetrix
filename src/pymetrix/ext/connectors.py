@@ -1,11 +1,12 @@
-"""Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS); Statistics
-Canada and the Bank of Canada are in ``canada`` (statcan://, boc://).
+"""Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS and the Pacific
+Data Hub); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``.
 
     Dataset.read("fred://GDPC1,UNRATE")                          # FRED series; ?vintage=2020-01-30 for ALFRED
     Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")         # the periods between (kept after the download)
     Dataset.read("worldbank://NY.GDP.MKTP.CD?country=WSM;TON;FJI&date=2000:2023")   # a panel by country
     Dataset.read("sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A?startPeriod=2015-01")
     Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=COUNTRY")  # a panel by a dimension
+    Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                  # the Pacific Data Hub (SPC .Stat): Fiji's inflation
     register_sdmx_provider("MYCB", "https://data.mycb.org/sdmx/data/{flow}/{key}?format=csvdata")
 
 Written against the Extension API only (an ``io`` reader per URI scheme), so it could be a
@@ -48,7 +49,8 @@ PLUGIN = PluginInfo(
     version=__version__,
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
-    description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, or your own), Statistics Canada and the Bank of Canada",
+    description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific Data Hub, or your own), "
+                "DBnomics, Statistics Canada and the Bank of Canada",
     install="included with pymetrix",
 )
 
@@ -58,8 +60,8 @@ TIMEOUT = 60
 
 
 def user_agent() -> str:
-    """The one User-Agent every pymetrix connector sends (this module's and Statistics Canada's and the Bank of
-    Canada's): its name and version with its site, the usual form for a client. FRED and ALFRED close the connection
+    """The one User-Agent every pymetrix connector sends (this module's, the Pacific Data Hub's and DBnomics' through
+    ``_get``, and Statistics Canada's and the Bank of Canada's): its name and version with its site, the usual form for a client. FRED and ALFRED close the connection
     without a reply when it is the name and version alone."""
     return f"pymetrix/{__version__} (+https://pymetrix.org)"
 
@@ -75,7 +77,12 @@ def _get(url: str) -> bytes:
             return response.read()
     except urllib.error.HTTPError as exc:
         body = exc.read()
-        message = _sdmx_error(body) or f"HTTP {exc.code} {exc.reason}"
+        said = body.decode("utf-8", "replace").strip() if len(body) < 200 and b"<" not in body else ""  # .Stat: NoRecordsFound
+        try:  # DBnomics: {"message": "Dataset 'IMF/NOPE' not found"}
+            said = str(json.loads(body).get("message") or said)
+        except (ValueError, AttributeError):
+            pass
+        message = _sdmx_error(body) or f"HTTP {exc.code} {exc.reason}" + (f": {said}" if said else "")
         raise ConnectionError(f"{message} ({url})") from None
     except urllib.error.URLError as exc:
         raise ConnectionError(f"could not reach {urllib.parse.urlsplit(url).netloc}: {exc.reason}") from None
@@ -128,10 +135,10 @@ def _vintage(released: date | None) -> Vintage | None:
 
 
 def _dataset(frame: pd.DataFrame, variables: Mapping[str, Variable], title: str, entity: str | None = None,
-             vintage: Mapping[str, Any] | None = None) -> Dataset:
+             vintage: Mapping[str, Any] | None = None, license: str = "") -> Dataset:
     from ..data import Dataset
 
-    meta = DatasetMeta(title=title, extra={"retrieved": datetime.now().isoformat(timespec="seconds")}, vintage=vintage)
+    meta = DatasetMeta(title=title, license=license, extra={"retrieved": datetime.now().isoformat(timespec="seconds")}, vintage=vintage)
     if entity:
         flat = frame.reset_index()
         return Dataset.from_frame(flat, time="time", entity=entity, variables=dict(variables), meta=meta)
@@ -266,8 +273,16 @@ _PROVIDERS: dict[str, str] = {
     "OECD": "https://sdmx.oecd.org/public/rest/data/{flow}/{key}?format=csvfile",
     "IMF": "https://api.imf.org/external/sdmx/2.1/data/{flow}/{key}",
     "BIS": "https://stats.bis.org/api/v1/data/{flow}/{key}?format=csv",
+    # the Pacific Data Hub (SPC .Stat, the Pacific Community's NSI web service): SDMX 2.1 REST; csvfile is SDMX-CSV 1.0
+    # (asked in the URL: with no format it answers SDMX-ML generic data, which is not read here)
+    "SPC": "https://stats-sdmx-disseminate.pacificdata.org/rest/data/{flow}/{key}?format=csvfile",
 }
-_ALIASES = {"EUROSTAT": "ESTAT"}
+_ALIASES = {"EUROSTAT": "ESTAT", "PDH": "SPC", "PACIFICDATA": "SPC"}
+# a provider's licence or terms of use, kept as the dataset's ``meta.license`` (providers not listed: their own sites')
+SDMX_TERMS = {
+    "SPC": "Pacific Data Hub terms of use (pacificdata.org/terms-of-use); attribute the Pacific Community (SPC) and the "
+           "national source the dataflow names",
+}
 
 
 def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency: str = "all") -> None:
@@ -471,8 +486,8 @@ def read_sdmx(source: str, **kw: Any) -> Dataset:
     if entity:
         pieces = [pd.DataFrame({entity: ent, "time": values.index, name: values.to_numpy()}) for (ent, name), values in columns.items()]
         long = pd.concat(pieces).groupby([entity, "time"], sort=True).first()  # one row per entity and period
-        return _dataset(long[list(variables)], variables, title, entity=entity)
-    return _dataset(pd.DataFrame(columns), variables, title)
+        return _dataset(long[list(variables)], variables, title, entity=entity, license=SDMX_TERMS.get(provider, ""))
+    return _dataset(pd.DataFrame(columns), variables, title, license=SDMX_TERMS.get(provider, ""))
 
 
 add_plugin(PLUGIN)
@@ -482,9 +497,10 @@ register_reader("fred", read_fred, Connector("FRED (Federal Reserve Bank of St. 
 register_reader("worldbank", read_worldbank, Connector("World Bank", "indicator codes, e.g. NY.GDP.MKTP.CD; a panel by country "
                                                                      "(Options: country=WSM;TON)", "start", "end", search=True,
                                                        search_note="indicators of a source (the World Development Indicators by default), topics and countries"))
-register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BIS or your own)",
+register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub or your own)",
                                              "PROVIDER/FLOW/KEY, e.g. ECB/EXR/M.USD.EUR.SP00.A", "startPeriod", "endPeriod", search=True,
                                              search_note="a provider's dataflows, then their dimensions' codes for the series key"))
 
 from . import connector_search  # noqa: E402,F401  (the searchers of these three connectors)
 from . import canada  # noqa: E402,F401  (statcan:// and boc://: Statistics Canada and the Bank of Canada)
+from . import dbnomics  # noqa: E402,F401  (dbnomics://: DBnomics, which keeps each original provider's name and terms)

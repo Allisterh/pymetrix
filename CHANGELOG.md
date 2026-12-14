@@ -41,6 +41,16 @@
   real GDP, the CBO's potential GDP, the US CPI, the federal funds rate and Canadian dollars per US dollar from FRED,
   from 1999 to 2026Q3. Each is exactly as the statcan:// and fred:// connectors read it on 12 December 2026, under the
   Statistics Canada Open Licence or in the public domain. `scripts/make_ca_qpm.py` rebuilds them.
+- **Pacific Data Hub and DBnomics connectors:** `sdmx://SPC/DF_CPI/A.FJ.INF._T` (also `PDH`) reads the Pacific
+  Community's .Stat service, the Pacific Data Hub: national accounts, prices, trade and more for the Pacific Island
+  countries, through its SDMX 2.1 service, with its dataflows searchable and each dimension's codes listed in File →
+  Browse series…, and the Pacific Data Hub's terms of use kept as the dataset's licence. `dbnomics://IMF/CPI/M.FJ.PCPI_IX`
+  reads series of many providers through DBnomics with no key, and File → Browse series… (Provider: DBnomics) searches
+  its datasets, then a dataset's series, and browses providers, datasets and their dimensions. A series read through
+  DBnomics is described as the original provider's ("International Monetary Fund (IMF) / CPI via DBnomics:
+  M.FJ.PCPI_IX"), with the provider's terms of use and the DBnomics address it came from; the dataset's licence is the
+  providers' terms. In code: `pymetrix.connectors.search("dbnomics", ..., source="IMF/CPI")` and
+  `browse("dbnomics", "IMF/CPI/REF_AREA=FJ")`.
 - **Statistics Canada and Bank of Canada connectors:** `statcan://v62305752,v41690914` reads Statistics Canada's
   vectors through its Web Data Service, and `boc://V39079,FXUSDCAD` reads the Bank of Canada's series through Valet.
   Neither needs a key, and both are offered by File → Load from connector…. A StatCan series keeps its title, unit and

@@ -1,0 +1,46 @@
+{
+ "_meta": {
+  "args": {
+   "provider_code": "IMF"
+  },
+  "version": "22.1.17"
+ },
+ "category_tree": [
+  {
+   "code": "CPI",
+   "name": "Consumer Price Index (CPI)"
+  },
+  {
+   "code": "IFS",
+   "name": "International Financial Statistics (IFS)"
+  },
+  {
+   "children": [
+    {
+     "code": "WEO:2024-10",
+     "name": "World Economic Outlook by countries (2024-10 release)"
+    },
+    {
+     "code": "WEOAGG:2025-04",
+     "name": "World Economic Outlook by country groups (2025-04 release)"
+    },
+    {
+     "code": "WEO:2025-04",
+     "name": "World Economic Outlook by countries (2025-04 release)"
+    }
+   ],
+   "code": "WEO",
+   "doc_href": null,
+   "name": "World Economic Outlook"
+  }
+ ],
+ "provider": {
+  "code": "IMF",
+  "indexed_at": "2025-09-04T02:25:25.926Z",
+  "name": "International Monetary Fund",
+  "region": "World",
+  "slug": "imf",
+  "terms_of_use": "http://datahelp.imf.org/tos",
+  "website": "https://www.imf.org/"
+ }
+}

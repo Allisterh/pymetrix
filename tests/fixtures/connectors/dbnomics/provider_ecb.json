@@ -1,0 +1,49 @@
+{
+ "_meta": {
+  "args": {
+   "provider_code": "ECB"
+  },
+  "version": "22.1.17"
+ },
+ "category_tree": [
+  {
+   "children": [
+    {
+     "code": "AME",
+     "name": "AMECO"
+    },
+    {
+     "code": "CPP",
+     "name": "Commercial Property Price Statistics"
+    }
+   ],
+   "code": null,
+   "doc_href": null,
+   "name": "Prices, output, demand and labour market"
+  },
+  {
+   "children": [
+    {
+     "code": "BKN",
+     "name": "Banknotes statistics"
+    },
+    {
+     "code": "BSP",
+     "name": "Balance Sheet Items Statistics (tables 2 to 5 of the Blue Book)"
+    }
+   ],
+   "code": null,
+   "doc_href": null,
+   "name": "Payments statistics"
+  }
+ ],
+ "provider": {
+  "code": "ECB",
+  "indexed_at": "2026-12-12T05:09:00.721Z",
+  "name": "European Central Bank",
+  "region": "EA",
+  "slug": "ecb",
+  "terms_of_use": "https://www.ecb.europa.eu/home/disclaimer/html/index.en.html",
+  "website": "https://www.ecb.europa.eu/"
+ }
+}

@@ -2050,12 +2050,17 @@ add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
 add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), worldbank:// for the World Bank's
-    indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS or an
-    institution's own SDMX service, statcan:// for Statistics Canada's vectors (v and a
-    number, shown on every table: statcan://v62305752 is real GDP), boc:// for the Bank of
-    Canada's Valet series (boc://V39079,FXUSDCAD), and those plugins add. Statistics
-    Canada and the Bank of Canada need no key; their series are read by code (File →
-    Browse series… does not search them). File → Load from connector…
+    indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
+    Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation) or an
+    institution's own SDMX service, dbnomics:// for DBnomics, which gathers many
+    providers' series (dbnomics://IMF/CPI/M.FJ.PCPI_IX), statcan:// for Statistics
+    Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
+    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those
+    plugins add. Statistics Canada and the Bank of Canada need no key; their series are
+    read by code (File → Browse series… does not search them). A series read through
+    DBnomics is described as the original provider's ("International Monetary Fund
+    (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
+    it came from. File → Load from connector…
     writes the address from a provider, the series codes and the periods wanted; the
     same address typed as the path in File → Load data…, or given to Dataset.read in
     code, reads the same data.
@@ -2072,7 +2077,9 @@ add_topic("data-connectors", "Data connectors", """
     from the results (title, code, frequency, units, first and last period, last
     update, with the provider's notes beside them), or browse FRED's categories, the
     World Bank's sources, topics and countries (a long topic has a folder for each
-    indicator-code prefix, NY., SL., ...), or an SDMX provider's dataflows: in the
+    indicator-code prefix, NY., SL., ...), DBnomics' providers and datasets (a dataset's
+    dimensions narrow its series; opening a dataset makes it the Source, so a search is
+    in its series), or an SDMX provider's dataflows: in the
     provider's own category folders where it publishes useful ones, else in a folder for
     each family such as the IMF's "Monetary and Financial Statistics (MFS)" (newest
     releases first), else by the first part of their IDs (Eurostat's nama_, prc_); the

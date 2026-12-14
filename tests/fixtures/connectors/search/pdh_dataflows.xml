@@ -1,0 +1,43 @@
+<?xml version='1.0' encoding='utf-8'?>
+<message:Structure xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:structure="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <message:Header>
+    <message:ID>IDREF171801</message:ID>
+    <message:Test>false</message:Test>
+    <message:Prepared>2026-12-13T17:46:11.2160012+00:00</message:Prepared>
+    <message:Sender id="Unknown" />
+    <message:Receiver id="Unknown" />
+  </message:Header>
+  <message:Structures>
+    <structure:Dataflows>
+      <structure:Dataflow id="DF_CPI" agencyID="SPC" version="3.2" isFinal="false">
+        <common:Name xml:lang="en">Consumer Price Index (Inflation rate and Index)</common:Name>
+        <common:Description xml:lang="en">The Consumer Price Index (CPI) measures the prices of a representative basket of goods and services purchased by typical households. The fixed basket is weighted to reflect typical spending patterns and is updated periodically to account for changes in household consumption habits. The CPI is commonly used as a social and economic indicator and measure of inflation
+by governments, as well as businesses and other organisations.</common:Description>
+        <structure:Structure>
+          <Ref id="DSD_CPI" version="3.2" agencyID="SPC" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_IMTS" agencyID="SPC" version="4.1" isFinal="false">
+        <common:Name xml:lang="en">International Merchandise Trade Statistics (IMTS)</common:Name>
+        <common:Description xml:lang="en">International Merchandise Trade Statistics for the Pacific island countries and territories since 2000, per year, primary partner area, trade flow, mode of transport to the border and type of commodity.</common:Description>
+        <structure:Structure>
+          <Ref id="DSD_IMTS" version="4.1" agencyID="SPC" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_NATIONAL_ACCOUNTS" agencyID="SPC" version="1.0" isFinal="false">
+        <common:Name xml:lang="en">Gross Domestic Product for Pacific Island Countries and Territories</common:Name>
+        <common:Description xml:lang="en">Gross Domestic Product (GDP) is a measure of the monetary value of all output (or production) by all firms, non-profit institutions, government bodies and households in a country for a specific timeperiod.</common:Description>
+        <structure:Structure>
+          <Ref id="DSD_NATIONAL_ACCOUNTS" version="1.0" agencyID="SPC" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="DF_POCKET" agencyID="SPC" version="3.1" isFinal="false">
+        <common:Name xml:lang="en">Pocket summary (latest available value per year)</common:Name>
+        <common:Description xml:lang="en">The pocket summary presents a consolidated view of a set of key figures for Pacific island countries and territories. This PDH.Stat version of the pocket summary may differ from the printed version as it provides latest known values per year for each territory.</common:Description>
+        <structure:Structure>
+          <Ref id="DSD_POCKET" version="3.1" agencyID="SPC" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      </structure:Dataflows>
+  </message:Structures>
+</message:Structure>

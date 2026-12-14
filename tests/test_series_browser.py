@@ -56,6 +56,9 @@ ROUTES = [  # (a pattern in the URL, the fixture): the first that matches answer
     ("api.imf.org/external/sdmx/2.1/dataflow/all", SEARCH / "imf_dataflows.xml"),
     ("data.mycb.org/rest/dataflow/MYCB", SEARCH / "ecb_dataflows.xml"),
     ("data-api.ecb.europa.eu/service/data/", FIX / "ecb_exr.csv"),
+    ("pacificdata.org/rest/dataflow/SPC/DF_CPI/latest?references=all", SEARCH / "pdh_cpi_structure.xml"),
+    ("pacificdata.org/rest/dataflow/SPC", SEARCH / "pdh_dataflows.xml"),
+    ("pacificdata.org/rest/data/DF_CPI/", FIX / "pdh_cpi.csv"),
     ("/categoryscheme/", SEARCH / "sdmx_no_flow.xml"),  # no categories (an SDMX "No Results Found"): grouped by name
 ]
 
@@ -153,7 +156,7 @@ def test_sdmx_dataflows_structures_and_keys(net):
         C.search("sdmx", "exchange")
     with pytest.raises(NotFoundError, match="unknown SDMX provider 'XX'"):
         C.search("sdmx", "exchange", source="XX")
-    assert [c.path for c in C.browse("sdmx").categories] == ["ECB", "ESTAT", "OECD", "IMF", "BIS"]
+    assert [c.path for c in C.browse("sdmx").categories] == ["ECB", "ESTAT", "OECD", "IMF", "BIS", "SPC"]
     assert C.browse("sdmx", "ECB").categories[1].path == "ECB/EXR" and C.browse("sdmx", "ECB").categories[1].leaf
     s = C.structure("sdmx", "ECB/EXR")
     assert net[-1].endswith("/dataflow/ECB/EXR/latest?references=all")
@@ -175,6 +178,21 @@ def test_sdmx_dataflows_structures_and_keys(net):
         C.structure("sdmx", "EXR")
     with pytest.raises(NotFoundError, match="has no data structures"):
         C.structure("fred", "UNRATE")
+
+
+def test_the_pacific_data_hub_dataflows_structure_and_key(net):
+    """SPC .Stat (SDMX 2.1 REST): its dataflows searched, a dataflow's dimensions, and the key read as an address."""
+    flows = C.search("sdmx", "consumer price", source="SPC")
+    assert [(s.code, s.title) for s in flows] == [("SPC/DF_CPI", "Consumer Price Index (Inflation rate and Index)")]
+    assert net[-1] == "https://stats-sdmx-disseminate.pacificdata.org/rest/dataflow/SPC"
+    assert [s.code for s in C.search("sdmx", "accounts", source="PDH")] == ["SPC/DF_NATIONAL_ACCOUNTS"]  # PDH is SPC
+    s = C.structure("sdmx", "SPC/DF_CPI")
+    assert [d.id for d in s.dimensions] == ["FREQ", "GEO_PICT", "INDICATOR", "COMMODITY"]
+    assert ("FJ", "Fiji") in s.dimension("GEO_PICT").codes and ("INF", "Inflation rate") in s.dimension("INDICATOR").codes
+    address = s.address(FREQ="A", GEO_PICT="FJ", INDICATOR="INF", COMMODITY="_T")
+    assert address == "sdmx://SPC/DF_CPI/A.FJ.INF._T"
+    data = Dataset.read(address)
+    assert net[-1].endswith("/rest/data/DF_CPI/A.FJ.INF._T?format=csvfile") and data["df_cpi"].iloc[0] == -1.7
 
 
 def test_an_institutions_sdmx_service_is_searchable_with_its_rest_root(net):

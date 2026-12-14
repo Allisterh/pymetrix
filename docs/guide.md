@@ -1404,6 +1404,8 @@ Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=COUNTRY")     
 register_sdmx_provider("MYCB", "https://data.mycb.org/sdmx/data/{flow}/{key}")  # your own warehouse
 Dataset.read("statcan://v62305752,v41690914?start=2000-01")       # Statistics Canada vectors (one frequency a read)
 Dataset.read("boc://V39079,FXUSDCAD?start=2024-01-01")             # the Bank of Canada's Valet series
+Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                      # the Pacific Data Hub (SPC .Stat): Fiji's inflation
+Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX,M.FJ.PCPI_PC_CP_A_PT")  # DBnomics: PROVIDER/DATASET/SERIES
 ```
 
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the
@@ -1413,6 +1415,17 @@ vintage. The connectors use only the standard library and the providers' public 
 services (`pymetrix.ext.connectors`, a bundled reference plugin; Statistics Canada's Web Data Service and the Bank of
 Canada's Valet in `pymetrix.ext.canada`, neither needing a key: a StatCan vector is labelled with its title, unit and
 scale and dated by its latest release, a Valet series by the Bank's label and unit).
+
+The **Pacific Data Hub** (the Pacific Community's .Stat service, `sdmx://SPC/...`, also `PDH`) is an SDMX provider
+like the others: national accounts, prices, trade and more for the Pacific Island countries, its dataflows searchable
+and its structures giving each dimension's codes. Its datasets carry the Pacific Data Hub's terms of use
+(`meta.license`). **DBnomics** (`dbnomics://`, `pymetrix.ext.dbnomics`) gathers series from many providers (the IMF,
+the ECB, Eurostat, the OECD, national offices and central banks) behind one service with no key. It is not their
+source, so a series read through it is described as the original provider's: its source is "International Monetary
+Fund (IMF) / CPI via DBnomics: M.FJ.PCPI_IX", its `extra` keeps the provider's code, name and terms of use and the
+DBnomics address the values came from (`access`), and the dataset's `meta.license` is the providers' terms of use as
+DBnomics passes them on. A read takes series of one frequency; after the first, a series of the same dataset is
+given by its code alone.
 
 **File → Load from connector…** in the app: choose the provider (the connectors installed,
 plugins' included: `pymetrix.io.connectors()`), give the series codes, and optionally the
@@ -1429,6 +1442,10 @@ connectors.search("worldbank", "gdp per capita")             # the World Develop
 connectors.search("sdmx", "exchange rates", source="ECB")     # a provider's dataflows
 connectors.search("fred", "unemployment rate")               # needs FRED_API_KEY (or connectors.set_api_key)
 connectors.browse("worldbank", "topics")                     # sources, topics, countries; FRED categories by ID
+connectors.search("sdmx", "consumer price", source="SPC")     # the Pacific Data Hub's dataflows
+connectors.search("dbnomics", "consumer prices")              # DBnomics' datasets, of every provider
+connectors.search("dbnomics", "fiji all items", source="IMF/CPI")  # the series of one dataset
+connectors.browse("dbnomics", "IMF/CPI/REF_AREA=FJ")          # providers, datasets, then a dimension's code narrows
 exr = connectors.structure("sdmx", "ECB/EXR")                 # the dimensions and their codes
 exr.address(FREQ="M", CURRENCY=["USD", "GBP"], CURRENCY_DENOM="EUR", EXR_TYPE="SP00", EXR_SUFFIX="A")
 # 'sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A'
@@ -1453,7 +1470,9 @@ Statistics (MFS)", with dated releases newest first, else by the first part of t
 (Eurostat's `nama_`, `prc_`), else listed by name; the tree's header says which ("Browse · by
 category"). A row's tooltip gives its full name and dataflow ID, and the search box's words
 filter the tree as you type, opening the folders down to each match. A long World Bank topic
-or source has a folder for each indicator-code prefix (`NY.`, `SL.`, `SP.`…). Click a column's
+or source has a folder for each indicator-code prefix (`NY.`, `SL.`, `SP.`…). DBnomics browses its providers, their
+folders and datasets, then a dataset's dimensions (a code of one narrows the series listed); opening a dataset, or
+double-clicking one a search found, makes it the Source, so the search box then searches its series. Click a column's
 heading to sort the results by it (again for the reverse, a third time for the provider's own
 order: FRED's relevance for a search).
 Once a dataflow is chosen, the search box searches its codes' names and descriptions instead

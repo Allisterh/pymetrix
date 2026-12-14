@@ -30,6 +30,8 @@ def responses(monkeypatch):
         "stats.bis.org/api/v1/data/WS_CBPOL/Q.US": "sdmx_error.xml",
         "api.imf.org": "imf_cpi.xml",
         "data.mycb.org": "ecb_exr.csv",
+        "pacificdata.org/rest/data/DF_CPI/": "pdh_cpi.csv",
+        "pacificdata.org/rest/data/DF_NATIONAL_ACCOUNTS/": "pdh_na.csv",
     }
 
     def fake(url: str) -> bytes:
@@ -100,6 +102,23 @@ def test_sdmx_xml_and_panels_by_a_dimension(responses):
     assert panel["cpi"].loc[("WSM", pd.Period("2024-03", "M"))] == pytest.approx(181.0)
     with pytest.raises(ValueError, match="no dimension 'REGION'"):
         Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=REGION")
+
+
+def test_the_pacific_data_hub_spc_stat(responses):
+    """SPC .Stat (SDMX 2.1, SDMX-CSV 1.0 asked for in the URL): Fiji's inflation and national accounts, with units, scale
+    and the Pacific Data Hub's terms; PDH is another name for SPC."""
+    cpi = Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")
+    assert responses[-1] == "https://stats-sdmx-disseminate.pacificdata.org/rest/data/DF_CPI/A.FJ.INF._T?format=csvfile"
+    assert cpi.names == ["df_cpi"] and cpi.frame.index.freqstr.startswith("Y") and str(cpi.frame.index[0]) == "2020"
+    assert list(cpi["df_cpi"]) == [-1.7, 1.5, 6.1, 2.9, 3.9, -1.4]
+    var = cpi.variables["df_cpi"]
+    assert var.units == "PERCENT" and var.scale == 0 and var.source == "SPC SDMX: DF_CPI/A.FJ.INF._T"
+    assert var.source_key == "DF_CPI/A.FJ.INF._T" and "Pacific Data Hub terms of use" in cpi.meta.license
+    na = Dataset.read("sdmx://PDH/DF_NATIONAL_ACCOUNTS/A.DOM.FJ.GDPC+GDPCVR?startPeriod=2019")
+    assert "/rest/data/DF_NATIONAL_ACCOUNTS/A.DOM.FJ.GDPC+GDPCVR?format=csvfile&startPeriod=2019" in responses[-1]
+    assert na.names == ["gdpc", "gdpcvr"] and na["gdpc"].iloc[0] == 11762059  # named by the dimension that differs
+    assert (na.variables["gdpc"].units, na.variables["gdpc"].scale) == ("FJD", 3)  # thousands of Fiji dollars
+    assert (na.variables["gdpcvr"].units, na.variables["gdpcvr"].scale) == ("PERCENT", 0)
 
 
 def test_institutions_add_their_own_sdmx_service(responses):
