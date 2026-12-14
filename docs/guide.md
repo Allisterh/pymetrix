@@ -1907,6 +1907,9 @@ track = nowcast_tracking(dfm.spec, quarterly, monthly, "gy", "2025Q1", step=0, c
 
 gdp = read_vintages("GDPC1")                  # every ALFRED vintage (needs FRED_API_KEY); kept on disk a day
 tables = read_vintages(["GDPC1", "PAYEMS"], refresh=True)   # several series; ask ALFRED again (cache=False: no copy)
+rgdp = read_vintages("philly://ROUTPUT")      # the Philadelphia Fed's Real-Time Data Set for Macroeconomists (no key)
+emp = read_vintages("philly://EMPLOY?vintages=monthly")     # its monthly vintages
+Dataset.read("philly://ROUTPUT?vintage=1998Q4")             # one vintage (dated 15 November 1998); none: the latest
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
 clear_vintage_cache(older_than=30)            # forget copies over 30 days old (series="GDPC1": one series')
 configure_vintage_cache(max_mb=200)           # a size limit for the session, the oldest copies going first
@@ -1937,6 +1940,18 @@ holidays and one-off royal occasions included; `"TARGET"`: the euro area's TARGE
 ALFRED's answer on disk (`~/.pymetrix/cache/alfred`, never the key): a copy of every vintage for a day, one of vintages
 all in the past for good; `refresh=True` asks again, `cache=False` (or `connectors.configure_cache(enabled=False)`)
 uses none, and what is made from a cached copy says so in its provenance, with when the copy was fetched.
+`read_vintages("philly://ROUTPUT")` reads the Philadelphia Fed's Real-Time Data Set for Macroeconomists (RTDSM;
+Croushore and Stark 2001) instead: the Bank's workbook of a variable (ROUTPUT, NOUTPUT, P, RCON, EMPLOY, RUC, CPI...),
+with no key, into the same `VintageTable`. The workbook names each vintage by its quarter or month (ROUTPUT65Q4,
+EMPLOY98M11); the table dates it as the RTDSM's documentation does, at the 15th of the quarter's middle month for a
+quarterly vintage (1965Q4: 15 November 1965) and the 15th of the month for a monthly one (1998M11: 15 November 1998),
+so `as_of`, a backtest's `vintages=` and the release calendars use those days. `?vintages=monthly` reads the monthly
+vintages (quarterly by default); a `#N/A` (a period not yet published, or before a vintage's history begins) is
+missing. The table keeps the RTDSM's units (`units`: real and price-index series are in each vintage's base year, so
+compare growth rates, `transform("400*dlog")`, across vintages rather than levels) and the Bank's terms (`license`,
+attributing the Federal Reserve Bank of Philadelphia); the workbook is cached by ALFRED's rules and listed and cleared
+with them (`clear_vintage_cache(series="philly://ROUTPUT")`). `Dataset.read("philly://ROUTPUT?vintage=1998Q4")` reads
+one vintage (a label, a monthly one such as 2020M4, or a date: the vintage in force that day), without one the latest.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and
 `configure_vintage_cache(max_mb=)` keeps the cache under a size limit for the session (none by default). A `VintageTable` gives each period's first, k-th and latest
 release; with `vintages=` a backtest uses on each day the vintage in force then, recomputing series derived from

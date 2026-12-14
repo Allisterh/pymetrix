@@ -426,11 +426,18 @@ an audit of the nowcasting workflow against central-bank practice):
   holidays in England and Wales and TARGET2's closing days (Scotland's and Northern Ireland's, other countries' and a
   statistical office's own closures are given as `holidays=`), and the Release calendar from rules dialog offers
   each of the three or none.
-- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key), several series in turn and with an on-disk
-  cache (a day for every vintage, for good for past ones; listed and cleared by function, with a size limit for the
-  session only, not a saved setting, and nothing in the app); there is no
-  real-time panel from other providers (the ECB's or the Philadelphia Fed's real-time databases), no concurrent
-  seasonal adjustment within a real-time loop.
+- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key) and the Philadelphia Fed's Real-Time Data
+  Set for Macroeconomists (`philly://ROUTPUT`, no key), several series in turn and with an on-disk cache (a day for
+  every vintage, for good for past ones; listed and cleared by function, with a size limit for the session only, not a
+  saved setting, and nothing in the app). The RTDSM reader was written from the Bank's documentation without
+  reaching its site: the workbooks' address (`pymetrix.ext.philly.WORKBOOK`, which can be changed), their layout (a
+  DATE column of `1947:Q1` or `1947:01`, a column per vintage named `ROUTPUT65Q4` or `EMPLOY98M11`, `#N/A` for
+  missing), the units listed and the wording of the terms of use are as documented, not checked against the files;
+  a variable not listed in `philly.VARIABLES` is taken to have quarterly data (`?data=monthly` says otherwise) and
+  has no units. Its vintages are read one variable at a time, from code and `Dataset.read`: the app's Vintages dialog
+  and the Series browser show ALFRED only (a catalogue hook for providers is proposed in `docs/design/plugins.md`, not
+  built). There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
+  adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).

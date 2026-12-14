@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Vintages from the Philadelphia Fed's Real-Time Data Set for Macroeconomists** (`read_vintages("philly://ROUTPUT")`,
+  `Dataset.read("philly://ROUTPUT?vintage=1998Q4")`, `pymetrix.ext.philly`). The Bank's workbook of a variable
+  (ROUTPUT, NOUTPUT, P, RCON, EMPLOY, RUC, CPI...) is read with no key into the same `VintageTable` ALFRED gives, so
+  revision analysis, `as_of` and real-time backtests (`nowcast_backtest(..., vintages=)`) take it. Each vintage is
+  dated as the RTDSM's documentation dates it: a quarterly vintage the 15th of its quarter's middle month (1965Q4: 15
+  November 1965), a monthly one (`?vintages=monthly`) the 15th of its month; `#N/A` cells are missing. The workbook is
+  kept in the ALFRED cache by the same rules; the table keeps the RTDSM's units and the Bank's terms (new `units` and
+  `license` fields), and `Dataset.read` reads one vintage (a label, or a date: the vintage in force that day) or the
+  latest, with the source, units, vintage date and terms recorded.
+
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
 The main additions, each detailed in its section below:
