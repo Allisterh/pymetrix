@@ -156,7 +156,7 @@ def test_sdmx_dataflows_structures_and_keys(net):
         C.search("sdmx", "exchange")
     with pytest.raises(NotFoundError, match="unknown SDMX provider 'XX'"):
         C.search("sdmx", "exchange", source="XX")
-    assert [c.path for c in C.browse("sdmx").categories] == ["ECB", "ESTAT", "OECD", "IMF", "BIS", "SPC"]
+    assert [c.path for c in C.browse("sdmx").categories] == ["ECB", "ESTAT", "OECD", "IMF", "BIS", "SPC", "ABS", "BBK", "ILO", "UNSD"]
     assert C.browse("sdmx", "ECB").categories[1].path == "ECB/EXR" and C.browse("sdmx", "ECB").categories[1].leaf
     s = C.structure("sdmx", "ECB/EXR")
     assert net[-1].endswith("/dataflow/ECB/EXR/latest?references=all")

@@ -1,5 +1,5 @@
 ---
-summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub or DBnomics, load them, and get the same data again from the script.
+summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN or DBnomics, load them, and get the same data again from the script.
 audience: everyone, newcomers first
 order: 2
 ---
@@ -18,12 +18,12 @@ the search, so the script runs without the browser.
   current dollars for Samoa and Tonga (`NY.GDP.MKTP.CD`).
 - For FRED, whether you will search. Reading a FRED series by its ID needs nothing; searching FRED needs a free API
   key from the St. Louis Fed (set `FRED_API_KEY`, or type it in the browser, which keeps it for the session only).
-  The World Bank, the SDMX providers (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub) and
-  DBnomics need no key.
+  The World Bank, the SDMX providers (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS,
+  the Bundesbank, the ILO, the UN Statistics Division) and DBnomics need no key.
 
 ## In the app
 
-1. File → Browse series…, with Provider: SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub or your own), Source: ECB. Type
+1. File → Browse series…, with Provider: SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub, ABS, Bundesbank, ILO, UNSD or your own), Source: ECB. Type
    `exchange rates` in the search box and press Search.
 2. Choose the row Exchange Rates (Code: ECB/EXR). Its dimensions appear under Series key, a box each. Choose FREQ:
    M, CURRENCY: USD and GBP, CURRENCY_DENOM: EUR, EXR_TYPE: SP00 and EXR_SUFFIX: A. The Key line shows the address,
@@ -42,6 +42,8 @@ the search, so the script runs without the browser.
 7. DBnomics (Provider: DBnomics) gathers other providers' series. Search finds datasets; double-click one (or open it
    in the tree, under its provider) and the Source becomes that dataset, such as `IMF/CPI`, so the next search is in its
    series. Its dimensions in the tree (Reference Area › Fiji) narrow the series listed.
+8. Source: ABS (the Australian Bureau of Statistics), BBK (the Deutsche Bundesbank), ILO (ILOSTAT) or UNSD (the UN
+   Statistics Division: the SDG Global Database and UNdata) lists that provider's dataflows in the same way.
 
 Each load is one line of View → Script, `fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')`,
 which reads the series afresh when the script runs.
@@ -74,6 +76,15 @@ Pacific series come from the Pacific Data Hub, or from other providers through D
 inflation = Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")            # Fiji's annual inflation, SPC .Stat
 cpi = Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX")                # the IMF's CPI for Fiji, through DBnomics
 cpi.variables["m_fj_pcpi_ix"].source                                 # 'International Monetary Fund (IMF) / CPI via DBnomics: M.FJ.PCPI_IX'
+```
+
+Australia's CPI comes from the Australian Bureau of Statistics, and unemployment rates by country from ILOSTAT:
+
+```python
+au_cpi = Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")              # all groups CPI, eight capital cities, quarterly
+une = Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")
+une.names                                                            # ['aus', 'nzl']: named by the country
+au_cpi.meta.license                                                  # CC BY 4.0: attribute the Australian Bureau of Statistics
 ```
 
 ## Check the result

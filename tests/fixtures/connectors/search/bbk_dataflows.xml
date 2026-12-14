@@ -1,0 +1,32 @@
+<?xml version='1.0' encoding='utf-8'?>
+<message:Structure xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:structure="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <message:Header>
+    <message:ID>IREF000001</message:ID>
+    <message:Test>false</message:Test>
+    <message:Prepared>2026-12-14T09:00:00</message:Prepared>
+    <message:Sender id="BBK" />
+  </message:Header>
+  <message:Structures>
+    <structure:Dataflows>
+      <structure:Dataflow id="BBEX3" agencyID="BBK" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Exchange rates</common:Name>
+        <common:Description xml:lang="en">Euro reference exchange rates and other exchange rates of the Bundesbank.</common:Description>
+        <structure:Structure>
+          <Ref id="BBK_ERX" version="1.0" agencyID="BBK" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="BBK01" agencyID="BBK" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Interest rates and yields, banking statistics, securities and other</common:Name>
+        <structure:Structure>
+          <Ref id="BBK_BBK01" version="1.0" agencyID="BBK" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="BBDP1" agencyID="BBK" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Consumer prices (national CPI and HICP)</common:Name>
+        <structure:Structure>
+          <Ref id="BBK_DP1" version="1.0" agencyID="BBK" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+    </structure:Dataflows>
+  </message:Structures>
+</message:Structure>

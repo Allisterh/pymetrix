@@ -2051,8 +2051,10 @@ add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
-    Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation) or an
-    institution's own SDMX service, dbnomics:// for DBnomics, which gathers many
+    Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
+    Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the
+    Deutsche Bundesbank (BBK), the ILO (ILO, ILOSTAT's data), the UN Statistics Division
+    (UNSD: the SDG Global Database and UNdata) or an institution's own SDMX service, dbnomics:// for DBnomics, which gathers many
     providers' series (dbnomics://IMF/CPI/M.FJ.PCPI_IX), statcan:// for Statistics
     Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
     GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those

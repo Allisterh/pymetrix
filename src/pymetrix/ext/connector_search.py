@@ -192,6 +192,10 @@ SDMX_STRUCTURES: dict[str, tuple[str, str, str]] = {
     "IMF": ("https://api.imf.org/external/sdmx/2.1", "all", "all"),
     "BIS": ("https://stats.bis.org/api/v1", "BIS", "all"),
     "SPC": ("https://stats-sdmx-disseminate.pacificdata.org/rest", "SPC", "all"),
+    "ABS": ("https://data.api.abs.gov.au/rest", "ABS", "all"),
+    "BBK": ("https://api.statistiken.bundesbank.de/rest/metadata", "BBK", "all"),  # its structures are under /rest/metadata
+    "ILO": ("https://sdmx.ilo.org/rest", "ILO", "all"),
+    "UNSD": ("https://data.un.org/ws/rest", "all", "all"),  # the SDG Global Database (IAEG-SDGs) and UNdata's own (UNSD)
 }
 
 

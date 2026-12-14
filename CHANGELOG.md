@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **Four more SDMX providers:** the Australian Bureau of Statistics (`sdmx://ABS/CPI/1.10001.10.50.Q`, also
+  `AUSSTATS`), the Deutsche Bundesbank (`sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01`, also `BUNDESBANK`), the ILO
+  (`sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/...`, also `ILOSTAT`) and the UN Statistics Division (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/...`,
+  also `UNDATA`: the SDG Global Database and UNdata through data.un.org's SDMX service). Their dataflows are searchable
+  in File → Browse series…, and each dataset keeps the provider's licence or terms of use (`meta.license`): CC BY 4.0
+  for the ABS, the Bundesbank's, ILOSTAT's and UNdata's terms for the others. The Bundesbank, the ILO and UNSD are
+  asked for SDMX-CSV by the request's Accept header; the Bundesbank's units, scale and English titles are read from
+  its own attributes (`BBK_UNIT`, `BBK_UNIT_MULT`, `BBK_TITLE_ENG`).
+
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
 The main additions, each detailed in its section below:

@@ -91,6 +91,20 @@ blocking you, say so: that is how priorities get set.
   `DF_CPI` with every code list), kept a week as other metadata. Its datasets record the Pacific Data Hub's terms of
   use by address only: the terms page (pacificdata.org) could not be reached from the build machine, and a dataflow's
   own licence, where it differs, is not read.
+- **The ABS, the Bundesbank, the ILO and the UN Statistics Division** (`sdmx://ABS/...`, `BBK`, `ILO`, `UNSD`) are
+  written from their published SDMX 2.1 REST conventions, not yet checked against a live answer: none of the four
+  services, nor their documentation or terms pages, could be reached from the build machine, so their tests use
+  hand-written responses with illustrative values. The ABS Data API (`data.api.abs.gov.au/rest`, a .Stat service) is
+  read as SDMX-CSV 1.0 with `format=csvfile` in the URL; the Bundesbank (`api.statistiken.bundesbank.de/rest`, its
+  structures under `/rest/metadata`), the ILO (`sdmx.ilo.org/rest`) and UNSD are asked for SDMX-CSV 1.0 by the Accept
+  header (`application/vnd.sdmx.data+csv;version=1.0.0`). For UNSD the endpoint used is `data.un.org/ws/rest`, its
+  SDMX service for the SDG Global Database (`IAEG-SDGs,DF_SDG_GLH`) and UNdata's datasets; its dataflows are listed for
+  every agency (`dataflow/all`). UNSD's other services (the SDG API at unstats.un.org/sdgapi, UNdata's own downloads)
+  are not used. The Bundesbank's units, scale and English titles are read from `BBK_UNIT`, `BBK_UNIT_MULT` and
+  `BBK_TITLE_ENG`, as its documentation names them; its own CSV format (`/rest/download`) is not read. The licences
+  kept are CC BY 4.0 for the ABS and, for the other three, their terms of use by address with the attribution they
+  ask for, not quoted: the ILOSTAT and Bundesbank terms in particular should be checked against their pages before a
+  release, and a dataflow's own licence, where it differs (an SDG series' custodian agency's), is not read.
 - **DBnomics** (`dbnomics://`, v22 API) reads series of one frequency at a time, at DBnomics' annual, quarterly,
   monthly, weekly or daily frequencies (bi-annual and other series are refused), up to 1000 series in one read. Its
   vintage is DBnomics' `updated_at` for the dataset, which for some providers is when DBnomics last fetched it rather

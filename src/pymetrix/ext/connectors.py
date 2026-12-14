@@ -1,5 +1,5 @@
-"""Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS and the Pacific
-Data Hub); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``.
+"""Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific
+Data Hub, the ABS, the Bundesbank, the ILO and the UN Statistics Division); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``.
 
     Dataset.read("fred://GDPC1,UNRATE")                          # FRED series; ?vintage=2020-01-30 for ALFRED
     Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")         # the periods between (kept after the download)
@@ -7,6 +7,8 @@ Data Hub); Statistics Canada and the Bank of Canada are in ``canada`` (statcan:/
     Dataset.read("sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A?startPeriod=2015-01")
     Dataset.read("sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M?entity=COUNTRY")  # a panel by a dimension
     Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                  # the Pacific Data Hub (SPC .Stat): Fiji's inflation
+    Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")                 # the Australian Bureau of Statistics: the CPI
+    Dataset.read("sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01")           # the Deutsche Bundesbank: US dollars per euro
     register_sdmx_provider("MYCB", "https://data.mycb.org/sdmx/data/{flow}/{key}?format=csvdata")
 
 Written against the Extension API only (an ``io`` reader per URI scheme), so it could be a
@@ -49,7 +51,8 @@ PLUGIN = PluginInfo(
     version=__version__,
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
-    description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific Data Hub, or your own), "
+    description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific Data Hub, the ABS, "
+                "the Bundesbank, the ILO, the UN Statistics Division, or your own), "
                 "DBnomics, Statistics Canada and the Bank of Canada",
     install="included with pymetrix",
 )
@@ -60,18 +63,18 @@ TIMEOUT = 60
 
 
 def user_agent() -> str:
-    """The one User-Agent every pymetrix connector sends (this module's, the Pacific Data Hub's and DBnomics' through
+    """The one User-Agent every pymetrix connector sends (this module's, the SDMX providers' and DBnomics' through
     ``_get``, and Statistics Canada's and the Bank of Canada's): its name and version with its site, the usual form for a client. FRED and ALFRED close the connection
     without a reply when it is the name and version alone."""
     return f"pymetrix/{__version__} (+https://pymetrix.org)"
 
 
-def _get(url: str) -> bytes:
-    """Fetch a URL (tests replace this to use recorded responses)."""
+def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
+    """Fetch a URL, with any ``headers`` besides the User-Agent (tests replace this to use recorded responses)."""
     from ..models.source_files import refuse_outside_read
 
     refuse_outside_read(urllib.parse.urlsplit(url).netloc or "a data service")  # opening a project that is not trusted
-    request = urllib.request.Request(url, headers={"User-Agent": user_agent()})
+    request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": user_agent()})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
             return response.read()
@@ -276,12 +279,30 @@ _PROVIDERS: dict[str, str] = {
     # the Pacific Data Hub (SPC .Stat, the Pacific Community's NSI web service): SDMX 2.1 REST; csvfile is SDMX-CSV 1.0
     # (asked in the URL: with no format it answers SDMX-ML generic data, which is not read here)
     "SPC": "https://stats-sdmx-disseminate.pacificdata.org/rest/data/{flow}/{key}?format=csvfile",
+    # the Australian Bureau of Statistics' Data API (a .Stat NSI web service, as SPC's): SDMX 2.1 REST, SDMX-CSV 1.0
+    "ABS": "https://data.api.abs.gov.au/rest/data/{flow}/{key}?format=csvfile",
+    # the Deutsche Bundesbank's SDMX web service, the ILO's (ILOSTAT) and the UN Statistics Division's (data.un.org/ws,
+    # the SDG Global Database and UNdata): SDMX 2.1 REST, SDMX-CSV asked for by the Accept header (_HEADERS)
+    "BBK": "https://api.statistiken.bundesbank.de/rest/data/{flow}/{key}",
+    "ILO": "https://sdmx.ilo.org/rest/data/{flow}/{key}",
+    "UNSD": "https://data.un.org/ws/rest/data/{flow}/{key}",
 }
-_ALIASES = {"EUROSTAT": "ESTAT", "PDH": "SPC", "PACIFICDATA": "SPC"}
+_ALIASES = {"EUROSTAT": "ESTAT", "PDH": "SPC", "PACIFICDATA": "SPC", "AUSSTATS": "ABS", "BUNDESBANK": "BBK",
+            "ILOSTAT": "ILO", "UNDATA": "UNSD"}
+# headers a provider's data request sends besides the User-Agent: SDMX-CSV 1.0 by content negotiation (the SDMX 2.1
+# REST standard's media type), for the providers whose URL takes no format parameter
+SDMX_CSV = "application/vnd.sdmx.data+csv;version=1.0.0"
+_HEADERS: dict[str, dict[str, str]] = {"BBK": {"Accept": SDMX_CSV}, "ILO": {"Accept": SDMX_CSV}, "UNSD": {"Accept": SDMX_CSV}}
 # a provider's licence or terms of use, kept as the dataset's ``meta.license`` (providers not listed: their own sites')
 SDMX_TERMS = {
     "SPC": "Pacific Data Hub terms of use (pacificdata.org/terms-of-use); attribute the Pacific Community (SPC) and the "
            "national source the dataflow names",
+    "ABS": "Creative Commons Attribution 4.0 International (CC BY 4.0); attribute the Australian Bureau of Statistics "
+           "(Source: Australian Bureau of Statistics)",
+    "BBK": "Deutsche Bundesbank terms of use (bundesbank.de); attribute the source: Deutsche Bundesbank",
+    "ILO": "ILOSTAT terms of use (ilostat.ilo.org); attribute the International Labour Organization (Source: ILOSTAT)",
+    "UNSD": "UNdata terms of use (data.un.org): free of charge, may be copied and redistributed with UNdata cited as the "
+            "reference; attribute the United Nations Statistics Division and the source the dataflow names",
 }
 
 
@@ -319,8 +340,10 @@ def _sdmx_error(body: bytes) -> str | None:
 # in. The most specific statement wins: an observation's own, else its series', else the dataset's (SDMX-ML; in
 # SDMX-CSV every row carries its own). They become the variable's ``units`` and ``scale``; the values are kept as
 # published (2.4 with UNIT_MULT 6 is 2.4 with scale 6, i.e. 2.4 million), as pymetrix keeps scale for every series.
-_UNIT_ATTRIBUTES = ("UNIT_MEASURE", "UNIT")
-_MULT_ATTRIBUTES = ("UNIT_MULT",)
+# The Bundesbank names them BBK_UNIT and BBK_UNIT_MULT, and a series' English title BBK_TITLE_ENG.
+_UNIT_ATTRIBUTES = ("UNIT_MEASURE", "UNIT", "BBK_UNIT")
+_MULT_ATTRIBUTES = ("UNIT_MULT", "BBK_UNIT_MULT")
+_TITLE_ATTRIBUTES = ("TITLE", "BBK_TITLE_ENG")
 
 
 def _attribute(names: tuple[str, ...], *levels: Mapping[str, Any]) -> str:
@@ -385,7 +408,7 @@ def _series_from_csv(body: bytes, n_dims: int | None) -> tuple[list[dict[str, An
     series: dict[tuple[str, ...], dict[str, Any]] = {}
     for row_number, r in enumerate(rows, start=2):  # the header is row 1
         key = tuple(r[d] for d in dims)
-        s = series.setdefault(key, _new_series(dict(zip(dims, key)), r.get("TITLE", "")))
+        s = series.setdefault(key, _new_series(dict(zip(dims, key)), _attribute(_TITLE_ATTRIBUTES, r)))
         value = r["OBS_VALUE"].strip()
         _observe(s, r["TIME_PERIOD"], float(value) if value not in ("", "NaN", "NA") else np.nan, row_number, "row",
                  _attribute(_UNIT_ATTRIBUTES, r), _attribute(_MULT_ATTRIBUTES, r))
@@ -445,7 +468,8 @@ def read_sdmx(source: str, **kw: Any) -> Dataset:
     url = _PROVIDERS[provider].format(flow=urllib.parse.quote(flow, safe=",@"), key=urllib.parse.quote(key, safe="+.*"))
     if query:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(query)
-    body = _get(url)
+    headers = _HEADERS.get(provider)
+    body = _get(url, headers) if headers else _get(url)
     n_dims = None if key.lower() in ("", "all", "*") else len(key.split("."))
     xml = body.lstrip()[:1] == b"<"
     series, released = _series_from_xml(body, n_dims) if xml else _series_from_csv(body, n_dims)
@@ -497,7 +521,7 @@ register_reader("fred", read_fred, Connector("FRED (Federal Reserve Bank of St. 
 register_reader("worldbank", read_worldbank, Connector("World Bank", "indicator codes, e.g. NY.GDP.MKTP.CD; a panel by country "
                                                                      "(Options: country=WSM;TON)", "start", "end", search=True,
                                                        search_note="indicators of a source (the World Development Indicators by default), topics and countries"))
-register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub or your own)",
+register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub, ABS, Bundesbank, ILO, UNSD or your own)",
                                              "PROVIDER/FLOW/KEY, e.g. ECB/EXR/M.USD.EUR.SP00.A", "startPeriod", "endPeriod", search=True,
                                              search_note="a provider's dataflows, then their dimensions' codes for the series key"))
 

@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<message:Structure xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:structure="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <message:Header>
+    <message:ID>IREF000001</message:ID>
+    <message:Test>false</message:Test>
+    <message:Prepared>2026-12-14T09:00:00</message:Prepared>
+    <message:Sender id="ABS" />
+  </message:Header>
+  <message:Structures>
+    <structure:Dataflows>
+      <structure:Dataflow id="CPI" agencyID="ABS" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Consumer Price Index (CPI) 17th Series</common:Name>
+        <common:Description xml:lang="en">The CPI measures household inflation: quarterly changes in the prices of a basket of goods and services, for the weighted average of the eight capital cities.</common:Description>
+        <structure:Structure>
+          <Ref id="CPI" version="1.0" agencyID="ABS" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="LF" agencyID="ABS" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Labour Force</common:Name>
+        <common:Description xml:lang="en">Monthly estimates of employment, unemployment and participation from the Labour Force Survey.</common:Description>
+        <structure:Structure>
+          <Ref id="LF" version="1.0" agencyID="ABS" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+      <structure:Dataflow id="ANA_AGG" agencyID="ABS" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Australian National Accounts: key aggregates</common:Name>
+        <structure:Structure>
+          <Ref id="ANA_AGG" version="1.0" agencyID="ABS" package="datastructure" class="DataStructure" />
+        </structure:Structure>
+      </structure:Dataflow>
+    </structure:Dataflows>
+  </message:Structures>
+</message:Structure>
