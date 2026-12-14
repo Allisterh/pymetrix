@@ -152,3 +152,62 @@ def test_dialog_skewt_arma_garch_round_trip(series):
     exec(script, ns)
     assert np.allclose(ns["sk"].params.values, session["sk"].params.values)
     assert list(session["sk"].params.names[-2:]) == ["eta", "lambda"]
+
+
+def _regression_data(shift_first=0.0, shift_before=0.0):
+    """y on x over 2001-01 to 2016-08, with x in the first estimation period (conditioned on by an AR(1)) or in a
+    period before the span shifted."""
+    rng = np.random.default_rng(11)
+    n = 200
+    idx = pd.period_range("2000-01", periods=n, freq="M", name="time")
+    x = rng.standard_normal(n)
+    frame = pd.DataFrame({"y": 0.5 * x + rng.standard_normal(n), "x": x}, index=idx)
+    frame.loc[pd.Period("2001-01", "M"), "x"] += shift_first
+    frame.loc[pd.Period("2000-06", "M"), "x"] += shift_before
+    return Dataset.from_frame(frame)
+
+
+def _arma_garch_fit(data):
+    return Equation("y ~ x", errors=ARMA(ar=1), variance=GARCH()).fit(data, span=("2001-01", None))
+
+
+def test_arma_garch_fingerprint_covers_the_conditioned_on_periods():
+    """The first p periods are conditioned on, not in the sample, but their data move the estimates: the fit's data
+    fingerprint covers them, as it covers a lag's presample elsewhere. The sample and presample are unchanged."""
+    base = _arma_garch_fit(_regression_data())
+    moved = _arma_garch_fit(_regression_data(shift_first=1.0))
+    assert not np.allclose(base.params.values, moved.params.values)
+    assert base.provenance.sample[0] == "2001-02" and base.provenance.presample == ("2001-01",)
+    assert base.provenance.nobs == moved.provenance.nobs == 187
+    assert base.provenance.data_fingerprint != moved.provenance.data_fingerprint
+    # unchanged data, or a change before the span (not read), keep the fingerprint
+    assert _arma_garch_fit(_regression_data()).provenance.data_fingerprint == base.provenance.data_fingerprint
+    assert _arma_garch_fit(_regression_data(shift_before=1.0)).provenance.data_fingerprint == base.provenance.data_fingerprint
+
+
+def test_arma_garch_fit_goes_out_of_date_when_a_conditioned_on_period_changes(tmp_path):
+    """A dialog fit with ARMA errors and a GARCH variance is out of date when x changes in its conditioned-on first
+    period; data read again unchanged leave it up to date, also in a project saved and opened again. A project saved
+    before the fingerprint covered those periods (its fit's fingerprint the rows used alone) opens up to date, its fit
+    made again with the new fingerprint."""
+    from dataclasses import replace
+
+    from pymetrix._capture import data_fingerprint
+    from pymetrix.commands import FitEquation, Session, load_project, save_project
+
+    session = Session()
+    session.objects["data"] = _regression_data()
+    session.run(FitEquation("y ~ x", method="ML", ar="1", variance="GARCH", start="2001-01", name="fit"))
+    session.run_code("data = data.with_series(y=data['y'])")  # the same values again
+    assert session.stale() == {}
+    reopened = load_project(save_project(session, tmp_path / "arma_garch.pymx"))
+    assert reopened.stale() == {}
+    fit = session["fit"]
+    older = data_fingerprint(session["data"], ["x", "y"], fit.resid.index)  # as recorded before
+    assert older != fit.provenance.data_fingerprint
+    object.__setattr__(fit, "provenance", replace(fit.provenance, data_fingerprint=older))
+    reopened = load_project(save_project(session, tmp_path / "older.pymx"))
+    assert reopened.stale() == {}
+    assert reopened["fit"].provenance.data_fingerprint != older
+    session.run_code("data = data.with_series(x=data['x'].where(data['x'].index != data['x'].index[12], 9.0))")
+    assert session.stale() == {"fit": "x in data has changed since fit was computed"}

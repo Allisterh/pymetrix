@@ -679,7 +679,7 @@ def _fit_arma_garch(method: Any, eq: Equation, data: Dataset, d: LinearDesign) -
         resid=pd.Series(e, index=index, name="resid"),
         fitted=pd.Series(y[p:] - e, index=index, name="fitted"),
         stats=_stats(n - p, len(names), ll, persistence=persistence(x), r2=float(1 - np.sum(e ** 2) / tss) if tss else float("nan")),
-        provenance=provenance(eq, method, data, index, d.dropped),
+        provenance=provenance(eq, method, data, index, d.dropped, read=d.index),  # the conditioned-on periods' data too
         design=pd.DataFrame(X, index=d.index, columns=d.names),
         extra={
             "converged": _converged(result),
