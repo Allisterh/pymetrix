@@ -528,3 +528,4 @@ register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BI
 from . import connector_search  # noqa: E402,F401  (the searchers of these three connectors)
 from . import canada  # noqa: E402,F401  (statcan:// and boc://: Statistics Canada and the Bank of Canada)
 from . import dbnomics  # noqa: E402,F401  (dbnomics://: DBnomics, which keeps each original provider's name and terms)
+from . import philly  # noqa: E402,F401  (philly://: the Philadelphia Fed's Real-Time Data Set for Macroeconomists)

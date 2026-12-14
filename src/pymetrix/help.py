@@ -1681,6 +1681,10 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
 
     Vintages. read_vintages("GDPC1") reads every vintage of a FRED series from ALFRED (a FRED API key is needed): a
     table of reference periods by vintage date, with each period's first, second and latest release.
+    read_vintages("philly://ROUTPUT") reads the Philadelphia Fed's Real-Time Data Set for Macroeconomists instead
+    (no key; ?vintages=monthly for its monthly vintages) into the same table, each vintage dated as the Bank's
+    documentation dates it: the 15th of the quarter's middle month (1965Q4: 15 November 1965) or of the month
+    (1998M11: 15 November 1998). Dataset.read("philly://ROUTPUT?vintage=1998Q4") reads one vintage.
     revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
     Mankiw and Shapiro's two views of them: news (the first release is an efficient forecast, so the revision is
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
@@ -2049,7 +2053,8 @@ add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
           ("forecast-workflow", "surveillance-heatmaps"))
 add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
-    fred:// for FRED (and ALFRED's vintages), worldbank:// for the World Bank's
+    fred:// for FRED (and ALFRED's vintages), philly:// for the Philadelphia Fed's
+    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
     Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
     Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the
