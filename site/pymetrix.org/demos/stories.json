@@ -634,6 +634,96 @@
      "alt": "The model's policy rate after the same shock for five values of its persistence, overlaid."
     }
    ]
+  },
+  {
+   "slug": "new-keynesian",
+   "label": "New Keynesian estimation",
+   "title": "How strongly has the Fed responded to inflation?",
+   "demo": "nk_estimation",
+   "demo_name": "New Keynesian estimation",
+   "source": "FRED (BEA, CBO, Federal Reserve Board) · vintage of 11 December 2026 · frozen snapshot",
+   "requires": "the macro add-on (pymetrix-macro)",
+   "capture_commit": "9d4a1826a35db8b7a63ce7893207f8a33dc53138",
+   "intro": {
+    "kicker": "Bayesian estimation",
+    "headline": "A New Keynesian model of the US, 1985–2019",
+    "method": "The three-equation New Keynesian model (Galí 2015) with AR(1) demand and cost-push shocks, fitted by the Kalman filter to the CBO output gap, PCE inflation and the federal funds rate, 1985Q1–2019Q4. Priors after Smets and Wouters (2007); the posterior mode, then random-walk Metropolis–Hastings, 2 chains of 3,000 draws.",
+    "points": [
+     "The funds rate’s response to inflation, φπ, is about 2.4 (90% interval 2.13–2.61), against a prior centred on 1.5",
+     "That holds with the response to the output gap fixed at 0.125; with 0.5 it is about 1.2",
+     "Every parameter is identified, though the Phillips curve’s slope and the size of cost-push shocks are almost collinear"
+    ],
+    "graphic": "irf"
+   },
+   "slides": [
+    {
+     "title": "Start from a model with a source for every value",
+     "caption": "The output gap (real GDP against the CBO’s potential), PCE inflation and the federal funds rate, from FRED’s data as published on 11 December 2026. The New Keynesian template observes the gap itself and has AR(1) demand and cost-push shocks; each value and each prior names its source.",
+     "image": "demos/new-keynesian/01",
+     "alt": "The template's parameters with their status and a source column: Galí (2015) for sigma and beta, Taylor (1993) for phi_y, Smets and Wouters (2007) for the priors.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Find the posterior mode",
+     "caption": "Eight parameters estimated by the Kalman filter on 1985Q1–2019Q4 (140 quarters): φπ 2.35, a Phillips-curve slope of 0.64 and interest-rate smoothing of 0.86. The log likelihood is −445.4.",
+     "image": "demos/new-keynesian/02",
+     "alt": "Estimates with standard errors, priors and bounds; the log likelihood and log posterior.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Sample the posterior",
+     "caption": "Random-walk Metropolis–Hastings, 2 chains of 3,000 draws after 3,000 of burn-in. Acceptance rates are 0.29 and 0.25, and every R-hat is 1.02 or below. φπ’s posterior mean is 2.37.",
+     "image": "demos/new-keynesian/03",
+     "alt": "Posterior table: prior, mode, mean, median, 90% HPD interval, R-hat and effective draws for each parameter, with acceptance rates and the marginal density below.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Compare φπ’s posterior with its prior",
+     "caption": "The answer: the funds rate moves about 2.4 points for each point of inflation (90% HPD 2.13–2.61), well above the Normal(1.5, 0.25) prior. The data move φπ about 3.5 prior standard deviations.",
+     "image": "demos/new-keynesian/04",
+     "alt": "Prior (dashed) and posterior densities of the eight parameters; the first panel, phi_pi, has its posterior centred near 2.4, right of the prior.",
+     "note": "Conditional on the gap response fixed at 0.125. The rule is linear, though the sample includes the zero lower bound of 2009–15.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Check what the data can identify",
+     "caption": "The moments’ Jacobian has full rank (8 of 8), so every parameter is identified. The Phillips curve’s slope and the cost-push shock’s size are almost collinear (0.999): a steeper curve with smaller shocks moves inflation much as a flatter one with larger shocks. φπ is clearly identified.",
+     "image": "demos/new-keynesian/05",
+     "alt": "Iskrev identification table: sensitivity, collinearity, the most similar parameter and the status of each.",
+     "crop": [
+      322,
+      48,
+      1278,
+      730
+     ]
+    },
+    {
+     "title": "Trace the shocks, with posterior bands",
+     "caption": "Impulse responses at 200 posterior draws, the median with a 90% band. A policy shock lowers the output gap about 0.2% on impact and fades within a year. Demand and cost-push shocks persist (AR coefficients 0.96 and 0.97).",
+     "image": "demos/new-keynesian/06",
+     "alt": "A grid of impulse responses of the output gap, inflation, the policy rate and the two shock processes to the demand, cost-push and policy shocks, with shaded bands."
+    }
+   ]
   }
  ]
 }

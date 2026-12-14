@@ -15,7 +15,7 @@ CONTENT = json.loads((SITE / "demos" / "stories.json").read_text(encoding="utf-8
 def test_each_story_is_a_demo_named_as_the_app_names_it():
     stories = CONTENT["stories"]
     assert [s["slug"] for s in stories] == ["capital-flows", "gdp-nowcasting", "debt-sustainability", "canada-qpm",
-                                            "consumption", "forecast-round", "zero-lower-bound"]
+                                            "consumption", "forecast-round", "zero-lower-bound", "new-keynesian"]
     for story in stories:
         assert story["demo"] in demos.demos(), story["demo"]
         assert story["demo_name"] == demos.title(story["demo"])  # "Try this demo" names it as File -> Open demo project...
