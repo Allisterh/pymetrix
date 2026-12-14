@@ -105,7 +105,7 @@ def test_its_needs_title_and_opening_windows(built):
 
 def test_the_walkthrough_and_the_demo_point_to_each_other():
     page = (ROOT / "docs" / "teaching-forecasting.md").read_text(encoding="utf-8")
-    assert 'pymetrix.demo("forecast_comparison")' in page and "Comparing forecasts" in page
+    assert "pymetrix.demo('forecast_comparison')" in page and "Comparing forecasts" in page
     assert "teaching-forecasting.md" in (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     assert "docs.pymetrix.org/teaching-forecasting/" in inspect.getsource(import_module("pymetrix.demos"))
 
@@ -179,3 +179,31 @@ def test_the_live_version_reads_alfred_with_the_same_results(alfred, built):
     assert np.allclose(a[["pi", "gap"]].to_numpy(float), b[["pi", "gap"]].to_numpy(float))
     for name in (*BACKTESTS, "combination"):
         assert np.allclose(s[name].errors["error"].to_numpy(float), built[name].errors["error"].to_numpy(float)), name
+
+
+def test_opening_it_in_the_app_shows_its_headline_windows():
+    """File -> Open demo project...: the three windows open, Clark-West's test on top and selected in Objects."""
+    import os
+
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from pymetrix.commands import Session
+    from pymetrix.demos import headline
+    from pymetrix.ui.qt import main_window
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    window = main_window(Session())
+    try:
+        window.resize(1366, 768)
+        window.show()
+        window.open_demo("forecast_comparison")
+        QtWidgets.QApplication.processEvents()
+        windows, _ = headline("forecast_comparison")
+        assert len(window.mdi.subWindowList()) == len(windows)
+        top = window.mdi.activeSubWindow()
+        assert top.windowTitle().startswith("cw_mean_ar — ") and top.widget().current_title() == "Result"
+        assert window.objects.currentItem().text(0) == "cw_mean_ar"
+        assert window.statusBar().currentMessage().startswith("Demo forecast_comparison: ")
+    finally:
+        window.state["session"].dirty = False
+        window.close()

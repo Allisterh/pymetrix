@@ -87,13 +87,15 @@ With the environment active, in the `examples/forecasting` folder:
 python -c "import pymetrix; print(pymetrix.__version__)"
 jupyter nbconvert --to notebook --execute F1_loss_and_efficiency.ipynb --output F1_check.ipynb
 jupyter nbconvert --to notebook --execute F2_comparing_forecasts.ipynb --output F2_check.ipynb
+python -c "import pymetrix; print(pymetrix.demo('forecast_comparison')['cw_mean_ar'])"
 pymetrix-gui --demo forecast_comparison
 ```
 
 The first line prints `0.1.0a28`. The next two run labs F1 and F2 from start to finish and write copies with their
 outputs (about 10 and 20 seconds, starting the kernel included); an error in any cell stops the command and names
-the cell. Open `F2_check.ipynb`: if the cell of section 5 prints "skipped: ...", `arch` is missing. The last line
-opens the app on the demo (it takes about ten seconds to build); close it when its three windows have appeared.
+the cell. Open `F2_check.ipynb`: if the cell of section 5 prints "skipped: ...", `arch` is missing. The fourth line
+builds the demo without the app (about ten seconds) and prints its Clark-West test, with a p-value of 0.0225. The
+last opens the app on the same demo; close it when its three windows have appeared.
 
 In a clone of the repository, `python -m pytest tests/test_forecasting_course.py` runs all six labs and checks their
 conclusions.
