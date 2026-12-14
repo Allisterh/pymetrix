@@ -724,6 +724,96 @@
      "alt": "A grid of impulse responses of the output gap, inflation, the policy rate and the two shock processes to the demand, cost-push and policy shocks, with shaded bands."
     }
    ]
+  },
+  {
+   "slug": "forecast-comparison",
+   "label": "Comparing forecasts",
+   "title": "Can we tell which forecast of US inflation is best?",
+   "demo": "forecast_comparison",
+   "demo_name": "Comparing forecasts",
+   "source": "FRED (BEA, CBO) · vintage of 11 December 2026 · frozen snapshot",
+   "requires": null,
+   "capture_commit": "3292398283b8595ddd9471df2f081cbc6ad283a1",
+   "intro": {
+    "kicker": "Forecast evaluation",
+    "headline": "Four rival forecasts of US inflation, 2000–2019",
+    "method": "PCE inflation one quarter ahead from the prevailing mean, an AR(4), the AR(4) with the output gap and simple exponential smoothing, each re-estimated every quarter on an expanding window from 1985 and scored on the 80 quarters 2000Q1–2019Q4. Diebold–Mariano and Clark–West tests, an equal-weight combination, and the densities’ PIT, Berkowitz and coverage tests.",
+    "points": [
+     "Diebold–Mariano cannot tell the mean from the AR(4) (p 0.85); Clark–West, the test for nested models, can (p 0.023)",
+     "The output gap adds nothing, and the equal-weight combination has the lowest RMSE, 1.63",
+     "The AR(4)’s 90% intervals cover 90% of outcomes, but its PITs fail Berkowitz’s test at 5%"
+    ],
+    "graphic": "scatter"
+   },
+   "slides": [
+    {
+     "title": "Line up the rivals",
+     "caption": "PCE inflation (annualised) and the CBO output gap, from FRED’s data as published on 11 December 2026. Four forecasts of next quarter’s inflation, each first fitted on 1985Q1–1999Q4: the prevailing mean, an AR(4), the AR(4) with last quarter’s gap (a backward-looking Phillips curve) and simple exponential smoothing. On that sample the gap’s coefficient is 0.06 (p 0.59).",
+     "image": "demos/forecast-comparison/01",
+     "alt": "The Phillips-curve equation's summary: inflation on four of its own lags and the lagged output gap, by least squares on 1985Q1-1999Q4, 60 observations; the gap's coefficient is 0.0638 with a p-value of 0.5935.",
+     "crop": [
+      338,
+      52,
+      1262,
+      722
+     ]
+    },
+    {
+     "title": "Backtest each one",
+     "caption": "Forecast → Backtest re-estimates each model at every origin from 1999Q4 to 2019Q3 on all the data since 1985, and forecasts one quarter ahead: 80 forecasts of 2000Q1–2019Q4. The mean’s RMSE is 1.69 points with a mean error of −0.61; the AR(4)’s is 1.66.",
+     "image": "demos/forecast-comparison/02",
+     "alt": "Two backtest accuracy tables side by side: the mean, 80 forecasts, RMSE 1.6866, MAE 1.1098, mean error -0.6087; the AR(4), RMSE 1.6633, MAE 1.0818, mean error -0.2801.",
+     "crop": [
+      338,
+      52,
+      1262,
+      722
+     ]
+    },
+    {
+     "title": "Use the test that fits the models",
+     "caption": "Diebold–Mariano cannot tell the mean from the AR(4): p 0.85. But the mean is nested in the AR(4), and for nested models Diebold–Mariano is undersized. Clark–West corrects for the noise of estimating the larger model and finds the AR(4) better: one-sided p 0.023.",
+     "image": "demos/forecast-comparison/03",
+     "alt": "Diebold-Mariano result (statistic 0.1958, p-value 0.8452, 80 observations) beside the Clark-West result (statistic 2.0041, p-value 0.0225, one-sided).",
+     "note": "Revised data throughout: the vintage of 11 December 2026, not what forecasters saw at each origin.",
+     "crop": [
+      338,
+      52,
+      1262,
+      722
+     ]
+    },
+    {
+     "title": "Ask whether the gap helps",
+     "caption": "Adding the output gap to the AR(4) makes the forecasts no better: Clark–West’s p is 0.60, in line with Atkeson and Ohanian (2001). Exponential smoothing and the AR(4) cannot be told apart either: Diebold–Mariano’s p is 0.60.",
+     "image": "demos/forecast-comparison/04",
+     "alt": "Clark-West test of the AR(4) against the AR(4) with the gap (statistic -0.2545, p-value 0.6004) beside Diebold-Mariano for smoothing against the AR(4) (statistic 0.5240, p-value 0.6018).",
+     "crop": [
+      338,
+      52,
+      1262,
+      722
+     ]
+    },
+    {
+     "title": "Combine them",
+     "caption": "Forecast → Combine forecasts averages the four with equal weights. The combination has the lowest RMSE, 1.63, and the best log score, yet Diebold–Mariano cannot call it better than the AR(4) (p 0.42). Eighty quarters cannot rank forecasts this close; equal weights are the safe choice.",
+     "image": "demos/forecast-comparison/05",
+     "alt": "The equal-weight combination's accuracy (80 forecasts, RMSE 1.6266, MAE 1.0505, mean error -0.2908) beside its Diebold-Mariano test against the AR(4) (statistic -0.8149, p-value 0.4176).",
+     "crop": [
+      338,
+      52,
+      1262,
+      722
+     ]
+    },
+    {
+     "title": "Check the densities",
+     "caption": "Each forecast comes with a normal density from its standard error. The AR(4)’s PIT histogram is lumpy, and its PITs fail Berkowitz’s test at 5% (p 0.038) though its 90% intervals hold 90% of outcomes. The combination’s density, a linear pool of the four, passes (p 0.14).",
+     "image": "demos/forecast-comparison/06",
+     "alt": "The AR(4) backtest's PIT histogram for 80 one-quarter forecasts, uneven around the flat line at 1, beside the combination's evaluation tests: efficiency p 0.2110, Berkowitz p 0.1381, Christoffersen p 0.5485."
+    }
+   ]
   }
  ]
 }
