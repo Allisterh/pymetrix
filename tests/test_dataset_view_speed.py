@@ -3,7 +3,7 @@
 Its Data view was a table widget filled with one item a cell before the window opened: a 36,000 × 16 panel took 17.5
 seconds (the app frozen meanwhile) and a 240,000 × 64 one did not open in 20. The view is now a model over the data,
 each cell formatted when it is drawn (``pymetrix.ui.table_model``), and a graph is drawn when its view is first picked.
-Timed here with generous slack (about 0.3 s and 1.7 s on a 4-core Linux machine); the rest checks that the cells read,
+Timed here with generous slack (about 0.3 s and 1.7 s on a 4-core Linux machine, bounds of 4 s and 30 s); the rest checks that the cells read,
 align, sort and copy as the table widget's did."""
 
 import os
@@ -66,11 +66,13 @@ def _close(window) -> None:
 
 
 @pytest.mark.timing
-@pytest.mark.parametrize(("entities", "width", "bound"), [(300, 16, 2.0), (2000, 64, 10.0)])
+@pytest.mark.parametrize(("entities", "width", "bound"), [(300, 16, 4.0), (2000, 64, 30.0)])
 def test_a_large_panel_opens_in_a_moment(app, entities, width, bound):
-    """36,000 × 16 (17.5 s before) under 2 s, 240,000 × 64 (not done in 20 s before) under 10 s: about 5 times what
-    a 4-core Linux machine takes. The GUI's first queued event waits no longer than the window takes. The best of up
-    to three openings (the marker's rule): a loaded runner's first opening also pays for what is made once."""
+    """36,000 × 16 (17.5 s before) under 4 s, 240,000 × 64 (not done in 20 s before; filled a cell at a time, as
+    17.5 s for 576,000 cells, its 15.4 million would take minutes) under 30 s: over 10 times what a 4-core Linux
+    machine takes, as a macOS runner busy with the other test processes has taken 13 to 16 s. The GUI's first queued
+    event waits no longer than the window takes. The best of up to three openings (the marker's rule): a loaded
+    runner's first opening also pays for what is made once."""
     data = _panel(entities, width)
     for attempt in range(3):
         took, delay, tabs, window = _open(app, data)

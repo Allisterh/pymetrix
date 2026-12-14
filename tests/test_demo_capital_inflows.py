@@ -195,12 +195,16 @@ def test_its_provenance_names_both_imf_reads_and_their_dates():
 def test_a_shared_copy_opens_untrusted_and_its_script_carries_the_imf_data(tmp_path, monkeypatch, offline):
     import json
     import runpy
+    from dataclasses import replace
     from zipfile import ZipFile
 
     from pymetrix.commands import load_project, save_project
     from pymetrix.commands.script_export import export_script
 
     s = demo("capital_inflows")
+    # its steps as quick ones: timed as they ran, a step of a slow runner can take EXPENSIVE seconds, and the reopened
+    # (Manual) project then defers it rather than rebuilding it, which this test is about
+    s.history[:] = [replace(r, seconds=0.0) for r in s.history]
     project = save_project(s, tmp_path / "flows.pymx")
     with ZipFile(project) as archive:
         assert json.loads(archive.read("manifest.json"))["datasets"] == ["flows", "gdp"]  # the snapshots, as read

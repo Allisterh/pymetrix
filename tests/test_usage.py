@@ -414,3 +414,27 @@ def test_the_help_topic_says_what_is_counted_and_how_to_stop():
     text = topic("report-a-problem").text
     for words in ("Usage summary", "usage_summary(", "clear_usage(", "count_usage(", "never", "usage.json"):
         assert words in text, words
+
+
+def test_a_flush_that_cannot_take_the_lock_keeps_its_counts_for_later(counted):
+    """Another pymetrix still writing after LOCK_SECONDS: the counts are not written over its (which lost one of the
+    two), they wait for the next flush; the flush at exit, with no later one, writes anyway."""
+    usage.flush()
+    before = (counted / "usage.json").read_bytes() if (counted / "usage.json").exists() else None
+    _session().run(FitEquation("c ~ y", name="fit"))
+    lock = counted / (usage.FILE_NAME + ".lock")
+    lock.write_text("")  # held by another process, not stale
+    try:
+        assert usage.flush(wait=0.05) is False and usage.counting()
+        assert ((counted / "usage.json").read_bytes() if (counted / "usage.json").exists() else None) == before
+    finally:
+        lock.unlink()
+    assert usage.flush()
+    assert _file(counted)["commands"]["pymetrix:fit_equation"]["count"] == 1
+    _session().run(FitEquation("c ~ y", name="fit"))
+    lock.write_text("")
+    try:
+        assert usage.flush(wait=0.05, final=True)  # at exit: written anyway
+    finally:
+        lock.unlink()
+    assert _file(counted)["commands"]["pymetrix:fit_equation"]["count"] == 2

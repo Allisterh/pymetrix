@@ -467,10 +467,13 @@ def test_the_disaggregation_dialog_with_a_matrix_soft_and_seasonal_options(econo
         s.objects[name] = obj
     fit = s.run(Disaggregate("gdp ~ ip", "low", method="litterman", aggregation="C", soft=2.0, add_to_high=False))
     api = TemporalDisaggregation("gdp ~ ip", "litterman", soft=2.0).fit(low, quarterly, aggregation=C)
-    assert np.array_equal(fit.series, api.series)
+    # the same fit, not the same bits: Litterman's rho is found by an optimiser (to 1e-8), which carries a last-bit
+    # difference of the linear algebra between two runs (threaded BLAS, an array's alignment: seen with the oldest
+    # NumPy) into the digits after the eighth or so
+    np.testing.assert_allclose(fit.series, api.series, rtol=1e-7, atol=0)
     script = s.script()
     assert "TemporalDisaggregation(formula='gdp ~ ip', method='litterman', soft=2.0).fit(low, data, aggregation=C)" in script
-    assert np.array_equal(_replay(s, "disaggregation", low=low, data=quarterly, C=C).series, fit.series)
+    np.testing.assert_allclose(_replay(s, "disaggregation", low=low, data=quarterly, C=C).series, fit.series, rtol=1e-7, atol=0)
     path = tmp_path / "C.csv"
     C.to_frame().to_csv(path)
     s.run(Disaggregate("gdp ~ ip", "low", method="denton-additive", aggregation_file=str(path), name="by_file", add_to_high=False))

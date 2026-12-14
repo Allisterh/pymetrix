@@ -367,9 +367,13 @@ def _merge(into: dict[str, Any], delta: dict[str, Any]) -> dict[str, Any]:
     return into
 
 
-def flush() -> bool:
+def flush(*, wait: float | None = None, final: bool = False) -> bool:
     """Write the pending counts, merged with the file as it is now (another pymetrix may have written since).
-    Returns whether anything was written; a failure switches counting off for this run, silently."""
+    Returns whether anything was written; a failure switches counting off for this run, silently.
+
+    Another pymetrix holding the file's lock for longer than ``wait`` seconds (``LOCK_SECONDS``): the counts stay
+    pending for the next flush, rather than being written over that writer's (which lost one of the two). ``final``
+    (at exit, when there is no next flush): write anyway after the wait."""
     global _last_flush, _pending
     from ._atomic import replacing
 
@@ -385,7 +389,11 @@ def flush() -> bool:
         try:
             path = usage_file()
             path.parent.mkdir(parents=True, exist_ok=True)
-            with _file_lock(path):  # another pymetrix writing now: its counts are merged, not lost
+            # another pymetrix writing now: its counts are merged, not lost
+            with _file_lock(path, LOCK_SECONDS if wait is None else wait) as state:
+                if state == "busy" and not final:
+                    _pending = _merge(delta, _pending)  # its writer is still at it: written next time
+                    return False
                 try:
                     data = _merge(_read(), delta)
                 except (TypeError, ValueError, AttributeError):  # a file of the right kind holding the wrong things
@@ -399,23 +407,30 @@ def flush() -> bool:
             return False
 
 
-LOCK_SECONDS = 2.0  # how long a write waits for another pymetrix's; a lock older than STALE_LOCK was left by a crash
+LOCK_SECONDS = 2.0  # how long a flush waits for another pymetrix's write; a lock older than STALE_LOCK was left by a crash
+EXIT_LOCK_SECONDS = 10.0  # how long the flush at exit waits before writing anyway (there is no later flush)
 STALE_LOCK = 30.0
 
 
 @contextmanager
-def _file_lock(path: Path) -> Iterator[None]:
-    """Hold ``usage.json.lock`` while reading, merging and replacing the file; after ``LOCK_SECONDS`` without it,
-    write anyway (the last writer wins: the file is replaced whole, never left half-written)."""
+def _file_lock(path: Path, wait: float = LOCK_SECONDS) -> Iterator[str]:
+    """Hold ``usage.json.lock`` while reading, merging and replacing the file. Yields "held"; "busy" when another
+    pymetrix still held it after ``wait`` seconds (the caller keeps its counts for later, or writes anyway: the last
+    writer wins, the file is replaced whole, never left half-written); "unlocked" when no lock can be made here (a
+    folder that refuses it: the write goes ahead without one)."""
     lock = path.with_name(FILE_NAME + ".lock")
-    held = False
-    deadline = time.monotonic() + LOCK_SECONDS
+    state = "unlocked"
+    deadline = time.monotonic() + wait
     while True:
         try:
             os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-            held = True
+            state = "held"
             break
-        except FileExistsError:
+        except OSError as exc:
+            # FileExistsError: another pymetrix holds it; PermissionError: on Windows, a lock another pymetrix is
+            # deleting refuses for a moment (tried again; refused throughout, it is a folder that refuses locks)
+            if not isinstance(exc, (FileExistsError, PermissionError)):
+                break
             try:
                 if time.time() - lock.stat().st_mtime > STALE_LOCK:
                     lock.unlink(missing_ok=True)
@@ -423,14 +438,13 @@ def _file_lock(path: Path) -> Iterator[None]:
             except OSError:
                 pass
             if time.monotonic() > deadline:
+                state = "busy" if isinstance(exc, FileExistsError) else "unlocked"
                 break
             time.sleep(0.01)
-        except OSError:
-            break
     try:
-        yield
+        yield state
     finally:
-        if held:
+        if state == "held":
             try:
                 lock.unlink(missing_ok=True)
             except OSError:
@@ -439,7 +453,7 @@ def _file_lock(path: Path) -> Iterator[None]:
 
 def _flush_at_exit() -> None:
     try:
-        flush()
+        flush(wait=EXIT_LOCK_SECONDS, final=True)
     except Exception:  # noqa: BLE001
         pass
 

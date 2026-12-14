@@ -3,6 +3,7 @@
 save that fails leaves no figures' folder behind."""
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -85,6 +86,9 @@ def stale_session(tmp_path):
     s.run(FitEquation("y ~ x", name="fit"))
     s.run(EditData("data", '[["y", ["2000Q1"], 900]]'))
     assert "fit" in s.stale()
+    # the steps as quick ones: timed as they ran, a slow runner's first load or fit can take EXPENSIVE seconds, and a
+    # reopened Manual project then defers it (``compute`` first) rather than replaying it, which these tests are about
+    s.history[:] = [replace(r, seconds=0.0) for r in s.history]
     return s
 
 

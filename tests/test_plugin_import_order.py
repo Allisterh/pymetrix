@@ -114,7 +114,10 @@ CORE_FIRST_OPEN = textwrap.dedent("""
     assert list(manifest["plugins"]) == ["pymetrix"], manifest["plugins"]
     assert [s["id"] for s in steps] == ["pymetrix:load_example", "pymetrix:fit_equation"], steps
     s = load_project(sys.argv[1], trust=True)
-    assert "fit" in s.objects and s.history[-1].ok
+    # a step that took EXPENSIVE seconds or more when saved (the first fit of a cold process on a slow runner can) is
+    # deferred on opening in Manual mode rather than run: compute it, as the user would
+    s.compute()
+    assert "fit" in s.objects and s.history[-1].ok, [(r.ok, r.deferred, r.error, r.seconds) for r in s.history]
     space = {}
     exec(open(sys.argv[2]).read(), space)  # the session's script runs where the plugin is not imported
     assert "fit" in space

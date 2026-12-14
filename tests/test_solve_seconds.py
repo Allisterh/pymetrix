@@ -76,11 +76,14 @@ class _Sleepy:
 
 
 def test_the_seconds_are_each_periods_own():
-    solution = _model().solve(_data(), SPAN, solver=_Sleepy(3, 0.2))
+    """The pause shows in its period alone: not spread over the periods (each would have a fraction of it), not
+    carried into the later ones (four periods would have it). One other period may be as slow on a loaded machine,
+    which stalls a process now and then (half a second, once, on a macOS runner): that is not the pause."""
+    pause = 0.5
+    solution = _model().solve(_data(), SPAN, solver=_Sleepy(3, pause))
     seconds = _seconds(solution)
-    assert seconds[3] >= 0.2
-    assert max(seconds[:3] + seconds[4:]) < 0.2
-    assert int(np.argmax(seconds)) == 3
+    assert seconds[3] >= pause, seconds
+    assert len([s for i, s in enumerate(seconds) if i != 3 and s >= pause]) <= 1, seconds
 
 
 def test_a_failed_solve_carries_the_seconds_of_the_periods_it_reached():

@@ -106,23 +106,24 @@ def test_compiling_pays_on_any_machine(monkeypatch):
     data = _flat(model, 30)  # machine (tests run in parallel) cannot swamp it; the ratio here is about 17 for it
     span, scenario = ("1995", "2024"), Scenario(set={"ex0": {"1996": 1.0}})
 
-    def timed() -> tuple[float, float]:
-        """The fastest of ten runs of each: the least disturbed by whatever else the machine is doing."""
-        ss = model.steady_state()
+    def once() -> tuple[float, float]:
+        start = time.perf_counter()
         model.linearize(ss)
-        model.solve(data, span, scenario, solver=PerfectForesight(terminal="steady_state"))  # warm
-        linear, stacked = [], []
-        for _ in range(10):
-            start = time.perf_counter()
-            model.linearize(ss)
-            middle = time.perf_counter()
-            model.solve(data, span, scenario, solver=PerfectForesight(terminal="steady_state"))
-            linear.append(middle - start)
-            stacked.append(time.perf_counter() - middle)
-        return min(linear), min(stacked)
+        middle = time.perf_counter()
+        model.solve(data, span, scenario, solver=PerfectForesight(terminal="steady_state"))
+        return middle - start, time.perf_counter() - middle
 
-    linearise, simulate = timed()
-    monkeypatch.setattr(fast, "ENABLED", False)
-    linearise_slow, simulate_slow = timed()
+    ss = model.steady_state()
+    runs: dict[bool, list[tuple[float, float]]] = {True: [], False: []}
+    for compiled in (True, False):  # warm, each way
+        monkeypatch.setattr(fast, "ENABLED", compiled)
+        once()
+    for _ in range(10):  # the two ways in turn, so that a busy spell of the machine slows both, not one of them
+        for compiled in (True, False):
+            monkeypatch.setattr(fast, "ENABLED", compiled)
+            runs[compiled].append(once())
+    # the fastest of ten runs of each: the least disturbed by whatever else the machine is doing
+    linearise, simulate = (min(r[k] for r in runs[True]) for k in (0, 1))
+    linearise_slow, simulate_slow = (min(r[k] for r in runs[False]) for k in (0, 1))
     assert linearise_slow > 3 * linearise, (linearise_slow, linearise)  # about 6.6 times when written
     assert simulate_slow > 3 * simulate, (simulate_slow, simulate)  # about 8 times when written
