@@ -492,3 +492,29 @@ def test_a_project_saved_before_load_snapshots_opens_as_it_did(data, tmp_path):
     pd.testing.assert_frame_equal(reopened["data"].frame, s["data"].frame)
     fresh = Equation("y ~ x").fit(s["data"])  # the one copy of the data it kept, as before
     np.testing.assert_allclose(reopened["fit"].params.values, fresh.params.values)
+
+
+def test_a_setting_that_equals_an_objects_name_is_not_a_read():
+    """A heatmap ordered by group, beside a dataset named ``group``: the choice is a setting, not the dataset."""
+    from pymetrix.commands.surveillance import MakeSurveillanceHeatmap
+
+    s = Session()
+    s.objects["wide"] = Dataset.example("sample_macro")
+    s.objects["group"] = Dataset.example("grunfeld")
+    series = s["wide"].names[:3]
+    s.run(MakeSurveillanceHeatmap(", ".join(series), data="wide", groups=f"a: {series[0]} {series[1]}; b: {series[2]}",
+                                  order="group", name="ordered"))
+    assert set(s.history[-1].reads) == {"wide"}
+    s.objects["group"] = Dataset.example("grunfeld").derive(extra="invest * 2")
+    assert "ordered" not in s.stale()
+
+
+def test_settings_are_not_read_fields_but_text_fields_naming_objects_are():
+    from pymetrix.commands.figures import FigureOptions
+    from pymetrix.commands.session import _read_fields
+    from pymetrix.commands.surveillance import MakeSurveillanceHeatmap
+
+    heatmap = set(_read_fields(MakeSurveillanceHeatmap))
+    assert "data" in heatmap
+    assert not {"order", "series", "name"} & heatmap
+    assert "source" in _read_fields(FigureOptions)  # a figure named in a text field is still an input

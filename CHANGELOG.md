@@ -413,6 +413,12 @@
 
 ### Fixed
 
+- **A setting that equals an object's name is not a read.** A dialog's fields counted as reads whenever their text
+  matched an object's name, so a surveillance heatmap ordered by group (`order="group"`) depended on a dataset named
+  `group` and went out of date when it changed. Settings (choices, numbers, checkboxes, periods, series, levels,
+  columns and file paths) are not reads now; fields that can name an object, such as the figure a text field names in
+  Figure options, still are.
+
 - **An equation with ARMA errors and a GARCH variance fingerprints the periods it conditions on.** Its likelihood
   conditions on the first p periods, which are not in its sample but whose data move the estimates, and its data
   fingerprint covered the sample alone: with `y ~ x`, AR(1) errors and GARCH(1,1), changing x in the first period

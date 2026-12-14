@@ -29,17 +29,52 @@ _MISSING = object()
 
 def _named_objects(cmd: Command, session: Session) -> set[str]:
     """The workspace objects a dialog command names in its fields (e.g. data="data", fit="fit"); its ``name``
-    field is where the result goes, not an input."""
-    from dataclasses import fields as dc_fields
-
+    field is where the result goes, not an input. Settings (choices, numbers, periods, series and the like, see
+    ``_SETTING_KINDS``) are not reads even when their text equals an object's name: a heatmap's ``order="group"``
+    beside a dataset ``group`` does not depend on the dataset."""
     names: set[str] = set()
-    for f in dc_fields(cmd):  # type: ignore[arg-type]
-        if f.name == "name":
-            continue
-        value = getattr(cmd, f.name)
+    for f in _read_fields(type(cmd)):
+        value = getattr(cmd, f, None)
         if isinstance(value, str):
             names |= {part.strip() for part in value.split(",") if part.strip() in session.objects}
     return names
+
+
+# Widget kinds whose value is a setting, never a workspace object. Every other kind (object, text, multiline,
+# hidden, named, formula...) can name one, so it stays a read: a missed read would leave a result current when its
+# input changed, a worse error than an extra one.
+_SETTING_KINDS = frozenset({"choice", "number", "checkbox", "period", "series", "level", "column", "file", "savefile"})
+_READ_FIELDS: dict[type, tuple[str, ...]] = {}
+
+
+def _read_fields(cls: type) -> tuple[str, ...]:
+    """The fields of a command class that may name workspace objects: all but ``name`` and those whose form widget
+    is a setting (``_SETTING_KINDS``)."""
+    if cls in _READ_FIELDS:
+        return _READ_FIELDS[cls]
+    from dataclasses import fields as dc_fields
+    from dataclasses import is_dataclass
+    from typing import Annotated, get_args, get_origin, get_type_hints
+
+    from ..forms import Widget
+
+    found: list[str] = []
+    if is_dataclass(cls):
+        try:
+            hints = get_type_hints(cls, include_extras=True)
+        except Exception:  # noqa: BLE001 - annotations that cannot be resolved: every field, as before
+            hints = {}
+        for f in dc_fields(cls):
+            if f.name == "name":
+                continue
+            hint = hints.get(f.name)
+            if get_origin(hint) is Annotated:
+                widget = next((e for e in get_args(hint)[1:] if isinstance(e, Widget)), None)
+                if widget is not None and widget.kind in _SETTING_KINDS:
+                    continue
+            found.append(f.name)
+    _READ_FIELDS[cls] = tuple(found)
+    return _READ_FIELDS[cls]
 
 
 def _without_secrets(cmd: Command, code: str, error: str | None, recorder: Any) -> tuple[Command, str, str | None]:
