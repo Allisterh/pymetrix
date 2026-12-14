@@ -78,6 +78,9 @@ example course's Lab 3.
 
 ## For instructors
 
+- **A session plan:** [Teaching a forecasting session](https://docs.pymetrix.org/teaching-forecasting/) sets up and runs one
+  class on labs F1 and F2 (installing, getting the labs, timings, the questions and their answers), ending in the
+  app's **Comparing forecasts** demo (`pymetrix.demo("forecast_comparison")`): the same tests on US inflation.
 - **Start here:** `00_start_here.ipynb` is this page as a notebook, because Jupyter opens notebooks formatted. It
   is made from this README: edit the README, then run `python tests/test_forecasting_course.py` to rebuild it.
   The same command rebuilds each lab's list of functions.

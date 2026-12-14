@@ -98,9 +98,10 @@ def test_a_demos_needs_are_the_dialogs_its_steps_run():
 def test_each_demo_has_a_title_for_people_and_an_unknown_one_its_id():
     from pymetrix.demos import title
 
-    assert [title(n) for n in demos()] == ["Forecast round", "Consumption function", "New Keynesian estimation",
-                                            "Monetary policy at the zero lower bound", "Capital inflows to emerging markets",
-                                            "Debt sustainability", "Treasury yield curve", "Real-time GDP nowcast",
+    assert [title(n) for n in demos()] == ["Forecast round", "Comparing forecasts", "Consumption function",
+                                            "New Keynesian estimation", "Monetary policy at the zero lower bound",
+                                            "Capital inflows to emerging markets", "Debt sustainability",
+                                            "Treasury yield curve", "Real-time GDP nowcast",
                                             "Quarterly projection model for Canada"]
     assert title("a_plugins_demo") == "a_plugins_demo"
 

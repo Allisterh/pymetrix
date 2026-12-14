@@ -135,6 +135,7 @@ nav:
       - Install: install.md
       - Modelling quickstart: modelling-quickstart.md
       - Case studies: case-studies.md
+      - Teaching a forecasting session: teaching-forecasting.md
       - Exercise packs: exercise-packs.md
   # filled in by the hook, in the pages' order
   - How do I: how-do-i/index.md

@@ -37,6 +37,18 @@
     (`dns`), a statistical benchmark rather than the market's expectation.
 
   Without pymetrix-finance the Start window says "Requires the finance plugin." and how to install it.
+- **A forecast comparison demo and a session plan for teaching forecasting.** `pymetrix.demo("forecast_comparison")`
+  (**File → Open demo project… → Comparing forecasts**) asks whether we can tell which forecast of US inflation is
+  best, on the FRED snapshot installed with pymetrix: four rival forecasts of PCE inflation one quarter ahead (the
+  prevailing mean, an AR(4), the AR(4) with the output gap, simple exponential smoothing), backtested on an expanding
+  window over 2000Q1-2019Q4; Diebold-Mariano cannot tell the mean from the AR(4) (p 0.85) where Clark-West, the test
+  for nested models, can (p 0.023); the gap adds nothing; an equal-weight combination has the lowest RMSE (1.63) and
+  the best log score; the AR(4)'s PITs fail Berkowitz's test at 5%. Every step is a dialog of the Forecast menu, and
+  `live=True` reads the same vintage from FRED. The new docs page
+  [Teaching a forecasting session](docs/teaching-forecasting.md) sets up and runs a class of two and a half hours on
+  the forecasting course pack's labs F1 and F2 and this demo: installing on Windows, macOS and Linux, getting the
+  labs, a command that runs a lab from start to finish, timings, what to run live, the questions and their answers,
+  the same steps in the app, and common problems.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
