@@ -34,6 +34,7 @@ def test_the_demo_builds_with_the_numbers_it_shows(built):
 
     s = built
     assert all(r.ok for r in s.history) and not s.dirty
+    assert s.stale() == {}  # nothing opens out of date: the dynamic model's sample is since_2000's, not treasury's
     assert "RunCode" not in [type(r.command).__name__ for r in s.history]  # every step a dialog: no typed code
     n = treasury_numbers(s)
     # the spread: 25 months in a row inverted, 2022-11 to 2024-11, against 10 before (2006-08 to 2007-05)
@@ -105,9 +106,9 @@ def test_its_script_reads_the_plugins_snapshot(built):
     script = built.script()
     assert "treasury = Dataset.example('treasury_yields')" in script
     assert "treasury = treasury.with_series(spread='y10 - m3')" in script
-    assert "treasury = treasury.with_sample(Sample(start='2000-01'))" in script
+    assert "since_2000 = since_2000.with_sample(Sample(start='2000-01'))" in script
+    assert "dns = dynamic_nelson_siegel(since_2000, " in script
     assert "curve = yield_curve(treasury, ['m3', 'm6', 'y1', 'y2', 'y3', 'y5', 'y7', 'y10', 'y20', 'y30']" in script
-    assert "dns = dynamic_nelson_siegel(treasury, " in script
 
 
 def test_it_saves_and_reopens_without_trusting_code(built, tmp_path, monkeypatch, tmp_path_factory):
@@ -154,7 +155,7 @@ def test_the_live_version_reads_fred_with_the_same_results(fred, built):
     s = demo("treasury_curve", live=True)
     assert all(r.ok for r in s.history), [str(getattr(r, "error", "")) for r in s.history if not r.ok]
     assert "RunCode" not in [type(r.command).__name__ for r in s.history]
-    assert len(fred) == 10 and all("fredgraph.csv?id=GS" in a for a in fred)
+    assert len(fred) == 20 and all("fredgraph.csv?id=GS" in a for a in fred)  # treasury, and since_2000
     names = ["m3", "m6", "y1", "y2", "y3", "y5", "y7", "y10", "y20", "y30", "spread"]
     assert np.allclose(s["treasury"].frame[names], built["treasury"].frame[names], equal_nan=True)
     live, offline_ = treasury_numbers(s), treasury_numbers(built)

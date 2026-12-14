@@ -779,7 +779,8 @@ def _treasury_curve(s: Any, live: bool = False) -> None:
     curvature of each month's curve, the decay estimated over the whole sample (curve; Diebold and Li 2006): the
     slope is the short end less the long, so it is positive when the curve is inverted. (5) The dynamic Nelson-Siegel
     model (Diebold, Rudebusch and Aruoba 2006), the factors' VAR(1), their shocks and each maturity's error estimated
-    together by the Kalman filter, on 2000-2026 (Set sample): on the whole sample the level's estimated mean is about
+    together by the Kalman filter, on 2000-2026 (the yields read again as since_2000, its sample set from 2000-01,
+    so that the results that read treasury do not go out of date): on the whole sample the level's estimated mean is about
     9%, the disinflation of the 1980s and 1990s, which a stationary VAR(1) reads as a mean to return to; and its
     forecast of every maturity a year ahead (dns, Forecast).
 
@@ -804,13 +805,17 @@ def _treasury_curve(s: Any, live: bool = False) -> None:
                            SetSample)
 
     finance = {n: _dialog(n) for n in ("FitYieldCurve", "FitDynamicNelsonSiegel")}  # the plugin's, or an error to install it
-    if live:  # FRED's ten H.15 series for the snapshot's months, renamed as the snapshot's
-        first, last = _T_SPAN
-        s.run(LoadFromConnector("fred", ",".join(fred for _, fred, _ in _T_YIELDS), start=first, end=last, name="treasury"))
-        for series, fred, _ in _T_YIELDS:
-            s.run(RenameSeries("treasury", fred.lower(), series))
-    else:  # the snapshot the plugin ships (public domain): no typed code, so a project opened without trust computes
-        s.run(LoadExample("treasury_yields", name="treasury"))
+
+    def read(name: str) -> None:
+        if live:  # FRED's ten H.15 series for the snapshot's months, renamed as the snapshot's
+            first, last = _T_SPAN
+            s.run(LoadFromConnector("fred", ",".join(fred for _, fred, _ in _T_YIELDS), start=first, end=last, name=name))
+            for series, fred, _ in _T_YIELDS:
+                s.run(RenameSeries(name, fred.lower(), series))
+        else:  # the snapshot the plugin ships (public domain): no typed code, so a project opened without trust computes
+            s.run(LoadExample("treasury_yields", name=name))
+
+    read("treasury")
     # (1) the spread, and the months it is negative
     s.run(GenerateSeries("spread", "y10 - m3", data="treasury"))
     s.run(SeriesInfo("treasury", "spread", json.dumps({"label": "10-year less 3-month Treasury yield", "units": "percentage points",
@@ -837,9 +842,11 @@ def _treasury_curve(s: Any, live: bool = False) -> None:
     # (4) Nelson-Siegel level, slope and curvature of every month's curve, the decay estimated over the whole sample
     yields = "; ".join(f"{series}: {years:g}" for series, _, years in _T_YIELDS)
     s.run(finance["FitYieldCurve"](yields, data="treasury", name="curve"))
-    # (5) the dynamic Nelson-Siegel model on 2000-2026, and its forecast a year ahead
-    s.run(SetSample("treasury", start=_T_DNS_FROM))
-    s.run(finance["FitDynamicNelsonSiegel"](yields, data="treasury", name="dns"))
+    # (5) the dynamic Nelson-Siegel model on 2000-2026, and its forecast a year ahead: the yields read again as
+    # since_2000, whose sample is set, so the results above, which read treasury, do not go out of date
+    read("since_2000")
+    s.run(SetSample("since_2000", start=_T_DNS_FROM))
+    s.run(finance["FitDynamicNelsonSiegel"](yields, data="since_2000", name="dns"))
 
 
 def us_snapshot_file(name: str) -> str:
