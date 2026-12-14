@@ -724,6 +724,97 @@
      "alt": "A grid of impulse responses of the output gap, inflation, the policy rate and the two shock processes to the demand, cost-push and policy shocks, with shaded bands."
     }
    ]
+  },
+  {
+   "slug": "treasury-curve",
+   "label": "Treasury yield curve",
+   "title": "How unusual was the Treasury curve’s inversion of 2022–25?",
+   "demo": "treasury_curve",
+   "demo_name": "Treasury yield curve",
+   "source": "FRED (Federal Reserve Board, H.15) · monthly, 1982–2026 · frozen snapshot",
+   "requires": "the finance add-on (pymetrix-finance)",
+   "capture_commit": "dc69ddb926a4418486b4a6f903e166999b02edd8",
+   "intro": {
+    "kicker": "Yield curves",
+    "headline": "The US Treasury curve, 1982–2026",
+    "method": "Constant-maturity Treasury yields at ten maturities, 3 months to 30 years (the Federal Reserve Board’s H.15, via FRED). The 10-year less 3-month spread beside the NBER’s recessions; Nelson–Siegel level, slope and curvature of every month’s curve (Diebold and Li 2006); a dynamic Nelson–Siegel model by the Kalman filter on 2000–2026 (Diebold, Rudebusch and Aruoba 2006).",
+    "points": [
+     "Inverted 25 months in a row, 2022-11 to 2024-11: the longest run since 1982 (10 months before, in 2006–07)",
+     "Each of the four earlier inversions was followed by a recession 9 to 17 months later; none is dated since this one",
+     "By 2026-09 the spread was +0.90 points, because short yields fell, not long ones"
+    ],
+    "graphic": "irf"
+   },
+   "slides": [
+    {
+     "title": "Watch the tightening",
+     "caption": "The 3-month yield rose from 0.06% in December 2021 to 5.60% in October 2023, the 2-year from 0.68% to 5.07%. The 10-year rose less, from 1.47% to 4.80%, so short yields ended above long ones. Since the first cut, in September 2024, the 3-month yield has fallen from 4.92% to 4.09% and the 10-year risen from 3.72% to 4.99%.",
+     "image": "demos/treasury-curve/01",
+     "alt": "The 3-month, 2-year, 10-year and 30-year Treasury yields from 2019 to 2026, with the FOMC’s decisions of March 2020, March 2022, July 2023 and September 2024 marked.",
+     "crop": [
+      336,
+      52,
+      1264,
+      744
+     ]
+    },
+    {
+     "title": "Measure the inversion",
+     "caption": "The 10-year less the 3-month yield was negative for 25 months in a row, November 2022 to November 2024, and in 30 of the 34 months to August 2025. The longest run before it was 10 months, in 2006–07. At its deepest, in May 2023, the spread was −1.74 points (3-month 5.31%, 10-year 3.57%).",
+     "image": "demos/treasury-curve/02",
+     "alt": "The 10-year less 3-month Treasury spread, 1982 to 2026, with NBER recessions shaded and a line at zero; the spread is below zero for most of 2022 to 2025.",
+     "note": "Each of the four earlier inversions (1989, 2000, 2006, 2019) was followed by an NBER recession 9 to 17 months after it began, the 2020 one the pandemic’s. None is dated after this one to September 2026; the NBER dates recessions months after they begin.",
+     "crop": [
+      336,
+      52,
+      1264,
+      744
+     ]
+    },
+    {
+     "title": "Fit every month’s curve",
+     "caption": "Nelson–Siegel level, slope and curvature for each of 537 months, with one decay estimated over the whole sample: 0.537, so the curvature loading peaks at about 3.3 years. The fit is within 4 to 12 basis points at each maturity, the 20-year the worst.",
+     "image": "demos/treasury-curve/03",
+     "alt": "The yield curve fit: root mean squared error and mean error at each of the ten maturities, the decay and the average factors.",
+     "crop": [
+      336,
+      52,
+      1264,
+      744
+     ]
+    },
+    {
+     "title": "Read the curve as level, slope and curvature",
+     "caption": "The slope, the short end over the long, went from −2.1 points in December 2021 to +2.0 in June 2023: the inversion. The level, the long end, rose from 2.0% to 5.4% in September 2026, its highest since August 2004. September 2026’s curve rises from 4.1% at 3 months to 5.4% at 20 years.",
+     "image": "demos/treasury-curve/04",
+     "alt": "The level, slope and curvature factors, 1982 to 2026, above the fitted curve of September 2026 against its ten observed yields.",
+     "crop": [
+      336,
+      52,
+      1264,
+      744
+     ]
+    },
+    {
+     "title": "Model the factors’ dynamics",
+     "caption": "A dynamic Nelson–Siegel model: the factors follow a VAR(1), estimated with the decay and each maturity’s error by the Kalman filter on 2000–2026 (321 months). All three factors are persistent (0.977, 0.998 and 0.981 a month), the level around a mean of 4.1%.",
+     "image": "demos/treasury-curve/05",
+     "alt": "The dynamic Nelson–Siegel estimates: the decay, the factors’ means, autoregressive coefficients and shock sizes, and each maturity’s error.",
+     "note": "Estimated from 2000: on the whole sample the level’s mean comes out near 9%, the disinflation of the 1980s and 1990s read as a mean to return to.",
+     "crop": [
+      336,
+      52,
+      1264,
+      744
+     ]
+    },
+    {
+     "title": "Project the curve a year ahead",
+     "caption": "With the factors drifting back towards their 2000–2026 means, by September 2027 the 3-month yield is 3.86% and the 10-year 4.71%, a spread of +0.85 points. A statistical benchmark, not the market’s expectation (forward rates carry term premia) nor a policy forecast.",
+     "image": "demos/treasury-curve/06",
+     "alt": "The dynamic Nelson–Siegel forecast of the ten yields for each month from October 2026 to September 2027, with the History and Script panels."
+    }
+   ]
   }
  ]
 }

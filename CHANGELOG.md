@@ -21,6 +21,22 @@
   kept in the ALFRED cache by the same rules; the table keeps the RTDSM's units and the Bank's terms (new `units` and
   `license` fields), and `Dataset.read` reads one vintage (a label, or a date: the vintage in force that day) or the
   latest, with the source, units, vintage date and terms recorded.
+- **A Treasury yield curve demo on the finance plugin** (`pymetrix.demo("treasury_curve")`, "Treasury yield curve"):
+  how unusual was the US Treasury curve's inversion of 2022-25, and what does the curve say now? On the H.15
+  constant-maturity yields that pymetrix-finance ships (3 months to 30 years, monthly, 1982-2026; `live=True` reads
+  the same ten FRED series), every step a dialog:
+  - the 10-year less 3-month spread beside the NBER's recessions (`inversion`, the chart the demo opens on): negative
+    for 25 months in a row, 2022-11 to 2024-11, the longest run since 1982 (10 months before, 2006-08 to 2007-05), and
+    in 30 of the 34 months to 2025-08; at its deepest -1.74 points (2023-05). Each of the four earlier inversions was
+    followed by a recession 9 to 17 months after it began; none is dated since this one. By 2026-09 the spread was
+    +0.90 points, because short yields fell, not long ones;
+  - the yields through the tightening, with the FOMC's decisions marked (`rates`);
+  - Nelson-Siegel level, slope and curvature of every month's curve (`curve`): the slope from -2.1 points in 2021-12
+    to +2.0 (2023-06), the level from 2.0% to 5.4% in 2026-09, its highest since 2004;
+  - a dynamic Nelson-Siegel model by the Kalman filter on 2000-2026 and its forecast of the curve a year ahead
+    (`dns`), a statistical benchmark rather than the market's expectation.
+
+  Without pymetrix-finance the Start window says "Requires the finance plugin." and how to install it.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

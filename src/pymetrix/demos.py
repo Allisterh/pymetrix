@@ -52,6 +52,13 @@ _DEMOS = {
                            "Outlook, 2000-2031), with the pymetrix-fiscal plugin: what drove each country's debt since 2000, "
                            "the WEO's baseline to 2031 with each assumption's source, the Debt Dynamics Tool's stress "
                            "tests, and the cyclically adjusted and structural balances.",
+    "treasury_curve": "How unusual was the US Treasury curve's inversion of 2022-25, and what does the curve say now? "
+                      "Constant-maturity Treasury yields, 3 months to 30 years (the Federal Reserve's H.15 via FRED, "
+                      "monthly, 1982-2026), with the pymetrix-finance plugin: the 10-year less 3-month spread beside the "
+                      "NBER's recessions (the longest run of inversion since 1982, its depth, and what followed the "
+                      "earlier ones), the Nelson-Siegel level, slope and curvature of every month's curve, and a dynamic "
+                      "Nelson-Siegel model estimated by the Kalman filter on 2000-2026 with its forecast of the curve a "
+                      "year ahead. pymetrix.demo(\"treasury_curve\", live=True) reads FRED.",
     "gdp_nowcast": "A real-time nowcast of US real GDP growth in 2025Q2 from five monthly indicators (payrolls, industrial "
                    "production, retail sales, housing starts, real consumption): bridge equations (linear; and with an "
                    "interaction of payrolls and consumption, its missing months forecast by a VAR of the indicators together) "
@@ -86,6 +93,8 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
     "debt_sustainability": ((("stress_ZAF", "Stress tests"), ("rg_heatmap", "Graph"), ("debt_paths", "Figure")),
                             ("debt paths open; behind them: why does South Africa's debt rise under the growth shock? "
                              "(stress_ZAF, growth_ZAF)")),
+    "treasury_curve": ((("dns", "Forecast"), ("curve", "Graph"), ("inversion", "Figure")),
+                       "the longest inversion since 1982; behind: curve (level, slope), dns (a year ahead)"),
     "gdp_nowcast": ((("nowcast_bt", "Graph"), ("nowcast_bands", "Graph"), ("tracking", "Waterfall")),
                     ("what moved the US GDP nowcast for 2025Q2 is open: each release's order-free (Shapley) contribution, "
                      "on the data as published each day. Next: the tracking's News (each figure's release day, month, "
@@ -103,6 +112,7 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
     "policy_and_nonlinear": "Monetary policy at the zero lower bound",
     "capital_inflows": "Capital inflows to emerging markets",
     "debt_sustainability": "Debt sustainability",
+    "treasury_curve": "Treasury yield curve",
     "gdp_nowcast": "Real-time GDP nowcast",
     "qpm": "Quarterly projection model for Canada",
 }
@@ -122,6 +132,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
     "debt_sustainability": ("LoadExample", "LoadFromConnector", "GenerateSeries", "SeriesInfo", "Slice", "ToWide", "RenameSeries", "PlotSeries",
                             "MakeSurveillanceHeatmap", "DebtProfileDialog", "DebtHistory", "DebtSustainability",
                             "DebtStressTests", "CyclicallyAdjustedBalance"),
+    "treasury_curve": ("LoadExample", "LoadFromConnector", "RenameSeries", "GenerateSeries", "SeriesInfo", "PlotSeries",
+                       "SetSample", "FitYieldCurve", "FitDynamicNelsonSiegel"),
     "gdp_nowcast": ("LoadData", "LoadFromConnector", "ImportVintages", "ReadVintages", "GenerateSeries", "SeriesInfo", "ReleaseCalendarFromVintages",
                     "DataAsOf", "FitBridge", "FitDynamicFactor", "BacktestNowcasts", "NowcastBands", "TrackNowcast"),
     "qpm": ("LoadExample", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo", "LoadTemplate",
@@ -131,8 +143,11 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
 # dialogs a plugin gives (not pymetrix.commands names): the plugin, the module that defines them and how to install it
 _PLUGIN_DIALOGS = {name: "fiscal" for name in ("DebtProfileDialog", "DebtHistory", "DebtSustainability", "DebtStressTests",
                                                "CyclicallyAdjustedBalance")}
+_PLUGIN_DIALOGS.update({name: "finance" for name in ("FitYieldCurve", "FitDynamicNelsonSiegel")})
 _PLUGINS = {"fiscal": ("pymetrix-fiscal", "pymetrix_fiscal.app", 'python -m pip install "pymetrix[fiscal]" (in a clone of '
                                                                   "pymetrix: python -m pip install -e packages/pymetrix-fiscal)")}
+_PLUGINS["finance"] = ("pymetrix-finance", "pymetrix_finance.app", 'python -m pip install "pymetrix[finance]" (in a clone of '
+                                                                    "pymetrix: python -m pip install -e packages/pymetrix-finance)")
 
 # The 56 of em_capital_flows by the WEO's regions: the IMF's emerging market and middle-income economies (World Economic
 # Outlook, April 2026, statistical appendix Table E) whose quarterly gross inflows are complete from 2014Q4 to 2025Q4
@@ -334,7 +349,9 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption,
     forecast round and New Keynesian estimation demos, FRED (``live=True``: the same ALFRED vintage read again; no key);
     the zero-lower-bound demo (policy_and_nonlinear), FRED for its data context (``live=True``: the federal funds rate
-    and the PCE price index, the same ALFRED vintage; no key). Every demo reads its data live."""
+    and the PCE price index, the same ALFRED vintage; no key); the Treasury curve demo (treasury_curve), FRED
+    (``live=True``: the ten H.15 yields for the same months, as published today; no key). Every demo reads its data
+    live."""
     from .commands import Session
 
     if name not in _DEMOS:
@@ -361,6 +378,10 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         return s
     if name == "gdp_nowcast":
         _gdp_nowcast(s, live)
+        s.dirty = False
+        return s
+    if name == "treasury_curve":
+        _treasury_curve(s, live)
         s.dirty = False
         return s
     if name in ("capital_inflows", "debt_sustainability"):
@@ -665,6 +686,167 @@ def _debt_sustainability(s: Any, live: bool = False, countries: Any = None) -> N
     s.run(MakeSurveillanceHeatmap(", ".join(f"r_g_{c}" for c in order), data="by_country", normalise="level",
                                   thresholds="-4, -2, 0, 2, 4", composite="none", start="2001", labels=labels, name="rg_heatmap",
                                   title="Effective net interest rate less nominal growth, percentage points"))
+
+
+# The Treasury curve demo (_treasury_curve): the finance plugin's yield-curve tools on the H.15 yields it ships
+_T_YIELDS = (("m3", "GS3M", 0.25), ("m6", "GS6M", 0.5), ("y1", "GS1", 1), ("y2", "GS2", 2), ("y3", "GS3", 3), ("y5", "GS5", 5),
+             ("y7", "GS7", 7), ("y10", "GS10", 10), ("y20", "GS20", 20), ("y30", "GS30", 30))  # series, FRED id, years
+_T_SPAN = ("1982-01", "2026-09")  # the snapshot treasury_yields (packages/pymetrix-finance/scripts/make_datasets.py)
+_T_DNS_FROM = "2000-01"  # the dynamic model's sample: see _treasury_curve's docstring
+_T_JOIN = 6  # runs of inversion this many months apart or fewer are one episode (1989, 2019-20 and 2022-25 have gaps)
+_T_SOURCE = "Board of Governors of the Federal Reserve System, H.15: constant-maturity yields, monthly averages, via FRED"
+_T_QUESTION = "How unusual was the Treasury curve's inversion of 2022-25?"
+_T_EVENTS = ("2020-03=Fed funds to 0-0.25%, 2022-03=first rise, 2023-07=last rise (5.25-5.5%), "
+             "2024-09=first cut")  # the FOMC's statements of 15 March 2020, 16 March 2022, 26 July 2023, 18 September 2024
+
+
+def treasury_numbers(s: Any) -> dict[str, Any]:
+    """The Treasury curve demo's headline numbers from its session: the 10-year less 3-month spread's runs of
+    inversion (the longest, the longest before it), its episodes (runs at most ``_T_JOIN`` months apart) and how long
+    after each earlier one's first month an NBER recession began, the last episode's inverted months and its deepest
+    reading, the latest spread; once they are in the session, the Nelson-Siegel factors before and during the
+    tightening and the dynamic model's forecast a year ahead."""
+    import pandas as pd
+
+    from .recessions import recessions
+
+    spread = s["treasury"].frame["spread"].dropna()
+    inverted = spread < 0
+    runs = []  # (first, last) periods of each unbroken run of inverted months
+    for period, flag in inverted.items():
+        if flag and runs and runs[-1][1] == period - 1:
+            runs[-1] = (runs[-1][0], period)
+        elif flag:
+            runs.append((period, period))
+    length = [(last - first).n + 1 for first, last in runs]
+    longest = max(range(len(runs)), key=lambda k: length[k])
+    before = max(range(longest), key=lambda k: length[k])
+    episodes = [list(runs[0])]
+    for first, last in runs[1:]:
+        if (first - episodes[-1][1]).n - 1 <= _T_JOIN:
+            episodes[-1][1] = last
+        else:
+            episodes.append([first, last])
+    starts = [pd.Period(first, "M") for first, _, _ in recessions("nber", "M")]
+    lead = {}  # an earlier episode's first month -> months until the next NBER recession began (None: none yet)
+    for first, _ in episodes:
+        after = [r for r in starts if r > first]
+        lead[str(first)] = (after[0] - first).n if after else None
+    first, last = episodes[-1]
+    window = spread.loc[first:last]
+    out = {"longest": length[longest], "longest_from": str(runs[longest][0]), "longest_to": str(runs[longest][1]),
+           "before": length[before], "before_from": str(runs[before][0]), "before_to": str(runs[before][1]),
+           "episodes": [(str(a), str(b)) for a, b in episodes], "lead": lead,
+           "last_from": str(first), "last_to": str(last), "last_months": len(window), "last_inverted": int((window < 0).sum()),
+           "deepest": float(window.min()), "deepest_at": str(window.idxmin()),
+           "latest": float(spread.iloc[-1]), "latest_at": str(spread.index[-1])}
+    frame = s["treasury"].frame
+    for key, at in (("deepest", out["deepest_at"]), ("latest", out["latest_at"])):
+        out[f"m3_{key}"], out[f"y10_{key}"] = (float(frame.loc[pd.Period(at, "M"), c]) for c in ("m3", "y10"))
+    if "curve" in s.objects:
+        factors = s["curve"].factors
+        tight = factors.loc["2022-01":]
+        higher = factors.index[:-1][factors["level"].iloc[:-1] >= factors["level"].iloc[-1]]
+        out.update({"lam": float(s["curve"].lam), "level_before": float(factors.loc["2021-12", "level"]),
+                    "slope_before": float(factors.loc["2021-12", "slope"]), "level_latest": float(factors["level"].iloc[-1]),
+                    "level_highest_since": str(higher[-1]) if len(higher) else "",
+                    "level_peak": float(tight["level"].max()), "level_peak_at": str(tight["level"].idxmax()),
+                    "slope_peak": float(tight["slope"].max()), "slope_peak_at": str(tight["slope"].idxmax())})
+    if "dns" in s.objects:
+        ahead = s["dns"].forecast(12)
+        out.update({"ahead_at": str(ahead.index[-1]), "ahead_m3": float(ahead["m3"].iloc[-1]),
+                    "ahead_y10": float(ahead["y10"].iloc[-1])})
+    return out
+
+
+def _treasury_curve(s: Any, live: bool = False) -> None:
+    """How unusual was the US Treasury curve's inversion of 2022-25, and what does the curve say now? Each step a
+    dialog command; the yield-curve steps are the pymetrix-finance plugin's (Finance > Yield curve... and Finance >
+    Dynamic Nelson-Siegel...).
+
+    The data. Constant-maturity Treasury yields at ten maturities, 3 months to 30 years, monthly averages, 1982-01 to
+    2026-09: the Federal Reserve Board's H.15 release, public domain, via FRED. Offline, the snapshot treasury_yields
+    the plugin ships (File > Load example data; packages/pymetrix-finance/scripts/make_datasets.py); live, the same ten
+    FRED series (GS3M to GS30) for the same months, read again (no key; H.15's yields are not revised), renamed as
+    the snapshot's. The 20-year is missing from 1987 to 1993 and the 30-year from 2002 to 2006, when the Treasury
+    did not issue them; each month's curve is fitted on the maturities it has, and the Kalman filter takes the gaps.
+
+    The steps. (1) The spread: the 10-year less the 3-month yield, the measure of Estrella and Mishkin (1998) and the
+    New York Fed's recession model, and a 0/1 series of the months it is negative. (2) The tightening: the 3-month,
+    2-year, 10-year and 30-year yields since 2019 with the FOMC's decisions marked (rates). (3) The question
+    (inversion): the spread since 1982 beside the NBER's recessions, its footnote's numbers from the data
+    (``treasury_numbers``). (4) Nelson-Siegel (1987) level, slope and
+    curvature of each month's curve, the decay estimated over the whole sample (curve; Diebold and Li 2006): the
+    slope is the short end less the long, so it is positive when the curve is inverted. (5) The dynamic Nelson-Siegel
+    model (Diebold, Rudebusch and Aruoba 2006), the factors' VAR(1), their shocks and each maturity's error estimated
+    together by the Kalman filter, on 2000-2026 (the yields read again as since_2000, its sample set from 2000-01,
+    so that the results that read treasury do not go out of date): on the whole sample the level's estimated mean is about
+    9%, the disinflation of the 1980s and 1990s, which a stationary VAR(1) reads as a mean to return to; and its
+    forecast of every maturity a year ahead (dns, Forecast).
+
+    What it shows: the spread was negative for 25 months in a row, 2022-11 to 2024-11, the longest run since 1982
+    (the longest before it 10 months, 2006-08 to 2007-05), and in 30 of the 34 months to 2025-08; at its deepest
+    -1.74 points (2023-05: 3-month 5.31%, 10-year 3.57%). Each of the four earlier inversions was followed by an NBER
+    recession, 9 to 17 months after its first month (in 2020 the pandemic's); none is dated after this one to the
+    data's end (the NBER dates recessions months after they begin). In 2026-09 the spread was +0.90 points (3-month
+    4.09%, 10-year 4.99%): the inversion ended because short yields fell, not long ones. In Nelson-Siegel terms the
+    slope, the short end over the long, rose from -2.1 points in 2021-12 to +2.0 (2023-06), and the level, the long
+    end, from 2.0% to 5.4% in 2026-09, its highest since 2004-08. The dynamic model's forecast is the factors returning
+    towards their 2000-2026 means: a statistical benchmark, not the market's expectation (forward rates carry term
+    premia) nor a policy forecast. The curves are smooth fits, not arbitrage-free.
+
+    References: Diebold, F. X. and Li, C. (2006), "Forecasting the term structure of government bond yields", Journal
+    of Econometrics 130(2); Diebold, F. X., Rudebusch, G. D. and Aruoba, S. B. (2006), "The macroeconomy and the yield
+    curve: a dynamic latent factor approach", Journal of Econometrics 131(1-2); Estrella, A. and Mishkin, F. S. (1998),
+    "Predicting U.S. recessions: financial variables as leading indicators", Review of Economics and Statistics 80(1);
+    Nelson, C. R. and Siegel, A. F. (1987), "Parsimonious modeling of yield curves", Journal of Business 60(4).
+    """
+    from .commands import (GenerateSeries, LoadExample, LoadFromConnector, PlotSeries, RenameSeries, SeriesInfo,
+                           SetSample)
+
+    finance = {n: _dialog(n) for n in ("FitYieldCurve", "FitDynamicNelsonSiegel")}  # the plugin's, or an error to install it
+
+    def read(name: str) -> None:
+        if live:  # FRED's ten H.15 series for the snapshot's months, renamed as the snapshot's
+            first, last = _T_SPAN
+            s.run(LoadFromConnector("fred", ",".join(fred for _, fred, _ in _T_YIELDS), start=first, end=last, name=name))
+            for series, fred, _ in _T_YIELDS:
+                s.run(RenameSeries(name, fred.lower(), series))
+        else:  # the snapshot the plugin ships (public domain): no typed code, so a project opened without trust computes
+            s.run(LoadExample("treasury_yields", name=name))
+
+    read("treasury")
+    # (1) the spread, and the months it is negative
+    s.run(GenerateSeries("spread", "y10 - m3", data="treasury"))
+    s.run(SeriesInfo("treasury", "spread", json.dumps({"label": "10-year less 3-month Treasury yield", "units": "percentage points",
+                                                       "source": _T_SOURCE})))
+    s.run(GenerateSeries("inverted", "spread < 0", data="treasury"))
+    s.run(SeriesInfo("treasury", "inverted", json.dumps({"label": "Curve inverted (10-year below 3-month)", "units": "1 or 0",
+                                                         "source": _T_SOURCE})))
+    # (2) the tightening
+    s.run(PlotSeries("m3, y2, y10, y30", data="treasury", start="2019-01", name="rates", events=_T_EVENTS, line_labels=True,
+                     title="Treasury yields through the tightening of 2022-23",
+                     subtitle="3-month, 2-year, 10-year and 30-year constant-maturity yields, % a year, monthly averages",
+                     footnote="FOMC decisions marked. Source: Federal Reserve Board, H.15, via FRED."))
+    # (3) the question: the spread since 1982 beside the NBER's recessions; the footnote's numbers from the data
+    n = treasury_numbers(s)
+    earlier = [lead for start, lead in n["lead"].items() if start != n["last_from"]]
+    s.run(PlotSeries("spread", data="treasury", start=_T_SPAN[0], name="inversion", shade="nber", reference="0=inverted below",
+                     title=_T_QUESTION, subtitle="10-year less 3-month Treasury yield, percentage points; NBER recessions shaded",
+                     footnote=f"Inverted {n['longest']} months in a row ({n['longest_from']} to {n['longest_to']}), the longest "
+                              f"since 1982 (before: {n['before']}, {n['before_from']} to {n['before_to']}); {n['last_inverted']} "
+                              f"of {n['last_months']} months to {n['last_to']}; deepest {n['deepest']:.2f} ({n['deepest_at']}).\n"
+                              f"The {len(earlier)} earlier inversions: an NBER recession began {min(earlier)} to {max(earlier)} "
+                              f"months after each first inverted; none dated since this one. {n['latest_at']}: "
+                              f"{n['latest']:+.2f}.\nSource: Federal Reserve Board, H.15, via FRED; NBER."))
+    # (4) Nelson-Siegel level, slope and curvature of every month's curve, the decay estimated over the whole sample
+    yields = "; ".join(f"{series}: {years:g}" for series, _, years in _T_YIELDS)
+    s.run(finance["FitYieldCurve"](yields, data="treasury", name="curve"))
+    # (5) the dynamic Nelson-Siegel model on 2000-2026, and its forecast a year ahead: the yields read again as
+    # since_2000, whose sample is set, so the results above, which read treasury, do not go out of date
+    read("since_2000")
+    s.run(SetSample("since_2000", start=_T_DNS_FROM))
+    s.run(finance["FitDynamicNelsonSiegel"](yields, data="since_2000", name="dns"))
 
 
 def us_snapshot_file(name: str) -> str:
