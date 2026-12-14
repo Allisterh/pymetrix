@@ -24,6 +24,14 @@ _DEMOS = {
                       "illustrative judgement with its reason and source; the round made four quarters earlier, its "
                       "revisions and its scores against the outturns; the report's outline. pymetrix.demo(\"forecast_round\", "
                       "live=True) reads FRED.",
+    "forecast_comparison": "Can we tell which forecast of US inflation is best? The forecasting course's labs F1-F4 on US "
+                           "data (FRED, as published by 11 December 2026): four rival forecasts of PCE inflation one "
+                           "quarter ahead (the prevailing mean, an AR(4), the AR(4) with the output gap, simple "
+                           "exponential smoothing), each re-estimated on an expanding window and scored on 2000Q1-2019Q4; "
+                           "Diebold-Mariano and Clark-West tests, which disagree on the nested pair; an equal-weight "
+                           "combination; and the densities' PITs, Berkowitz and coverage tests. A class built on it: "
+                           "https://docs.pymetrix.org/teaching-forecasting/. pymetrix.demo(\"forecast_comparison\", "
+                           "live=True) reads FRED.",
     "consumption": "How much of an extra dollar of income do US households spend? Lecture 1 on US data (FRED, 1960Q1-2026Q3, "
                    "as published by 11 December 2026): a static consumption function and its diagnostics (Breusch-Godfrey, "
                    "White, CUSUM), a dynamic one and an error-correction model with wealth (short- and long-run marginal "
@@ -73,6 +81,8 @@ _DEMOS = {
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
     "forecast_round": ((("var", "Summary"), ("forecast_round", "Judgement"), ("outlook", "Figure")),
                        "US growth and inflation to 2028Q3; behind: judgement, VAR; see revisions, scores"),
+    "forecast_comparison": ((("combination", "Accuracy"), ("dm_mean_ar", "Result"), ("cw_mean_ar", "Result")),
+                            "Clark-West finds what Diebold-Mariano misses; behind: dm_mean_ar, combination"),
     "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
                     "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("identification", "Identification"), ("posterior", "Summary"), ("fed_response", "Figure")),
@@ -98,6 +108,7 @@ _HEADLINES = {  # the windows the app opens with a demo, the last on top, each o
 
 _TITLES = {  # each demo's name for people (the Start window's Demos task); the id is what code uses
     "forecast_round": "Forecast round",
+    "forecast_comparison": "Comparing forecasts",
     "consumption": "Consumption function",
     "nk_estimation": "New Keynesian estimation",
     "policy_and_nonlinear": "Monetary policy at the zero lower bound",
@@ -110,6 +121,8 @@ _TITLES = {  # each demo's name for people (the Start window's Demos task); the 
 _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missing() checks they can be had
     "forecast_round": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                        "FitVAR", "Forecast", "MakeRound", "AdjustRound", "RoundRevisions", "ScoreRound", "FigureOptions"),
+    "forecast_comparison": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
+                            "FitEquation", "FitExponentialSmoothing", "RunBacktest", "CompareBacktests", "CombineForecasts"),
     "consumption": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                     "FitEquation", "RunTest", "FitRolling", "AddToDataset", "PlotSeries", "Forecast"),
     "nk_estimation": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
@@ -332,8 +345,8 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
     date), for their countries or for others (``countries``, ISO codes); the GDP nowcast demo, FRED and ALFRED
     (``live=True``: the same steps, the vintages read through ALFRED, which needs a FRED API key, ``FRED_API_KEY``); the
     QPM demo, Statistics Canada and FRED (``live=True``: the same periods as published today; no key); the consumption,
-    forecast round and New Keynesian estimation demos, FRED (``live=True``: the same ALFRED vintage read again; no key);
-    the zero-lower-bound demo (policy_and_nonlinear), FRED for its data context (``live=True``: the federal funds rate
+    forecast round, forecast comparison and New Keynesian estimation demos, FRED (``live=True``: the same ALFRED vintage
+    read again; no key); the zero-lower-bound demo (policy_and_nonlinear), FRED for its data context (``live=True``: the federal funds rate
     and the PCE price index, the same ALFRED vintage; no key). Every demo reads its data live."""
     from .commands import Session
 
@@ -357,6 +370,10 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
         return s
     if name == "consumption":
         _consumption(s, live)
+        s.dirty = False
+        return s
+    if name == "forecast_comparison":
+        _forecast_comparison(s, live)
         s.dirty = False
         return s
     if name == "gdp_nowcast":
@@ -1416,6 +1433,117 @@ def _forecast_round(s: Any, live: bool = False) -> None:
     s.add_to_report("scores", caption=f"The {old} against the outturns, 2025Q4-2026Q3")
     s.add_report_heading("The model", level=2)
     s.add_to_report("var", "Summary", caption=f"VAR(2) in gy, pi and r, {_R_FIT[0]}-{_R_FIT[1]}")
+
+
+# The forecast comparison demo (_forecast_comparison): the forecasting course's labs F1-F4 in miniature, on US data (the
+# snapshot us_macro, FRED, ALFRED vintage 2026-12-11), every step a dialog of the Forecast menu
+_F_QUESTION = "Can we tell which forecast of US inflation is best?"
+_F_FIT = ("1985Q1", "1999Q4")  # the first origin's sample: after the Volcker disinflation; it grows by a quarter each origin
+_F_ORIGINS = ("1999Q4", "2019Q3")  # 80 origins, each forecasting the next quarter: targets 2000Q1-2019Q4, before the pandemic
+_F_READS = (("GDPC1,GDPPOT", "1983Q1", "2019Q4"),  # live: quarterly (1983: the first fit's four lags of inflation)
+            ("PCEPI", "1983-01", "2019-12"))  # monthly, averaged to quarters
+_F_SERIES = {  # the demo's series: formula, label, units, source
+    "pi": ("400*dlog(pcepi)", "PCE inflation", "percent a year: the quarter's change, annualised (400 x log change)",
+           "BEA: PCEPI, the average of the quarter's months, via FRED (ALFRED vintage of 2026-12-11)"),
+    "gap": ("100*log(gdpc1/gdppot)", "Output gap", "percent of potential output (100 x log)",
+            "BEA: GDPC1; Congressional Budget Office: GDPPOT (real potential GDP); via FRED (ALFRED vintage of 2026-12-11)"),
+}
+_F_LAGS = "pi[-1] + pi[-2] + pi[-3] + pi[-4]"  # a year of quarterly lags
+_F_MODELS = {  # the rivals: name -> formula (FitEquation) or None (simple exponential smoothing), and what it is
+    "mean": ("pi ~ 1", "the prevailing mean: the average of inflation to each origin"),
+    "ar": (f"pi ~ {_F_LAGS}", "an AR(4): inflation on its last four quarters"),
+    "pc": (f"pi ~ {_F_LAGS} + gap[-1]", "the AR(4) with last quarter's output gap: a backward-looking Phillips curve"),
+    "ets": (None, "simple exponential smoothing: a level updated by a share of each error"),
+}
+_F_TESTS = (  # name, first, second, test: what each comparison asks
+    ("dm_mean_ar", "bt_mean", "bt_ar", "diebold-mariano"),  # nested: Diebold-Mariano is undersized ...
+    ("cw_mean_ar", "bt_mean", "bt_ar", "clark-west"),  # ... which Clark-West corrects
+    ("cw_ar_pc", "bt_ar", "bt_pc", "clark-west"),  # does the gap help?
+    ("dm_ets_ar", "bt_ets", "bt_ar", "diebold-mariano"),  # not nested
+    ("dm_combination_ar", "combination", "bt_ar", "diebold-mariano"),  # the combination against the best single model
+)
+
+
+def _forecast_comparison(s: Any, live: bool = False) -> None:
+    """Can we tell which forecast of US inflation is best? The forecasting course's labs F1-F4 in miniature on US data:
+    each step a dialog of the Forecast menu, on FRED's data. The instructor walkthrough, "Teaching a forecasting
+    session" (docs/teaching-forecasting.md, https://docs.pymetrix.org/teaching-forecasting/), builds a class on it.
+
+    The data. Offline (the default) the snapshot us_macro installed with pymetrix, which the consumption, forecast round
+    and New Keynesian estimation demos read too: FRED's series as ALFRED had them on 11 December 2026, the monthly ones
+    averaged to quarters (scripts/make_us_macro.py). Read as a file, so a project and an exported script keep a copy,
+    checked by its SHA-256. Live, GDPC1 and GDPPOT, and PCEPI, are read from ALFRED for the same vintage and PCEPI
+    averaged to quarters by Convert frequency: the same data. All are works of the US government in the public domain
+    (BEA, CBO; FRED: "Public Domain: Citation Requested"). The series, each with its label, units and source (Series
+    info): pi, PCE inflation, 400 x the quarter's log change of PCEPI; gap, the output gap, 100 x log(GDPC1/GDPPOT).
+
+    The steps. (1) Four rival forecasts of pi one quarter ahead, each fitted first on 1985Q1-1999Q4 (after the Volcker
+    disinflation): mean, the prevailing mean (pi on a constant); ar, an AR(4); pc, the AR(4) with the output gap of the
+    quarter before, a backward-looking Phillips curve (Stock and Watson 1999); ets, simple exponential smoothing, a
+    local level (Stock and Watson 2007). mean is nested in ar, and ar in pc; ets nests neither. (2) A backtest of each
+    (Forecast > Backtest): re-estimated at every origin from 1999Q4 to 2019Q3 on all the data from 1985Q1 (an expanding
+    window), and forecast one quarter ahead: 80 forecasts of 2000Q1-2019Q4, before the pandemic, scored against the
+    vintage's data. Each forecast's density is a normal with the forecast's standard error, so each backtest has
+    density scores, PIT histograms and tests (Mincer-Zarnowitz efficiency, Berkowitz's test of the PITs, Christoffersen's
+    of the 90% intervals) besides its RMSE. (3) Comparisons (Forecast > Compare backtests), at horizon 1 on squared
+    errors: mean against ar by Diebold and Mariano (1995, with Harvey, Leybourne and Newbold's correction) and by Clark
+    and West (2007), the test for nested models; ar against pc by Clark-West (does the gap help?); ets against ar by
+    Diebold-Mariano (not nested). (4) The four combined with equal weights (Forecast > Combine forecasts; the density a
+    linear pool of the four), and the combination against ar by Diebold-Mariano. The demo opens on Clark-West's test of
+    mean against ar, with Diebold-Mariano's of the same pair and the combination's accuracy behind; each backtest's
+    Density scores, PIT and Tests views are the density check.
+
+    What it shows (vintage of 11 December 2026). RMSEs over the 80 quarters: mean 1.69, ar 1.66, pc 1.68, ets 1.70
+    points of annualised inflation; the combination 1.63. Diebold-Mariano cannot tell the mean from the AR (p 0.85),
+    but Clark-West, the right test for nested models, says the AR is better (one-sided p 0.023): Diebold-Mariano is
+    undersized for nested models, the lesson of lab F2. The output gap adds nothing (Clark-West p 0.60, in line with
+    Atkeson and Ohanian 2001), and smoothing and the AR cannot be told apart (p 0.60). The equal-weight combination has
+    the lowest RMSE and the best log score, yet is no significantly better than the AR (p 0.42). The densities: the
+    AR's PITs fail Berkowitz's test at 5% (p 0.038) though its 90% intervals cover 90% of outcomes; the mean's fail
+    badly (p 0.0002) and it is biased (mean error -0.61); the pooled density passes (p 0.14). Eighty quarters cannot
+    rank forecasts this close: the tests say so, and the combination is the safe choice.
+
+    References: Atkeson, A. and Ohanian, L. E. (2001), "Are Phillips curves useful for forecasting inflation?", Federal
+    Reserve Bank of Minneapolis Quarterly Review 25(1); Berkowitz, J. (2001), "Testing density forecasts, with
+    applications to risk management", Journal of Business and Economic Statistics 19(4); Christoffersen, P. F. (1998),
+    "Evaluating interval forecasts", International Economic Review 39(4); Clark, T. E. and West, K. D. (2007),
+    "Approximately normal tests for equal predictive accuracy in nested models", Journal of Econometrics 138(1);
+    Diebold, F. X. and Mariano, R. S. (1995), "Comparing predictive accuracy", Journal of Business and Economic
+    Statistics 13(3); Elliott, G. and Timmermann, A. (2016), Economic Forecasting, Princeton University Press; Harvey,
+    D., Leybourne, S. and Newbold, P. (1997), "Testing the equality of prediction mean squared errors", International
+    Journal of Forecasting 13(2); Stock, J. H. and Watson, M. W. (1999), "Forecasting inflation", Journal of Monetary
+    Economics 44(2); Stock, J. H. and Watson, M. W. (2007), "Why has U.S. inflation become harder to forecast?",
+    Journal of Money, Credit and Banking 39(s1); Timmermann, A. (2006), "Forecast combinations", Handbook of Economic
+    Forecasting, vol. 1.
+
+    Caveats: the data are the vintage's revised history, not what forecasters saw at each origin (a real-time backtest
+    needs vintages: the example course's Lab 3); one quarter ahead only; the sample ends before the pandemic (run to
+    2026Q2, 107 quarters, the AR edges past the combination, RMSE 1.64 against 1.65, and the mean falls behind, 1.85);
+    the models are the course's teaching set, not the best forecasts of inflation available.
+    """
+    from .commands import (AddSeriesFrom, CombineForecasts, CompareBacktests, ConvertFrequency, FitEquation,
+                           FitExponentialSmoothing, GenerateSeries, LoadData, LoadFromConnector, RunBacktest, SeriesInfo)
+
+    if live:  # ALFRED's vintage read again, as the consumption demo reads it: the same data as the snapshot
+        (quarterly, q_start, q_end), (monthly, m_start, m_end) = _F_READS
+        s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
+        s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
+        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom("data", "monthly_q"))
+    else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
+        s.run(LoadData(us_macro_file(), name="data"))
+    for series, (formula, label, units, source) in _F_SERIES.items():  # the data
+        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
+    start, end = _F_FIT
+    for name, (formula, _) in _F_MODELS.items():  # 1. the rivals, fitted to the first origin
+        s.run(FitEquation(formula, name=name, start=start, end=end) if formula else
+              FitExponentialSmoothing("pi", name=name, start=start, end=end))
+    for name in _F_MODELS:  # 2. each re-estimated at every origin, on an expanding window, one quarter ahead
+        s.run(RunBacktest(name, *_F_ORIGINS, horizon=1, name=f"bt_{name}"))
+    s.run(CombineForecasts(", ".join(f"bt_{n}" for n in _F_MODELS), method="equal", name="combination"))  # 4. combined
+    for name, first, second, test in _F_TESTS:  # 3. and 4. the comparisons
+        s.run(CompareBacktests(first, second, "pi", horizon=1, test=test, name=name))
 
 
 # The New Keynesian estimation demo (_nk_estimation): US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)
