@@ -129,6 +129,9 @@
   (DBnomics' dataset titles pushed the Code column out of sight); the full title is the cell's tooltip.
 - **Vintages from ALFRED… with a `philly://` address** no longer asks for a FRED API key: the Philadelphia Fed's
   real-time data set needs none.
+- **Get data's Read checks every step before reading any.** A basket whose later step could not run (a vintage for a
+  store that keeps none, beside the Philadelphia Fed's series) read the earlier series first and then stopped; the
+  whole basket is now refused, with every reason, and nothing is read.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

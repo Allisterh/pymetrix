@@ -821,10 +821,11 @@ class GetData:
         """Read the basket's series, each address a recorded ``Dataset.read`` step; the names of the datasets made."""
         made = []
         try:
-            for cmd in self.commands():
-                errors = cmd.validate(self.session)
-                if errors:
-                    raise SpecificationError("; ".join(errors))
+            commands = self.commands()
+            errors = [e for cmd in commands for e in cmd.validate(self.session)]  # every step checked before any is read
+            if errors:
+                raise SpecificationError("; ".join(dict.fromkeys(errors)))
+            for cmd in commands:
                 self.session.run(cmd)
                 made.append(cmd.name)
         except (PyMetrixError, ConnectionError) as exc:

@@ -390,3 +390,18 @@ def test_a_long_title_leaves_the_codes_in_view(net, qapp):
     assert g.table.columnWidth(0) <= max(int(g.table.viewport().width() * 0.45), 160)
     assert g.table.item(0, 0).toolTip().startswith("A very long title")
     g.dialog.close()
+
+
+def test_a_basket_with_a_step_that_cannot_run_reads_nothing(net, qapp):
+    """Every step is checked before any is read: a vintage for a store that keeps none (the World Bank's) refuses the
+    whole basket, rather than reading the Philadelphia Fed's series first and leaving a partial read."""
+    s = Session()
+    read = []
+    g = _dialog(s, on_read=read.extend)
+    g.add([K.Description("philly", "RUC", title="Civilian unemployment rate", frequency="Quarterly"),
+           K.Description("worldbank", "NY.GDP.MKTP.CD", title="GDP (current US$)", frequency="Annual")])
+    g.vintage.setText("2010-01-01")
+    assert [c.provider for c in g.commands()] == ["philly", "worldbank"]
+    assert g.read() == []
+    assert "keeps no vintages" in g.last_error
+    assert s.history == [] and "data" not in s.objects and read == []
