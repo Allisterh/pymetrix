@@ -221,9 +221,11 @@ numbers.
   significantly: Diebold-Mariano's p is 0.42 (`dm_combination_ar`). It is still the safer choice, the "combination
   puzzle" of lab F3: equal weights rarely lose by much.
 - **Density check.** Open `bt_ar`'s **Tests** and **PIT** views. The AR(4)'s 90% intervals hold 90% of the outcomes,
-  but its PITs fail Berkowitz's test at 5% (p 0.038): the histogram is lumpy, the spread of inflation was not
-  constant over 2000-2019. The mean's forecasts fail badly (p 0.0002) and are biased (mean error -0.61); the
-  combination's pooled density passes (p 0.14) and has the best log score (-1.95). Lab F4 takes densities further.
+  but its PITs fail Berkowitz's test (p 0.000005): the histogram is lumpy, the spread of inflation was not constant
+  over 2000-2019, and the fall of 2008Q4 was nine of the forecast's standard errors below it, a PIT of about 1e-20,
+  which no normal density allows. The mean's forecasts fail too (p 0.00006) and are biased (mean error -0.61); the
+  combination's pooled density fails least badly (p 0.027) and has the best log score (-1.95). Lab F4 takes
+  densities further.
 - **If `arch` is installed:** **Forecast → Compare many forecasts** on all five backtests, variable `pi`, horizon 1:
   the model confidence set keeps all five (each MCS p-value above 0.4, with the default seed). Eighty quarters
   cannot rank forecasts this close.

@@ -99,6 +99,12 @@
 
 ### Fixed
 
+- The Berkowitz test of PITs (`berkowitz`, `Backtest.pit_test`, the Tests view) cut every PIT below 1e-10 or above
+  1 - 1e-10 to that bound, so a forecast missed by more than 6.4 standard deviations counted as a miss of 6.4. It now
+  takes such PITs as they are and moves in only those of exactly 0 or 1. In the `forecast_comparison` demo, where
+  2008Q4's fall in inflation was nine of the AR(4)'s standard errors below its forecast, every density now fails the
+  test (the AR(4) p 0.000005, the pooled density p 0.027, which had passed at p 0.14); the demo's text, the teaching
+  walkthrough and the site's story say so.
 - `pesaran_timmermann` gave a statistic of 0 and a p-value of 0.5 for some samples in which every forecast (or every
   outcome) was the same, where the test is not defined; it now refuses them, so the event forecasts' table, the
   probability evaluation and the forecast evaluation tests leave the p-value blank at a threshold no forecast crosses.

@@ -73,6 +73,18 @@ def test_berkowitz_is_the_likelihood_ratio_of_an_ar1_and_holds_its_size():
     assert 0.02 < rejections < 0.09  # the right size for independent uniform PITs
 
 
+def test_berkowitz_keeps_a_far_tail_pit():
+    """A forecast missed by nine standard deviations (inflation in 2008Q4 against an AR(4)) has a PIT near 1e-19: the
+    test reads its normal quantile, -9, not one cut off at -6.4 by a clip of the PITs at 1e-10."""
+    rng = np.random.default_rng(3)
+    z = rng.normal(0, 1, 80)
+    z[40] = -9.0
+    result = berkowitz(sps.norm.cdf(z))
+    ols = sm.OLS(z[1:], sm.add_constant(z[:-1])).fit()
+    assert result.statistic == pytest.approx(2 * (ols.llf - float(np.sum(sps.norm.logpdf(z[1:])))), rel=1e-6)
+    assert np.isfinite(berkowitz(np.r_[0.0, 1.0, rng.uniform(size=20)]).statistic)  # a PIT of exactly 0 or 1 stays finite
+
+
 def test_christoffersen_counts():
     hits = np.array([0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0])
     n, n1, p = 20, 6, 0.1

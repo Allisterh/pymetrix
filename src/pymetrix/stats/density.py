@@ -130,14 +130,17 @@ def berkowitz(pit: Any) -> Any:
     The PITs are mapped to normal quantiles z = Phi^-1(PIT) and an AR(1) with mean and variance,
     z_t = c + rho z_(t-1) + e_t, e_t ~ N(0, s^2), is fitted by conditional maximum likelihood; the test
     is of c = 0, rho = 0 and s = 1 (chi-squared, 3 degrees of freedom). It is for one-step forecasts:
-    PITs of h-step forecasts are correlated even when the model is right."""
+    PITs of h-step forecasts are correlated even when the model is right. PITs of exactly 0 or 1 are taken as 1e-10
+    and 1 - 1e-10; others, however far in a tail, as they are."""
     from .base import TestResult
 
     u = np.asarray(pit, float)
     u = u[np.isfinite(u)]
     if len(u) < 6:
         raise SpecificationError("the Berkowitz test needs at least six PITs")
-    z = sps.norm.ppf(np.clip(u, 1e-10, 1 - 1e-10))
+    # only a PIT of exactly 0 or 1 (an outcome beyond every draw of a sample) is moved in, to 1e-10 from the edge, for a
+    # finite quantile: a far-tail miss of a normal density (a PIT of 1e-19) keeps its own, which the test is there to see
+    z = sps.norm.ppf(np.where(u <= 0, 1e-10, np.where(u >= 1, 1 - 1e-10, u)))
     y, x = z[1:], z[:-1]
     X = np.column_stack([np.ones_like(x), x])
     coef, *_ = np.linalg.lstsq(X, y, rcond=None)

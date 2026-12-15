@@ -1684,9 +1684,10 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     undersized for nested models, the lesson of lab F2. The output gap adds nothing (Clark-West p 0.60, in line with
     Atkeson and Ohanian 2001), and smoothing and the AR cannot be told apart (p 0.60). The equal-weight combination has
     the lowest RMSE and the best log score, yet is no significantly better than the AR (p 0.42). The densities: the
-    AR's PITs fail Berkowitz's test at 5% (p 0.038) though its 90% intervals cover 90% of outcomes; the mean's fail
-    badly (p 0.0002) and it is biased (mean error -0.61); the pooled density passes (p 0.14). Eighty quarters cannot
-    rank forecasts this close: the tests say so, and the combination is the safe choice.
+    AR's 90% intervals cover 90% of outcomes, yet its PITs fail Berkowitz's test (p 0.000005): 2008Q4's fall in
+    inflation was nine of its standard errors below the forecast, far beyond a normal density's tail. The mean's fail
+    too (p 0.00006), and it is biased (mean error -0.61); the pooled density fails least badly (p 0.027). Eighty
+    quarters cannot rank forecasts this close: the tests say so, and the combination is the safe choice.
 
     References: Atkeson, A. and Ohanian, L. E. (2001), "Are Phillips curves useful for forecasting inflation?", Federal
     Reserve Bank of Minneapolis Quarterly Review 25(1); Berkowitz, J. (2001), "Testing density forecasts, with

@@ -70,10 +70,12 @@ def test_the_demo_builds_offline_with_the_numbers_it_states(built):
     assert [layer.label for layer in chart.panels[0].layers] == ["outturn", "bt_mean", "bt_ar", "combination"]
     assert "RMSE: bt_mean 1.69; bt_ar 1.66; combination 1.63." in chart.footnote.replace("\n", " ")
     tests = {n: _row(s[n].evaluation()) for n in ("bt_mean", "bt_ar", "combination")}
-    assert round(float(tests["bt_ar"]["PIT (Berkowitz)"]), 3) == 0.038  # the AR's PITs fail at 5% ...
+    assert round(float(tests["bt_ar"]["PIT (Berkowitz)"]), 6) == 0.000005  # the AR's PITs fail ...
     assert round(float(_row(s["bt_ar"].density_accuracy())["in 90%"]), 2) == 0.90  # ... though its 90% intervals cover 90%
-    assert round(float(tests["bt_mean"]["PIT (Berkowitz)"]), 4) == 0.0002
-    assert round(float(tests["combination"]["PIT (Berkowitz)"]), 2) == 0.14  # the linear pool passes
+    e = s["bt_ar"].errors.set_index("target")  # 2008Q4: nine standard errors below the forecast, a PIT of about 1e-20
+    assert round(float(e.loc[pd.Period("2008Q4", "Q"), "error"] / e.loc[pd.Period("2008Q4", "Q"), "sd"])) == -9
+    assert round(float(tests["bt_mean"]["PIT (Berkowitz)"]), 5) == 0.00006
+    assert round(float(tests["combination"]["PIT (Berkowitz)"]), 3) == 0.027  # the linear pool fails least badly
 
 
 def test_every_series_has_a_source_and_the_data_is_the_snapshot(built):
