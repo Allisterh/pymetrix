@@ -1846,8 +1846,10 @@ class Backtest:
         e = e[e["horizon"] == int(horizon)]
         if e.empty:
             raise NotFoundError(f"no probability forecasts at horizon {horizon} in {self.label or 'this backtest'}")
-        edges = np.linspace(0, 1, int(bins) + 1)
-        which = np.clip(np.digitize(e["forecast"].to_numpy(float), edges[1:-1]), 0, int(bins) - 1)
+        from .stats.evaluation import _probability_bins
+
+        edges = np.arange(int(bins) + 1) / int(bins)
+        which = _probability_bins(e["forecast"].to_numpy(float), int(bins))
         g = e.groupby(which)
         out = pd.DataFrame({"from": edges[:-1], "to": edges[1:]})
         out["n"] = g.size().reindex(range(int(bins)), fill_value=0).to_numpy()

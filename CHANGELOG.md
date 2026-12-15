@@ -97,6 +97,16 @@
   or into more than 1,000 parts, or whose XML declares a DOCTYPE, is refused (`philly.MAX_WORKBOOK_MB`,
   `MAX_WORKBOOK_PARTS`).
 
+### Fixed
+
+- `pesaran_timmermann` gave a statistic of 0 and a p-value of 0.5 for some samples in which every forecast (or every
+  outcome) was the same, where the test is not defined; it now refuses them, so the event forecasts' table, the
+  probability evaluation and the forecast evaluation tests leave the p-value blank at a threshold no forecast crosses.
+- Probability forecasts of exactly 0.3, 0.6 or 0.7 fell in the bin below in `Backtest.calibration` and the binned
+  `murphy_decomposition` (0.3 in 0.2-0.3, while 0.1 fell in 0.1-0.2); every edge now belongs to the bin it begins.
+- The guide's recession example quoted the highest probabilities for the recessions of 2001 and 2020 from months after
+  they ended; in the recession months they are 0.96 and 0.31.
+
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
 The main additions, each detailed in its section below:

@@ -554,6 +554,13 @@ def roc_curve(probabilities: Any, outcomes: Any) -> pd.DataFrame:
                          "true positive rate": [0.0, *tpr]})
 
 
+def _probability_bins(p: np.ndarray, bins: int) -> np.ndarray:
+    """Each probability's bin of ``bins`` equal-width bins of 0 to 1, each including its lower edge (the last also 1).
+    The edges are k / bins, so that a forecast of exactly 0.3 falls in the bin 0.3-0.4 as 0.1 falls in 0.1-0.2."""
+    edges = np.arange(1, bins) / bins
+    return np.clip(np.digitize(p, edges), 0, bins - 1)
+
+
 def murphy_decomposition(probabilities: Any, outcomes: Any, bins: int | None = None) -> dict[str, float]:
     """Murphy's (1973) decomposition of the Brier score: reliability (the squared gap between each group's forecast and
     its share of events, weighted by its size; lower is better), less resolution (how far the groups' shares of events
@@ -570,7 +577,7 @@ def murphy_decomposition(probabilities: Any, outcomes: Any, bins: int | None = N
     else:
         if int(bins) < 1:
             raise SpecificationError("bins must be 1 or more")
-        group = np.clip(np.digitize(p, np.linspace(0, 1, int(bins) + 1)[1:-1]), 0, int(bins) - 1)
+        group = _probability_bins(p, int(bins))
     base = float(y.mean())
     reliability = resolution = 0.0
     for g in np.unique(group):
@@ -636,7 +643,7 @@ def pesaran_timmermann(actual: Any, forecast: Any) -> TestResult:
     p_star = py * pf + (1 - py) * (1 - pf)
     v_hat = p_star * (1 - p_star) / n
     v_star = (2 * py - 1) ** 2 * pf * (1 - pf) / n + (2 * pf - 1) ** 2 * py * (1 - py) / n + 4 * py * pf * (1 - py) * (1 - pf) / n**2
-    if v_hat - v_star <= 0:
+    if py in (0.0, 1.0) or pf in (0.0, 1.0) or v_hat - v_star <= 0:
         raise SpecificationError("the outcomes or the forecasts all have the same sign: the test is not defined")
     stat = float((p_hat - p_star) / np.sqrt(v_hat - v_star))
     return TestResult("Pesaran-Timmermann", "the forecasts' signs are independent of the outcomes' (no directional skill)", stat, None,

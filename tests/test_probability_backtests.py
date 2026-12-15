@@ -103,6 +103,70 @@ def test_pesaran_timmermann_of_event_forecasts_against_its_formula():
     assert bt.evaluation().to_frame().iloc[0]["events at 0.5 (Pesaran-Timmermann)"] == pytest.approx(result.p_value)
 
 
+@pytest.mark.reference("backtest", ref="hand calculation",
+                       what="Pesaran-Timmermann test undefined when every event forecast is the same (a threshold no forecast crosses)", tol="exact")
+def test_pesaran_timmermann_is_blank_when_every_forecast_is_the_same():
+    from pymetrix.stats import pesaran_timmermann
+
+    # three events in ten; at 0.95 no forecast crosses: Pf = 0, P = P* = 0.7 and the variance of P - P* is zero
+    y = [1, 1, 1] + [0] * 7
+    p = [0.8, 0.4, 0.2, 0.3, 0.1, 0.6, 0.2, 0.1, 0.3, 0.2]
+    with pytest.raises(SpecificationError):
+        pesaran_timmermann(y, [0.0] * 10)
+    with pytest.raises(SpecificationError):
+        pesaran_timmermann([0.0] * 10, y)
+    with pytest.raises(SpecificationError):
+        pesaran_timmermann(y, [1.0] * 10)
+    bt = _by_hand(p, y)
+    table = bt.event_forecasts(threshold=0.95).to_frame().iloc[0]
+    assert (table["hits"], table["false alarms"]) == (0, 0) and table["Kuipers"] == 0.0
+    assert np.isnan(table["PT statistic"]) and np.isnan(table["PT p-value"])
+    rows = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", 1, threshold=0.95).rows)
+    assert np.isnan(rows["Pesaran-Timmermann p-value"])
+
+
+@pytest.mark.reference("backtest", ref="hand calculation",
+                       what="probability bins: forecasts of exactly 0.3, 0.6 and 0.7 fall in the bins they begin (calibration, murphy_decomposition)", tol="1e-12")
+def test_forecasts_on_a_bin_edge_fall_in_the_bin_they_begin():
+    from pymetrix.stats import murphy_decomposition
+
+    p = [0.3, 0.35, 0.6, 0.65, 0.7, 0.75, 0.25, 0.1]
+    y = [0, 1, 1, 0, 1, 1, 0, 0]
+    bt = _by_hand(p, y)
+    table = bt.calibration("rec", 1, bins=10).set_index("from")
+    assert list(table["n"]) == [0, 1, 1, 2, 0, 0, 2, 2, 0, 0]  # 0.1 | 0.25 | 0.3, 0.35 | 0.6, 0.65 | 0.7, 0.75
+    assert table.loc[0.3, "mean forecast"] == pytest.approx(0.325) and table.loc[0.3, "share of events"] == 0.5
+    assert table.loc[0.7, "mean forecast"] == pytest.approx(0.725) and table.loc[0.7, "share of events"] == 1.0
+    d = murphy_decomposition(p, y, bins=10)
+    # bins 0.1 (0.1: 0), 0.2 (0.25: 0), 0.3 (0.325: 1/2), 0.6 (0.625: 1/2), 0.7 (0.725: 1)
+    reliability = (0.1**2 + 0.25**2 + 2 * 0.175**2 + 2 * 0.125**2 + 2 * 0.275**2) / 8
+    resolution = (2 * 0.5**2 + 4 * 0 + 2 * 0.5**2) / 8
+    assert d["reliability"] == pytest.approx(reliability, abs=1e-12) and d["resolution"] == pytest.approx(resolution, abs=1e-12)
+
+
+def test_the_scores_agree_with_scikit_learn():
+    metrics = pytest.importorskip("sklearn.metrics")
+    from pymetrix.stats import binary_log_score, brier_score, murphy_decomposition, roc_auc, roc_curve
+
+    rng = np.random.default_rng(7)
+    for k in range(40):
+        p = rng.uniform(0.01, 0.99, size=30 + k)
+        if k % 2:
+            p = np.clip(np.round(p, 1), 0.1, 0.9)  # ties
+        y = (rng.uniform(size=len(p)) < p).astype(float)
+        y[:2] = [0, 1]
+        assert brier_score(p, y) == pytest.approx(metrics.brier_score_loss(y, p), abs=1e-12)
+        assert -binary_log_score(p, y) == pytest.approx(metrics.log_loss(y, p), abs=1e-12)
+        assert roc_auc(p, y) == pytest.approx(metrics.roc_auc_score(y, p), abs=1e-12)
+        fpr, tpr, _ = metrics.roc_curve(y, p, drop_intermediate=False)
+        curve = roc_curve(p, y)
+        np.testing.assert_allclose(curve["false positive rate"], fpr, atol=1e-12)
+        np.testing.assert_allclose(curve["true positive rate"], tpr, atol=1e-12)
+        if k % 2:  # few distinct forecasts: Murphy's identity is exact
+            d = murphy_decomposition(p, y)
+            assert d["reliability"] - d["resolution"] + d["uncertainty"] == pytest.approx(metrics.brier_score_loss(y, p), abs=1e-12)
+
+
 def _binary_data(seed=2, n=200):
     rng = np.random.default_rng(seed)
     x = rng.normal(size=n)
@@ -202,8 +266,9 @@ def test_the_guides_recession_example():
     events = bt.event_forecasts(threshold=0.3).to_frame().loc["rec, h=12"]
     assert (events["hits"], events["hits"] + events["misses"]) == (13, 28)
     e = bt.errors[bt.errors["horizon"] == 12].set_index("target")
-    assert round(e.loc["2001-01":"2001-12", "forecast"].max(), 2) == 0.97 and round(e.loc["2008-01":"2009-06", "forecast"].max(), 2) == 0.81
-    assert round(e.loc["2020-01":"2020-06", "forecast"].max(), 2) == 0.39
+    during = e[e["actual"] == 1]["forecast"]  # the recession months themselves
+    assert round(during.loc["2001-04":"2001-11"].max(), 2) == 0.96 and round(during.loc["2008-01":"2009-06"].max(), 2) == 0.81
+    assert round(during.loc["2020-03":"2020-04"].max(), 2) == 0.31
     assert round(e.loc["2023-01":"2025-12", "forecast"].max(), 2) == 0.80 and str(e.loc["2023-01":"2025-12", "forecast"].idxmax()) == "2024-05"
     early = e.loc[:"2021-12"]
     from pymetrix.stats import brier_score, roc_auc

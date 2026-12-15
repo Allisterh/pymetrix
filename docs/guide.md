@@ -962,8 +962,8 @@ bt.plot("rec", horizon=12)                 # the probabilities, the recessions s
 bt.plot_roc("rec", 12); bt.plot_calibration("rec", 12)   # ROC curve; reliability diagram
 ```
 
-Twelve months ahead, the 310 forecasts of 2000-12 to 2026-09 reach 0.97 for the recession of 2001 and 0.81 for that
-of 2007-09, each made a year before, and 0.39 for 2020's, a recession the spread could not have foreseen. Their ROC area is 0.69 and, at a
+Twelve months ahead, the 310 forecasts of 2000-12 to 2026-09 reach 0.96 in the recession months of 2001 and 0.81
+in those of 2007-09, each made a year before, but only 0.31 in 2020's, a recession the spread could not have foreseen. Their ROC area is 0.69 and, at a
 threshold of 0.3, they call 13 of the 28 recession months with a false-alarm rate of 0.15 (Kuipers score 0.31;
 Pesaran-Timmermann p < 0.001). Yet their Brier score, 0.100, is worse than the base rate's, 0.082 (skill -0.22): the
 inversion of 2022-24 put the probability near 0.8 for 2024 (0.80 in 2024-05), and no recession followed. Over the
