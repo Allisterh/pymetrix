@@ -391,6 +391,9 @@ def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency:
     and returns SDMX-CSV or SDMX-ML structure-specific data. ``structure_url``, the service's REST root (where
     ``/dataflow/{agency}`` answers), makes its dataflows searchable in the Series browser; ``agency`` is the
     maintenance agency to list ("all" for every one)."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", str(name)):
+        raise SpecificationError(f"an SDMX provider's name is letters, digits, '_', '-' and '.', as sdmx://NAME/FLOW/KEY "
+                                 f"holds it, not {name!r}")
     if "{flow}" not in url or "{key}" not in url:
         raise SpecificationError("the URL template needs {flow} and {key}")
     _web_only(url)
@@ -401,6 +404,9 @@ def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency:
         from .connector_search import SDMX_STRUCTURES
 
         SDMX_STRUCTURES[name.upper()] = (structure_url.rstrip("/"), agency, "all")
+    from .. import catalogues
+
+    catalogues._forget("sdmx")  # Get data's providers and folders, remembered for the session, include it at once
 
 
 def sdmx_providers() -> dict[str, str]:

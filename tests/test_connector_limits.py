@@ -190,6 +190,14 @@ def test_a_registered_provider_is_a_web_address():
     assert "LOCAL" not in ext.sdmx_providers()
 
 
+@pytest.mark.parametrize("name", ["", "MY/CB", "MY CB", "MY:CB", "MY?CB"])
+def test_a_provider_is_named_as_an_address_can_name_it(name):
+    # sdmx://MY/CB/FLOW/KEY would ask provider MY: a name an address cannot hold is refused, not kept unreachable
+    with pytest.raises(SpecificationError, match="provider's name"):
+        ext.register_sdmx_provider(name, "https://x.example.org/{flow}/{key}")
+    assert name.upper() not in ext.sdmx_providers()
+
+
 # -- provider XML -------------------------------------------------------------------------------------------------------
 
 

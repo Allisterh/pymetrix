@@ -286,6 +286,22 @@ def test_sdmx_catalogue_lists_the_newer_providers_dataflows(net, provider):
     assert found.items and found.items[0].licence == sdmx.terms(provider)
 
 
+def test_an_sdmx_provider_registered_later_is_offered_at_once(net):
+    from pymetrix.ext.connector_search import SDMX_STRUCTURES
+
+    assert "MYCB" not in [v for v, _label, _n in K.call("sdmx", "facets")[0].values]  # remembered for the session
+    assert "MYCB" not in [n.key for n in K.call("sdmx", "children")]
+    try:
+        ext.register_sdmx_provider("MYCB", "https://data.mycb.org/rest/data/{flow}/{key}", structure_url="https://data.mycb.org/rest",
+                                   agency="MYCB")
+        assert "MYCB" in [v for v, _label, _n in K.call("sdmx", "facets")[0].values]  # Get data's Provider list
+        assert "MYCB" in [n.key for n in K.call("sdmx", "children")]
+    finally:
+        ext._PROVIDERS.pop("MYCB", None)
+        SDMX_STRUCTURES.pop("MYCB", None)
+        K.clear_cache("sdmx")
+
+
 def test_fred_needs_a_key_to_browse_and_describes_series_with_alfred_vintages(net):
     fred = K.catalogue("fred")
     assert fred.needs_key()
