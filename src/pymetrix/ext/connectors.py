@@ -104,6 +104,20 @@ def _web_only(url: str) -> None:
         raise SpecificationError(f"a data service's address is https:// (or http://), not {redact(str(url))!r}")
 
 
+class _WebRedirects(urllib.request.HTTPRedirectHandler):
+    """urllib's redirects, refused when they lead anywhere but https:// or http:// (urllib itself follows one to ftp://)."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        if urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl)).scheme.lower() not in ("https", "http"):
+            raise urllib.error.HTTPError(newurl, code, f"{msg} - Redirection to url '{newurl}' is not allowed", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def open_web(request: urllib.request.Request, timeout: float = TIMEOUT) -> Any:
+    """Open a request to a data service, following its redirects only to https:// and http:// addresses."""
+    return urllib.request.build_opener(_WebRedirects).open(request, timeout=timeout)
+
+
 def _too_large(url: str, limit: int) -> DownloadTooLarge:
     from ..connectors import redact
 
@@ -142,7 +156,7 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
     _web_only(url)
     request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": user_agent()})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
+        with open_web(request) as response:
             return read_limited(response, url)
     except urllib.error.HTTPError as exc:
         body = exc.read(_CHUNK)  # an error's text: its start is enough
@@ -377,6 +391,9 @@ def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency:
     and returns SDMX-CSV or SDMX-ML structure-specific data. ``structure_url``, the service's REST root (where
     ``/dataflow/{agency}`` answers), makes its dataflows searchable in the Series browser; ``agency`` is the
     maintenance agency to list ("all" for every one)."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", str(name)):
+        raise SpecificationError(f"an SDMX provider's name is letters, digits, '_', '-' and '.', as sdmx://NAME/FLOW/KEY "
+                                 f"holds it, not {name!r}")
     if "{flow}" not in url or "{key}" not in url:
         raise SpecificationError("the URL template needs {flow} and {key}")
     _web_only(url)
@@ -387,6 +404,9 @@ def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency:
         from .connector_search import SDMX_STRUCTURES
 
         SDMX_STRUCTURES[name.upper()] = (structure_url.rstrip("/"), agency, "all")
+    from .. import catalogues
+
+    catalogues._forget("sdmx")  # Get data's providers and folders, remembered for the session, include it at once
 
 
 def sdmx_providers() -> dict[str, str]:

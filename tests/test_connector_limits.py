@@ -1,7 +1,8 @@
 """The connectors' limits on what they read: a download is capped (in chunks, with an error naming the address and the
 limit), only https:// and http:// addresses are fetched, provider XML that declares a DOCTYPE is refused before
 anything is expanded, an RTDSM workbook is unzipped only within its limits, and the new providers (ABS, BBK, ILO, UNSD,
-philly://) are not asked while a project that is not trusted is opened. Never the network: urlopen is replaced."""
+philly://) are not asked while a project that is not trusted is opened, and a redirect away from the web is not
+followed. Never the network: the connectors' opener is replaced, or a local server answers."""
 
 from __future__ import annotations
 
@@ -68,7 +69,7 @@ def answer(monkeypatch):
             sent.append(request)
             return _Response(body, length)
 
-        monkeypatch.setattr(ext.urllib.request, "urlopen", urlopen)
+        monkeypatch.setattr(ext, "open_web", urlopen)
         return sent
 
     return use
@@ -141,12 +142,60 @@ def test_only_web_addresses_are_fetched(answer, url):
     assert sent == []
 
 
+@pytest.mark.parametrize("target", ["ftp://127.0.0.1:9/x.csv", "file:///nonexistent"])
+def test_a_redirect_away_from_the_web_is_not_followed(monkeypatch, target):
+    # a data service that answers with a redirect to ftp:// (which urllib would follow) or file://: refused, and no
+    # FTP connection is tried; a local server, never the network
+    import http.server
+    import threading
+    import urllib.request
+
+    class Redirect(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - http.server's name
+            self.send_response(302)
+            self.send_header("Location", target)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    tried = []
+
+    def ftp_open(self, request):
+        tried.append(request.full_url)
+        raise OSError("not here")
+
+    monkeypatch.setattr(urllib.request.FTPHandler, "ftp_open", ftp_open)
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/data.csv"
+        for fetch in (ext._get, canada._fetch):
+            with pytest.raises(ConnectionError, match="not allowed"):
+                fetch(url)
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert tried == []
+
+
 def test_a_registered_provider_is_a_web_address():
     with pytest.raises(SpecificationError, match="https://"):
         ext.register_sdmx_provider("LOCAL", "file:///tmp/{flow}/{key}")
     with pytest.raises(SpecificationError, match="https://"):
         ext.register_sdmx_provider("LOCAL", "https://x.example.org/{flow}/{key}", structure_url="file:///tmp")
     assert "LOCAL" not in ext.sdmx_providers()
+
+
+@pytest.mark.parametrize("name", ["", "MY/CB", "MY CB", "MY:CB", "MY?CB"])
+def test_a_provider_is_named_as_an_address_can_name_it(name):
+    # sdmx://MY/CB/FLOW/KEY would ask provider MY: a name an address cannot hold is refused, not kept unreachable
+    with pytest.raises(SpecificationError, match="provider's name"):
+        ext.register_sdmx_provider(name, "https://x.example.org/{flow}/{key}")
+    assert name.upper() not in ext.sdmx_providers()
 
 
 # -- provider XML -------------------------------------------------------------------------------------------------------
