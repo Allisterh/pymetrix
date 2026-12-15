@@ -404,7 +404,8 @@ Bayesian methods,TVPVAR,class,pymetrix,yes
 Bayesian methods,FitBMA,dialog,Estimate → Bayesian model averaging…,
 Bayesian methods,FitBVARSV,dialog,Estimate → BVAR with stochastic volatility…,
 Bayesian methods,FitTVPVAR,dialog,Estimate → TVP-VAR with stochastic volatility…,
-Forecasting & forecast evaluation,backtest,function,pymetrix,
+Forecasting & forecast evaluation,backtest,function,pymetrix,yes
+Forecasting & forecast evaluation,backtest_figure,function,pymetrix,yes
 Forecasting & forecast evaluation,binary_scores,function,pymetrix,yes
 Forecasting & forecast evaluation,choose_threshold,function,pymetrix,yes
 Forecasting & forecast evaluation,classification_table,function,pymetrix,yes
@@ -430,10 +431,12 @@ Forecasting & forecast evaluation,CompareManyForecasts,dialog,Forecast → Compa
 Forecasting & forecast evaluation,CompareRounds,dialog,Forecast → Compare rounds…,
 Forecasting & forecast evaluation,ConditionalForecast,dialog,Forecast → Conditional forecast…,
 Forecasting & forecast evaluation,EvaluateEarlyWarning,dialog,Forecast → Evaluate early-warning signals…,
+Forecasting & forecast evaluation,EvaluateProbabilityForecasts,dialog,Forecast → Evaluate probability forecasts…,
 Forecasting & forecast evaluation,FitGrowthAtRisk,dialog,Estimate → Growth at risk…,
 Forecasting & forecast evaluation,Forecast,dialog,Forecast → Forecast…,
 Forecasting & forecast evaluation,MakeFanChart,dialog,Forecast → Fan chart…,
 Forecasting & forecast evaluation,MakeRound,dialog,Forecast → Make round…,
+Forecasting & forecast evaluation,PlotBacktests,dialog,Forecast → Plot forecasts and outturns…,
 Forecasting & forecast evaluation,RoundRevisions,dialog,Forecast → Revisions to a round…,
 Forecasting & forecast evaluation,RunBacktest,dialog,Forecast → Backtest…,
 Forecasting & forecast evaluation,SaveRound,dialog,Forecast → Save round…,

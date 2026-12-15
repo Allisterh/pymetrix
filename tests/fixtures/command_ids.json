@@ -233,5 +233,7 @@
   "pymetrix:model_impulse_responses": 1,
   "pymetrix:fit_component_bridge": 1,
   "pymetrix:nowcast_components": 1,
-  "pymetrix:real_time_gaps": 1
+  "pymetrix:real_time_gaps": 1,
+  "pymetrix:plot_backtests": 1,
+  "pymetrix:evaluate_probability_forecasts": 1
 }
