@@ -231,3 +231,81 @@ def test_get_data_is_documented():
     assert "Data → Get data" in text and "keychain" in text and "Dataset.read" in text
 
 
+
+
+def _tab_stops(dialog, wanted):
+    """The widgets of ``wanted`` in the order Tab reaches them, from the dialog's first."""
+    order, w = [], dialog.nextInFocusChain()
+    for _ in range(500):
+        if any(w is x for x in wanted) and not any(w is x for x in order):
+            order.append(w)
+        w = w.nextInFocusChain()
+    return order
+
+
+def test_read_and_close_are_in_view_on_a_laptop_screen(net, qapp, monkeypatch):
+    """At 1366 by 768 the dialog has room for everything: a word-wrapped note held its body at its preferred height,
+    so it scrolled, with Read and Close below the edge."""
+    from PySide6.QtCore import QRect
+
+    from pymetrix.ui import fit
+
+    monkeypatch.setattr(fit, "_available", lambda widget: QRect(0, 0, 1366, 768))
+    g = _dialog()
+    g.dialog.show()
+    g.wait()
+    for _ in range(3):
+        qapp.processEvents()
+    assert g.facet_boxes and g.note.text()  # the provider's facet row and its note are shown
+    scroll = g.scroll.scroll
+    body, viewport = g.scroll.body, scroll.viewport()
+    assert body.minimumSizeHint().height() <= viewport.height()
+    assert scroll.verticalScrollBar().maximum() == 0 and body.height() == viewport.height()
+    for button in (g.read_button, g.close_button):
+        bottom = button.mapTo(g.dialog, button.rect().bottomLeft()).y()
+        assert button.isVisible() and bottom < g.dialog.height(), button.text()
+    g.dialog.close()
+
+
+def test_tab_reaches_the_facets_and_the_key_builder_in_reading_order(net, qapp):
+    g = _dialog()
+    g.dialog.show()
+    g._tree_clicked(g.find_item("ECB/EXR"))
+    g.wait()
+    pickers, facets = list(g.pickers.values()), list(g.facet_boxes.values())
+    assert pickers and facets
+    close = next(b for b in g.dialog.findChildren(type(g.read_button)) if b.text() == "Close")
+    wanted = [g.query, g.refresh, *facets, g.tree, g.details, *pickers, g.key_preview, g.read_button, close]
+    assert _tab_stops(g.dialog, wanted) == wanted  # not the facets and pickers after Close, where Qt put them
+    g.dialog.close()
+
+
+def test_remember_is_unticked_when_there_is_no_keychain(net, qapp):
+    g = _dialog()
+    g.set_source("fred")
+    g.wait()
+    g.key.setText(KEY)
+    g.remember.setChecked(True)  # keyring is not installed (net): the key is kept for the session only
+    g.wait()
+    assert "keyring" in g.last_error and C.api_key("fred") == KEY
+    assert not g.remember.isChecked()  # the box no longer says the key is in the keychain
+
+
+def test_searching_fred_without_a_key_points_to_the_key_box(net, qapp):
+    g = _dialog()
+    g.set_source("fred")
+    g.wait()
+    asked = len(net)
+    g.search("unemployment")
+    assert not g.busy() and len(net) == asked
+    assert "API key above" in g.last_error and "Series browser" not in g.last_error
+
+
+def test_a_long_title_leaves_the_codes_in_view(net, qapp):
+    g = _dialog()
+    g.dialog.show()
+    long = K.Description("toy", "LONG.Q", title="A very long title " * 20, kind="series")
+    g._show([long], K.Page((long,), 0, 1, total=1))
+    assert g.table.columnWidth(0) <= max(int(g.table.viewport().width() * 0.45), 160)
+    assert g.table.item(0, 0).toolTip().startswith("A very long title")
+    g.dialog.close()

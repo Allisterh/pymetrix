@@ -21,6 +21,7 @@ from __future__ import annotations
 import html
 import threading
 from collections.abc import Callable
+from itertools import pairwise
 from typing import Any
 
 from .. import catalogues as K
@@ -30,6 +31,7 @@ from .metrics import set_margins
 
 RESULT_COLUMNS = ("Title", "Code", "Units", "Frequency", "Last observation", "Updated")
 BASKET_COLUMNS = ("Short name", "Code", "Title", "Source")
+TITLE_SHARE = 0.45  # of the results table's width, at most, for its Title column: a long title (DBnomics') leaves the codes in view
 KEY_ROLE, KIND_ROLE, CODE_ROLE, DONE_ROLE = 0x0100, 0x0101, 0x0102, 0x0103
 ANY = "Any"
 ORDER = ("sdmx", "fred", "worldbank", "philly", "dbnomics")  # the bundled sources first, DBnomics (an aggregator) last of them
@@ -213,7 +215,7 @@ class GetData:
         self.buttons = ActionRow()
         self.read_button = QtWidgets.QPushButton("Read")
         self.read_button.setToolTip("read the basket's series, recorded as Dataset.read steps")
-        close = QtWidgets.QPushButton("Close")
+        self.close_button = close = QtWidgets.QPushButton("Close")
         self.buttons.addWidget(self.read_button)
         self.buttons.addWidget(close)
         bottom.addWidget(self.buttons)
@@ -366,6 +368,19 @@ class GetData:
         else:
             self._fill_tree()
 
+    def _tab_order(self) -> None:
+        """Tab in the order the dialog reads: the facets after the search row, the key builder's pickers after the
+        metadata (they are made later, so Qt would put them after Close)."""
+        from PySide6.QtWidgets import QWidget
+
+        chain = [self.source, self.clear_button, self.key, self.remember, self.query, self.search_button,
+                 self.cancel_button, self.refresh, *self.facet_boxes.values(), self.tree, self.table, self.more_button,
+                 self.add_button, self.details, *self.pickers.values(), self.key_preview, self.add_key_button,
+                 self.basket_table, self.remove_button, self.preview, self.name, self.vintage, self.read_button,
+                 self.close_button]
+        for first, second in pairwise(chain):
+            QWidget.setTabOrder(first, second)
+
     # -- facets ------------------------------------------------------------------------------------------------------
 
     def _clear_facets(self) -> None:
@@ -393,6 +408,7 @@ class GetData:
             self.facet_row.addWidget(box)
             self.facet_boxes[facet.name] = box
         self.facet_row.addStretch(1)
+        self._tab_order()
         self._fill_tree()
 
     def chosen_facets(self) -> dict[str, str]:
@@ -522,6 +538,9 @@ class GetData:
         if "search" not in self.offers():
             self._error(f"{self.cat().label or self.scheme()} cannot be searched: browse it")
             return
+        if self.cat().needs_key() if hasattr(self.cat(), "needs_key") else False:
+            self._error(f"give a {self.cat().key_provider.upper()} API key above to search (reading by code needs none)")
+            return
         self.query_text = words
         self._ok("searching…")
         self._ask("search", words, self.chosen_facets(), 0, K.PAGE_SIZE, then=lambda p: self._show(list(p.items), p), channel="search")
@@ -546,6 +565,9 @@ class GetData:
                 cell.setToolTip(d.title or d.code)
                 self.table.setItem(row, col, cell)
         self.table.resizeColumnsToContents()
+        widest = max(int(self.table.viewport().width() * TITLE_SHARE), 160)
+        if self.table.columnWidth(0) > widest:  # the full title is the cells' tooltip
+            self.table.setColumnWidth(0, widest)
         self.more_button.setEnabled(bool(page is not None and page.more))
         if page is not None:
             total = f" of {page.total}" if page.total is not None else (" (more follow)" if page.more else "")
@@ -640,6 +662,7 @@ class GetData:
             self.pickers[dim.id] = picker
         self.key_box.setTitle(f"Series key: {code}")
         self.key_box.setVisible(True)
+        self._tab_order()
         self._update_key()
         self._ok(f"{code}: {len(dims)} dimensions; choose codes, then Add key to basket")
 
@@ -813,8 +836,11 @@ class GetData:
             else:
                 connectors.set_api_key(provider, text)
                 self._ok(f"the {provider.upper()} key is kept for this session")
-        except PyMetrixError as exc:
+        except PyMetrixError as exc:  # no keychain (keyring not installed): kept for the session, and the box says so
             connectors.set_api_key(provider, text)
+            self.remember.blockSignals(True)
+            self.remember.setChecked(False)
+            self.remember.blockSignals(False)
             self._error(exc)
         self._fill_tree()
 

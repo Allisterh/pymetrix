@@ -97,6 +97,21 @@
   or into more than 1,000 parts, or whose XML declares a DOCTYPE, is refused (`philly.MAX_WORKBOOK_MB`,
   `MAX_WORKBOOK_PARTS`).
 
+### Fixed
+
+- **Get data's Read and Close are in view on a laptop screen.** A page that scrolls held its content at its preferred
+  height whenever it had word-wrapped text, so at 1366 by 768 the Get data dialog scrolled with Read and Close below
+  the edge (at 150% scaling, a third of the dialog). Such a page now fills its window down to its least height and
+  scrolls only below it, as do the Series browser, the model editor and the result windows built the same way.
+- **Get data and the Series browser tab in reading order.** The facets and the key builder's codes are made after the
+  rest of the dialog, so Tab reached them after Close; they now come after the search row and after the metadata.
+- **Get data: Remember in the system keychain is unticked when there is no keychain.** Without the keyring package the
+  key is kept for the session only, as the message says, and the box no longer stays ticked.
+- **Get data: searching FRED without a key** says to give the key above, rather than pointing to the Series browser,
+  and asks FRED nothing.
+- **Get data: a long title leaves the codes in view.** The results' Title column is at most 45% of the table's width
+  (DBnomics' dataset titles pushed the Code column out of sight); the full title is the cell's tooltip.
+
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
 The main additions, each detailed in its section below:

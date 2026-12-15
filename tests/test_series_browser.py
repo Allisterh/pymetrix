@@ -423,3 +423,20 @@ def test_file_menu_opens_the_browser_and_add_fills_load_from_connector(net, qapp
         assert opened == [LoadFromConnector("sdmx", "ECB/EXR/M....", name="data")]
     finally:
         window.close()
+
+
+def test_the_key_pickers_come_after_the_metadata_in_tab_order(net, qapp):
+    from pymetrix.ui.series_browser_qt import series_browser
+
+    b = series_browser(Session())
+    b.set_provider("sdmx")
+    b.search("exchange rates")
+    b.select_rows([0])
+    pickers = list(b.pickers.values())
+    wanted = [b.details, *pickers, b.key_preview, b.name, b.load_button]
+    order, w = [], b.dialog.nextInFocusChain()
+    for _ in range(500):
+        if any(w is x for x in wanted) and not any(w is x for x in order):
+            order.append(w)
+        w = w.nextInFocusChain()
+    assert order == wanted  # the pickers are made after the rest: Qt put them after Close
