@@ -138,6 +138,10 @@
 - **A download over the limit, through the connectors' cache, is still a `DownloadTooLarge`.** The cache took the
   key out of the error's message by raising a plain `ConnectionError` in its place, so a caller could not tell an
   answer too large to read from a failed connection; the error keeps its type, and the key is still left out.
+- **pymetrix-finance and pymetrix-seasonal read their downloads within the download limit.** The Fama-French example's
+  files and the JDemetra+ jars were read whole, however large the answer; they are now read in chunks and refused
+  beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default), through the core's bounded reader where the
+  pymetrix installed has one, and the plugins' own cap with an older pymetrix.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

@@ -25,7 +25,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 import pandas as pd
 
@@ -87,7 +87,36 @@ def _get(url: str) -> bytes:
 
     request = urllib.request.Request(url, headers={"User-Agent": f"pymetrix-finance/{__version__}"})
     with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - fixed https URLs
-        return response.read()
+        return _read_capped(response, url)
+
+
+def _read_capped(response: Any, url: str) -> bytes:
+    """A response's body, refused once it is larger than pymetrix's download limit: the core's bounded reader
+    (``read_limited``, pymetrix 0.1.0a29 and later), else the same cap here (``PYMETRIX_MAX_DOWNLOAD_MB``, else
+    200 MB), read in chunks, for an older pymetrix."""
+    try:
+        from pymetrix.ext.connectors import read_limited
+    except ImportError:
+        pass
+    else:
+        return read_limited(response, url)
+    given = os.environ.get("PYMETRIX_MAX_DOWNLOAD_MB", "").strip()
+    try:
+        mb = float(given) if given else 200.0
+    except ValueError:
+        mb = 200.0
+    limit = int((mb if mb > 0 else 200.0) * 2**20)
+    declared = str(getattr(response, "headers", {}).get("Content-Length") or "").strip()
+    too_large = declared.isdigit() and int(declared) > limit
+    chunks, total = [], 0
+    while not too_large and (chunk := response.read(1 << 16)):
+        total += len(chunk)
+        too_large = total > limit
+        chunks.append(chunk)
+    if not too_large:
+        return b"".join(chunks)
+    raise ConnectionError(f"the answer from {url} is larger than the download limit of {limit / 2**20:g} MB, so it was "
+                          "not read (PYMETRIX_MAX_DOWNLOAD_MB sets another)")
 
 
 def monthly_table(text: str) -> pd.DataFrame:

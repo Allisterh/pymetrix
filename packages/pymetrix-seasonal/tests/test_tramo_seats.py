@@ -333,3 +333,20 @@ def test_the_java_stack_size_is_the_main_threads(monkeypatch):
         assert jdemetra._jvm_options() == [option]
     monkeypatch.setattr(sys, "platform", "win32")
     assert jdemetra._jvm_options() == []  # Java does not cut the main thread there
+
+
+@pytest.mark.parametrize("core_reader", [True, False], ids=["core", "older-core"])
+def test_install_refuses_a_download_over_the_limit(monkeypatch, tmp_path, core_reader):
+    """Each jar is read within pymetrix's download limit (PYMETRIX_MAX_DOWNLOAD_MB): with the core's bounded reader,
+    or the plugin's own cap where an older pymetrix has none; nothing is left behind."""
+    import pymetrix.ext.connectors as ext
+
+    if not core_reader:
+        monkeypatch.delattr(ext, "read_limited", raising=False)
+    big = b"x" * 2**20
+    monkeypatch.setattr(jdemetra, "JARS", {"x.jar": ("g/x/1", hashlib.sha1(big).hexdigest())})
+    monkeypatch.setenv("PYMETRIX_MAX_DOWNLOAD_MB", "0.25")
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: io.BytesIO(big))
+    with pytest.raises(ConnectionError, match="download limit"):
+        jdemetra.install(str(tmp_path / "jars"))
+    assert not list((tmp_path / "jars").glob("*"))

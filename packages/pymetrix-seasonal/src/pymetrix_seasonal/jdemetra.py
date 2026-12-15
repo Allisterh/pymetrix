@@ -88,7 +88,7 @@ def install(folder: str | None = None) -> str:
         for attempt in range(_TRIES):
             try:
                 with urllib.request.urlopen(f"{_MAVEN}/{where}/{jar}", timeout=120) as response:
-                    partial.write_bytes(response.read())
+                    partial.write_bytes(_read_capped(response, f"{_MAVEN}/{where}/{jar}"))
                 break
             except urllib.error.HTTPError as exc:  # Maven Central turns away requests that come too fast (429)
                 if exc.code not in (429, 500, 502, 503, 504) or attempt == _TRIES - 1:
@@ -99,6 +99,35 @@ def install(folder: str | None = None) -> str:
             raise SpecificationError(f"{jar} from Maven Central does not match its recorded SHA-1: not installed")
         partial.replace(path)
     return str(target)
+
+
+def _read_capped(response: Any, url: str) -> bytes:
+    """A response's body, refused once it is larger than pymetrix's download limit: the core's bounded reader
+    (``read_limited``, pymetrix 0.1.0a29 and later), else the same cap here (``PYMETRIX_MAX_DOWNLOAD_MB``, else
+    200 MB), read in chunks, for an older pymetrix."""
+    try:
+        from pymetrix.ext.connectors import read_limited
+    except ImportError:
+        pass
+    else:
+        return read_limited(response, url)
+    given = os.environ.get("PYMETRIX_MAX_DOWNLOAD_MB", "").strip()
+    try:
+        mb = float(given) if given else 200.0
+    except ValueError:
+        mb = 200.0
+    limit = int((mb if mb > 0 else 200.0) * 2**20)
+    declared = str(getattr(response, "headers", {}).get("Content-Length") or "").strip()
+    too_large = declared.isdigit() and int(declared) > limit
+    chunks, total = [], 0
+    while not too_large and (chunk := response.read(1 << 16)):
+        total += len(chunk)
+        too_large = total > limit
+        chunks.append(chunk)
+    if not too_large:
+        return b"".join(chunks)
+    raise ConnectionError(f"the answer from {url} is larger than the download limit of {limit / 2**20:g} MB, so it was "
+                          "not read (PYMETRIX_MAX_DOWNLOAD_MB sets another)")
 
 
 def shutdown() -> None:
