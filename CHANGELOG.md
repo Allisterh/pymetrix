@@ -142,6 +142,10 @@
   files and the JDemetra+ jars were read whole, however large the answer; they are now read in chunks and refused
   beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default), through the core's bounded reader where the
   pymetrix installed has one, and the plugins' own cap with an older pymetrix.
+- **The choice logit's marginal effects at the means were now and then NaN on Windows.** The probabilities and the
+  characteristics' effects were computed with matrix products, which BLAS writes into memory it has not cleared;
+  for the one case at the means, a NaN left there could come through. They are now sums that start from zeros
+  (as are the panel logit's effects at a fixed effect).
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

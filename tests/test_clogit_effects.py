@@ -230,3 +230,32 @@ def test_the_dialog_records_the_call_and_the_script_replays(trips):
     exec(s.script(), namespace)  # noqa: S102 - the generated script reproduces the effects
     pd.testing.assert_frame_equal(namespace["effects"].frame, direct.frame)
     pd.testing.assert_frame_equal(namespace["odds"].frame, s.objects["odds"].frame)
+
+
+class _FaultyProduct(np.ndarray):
+    """An array whose matrix products come back as NaN, as a BLAS matrix-vector product can when it scales the
+    uninitialised memory it writes into by zero and that memory held a NaN (seen on Windows: the effects at the means
+    of the ANES model, one case, came out NaN now and then, the averages over every case never)."""
+
+    def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
+        plain = [np.asarray(i) if isinstance(i, _FaultyProduct) else i for i in inputs]
+        out = getattr(ufunc, method)(*plain, **kwargs)
+        if ufunc is np.matmul:
+            return np.full_like(np.asarray(out, float), np.nan)
+        return out.view(_FaultyProduct) if isinstance(out, np.ndarray) else out
+
+
+@pytest.mark.parametrize("at", ["average", "mean"])
+def test_the_effects_need_no_matrix_product(fit, at):
+    """The probabilities and the characteristics' effects are sums written out (einsum, which starts from zeros), not
+    BLAS matrix products, so memory left over from earlier work cannot reach them."""
+    from pymetrix.clogit_effects import _at_means, _cases, _choice_effects
+
+    c = _cases(fit.design)
+    c = c if at == "average" else _at_means(c)
+    theta = np.asarray(fit.values, float)
+    plain = _choice_effects(theta, fit.design, c)
+    faulty = _choice_effects(theta, fit.design, type(c)(c.x, c.z.view(_FaultyProduct), c.available))
+    for k, v in plain.items():
+        assert np.all(np.isfinite(np.asarray(faulty[k])[np.isfinite(v)])), k
+        assert np.allclose(np.asarray(faulty[k]), v, equal_nan=True), k

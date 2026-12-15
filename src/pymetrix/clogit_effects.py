@@ -121,9 +121,13 @@ def _split(theta: np.ndarray, design: dict[str, Any]) -> tuple[np.ndarray, np.nd
 
 
 def choice_probabilities(theta: np.ndarray, design: dict[str, Any], c: _Cases) -> np.ndarray:
-    """P (case, alternative), zero where an alternative is not available."""
+    """P (case, alternative), zero where an alternative is not available.
+
+    The sums here and in the effects are einsum's, which starts from zeros, rather than matrix products: a BLAS
+    matrix-vector product writes into memory it has not cleared and scales it by zero, so a NaN left there by earlier
+    work came through now and then (on Windows, the effects at the means, one case)."""
     beta, alpha, gamma = _split(theta, design)
-    V = np.einsum("r,rna->na", beta, np.nan_to_num(c.x)) + alpha[None, :] + c.z @ gamma
+    V = np.einsum("r,rna->na", beta, np.nan_to_num(c.x)) + alpha[None, :] + np.einsum("nv,va->na", c.z, gamma)
     V = np.where(c.available, V, -np.inf)
     V = V - V.max(axis=1, keepdims=True)
     e = np.where(c.available, np.exp(V), 0.0)
@@ -146,7 +150,7 @@ def _choice_effects(theta: np.ndarray, design: dict[str, Any], c: _Cases) -> dic
             out[f"e:{name}"] = np.where(both, E, 0.0).sum(axis=0) / both.sum(axis=0)
     for v, name in enumerate(design["case_variables"]):
         g = gamma[v]
-        dev = g[None, :] - (P @ g)[:, None]                                           # (case, j)
+        dev = g[None, :] - np.einsum("na,a->n", P, g)[:, None]                        # (case, j)
         out[f"d:{name}"] = (P * dev).mean(axis=0)
         with np.errstate(invalid="ignore"):
             out[f"e:{name}"] = np.where(c.available, c.z[:, [v]] * dev, 0.0).sum(axis=0) / c.available.sum(axis=0)
@@ -469,7 +473,7 @@ def _panel(fit: Any, theta: np.ndarray, V: np.ndarray, at: str, fixed_effect: fl
         base = X if at == "average" else X.mean(axis=0, keepdims=True)
 
         def effects(t: np.ndarray) -> np.ndarray:
-            p = expit(a + base @ t)
+            p = expit(a + np.einsum("np,p->n", base, t))
             return (p * (1 - p)).mean() * t  # dP/dx_m = b_m P (1 - P), averaged over the rows (one row: at the means)
 
         values = effects(theta)
@@ -482,7 +486,7 @@ def _panel(fit: Any, theta: np.ndarray, V: np.ndarray, at: str, fixed_effect: fl
             _move(lo, hi, (slice(None), m), delta)
 
             def change(t: np.ndarray, lo: np.ndarray = lo, hi: np.ndarray = hi) -> np.ndarray:
-                return np.array([(expit(a + hi @ t) - expit(a + lo @ t)).mean()])
+                return np.array([(expit(a + np.einsum("np,p->n", hi, t)) - expit(a + np.einsum("np,p->n", lo, t))).mean()])
 
             J = _jacobian(change, theta)
             blocks.append(_rows(change(theta), np.sqrt(np.maximum(np.einsum("ij,jk,ik->i", J, V, J), 0.0)), q))
