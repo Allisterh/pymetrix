@@ -12,7 +12,7 @@ The session has three parts:
   efficient forecast leaves nothing predictable in its errors.
 - **Lab F2**, comparing forecasts: Diebold-Mariano, and why nested models need Clark-West.
 - **The same on real data**, in the desktop app: four rival forecasts of US inflation, the demo
-  `forecast_comparison` (**File → Open demo project… → Comparing forecasts**), which the class can rebuild from the
+  `forecast_comparison` (**File → Open demo project…**, then **Comparing forecasts**), which the class can rebuild from the
   **Forecast** menu.
 
 Each lab simulates its data from a model it states, so every answer is known in advance; the demo then shows the
@@ -118,7 +118,7 @@ app open on the demo. Run the cells named below yourself, on a projector, and le
 
 ### 0:00 Opening (10 minutes)
 
-Open the demo (**File → Open demo project… → Comparing forecasts**). It opens on `forecasts`, a chart of the
+Open the demo (**File → Open demo project…**, then **Comparing forecasts**). It opens on `forecasts`, a chart of the
 forecasts and the outturns: each quarter's inflation from 2000Q1 to 2019Q4, and beside it the forecasts the mean, the
 AR(4) and the combination made of it a quarter before. Show **History**: every step is a dialog, and **Script**
 shows them as Python. Say what the four rivals are (the average of inflation so far, an AR(4), the AR(4) with the
@@ -251,7 +251,7 @@ the demo open and name the new objects differently). The steps:
 2. **Four models**, each with Start 1985Q1 and End 1999Q4 (the first origin's sample):
    - **Estimate → Equation…**: `pi ~ 1` (`mean`), `pi ~ pi[-1] + pi[-2] + pi[-3] + pi[-4]` (`ar`), and the same
      with `+ gap[-1]` (`pc`);
-   - **Estimate → Exponential smoothing…**: series `pi`, no trend, no season (`ets`).
+   - **Estimate → Time series → Exponential smoothing…**: series `pi`, no trend, no season (`ets`).
 3. **Forecast → Backtest…** for each: Start 1999Q4, End 2019Q3, Horizon 1 (`bt_mean`, `bt_ar`, `bt_pc`, `bt_ets`).
    Each origin's model is re-estimated on all the data from 1985Q1 (Advanced: Window 0, an expanding window). The
    result's views are **Accuracy** (RMSE, MAE, mean error), **Forecasts and outturns** (the forecasts against what
@@ -294,7 +294,7 @@ demo as it first was.
   pymetrix (ALFRED's vintage of 11 December 2026), so it gives the same numbers offline on every machine;
   `pymetrix.demo("forecast_comparison", live=True)` reads the same vintage from FRED.
 - **A notebook was saved with its outputs and is large:** clear the outputs before handing labs back (in
-  JupyterLab, **Edit → Clear Outputs of All Cells**); the repository's copies are saved without them.
+  JupyterLab's **Edit** menu, **Clear Outputs of All Cells**); the repository's copies are saved without them.
 
 ## References
 

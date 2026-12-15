@@ -105,6 +105,9 @@
   2008Q4's fall in inflation was nine of the AR(4)'s standard errors below its forecast, every density now fails the
   test (the AR(4) p 0.000005, the pooled density p 0.027, which had passed at p 0.14); the demo's text, the teaching
   walkthrough and the site's story say so.
+- The teaching walkthrough (docs/teaching-forecasting.md) sent students to **Estimate → Exponential smoothing…**,
+  which is **Estimate → Time series → Exponential smoothing…**; the page is now among the docs whose menu paths the
+  tests follow through the app's menus.
 - `pesaran_timmermann` gave a statistic of 0 and a p-value of 0.5 for some samples in which every forecast (or every
   outcome) was the same, where the test is not defined; it now refuses them, so the event forecasts' table, the
   probability evaluation and the forecast evaluation tests leave the p-value blank at a threshold no forecast crosses.
