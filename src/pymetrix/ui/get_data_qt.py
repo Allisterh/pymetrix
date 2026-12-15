@@ -280,6 +280,8 @@ class GetData:
             return
         if error is not None:
             self._error(error)
+            if job[0] == "facets":  # no facets: the tree can still be browsed
+                self._fill_tree()
             return
         try:
             job[1](answer)
