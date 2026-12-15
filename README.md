@@ -17,8 +17,8 @@ scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is o
 
 **New in 0.1.0a29:**
 
-- Data → Get data…: one dialog to browse, search and read the series of every store with a catalogue, which plugins can add;
-  API keys kept in the system keychain
+- Data → Get data…: one dialog to browse, search and read the series of every store with a catalogue, which plugins
+  can add; API keys kept in the system keychain
 - connectors for four more SDMX providers (the ABS, the Bundesbank, the ILO and the UN Statistics Division) and the
   Philadelphia Fed's real-time vintages (`philly://`)
 - forecasts against outturns in one chart, and probability backtests scored by the Brier decomposition, event

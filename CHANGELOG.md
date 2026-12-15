@@ -32,15 +32,15 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
 ### Added
 
 - **Data → Get data…:** one dialog to browse, search and read the series of every store with a catalogue (all but
-  Statistics Canada and the Bank of Canada): a source picker, a tree, a search
-  box with facets and counts, results a page at a time, a metadata pane (title, units, frequency, source line, licence
-  or terms, last update, ALFRED's vintages), a key builder for SDMX dataflows and a basket of series with editable
-  short names (made from the codes). Read records ordinary `Dataset.read` steps, shown first as code, and checks every
-  step of the basket before reading any, so a basket with one step that cannot run is refused whole, with every
-  reason. Catalogue calls (the SDMX key builder's included) run off the interface thread, can be cancelled, and are
-  cached; **Clear cache** forgets them. A provider registered with `register_sdmx_provider` is offered at once. The
-  dialog fits a laptop screen (Read and Close in view at 1366 by 768), tabs in reading order, keeps the codes in view
-  beside long titles (the full title is the cell's tooltip), and asks FRED nothing until a key is given.
+  Statistics Canada and the Bank of Canada): a source picker, a tree, a search box with facets and counts, results a
+  page at a time, a metadata pane (title, units, frequency, source line, licence or terms, last update, ALFRED's
+  vintages), a key builder for SDMX dataflows and a basket of series with editable short names (made from the codes).
+  Read records ordinary `Dataset.read` steps, shown first as code, and checks every step of the basket before reading
+  any, so a basket with one step that cannot run is refused whole, with every reason. Catalogue calls (the SDMX key
+  builder's included) run off the interface thread, can be cancelled, and are cached; **Clear cache** forgets them. A
+  provider registered with `register_sdmx_provider` is offered at once. The dialog fits a laptop screen (Read and
+  Close in view at 1366 by 768), tabs in reading order, keeps the codes in view beside long titles (the full title is
+  the cell's tooltip), and asks FRED nothing until a key is given.
 - **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, cat)` beside
   `register_reader`, through the same `pymetrix.io` entry point and trust rules; a `Catalogue` answers
   `children(node)`, `search(text, facets, page, size)`, `facets()`, `describe(code)` and `dimensions(code)`, those
