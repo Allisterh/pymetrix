@@ -104,6 +104,10 @@
 - **Load from connector's Names:** one name for a series whose code holds a comma (an SDMX dataflow of another agency,
   `IMF/IMF.RES,WEO/A.USA.NGDP=ngdp`) was split at the comma and refused, so Get data could not read such a series
   with its short name.
+- **Get data:** More results asked for the next page with the facets chosen since the search (and, pressed while a new
+  search was being asked, replaced it), so it could append another search's results; it now continues the search
+  shown. A folder whose opening was cancelled (or failed) stays openable, and one answered after the tree was
+  replaced (another SDMX provider chosen) is dropped rather than raising an error.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
