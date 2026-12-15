@@ -166,13 +166,27 @@ def scroll_area(content: Any, parent: Any = None, frame: bool = False, share: fl
     return FitScrollArea(content, parent, frame, share, keep_minimum, sideways)
 
 
+class PageBody(QtWidgets.QWidget):
+    """A scrolled page's body. Qt's scroll area holds a body whose layout has a height for its width (a word-wrapped
+    label anywhere in it) at least as tall as ``heightForWidth``, and a layout's is its preferred height: the body
+    then scrolled in a window taller than its least height (Get data's Read and Close below the edge at 1366 by 768).
+    Here its height for a width is its least height at that width, the wrapped text's lines included."""
+
+    def heightForWidth(self, width: int) -> int:  # noqa: N802 - Qt's name
+        layout = self.layout()
+        if layout is None or not layout.hasHeightForWidth():
+            return super().heightForWidth(width)
+        return max(layout.minimumHeightForWidth(width), self.minimumHeight())
+
+
 def scrolled_page(parent: Any = None) -> tuple[Any, Any]:
     """(page, body): ``page`` holds a scroll area around ``body``; lay the content out in ``body`` and hand ``page``
-    on. The body's descendants are the page's, so ``page.findChildren`` still finds its buttons."""
+    on. The body's descendants are the page's, so ``page.findChildren`` still finds its buttons. The body fills the
+    page down to its least height (``PageBody``) and scrolls below it."""
     page = QtWidgets.QWidget(parent)
     outer = QtWidgets.QVBoxLayout(page)
     outer.setContentsMargins(0, 0, 0, 0)
-    body = QtWidgets.QWidget()
+    body = PageBody()
     page.scroll = scroll_area(body)
     outer.addWidget(page.scroll)
     page.body = body

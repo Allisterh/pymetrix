@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from itertools import pairwise
 from typing import Any
 
 from ..errors import PyMetrixError, SpecificationError
@@ -768,6 +769,9 @@ class SeriesBrowser:
             self.pick_layout.addRow(dim.id, picker)
             self.pickers[dim.id] = picker
         self.key_box.setTitle(f"Series key: {structure.title or structure.flow}")
+        chain = [self.details, *self.pickers.values(), self.key_preview]  # made now: Qt would put them after Close
+        for first, second in pairwise(chain):
+            QtWidgets.QWidget.setTabOrder(first, second)
         self._update_key()
         self.in_flow.setText(f"In {self._flow_name()}'s codes")
         self.in_flow.setVisible(True)

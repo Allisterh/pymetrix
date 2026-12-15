@@ -471,3 +471,31 @@ def test_the_fit_check_leaves_no_layout_item_behind_to_be_mistaken_for_a_widget(
     fc.problems(page)
     assert items() == before
     page.deleteLater()
+
+
+def test_a_scrolled_page_with_wrapped_text_fills_its_window_down_to_its_least_height():
+    """A word-wrapped label gives a layout a height for its width; Qt's scroll area then held the body at its
+    preferred height, so a page taller than its least height but shorter than its preferred one scrolled."""
+    from pymetrix.ui.fit import scrolled_page
+
+    _app()
+    page, body = scrolled_page()
+    layout = QtWidgets.QVBoxLayout(body)
+    note = QtWidgets.QLabel("a note that wraps onto more lines where the page is narrow " * 2)
+    note.setWordWrap(True)
+    layout.addWidget(note)
+    layout.addWidget(QtWidgets.QTableWidget(), 1)
+    layout.addWidget(QtWidgets.QTableWidget())
+    button = QtWidgets.QPushButton("Read")
+    layout.addWidget(button)
+    page.resize(600, 300)  # less than the preferred height (two tables' 192 pixels each), more than the least
+    page.show()
+    _settle()
+    viewport = page.scroll.viewport()
+    assert layout.minimumHeightForWidth(viewport.width()) < viewport.height() < layout.totalSizeHint().height()
+    assert body.height() == viewport.height() and page.scroll.verticalScrollBar().maximum() == 0
+    assert button.geometry().bottom() < viewport.height()
+    page.resize(600, 100)  # below the least height: it scrolls, the wrapped note whole
+    _settle()
+    assert page.scroll.verticalScrollBar().maximum() > 0 and note.height() >= note.heightForWidth(note.width())
+    page.close()
