@@ -118,10 +118,14 @@ app open on the demo. Run the cells named below yourself, on a projector, and le
 
 ### 0:00 Opening (10 minutes)
 
-Open the demo (**File → Open demo project… → Comparing forecasts**). Show **History**: every step is a dialog,
-and **Script** shows them as Python. Say what the four rivals are (the average of inflation so far, an AR(4), the
-AR(4) with the output gap, exponential smoothing), that each was re-estimated every quarter and asked to forecast
-the next, and that the scores are over the 80 quarters 2000Q1-2019Q4. Open `combination`'s **Accuracy** and the
+Open the demo (**File → Open demo project… → Comparing forecasts**). It opens on `forecasts`, a chart of the
+forecasts and the outturns: each quarter's inflation from 2000Q1 to 2019Q4, and beside it the forecasts the mean, the
+AR(4) and the combination made of it a quarter before. Show **History**: every step is a dialog, and **Script**
+shows them as Python. Say what the four rivals are (the average of inflation so far, an AR(4), the AR(4) with the
+output gap, exponential smoothing), that each was re-estimated every quarter and asked to forecast the next, and that
+the scores are over those 80 quarters. On the chart the mean is a nearly flat line, the AR(4) follows inflation a
+quarter late, and every forecast misses the fall at the end of 2008 by several points: a few quarters like it
+weigh heavily in squared errors. Open `combination`'s **Accuracy** and the
 four backtests' **Accuracy** side by side: the RMSEs are 1.69, 1.66, 1.68 and 1.70 points of annualised inflation,
 and the combination's 1.63.
 
@@ -201,8 +205,9 @@ AR(1) (the true model), AR(2), AR(4) and exponential smoothing, each re-estimate
 
 ### 2:00 The demo in the app (25 minutes)
 
-Back to the opening question, now with the tools. The demo opens on three windows: Clark-West's test of the mean
-against the AR(4) on top, Diebold-Mariano's of the same pair, and the combination's accuracy. Students can open the
+Back to the opening question, now with the tools. The demo opens on three windows: the chart of forecasts and
+outturns on top, Clark-West's test of the mean against the AR(4) behind it, and Diebold-Mariano's of the same pair.
+Students can open the
 demo themselves, or rebuild it from the dialogs (section 3 below) in pairs and check that they reach the same
 numbers.
 
@@ -247,8 +252,9 @@ the demo open and name the new objects differently). The steps:
    - **Estimate → Exponential smoothing…**: series `pi`, no trend, no season (`ets`).
 3. **Forecast → Backtest…** for each: Start 1999Q4, End 2019Q3, Horizon 1 (`bt_mean`, `bt_ar`, `bt_pc`, `bt_ets`).
    Each origin's model is re-estimated on all the data from 1985Q1 (Advanced: Window 0, an expanding window). The
-   result's views are **Accuracy** (RMSE, MAE, mean error), **Density scores** (log score, CRPS, coverage),
-   **PIT**, **Tests** (Mincer-Zarnowitz, Berkowitz, Christoffersen) and **Forecasts** (every forecast and error).
+   result's views are **Accuracy** (RMSE, MAE, mean error), **Forecasts and outturns** (the forecasts against what
+   happened), **Graph** (the RMSE by horizon), **Density scores** (log score, CRPS, coverage), **PIT**, **Tests**
+   (Mincer-Zarnowitz, Berkowitz, Christoffersen) and **Forecasts** (every forecast and error).
 4. **Forecast → Compare backtests…**, variable `pi`, horizon 1, squared loss: `bt_mean` against `bt_ar` with
    Diebold-Mariano and again with Clark-West (the first backtest is the smaller, nested model); `bt_ar` against
    `bt_pc` with Clark-West; `bt_ets` against `bt_ar` with Diebold-Mariano. For Diebold-Mariano a negative
@@ -256,7 +262,9 @@ the demo open and name the new objects differently). The steps:
 5. **Forecast → Combine forecasts…**: the four backtests, method equal (`combination`). Inverse MSE and regression
    weights are the other methods, estimated in real time; lab F3 compares them. Then **Compare backtests** of
    `combination` against `bt_ar`.
-6. **Forecast → Compare many forecasts…** (needs `arch`): the model confidence set over any backtests chosen from
+6. **Forecast → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, variable `pi`, horizon 1
+   (`forecasts`): one chart with each backtest's forecasts beside the outturn, their RMSEs in the footnote.
+7. **Forecast → Compare many forecasts…** (needs `arch`): the model confidence set over any backtests chosen from
    the list.
 
 **History** lists the steps and **Script** shows them as Python; **File → Export → Script…** saves them, so a

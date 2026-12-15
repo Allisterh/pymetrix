@@ -104,7 +104,8 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
 
 
 # steps added with the dialogs of 1 November 2026 (forecast evaluation; forecasts from smooth-transition models)
-NEXT_STEPS["Backtest"] = (("Superior predictive ability…", "SuperiorPredictiveAbility", "benchmark", "forecast"),
+NEXT_STEPS["Backtest"] = (("Plot forecasts and outturns…", "PlotBacktests", "backtests", "forecast"),
+                          ("Superior predictive ability…", "SuperiorPredictiveAbility", "benchmark", "forecast"),
                           ("Compare backtests…", "CompareBacktests", "first", "forecast"))
 NEXT_STEPS["FittedSmoothTransitionAR"] = (("Forecast…", "Forecast", "fit", "forecast"),
                                           ("Generalised impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"))

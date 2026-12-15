@@ -66,6 +66,9 @@ def test_the_demo_builds_offline_with_the_numbers_it_states(built):
     for name, p in P_VALUES.items():
         assert round(float(s[name].p_value), 3 if p < 0.1 else 2) == p, name
     assert "Clark-West" in str(s["cw_mean_ar"]) and "Diebold-Mariano" in str(s["dm_mean_ar"])
+    chart = s["forecasts"]  # the forecasts and outturns: the outturn and three models, their RMSEs in the footnote
+    assert [layer.label for layer in chart.panels[0].layers] == ["outturn", "bt_mean", "bt_ar", "combination"]
+    assert "RMSE: bt_mean 1.69; bt_ar 1.66; combination 1.63." in chart.footnote.replace("\n", " ")
     tests = {n: _row(s[n].evaluation()) for n in ("bt_mean", "bt_ar", "combination")}
     assert round(float(tests["bt_ar"]["PIT (Berkowitz)"]), 3) == 0.038  # the AR's PITs fail at 5% ...
     assert round(float(_row(s["bt_ar"].density_accuracy())["in 90%"]), 2) == 0.90  # ... though its 90% intervals cover 90%
@@ -95,12 +98,13 @@ def test_its_needs_title_and_opening_windows(built):
     assert set(needs("forecast_comparison")) == imported and missing("forecast_comparison") == {}
     assert title("forecast_comparison") == "Comparing forecasts"
     windows, note = headline("forecast_comparison")
-    assert windows[-1] == ("cw_mean_ar", "Result")  # on top: the test that finds what Diebold-Mariano misses
+    assert windows[-1] == ("forecasts", "Figure")  # on top: the forecasts against the outturns
+    assert ("cw_mean_ar", "Result") in windows  # behind: the test that finds what Diebold-Mariano misses
     assert len(f"Demo forecast_comparison: {note}. History shows each step.") <= 130  # whole in the status bar at 1366 pixels
     for obj, view in windows:
         assert view in [t for t, _ in view_sections(built[obj])]
     sections = [t for t, _ in view_sections(built["bt_ar"])]
-    assert {"Accuracy", "Density scores", "PIT", "Tests", "Forecasts"} <= set(sections)  # the density check
+    assert {"Accuracy", "Forecasts and outturns", "Density scores", "PIT", "Tests", "Forecasts"} <= set(sections)  # the density check
 
 
 def test_the_walkthrough_and_the_demo_point_to_each_other():
@@ -182,7 +186,7 @@ def test_the_live_version_reads_alfred_with_the_same_results(alfred, built):
 
 
 def test_opening_it_in_the_app_shows_its_headline_windows():
-    """File -> Open demo project...: the three windows open, Clark-West's test on top and selected in Objects."""
+    """File -> Open demo project...: the three windows open, the forecasts and outturns on top and selected in Objects."""
     import os
 
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
@@ -201,8 +205,8 @@ def test_opening_it_in_the_app_shows_its_headline_windows():
         windows, _ = headline("forecast_comparison")
         assert len(window.mdi.subWindowList()) == len(windows)
         top = window.mdi.activeSubWindow()
-        assert top.windowTitle().startswith("cw_mean_ar — ") and top.widget().current_title() == "Result"
-        assert window.objects.currentItem().text(0) == "cw_mean_ar"
+        assert top.windowTitle().startswith("forecasts — ") and top.widget().current_title() == "Figure"
+        assert window.objects.currentItem().text(0) == "forecasts"
         assert window.statusBar().currentMessage().startswith("Demo forecast_comparison: ")
     finally:
         window.state["session"].dirty = False

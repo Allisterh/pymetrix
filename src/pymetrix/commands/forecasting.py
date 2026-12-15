@@ -627,8 +627,10 @@ class RunBacktest(Command):
     available at each origin, while the errors are still measured against the latest release (Data).
 
     A logit or probit equation's forecasts are probabilities of the event, from its regressors in each target period
-    (lag them for genuine forecasts): the result adds their Brier and log scores, a calibration table and a
-    reliability diagram.
+    (lag them for genuine forecasts): the result adds their Brier and log scores with Murphy's decomposition, the hit
+    and false-alarm rates and Kuipers score of forecasting the event at a probability of 0.5 with Pesaran and
+    Timmermann's test, the ROC curve, a calibration table and a reliability diagram; Evaluate probability forecasts
+    scores one horizon at another threshold.
     """
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
@@ -692,6 +694,62 @@ class RunBacktest(Command):
         return make_call("pymetrix:backtest", output=self.name, recorded_by=self.command_id, fitted=Ref(self.fit),
                          data=Ref(self.data), origins=(self.start, self.end), horizon=self.horizon, label=self.fit,
                          window=self.window or None, vintages={k: Ref(v) for k, v in _vintages(self.vintages).items()} or None)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Forecast/Plot forecasts and outturns...")
+@dataclass(frozen=True)
+class PlotBacktests(Command):
+    """Plot backtests' forecasts against the outturns: at one horizon, each forecast drawn at the period it forecasts,
+    beside what happened. Tick several backtests to compare them in one chart, each model's forecasts a line of its
+    own beside the outturn's.
+
+    The chart shows where the errors that Accuracy summarises came from: a forecast that lags the turning points, a
+    run of misses on one side (a bias), or a few large misses in one episode that dominate the RMSE. Its footnote gives
+    each backtest's RMSE over the periods drawn and the outturn they were scored against; the backtests must be scored
+    against the same one. One backtest whose forecasts have normal densities also shows its central 90% interval.
+    Probability forecasts (a logit or probit equation's backtest) are drawn between 0 and 1, with the periods in which
+    the event happened shaded.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = _TOPICS
+
+    backtests: Annotated[str, Widget("object", source="Backtest", multiple=True, help="one backtest, or several over the same targets to compare in one chart")]
+    variable: Annotated[str, Widget("text", help="the variable forecast; empty = the first backtest's first")] = ""
+    horizon: Annotated[int, Widget("number", min=1, max=40, help="how far ahead: the forecasts made this many periods before the period they forecast")] = 1
+    title: Annotated[str, Widget("text", help="a title for the chart; empty = what it shows")] = ""
+    name: str = "backtest_chart"
+
+    def validate(self, session: Session) -> list[str]:
+        problems = _backtests(session, self.backtests, least=1)
+        if problems:
+            return problems
+        try:
+            self._figure(session)
+        except Exception as exc:  # noqa: BLE001 - said in the dialog: no such variable or horizon, outturns that differ
+            return [str(exc)]
+        return []
+
+    def _figure(self, session: Session) -> Any:
+        from ..forecasting import backtest_figure
+
+        names = _names(self.backtests)
+        target = session[names[0]] if len(names) == 1 else {n: session[n] for n in names}
+        return backtest_figure(target, self.variable or None, self.horizon, self.title)
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        names = _names(self.backtests)
+        return make_call("pymetrix:backtest_figure", output=self.name, recorded_by=self.command_id,
+                         backtests=Ref(names[0]) if len(names) == 1 else {n: Ref(n) for n in names},
+                         variable=self.variable or None, horizon=self.horizon, title=self.title)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

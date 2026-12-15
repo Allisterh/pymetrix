@@ -851,9 +851,9 @@
     },
     {
      "title": "Backtest each one",
-     "caption": "Forecast → Backtest re-estimates each model at every origin from 1999Q4 to 2019Q3 on all the data since 1985, and forecasts one quarter ahead: 80 forecasts of 2000Q1–2019Q4. The mean’s RMSE is 1.69 points with a mean error of −0.61; the AR(4)’s is 1.66.",
+     "caption": "Forecast → Backtest re-estimates each model at every origin from 1999Q4 to 2019Q3 on all the data since 1985, and forecasts one quarter ahead: 80 forecasts of 2000Q1–2019Q4. Forecast → Plot forecasts and outturns draws them against what happened: the mean is nearly flat, the AR(4) follows inflation a quarter late, and every forecast misses the fall of 2008Q4. RMSEs: the mean 1.69, the AR(4) 1.66, the combination 1.63.",
      "image": "demos/forecast-comparison/02",
-     "alt": "Two backtest accuracy tables side by side: the mean, 80 forecasts, RMSE 1.6866, MAE 1.1098, mean error -0.6087; the AR(4), RMSE 1.6633, MAE 1.0818, mean error -0.2801.",
+     "alt": "A chart of quarterly PCE inflation from 2000Q1 to 2019Q4 beside the one-quarter-ahead forecasts of the mean, the AR(4) and the equal-weight combination: the mean is a nearly flat dashed line near 2.5, the other two follow inflation a quarter late, and all miss the fall to -6.4 in 2008Q4; the footnote gives RMSEs of 1.69, 1.66 and 1.63.",
      "crop": [
       338,
       52,

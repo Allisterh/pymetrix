@@ -17,7 +17,7 @@ from .treatment import DifferenceInDifferences, FitEventStudy, FitSyntheticContr
 from .systems import FitSystem
 from .panel import AddSeriesFrom, BalancePanel, PanelStatistics, PivotTable, Slice, ToLong, ToWide
 from .seasonal import CalendarRegressors, SeasonalAdjust
-from .forecasting import AdjustRound, CombineForecasts, CompareBacktests, CompareManyForecasts, CompareRounds, MakeFanChart, MakeRound, RoundRevisions, RunBacktest, SaveRound, ScoreRound
+from .forecasting import AdjustRound, CombineForecasts, CompareBacktests, CompareManyForecasts, CompareRounds, MakeFanChart, MakeRound, PlotBacktests, RoundRevisions, RunBacktest, SaveRound, ScoreRound
 from .report import ExportReport
 from .disaggregation import Disaggregate, Reconcile
 from .index_numbers import IndexNumbers  # noqa: F401 - Data > Transform > Index numbers
@@ -45,7 +45,7 @@ from .data_edit import DropSeries, EditData, FreezeSeries, GenerateSeries, Renam
 # dialogs added 1 November 2026: weak-instrument, non-nested and Gregory-Hansen tests, the quantile process, panel mean
 # group and CCE; superior predictive ability and binary forecast scores
 from .inference import FitPanelMeanGroup, GregoryHansenTest, InstrumentTests, NonNestedTest, OmittedVariablesTest, QuantileProcessPlot
-from .forecast_evaluation import BinaryForecastScores, EvaluateEarlyWarning, SuperiorPredictiveAbility
+from .forecast_evaluation import BinaryForecastScores, EvaluateEarlyWarning, EvaluateProbabilityForecasts, SuperiorPredictiveAbility
 from .cycles import DateBusinessCycles, RealTimeGaps  # business-cycle dating and real-time output gaps (Data → Statistics)
 from .registry import COMMANDS, Command, CommandInfo, FieldSpec, Widget, command, form_spec, option_string
 from .project import load_project, save_project
@@ -53,11 +53,11 @@ from .script_export import export_script
 from .session import CommandError, CommandRecord, Session
 
 __all__ = [
-    "COMMANDS", "AddToDataset", "ConditionalForecast", "ForecastModel", "MakeFanChart", "load_project", "save_project", "Command", "Correlogram", "FitLocalProjection", "FitStateSpace", "FitSystem", "FitARDL", "FitMarkovSwitching", "FitMIDAS", "FitBridge", "FitDynamicFactor", "RaggedEdge", "DataAsOf", "FillEdge", "RealignEdge", "CombineNowcasts", "ConvertFrequency", "AggregateEntities", "LoadFromConnector", "FitPCA", "FitFactorModel", "MakeSurveillanceHeatmap", "FitKMeans", "ChooseKMeansClusters", "Disaggregate", "Reconcile", "ExportReport", "AdjustRound", "CombineForecasts", "CompareBacktests", "CompareManyForecasts", "CompareRounds", "RoundRevisions", "ScoreRound", "MakeRound", "RunBacktest", "SaveRound", "CalendarRegressors", "SeasonalAdjust", "AddSeriesFrom", "BalancePanel", "PanelStatistics", "PivotTable", "Slice", "ToLong", "ToWide", "FitUnobservedComponents", "FitExponentialSmoothing", "FitBMA", "FitThresholdAR", "DeriveEach", "DeriveSeries", "FitEach", "AnnotateFigure", "MarkChange", "ArrangeStyles", "CallAxesMethod", "ChangeStyle", "CoefficientPlot", "CopyStyle", "FigureOptions", "PlotSeries", "SaveFigure", "SetProperties", "StyleFigure", "TableHeatmap", "UseHouseStyle", "FigureDefaults", "SelectSeries", "TestEach", "DropSeries", "EditData", "FreezeSeries", "GenerateSeries", "RenameSeries", "SeriesInfo", "Filter", "FitRolling", "FitVAR", "FitVECM", "Hausman", "Johansen", "VECMLagOrder", "ImpulseResponse", "VARLagOrder", "EquationLagSearch", "FitFAVAR", "VarianceDecomposition", "HistoricalDecomposition", "SelectOrder", "CommandError", "CommandInfo", "CommandRecord", "DefineEquation", "DefineMatrix", "EnterMatrix", "MatrixFrom",
+    "COMMANDS", "AddToDataset", "ConditionalForecast", "ForecastModel", "MakeFanChart", "load_project", "save_project", "Command", "Correlogram", "FitLocalProjection", "FitStateSpace", "FitSystem", "FitARDL", "FitMarkovSwitching", "FitMIDAS", "FitBridge", "FitDynamicFactor", "RaggedEdge", "DataAsOf", "FillEdge", "RealignEdge", "CombineNowcasts", "ConvertFrequency", "AggregateEntities", "LoadFromConnector", "FitPCA", "FitFactorModel", "MakeSurveillanceHeatmap", "FitKMeans", "ChooseKMeansClusters", "Disaggregate", "Reconcile", "ExportReport", "AdjustRound", "CombineForecasts", "CompareBacktests", "CompareManyForecasts", "CompareRounds", "RoundRevisions", "ScoreRound", "MakeRound", "PlotBacktests", "RunBacktest", "SaveRound", "CalendarRegressors", "SeasonalAdjust", "AddSeriesFrom", "BalancePanel", "PanelStatistics", "PivotTable", "Slice", "ToLong", "ToWide", "FitUnobservedComponents", "FitExponentialSmoothing", "FitBMA", "FitThresholdAR", "DeriveEach", "DeriveSeries", "FitEach", "AnnotateFigure", "MarkChange", "ArrangeStyles", "CallAxesMethod", "ChangeStyle", "CoefficientPlot", "CopyStyle", "FigureOptions", "PlotSeries", "SaveFigure", "SetProperties", "StyleFigure", "TableHeatmap", "UseHouseStyle", "FigureDefaults", "SelectSeries", "TestEach", "DropSeries", "EditData", "FreezeSeries", "GenerateSeries", "RenameSeries", "SeriesInfo", "Filter", "FitRolling", "FitVAR", "FitVECM", "Hausman", "Johansen", "VECMLagOrder", "ImpulseResponse", "VARLagOrder", "EquationLagSearch", "FitFAVAR", "VarianceDecomposition", "HistoricalDecomposition", "SelectOrder", "CommandError", "CommandInfo", "CommandRecord", "DefineEquation", "DefineMatrix", "EnterMatrix", "MatrixFrom",
     "FieldSpec", "FitEquation", "LoadData", "LoadExample", "OpenResult", "RunCode", "RunTest", "Session", "SolveModel", "CheckModel", "Widget",
     "command", "form_spec", "option_string",
     "AddFactors", "ImportEViewsStateSpace", "ImportFRBUS", "ShockDecomposition",
-    "FitPanelMeanGroup", "GregoryHansenTest", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", "QuantileProcessPlot", "BinaryForecastScores", "EvaluateEarlyWarning", "DateBusinessCycles", "RealTimeGaps",
+    "FitPanelMeanGroup", "GregoryHansenTest", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", "QuantileProcessPlot", "BinaryForecastScores", "EvaluateEarlyWarning", "EvaluateProbabilityForecasts", "DateBusinessCycles", "RealTimeGaps",
     "SuperiorPredictiveAbility", "FitTransferFunction", "GeneralToSpecific", "SaturateIndicators",
     "SpecificationSensitivity", "export_script",
 ]

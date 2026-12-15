@@ -25,7 +25,22 @@
 
 - The connectors' cache on disk is limited in size (64 MiB, `configure_cache(max_bytes=...)`; the oldest entries go
   first), and `connectors.clear_cache()` also forgets the catalogues' answers remembered in the session.
-
+- **Probability backtests:** a logit or probit backtest's forecasts of a 0/1 event, re-estimated at each origin on
+  an expanding or rolling window, are scored by Murphy's decomposition of the Brier score
+  (`Backtest.brier_decomposition`, and `pymetrix.stats.murphy_decomposition` for any probabilities), the hit and
+  false-alarm rates and Kuipers score of forecasting the event at a threshold with Pesaran and Timmermann's test
+  (`event_forecasts`, `direction_test`), and the ROC curve (`roc`, `plot_roc`), beside the Brier, log score and ROC
+  area they had. `probability_evaluation` gives them all for one horizon in a table, which **Forecast → Evaluate
+  probability forecasts…** records; the backtest's window adds the views Brier decomposition, Event forecasts and ROC,
+  and its Tests view the Pesaran-Timmermann p-value. The guide's worked example forecasts US recessions a year ahead
+  from the 10-year less 3-month Treasury spread (the finance plugin's `treasury_yields` and the NBER's dates).
+- **Forecasts and outturns:** `Backtest.plot(variable, horizon)` now draws the forecasts at one horizon against what
+  happened, by the period forecast (with the central 90% interval for normal densities, and, for a logit or probit's
+  probabilities, the periods of the event shaded); `backtest_figure` puts several backtests' forecasts in one chart
+  beside the outturn, with each one's RMSE in the footnote. In the app, a backtest's window has a **Forecasts and
+  outturns** view, and **Forecast → Plot forecasts and outturns…** (also under Next in a backtest's window) records
+  the chart as a step. The forecast comparison demo opens on it. The RMSE by horizon, what `plot()` drew before, is
+  `plot_accuracy()` and still the **Graph** view.
 - **Four more SDMX providers:** the Australian Bureau of Statistics (`sdmx://ABS/CPI/1.10001.10.50.Q`, also
   `AUSSTATS`), the Deutsche Bundesbank (`sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01`, also `BUNDESBANK`), the ILO
   (`sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/...`, also `ILOSTAT`) and the UN Statistics Division (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/...`,
@@ -71,9 +86,6 @@
   the forecasting course pack's labs F1 and F2 and this demo: installing on Windows, macOS and Linux, getting the
   labs, a command that runs a lab from start to finish, timings, what to run live, the questions and their answers,
   the same steps in the app, and common problems.
-
-### Changed
-
 - **Downloads are capped at 200 MB** (`pymetrix.ext.connectors.download_limit()`): every connector (FRED, the World
   Bank, the SDMX providers, DBnomics, Statistics Canada, the Bank of Canada, philly://) and ALFRED reads an answer in
   chunks and stops, with an error naming the address and the limit, once it is larger (or says it will be).

@@ -88,8 +88,8 @@ _DEMOS = {
 _HEADLINES = {  # the windows the app opens with a demo, the last on top, each on the view that shows the work; a note
     "forecast_round": ((("var", "Summary"), ("forecast_round", "Judgement"), ("outlook", "Figure")),
                        "US growth and inflation to 2028Q3; behind: judgement, VAR; see revisions, scores"),
-    "forecast_comparison": ((("combination", "Accuracy"), ("dm_mean_ar", "Result"), ("cw_mean_ar", "Result")),
-                            "Clark-West finds what Diebold-Mariano misses; behind: dm_mean_ar, combination"),
+    "forecast_comparison": ((("dm_mean_ar", "Result"), ("cw_mean_ar", "Result"), ("forecasts", "Figure")),
+                            "forecasts and outturns, 2000-19; behind: Clark-West (cw_mean_ar), dm_mean_ar"),
     "consumption": ((("static", "Diagnostics"), ("ecm", "Summary"), ("extra_dollar", "Figure")),
                     "how much of an extra dollar US households spend; behind: ecm, and static's Diagnostics"),
     "nk_estimation": ((("identification", "Identification"), ("posterior", "Summary"), ("fed_response", "Figure")),
@@ -132,7 +132,8 @@ _NEEDS = {  # the dialogs (pymetrix.commands names) each demo's steps run: missi
     "forecast_round": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                        "FitVAR", "Forecast", "MakeRound", "AdjustRound", "RoundRevisions", "ScoreRound", "FigureOptions"),
     "forecast_comparison": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
-                            "FitEquation", "FitExponentialSmoothing", "RunBacktest", "CompareBacktests", "CombineForecasts"),
+                            "FitEquation", "FitExponentialSmoothing", "RunBacktest", "CompareBacktests", "CombineForecasts",
+                            "PlotBacktests"),
     "consumption": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
                     "FitEquation", "RunTest", "FitRolling", "AddToDataset", "PlotSeries", "Forecast"),
     "nk_estimation": ("LoadData", "LoadFromConnector", "ConvertFrequency", "AddSeriesFrom", "GenerateSeries", "SeriesInfo",
@@ -1671,9 +1672,11 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     errors: mean against ar by Diebold and Mariano (1995, with Harvey, Leybourne and Newbold's correction) and by Clark
     and West (2007), the test for nested models; ar against pc by Clark-West (does the gap help?); ets against ar by
     Diebold-Mariano (not nested). (4) The four combined with equal weights (Forecast > Combine forecasts; the density a
-    linear pool of the four), and the combination against ar by Diebold-Mariano. The demo opens on Clark-West's test of
-    mean against ar, with Diebold-Mariano's of the same pair and the combination's accuracy behind; each backtest's
-    Density scores, PIT and Tests views are the density check.
+    linear pool of the four), and the combination against ar by Diebold-Mariano. (5) The forecasts and the outturns
+    (Forecast > Plot forecasts and outturns): mean's, ar's and the combination's forecasts of each quarter beside the
+    inflation that followed, with their RMSEs in the footnote. The demo opens on that chart, with Clark-West's test of
+    mean against ar and Diebold-Mariano's of the same pair behind; each backtest's Forecasts and outturns view is the
+    same chart for one model, and its Density scores, PIT and Tests views are the density check.
 
     What it shows (vintage of 11 December 2026). RMSEs over the 80 quarters: mean 1.69, ar 1.66, pc 1.68, ets 1.70
     points of annualised inflation; the combination 1.63. Diebold-Mariano cannot tell the mean from the AR (p 0.85),
@@ -1704,7 +1707,8 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     the models are the course's teaching set, not the best forecasts of inflation available.
     """
     from .commands import (AddSeriesFrom, CombineForecasts, CompareBacktests, ConvertFrequency, FitEquation,
-                           FitExponentialSmoothing, GenerateSeries, LoadData, LoadFromConnector, RunBacktest, SeriesInfo)
+                           FitExponentialSmoothing, GenerateSeries, LoadData, LoadFromConnector, PlotBacktests, RunBacktest,
+                           SeriesInfo)
 
     if live:  # ALFRED's vintage read again, as the consumption demo reads it: the same data as the snapshot
         (quarterly, q_start, q_end), (monthly, m_start, m_end) = _F_READS
@@ -1726,6 +1730,7 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     s.run(CombineForecasts(", ".join(f"bt_{n}" for n in _F_MODELS), method="equal", name="combination"))  # 4. combined
     for name, first, second, test in _F_TESTS:  # 3. and 4. the comparisons
         s.run(CompareBacktests(first, second, "pi", horizon=1, test=test, name=name))
+    s.run(PlotBacktests("bt_mean, bt_ar, combination", "pi", horizon=1, title=_F_QUESTION, name="forecasts"))  # 5. the chart
 
 
 # The New Keynesian estimation demo (_nk_estimation): US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)

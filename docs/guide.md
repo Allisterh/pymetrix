@@ -869,6 +869,9 @@ the target's lags (`c ~ c[-1] + y`), simulated otherwise (`dlog(c) ~ dlog(c)[-1]
 `FittedEquation.forecast`), so they are scored as normals with them.
 
 ```python
+bt.plot("gdp", horizon=4)                  # the forecasts four periods ahead against the outturns
+bt.plot_accuracy()                         # the RMSE by horizon
+backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Plot forecasts and outturns…)
 bt.density_accuracy()                      # log score, CRPS, coverage of the 50% and 90% intervals
 bt.evaluation()                            # p-values: efficiency, PIT calibration, interval coverage
 bt.efficiency("gdp", 4)                    # Mincer-Zarnowitz: outcome = a + b forecast, a = 0, b = 1
@@ -930,6 +933,51 @@ binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast �
 roc_curve(probabilities, outcomes)         # false and true positive rates by threshold
 pesaran_timmermann(actual, forecast)       # are the signs right more often than chance?
 ```
+
+**Probability backtests.** A backtest of a logit or probit equation forecasts, at each origin, the probability of
+the event in each period ahead, from the model re-estimated on the data to then, as for any backtest (an expanding
+window, or `window=` for a rolling one). Lag the regressors by at least the horizon, so that each forecast uses only
+what was known at its origin. The backtest scores each forecast (`log score`, and the squared error, the Brier score)
+and its window adds the probabilities against the events, the scores, the ROC curve and the reliability diagram.
+**Forecast → Evaluate probability forecasts…** scores one horizon in a table.
+
+The worked example: the probability of a US recession a year ahead from the 10-year less 3-month Treasury spread, as
+in Estrella and Mishkin (1998). The yields are the snapshot `treasury_yields` of the finance plugin (the Federal
+Reserve Board's H.15, monthly averages, 1982-01 to 2026-09, public domain); the recessions are the NBER's dates in
+`pymetrix.recessions`, 1 in each month from the month after a peak to the trough.
+
+```python
+from pymetrix import ML, Dataset, Equation, Probit, backtest, recession_series
+
+yields = Dataset.example("treasury_yields")            # needs pymetrix-finance
+data = yields.derive(spread="y10 - m3").with_series(rec=recession_series(yields, "nber"))
+fit = Equation("rec ~ spread[-12]", family=Probit()).fit(data, span=("1983-01", "1999-12"), method=ML())
+bt = backtest(fit, data, ("1999-12", "2025-09"), horizon=12, label="spread")   # 310 origins, 12 months ahead
+bt.probability_evaluation("rec", horizon=12, threshold=0.3)   # one table, as the dialog records it
+bt.probability_scores()                    # Brier, base rate, skill, log score, ROC area: every horizon
+bt.brier_decomposition(bins=10)            # Murphy: reliability, resolution, uncertainty
+bt.event_forecasts(threshold=0.3)          # hits, false alarms, Kuipers score, Pesaran-Timmermann
+bt.direction_test("rec", 12, threshold=0.3)  # the test alone
+bt.plot("rec", horizon=12)                 # the probabilities, the recessions shaded
+bt.plot_roc("rec", 12); bt.plot_calibration("rec", 12)   # ROC curve; reliability diagram
+```
+
+Twelve months ahead, the 310 forecasts of 2000-12 to 2026-09 reach 0.97 for the recession of 2001 and 0.81 for that
+of 2007-09, each made a year before, and 0.39 for 2020's, a recession the spread could not have foreseen. Their ROC area is 0.69 and, at a
+threshold of 0.3, they call 13 of the 28 recession months with a false-alarm rate of 0.15 (Kuipers score 0.31;
+Pesaran-Timmermann p < 0.001). Yet their Brier score, 0.100, is worse than the base rate's, 0.082 (skill -0.22): the
+inversion of 2022-24 put the probability near 0.8 for 2024 (0.80 in 2024-05), and no recession followed. Over the
+targets to 2021-12 alone the Brier score is 0.087 against 0.098 and the ROC area 0.74. Murphy's decomposition says
+where the loss is: reliability of 0.029, the gap between the probabilities and how often recessions followed them,
+outweighs resolution of 0.011.
+
+Two cautions. The forecasts are pseudo real time: the spread is not revised, but the NBER dates its peaks and troughs
+months after they happen (the 2007-09 recession's peak was announced in December 2008), so each origin's model is
+estimated on recession months not yet known then. And the three recessions among the targets are three events,
+however many months they span: forecasts more than a month ahead overlap, recession months come in runs, and the
+Pesaran-Timmermann test, which takes the forecasts as independent, overstates the evidence. The scores are
+functions in `pymetrix.stats` for any probabilities (`brier_score`, `murphy_decomposition`, `binary_log_score`,
+`roc_curve`, `roc_auc`, `kuipers_score`, `pesaran_timmermann`).
 
 ### Early-warning signals and ROC analysis
 
