@@ -367,7 +367,7 @@ def test_combinations_pool_densities_and_start_with_equal_weights(backtests):
 
 
 def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
-    from pymetrix.commands import CombineForecasts, CompareBacktests, CompareManyForecasts, Session
+    from pymetrix.commands import CombineForecasts, CompareBacktests, CompareManyForecasts, PlotBacktests, Session
 
     eq, var, bvar = backtests
     session = Session()
@@ -388,6 +388,7 @@ def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
     if "mcs" in session.objects:
         assert namespace["mcs"].rows == session["mcs"].rows
     assert CombineForecasts("ols", "equal").validate(session) == ["name at least 2 backtests, separated by commas"]
+    assert PlotBacktests("").validate(session) == ["name a backtest"]  # one is enough: not "at least 1 backtests"
     assert "no object named 'nope'" in CompareBacktests("ols", "nope", "c").validate(session)
 
 
