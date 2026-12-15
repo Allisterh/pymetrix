@@ -32,6 +32,7 @@ from __future__ import annotations
 import io
 import re
 import urllib.parse
+import zipfile
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -53,6 +54,11 @@ SOURCE = "Federal Reserve Bank of Philadelphia, Real-Time Data Set for Macroecon
 TERMS = ("Federal Reserve Bank of Philadelphia, Real-Time Data Set for Macroeconomists: used under the Bank's terms of use "
          "(www.philadelphiafed.org); attribute the Federal Reserve Bank of Philadelphia. Croushore, D. and Stark, T. (2001), "
          "A real-time data set for macroeconomists, Journal of Econometrics 105(1), 111-130.")
+
+# A workbook is opened only if it unzips to at most MAX_WORKBOOK_MB megabytes in at most MAX_WORKBOOK_PARTS parts, and
+# its XML parts declare no DOCTYPE (an RTDSM workbook unzips to a few megabytes in a dozen parts).
+MAX_WORKBOOK_MB = 256
+MAX_WORKBOOK_PARTS = 1000
 
 # variable: (label, units, seasonal adjustment, the data's frequency), as the RTDSM's documentation gives them
 VARIABLES: dict[str, tuple[str, str, Adjustment, str]] = {
@@ -140,6 +146,41 @@ def _number(value: Any) -> float:
         return np.nan  # "#N/A" and the like
 
 
+def _check_workbook(content: bytes, variable: str) -> None:
+    """Refuse a workbook larger than the download limit, one that would unzip to more than ``MAX_WORKBOOK_MB``
+    megabytes or into more than ``MAX_WORKBOOK_PARTS`` parts, and one whose XML declares a DOCTYPE. The sizes are
+    those the zip file declares, which are the most ``zipfile`` (and so openpyxl) reads of each part."""
+    import xml.etree.ElementTree as ET
+
+    from . import safe_xml
+    from .connectors import download_limit
+
+    what = f"the RTDSM workbook of {variable}"
+    if len(content) > download_limit():
+        raise SpecificationError(f"{what} is larger than the download limit of {download_limit() / 2**20:g} MB: not read")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(content))
+    except zipfile.BadZipFile:
+        raise SpecificationError(f"{what} is not an xlsx workbook") from None
+    with archive:
+        parts = archive.infolist()
+        if len(parts) > MAX_WORKBOOK_PARTS:
+            raise SpecificationError(f"{what} has {len(parts)} parts, more than the {MAX_WORKBOOK_PARTS} allowed: not read")
+        unzipped = sum(p.file_size for p in parts)
+        if unzipped > MAX_WORKBOOK_MB * 2**20:
+            raise SpecificationError(f"{what} would unzip to {unzipped / 2**20:.0f} MB, more than the {MAX_WORKBOOK_MB} MB "
+                                     "allowed: not read")
+        for part in parts:
+            if part.filename.lower().endswith((".xml", ".rels", ".vml")):
+                try:
+                    with archive.open(part) as f:
+                        safe_xml.check(f, f"{what} ({part.filename})")
+                except (zipfile.BadZipFile, OSError, RuntimeError) as exc:
+                    raise SpecificationError(f"{what} could not be unzipped ({part.filename}: {exc})") from None
+                except ET.ParseError as exc:
+                    raise SpecificationError(str(exc)) from None
+
+
 def parse_workbook(content: bytes, variable: str) -> pd.DataFrame:
     """An RTDSM workbook's vintages: a row per observation period, a column per vintage (named by its period, 1965Q4
     or 1998-11, oldest first), missing values as NaN. The first sheet is read; its first row holds DATE and the
@@ -149,6 +190,7 @@ def parse_workbook(content: bytes, variable: str) -> pd.DataFrame:
     except ImportError as exc:
         raise ImportError("Reading the Philadelphia Fed's workbooks needs openpyxl: pip install 'pymetrix[excel]'") from exc
 
+    _check_workbook(content, variable)
     book = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
         rows = list(book.worksheets[0].iter_rows(values_only=True))
