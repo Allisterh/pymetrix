@@ -91,15 +91,8 @@ def _get(url: str) -> bytes:
 
 
 def _read_capped(response: Any, url: str) -> bytes:
-    """A response's body, refused once it is larger than pymetrix's download limit: the core's bounded reader
-    (``read_limited``, pymetrix 0.1.0a29 and later), else the same cap here (``PYMETRIX_MAX_DOWNLOAD_MB``, else
-    200 MB), read in chunks, for an older pymetrix."""
-    try:
-        from pymetrix.ext.connectors import read_limited
-    except ImportError:
-        pass
-    else:
-        return read_limited(response, url)
+    """A response's body, refused once it is larger than pymetrix's download limit (``PYMETRIX_MAX_DOWNLOAD_MB``, else
+    200 MB, as the core's connectors use), read in chunks."""
     given = os.environ.get("PYMETRIX_MAX_DOWNLOAD_MB", "").strip()
     try:
         mb = float(given) if given else 200.0

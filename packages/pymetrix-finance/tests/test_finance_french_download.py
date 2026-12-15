@@ -87,15 +87,9 @@ def test_the_plugin_ships_no_copy():
     assert "downloaded on first use" in repr(french.Download()) and french.Download.source == french.LIBRARY
 
 
-@pytest.mark.parametrize("core_reader", [True, False], ids=["core", "older-core"])
-def test_a_download_over_the_limit_is_refused(monkeypatch, core_reader):
-    """Each file is read within pymetrix's download limit (PYMETRIX_MAX_DOWNLOAD_MB): with the core's bounded reader,
-    or the plugin's own cap where an older pymetrix has none."""
-    import pymetrix.ext.connectors as ext
-
+def test_a_download_over_the_limit_is_refused(monkeypatch):
+    """Each file is read within pymetrix's download limit (PYMETRIX_MAX_DOWNLOAD_MB)."""
     monkeypatch.undo()  # the real _get, not conftest's stand-in (the network is still never reached: urlopen is replaced)
-    if not core_reader:
-        monkeypatch.delattr(ext, "read_limited", raising=False)
     monkeypatch.setenv("PYMETRIX_MAX_DOWNLOAD_MB", "0.25")
     monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: io.BytesIO(b"x" * 2**20))
     with pytest.raises(ConnectionError, match="download limit"):

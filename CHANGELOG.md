@@ -161,8 +161,7 @@
   answer too large to read from a failed connection; the error keeps its type, and the key is still left out.
 - **pymetrix-finance and pymetrix-seasonal read their downloads within the download limit.** The Fama-French example's
   files and the JDemetra+ jars were read whole, however large the answer; they are now read in chunks and refused
-  beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default), through the core's bounded reader where the
-  pymetrix installed has one, and the plugins' own cap with an older pymetrix.
+  beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default, as for the core's connectors).
 - **The choice logit's marginal effects at the means were now and then NaN on Windows.** The probabilities and the
   characteristics' effects were computed with matrix products, which BLAS writes into memory it has not cleared;
   for the one case at the means, a NaN left there could come through. They are now sums that start from zeros
