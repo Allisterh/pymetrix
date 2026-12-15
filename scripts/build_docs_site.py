@@ -79,7 +79,7 @@ HOWTO_PREFIX = "howto-"
 HELP_GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("Getting oriented", ("start-here", "coming-from-eviews", "coming-from-iris", "terms", "algebraic-notation", "chart-look",
                           "exercises")),
-    ("Data and workflow", ("data-connectors", "large-data", "derived-series", "samples", "selections-and-loops",
+    ("Data and workflow", ("data-connectors", "get-data", "large-data", "derived-series", "samples", "selections-and-loops",
                            "generate-for-each", "frequency-conversion", "temporal-disaggregation", "index-numbers", "matrices",
                            "distributions-and-moments", "rounding-in-surveys", "seasonal-adjustment", "trend-cycle-filters",
                            "programs-and-projects", "reports", "report-a-problem", "custom-estimators", "translation-framework")),
