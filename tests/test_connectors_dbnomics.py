@@ -2,6 +2,7 @@
 dbnomics, the service's own JSON cut to a few series, datasets and values). The series request is answered as DBnomics
 answers it: the recorded series asked for, and an error for each it does not have."""
 
+import io
 import json
 import sys
 import urllib.parse
@@ -204,7 +205,7 @@ def test_dbnomics_and_the_pacific_data_hub_send_the_connectors_user_agent(monkey
 
     class Reply:
         def __init__(self, body: bytes) -> None:
-            self.body = body
+            self.body = io.BytesIO(body)
 
         def __enter__(self):
             return self
@@ -212,8 +213,8 @@ def test_dbnomics_and_the_pacific_data_hub_send_the_connectors_user_agent(monkey
         def __exit__(self, *exc):
             return False
 
-        def read(self) -> bytes:
-            return self.body
+        def read(self, n: int = -1) -> bytes:
+            return self.body.read(n)
 
     def urlopen(request, timeout=None):
         sent.append((request.full_url, request.get_header("User-agent")))

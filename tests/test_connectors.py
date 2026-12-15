@@ -1,5 +1,6 @@
 """Data connectors (FRED, World Bank, SDMX), from recorded responses: the tests never use the network."""
 
+import io
 from datetime import date
 from pathlib import Path
 
@@ -192,8 +193,10 @@ def test_requests_name_pymetrix_and_its_site(monkeypatch):
         def __exit__(self, *exc):
             return False
 
-        def read(self):
-            return b"observation_date,GDPC1\n2024-01-01,1.0\n"
+        body = io.BytesIO(b"observation_date,GDPC1\n2024-01-01,1.0\n")
+
+        def read(self, n=-1):
+            return self.body.read(n)
 
     def urlopen(request, timeout=None):
         sent.append(request.get_header("User-agent"))

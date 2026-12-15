@@ -25,11 +25,11 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Any
@@ -42,6 +42,7 @@ from .._version import __version__
 from ..io.registry import Connector, register_reader
 from ..metadata import DatasetMeta, Variable, Vintage
 from ..plugins import PluginInfo, add_plugin
+from . import safe_xml
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -57,9 +58,73 @@ PLUGIN = PluginInfo(
     install="included with pymetrix",
 )
 
-__all__ = ["PLUGIN", "read_fred", "read_sdmx", "read_worldbank", "register_sdmx_provider", "sdmx_providers"]
+__all__ = ["PLUGIN", "DownloadTooLarge", "download_limit", "read_fred", "read_sdmx", "read_worldbank", "register_sdmx_provider",
+           "sdmx_providers", "set_download_limit"]
 
 TIMEOUT = 60
+# The most one download may be, in megabytes: a larger answer is refused (DownloadTooLarge) rather than read into
+# memory. PYMETRIX_MAX_DOWNLOAD_MB, or set_download_limit(), sets another.
+MAX_DOWNLOAD_MB = 200
+_LIMIT: dict[str, float | None] = {"mb": None}  # set_download_limit's
+_CHUNK = 1 << 16
+
+
+class DownloadTooLarge(ConnectionError):
+    """An answer larger than the download limit (``download_limit``): not read."""
+
+
+def download_limit() -> int:
+    """The most one download may be, in bytes: ``set_download_limit``'s, else ``PYMETRIX_MAX_DOWNLOAD_MB``'s, else
+    ``MAX_DOWNLOAD_MB`` megabytes."""
+    mb = _LIMIT["mb"]
+    if mb is None:
+        given = os.environ.get("PYMETRIX_MAX_DOWNLOAD_MB", "").strip()
+        try:
+            mb = float(given) if given else MAX_DOWNLOAD_MB
+        except ValueError:
+            raise SpecificationError(f"PYMETRIX_MAX_DOWNLOAD_MB is a number of megabytes, not {given!r}") from None
+        if not mb > 0:
+            raise SpecificationError(f"PYMETRIX_MAX_DOWNLOAD_MB is a positive number of megabytes, not {given!r}")
+    return int(mb * 2**20)
+
+
+def set_download_limit(mb: float | None) -> None:
+    """Set the most one download may be, in megabytes, for this session (None: back to ``PYMETRIX_MAX_DOWNLOAD_MB``
+    or the default, ``MAX_DOWNLOAD_MB``)."""
+    if mb is not None and not float(mb) > 0:
+        raise SpecificationError(f"the download limit is a positive number of megabytes, not {mb!r}")
+    _LIMIT["mb"] = None if mb is None else float(mb)
+
+
+def _web_only(url: str) -> None:
+    """Refuse an address that is not https:// or http:// (a data service's; never a file)."""
+    if urllib.parse.urlsplit(str(url)).scheme.lower() not in ("https", "http"):
+        from ..connectors import redact
+
+        raise SpecificationError(f"a data service's address is https:// (or http://), not {redact(str(url))!r}")
+
+
+def _too_large(url: str, limit: int) -> DownloadTooLarge:
+    from ..connectors import redact
+
+    return DownloadTooLarge(f"the answer from {redact(url)} is larger than the download limit of {limit / 2**20:g} MB, so "
+                            "it was not read (set_download_limit(mb) or PYMETRIX_MAX_DOWNLOAD_MB sets another)")
+
+
+def read_limited(response: Any, url: str, limit: int | None = None) -> bytes:
+    """A response's body, read in chunks, refused (``DownloadTooLarge``) once it is larger than ``limit`` bytes
+    (``download_limit()`` by default) or says it will be."""
+    limit = download_limit() if limit is None else int(limit)
+    declared = str(getattr(response, "headers", {}).get("Content-Length") or "").strip()
+    if declared.isdigit() and int(declared) > limit:
+        raise _too_large(url, limit)
+    chunks, total = [], 0
+    while chunk := response.read(_CHUNK):
+        total += len(chunk)
+        if total > limit:
+            raise _too_large(url, limit)
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def user_agent() -> str:
@@ -74,12 +139,13 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
     from ..models.source_files import refuse_outside_read
 
     refuse_outside_read(urllib.parse.urlsplit(url).netloc or "a data service")  # opening a project that is not trusted
+    _web_only(url)
     request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": user_agent()})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
-            return response.read()
+            return read_limited(response, url)
     except urllib.error.HTTPError as exc:
-        body = exc.read()
+        body = exc.read(_CHUNK)  # an error's text: its start is enough
         said = body.decode("utf-8", "replace").strip() if len(body) < 200 and b"<" not in body else ""  # .Stat: NoRecordsFound
         try:  # DBnomics: {"message": "Dataset 'IMF/NOPE' not found"}
             said = str(json.loads(body).get("message") or said)
@@ -313,6 +379,9 @@ def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency:
     maintenance agency to list ("all" for every one)."""
     if "{flow}" not in url or "{key}" not in url:
         raise SpecificationError("the URL template needs {flow} and {key}")
+    _web_only(url)
+    if structure_url:
+        _web_only(structure_url)
     _PROVIDERS[name.upper()] = url
     if structure_url:
         from .connector_search import SDMX_STRUCTURES
@@ -416,7 +485,7 @@ def _series_from_csv(body: bytes, n_dims: int | None) -> tuple[list[dict[str, An
 
 
 def _series_from_xml(body: bytes, n_dims: int | None) -> tuple[list[dict[str, Any]], date | None]:
-    root = ET.fromstring(body)
+    root = safe_xml.fromstring(body, "the SDMX answer")
     if root.tag.endswith("Error"):
         raise SpecificationError(_sdmx_error(body) or "the SDMX service returned an error")
     released = None
