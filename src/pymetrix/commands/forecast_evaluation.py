@@ -159,6 +159,83 @@ class BinaryForecastScores(Command):
         return self.to_call().to_code()
 
 
+@command(menu="Forecast/Evaluate probability forecasts...")
+@dataclass(frozen=True)
+class EvaluateProbabilityForecasts(Command):
+    """Score a logit or probit backtest's probability forecasts of a 0/1 event (a recession within a year, a default) at
+    one horizon, as they would have been made at each origin.
+
+    Run Forecast > Backtest on a logit or probit equation first: it is re-estimated at each origin and forecasts the
+    probability of the event in each period ahead, from its regressors (lag them by at least the horizon, so that
+    they are known at the origin). This scores those forecasts against what happened. The Brier score is the mean
+    squared gap between probability and outcome; a useful forecast beats the base rate's (always forecasting the share
+    of events, known only afterwards). Murphy's decomposition splits it into reliability (do events happen as often as
+    forecast? lower is better), resolution (do the forecasts tell periods of events from others? higher is better) and
+    the uncertainty of the outcomes, which no forecast changes. The log score punishes confident misses hardest; the ROC
+    area (0.5 no skill, 1 perfect) measures how well the probabilities rank periods, whatever the threshold.
+
+    Forecasting the event when its probability reaches the Threshold gives the hit rate, the false-alarm rate and the
+    Kuipers score (their difference), and Pesaran and Timmermann's test that such forecasts are no better than chance.
+    Events are rare and come in runs, and forecasts more than one period ahead overlap, so the test overstates the
+    evidence: a handful of recessions is a small sample whatever the number of months. The backtest's window adds the
+    probabilities against the events (Forecasts and outturns), the ROC curve and the reliability diagram.
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = """
+        import numpy as np
+        import pandas as pd
+        from pymetrix import ML, Dataset, Equation, Probit, backtest
+
+        rng = np.random.default_rng(2)
+        x = rng.normal(size=200)                                    # a leading indicator
+        p = 1 / (1 + np.exp(-(-0.5 + 1.5 * np.r_[0, x[:-1]])))     # the event's chance rises with last quarter's x
+        data = Dataset.from_frame(pd.DataFrame({"event": (rng.uniform(size=200) < p).astype(float), "x": x},
+                                               index=pd.period_range("1970Q1", periods=200, freq="Q")))
+        fit = Equation("event ~ x[-1]", family=Probit()).fit(data, span=("1970Q2", "2005Q4"), method=ML())
+        bt = backtest(fit, data, ("2006Q1", "2019Q3"), horizon=1)  # re-estimated at each origin (Forecast > Backtest)
+        bt.probability_evaluation("event", horizon=1, threshold=0.5)  # Brier and its decomposition, ROC area, Kuipers, PT
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("Brier score, its base rate's and skill score", "lower is better; a skill score above 0 beats the base rate"),
+        ("reliability, resolution, uncertainty", "Murphy's decomposition of the Brier score"),
+        ("log score, ROC area", "higher is better; a ROC area of 0.5 is no skill"),
+        ("hit rate, false-alarm rate, Kuipers score, Pesaran-Timmermann", "of forecasting the event at the threshold"),
+    )
+    topics: ClassVar[tuple[str, ...]] = _TOPICS
+
+    backtest: Annotated[str, Widget("object", source="Backtest", help="a backtest of a logit or probit equation (Forecast > Backtest)")]
+    variable: Annotated[str, Widget("text", help="the 0/1 variable forecast; empty = the backtest's own")] = ""
+    horizon: Annotated[int, Widget("number", min=1, max=40, help="how far ahead: the forecasts made this many periods before the period they forecast")] = 1
+    threshold: Annotated[float, Widget("number", min=0.01, max=0.99, step=0.05,
+                                       help="forecast the event when its probability is at least this (hit and false-alarm rates, Kuipers, Pesaran-Timmermann)")] = 0.5
+    bins: Annotated[int, Widget("number", min=2, max=50, advanced=True, help="equal-width bins of probability for Murphy's decomposition")] = 10
+    name: str = "probability_scores"
+
+    def validate(self, session: Session) -> list[str]:
+        problems = _backtests(session, self.backtest, least=1)
+        if problems:
+            return problems
+        try:
+            session[self.backtest].probability_evaluation(self.variable or None, self.horizon, self.threshold, self.bins)
+        except Exception as exc:  # noqa: BLE001 - said in the dialog: not a probability backtest, no such horizon
+            return [str(exc)]
+        return []
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        return make_call("pymetrix:backtest.probability_evaluation", Ref(self.backtest), output=self.name, recorded_by=self.command_id,
+                         variable=self.variable or None, horizon=self.horizon, threshold=self.threshold, bins=self.bins)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
 _EW_TOPICS: tuple[str, ...] = ("early-warning-signals", "forecast-workflow")
 
 

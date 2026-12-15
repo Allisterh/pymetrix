@@ -11,6 +11,7 @@ and comparisons of many forecasts.
     stepm(benchmark_losses, {"a": la, "b": lb})          # which models beat the benchmark? (Romano-Wolf)
     linlin_loss(errors, tau=0.7); linex_loss(errors, a=1.0)   # asymmetric losses
     binary_scores(probabilities, outcomes)               # Brier, log score, ROC area, Kuipers
+    murphy_decomposition(probabilities, outcomes)        # Brier = reliability - resolution + uncertainty
     pesaran_timmermann(actual, forecast)                 # directional accuracy
 
 How well an indicator or a model's probability signals an event (a crisis, a recession) - classification tables,
@@ -39,7 +40,8 @@ from ..errors import SpecificationError
 from .base import TestResult
 
 __all__ = ["binary_log_score", "binary_scores", "brier_score", "christoffersen", "clark_west", "encompassing", "giacomini_white", "kuipers_score",
-           "linex_loss", "linlin_loss", "mincer_zarnowitz", "model_confidence_set", "pesaran_timmermann", "roc_auc", "roc_curve", "spa", "stepm"]
+           "linex_loss", "linlin_loss", "mincer_zarnowitz", "model_confidence_set", "murphy_decomposition", "pesaran_timmermann", "roc_auc",
+           "roc_curve", "spa", "stepm"]
 
 
 def _aligned(*series: Any) -> list[np.ndarray]:
@@ -550,6 +552,37 @@ def roc_curve(probabilities: Any, outcomes: Any) -> pd.DataFrame:
     fpr = [float(np.mean(p[y == 0] >= t)) for t in thresholds]
     return pd.DataFrame({"threshold": np.concatenate([[np.inf], thresholds]), "false positive rate": [0.0, *fpr],
                          "true positive rate": [0.0, *tpr]})
+
+
+def murphy_decomposition(probabilities: Any, outcomes: Any, bins: int | None = None) -> dict[str, float]:
+    """Murphy's (1973) decomposition of the Brier score: reliability (the squared gap between each group's forecast and
+    its share of events, weighted by its size; lower is better), less resolution (how far the groups' shares of events
+    lie from the overall share; higher is better), plus uncertainty (the overall share times one less it, which no
+    forecast changes). The forecasts are grouped by their distinct values, when the identity Brier = reliability -
+    resolution + uncertainty holds exactly; with ``bins``, into that many equal-width bins of probability, each
+    represented by its mean forecast, when it holds up to the spread of the forecasts within the bins (``within``,
+    the difference)."""
+    p, y = _binary(probabilities, outcomes)
+    if len(y) == 0:
+        raise SpecificationError("no forecasts to decompose")
+    if bins is None:
+        _, group = np.unique(p, return_inverse=True)
+    else:
+        if int(bins) < 1:
+            raise SpecificationError("bins must be 1 or more")
+        group = np.clip(np.digitize(p, np.linspace(0, 1, int(bins) + 1)[1:-1]), 0, int(bins) - 1)
+    base = float(y.mean())
+    reliability = resolution = 0.0
+    for g in np.unique(group):
+        inside = group == g
+        share, mean_p = float(y[inside].mean()), float(p[inside].mean())
+        reliability += inside.sum() * (mean_p - share) ** 2
+        resolution += inside.sum() * (share - base) ** 2
+    n = len(y)
+    brier = float(np.mean((p - y) ** 2))
+    out = {"Brier": brier, "reliability": float(reliability / n), "resolution": float(resolution / n), "uncertainty": base * (1 - base)}
+    out["within"] = brier - (out["reliability"] - out["resolution"] + out["uncertainty"])
+    return out
 
 
 def kuipers_score(forecast_events: Any, outcomes: Any) -> float:

@@ -31,6 +31,8 @@ def _line(figure, label):
     return next(layer for layer in figure.panels[0].layers if isinstance(layer, Line) and layer.label == label)
 
 
+@pytest.mark.reference("backtest_figure", ref="hand calculation",
+                       what="the forecasts and outturns drawn, the 90% interval as 1.645 standard deviations, the RMSE", tol="1e-12")
 def test_one_backtest_its_forecasts_outturns_and_interval(pair):
     ar, _ = pair
     figure = ar.plot(horizon=2)

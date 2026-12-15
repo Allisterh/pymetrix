@@ -627,8 +627,10 @@ class RunBacktest(Command):
     available at each origin, while the errors are still measured against the latest release (Data).
 
     A logit or probit equation's forecasts are probabilities of the event, from its regressors in each target period
-    (lag them for genuine forecasts): the result adds their Brier and log scores, a calibration table and a
-    reliability diagram.
+    (lag them for genuine forecasts): the result adds their Brier and log scores with Murphy's decomposition, the hit
+    and false-alarm rates and Kuipers score of forecasting the event at a probability of 0.5 with Pesaran and
+    Timmermann's test, the ROC curve, a calibration table and a reliability diagram; Evaluate probability forecasts
+    scores one horizon at another threshold.
     """
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS

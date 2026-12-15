@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-434 checks of 255 estimators and functions; 16 public estimators have no outside reference yet (rows with reference "none").
+438 checks of 257 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -24,7 +24,10 @@ Each row is one test that checks an estimator or function against something outs
 | `ARMA` | hand recursion | dynamic forecast with an unknown last lag | 1e-10 | `tests/test_sweep_numerical.py::test_a_truly_unknown_last_lag_is_forecast_through` |  |
 | `ARMA` | hand recursion | dynamic forecast after a past gap | 1e-10 | `tests/test_sweep_numerical.py::test_an_old_gap_followed_by_complete_data_does_not_change_the_forecast` |  |
 | `ARMA` | statsmodels SARIMAX (equivalent ARMA(2,1) for y, missing data) | dynamic forecast mean and s.e. with ARMA(1,1) errors after gaps | 1e-8 | `tests/test_sweep_numerical.py::test_own_lag_with_arma_errors_and_gaps_matches_sarimax` |  |
-| `backtest` | none | refits an estimator over windows: checked only against the estimator fitted on each window (tests/test_forecast_evaluation.py::test_rolling_windows_estimate_on_the_last_periods) |  |  |  |
+| `backtest` | hand calculation | Murphy's decomposition of the Brier score (murphy_decomposition, brier_decomposition): reliability, resolution and uncertainty of seven forecasts in two groups | 1e-12 | `tests/test_probability_backtests.py::test_murphys_decomposition_by_hand` |  |
+| `backtest` | hand calculation | Pesaran-Timmermann statistic and p-value of twenty event forecasts (direction_test) from its formula | 1e-12 | `tests/test_probability_backtests.py::test_pesaran_timmermann_of_event_forecasts_against_its_formula` |  |
+| `backtest` | hand calculation | probability forecasts: Brier score, log score, ROC curve and area, Kuipers score of four forecasts | 1e-12 | `tests/test_probability_backtests.py::test_the_scores_of_four_forecasts_by_hand` |  |
+| `backtest_figure` | hand calculation | the forecasts and outturns drawn, the 90% interval as 1.645 standard deviations, the RMSE | 1e-12 | `tests/test_backtest_chart.py::test_one_backtest_its_forecasts_outturns_and_interval` |  |
 | `bacon_decomposition` | linearmodels PanelOLS (two-way fixed effects) | weights and estimates that add to the TWFE estimate | 1e-10 | `tests/test_staggered.py::test_the_bacon_decomposition` | panel |
 | `Bagging` | hand bootstrap aggregation with statsmodels OLS | predictions | 1e-8 | `tests/test_sklearn_plugin.py::test_bagging_by_hand` | ml |
 | `bai_perron` | recovery from simulation | break dates and their number | a few periods | `tests/test_breaks.py::test_bai_perron_recovers_two_breaks_and_chooses_their_number` |  |

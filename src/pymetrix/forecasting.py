@@ -1879,6 +1879,150 @@ class Backtest:
                              xlabel="forecast probability", ylabel="share of events"),),
                       width=5.0, height=4.5)
 
+    def _binary_rows(self, variable: str | None, horizon: int) -> tuple[str, pd.DataFrame]:
+        """The probability forecasts of ``variable`` (default: the first) at ``horizon`` that have an outcome, by target."""
+        e = self._probabilities([variable] if variable else None)
+        variable = variable or (str(e["variable"].iloc[0]) if len(e) else "")
+        rows = e[(e["variable"] == variable) & (e["horizon"] == int(horizon))]
+        if rows.empty:
+            raise NotFoundError(f"no probability forecasts of {variable or 'the event'} at horizon {horizon} with an outcome "
+                                f"in {self.label or 'this backtest'}")
+        return variable, rows.set_index("target").sort_index()
+
+    def brier_decomposition(self, variables: Sequence[str] | None = None, bins: int = 10) -> Table:
+        """Murphy's decomposition of each variable and horizon's Brier score (``pymetrix.stats.murphy_decomposition``),
+        the forecasts in ``bins`` equal-width bins of probability: reliability (lower is better), resolution (higher
+        is better) and uncertainty (the outcomes' own variance, which no forecast changes). Brier = reliability -
+        resolution + uncertainty + within-bin, the last the part due to the forecasts' spread inside the bins."""
+        from .stats.evaluation import murphy_decomposition
+
+        e = self._probabilities(variables)
+        rows, index = [], []
+        for (v, h), g in e.groupby(["variable", "horizon"]):
+            d = murphy_decomposition(g["forecast"].to_numpy(float), g["actual"].to_numpy(float), bins=bins)
+            rows.append([len(g), d["Brier"], d["reliability"], d["resolution"], d["uncertainty"], d["within"]])
+            index.append(f"{v}, h={h}")
+        return Table(["n", "Brier", "reliability", "resolution", "uncertainty", "within-bin"], rows, index=index,
+                     title=f"Brier score decomposition{': ' + self.label if self.label else ''}",
+                     notes=[f"Murphy's decomposition, the forecasts in {int(bins)} equal-width bins of probability: Brier = "
+                            "reliability - resolution + uncertainty + within-bin. Reliability: how far each bin's forecasts are from "
+                            "its share of events (lower is better). Resolution: how far the bins' shares of events are from the "
+                            "overall share (higher is better). Uncertainty: the share of events times one less it, the same for "
+                            "any forecast.", _outturn_note(self)])
+
+    def direction_test(self, variable: str | None = None, horizon: int = 1, threshold: float = 0.5) -> TestResult:
+        """Pesaran and Timmermann's test that forecasting the event when the probability is at least ``threshold`` does
+        better than chance: are the event forecasts independent of the outcomes? One-sided, standard normal."""
+        from .stats.evaluation import pesaran_timmermann
+
+        variable, rows = self._binary_rows(variable, horizon)
+        events = (rows["forecast"].to_numpy(float) >= float(threshold)).astype(float)
+        result = pesaran_timmermann(rows["actual"].to_numpy(float), events)
+        return replace(result, details={**dict(result.details), "variable": variable, "horizon": int(horizon),
+                                        "threshold": float(threshold)})
+
+    def event_forecasts(self, variables: Sequence[str] | None = None, threshold: float = 0.5) -> Table:
+        """The event forecast when the probability is at least ``threshold``, against what happened, by variable and
+        horizon: hits, misses, false alarms and correct quiet periods; the hit rate (events forecast), the false-alarm
+        rate (non-events forecast as events), the Kuipers score (the first less the second: 0 is no skill, 1 perfect)
+        and Pesaran and Timmermann's test that the event forecasts are independent of the outcomes."""
+        e = self._probabilities(variables)
+        rows, index = [], []
+        nan = float("nan")
+        for (v, h), g in e.groupby(["variable", "horizon"]):
+            f = (g["forecast"].to_numpy(float) >= float(threshold)).astype(float)
+            y = g["actual"].to_numpy(float)
+            hits, misses = int(np.sum((f == 1) & (y == 1))), int(np.sum((f == 0) & (y == 1)))
+            alarms, quiet = int(np.sum((f == 1) & (y == 0))), int(np.sum((f == 0) & (y == 0)))
+            hit = hits / (hits + misses) if hits + misses else nan
+            false = alarms / (alarms + quiet) if alarms + quiet else nan
+            try:
+                pt = self.direction_test(str(v), int(h), threshold)
+                stat, pval = float(pt.statistic), float(pt.p_value)
+            except SpecificationError:  # fewer than ten forecasts, or all of one kind
+                stat = pval = nan
+            rows.append([len(y), hits, misses, alarms, quiet, hit, false, hit - false, stat, pval])
+            index.append(f"{v}, h={h}")
+        return Table(["n", "hits", "misses", "false alarms", "correct quiet", "hit rate", "false-alarm rate", "Kuipers",
+                      "PT statistic", "PT p-value"], rows, index=index,
+                     title=f"Event forecasts at a probability of {float(threshold):g}{': ' + self.label if self.label else ''}",
+                     notes=[f"The event is forecast when its probability is at least {float(threshold):g}. Hit rate: the share of "
+                            "events forecast; false-alarm rate: the share of other periods forecast as events; Kuipers score: "
+                            "their difference (0 is no skill, 1 perfect).",
+                            "PT: Pesaran and Timmermann's (1992) test that the event forecasts are independent of the outcomes, "
+                            "one-sided (a small p-value: better than chance). Forecasts more than one period ahead overlap, and "
+                            "events come in runs, so its p-values overstate the evidence there. Blank: fewer than ten forecasts, "
+                            "or all of one kind.", _outturn_note(self)])
+
+    def roc(self, variable: str | None = None, horizon: int = 1) -> pd.DataFrame:
+        """The ROC curve of the probability forecasts at ``horizon``: for each threshold, the false-alarm rate (false
+        positive rate) and the hit rate (true positive rate) of forecasting the event at or above it."""
+        from .stats.evaluation import roc_curve
+
+        _, rows = self._binary_rows(variable, horizon)
+        return roc_curve(rows["forecast"], rows["actual"])
+
+    def plot_roc(self, variable: str | None = None, horizon: int = 1) -> Any:
+        """The ROC curve at ``horizon``, with the diagonal of no skill and the area under the curve in the title."""
+        from .figures import Figure, Line, Panel
+        from .stats.evaluation import roc_auc
+
+        variable, rows = self._binary_rows(variable, horizon)
+        curve = self.roc(variable, horizon)
+        auc = roc_auc(rows["forecast"], rows["actual"])
+        line = pd.Series(curve["true positive rate"].to_numpy(float), index=curve["false positive rate"].to_numpy(float))
+        diagonal = pd.Series([0.0, 1.0], index=[0.0, 1.0])
+        return Figure((Panel((Line(diagonal, "no skill", style="--", color="#888888"), Line(line, "ROC curve")),
+                             title=f"ROC curve of {variable}, h={horizon}: area {auc:.3f} ({len(rows)} forecasts)",
+                             xlabel="false-alarm rate", ylabel="hit rate"),),
+                      width=5.0, height=4.5)
+
+    @api("pymetrix:backtest.probability_evaluation")
+    def probability_evaluation(self, variable: str | None = None, horizon: int = 1, threshold: float = 0.5, bins: int = 10) -> Table:
+        """A logit or probit backtest's probability forecasts of ``variable`` at ``horizon``, scored in one table: the
+        Brier score, the base rate's and the skill score, Murphy's decomposition (``bins`` equal-width bins), the log
+        score, the ROC area, and for the event forecast when the probability is at least ``threshold`` the hit and
+        false-alarm rates, the Kuipers score and Pesaran and Timmermann's test (Forecast > Evaluate probability
+        forecasts)."""
+        from .stats.evaluation import murphy_decomposition, roc_auc
+
+        variable, rows = self._binary_rows(variable, horizon)
+        p, y = rows["forecast"].to_numpy(float), rows["actual"].to_numpy(float)
+        nan = float("nan")
+        d = murphy_decomposition(p, y, bins=bins)
+        base = float(np.mean((y.mean() - y) ** 2))
+        events = (p >= float(threshold)).astype(float)
+        both = bool(np.any(y == 1) and np.any(y == 0))
+        hit = float(np.mean(events[y == 1])) if np.any(y == 1) else nan
+        false = float(np.mean(events[y == 0])) if np.any(y == 0) else nan
+        try:
+            pt = self.direction_test(variable, horizon, threshold)
+            stat, pval = float(pt.statistic), float(pt.p_value)
+        except SpecificationError:
+            stat = pval = nan
+        values = [("forecasts", len(y)), ("share of events", float(y.mean())), ("Brier score", d["Brier"]),
+                  ("Brier score of the base rate", base), ("Brier skill score", 1 - d["Brier"] / base if base > 0 else nan),
+                  ("reliability", d["reliability"]), ("resolution", d["resolution"]), ("uncertainty", d["uncertainty"]),
+                  ("log score", float(rows["log score"].mean())), ("ROC area", roc_auc(p, y) if both else nan),
+                  ("hit rate", hit), ("false-alarm rate", false), ("Kuipers score", hit - false),
+                  ("Pesaran-Timmermann statistic", stat), ("Pesaran-Timmermann p-value", pval)]
+        first, last = str(rows.index[0]), str(rows.index[-1])
+        spec = getattr(self.provenance, "spec", None) or {}
+        window = f", {spec['window']} window" if spec.get("window") else ""
+        return Table(["", "value"], [list(v) for v in values],
+                     title=f"Probability forecasts of {variable}, h={int(horizon)}{': ' + self.label if self.label else ''}",
+                     notes=(f"{len(y)} forecasts of {first} to {last}, each {int(horizon)} period{'s' if int(horizon) > 1 else ''} ahead, "
+                            f"from the model re-estimated at each origin{window}.",
+                            "Brier score: the mean squared difference between probability and outcome, lower is better; the base "
+                            "rate forecasts the share of events every time (known only afterwards), and a skill score above 0 "
+                            f"beats it. Reliability, resolution and uncertainty: Murphy's decomposition in {int(bins)} bins (Brier = "
+                            "reliability - resolution + uncertainty, up to the spread within the bins). Log score: higher is "
+                            "better. ROC area: 0.5 is no skill.",
+                            f"Hit and false-alarm rates, Kuipers score and Pesaran-Timmermann (one-sided): of forecasting the "
+                            f"event when its probability is at least {float(threshold):g}. Overlapping forecasts (more than one "
+                            "period ahead) and runs of events make the test's p-value overstate the evidence.",
+                            _outturn_note(self)))
+
     def pit(self, variable: str, horizon: int = 1) -> pd.Series:
         """The probability integral transforms of the forecasts of ``variable`` at ``horizon``, by target period."""
         if not self._has_density():
@@ -1912,6 +2056,7 @@ class Backtest:
         e = self.errors.dropna(subset=["error"])
         names = list(variables) if variables else list(dict.fromkeys(e["variable"]))
         dens = self._has_density()
+        prob = self._is_probability()
 
         def p(make: Callable[[], Any]) -> float:
             try:
@@ -1925,10 +2070,16 @@ class Backtest:
                 row = [int(((e["variable"] == v) & (e["horizon"] == h)).sum()), p(lambda: self.efficiency(v, h))]
                 if dens:
                     row += [p(lambda: self.pit_test(v, h)), p(lambda: self.interval_test(v, h, coverage))]
+                if prob:
+                    row.append(p(lambda: self.direction_test(v, h)))
                 rows.append(row)
                 index.append(f"{v}, h={h}")
-        columns = ["n", "efficiency (MZ)"] + (["PIT (Berkowitz)", f"{coverage:.0%} intervals (Christoffersen)"] if dens else [])
+        columns = (["n", "efficiency (MZ)"] + (["PIT (Berkowitz)", f"{coverage:.0%} intervals (Christoffersen)"] if dens else [])
+                   + (["events at 0.5 (Pesaran-Timmermann)"] if prob else []))
         notes = ["p-values: small values reject efficiency, calibrated densities, or correct interval coverage. Blank: too few forecasts."]
+        if prob:
+            notes.append("Pesaran-Timmermann: one-sided p-value of the test that forecasting the event at a probability of 0.5 or "
+                         "more is no better than chance (Event forecasts gives the hit and false-alarm rates).")
         if dens:
             notes.append("The Berkowitz and Christoffersen tests assume independent PITs and misses: read them with care beyond one step ahead.")
         return Table(columns, rows, index=index, title=f"Forecast evaluation tests{': ' + self.label if self.label else ''}",
@@ -2274,7 +2425,7 @@ def backtest_figure(backtests: Backtest | Mapping[str, Backtest] | Sequence[Back
         scored = r.dropna(subset=["actual"])
         if len(scored):
             value = float(np.mean((scored["actual"].astype(float) - scored["forecast"].astype(float)) ** 2))
-            scores.append(f"{name_of[name]} {value:.3g}" if probability else f"{name_of[name]} {np.sqrt(value):.3g}")
+            scores.append(f"{name_of[name]} {value:.3f}" if probability else f"{name_of[name]} {np.sqrt(value):.3g}")
     measure = "Brier score" if probability else "RMSE"
     footnote = [f"Each forecast made {ahead.removesuffix(' ahead')} before the period it forecasts, from the model re-estimated on "
                 "the data to then.",

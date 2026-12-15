@@ -1157,8 +1157,9 @@ def _register_late() -> None:
         if obj._has_density():
             out += [("Density scores", obj.density_accuracy()), *[("PIT", f) for _, f in _figure(obj.plot_pit)]]
         if obj._is_probability():
-            out += [("Probability scores", obj.probability_accuracy()), ("Calibration", obj.calibration_table()),
-                    *[("Reliability", f) for _, f in _figure(obj.plot_calibration)]]
+            out += [("Probability scores", obj.probability_accuracy()), ("Brier decomposition", obj.brier_decomposition()),
+                    ("Event forecasts", obj.event_forecasts()), *[("ROC", f) for _, f in _figure(obj.plot_roc)],
+                    ("Calibration", obj.calibration_table()), *[("Reliability", f) for _, f in _figure(obj.plot_calibration)]]
         out.append(("Tests", obj.evaluation()))
         if len(obj.samples):  # the rows each origin's refit used: not the forecasts scored (Accuracy)
             out.append(("Estimation samples", obj.estimation_samples()))

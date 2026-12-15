@@ -4,6 +4,15 @@
 
 ### Added
 
+- **Probability backtests:** a logit or probit backtest's forecasts of a 0/1 event, re-estimated at each origin on
+  an expanding or rolling window, are scored by Murphy's decomposition of the Brier score
+  (`Backtest.brier_decomposition`, and `pymetrix.stats.murphy_decomposition` for any probabilities), the hit and
+  false-alarm rates and Kuipers score of forecasting the event at a threshold with Pesaran and Timmermann's test
+  (`event_forecasts`, `direction_test`), and the ROC curve (`roc`, `plot_roc`), beside the Brier, log score and ROC
+  area they had. `probability_evaluation` gives them all for one horizon in a table, which **Forecast → Evaluate
+  probability forecasts…** records; the backtest's window adds the views Brier decomposition, Event forecasts and ROC,
+  and its Tests view the Pesaran-Timmermann p-value. The guide's worked example forecasts US recessions a year ahead
+  from the 10-year less 3-month Treasury spread (the finance plugin's `treasury_yields` and the NBER's dates).
 - **Forecasts and outturns:** `Backtest.plot(variable, horizon)` now draws the forecasts at one horizon against what
   happened, by the period forecast (with the central 90% interval for normal densities, and, for a logit or probit's
   probabilities, the periods of the event shaded); `backtest_figure` puts several backtests' forecasts in one chart

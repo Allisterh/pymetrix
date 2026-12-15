@@ -94,8 +94,6 @@ NO_REFERENCE: dict[str, str] = {
                  "(tests/test_sweeps.py)",
     "compare_solutions": "collects solutions side by side: checked only against the solutions given "
                          "(tests/test_sweeps.py)",
-    "backtest": "refits an estimator over windows: checked only against the estimator fitted on each window "
-                "(tests/test_forecast_evaluation.py::test_rolling_windows_estimate_on_the_last_periods)",
     "TargetedPredictors": "select_predictors followed by a factor model: checked only against the two run directly "
                           "(tests/test_nowcast_targeted.py::test_the_model_is_fitted_on_the_kept_series)",
 }

@@ -598,6 +598,14 @@
   "threshold_by": "pooled",
   "window": 40
  },
+ "command pymetrix:evaluate_probability_forecasts (schema 1)": {
+  "backtest": "<required>",
+  "bins": 10,
+  "horizon": 1,
+  "name": "probability_scores",
+  "threshold": 0.5,
+  "variable": ""
+ },
  "command pymetrix:explain_learner (schema 1)": {
   "background": 100,
   "data": "",

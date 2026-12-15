@@ -121,7 +121,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         "Forecast", "ConditionalForecast", SEPARATOR,
         "MakeRound", "AdjustRound", "MakeFanChart", "SaveRound", "CompareRounds", "RoundRevisions", "ScoreRound", SEPARATOR,
         "RunBacktest", "PlotBacktests", "CombineForecasts", "CompareBacktests", "CompareManyForecasts", "SuperiorPredictiveAbility", "BinaryForecastScores",
-        "EvaluateEarlyWarning", SEPARATOR,
+        "EvaluateProbabilityForecasts", "EvaluateEarlyWarning", SEPARATOR,
         # where a nowcast starts: three dialogs of Estimate → Mixed frequency (which keeps all of them, in its order)
         ("Nowcasting", [Also("DataAsOf", "Prepare as-of data...", ("as of", "as-of", "snapshot", "vintage", "data as known")),
                         Also("FitDynamicFactor", "Estimate a nowcast...", ("nowcast", "nowcasting", "dynamic factor")),
