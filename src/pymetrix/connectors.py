@@ -385,6 +385,16 @@ def _url_secrets(url: str, secrets: Iterable[str] = ()) -> list[str]:
     return [v for k, v in urllib.parse.parse_qsl(urllib.parse.urlsplit(url).query) if k.lower() in names]
 
 
+def _same_kind(exc: ConnectionError, message: str) -> ConnectionError:
+    """An error of ``exc``'s own type (``DownloadTooLarge``, say) with another message; a plain ``ConnectionError``
+    where that type cannot be made from a message alone."""
+    try:
+        made = type(exc)(message)
+    except Exception:  # noqa: BLE001 - a constructor that wants more than a message
+        return ConnectionError(message)
+    return made if isinstance(made, ConnectionError) else ConnectionError(message)
+
+
 def _cached_fetch(provider: str, url: str, kind: str, *, refresh: bool, transport: Callable[[str], bytes],
                   secrets: Iterable[str] = ()) -> bytes:
     secrets = tuple(secrets)
@@ -401,7 +411,7 @@ def _cached_fetch(provider: str, url: str, kind: str, *, refresh: bool, transpor
     try:
         body = transport(url)
     except ConnectionError as exc:  # its message may hold the URL: never with the key
-        raise ConnectionError(_redact_secrets(str(exc), secrets, _url_secrets(url, secrets))) from None
+        raise _same_kind(exc, _redact_secrets(str(exc), secrets, _url_secrets(url, secrets))) from None
     if _ENABLED["on"]:
         text = body.decode("utf-8", "replace")
         for value in _known_secrets(_url_secrets(url, secrets)):  # an answer that echoes the key

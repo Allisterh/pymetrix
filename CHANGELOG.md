@@ -135,6 +135,9 @@
 - **Get data's key builder asks off the interface thread.** Building an SDMX series key asked for the dataflow's
   structure on the interface thread, and with the cache off asked the provider again at every code chosen, so the
   dialog stopped responding while it waited; the key is now built in a worker thread, as every other catalogue call is.
+- **A download over the limit, through the connectors' cache, is still a `DownloadTooLarge`.** The cache took the
+  key out of the error's message by raising a plain `ConnectionError` in its place, so a caller could not tell an
+  answer too large to read from a failed connection; the error keeps its type, and the key is still left out.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

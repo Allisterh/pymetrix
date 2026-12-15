@@ -269,3 +269,28 @@ def test_philly_vintages_are_not_asked_from_a_project_that_is_not_trusted(answer
     with confined_to_project(), pytest.raises(ReadOutsideProject):
         read_vintages("philly://ROUTPUT", cache=False)
     assert sent == []
+
+
+def test_the_cache_keeps_the_limit_errors_type_without_the_key(limit, monkeypatch):
+    """A provider's answer over the limit, fetched through the connectors' cache, is still a DownloadTooLarge (so the
+    caller and Get data can say so), and its message still leaves out the key."""
+    from pymetrix import connectors as C
+
+    def transport(url):
+        raise ext._too_large(url, 1024)
+
+    url = "https://api.stlouisfed.org/fred/series/search?search_text=gdp&api_key=abcdef0123456789"
+    with pytest.raises(ext.DownloadTooLarge) as caught:
+        C._cached_fetch("fred", url, "search", refresh=True, transport=transport)
+    assert "abcdef0123456789" not in str(caught.value) and "download limit" in str(caught.value)
+
+    class Picky(ConnectionError):
+        def __init__(self, message, code):
+            super().__init__(message)
+
+    def picky(url):
+        raise Picky(f"refused {url}", 7)
+
+    with pytest.raises(ConnectionError) as caught:  # a type that cannot be made from a message: a plain ConnectionError
+        C._cached_fetch("fred", url, "search", refresh=True, transport=picky)
+    assert "abcdef0123456789" not in str(caught.value)
