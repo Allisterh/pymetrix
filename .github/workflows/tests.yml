@@ -302,7 +302,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.scope != 'slow'
     runs-on: ubuntu-latest
-    timeout-minutes: 120  # a test that waits for a person (a modal dialog) fails the job instead of holding it for hours
+    timeout-minutes: 180  # longer than the others: the oldest pins run the suite in up to two hours; a test that waits for a person still fails the job
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
