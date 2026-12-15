@@ -444,7 +444,7 @@ class Dataset:
     @classmethod
     @api("pymetrix:dataset.read", show=lambda arguments: {"vintage"} if "://" in str(arguments.get("source", "")) else set())
     def read(cls, source: str, vintage: str = "latest", *, columns: Sequence[str] | str | None = None, where: str | None = None,
-             span: Span | str | None = None, embed: bool = True, **kw: Any) -> Dataset:
+             span: Span | str | None = None, embed: bool = True, names: Mapping[str, str] | None = None, **kw: Any) -> Dataset:
         """Read a file (by its extension) or a connector's address (``fred://GDPC1``).
 
         ``vintage`` is which release of a connector's data to ask for: ``"latest"`` (the default, written out in
@@ -458,7 +458,10 @@ class Dataset:
 
         ``embed=False`` asks projects to keep only a reference to the file (its path, the selection, and a fingerprint
         of its contents) instead of a copy of the data read; opening the project reads the file again, and refuses if
-        the file has changed. For data too large to copy into every project."""
+        the file has changed. For data too large to copy into every project.
+
+        ``names`` renames series as they arrive: ``{"gdpc1": "y"}``, by the name the reader gives a series or by its
+        code at the source (``{"PCPI_LOC.M": "cpi"}``). Data → Get data… writes it for the short names changed there."""
         from datetime import datetime
         from pathlib import Path
 
@@ -503,7 +506,8 @@ class Dataset:
                 from ..io.selection import fingerprint
 
                 request.update(embed=False, path=str(path.resolve()), fingerprint=fingerprint(path))
-        return Dataset(data.frame, data.axes, data.variables, data.flags, replace(data.meta, vintage=request))
+        out = Dataset(data.frame, data.axes, data.variables, data.flags, replace(data.meta, vintage=request))
+        return _renamed_on_reading(out, names) if names else out
 
     @renamed_arguments(target="path")
     def write(self, path: str, **kw: Any) -> None:
@@ -1967,3 +1971,27 @@ def _weeks_covered(numeric: pd.DataFrame, keys: list[Any], old: pd.PeriodIndex, 
         wanted = pd.MultiIndex.from_tuples([(*where, w) for w in required[period]])
         rows.append(has.reindex(wanted).fillna(False).astype(bool).all().to_numpy())
     return np.array(rows).reshape(len(index), numeric.shape[1])
+
+
+def _renamed_on_reading(data: Dataset, names: Mapping[str, str]) -> Dataset:
+    """``Dataset.read(..., names=)``: each key is a series' name as read, its code at the source (``source_key``, the last
+    part of it after ``/``, or an address's code ending in it: ``ECB/EXR/M.USD.EUR.SP00.A`` for ``EXR/M.USD.EUR.SP00.A``)
+    or the name made from that code; a key that matches nothing (or several series) is an error."""
+
+    def made(code: str) -> str:
+        name = re.sub(r"\W+", "_", str(code).rstrip("/").rsplit("/", 1)[-1]).strip("_").lower()
+        return name if name and not name[0].isdigit() else f"s_{name}"
+
+    mapping: dict[str, str] = {}
+    for key, new in dict(names).items():
+        key = str(key)
+        found = [c for c in data.names if c == key]
+        if not found:
+            found = [c for c, v in data.variables.items() if v.source_key and (key in (v.source_key, v.source_key.rsplit("/", 1)[-1])
+                                                                                  or key.endswith("/" + v.source_key))]
+        if not found:
+            found = [c for c in data.names if c == made(key)]
+        if len(found) != 1:
+            raise NotFoundError(f"names=: no series read is {key!r}" if not found else f"names=: {key!r} is several series")
+        mapping[found[0]] = str(new)
+    return data.rename(**{k: v for k, v in mapping.items() if k != v})

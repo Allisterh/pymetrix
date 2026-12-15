@@ -14,6 +14,7 @@ import pytest
 
 from pymetrix import Dataset, Equation, backtest
 from pymetrix.commands import Session, load_project, save_project
+from pymetrix import catalogues as catalogue_registry
 from pymetrix.io import registry as io_registry
 from pymetrix.metadata import Adjustment
 
@@ -144,6 +145,7 @@ def psets_plugin(monkeypatch):
     monkeypatch.setitem(sys.modules, "psets", fake)
     monkeypatch.syspath_prepend(str(PLUGIN_SRC))
     saved = dict(io_registry._READERS)
+    saved_catalogues = dict(catalogue_registry._CATALOGUES)
     spec = importlib.util.spec_from_file_location("pymetrix_psets", PLUGIN_SRC / "pymetrix_psets" / "__init__.py")
     module = importlib.util.module_from_spec(spec)
     monkeypatch.setitem(sys.modules, "pymetrix_psets", module)
@@ -152,6 +154,8 @@ def psets_plugin(monkeypatch):
     yield module
     io_registry._READERS.clear()
     io_registry._READERS.update(saved)
+    catalogue_registry._CATALOGUES.clear()
+    catalogue_registry._CATALOGUES.update(saved_catalogues)
 
 
 def test_reads_series_with_their_metadata(psets_plugin):
@@ -219,10 +223,25 @@ def test_vintages_for_a_backtest(psets_plugin):
 
 
 def test_the_catalogue_answers_the_get_data_questions(psets_plugin):
-    catalogue = psets_plugin.PsetsCatalogue("forecasts")
-    found = catalogue.search("gdp", {"freq": "Q"})
-    assert [v.source_key for v in found] == ["NGDP_R.Q", "NGDP.Q"] and found[0].label == "Real GDP"
-    assert catalogue.facets() == {"freq": [("Q", 2), ("M", 1)]}
-    assert catalogue.describe(["NGDP_R.Q"])[0].vintage.released.isoformat() == "2020-03-15"
-    assert catalogue.address(["NGDP_R.Q", "NGDP.Q"]) == "psets://forecasts/NGDP_R.Q,NGDP.Q"
+    catalogue = catalogue_registry.catalogue("psets")  # registered by register(), beside the reader
+    assert isinstance(catalogue, psets_plugin.PsetsCatalogue)
+    assert catalogue_registry.offers(catalogue) == {"search", "facets", "describe"}  # facets, not a tree
+    assert catalogue_registry.catalogue_plugin("psets").name == "pymetrix-psets"
+    page = catalogue.search("gdp", {"freq": "Q", "source": "forecasts"})
+    assert [d.code for d in page.items] == ["forecasts/NGDP_R.Q", "forecasts/NGDP.Q"] and page.total == 2 and not page.more
+    real = page.items[0]
+    assert (real.title, real.units, real.frequency, real.address) == ("Real GDP", "NLK", "Q", "psets://forecasts/NGDP_R.Q")
+    assert real.source == "PSETS forecasts: Norland Statistics Office (NGDP_R.Q)" and real.short_name == "ngdp_r_q"
+    assert real.vintages[-1] == "2020-03-15"  # the publisher's releases, not load dates
+    assert catalogue.facets()[0].name == "freq" and catalogue.facets()[0].values == (("Q", "Q", 2), ("M", "M", 1))
+    assert catalogue.describe("forecasts/NGDP_R.Q") == real
+    assert catalogue.variable("forecasts/NGDP_R.Q").vintage.released.isoformat() == "2020-03-15"
+    assert catalogue.address(["forecasts/NGDP_R.Q", "forecasts/NGDP.Q"]) == "psets://forecasts/NGDP_R.Q,NGDP.Q"
+    plans = catalogue_registry.read_calls([(real, "y"), (catalogue.describe("forecasts/NGDP.Q"), "ngdp_q")])
+    assert [p.code() for p in plans] == ["data = Dataset.read('psets://forecasts/NGDP_R.Q,NGDP.Q', vintage='latest', "
+                                         "names={'forecasts/NGDP_R.Q': 'y'})"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", psets_plugin.PsetsIssueWarning)
+        data = Dataset.read(plans[0].address, names=plans[0].names)
+    assert data.names == ["y", "ngdp_q"] and data.variables["y"].source_key == "NGDP_R.Q"
     assert psets_plugin._fiscal_month("--06-30") == "JUN" and psets_plugin._fiscal_month("July") == "JUL"

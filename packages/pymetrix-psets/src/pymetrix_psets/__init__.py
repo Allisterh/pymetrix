@@ -17,8 +17,9 @@ What it adds to each series:
   built from (``provenance``), and the publisher problems PSETS knows about (``issues``). Open issues are also
   raised as a ``PsetsIssueWarning`` when the data are read, where they would stop someone.
 
-Not here, by design: writing to PSETS (its API is read-only; figures go in through its own tools), and the
-Get data browser, which needs pymetrix's proposed catalogue hook (``PsetsCatalogue`` below is written to it).
+Its catalogue (``PsetsCatalogue``) puts PSETS in pymetrix's *Data → Get data…*: a search by words and facets, each
+series' metadata before it is read. Not here, by design: writing to PSETS (its API is read-only; figures go in
+through its own tools).
 """
 
 from __future__ import annotations
@@ -230,41 +231,97 @@ def psets_vintages(source: str, origins: Iterable[Any]) -> dict[Any, Dataset]:
     return out
 
 
-# -- browsing (pymetrix's proposed catalogue hook; not yet registered anywhere) ---------------------------------
+# -- browsing: the catalogue of Data → Get data… (pymetrix's catalogue hook, extension API 1.17) -------------------
+
+try:  # pymetrix 1.17's base class; on an older pymetrix the catalogue is not registered (register() below)
+    from pymetrix.extension import Catalogue as _CatalogueBase
+except ImportError:  # pragma: no cover - an older pymetrix
+    _CatalogueBase = object  # type: ignore[assignment,misc]
 
 
-class PsetsCatalogue:
-    """What the proposed *Data → Get data* dialog asks a data plugin (docs/design/plugins.md, "Proposal for
-    decision 1"). PSETS browses by facets, so ``children`` is not offered. Each method is one PSETS call."""
+class PsetsCatalogue(_CatalogueBase):  # type: ignore[misc,valid-type]
+    """What *Data → Get data…* asks a data plugin (``pymetrix.catalogues``). PSETS finds series by facets, as its own
+    Find Series dialog does, so it offers ``search``, ``facets`` and ``describe`` and no tree; each is one PSETS call.
+    A series' code is ``<alias>/<series_id>`` (``/PCPI_LOC.M`` in the user's default database), so its address is
+    ``psets://<alias>/<series_id>``."""
+
+    scheme = "psets"
+    label = "PSETS database"
+    note = "search a PSETS database by words and facets (frequency, source, dataset, sector, topic, geography)"
 
     def __init__(self, alias: str = "") -> None:
         self.alias = alias
 
-    def search(self, text: str = "", filters: Mapping[str, Any] | None = None, limit: int = 100) -> list[Variable]:
-        db = _open(self.alias)
-        found = db.search(text, **dict(filters or {}))
-        return [self._describe(db, code) for code in list(found["series_id"])[:limit]]
+    def _split(self, code: str) -> tuple[str, str]:
+        alias, _, series_id = str(code).strip().rpartition("/")
+        return (alias if "/" in str(code) else self.alias), series_id
 
-    def facets(self, filters: Mapping[str, Any] | None = None) -> dict[str, list[tuple[str, int]]]:
-        return _open(self.alias).facets(**dict(filters or {}))
+    def search(self, text: str = "", facets: Mapping[str, Any] | None = None, page: int = 0, size: int = 50) -> Any:
+        from pymetrix.extension import CataloguePage
 
-    def describe(self, keys: Iterable[str]) -> list[Variable]:
-        db = _open(self.alias)
-        return [self._describe(db, code) for code in keys]
+        chosen = {k: v for k, v in dict(facets or {}).items() if v not in (None, "")}
+        alias = str(chosen.pop("source", self.alias))
+        db = _open(alias)
+        codes = list(db.search(text, **chosen)["series_id"])
+        found = [self._description(db, alias, code) for code in codes[page * size:(page + 1) * size]]
+        return CataloguePage(tuple(found), page, size, len(codes))
 
-    def vintages(self, key: str) -> list[str]:
-        return _open(self.alias).vintages(key)
+    def facets(self, chosen: Mapping[str, Any] | None = None) -> Any:
+        from pymetrix.extension import CatalogueFacet
+
+        criteria = {k: v for k, v in dict(chosen or {}).items() if v not in (None, "") and k != "source"}
+        alias = str(dict(chosen or {}).get("source") or self.alias)
+        found = _open(alias).facets(**criteria)
+        return tuple(CatalogueFacet(name, _FACET_LABELS.get(name, name.replace("_", " ").capitalize()),
+                                    tuple((str(v), str(v), int(n) if n is not None else None) for v, n in values))
+                     for name, values in found.items())
+
+    def describe(self, code: str) -> Any:
+        alias, series_id = self._split(code)
+        return self._description(_open(alias), alias, series_id)
+
+    def vintages(self, code: str) -> list[str]:
+        alias, series_id = self._split(code)
+        return list(_open(alias).vintages(series_id))
+
+    def variable(self, code: str) -> Variable:
+        """The ``Variable`` the series would arrive with (its metadata as ``read_psets`` fills it)."""
+        alias, series_id = self._split(code)
+        db = _open(alias)
+        vintages = db.vintages(series_id)
+        released = date.fromisoformat(vintages[-1][:10]) if vintages else None
+        return _variable(_names([series_id])[series_id], db.series(series_id), db, released,
+                         datetime.now().isoformat(timespec="seconds"))  # noqa: DTZ005
 
     def address(self, keys: Iterable[str]) -> str:
-        """The address that reads these series: what the dialog's *Read* records."""
-        return f"psets://{self.alias}/{','.join(keys)}"
+        """The address that reads these series (codes of one database)."""
+        keys = list(keys)
+        alias = self._split(keys[0])[0] if keys else self.alias
+        return f"psets://{alias}/{','.join(self._split(k)[1] for k in keys)}"
 
-    def _describe(self, db: Any, code: str) -> Variable:
-        info = db.series(code)
-        vintages = db.vintages(code)
-        released = date.fromisoformat(vintages[-1][:10]) if vintages else None
-        name = _names([code])[code]
-        return _variable(name, info, db, released, datetime.now().isoformat(timespec="seconds"))  # noqa: DTZ005
+    def addresses(self, items: Iterable[Any]) -> list[tuple[str, list[Any]]]:
+        """One read for each database and frequency (``read_psets`` reads one frequency at a time)."""
+        groups: dict[tuple[str, str], list[Any]] = {}
+        for item in items:
+            groups.setdefault((self._split(item.code)[0], item.frequency), []).append(item)
+        return [(self.address([i.code for i in group]), group) for group in groups.values()]
+
+    def _description(self, db: Any, alias: str, series_id: str) -> Any:
+        from pymetrix.extension import CatalogueDescription
+
+        info = db.series(series_id)
+        vintages = tuple(str(v)[:10] for v in db.vintages(series_id))
+        first, last = info.span
+        return CatalogueDescription(
+            "psets", f"{alias}/{series_id}", title=info.title, units=info.unit, frequency=info.freq,
+            source=f"PSETS {db.alias or db.path}: {info.source_name or info.source} ({series_id})",
+            licence=str(getattr(info, "terms", "") or getattr(info, "licence", "") or ""),
+            last_updated=str(info.last_loaded_at or ""), start=str(first or ""), end=str(last or ""),
+            seasonal_adjustment=str(info.seasonal_adj or ""), notes=str(info.notes or ""), vintages=vintages)
+
+
+_FACET_LABELS = {"freq": "Frequency", "source": "Source", "dataset": "Dataset", "sector": "Sector", "topic": "Topic",
+                 "geo": "Geography", "publisher": "Publisher", "concept": "Concept"}
 
 
 # -- registration ---------------------------------------------------------------------------------------------
@@ -276,3 +333,8 @@ def register() -> None:
 
     with plugin_context(PLUGIN):  # the plugin is listed (Help -> Plugins) as the reader's
         register_reader("psets", read_psets)
+        try:  # pymetrix 1.17's catalogue hook: PSETS in Data → Get data…
+            from pymetrix.extension import register_catalogue
+        except ImportError:  # an older pymetrix: reading works, browsing does not
+            return
+        register_catalogue("psets", PsetsCatalogue())
