@@ -26,6 +26,19 @@ def qapp():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
+@pytest.fixture(autouse=True)
+def _first_source():
+    """Each test's dialog opens on the first source, whatever source an earlier test's dialog chose last."""
+    try:
+        from pymetrix.ui.get_data_qt import SOURCE_KEY, _settings
+    except ImportError:
+        yield
+        return
+    _settings().remove(SOURCE_KEY)
+    yield
+    _settings().remove(SOURCE_KEY)
+
+
 def _dialog(session=None, **kw):
     from pymetrix.ui.get_data_qt import get_data
 
@@ -434,3 +447,15 @@ def test_the_key_builder_asks_off_the_interface_thread_with_the_cache_off(net, q
         C.configure_cache(enabled=True)
     assert [d.code for d, _ in g.basket] == ["ECB/EXR/M...."] and not g.last_error
     assert threads and threading.main_thread() not in threads
+
+
+def test_the_dialog_opens_on_the_source_chosen_last(net, qapp):
+    """As other dialogs remember their choices (QSettings("pymetrix", "desktop")), Get data reopens on its last source."""
+    g = _dialog()
+    assert g.scheme() == "sdmx"  # nothing chosen yet: the first
+    g.set_source("philly")
+    g.wait()
+    g.dialog.reject()
+    again = _dialog()
+    assert again.scheme() == "philly"
+    again.dialog.reject()

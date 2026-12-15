@@ -3,7 +3,8 @@
 One dialog for every store: the bundled connectors (SDMX providers, FRED and ALFRED, the World Bank, DBnomics, the
 Philadelphia Fed's real-time data) and any plugin that registers a catalogue (PSETS). It holds:
 
-- a source picker (the registered catalogues) and, for a source that needs one, its API key;
+- a source picker (the registered catalogues; it opens on the source chosen last, kept in the app's settings, key
+  ``dialogs/get_data/source``) and, for a source that needs one, its API key;
 - a tree to browse (for stores with one), a search box, and the source's facets;
 - a results table, a page at a time (More results asks for the next page);
 - a metadata pane (``describe``), with a key builder for a table whose dimensions make series keys (SDMX);
@@ -35,6 +36,13 @@ TITLE_SHARE = 0.45  # of the results table's width, at most, for its Title colum
 KEY_ROLE, KIND_ROLE, CODE_ROLE, DONE_ROLE = 0x0100, 0x0101, 0x0102, 0x0103
 ANY = "Any"
 ORDER = ("sdmx", "fred", "worldbank", "philly", "dbnomics")  # the bundled sources first, DBnomics (an aggregator) last of them
+SOURCE_KEY = "dialogs/get_data/source"  # in QSettings("pymetrix", "desktop"): the source chosen last, which the dialog opens on
+
+
+def _settings() -> Any:
+    from PySide6.QtCore import QSettings
+
+    return QSettings(QSettings.defaultFormat(), QSettings.Scope.UserScope, "pymetrix", "desktop")
 
 
 def _message(exc: BaseException) -> str:
@@ -95,6 +103,12 @@ class GetData:
         self.source = QtWidgets.QComboBox()
         for scheme, cat in sorted(self.catalogues.items(), key=lambda sc: (sc[0] not in ORDER, ORDER.index(sc[0]) if sc[0] in ORDER else 0, sc[0])):
             self.source.addItem(getattr(cat, "label", "") or scheme, scheme)
+        try:
+            last = self.source.findData(str(_settings().value(SOURCE_KEY, "") or ""))
+        except Exception:  # noqa: BLE001 - unreadable settings: the first source
+            last = -1
+        if last >= 0:
+            self.source.setCurrentIndex(last)
         top.addWidget(self.source, 1)
         self.clear_button = QtWidgets.QPushButton("Clear cache")
         self.clear_button.setToolTip("forget the searches and lists kept (in memory and on disk); they are asked again")
@@ -352,6 +366,10 @@ class GetData:
 
     def _source_changed(self) -> None:
         self.cancel(quiet=True)
+        try:
+            _settings().setValue(SOURCE_KEY, self.scheme())
+        except Exception:  # noqa: BLE001 - a failure to write leaves the next dialog on the first source
+            pass
         cat = self.cat()
         offers = self.offers()
         note = getattr(cat, "note", "")
