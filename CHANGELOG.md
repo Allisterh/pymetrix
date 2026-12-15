@@ -77,8 +77,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   probabilities, the periods of the event shaded); `backtest_figure` puts several backtests' forecasts in one chart
   beside the outturn, with each one's RMSE in the footnote. In the app, a backtest's window has a **Forecasts and
   outturns** view, and **Forecast → Plot forecasts and outturns…** (also under Next in a backtest's window) records
-  the chart as a step (with no backtest named, the dialog asks for one). The forecast comparison demo opens on it. The RMSE by horizon, what `plot()` drew before, is
-  `plot_accuracy()` and still the **Graph** view.
+  the chart as a step (with no backtest named, the dialog asks for one). The forecast comparison demo opens on it.
+  The RMSE by horizon, what `plot()` drew before, is `plot_accuracy()` and still the **Graph** view.
 - **Probability backtests:** a logit or probit backtest's forecasts of a 0/1 event, re-estimated at each origin on
   an expanding or rolling window, are scored by Murphy's decomposition of the Brier score
   (`Backtest.brier_decomposition`, and `pymetrix.stats.murphy_decomposition` for any probabilities), the hit and
