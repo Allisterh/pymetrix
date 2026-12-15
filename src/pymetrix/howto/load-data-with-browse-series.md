@@ -8,7 +8,9 @@ order: 2
 
 Find series at a data provider by searching or browsing, load them into the workspace as a dataset, and keep the
 step so the script reads the same series again. The step recorded is the provider's address (`fred://GDPC1`), not
-the search, so the script runs without the browser.
+the search, so the script runs without the browser. Data → Get data… does the same for every store at once (plugins'
+too, such as PSETS), with facets, each series' metadata before it is read, and a basket of series to read together:
+see [Get data](pymetrix:topic/get-data).
 
 ## Before you start
 
@@ -119,7 +121,7 @@ au_cpi.meta.license                                                  # CC BY 4.0
 
 ## See also
 
-- [Data connectors](pymetrix:topic/data-connectors), in the help.
+- [Data connectors](pymetrix:topic/data-connectors) and [Get data](pymetrix:topic/get-data), in the help.
 - [The user guide's Data from FRED, the World Bank and SDMX services](../../../docs/guide.md#data-from-fred-the-world-bank-and-sdmx-services)
   and [Finding series](../../../docs/guide.md#finding-series): every option of the addresses, the cache, and an
   institution's own SDMX service.

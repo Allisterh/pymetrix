@@ -74,18 +74,6 @@ refreshing: contextvars.ContextVar[bool] = contextvars.ContextVar("pymetrix_cata
 
 
 @dataclass(frozen=True)
-class Node:
-    """A place in a catalogue's tree. ``kind`` is "folder" (open it: ``children(key)``), "table" (a set of series with
-    dimensions, such as an SDMX dataflow: ``dimensions(code)`` builds a key) or "series" (read it: ``code``)."""
-
-    key: str
-    label: str
-    kind: str = "folder"
-    code: str = ""
-    notes: str = ""
-
-
-@dataclass(frozen=True)
 class Description:
     """A series (or a table) as its store describes it, before any data are read: what ``Dataset.read`` would bring.
     ``code`` is what goes after ``scheme://`` in the address. Fields the store does not give are empty."""
@@ -123,6 +111,20 @@ class Description:
                 ("Vintages", f"{len(self.vintages)}, {self.vintages[0]} to {self.vintages[-1]}" if self.vintages else ""),
                 ("Address", self.address if self.kind == "series" else "")]
         return [(k, v) for k, v in rows if v]
+
+
+@dataclass(frozen=True)
+class Node:
+    """A place in a catalogue's tree. ``kind`` is "folder" (open it: ``children(key)``), "table" (a set of series with
+    dimensions, such as an SDMX dataflow: ``dimensions(code)`` builds a key) or "series" (read it: ``code``). ``info``
+    is the series' (or table's) description where the store gives it with the listing."""
+
+    key: str
+    label: str
+    kind: str = "folder"
+    code: str = ""
+    notes: str = ""
+    info: Description | None = None
 
 
 @dataclass(frozen=True)
@@ -340,14 +342,20 @@ def clear_cache(scheme: str | None = None) -> int:
     all). Returns how many were forgotten."""
     from . import connectors
 
+    return connectors.clear_cache(scheme)  # which forgets this session's answers too (_forget)
+
+
+def _forget(scheme: str | None = None) -> int:
+    """Forget the answers remembered this session, and what catalogues keep themselves (an SDMX provider's folders);
+    ``connectors.clear_cache`` calls it, so clearing either cache clears both."""
     with _LOCK:
         gone = [k for k in _MEMO if scheme is None or k[0] == scheme.lower()]
         for k in gone:
             del _MEMO[k]
     for key, (cat, _plugin) in list(_CATALOGUES.items()):
         if (scheme is None or key == scheme.lower()) and callable(getattr(cat, "forget", None)):
-            cat.forget()  # what a catalogue keeps itself (an SDMX provider's folders)
-    return len(gone) + connectors.clear_cache(scheme)
+            cat.forget()
+    return len(gone)
 
 
 # -- from chosen series to recorded reads ------------------------------------------------------------------------------

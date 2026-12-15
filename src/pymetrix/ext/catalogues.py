@@ -41,8 +41,8 @@ def _node(c: Category) -> Node:
     return Node(c.path, c.title or c.path, "folder", "", c.notes)
 
 
-def _series_node(s: SeriesInfo) -> Node:
-    return Node(s.code, s.title or s.code, "series" if s.kind == "series" else "table", s.code, s.notes)
+def _series_node(s: SeriesInfo, licence: str = "") -> Node:
+    return Node(s.code, s.title or s.code, "series" if s.kind == "series" else "table", s.code, s.notes, _describe(s, licence))
 
 
 def _paged(find: Any, page: int, size: int, licence: str = "") -> Page:
@@ -88,16 +88,28 @@ class SdmxCatalogue(Catalogue):
 
         return SDMX_TERMS.get(provider.upper(), f"{provider.upper()}'s own terms of use (see its web site)")
 
+    @staticmethod
+    def _kept(key: str) -> tuple[str, str]:
+        """What a tree or structure is kept under: the cache's folder too, so another cache (another PYMETRIX_HOME) is
+        another set."""
+        return str(api.cache_dir()), key
+
     def _tree(self, provider: str) -> Any:
         from .connector_search import dataflow_tree
 
-        provider = provider.upper()
-        if refreshing.get() or provider not in self._trees:
+        provider = self._kept(provider.upper())  # type: ignore[assignment]
+        if refreshing.get() or not api.configure_cache()["enabled"] or provider not in self._trees:
             searcher, fetch = _fetch("sdmx")
-            flows = {s.code: s for s in searcher.dataflows(provider, fetch)}
-            tree = dataflow_tree(provider, [(c, s.title or c) for c, s in flows.items()], refresh=refreshing.get())
+            flows = {s.code: s for s in searcher.dataflows(provider[1], fetch)}
+            tree = dataflow_tree(provider[1], [(c, s.title or c) for c, s in flows.items()], refresh=refreshing.get())
             self._trees[provider] = (tree, flows)
         return self._trees[provider]
+
+    def grouping(self, provider: str) -> tuple[str, str, str]:
+        """How a provider's dataflows are grouped (``browse_folders``): "categories", "names", "prefixes" or "flat", the
+        note saying so, and why a better grouping was not used."""
+        tree, _flows = self._tree(provider)
+        return tree.grouping, tree.note, tree.why
 
     def children(self, node: str = "") -> list[Node]:
         from .browse_folders import Folder
@@ -127,7 +139,8 @@ class SdmxCatalogue(Catalogue):
                 i += 1
             else:
                 found = flows.get(child.code)
-                out.append(Node(child.code, child.label or child.name, "table", child.code, (found.notes if found else "") or child.name))
+                out.append(Node(child.code, child.label or child.name, "table", child.code, (found.notes if found else "") or child.name,
+                                _describe(found, self.terms(provider)) if found else None))
         return out
 
     def search(self, text: str, facets: Mapping[str, str] | None = None, page: int = 0, size: int = PAGE_SIZE) -> Page:
@@ -143,10 +156,11 @@ class SdmxCatalogue(Catalogue):
     def structure(self, code: str) -> Any:
         """A dataflow's data structure (``connectors.Structure``): its dimensions and codes, title and notes."""
         flow = "/".join(str(code).strip().strip("/").split("/")[:2])
-        if refreshing.get() or flow.upper() not in self._structures:  # kept, so a key is built without asking again
+        kept = self._kept(flow.upper())
+        if refreshing.get() or not api.configure_cache()["enabled"] or kept not in self._structures:  # a key is built without asking again
             searcher, fetch = _fetch("sdmx")
-            self._structures[flow.upper()] = searcher.structure(flow, fetch=fetch)
-        return self._structures[flow.upper()]
+            self._structures[kept] = searcher.structure(flow, fetch=fetch)
+        return self._structures[kept]
 
     def dimensions(self, code: str) -> tuple[Any, ...]:
         return self.structure(code).dimensions
@@ -205,7 +219,7 @@ class FredCatalogue(Catalogue):
     def children(self, node: str = "") -> list[Node]:
         searcher, fetch = _fetch("fred")
         listing = searcher.browse(str(node).strip().strip("/"), fetch=fetch)
-        return [_node(c) for c in listing.categories] + [_series_node(s) for s in listing.series]
+        return [_node(c) for c in listing.categories] + [_series_node(s, FRED_TERMS) for s in listing.series]
 
     def search(self, text: str, facets: Mapping[str, str] | None = None, page: int = 0, size: int = PAGE_SIZE) -> Page:
         from .connector_search import _fred_series
@@ -247,8 +261,8 @@ WB_TERMS = "Creative Commons Attribution 4.0 International (CC BY 4.0), unless t
 
 class WorldBankCatalogue(Catalogue):
     """The World Bank's indicators: sources and topics to browse (a long list in folders by code prefix), a search of a
-    source's indicators (the World Development Indicators by default), and an indicator's metadata. Its countries,
-    which choose the panel's rows rather than series, are under ``children("countries")``."""
+    source's indicators (the World Development Indicators by default), and an indicator's metadata. Its countries
+    (``children("countries")``) choose the panel's rows rather than series: ``options`` says so."""
 
     scheme = "worldbank"
     label = "World Bank indicators"
@@ -259,8 +273,7 @@ class WorldBankCatalogue(Catalogue):
         searcher, fetch = _fetch("worldbank")
         node = str(node).strip().strip("/")
         listing = searcher.browse(node, fetch=fetch)
-        cats = [c for c in listing.categories if node or c.path != "countries"]  # countries are rows, not series
-        return [_node(c) for c in cats] + [_series_node(s) for s in listing.series]
+        return [_node(c) for c in listing.categories] + [_series_node(s, WB_TERMS) for s in listing.series]
 
     def search(self, text: str, facets: Mapping[str, str] | None = None, page: int = 0, size: int = PAGE_SIZE) -> Page:
         searcher, fetch = _fetch("worldbank")
@@ -307,9 +320,15 @@ class DBnomicsCatalogue(Catalogue):
         return _paged(lambda limit: searcher.search(text, fetch=fetch, limit=min(limit, 1000), source=source), page, size)
 
     def facets(self, chosen: Mapping[str, str] | None = None) -> tuple[Facet, ...]:
-        searcher, fetch = _fetch("dbnomics")
-        providers = tuple((str(p["code"]), f"{p['code']}: {p.get('name') or ''}".rstrip(": "), None) for p in searcher._providers(fetch))
-        return (Facet("source", "Source", (("", "All datasets", None), *providers)),)
+        # every provider's datasets; a provider (IMF) or a dataset (IMF/CPI) is typed, or a dataset opened becomes it
+        return (Facet("source", "Source", (("", "All datasets", None),)),)
+
+    @staticmethod
+    def source_of(key: str) -> str:
+        """The dataset a node is in (``IMF/CPI`` for ``IMF/CPI/REF_AREA=FJ``), where searching then looks; "" for a
+        provider or one of its folders."""
+        parts = str(key).strip("/").split("/")
+        return "/".join(parts[:2]) if len(parts) >= 2 and not parts[1].startswith("@") else ""
 
     def dimensions(self, code: str) -> tuple[Any, ...]:
         searcher, fetch = _fetch("dbnomics")

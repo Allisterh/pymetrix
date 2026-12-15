@@ -68,6 +68,14 @@ blocking you, say so: that is how priorities get set.
   slower than one pass. The active sample (Set active sample) still does not limit Calculate series: give the sample under
   Within. `Dataset.empty` makes a dated time series only (no empty panel or undated page; `from_frame` builds those
   from their entities), with no dialog field to declare series: add them with Calculate series or the spreadsheet.
+- **Data → Get data…** (catalogues) is the first phase of the design ([plugins.md](design/plugins.md), decision 1):
+  saved requests (`DataRequest`, *Saved requests* in the dialog) and snapshots of the data read are not built. Cancel
+  stops waiting for a request but cannot interrupt one already sent: its answer is dropped when it arrives. Paging is
+  on the server for FRED only; the other stores' lists are found whole (and cached) and cut into pages. The World Bank's
+  countries are chosen in File → Browse series… or Load from connector…, not in Get data (which reads every country).
+  Statistics Canada and the Bank of Canada have no catalogue. The bundled catalogues were tested on recorded and
+  hand-written answers only, not on the providers' live services; PSETS's on a stand-in for its API. A key is kept in
+  the keychain only where the `keyring` package finds a working backend.
 - **Data connectors** cache searches and metadata but not downloaded data (each `Dataset.read` asks the provider
   again). `Dataset.read` takes one ALFRED vintage by date; every vintage of a series comes through `read_vintages`
   (with a FRED API key; see Nowcasting), but the series browser shows no vintages or release dates. File → Browse series… searches FRED only with an API key (reading

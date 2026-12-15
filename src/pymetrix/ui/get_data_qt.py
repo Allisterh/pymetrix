@@ -32,6 +32,7 @@ RESULT_COLUMNS = ("Title", "Code", "Units", "Frequency", "Last observation", "Up
 BASKET_COLUMNS = ("Short name", "Code", "Title", "Source")
 KEY_ROLE, KIND_ROLE, CODE_ROLE, DONE_ROLE = 0x0100, 0x0101, 0x0102, 0x0103
 ANY = "Any"
+ORDER = ("sdmx", "fred", "worldbank", "philly", "dbnomics")  # the bundled sources first, DBnomics (an aggregator) last of them
 
 
 def _message(exc: BaseException) -> str:
@@ -89,7 +90,7 @@ class GetData:
         top = QtWidgets.QHBoxLayout()
         top.addWidget(QtWidgets.QLabel("Source"))
         self.source = QtWidgets.QComboBox()
-        for scheme, cat in self.catalogues.items():
+        for scheme, cat in sorted(self.catalogues.items(), key=lambda sc: (sc[0] not in ORDER, ORDER.index(sc[0]) if sc[0] in ORDER else 0, sc[0])):
             self.source.addItem(getattr(cat, "label", "") or scheme, scheme)
         top.addWidget(self.source, 1)
         self.clear_button = QtWidgets.QPushButton("Clear cache")
@@ -436,8 +437,10 @@ class GetData:
 
     def _fill_top(self, nodes: list[K.Node]) -> None:
         self.tree.clear()
+        options = getattr(self.cat(), "options", None)  # rows to choose (the World Bank's countries), not series
         for node in nodes:
-            self.tree.addTopLevelItem(self._item(node))
+            if options is None or node.key != options[0]:
+                self.tree.addTopLevelItem(self._item(node))
 
     def _item(self, node: K.Node) -> Any:
         from PySide6 import QtWidgets

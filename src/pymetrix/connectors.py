@@ -439,8 +439,11 @@ def cache_entries(provider: str | None = None) -> list[dict[str, Any]]:
 
 
 def clear_cache(provider: str | None = None) -> int:
-    """Forget what is kept (one provider's, or all); returns how many entries went."""
-    gone = 0
+    """Forget what is kept (one provider's, or all), on disk and the catalogues' answers remembered this session
+    (``pymetrix.catalogues``); returns how many entries went."""
+    from . import catalogues
+
+    gone = catalogues._forget(provider)
     for entry in cache_entries(provider):
         try:
             Path(entry["file"]).unlink()

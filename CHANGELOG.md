@@ -4,6 +4,28 @@
 
 ### Added
 
+- **Data → Get data…:** one dialog to browse, search and read every store's series: a source picker, a tree, a search
+  box with facets and counts, results a page at a time, a metadata pane (title, units, frequency, source line, licence
+  or terms, last update, ALFRED's vintages), a key builder for SDMX dataflows and a basket of series with editable
+  short names (made from the codes). Read records ordinary `Dataset.read` steps, shown first as code. Catalogue calls
+  run off the interface thread, can be cancelled, and are cached; **Clear cache** forgets them.
+- **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, catalogue)` beside
+  `register_reader`, through the same `pymetrix.io` entry point and trust rules; a `Catalogue` answers
+  `children(node)`, `search(text, facets, page, size)`, `facets()`, `describe(code)` and `dimensions(code)`, those
+  its store supports. Catalogues for SDMX (every bundled provider, ABS, BBK, ILO and UNSD included), FRED and ALFRED,
+  the World Bank, DBnomics and `philly://`, over the existing searchers; pymetrix-psets registers `PsetsCatalogue`.
+  File → Browse series… now asks providers through them. Saved requests and data snapshots are the next phase.
+- **API keys in the system keychain:** `connectors.remember_api_key("fred", key)` (and Get data's *Remember*) keeps a
+  key in the operating system's keychain through the optional `keyring` package; `api_key` finds it there;
+  `forget_api_key` removes it. Never in a project, a script, the cache or a log.
+- **`Dataset.read(..., names={code: name})`** renames series as they are read; Load from connector… has a *Names*
+  field for it.
+
+### Changed
+
+- The connectors' cache on disk is limited in size (64 MiB, `configure_cache(max_bytes=...)`; the oldest entries go
+  first), and `connectors.clear_cache()` also forgets the catalogues' answers remembered in the session.
+
 - **Four more SDMX providers:** the Australian Bureau of Statistics (`sdmx://ABS/CPI/1.10001.10.50.Q`, also
   `AUSSTATS`), the Deutsche Bundesbank (`sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01`, also `BUNDESBANK`), the ILO
   (`sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/...`, also `ILOSTAT`) and the UN Statistics Division (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/...`,

@@ -1,0 +1,233 @@
+"""Data → Get data… (pymetrix.ui.get_data_qt), driven offscreen: source, tree, search, facets, metadata, basket, Read.
+
+Every request is answered from recorded responses (test_catalogues' ``net``); no network. Each catalogue call runs in a
+worker thread; ``wait()`` processes the interface's events until the answers are in.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+
+import pytest
+
+from pymetrix import Dataset
+from pymetrix import catalogues as K
+from pymetrix import connectors as C
+from pymetrix.commands import LoadFromConnector, Session, save_project
+from test_catalogues import KEY, FakeKeyring, Toy, net  # noqa: F401 - requests answered from fixtures
+
+
+@pytest.fixture()
+def qapp():
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _dialog(session=None, **kw):
+    from pymetrix.ui.get_data_qt import get_data
+
+    g = get_data(session or Session(), **kw)
+    g.wait()
+    return g
+
+
+def test_search_basket_and_read_record_an_ordinary_dataset_read(net, qapp):
+    s = Session()
+    read = []
+    g = _dialog(s, on_read=read.extend)
+    sources = [g.source.itemData(i) for i in range(g.source.count())]
+    assert sources[:5] == ["sdmx", "fred", "worldbank", "philly", "dbnomics"]
+    asked = len(net)
+    g.set_source("philly")
+    g.wait()
+    assert list(g.facet_boxes) == ["frequency"] and g.tree.topLevelItemCount() == 2 and len(net) == asked  # no network
+    g.search("unemployment")
+    assert g.busy()  # asked off the interface thread
+    assert g.wait() and [d.code for d in g.results] == ["RUC"] and "1 of 1 found" in g.status.text()
+    g.select_rows([0])
+    g.wait()
+    assert "Civilian unemployment rate" in g.details.toPlainText() and "Philadelphia" in g.details.toPlainText()
+    g.add_selected()
+    g.open_node("Q")
+    g.wait()
+    routput = g.find_item("ROUTPUT")
+    assert routput is not None and routput.data(0, 0x0101) == "series"
+    g._tree_activated(routput)  # a double-click: described, then added
+    g.wait()
+    assert [(d.code, n) for d, n in g.basket] == [("RUC", "ruc"), ("ROUTPUT", "routput")]
+    g.set_short_name(1, "y")  # short names are made from the codes, and can be changed before reading
+    g.name.setText("rt")
+    assert g.preview.toPlainText() == ("rt = Dataset.read('philly://RUC', vintage='latest')\n"
+                                       "rt_2 = Dataset.read('philly://ROUTPUT', vintage='latest', names={'ROUTPUT': 'y'})")
+    assert g.commands() == [LoadFromConnector("philly", "RUC", name="rt"),
+                            LoadFromConnector("philly", "ROUTPUT", name="rt_2", names="ROUTPUT=y")]
+
+
+def test_sdmx_tree_key_builder_and_read_replays_without_the_dialog(net, qapp, monkeypatch):
+    s = Session()
+    g = _dialog(s)
+    assert g.scheme() == "sdmx" and g.chosen_facets() == {"source": "ECB"}  # the tree is a provider's: the first at first
+    g.set_facet("source", "ABS")
+    g.wait()
+    assert all(i.data(0, 0x0100).startswith("ABS") for i in g.tree_items())
+    g.set_facet("source", "ECB")
+    g.wait()
+    labels = [i.text(0) for i in g.tree_items()]
+    assert "Exchange Rates" in labels
+    g._tree_clicked(g.find_item("ECB/EXR"))  # a dataflow: its dimensions become pickers
+    g.wait()
+    assert list(g.pickers) == ["FREQ", "CURRENCY", "CURRENCY_DENOM", "EXR_TYPE", "EXR_SUFFIX"] and g.key_box.isVisibleTo(g.dialog)
+    for dim, codes in (("FREQ", ["M"]), ("CURRENCY", ["USD"]), ("CURRENCY_DENOM", ["EUR"]), ("EXR_TYPE", ["SP00"]), ("EXR_SUFFIX", ["A"])):
+        g.choose(dim, codes)
+    assert g.key_preview.text() == "sdmx://ECB/EXR/M.USD.EUR.SP00.A"
+    g.add_key()
+    g.wait()
+    assert [(d.code, n) for d, n in g.basket] == [("ECB/EXR/M.USD.EUR.SP00.A", "m_usd_eur_sp00_a")]
+    g.set_short_name(0, "usd_eur")
+    g.name.setText("fx")
+    assert g.read() == ["fx"] and g.last_error == ""
+    record = s.history[-1]
+    assert record.call.function == "pymetrix:dataset.read" and record.call.output == "fx"
+    expected = "fx = Dataset.read('sdmx://ECB/EXR/M.USD.EUR.SP00.A', vintage='latest', names={'ECB/EXR/M.USD.EUR.SP00.A': 'usd_eur'})"
+    assert expected in s.script()
+    assert "usd_eur" in s["fx"].names
+    # the script replays with no catalogue, no cache and the dialog's module unimportable: an ordinary read
+    monkeypatch.setattr(K, "_CATALOGUES", {})
+    monkeypatch.setattr(C, "_SEARCHERS", {})
+    monkeypatch.setitem(sys.modules, "pymetrix.ui.get_data_qt", None)
+    K.clear_cache()
+    ns: dict = {}
+    exec(s.script(), ns)
+    assert ns["fx"].names == s["fx"].names
+
+
+def test_fred_key_paging_facets_and_metadata(net, qapp, monkeypatch):
+    g = _dialog()
+    asked = len(net)
+    g.set_source("fred")
+    g.wait()
+    assert g.key.isVisibleTo(g.dialog) and g.key_label.text() == "FRED API key"
+    assert "API key" in g.tree.topLevelItem(0).text(0) and len(net) == asked  # nothing asked without a key
+    g.key.setText(KEY)
+    g.key.editingFinished.emit()
+    g.wait()
+    assert C.api_key("fred") == KEY and g.tree.topLevelItemCount() > 1
+    g.search("unemployment rate")
+    g.wait()
+    assert len(g.results) == 4 and not g.more_button.isEnabled()
+    g.set_facet("frequency", "Monthly")
+    g.search()
+    g.wait()
+    assert "filter_value=Monthly" in net[-1]
+    g.select_rows([0])
+    g.wait()
+    text = g.details.toPlainText()
+    assert "Unemployment Rate" in text and "1960-03-15 to 2026-10-03" in text and "fred.stlouisfed.org/legal" in text
+    g.add_selected()
+    assert g.basket and g.commands()[0] == LoadFromConnector("fred", "UNRATE", name="data")
+    keychain = FakeKeyring()
+    monkeypatch.setitem(sys.modules, "keyring", keychain)
+    g.remember.setChecked(True)  # kept in the system keychain, not in the session's project or the cache
+    assert keychain.kept == {(C.KEYCHAIN_SERVICE, "fred_api_key"): KEY}
+
+
+def test_paging_cancel_and_clear_cache(net, qapp, toy_store):
+    g = _dialog()
+    g.set_source("toy")
+    g.wait()
+    g.search("a")
+    g.wait()
+    assert [d.code for d in g.results] == ["A.Q", "B.Q", "C.M"] and not g.more_button.isEnabled()
+    toy_store.page = 2
+    g.clear_cache()
+    g.search("a")
+    g.wait()
+    assert [d.code for d in g.results] == ["A.Q", "B.Q"] and g.more_button.isEnabled()
+    g.more()
+    g.wait()
+    assert [d.code for d in g.results] == ["A.Q", "B.Q", "C.M"]
+    toy_store.gate = threading.Event()  # a slow store: the dialog stays responsive and can stop waiting
+    g.search("gamma")
+    assert g.busy() and g.cancel_button.isEnabled()
+    g.cancel()
+    assert not g.busy() and g.status.text() == "cancelled"
+    toy_store.gate.set()
+    g.wait(1)
+    assert [d.code for d in g.results] == ["A.Q", "B.Q", "C.M"]  # the late answer is thrown away
+    assert g.clear_cache() >= 1
+
+
+def test_the_data_menu_opens_get_data(net, qapp):
+    from pymetrix.ui import qt as ui
+
+    window = ui.main_window(Session())
+    try:
+        data_menu = window.command_menus["Data"]
+        action = next(a for a in data_menu.actions() if a.text().replace("&", "") == "Get data…")
+        action.trigger()
+        g = window.get_data
+        g.wait()
+        assert g.dialog.isVisible() and g.dialog.windowTitle() == "Get data"
+        g.dialog.close()
+    finally:
+        window.close()
+
+
+def test_credentials_never_reach_the_project_or_the_cache(net, qapp, tmp_path, monkeypatch):
+    keychain = FakeKeyring()
+    monkeypatch.setitem(sys.modules, "keyring", keychain)
+    s = Session()
+    g = _dialog(s)
+    g.set_source("fred")
+    g.wait()
+    g.remember.setChecked(True)
+    g.key.setText(KEY)
+    g.key.editingFinished.emit()
+    g.wait()
+    g.search("unemployment rate")
+    g.wait()
+    g.select_rows([0])
+    g.wait()
+    g.add_selected()
+    assert g.read() == ["data"]
+    assert KEY not in s.script()
+    project = save_project(s, tmp_path / "with_fred.pymetrix")
+    assert KEY.encode() not in project.read_bytes()
+    for path in (tmp_path / "home").rglob("*"):
+        if path.is_file():
+            assert KEY not in path.read_text(encoding="utf-8", errors="replace"), path
+    assert keychain.kept[(C.KEYCHAIN_SERVICE, "fred_api_key")] == KEY
+
+
+class SlowToy(Toy):
+    def __init__(self):
+        super().__init__()
+        self.page, self.gate = None, None
+
+    def search(self, text, facets=None, page=0, size=K.PAGE_SIZE):
+        if self.gate is not None:
+            self.gate.wait(5)
+        return super().search(text, facets, page, self.page or size)
+
+
+@pytest.fixture()
+def toy_store(monkeypatch):
+    monkeypatch.setattr(K, "_CATALOGUES", dict(K._CATALOGUES))
+    from pymetrix.io import registry
+
+    monkeypatch.setattr(registry, "_READERS", {**registry._READERS, "toy": lambda source, **kw: Dataset.example("sample_macro")})
+    cat = SlowToy()
+    K.register_catalogue("toy", cat)
+    return cat
+
+
+def test_get_data_is_documented():
+    from pymetrix.help import topic
+
+    text = topic("get-data").text
+    assert "Data → Get data" in text and "keychain" in text and "Dataset.read" in text
+
+

@@ -1508,6 +1508,75 @@ empties it and `connectors.configure_cache(search_ttl=..., metadata_ttl=..., ena
 changes it. Requests are kept by their address with any key taken out. An institution's SDMX
 service becomes searchable with `register_sdmx_provider(name, url, structure_url=..., agency=...)`.
 
+### Get data: browsing every store
+
+**Data → Get data…** finds series in every store pymetrix can read and reads the ones chosen. Each store has a
+*catalogue* registered beside its reader (`pymetrix.catalogues`): the SDMX providers (the ECB, Eurostat, the OECD, the
+IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics Division and any registered with
+`structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's Real-Time Data Set (`philly://`),
+and those plugins add, such as a PSETS database (`pymetrix-psets`). The dialog holds a source picker, a tree to browse
+(for stores with one), a search box with the source's facets and their counts, a results table a page at a time
+(**More results**), a metadata pane, and a basket of the series chosen. Selecting a series shows what `Dataset.read`
+would bring before anything is read: title, units, frequency, first and last observation, last update, the source and
+its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX dataflow shows its dimensions instead;
+choose codes for each and **Add key to basket**.
+
+Each series in the basket has a short name made from its code (`PCPI_LOC.M` → `pcpi_loc_m`), which can be edited
+before reading. **Read** records one ordinary `Dataset.read` step for each address, as File → Load from connector…
+does, shown first under the basket:
+
+```python
+data = Dataset.read('fred://GDPC1,PCECC96', vintage='latest', names={'GDPC1': 'y'})
+data_2 = Dataset.read('sdmx://ECB/EXR/M.USD.EUR.SP00.A', vintage='latest', names={'ECB/EXR/M.USD.EUR.SP00.A': 'usd_eur'})
+```
+
+Series of one frequency are read together; an SDMX key and a Philadelphia Fed variable are read one at a time.
+`names=` (new to `Dataset.read`) renames series as they arrive, keyed by a series' code or the name the reader gives
+it; it is written where a short name differs from the reader's own. The script replays without the dialog, the
+catalogues or the cache. Browsing is not a step.
+
+Every question to a store runs off the interface thread; **Cancel** stops waiting (the answer, when it comes, is
+dropped). Answers are remembered for the session, and providers' answers kept on disk as before (a day for searches,
+a week for lists and structures), now up to 64 MiB, the oldest going first (`connectors.configure_cache(max_bytes=...)`).
+**Clear cache** in the dialog, or `pymetrix.catalogues.clear_cache()`, forgets both; neither ever holds a key.
+
+FRED's browsing and search need an API key. Typed in the dialog it is kept for the session, or, with **Remember in the
+system keychain**, in the operating system's keychain through the `keyring` package (`connectors.remember_api_key("fred",
+key)`; `forget_api_key` removes it). `connectors.api_key` looks there after the session's key and `FRED_API_KEY`. A key
+is never written to a project, a script, the cache or a log.
+
+In code:
+
+```python
+from pymetrix import catalogues
+fred = catalogues.catalogue("fred")
+page = fred.search("unemployment rate", {"frequency": "Monthly"})   # a Page: items, page, size, total, more
+fred.describe("UNRATE")                                               # a Description, with ALFRED's vintages
+catalogues.catalogue("sdmx").children("ECB")                          # folders and dataflows (tables)
+catalogues.catalogue("sdmx").dimensions("ECB/EXR")                    # a dataflow's dimensions and codes
+catalogues.read_calls([(d, d.short_name) for d in page.items[:2]])    # the reads Get data would record
+```
+
+A plugin registers a catalogue beside its reader (extension API 1.17):
+
+```python
+from pymetrix.extension import Catalogue, CataloguePage, register_catalogue, register_reader
+
+class MyCatalogue(Catalogue):
+    label = "My store"
+    def search(self, text, facets=None, page=0, size=50): ...    # override only what the store supports
+    def describe(self, code): ...
+
+def register() -> None:                                          # the pymetrix.io entry point
+    register_reader("mystore", read_mystore)
+    register_catalogue("mystore", MyCatalogue())
+```
+
+It is registered through the same `pymetrix.io` entry point as the reader, so the same trust rules apply: a plugin
+that is not enabled registers neither. File → Browse series… now asks each provider through the same catalogues.
+Saved requests (`DataRequest`) and snapshots of the data read are the design's second phase, not built yet
+([plugins.md](design/plugins.md#proposal-for-decision-1-browsing-series-and-requests-kept-for-reuse)).
+
 ## EViews workfiles (the EViews plugin)
 
 pymetrix does not read EViews's binary workfiles (`.wf1`). The supported way in is to save the workfile from EViews as

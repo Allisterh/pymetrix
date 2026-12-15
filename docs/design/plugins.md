@@ -1,8 +1,9 @@
 # Plugins: institutional data stores, data APIs, quantitative and graphics libraries
 
-> **Status (6 December 2026).** Built: the extension API it describes (`pymetrix.plugins`), now at version 1.15
-> (1.3 to 1.15 added after this note; see the guide's Plugins section). Left: the shortfalls it lists that later
-> versions did not close, such as a shared credentials store for data plugins (decision 2).
+> **Status (15 December 2026).** Built: the extension API it describes (`pymetrix.plugins`), now at version 1.17
+> (1.3 to 1.17 added after this note; see the guide's Plugins section), and phase 1 of decision 1 (catalogues and
+> *Data → Get data…*), with API keys in the system keychain (decision 2) and a size-limited cache. Left: saved
+> requests and snapshots (decision 1, phase 2), caching of data read (decision 3), and the other shortfalls listed.
 
 Design note, 25 October 2026 · Extension API v1 (`pymetrix.plugins`) · describes what is built and where it falls
 short; nothing here is built by this note
@@ -297,7 +298,7 @@ Because a `Figure` keeps its data and every style call, three routes are open:
 
 ## Proposal for decision 1: browsing series, and requests kept for reuse
 
-*Proposed, not built.* Readers today only read. This adds an optional catalogue for browsing, and a request
+*Phase 1 built (December 2026); phase 2 not.* Built: the catalogue hook (`pymetrix.catalogues`, extension API 1.17), catalogues for the bundled connectors and PSETS, *Data → Get data…*, the keychain for API keys (`connectors.remember_api_key`) and a size-limited cache. Decided: short names are made from the provider's code and can be edited before reading (`Dataset.read(..., names=)`). Not built: `DataRequest` (saved requests, the dialog's *Saved requests*) and snapshots (layer 3). The seam is `catalogues.read_calls`, which turns the basket's (description, short name) pairs into the `Dataset.read` calls recorded; a `DataRequest` would keep the same pairs and call it. As built, `search` takes `facets` and `page`/`size` and returns a `Page`; `describe(code)` returns a `Description` (title, units, frequency, source, licence, last update, period, vintages) rather than a `Variable`. Readers today only read. This adds an optional catalogue for browsing, and a request
 object for reading the same series again.
 
 ### A catalogue next to the reader
