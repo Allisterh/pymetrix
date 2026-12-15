@@ -82,6 +82,7 @@ def test_sdmx_tree_key_builder_and_read_replays_without_the_dialog(net, qapp, mo
     assert list(g.pickers) == ["FREQ", "CURRENCY", "CURRENCY_DENOM", "EXR_TYPE", "EXR_SUFFIX"] and g.key_box.isVisibleTo(g.dialog)
     for dim, codes in (("FREQ", ["M"]), ("CURRENCY", ["USD"]), ("CURRENCY_DENOM", ["EUR"]), ("EXR_TYPE", ["SP00"]), ("EXR_SUFFIX", ["A"])):
         g.choose(dim, codes)
+    g.wait()
     assert g.key_preview.text() == "sdmx://ECB/EXR/M.USD.EUR.SP00.A"
     g.add_key()
     g.wait()
@@ -405,3 +406,31 @@ def test_a_basket_with_a_step_that_cannot_run_reads_nothing(net, qapp):
     assert g.read() == []
     assert "keeps no vintages" in g.last_error
     assert s.history == [] and "data" not in s.objects and read == []
+
+
+def test_the_key_builder_asks_off_the_interface_thread_with_the_cache_off(net, qapp, monkeypatch):
+    """With the cache off, the SDMX catalogue asks for the dataflow's structure each time a key is built: that runs in a
+    worker thread, as every other catalogue call does, never on the interface thread."""
+    g = _dialog()
+    g._tree_clicked(g.find_item("ECB/EXR"))
+    g.wait()
+    cat = K.catalogue("sdmx")
+    threads = []
+    real = type(cat).key_address
+
+    def key_address(self, code, choices):
+        threads.append(threading.current_thread())
+        return real(self, code, choices)
+
+    monkeypatch.setattr(type(cat), "key_address", key_address)
+    C.configure_cache(enabled=False)
+    try:
+        g.choose("FREQ", ["M"])
+        g.wait()
+        assert g.key_preview.text() == "sdmx://ECB/EXR/M...."
+        g.add_key()
+        g.wait()
+    finally:
+        C.configure_cache(enabled=True)
+    assert [d.code for d, _ in g.basket] == ["ECB/EXR/M...."] and not g.last_error
+    assert threads and threading.main_thread() not in threads

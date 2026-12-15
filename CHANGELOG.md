@@ -132,6 +132,9 @@
 - **Get data's Read checks every step before reading any.** A basket whose later step could not run (a vintage for a
   store that keeps none, beside the Philadelphia Fed's series) read the earlier series first and then stopped; the
   whole basket is now refused, with every reason, and nothing is read.
+- **Get data's key builder asks off the interface thread.** Building an SDMX series key asked for the dataflow's
+  structure on the interface thread, and with the cache off asked the provider again at every code chosen, so the
+  dialog stopped responding while it waited; the key is now built in a worker thread, as every other catalogue call is.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

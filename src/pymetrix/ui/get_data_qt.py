@@ -702,29 +702,29 @@ class GetData:
         return {d: [c for c in p.text().replace(",", "+").split("+") if c.strip()] if isinstance(p, QtWidgets.QLineEdit)
                 else [i.data(KEY_ROLE) for i in p.selectedItems()] for d, p in self.pickers.items()}
 
-    def _key_code(self) -> str:
-        """The code of the series the pickers choose (the key from the table's own structure, kept by the catalogue)."""
-        return self.cat().key_address(self.table_code, self.choices())
-
     def _update_key(self) -> None:
+        """Show the code of the series the pickers choose: the key from the table's own structure, which the catalogue
+        may have to ask for (with the cache off, every time), so off the interface thread like every catalogue call."""
         if not self.table_code:
             return
-        try:
-            self.key_preview.setText(f"{self.scheme()}://{self._key_code()}")
-        except (PyMetrixError, ConnectionError) as exc:
-            self._error(exc)
+        scheme, table = self.scheme(), self.table_code
+
+        def show(code: str) -> None:
+            if self.table_code == table:
+                self.key_preview.setText(f"{scheme}://{code}")
+
+        self._ask("key_address", table, self.choices(), then=show, channel="key")
 
     def add_key(self) -> None:
         """Add the series the key builder chooses to the basket."""
         if not self.table_code:
             self._error("choose a table, then codes for its dimensions")
             return
-        try:
-            code = self._key_code()
-        except (PyMetrixError, ConnectionError) as exc:
-            self._error(exc)
-            return
-        self._ask("describe", code, then=lambda d: self.add([d]), channel=f"add:{code}")
+
+        def describe(code: str) -> None:
+            self._ask("describe", code, then=lambda d: self.add([d]), channel=f"add:{code}")
+
+        self._ask("key_address", self.table_code, self.choices(), then=describe, channel="add-key")
 
     # -- the basket --------------------------------------------------------------------------------------------------
 
