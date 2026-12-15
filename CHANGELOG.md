@@ -162,6 +162,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   characteristics' effects were computed with matrix products, which BLAS writes into memory it has not cleared;
   for the one case at the means, a NaN left there could come through. They are now sums that start from zeros
   (as are the panel logit's effects at a fixed effect).
+- **A `psets://` address read without pymetrix-psets** said only that there was no reader for `psets`; it now names
+  the plugin and how to install it, as the other plugins' messages do.
 
 ### Plugins
 

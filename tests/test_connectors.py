@@ -176,6 +176,17 @@ def test_an_external_reference_is_kept_saved_and_dropped_with_replaced_values(tm
     assert data.with_series(y=data["y"] * 2).variables["y"].external_ref == ""
 
 
+def test_a_psets_address_without_its_plugin_says_how_to_install_it(monkeypatch):
+    """Without pymetrix-psets a psets:// read names the plugin and how to install it, as other plugins' messages do."""
+    from pymetrix.errors import DataError
+    from pymetrix.io import registry
+
+    monkeypatch.delitem(registry._READERS, "psets", raising=False)
+    monkeypatch.setattr(registry.plugins, "load", lambda group: None)
+    with pytest.raises(DataError, match=r"pymetrix-psets plugin.*pip install -e packages/pymetrix-psets"):
+        Dataset.read("psets://national-accounts/gdp")
+
+
 def test_requests_name_pymetrix_and_its_site(monkeypatch):
     """One User-Agent for every connector: FRED and ALFRED drop a request whose User-Agent is only pymetrix/<version>
     (RemoteDisconnected); the site after it is the usual form, and what they answer."""
