@@ -17,8 +17,8 @@ The session has three parts:
 
 Each lab simulates its data from a model it states, so every answer is known in advance; the demo then shows the
 same tests on data where nothing is known. Every number on this page was produced by pymetrix 0.1.0a29 from the
-labs and the demo as they are in the repository; the tests (`tests/test_forecasting_course.py`,
-`tests/test_demo_forecast_comparison.py`) check them.
+labs and the demo as they are in the repository; the tests check the demo's numbers
+(`tests/test_demo_forecast_comparison.py`) and the labs' conclusions (`tests/test_forecasting_course.py`).
 
 ## 1. Before the class: set up
 
@@ -265,7 +265,7 @@ the demo open and name the new objects differently). The steps:
 5. **Forecast → Combine forecasts…**: the four backtests, method equal (`combination`). Inverse MSE and regression
    weights are the other methods, estimated in real time; lab F3 compares them. Then **Compare backtests** of
    `combination` against `bt_ar`.
-6. **Forecast → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, series `pi`, horizon 1
+6. **Forecast → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, variable `pi`, horizon 1
    (`forecasts`): one chart with each backtest's forecasts beside the outturn, their RMSEs in the footnote.
 7. **Forecast → Compare many forecasts…** (needs `arch`): the model confidence set over any backtests chosen from
    the list.

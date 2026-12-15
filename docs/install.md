@@ -116,14 +116,14 @@ package of its own, `pymetrix-finance`, in `[all]`: `python -m pip install --pre
 in a clone, `python -m pip install -e packages/pymetrix-finance`.
 
 **EViews workfiles and programs** come in through the EViews plugin, `pymetrix-eviews`, a package of its own (in `[all]`):
-`python -m pip install --pre pymetrix-eviews` (0.1.0a4, which needs pymetrix 0.1.0a29), or, in a clone,
+`python -m pip install --pre pymetrix-eviews` (0.1.0a4, which needs pymetrix 0.1.0a28), or, in a clone,
 `python -m pip install -e packages/pymetrix-eviews`.
 Its export program, run in EViews, writes a bundle that File → Import EViews workfile… reads. The program is experimental (it
 has not been run in EViews); saving the workfile from EViews as CSV or Excel needs no plugin and is the supported way.
 
 **DSGE models** (rational-expectations solution, OccBin, known-date regimes, model estimation, DSGE-VAR, optimal
 policy, sweeps, Dynare and IRIS model files, the templates) are in the plugin `pymetrix-macro`, a package of its own
-(0.1.0a3, which needs pymetrix 0.1.0a29); they were part of pymetrix until 0.1.0a25. `pip install "pymetrix[macro]"`
+(0.1.0a3, which needs pymetrix 0.1.0a28); they were part of pymetrix until 0.1.0a25. `pip install "pymetrix[macro]"`
 installs it, and so does `"pymetrix[all]"`; in a clone, `python -m pip install -e packages/pymetrix-macro`.
 The core keeps semi-structural models (Model → Solution → Solve model…, scenarios, stochastic simulation). Scripts and projects
 written before the move work unchanged with the plugin installed; without it, a DSGE name or step says how to install

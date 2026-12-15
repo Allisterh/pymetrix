@@ -78,7 +78,7 @@ blocking you, say so: that is how priorities get set.
   the keychain only where the `keyring` package finds a working backend.
 - **Data connectors** cache searches and metadata but not downloaded data (each `Dataset.read` asks the provider
   again). `Dataset.read` takes one ALFRED vintage by date; every vintage of a series comes through `read_vintages`
-  (with a FRED API key; see Nowcasting), but the series browser shows no vintages or release dates. File → Browse series… searches FRED only with an API key (reading
+  (ALFRED's with a FRED API key, the Philadelphia Fed's with none; see Nowcasting), but the series browser shows no vintages or release dates. File → Browse series… searches FRED only with an API key (reading
   by ID needs none). World Bank search filters a source's indicator list locally (the World Development Indicators by
   default; "all" downloads every indicator once); SDMX search matches dataflow names and descriptions, not series
   titles, and the browser does not check that a key has data before Load; SDMX providers' structure queries follow
@@ -456,9 +456,9 @@ an audit of the nowcasting workflow against central-bank practice):
   DATE column of `1947:Q1` or `1947:01`, a column per vintage named `ROUTPUT65Q4` or `EMPLOY98M11`, `#N/A` for
   missing), the units listed and the wording of the terms of use are as documented, not checked against the files;
   a variable not listed in `philly.VARIABLES` is taken to have quarterly data (`?data=monthly` says otherwise) and
-  has no units. Its vintages are read one variable at a time, from code and `Dataset.read`: the app's Vintages dialog
-  and the Series browser show ALFRED only (a catalogue hook for providers is proposed in `docs/design/plugins.md`, not
-  built). There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
+  has no units. Its vintages are read one variable at a time: in code, in Data → Get data… (which lists the RTDSM's
+  variables) and in Vintages from ALFRED… with a `philly://` address (whose field still asks for a FRED series ID);
+  File → Browse series… does not list it. There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
   adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is

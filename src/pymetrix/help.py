@@ -2116,13 +2116,14 @@ add_topic("data-connectors", "Data connectors", """
     quick; tick "Ask again" to skip them. A key is never written there.
     """, (), ("nowcasting", "get-data"))
 add_topic("get-data", "Get data: browse and search data stores", """
-    Data → Get data… finds series in any store pymetrix can read and reads the ones
-    chosen. Each store is a catalogue registered beside its reader: the SDMX providers
-    (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the
-    Bundesbank, the ILO, the UN Statistics Division and any registered with
+    Data → Get data… finds series in any store pymetrix can read that has a catalogue,
+    registered beside its reader, and reads the ones chosen. Those with one are the SDMX
+    providers (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the
+    ABS, the Bundesbank, the ILO, the UN Statistics Division and any registered with
     structure_url=), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
     Real-Time Data Set, and those plugins add, such as a PSETS database
-    (pymetrix-psets).
+    (pymetrix-psets). Statistics Canada and the Bank of Canada have none yet and are
+    read by code (File → Load from connector…).
 
     Choose the Source, then browse its tree (an SDMX provider's dataflows in folders,
     FRED's categories, the World Bank's sources and topics, DBnomics' providers and
@@ -2139,9 +2140,9 @@ add_topic("get-data", "Get data: browse and search data stores", """
     before reading. The box under the basket shows the steps Read will record: one
     Dataset.read for each address (series of one frequency are read together, an SDMX
     key or a Philadelphia Fed variable on its own), with names={code: name} where a
-    short name was changed. Read records them as File → Load from connector… does, so
-    the script replays without the dialog, the catalogue or the cache. Browsing itself
-    is not a step.
+    short name differs from the reader's own. Read records them as File → Load from
+    connector… does, so the script replays without the dialog, the catalogue or the
+    cache. Browsing itself is not a step.
 
     Every question to a store is asked off the interface thread, so a slow store does
     not freeze the app; Cancel stops waiting (the answer, when it comes, is thrown
@@ -2160,7 +2161,7 @@ add_topic("get-data", "Get data: browse and search data stores", """
     In code, pymetrix.catalogues.catalogue("fred").search("unemployment rate") gives a
     page of descriptions, describe("UNRATE") one series, children("") the tree, and
     catalogue("sdmx").dimensions("ECB/EXR") a dataflow's dimensions. A plugin registers
-    its own with register_catalogue(scheme, catalogue) beside register_reader.
+    its own with register_catalogue(scheme, cat) beside register_reader.
     Saved requests (a named set of series to read again) and keeping a snapshot of the
     data with them are planned, not yet built.
     """, (), ("data-connectors", "real-time-data"))

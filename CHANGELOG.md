@@ -31,7 +31,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
 
 ### Added
 
-- **Data → Get data…:** one dialog to browse, search and read every store's series: a source picker, a tree, a search
+- **Data → Get data…:** one dialog to browse, search and read the series of every store with a catalogue (all but
+  Statistics Canada and the Bank of Canada): a source picker, a tree, a search
   box with facets and counts, results a page at a time, a metadata pane (title, units, frequency, source line, licence
   or terms, last update, ALFRED's vintages), a key builder for SDMX dataflows and a basket of series with editable
   short names (made from the codes). Read records ordinary `Dataset.read` steps, shown first as code, and checks every
@@ -40,7 +41,7 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   cached; **Clear cache** forgets them. A provider registered with `register_sdmx_provider` is offered at once. The
   dialog fits a laptop screen (Read and Close in view at 1366 by 768), tabs in reading order, keeps the codes in view
   beside long titles (the full title is the cell's tooltip), and asks FRED nothing until a key is given.
-- **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, catalogue)` beside
+- **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, cat)` beside
   `register_reader`, through the same `pymetrix.io` entry point and trust rules; a `Catalogue` answers
   `children(node)`, `search(text, facets, page, size)`, `facets()`, `describe(code)` and `dimensions(code)`, those
   its store supports. Catalogues for SDMX (every bundled provider, ABS, BBK, ILO and UNSD included), FRED and ALFRED,
@@ -167,8 +168,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
 
 - **pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the download limit.** The
   Fama-French example's files and the JDemetra+ jars were read whole, however large the answer; they are now read in
-  chunks and refused beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default, as for the core's connectors),
-  without the core's internal connectors module.
+  chunks and refused beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default, as for the core's connectors;
+  `set_download_limit` sets the core's only), without the core's internal connectors module.
 - **pymetrix-psets registers `PsetsCatalogue`** with `pymetrix.catalogues` (extension API 1.17), so Get data browses
   and searches PSETS databases; its floor is pymetrix 0.1.0a29.
 

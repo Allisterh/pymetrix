@@ -17,7 +17,7 @@ scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is o
 
 **New in 0.1.0a29:**
 
-- Data → Get data…: one dialog to browse, search and read every store's series, through catalogues plugins can add;
+- Data → Get data…: one dialog to browse, search and read the series of every store with a catalogue, which plugins can add;
   API keys kept in the system keychain
 - connectors for four more SDMX providers (the ABS, the Bundesbank, the ILO and the UN Statistics Division) and the
   Philadelphia Fed's real-time vintages (`philly://`)
@@ -28,7 +28,8 @@ scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is o
 - safer downloads: a size limit on every connector, redirects only to the web, and provider XML with no document type
   declaration
 - the Berkowitz test keeps forecasts missed far in the tails
-- pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the same limit
+- pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the same limit (200 MB, or
+  `PYMETRIX_MAX_DOWNLOAD_MB`)
 
 The [changelog](CHANGELOG.md) has every detail.
 

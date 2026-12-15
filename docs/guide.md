@@ -1563,11 +1563,12 @@ Philadelphia Fed workbook is opened only if it unzips to at most 256 MB.
 
 ### Get data: browsing every store
 
-**Data → Get data…** finds series in every store pymetrix can read and reads the ones chosen. Each store has a
-*catalogue* registered beside its reader (`pymetrix.catalogues`): the SDMX providers (the ECB, Eurostat, the OECD, the
-IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics Division and any registered with
-`structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's Real-Time Data Set (`philly://`),
-and those plugins add, such as a PSETS database (`pymetrix-psets`). The dialog holds a source picker, a tree to browse
+**Data → Get data…** finds series in every store pymetrix can read that has a *catalogue*, registered beside its
+reader (`pymetrix.catalogues`), and reads the ones chosen. The stores with one are the SDMX providers (the ECB,
+Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics
+Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
+Real-Time Data Set (`philly://`), and those plugins add, such as a PSETS database (`pymetrix-psets`); Statistics
+Canada and the Bank of Canada have none yet and are read by code. The dialog holds a source picker, a tree to browse
 (for stores with one), a search box with the source's facets and their counts, a results table a page at a time
 (**More results**), a metadata pane, and a basket of the series chosen. Selecting a series shows what `Dataset.read`
 would bring before anything is read: title, units, frequency, first and last observation, last update, the source and
