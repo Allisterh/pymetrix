@@ -900,7 +900,7 @@
     },
     {
      "title": "Check the densities",
-     "caption": "Each forecast comes with a normal density from its standard error. The AR(4)’s PIT histogram is lumpy, and its PITs fail Berkowitz’s test at 5% (p 0.038) though its 90% intervals hold 90% of outcomes. The combination’s density, a linear pool of the four, passes (p 0.14).",
+     "caption": "Each forecast comes with a normal density from its standard error. The AR(4)’s PIT histogram is lumpy, and its PITs fail Berkowitz’s test (p 0.000005) though its 90% intervals hold 90% of outcomes: 2008Q4 fell nine standard errors below its forecast. The combination’s density, a linear pool of the four, fails least badly (p 0.027).",
      "image": "demos/forecast-comparison/06",
      "alt": "The AR(4) backtest's PIT histogram for 80 one-quarter forecasts, uneven around the flat line at 1, beside the combination's evaluation tests: efficiency p 0.2110, Berkowitz p 0.1381, Christoffersen p 0.5485."
     }
