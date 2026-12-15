@@ -80,3 +80,29 @@ def test_menus_end_dialogs_with_an_ellipsis():
     for top in dict.fromkeys([*MENU_TOPS, *(i.menu.partition("/")[0] for i in infos)]):
         walk(menu_entries(top, infos))
     assert labels and not [label for label in labels if label.endswith("...")]
+
+
+def test_a_demo_named_on_the_command_line_opens_on_its_headline_windows(app, monkeypatch):
+    """``pymetrix-gui --demo NAME`` opens the demo as File → Open demo project does: its headline results in windows,
+    the last on top, and the status bar's note, not only the session with every window closed."""
+    from PySide6.QtWidgets import QMdiArea
+
+    from pymetrix.demos import headline
+    from pymetrix.ui import qt
+
+    made = []
+    build = qt.main_window
+    monkeypatch.setattr(qt, "main_window", lambda session: made.append(build(session)) or made[-1])
+    monkeypatch.setattr(qt, "_run", lambda application: 0)  # no event loop: main returns once the window is up
+    with pytest.raises(SystemExit):
+        qt.main(["--demo", "consumption"], app=app, splash=pymetrix_app.splash(app))
+    window = made[0]
+    try:
+        area = window.findChild(QMdiArea)
+        shown = [sub.windowTitle() for sub in area.subWindowList(QMdiArea.WindowOrder.StackingOrder)]
+        windows, note = headline("consumption")
+        assert len(shown) == len(windows) and all(obj in title for (obj, _), title in zip(windows, shown)), shown
+        assert window.statusBar().currentMessage().startswith(f"Demo consumption: {note}")
+    finally:
+        window.state["session"].dirty = False
+        window.close()

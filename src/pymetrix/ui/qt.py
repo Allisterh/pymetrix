@@ -6611,6 +6611,9 @@ def main(argv: list[str] | None = None, app: Any = None, splash: Any = None) -> 
 
     fit_to_screen(window, 1100, 700)  # a laptop at 1024 by 600 gets a window that fits it
     window.showMaximized() if args.maximized else window.show()
+    if args.demo:  # its headline windows and the status bar's note, as File → Open demo project opens it
+        app.processEvents()  # the workspace laid out first: the top window is sized to it
+        window.show_demo(args.demo)
     splash.finish(window)
     from PySide6.QtCore import QTimer
 
