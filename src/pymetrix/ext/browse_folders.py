@@ -33,6 +33,7 @@ import xml.etree.ElementTree as ET
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
+from . import safe_xml
 from .dataflow_groups import GroupedDataflow, group_dataflows
 from .sdmx_structure import _URN, _child, _local, _text
 
@@ -225,7 +226,7 @@ def parse_categories(message: bytes | ET.Element) -> Categories:
     """The category schemes and categorisations in an SDMX 2.1 structure message (by local tag names, so prefixes do
     not matter). Categorisations of anything but a dataflow (a data structure, a code list) are left out. Raises
     ``ET.ParseError`` for a message that is not XML."""
-    root = ET.fromstring(message) if isinstance(message, bytes | str) else message
+    root = safe_xml.fromstring(message, "the SDMX answer") if isinstance(message, bytes | str) else message
     out = Categories()
     for e in root.iter():
         tag = _local(e.tag)

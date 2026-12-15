@@ -22,6 +22,7 @@ from dataclasses import dataclass
 
 from ..connectors import Dimension
 from ..errors import PyMetrixError
+from . import safe_xml
 
 __all__ = ["Reference", "codelists", "dimensions", "reference"]
 
@@ -159,7 +160,7 @@ def dimensions(root: ET.Element, flow: Reference, dsd_element: ET.Element, dsd: 
         note = ""
         if not codes and refs and fetch_codelist is not None:  # 4
             try:
-                more = codelists(list(ET.fromstring(fetch_codelist(refs[0])).iter()))
+                more = codelists(list(safe_xml.fromstring(fetch_codelist(refs[0]), "the SDMX answer").iter()))
                 codes = _exact(more, refs[0]) or _same_id(more, refs[0])
             except (PyMetrixError, ConnectionError, OSError, ET.ParseError) as exc:
                 note = f"its code list {refs[0]} could not be loaded ({exc})"

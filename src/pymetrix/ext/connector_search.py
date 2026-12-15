@@ -25,6 +25,7 @@ from typing import Any
 from ..connectors import Category, Fetch, Listing, SeriesInfo, Structure, api_key, rank, register_searcher
 from ..errors import NotFoundError, PyMetrixError, SpecificationError
 from . import connectors as _conn
+from . import safe_xml
 from .browse_folders import DataflowTree, choose_tree, code_prefix, code_prefix_groups, parse_categories
 from .sdmx_structure import Reference, dimensions, reference
 
@@ -234,7 +235,7 @@ class SdmxSearch:
 
     def dataflows(self, provider: str, fetch: Fetch) -> list[SeriesInfo]:
         provider, base, agency, _ = self._provider(provider)
-        root = ET.fromstring(fetch(f"{base}/dataflow/{agency}", "metadata"))
+        root = safe_xml.fromstring(fetch(f"{base}/dataflow/{agency}", "metadata"), "the SDMX answer")
         _sdmx_error(root)
         out = []
         for flow in root.iter():
@@ -262,7 +263,7 @@ class SdmxSearch:
     def categories(self, provider: str, fetch: Fetch) -> Any:
         """The provider's category schemes and categorisations (``browse_folders.Categories``), kept a week."""
         provider, base, agency, _ = self._provider(provider)
-        root = ET.fromstring(fetch(f"{base}/categoryscheme/{agency}/all/latest?references=parentsandsiblings", "metadata"))
+        root = safe_xml.fromstring(fetch(f"{base}/categoryscheme/{agency}/all/latest?references=parentsandsiblings", "metadata"), "the SDMX answer")
         _sdmx_error(root)
         return parse_categories(root)
 
@@ -286,7 +287,7 @@ class SdmxSearch:
         provider, base, agency, refs = self._provider(name)
         parts = flow.split(",")  # ID, AGENCY,ID or AGENCY,ID,VERSION
         owner, flow_id = (agency, parts[0]) if len(parts) == 1 else (parts[0], parts[1])
-        root = ET.fromstring(fetch(f"{base}/dataflow/{owner}/{flow_id}/latest?references={refs}", "metadata"))
+        root = safe_xml.fromstring(fetch(f"{base}/dataflow/{owner}/{flow_id}/latest?references={refs}", "metadata"), "the SDMX answer")
         _sdmx_error(root)
         elements = list(root.iter())
         dataflow = next((e for e in elements if _local(e.tag) == "Dataflow" and e.attrib.get("id", "").upper() == flow_id.upper()), None)
