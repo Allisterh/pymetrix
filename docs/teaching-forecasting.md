@@ -98,7 +98,7 @@ builds the demo without the app (about ten seconds) and prints its Clark-West te
 last opens the app on the same demo; close it when its three windows have appeared.
 
 In a clone of the repository, `python -m pytest tests/test_forecasting_course.py` runs all six labs and checks their
-conclusions.
+conclusions (pytest is not installed with pymetrix: `python -m pip install pytest` first).
 
 ## 2. A plan for the session
 
@@ -252,8 +252,9 @@ the demo open and name the new objects differently). The steps:
    - **Estimate → Equation…**: `pi ~ 1` (`mean`), `pi ~ pi[-1] + pi[-2] + pi[-3] + pi[-4]` (`ar`), and the same
      with `+ gap[-1]` (`pc`);
    - **Estimate → Time series → Exponential smoothing…**: series `pi`, no trend, no season (`ets`).
-3. **Forecast → Backtest…** for each: Start 1999Q4, End 2019Q3, Horizon 1 (`bt_mean`, `bt_ar`, `bt_pc`, `bt_ets`).
-   Each origin's model is re-estimated on all the data from 1985Q1 (Advanced: Window 0, an expanding window). The
+3. **Forecast → Backtest…** for each: Start 1999Q4, End 2019Q3, Longest horizon 1 (`bt_mean`, `bt_ar`, `bt_pc`,
+   `bt_ets`). Each origin's model is re-estimated on all the data from 1985Q1 (Advanced: Window 0, an expanding
+   window). The
    result's views are **Accuracy** (RMSE, MAE, mean error), **Forecasts and outturns** (the forecasts against what
    happened), **Graph** (the RMSE by horizon), **Density scores** (log score, CRPS, coverage), **PIT**, **Tests**
    (Mincer-Zarnowitz, Berkowitz, Christoffersen) and **Forecasts** (every forecast and error).
@@ -264,7 +265,7 @@ the demo open and name the new objects differently). The steps:
 5. **Forecast → Combine forecasts…**: the four backtests, method equal (`combination`). Inverse MSE and regression
    weights are the other methods, estimated in real time; lab F3 compares them. Then **Compare backtests** of
    `combination` against `bt_ar`.
-6. **Forecast → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, variable `pi`, horizon 1
+6. **Forecast → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, series `pi`, horizon 1
    (`forecasts`): one chart with each backtest's forecasts beside the outturn, their RMSEs in the footnote.
 7. **Forecast → Compare many forecasts…** (needs `arch`): the model confidence set over any backtests chosen from
    the list.

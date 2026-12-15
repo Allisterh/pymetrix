@@ -131,6 +131,9 @@ the gate in the same commit and say why in the CHANGELOG.
    Update the version the pages name as current, so the site deployed with the release says it: the README's status
    and install lines (and its "New in" list), `docs/install.md` (the wheel's file name and the tag), the top of
    `docs/known-gaps.md` and `docs/features.md`'s Status heading, and the plugin versions where they changed.
+   `docs/teaching-forecasting.md` names the version its numbers come from and has students install it (`==<version>`,
+   the tag's ZIP and clone): move it to the new version when its numbers changed (check them with
+   `tests/test_demo_forecast_comparison.py` and `tests/test_forecasting_course.py`).
 4. **Green again, with Windows.** Push that commit and run the `tests` workflow on it with scope `release`; wait for
    every job, Windows included. This is the release's one full run. Fast-forward `main` to it.
 5. **Tag** that exact commit from a fresh clone, naming the full hash:
