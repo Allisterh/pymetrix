@@ -1421,7 +1421,7 @@ def test_what_the_new_pages_say_of_the_windows(ran):
     assert {"Summary", "Roots", "Residuals", "Residual correlogram"} <= set(views("estimate-a-var", "var"))
     assert views("estimate-a-var", "irf")[0] == "Graph" and "Graph" in views("estimate-a-var", "fc")
     assert views("run-a-forecast-round", "baseline") == ["Paths", "Graph", "Judgement", "Provenance"]
-    assert {"Accuracy", "Graph", "Tests", "Forecasts"} <= set(views("check-a-forecasts-record", "bt_var"))
+    assert {"Accuracy", "Forecasts and outturns", "Graph", "Tests", "Forecasts"} <= set(views("check-a-forecasts-record", "bt_var"))
     assert {"Summary", "Graph", "Series", "Adjustments"} <= set(views("reconcile-components-to-a-total", "rec"))
     assert {"Convergence", "Graph", "Data"} <= set(views("bring-in-an-eviews-model", "base"))
     assert "Diagnostics" in views("make-a-report", "ecm")

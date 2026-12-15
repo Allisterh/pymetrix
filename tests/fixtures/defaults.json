@@ -2008,6 +2008,13 @@
   "start": "",
   "values": ""
  },
+ "command pymetrix:plot_backtests (schema 1)": {
+  "backtests": "<required>",
+  "horizon": 1,
+  "name": "backtest_chart",
+  "title": "",
+  "variable": ""
+ },
  "command pymetrix:plot_series (schema 1)": {
   "bar_labels": false,
   "bins": "",

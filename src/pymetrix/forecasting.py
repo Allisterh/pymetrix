@@ -48,9 +48,10 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
     from .fan_charts import FanChart
+    from .figures import Figure
     from .stats import TestResult
 
-__all__ = ["Backtest", "Forecast", "ForecastRound", "ForecastStore", "backtest", "diebold_mariano", "fan_figure", "forecast_confidence_set"]
+__all__ = ["Backtest", "Forecast", "ForecastRound", "ForecastStore", "backtest", "backtest_figure", "diebold_mariano", "fan_figure", "forecast_confidence_set"]
 
 _SUFFIXES = ("_se", "_lower", "_upper", "_median")
 
@@ -1976,7 +1977,13 @@ class Backtest:
             panels.append(Panel((Bars(heights, "PIT"), Rule(1.0, "--")), title=f"{v}, h={horizon} ({len(u)} forecasts)", xlabel="PIT", legend=False))
         return Figure(tuple(panels), title="PIT histograms", columns=2 if len(panels) > 3 else 1)
 
-    def plot(self, variables: Sequence[str] | None = None) -> Any:
+    def plot(self, variable: str | None = None, horizon: int = 1, title: str = "") -> Figure:
+        """The forecasts of ``variable`` (default: the first) at ``horizon`` against the outturns, by target period: a
+        line for each (``backtest_figure``). Probability forecasts (a logit or probit's) are drawn with the periods of
+        the event shaded. ``plot_accuracy`` draws the RMSE by horizon."""
+        return backtest_figure(self, variable, horizon, title)
+
+    def plot_accuracy(self, variables: Sequence[str] | None = None) -> Any:
         """RMSE by horizon for each variable."""
         from .figures import Bars, Figure, Panel
 
@@ -2206,6 +2213,89 @@ def _named(backtests: Mapping[str, Backtest] | Sequence[Backtest]) -> dict[str, 
         name = bt.label or f"forecast {i + 1}"
         members[name if name not in members else f"{name} ({i + 1})"] = bt
     return members
+
+
+def _ahead(horizon: int, freq: str) -> str:
+    """``horizon`` periods in words, for a chart: "1 quarter ahead", "12 months ahead"."""
+    unit = {"Q": "quarter", "M": "month", "Y": "year", "A": "year", "W": "week", "D": "day", "B": "business day"}.get(freq[:1], "period")
+    return f"{horizon} {unit}{'' if horizon == 1 else 's'} ahead"
+
+
+@api("pymetrix:backtest_figure")
+def backtest_figure(backtests: Backtest | Mapping[str, Backtest] | Sequence[Backtest], variable: str | None = None,
+                    horizon: int = 1, title: str = "") -> Figure:
+    """Forecasts and outturns: each backtest's forecasts of ``variable`` at ``horizon`` against what happened, by target
+    period, in one chart. ``backtests``: one backtest, several (a mapping of names to backtests, or a sequence, named by
+    their labels), each its own line beside the outturn's. ``variable`` defaults to the first backtest's first.
+
+    One backtest with normal densities also shows its central 90% interval. Probability forecasts (a logit or probit's
+    backtest) are drawn on a scale of 0 to 1 with the periods of the event (an outturn of 1) shaded. The footnote gives
+    each one's RMSE (Brier score for probabilities) over the targets drawn and the outturn the backtests were scored
+    against; the backtests must agree on it (``Backtest.with_outturn`` rescores one)."""
+    from .figures import PALETTE, Band, Figure, Line, Panel, _notes
+
+    members = {"": backtests} if isinstance(backtests, Backtest) else _named(backtests)
+    if not members:
+        raise SpecificationError("give at least one backtest to plot")
+    first = next(iter(members.values()))
+    if variable is None:
+        if not len(first.errors):
+            raise SpecificationError(f"{first.label or 'the backtest'} has no forecasts to plot")
+        variable = str(first.errors["variable"].iloc[0])
+    horizon = int(horizon)
+    if len(members) > 1:
+        _check_common_outturns(members, variable, horizon)
+    rows = {name: bt._rows(variable, horizon).sort_index() for name, bt in members.items()}
+    probability = all(bt._is_probability() for bt in members.values())
+    targets = pd.PeriodIndex(sorted(set().union(*(r.index for r in rows.values()))))
+    periods = pd.period_range(targets[0], targets[-1], freq=targets.freq)
+    actual = pd.Series(np.nan, index=periods)
+    for r in rows.values():  # the outturns, from every backtest (they agree, checked above)
+        actual = actual.combine_first(r["actual"].astype(float))
+    layers: list[Any] = []
+    solo = len(members) == 1
+    name_of = {name: name or first.label or "forecast" for name in members}
+    if not probability:
+        layers.append(Line(actual.rename(variable), "outturn", color="#222222", width=2.0))
+    for k, (name, r) in enumerate(rows.items()):
+        color = PALETTE[k % len(PALETTE)]
+        forecast = r["forecast"].astype(float).reindex(periods)
+        if solo and not probability and "density" in r.columns and r["density"].eq("normal").all() and r["sd"].notna().all():
+            from scipy.stats import norm
+
+            z = float(norm.ppf(0.95))
+            sd = r["sd"].astype(float).reindex(periods)
+            layers.insert(0, Band(forecast - z * sd, forecast + z * sd, "90% interval", color=color))
+        layers.append(Line(forecast.rename(name_of[name]), name_of[name], color=color, style="-" if solo else "--"))
+    freq = targets.freqstr
+    ahead = _ahead(horizon, freq)
+    scores = []
+    for name, r in rows.items():
+        scored = r.dropna(subset=["actual"])
+        if len(scored):
+            value = float(np.mean((scored["actual"].astype(float) - scored["forecast"].astype(float)) ** 2))
+            scores.append(f"{name_of[name]} {value:.3g}" if probability else f"{name_of[name]} {np.sqrt(value):.3g}")
+    measure = "Brier score" if probability else "RMSE"
+    footnote = [f"Each forecast made {ahead.removesuffix(' ahead')} before the period it forecasts, from the model re-estimated on "
+                "the data to then.",
+                (f"{measure}: " + "; ".join(scores) + "." if scores else ""),
+                f"Outturn: {_outturn_convention(first) or 'the data the backtest' + ('s were' if len(members) > 1 else ' was') + ' scored on'}."]
+    shade: tuple[tuple[str, str, str], ...] = ()
+    if probability:
+        from .figures import _runs
+
+        shade = tuple((a, b, f"{variable} = 1") for a, b, _ in _runs(actual.fillna(0).rename(variable)))
+        footnote.insert(1, f"Shaded: the periods in which {variable} was 1.")
+        panel = Panel(tuple(layers), ylabel=f"probability that {variable} = 1")
+    else:
+        if solo and layers and isinstance(layers[0], Band):
+            footnote.insert(1, "Band: the central 90% interval of each forecast's normal density.")
+        panel = Panel(tuple(layers), ylabel=variable)
+    label = name_of[next(iter(members))] if solo else ", ".join(name_of[n] for n in members)
+    heading = title or (f"Probability forecasts of {variable}, {ahead}" if probability else f"Forecasts and outturns of {variable}, {ahead}")
+    figure = Figure((panel,), title=heading, subtitle=label if label and label != "forecast" else "", footnote=_notes(*footnote),
+                    shade=shade)
+    return figure.with_options(ylim=(0.0, 1.0)) if probability else figure
 
 
 @api("pymetrix:forecast_confidence_set")

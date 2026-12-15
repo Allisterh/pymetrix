@@ -1152,7 +1152,8 @@ def _register_late() -> None:
     def _(obj: Backtest) -> list[Section]:
         frame = obj.errors.copy()
         frame["target"] = frame["target"].astype(str)
-        out: list[Section] = [("Accuracy", obj.accuracy()), *_figure(obj.plot)]
+        out: list[Section] = [("Accuracy", obj.accuracy()), *[("Forecasts and outturns", f) for _, f in _figure(obj.plot)],
+                              *_figure(obj.plot_accuracy)]  # Graph: the RMSE by horizon
         if obj._has_density():
             out += [("Density scores", obj.density_accuracy()), *[("PIT", f) for _, f in _figure(obj.plot_pit)]]
         if obj._is_probability():

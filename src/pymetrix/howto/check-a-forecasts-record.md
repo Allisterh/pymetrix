@@ -29,8 +29,9 @@ model's record; a test then says whether another model's record is better by mor
 3. Forecast → Backtest…, with Estimated model: var, Start: 2015Q1, End: 2022Q4, Longest horizon: 4 and Save as:
    bt_var. The model is re-estimated at each origin from Start to End on the data up to it, and forecast 1 to 4
    quarters ahead. Again with Estimated model: ar and Save as: bt_ar.
-4. In the backtest's window: Accuracy (the RMSE, MAE and mean error for each variable and horizon), Graph, Tests,
-   and Forecasts (each forecast, by its origin and target).
+4. In the backtest's window: Accuracy (the RMSE, MAE and mean error for each variable and horizon), Forecasts and
+   outturns (the forecasts one quarter ahead against what happened), Graph (the RMSE by horizon), Tests, and
+   Forecasts (each forecast, by its origin and target).
 5. Forecast → Compare backtests…, with First backtest: bt_var, Second backtest: bt_ar, Variable forecast: dly,
    Horizon: 1, Test: Diebold-Mariano, Loss: Squared and Save as: dm.
 

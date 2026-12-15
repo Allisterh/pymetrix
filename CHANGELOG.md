@@ -4,6 +4,13 @@
 
 ### Added
 
+- **Forecasts and outturns:** `Backtest.plot(variable, horizon)` now draws the forecasts at one horizon against what
+  happened, by the period forecast (with the central 90% interval for normal densities, and, for a logit or probit's
+  probabilities, the periods of the event shaded); `backtest_figure` puts several backtests' forecasts in one chart
+  beside the outturn, with each one's RMSE in the footnote. In the app, a backtest's window has a **Forecasts and
+  outturns** view, and **Forecast → Plot forecasts and outturns…** (also under Next in a backtest's window) records
+  the chart as a step. The forecast comparison demo opens on it. The RMSE by horizon, what `plot()` drew before, is
+  `plot_accuracy()` and still the **Graph** view.
 - **Four more SDMX providers:** the Australian Bureau of Statistics (`sdmx://ABS/CPI/1.10001.10.50.Q`, also
   `AUSSTATS`), the Deutsche Bundesbank (`sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01`, also `BUNDESBANK`), the ILO
   (`sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/...`, also `ILOSTAT`) and the UN Statistics Division (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/...`,

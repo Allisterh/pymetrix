@@ -869,6 +869,9 @@ the target's lags (`c ~ c[-1] + y`), simulated otherwise (`dlog(c) ~ dlog(c)[-1]
 `FittedEquation.forecast`), so they are scored as normals with them.
 
 ```python
+bt.plot("gdp", horizon=4)                  # the forecasts four periods ahead against the outturns
+bt.plot_accuracy()                         # the RMSE by horizon
+backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Plot forecasts and outturns…)
 bt.density_accuracy()                      # log score, CRPS, coverage of the 50% and 90% intervals
 bt.evaluation()                            # p-values: efficiency, PIT calibration, interval coverage
 bt.efficiency("gdp", 4)                    # Mincer-Zarnowitz: outcome = a + b forecast, a = 0, b = 1
