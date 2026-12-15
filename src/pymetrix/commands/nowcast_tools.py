@@ -406,7 +406,7 @@ class ReadVintages(_Runs, Command):
         errors = [] if self.series.strip() else ["give a FRED series ID, e.g. GDPC1"]
         for d in self._dates():
             errors += _day_errors(d, True)
-        if not api_key("fred"):
+        if not self.series.strip().lower().startswith("philly://") and not api_key("fred"):  # the Philadelphia Fed's needs none
             errors.append("ALFRED needs a FRED API key: set FRED_API_KEY, or enter it in File → Browse series… (kept for this session only)")
         return errors
 

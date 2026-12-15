@@ -127,6 +127,8 @@
   and asks FRED nothing.
 - **Get data: a long title leaves the codes in view.** The results' Title column is at most 45% of the table's width
   (DBnomics' dataset titles pushed the Code column out of sight); the full title is the cell's tooltip.
+- **Vintages from ALFRED… with a `philly://` address** no longer asks for a FRED API key: the Philadelphia Fed's
+  real-time data set needs none.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

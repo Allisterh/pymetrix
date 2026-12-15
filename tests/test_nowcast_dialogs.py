@@ -293,3 +293,14 @@ def test_menus_next_steps_and_display_names(data, alfred):
     from pymetrix.ui.qt import kind_of
 
     assert kind_of(fit) == "Quantile bridge equation" and kind_of(read_vintages("GDPC1")) == "Vintages"
+
+
+def test_vintages_from_the_philadelphia_fed_need_no_fred_key(monkeypatch):
+    from pymetrix import connectors
+
+    monkeypatch.delenv("FRED_API_KEY", raising=False)
+    connectors.set_api_key("fred", None)
+    s = _session()
+    assert ReadVintages("philly://ROUTPUT").validate(s) == []
+    assert ReadVintages(" PHILLY://RUC?vintages=monthly").validate(s) == []
+    assert ReadVintages("GDPC1").validate(s)[0].startswith("ALFRED needs a FRED API key")
