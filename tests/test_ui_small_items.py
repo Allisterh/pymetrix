@@ -114,14 +114,14 @@ def test_the_demo_picker_lists_short_lines(app, monkeypatch):
     def chooser_exec(dialog):
         seen["names"], seen["width"] = list(dialog.names), dialog.sizeHint().width()
         seen["texts"] = [e.text() for e in dialog.entries.entries]
-        dialog.open_row(1)
+        dialog.open_row(2)
         return 1
 
     monkeypatch.setattr(QtWidgets.QDialog, "exec", chooser_exec)
     window = main_window(Session())
     try:
         window.open_demo()
-        assert seen["names"] == list(demos()) and seen["names"][1] == "consumption" and seen["width"] <= 700
+        assert seen["names"] == list(demos()) and seen["names"][2] == "consumption" and seen["width"] <= 700
         assert all(text.split("\n")[1] == demos()[name] for name, text in zip(seen["names"], seen["texts"]))
         assert "dynamic" in window.state["session"].objects
     finally:

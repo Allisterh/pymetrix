@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+pytest.importorskip("openpyxl")
+
 from pymetrix import Bridge, Dataset, connectors, nowcast_backtest
 from pymetrix.errors import SpecificationError
 from pymetrix.ext import philly

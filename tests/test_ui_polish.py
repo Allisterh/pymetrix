@@ -50,7 +50,7 @@ def test_data_dictionary_and_status(data):
 def test_demo_projects(tmp_path):
     from pymetrix.commands import load_project, save_project
 
-    assert list(demos()) == ["forecast_round", "consumption", "nk_estimation", "policy_and_nonlinear", "capital_inflows",
+    assert list(demos()) == ["forecast_round", "forecast_comparison", "consumption", "nk_estimation", "policy_and_nonlinear", "capital_inflows",
                              "debt_sustainability", "treasury_curve", "gdp_nowcast", "qpm"]
     s = demo("forecast_round")
     assert sorted(s.objects) == ["data", "fc", "fc_previous", "forecast_round", "outlook", "previous_round", "revisions", "scores",

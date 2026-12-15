@@ -144,7 +144,10 @@ def parse_workbook(content: bytes, variable: str) -> pd.DataFrame:
     """An RTDSM workbook's vintages: a row per observation period, a column per vintage (named by its period, 1965Q4
     or 1998-11, oldest first), missing values as NaN. The first sheet is read; its first row holds DATE and the
     vintages' names (``ROUTPUT65Q4``...); columns that do not name a vintage of ``variable`` are left out."""
-    import openpyxl
+    try:
+        import openpyxl
+    except ImportError as exc:
+        raise ImportError("Reading the Philadelphia Fed's workbooks needs openpyxl: pip install 'pymetrix[excel]'") from exc
 
     book = openpyxl.load_workbook(io.BytesIO(content), read_only=True, data_only=True)
     try:
