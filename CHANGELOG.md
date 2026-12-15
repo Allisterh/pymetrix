@@ -108,6 +108,9 @@
   they ended; in the recession months they are 0.96 and 0.31.
 - **The connectors' cache:** an answer larger than the whole cache (`configure_cache(max_bytes=...)`) is no longer
   kept, which pushed every other entry out first and then itself; it is read and used, and the others stay.
+- **The connectors follow redirects only to the web.** A data service's redirect to an `ftp://` address was followed (as
+  urllib does), so a download could leave https:// and http://; such a redirect is now refused, as one to `file://`
+  already was, for every connector and Statistics Canada's.
 - **Load from connector's Names:** one name for a series whose code holds a comma (an SDMX dataflow of another agency,
   `IMF/IMF.RES,WEO/A.USA.NGDP=ngdp`) was split at the comma and refused, so Get data could not read such a series
   with its short name.

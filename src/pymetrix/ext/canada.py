@@ -48,13 +48,14 @@ def _fetch(url: str, body: Any = None) -> bytes:
 
     refuse_outside_read(urllib.parse.urlsplit(url).netloc or "a data service")  # opening a project that is not trusted
     data = json.dumps(body).encode() if body is not None else None
+    from . import connectors as _connectors
     from .connectors import _web_only, read_limited, user_agent
 
     _web_only(url)
     headers = {"User-Agent": user_agent(), **({"Content-Type": "application/json"} if data else {})}
     request = urllib.request.Request(url, data=data, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
+        with _connectors.open_web(request, TIMEOUT) as response:  # looked up when called: tests replace it
             return read_limited(response, url)
     except urllib.error.HTTPError as exc:
         raise ConnectionError(f"HTTP {exc.code} {exc.reason} ({url})") from None

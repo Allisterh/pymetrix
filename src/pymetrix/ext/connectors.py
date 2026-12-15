@@ -104,6 +104,20 @@ def _web_only(url: str) -> None:
         raise SpecificationError(f"a data service's address is https:// (or http://), not {redact(str(url))!r}")
 
 
+class _WebRedirects(urllib.request.HTTPRedirectHandler):
+    """urllib's redirects, refused when they lead anywhere but https:// or http:// (urllib itself follows one to ftp://)."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        if urllib.parse.urlsplit(urllib.parse.urljoin(req.full_url, newurl)).scheme.lower() not in ("https", "http"):
+            raise urllib.error.HTTPError(newurl, code, f"{msg} - Redirection to url '{newurl}' is not allowed", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def open_web(request: urllib.request.Request, timeout: float = TIMEOUT) -> Any:
+    """Open a request to a data service, following its redirects only to https:// and http:// addresses."""
+    return urllib.request.build_opener(_WebRedirects).open(request, timeout=timeout)
+
+
 def _too_large(url: str, limit: int) -> DownloadTooLarge:
     from ..connectors import redact
 
@@ -142,7 +156,7 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
     _web_only(url)
     request = urllib.request.Request(url, headers={**(headers or {}), "User-Agent": user_agent()})
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - https URLs built here
+        with open_web(request) as response:
             return read_limited(response, url)
     except urllib.error.HTTPError as exc:
         body = exc.read(_CHUNK)  # an error's text: its start is enough

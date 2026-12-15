@@ -199,8 +199,6 @@ def test_a_providers_html_description_is_shown_as_text():
 
 def test_dbnomics_and_the_pacific_data_hub_send_the_connectors_user_agent(monkeypatch, tmp_path):
     """Both go through the connectors' one fetch, so they send its User-Agent (the shared policy)."""
-    import urllib.request
-
     sent = []
 
     class Reply:
@@ -223,7 +221,7 @@ def test_dbnomics_and_the_pacific_data_hub_send_the_connectors_user_agent(monkey
         return Reply((FIX.parent / "pdh_cpi.csv").read_bytes())
 
     monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(ext, "open_web", urlopen)
     Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX")
     Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")
     assert [ua for _, ua in sent] == [ext.user_agent()] * 2 and ext.user_agent().endswith("(+https://pymetrix.org)")

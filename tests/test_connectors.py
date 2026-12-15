@@ -179,8 +179,6 @@ def test_an_external_reference_is_kept_saved_and_dropped_with_replaced_values(tm
 def test_requests_name_pymetrix_and_its_site(monkeypatch):
     """One User-Agent for every connector: FRED and ALFRED drop a request whose User-Agent is only pymetrix/<version>
     (RemoteDisconnected); the site after it is the usual form, and what they answer."""
-    import urllib.request
-
     from pymetrix import __version__
     from pymetrix.ext import canada
 
@@ -202,7 +200,7 @@ def test_requests_name_pymetrix_and_its_site(monkeypatch):
         sent.append(request.get_header("User-agent"))
         return Answer()
 
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(connectors, "open_web", urlopen)
     Dataset.read("fred://GDPC1")
     canada._fetch("https://www150.statcan.gc.ca/t1/wds/rest/getAllCubesListLite")  # the same, from every connector
     assert sent == [f"pymetrix/{__version__} (+https://pymetrix.org)"] * 2
