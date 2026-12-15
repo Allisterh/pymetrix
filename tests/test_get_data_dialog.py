@@ -459,3 +459,17 @@ def test_the_dialog_opens_on_the_source_chosen_last(net, qapp):
     again = _dialog()
     assert again.scheme() == "philly"
     again.dialog.reject()
+
+
+@pytest.mark.parametrize("entry", ["get_data_qt:get_data", "series_browser_qt:series_browser"])
+def test_without_qt_the_dialogs_say_what_to_install(entry, monkeypatch):
+    """Opened from a script without PySide6, Get data and the Series browser say to install pymetrix[qt], as the
+    desktop app does, rather than raising a bare ModuleNotFoundError."""
+    import importlib
+
+    module, name = entry.split(":")
+    opener = getattr(importlib.import_module(f"pymetrix.ui.{module}"), name)
+    for mod in ("PySide6", "PySide6.QtWidgets", "PySide6.QtCore"):
+        monkeypatch.setitem(sys.modules, mod, None)
+    with pytest.raises(ImportError, match=r"pip install pymetrix\[qt\]"):
+        opener(Session())

@@ -899,4 +899,7 @@ class SeriesBrowser:
 def series_browser(session: Any, parent: Any = None, on_load: Callable[[str], None] | None = None,
                    on_edit: Callable[[Any], None] | None = None) -> SeriesBrowser:
     """File → Browse series…: the browser (``.dialog`` is the QDialog)."""
+    from .get_data_qt import _needs_qt
+
+    _needs_qt()
     return SeriesBrowser(session, parent, on_load=on_load, on_edit=on_edit)

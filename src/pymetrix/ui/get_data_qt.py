@@ -889,4 +889,13 @@ class GetData:
 
 def get_data(session: Any, parent: Any = None, on_read: Callable[[list[str]], None] | None = None) -> GetData:
     """Data → Get data…: the dialog (``.dialog`` is the QDialog)."""
+    _needs_qt()
     return GetData(session, parent, on_read=on_read)
+
+
+def _needs_qt() -> None:
+    """Say what to install when Qt is not there, as the desktop app does, rather than a bare ModuleNotFoundError."""
+    try:
+        import PySide6.QtWidgets  # noqa: F401
+    except ImportError as exc:
+        raise ImportError("the desktop UI needs PySide6: pip install pymetrix[qt]") from exc
