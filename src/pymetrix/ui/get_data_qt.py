@@ -67,6 +67,7 @@ class GetData:
         self.results: list[K.Description] = []
         self.page: K.Page | None = None
         self.query_text = ""
+        self.query_facets: dict[str, str] = {}  # the facets of the search shown, whose next page More asks for
         self.described: K.Description | None = None
         self.table_code = ""  # the table whose dimensions the key builder shows
         self.dims: tuple[Any, ...] = ()
@@ -288,6 +289,12 @@ class GetData:
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
 
+    def _drop(self, prefix: str) -> None:
+        """Stop waiting for the requests on channels starting with ``prefix`` (their answers are for what is gone)."""
+        for r in [r for r, (c, _) in self._pending.items() if c.startswith(prefix)]:
+            del self._pending[r]
+        self.cancel_button.setEnabled(bool(self._pending))
+
     def busy(self) -> bool:
         return bool(self._pending)
 
@@ -420,6 +427,7 @@ class GetData:
         return ""
 
     def _fill_tree(self) -> None:
+        self._drop("tree:")  # folders being opened are in the tree about to go
         self.tree.clear()
         if "children" not in self.offers():
             return
@@ -438,6 +446,7 @@ class GetData:
         self.tree.addTopLevelItem(item)
 
     def _fill_top(self, nodes: list[K.Node]) -> None:
+        self._drop("tree:")
         self.tree.clear()
         options = getattr(self.cat(), "options", None)  # rows to choose (the World Bank's countries), not series
         for node in nodes:
@@ -484,9 +493,11 @@ class GetData:
     def _expand(self, item: Any) -> None:
         if item.childCount() or item.data(0, DONE_ROLE) or not item.data(0, KEY_ROLE):
             return
-        item.setData(0, DONE_ROLE, True)
 
-        def fill(nodes: list[K.Node]) -> None:
+        def fill(nodes: list[K.Node]) -> None:  # marked done only when answered: cancelled or failed, it is asked again
+            if item.data(0, DONE_ROLE):
+                return
+            item.setData(0, DONE_ROLE, True)
             for node in nodes:
                 item.addChild(self._item(node))
             series = [n for n in nodes if n.kind == "series"]
@@ -522,16 +533,22 @@ class GetData:
         if "search" not in self.offers():
             self._error(f"{self.cat().label or self.scheme()} cannot be searched: browse it")
             return
-        self.query_text = words
+        facets = self.chosen_facets()
         self._ok("searching…")
-        self._ask("search", words, self.chosen_facets(), 0, K.PAGE_SIZE, then=lambda p: self._show(list(p.items), p), channel="search")
+        self.more_button.setEnabled(False)  # the page shown is not the search asked for
+
+        def shown(p: K.Page) -> None:
+            self._show(list(p.items), p)
+            self.query_text, self.query_facets = words, facets
+
+        self._ask("search", words, facets, 0, K.PAGE_SIZE, then=shown, channel="search")
 
     def more(self) -> None:
-        """The next page of the search."""
-        if self.page is None or not self.page.more:
-            return
+        """The next page of the search shown (its words and facets, whatever is chosen since)."""
+        if self.page is None or not self.page.more or any(c == "search" for c, _ in self._pending.values()):
+            return  # nothing more, or a search being asked: its first page comes next
         page = self.page.page + 1
-        self._ask("search", self.query_text, self.chosen_facets(), page, self.page.size,
+        self._ask("search", self.query_text, self.query_facets, page, self.page.size,
                   then=lambda p: self._show(self.results + list(p.items), p), channel="search")
 
     def _show(self, found: list[K.Description], page: K.Page | None) -> None:

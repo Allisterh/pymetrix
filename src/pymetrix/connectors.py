@@ -408,10 +408,14 @@ def _cached_fetch(provider: str, url: str, kind: str, *, refresh: bool, transpor
             text = text.replace(value, "***")
         entry = {"provider": provider, "kind": kind, "request": request, "stored": time.time(),
                  "stored_at": time.strftime("%Y-%m-%dT%H:%M:%S"), "ttl": ttl, "body": text}
+        stored = json.dumps(entry)
         try:
+            if len(stored.encode("utf-8")) > _LIMIT["bytes"]:  # larger than the whole cache: not kept (keeping it would
+                path.unlink(missing_ok=True)  # push out every other entry, and then itself); nor an older answer to it
+                return body
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(entry), encoding="utf-8")
+            tmp.write_text(stored, encoding="utf-8")
             os.replace(tmp, path)
             _prune()
         except OSError:

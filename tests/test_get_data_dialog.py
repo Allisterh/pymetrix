@@ -231,3 +231,84 @@ def test_get_data_is_documented():
     assert "Data → Get data" in text and "keychain" in text and "Dataset.read" in text
 
 
+
+
+def test_more_results_continue_the_search_shown(net, qapp, toy_store):
+    g = _dialog()
+    g.set_source("toy")
+    g.wait()
+    toy_store.page = 1
+    g.search("a")
+    g.wait()
+    assert [d.code for d in g.results] == ["A.Q"] and g.more_button.isEnabled()
+    g.set_facet("frequency", "M")  # chosen after the search: for the next search, not this one's next page
+    g.more()
+    g.wait()
+    assert [d.code for d in g.results] == ["A.Q", "B.Q"]
+    g.query.setText("beta")  # typed, and searched for, but More pressed before the answer: still the search shown
+    g.set_facet("frequency", "")
+    toy_store.gate = threading.Event()
+    g.search()
+    assert not g.more_button.isEnabled()  # the page shown is no longer the one asked for
+    g.more()  # nor from code: the search being asked is not replaced
+    toy_store.gate.set()
+    g.wait()
+    assert [d.code for d in g.results] == ["B.Q"]
+
+
+class Sourced(K.Catalogue):
+    """A store browsed by Source (as SDMX is): each provider's folder holds a series; opening a folder can wait."""
+
+    label = "Sourced"
+    browse_by_source = True
+
+    def __init__(self):
+        self.gate = None
+
+    def children(self, node=""):
+        if "/" in node:
+            if self.gate is not None:
+                self.gate.wait(5)
+            return [K.Node(node + "/s", "S", "series", node + "/s")]
+        return [K.Node(f"{node}/f", "Folder")]
+
+    def facets(self, chosen=None):
+        return (K.Facet("source", "Source", (("P", "P", None), ("Q", "Q", None))),)
+
+
+@pytest.fixture()
+def sourced(monkeypatch):
+    monkeypatch.setattr(K, "_CATALOGUES", dict(K._CATALOGUES))
+    cat = Sourced()
+    K.register_catalogue("srcd", cat)
+    return cat
+
+
+def test_a_folder_answered_after_the_tree_changed_is_dropped(net, qapp, sourced, monkeypatch):
+    raised = []
+    monkeypatch.setattr(sys, "excepthook", lambda *a: raised.append(a[1]))
+    g = _dialog()
+    g.set_source("srcd")
+    g.wait()
+    sourced.gate = threading.Event()
+    g.open_node("P/f")
+    g.set_facet("source", "Q")  # another provider: a new tree, the folder opened gone
+    sourced.gate.set()
+    g.wait()
+    assert raised == [] and [i.data(0, 0x0100) for i in g.tree_items()] == ["Q/f"]
+
+
+def test_a_folder_whose_opening_was_cancelled_can_be_opened_again(net, qapp, sourced):
+    g = _dialog()
+    g.set_source("srcd")
+    g.wait()
+    sourced.gate = threading.Event()
+    g.open_node("P/f")
+    g.cancel()
+    sourced.gate.set()
+    g.wait()
+    sourced.gate = None
+    g.find_item("P/f").setExpanded(False)
+    g.open_node("P/f")
+    g.wait()
+    assert [i.data(0, 0x0100) for i in g.tree_items()] == ["P/f", "P/f/s"]

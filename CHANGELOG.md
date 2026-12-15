@@ -106,6 +106,15 @@
   `murphy_decomposition` (0.3 in 0.2-0.3, while 0.1 fell in 0.1-0.2); every edge now belongs to the bin it begins.
 - The guide's recession example quoted the highest probabilities for the recessions of 2001 and 2020 from months after
   they ended; in the recession months they are 0.96 and 0.31.
+- **The connectors' cache:** an answer larger than the whole cache (`configure_cache(max_bytes=...)`) is no longer
+  kept, which pushed every other entry out first and then itself; it is read and used, and the others stay.
+- **Load from connector's Names:** one name for a series whose code holds a comma (an SDMX dataflow of another agency,
+  `IMF/IMF.RES,WEO/A.USA.NGDP=ngdp`) was split at the comma and refused, so Get data could not read such a series
+  with its short name.
+- **Get data:** More results asked for the next page with the facets chosen since the search (and, pressed while a new
+  search was being asked, replaced it), so it could append another search's results; it now continues the search
+  shown. A folder whose opening was cancelled (or failed) stays openable, and one answered after the tree was
+  replaced (another SDMX provider chosen) is dropped rather than raising an error.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
