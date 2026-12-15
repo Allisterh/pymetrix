@@ -431,3 +431,17 @@ def test_a_key_is_kept_only_in_the_keychain_never_in_the_cache_or_the_project(ne
     assert KEY.encode() not in project.read_bytes()
     C.forget_api_key("fred")
     assert keychain.kept == {} and C.api_key("fred") == ""
+
+
+def test_one_answer_larger_than_the_cache_does_not_empty_it(net):
+    for i in range(3):
+        C._cached_fetch("toy", f"https://example.org/small?i={i}", "search", refresh=False, transport=lambda url: b"x" * 100)
+    kept = sorted(e["request"] for e in C.cache_entries())
+    C.configure_cache(max_bytes=C.cache_size() + 1000)
+    try:
+        body = C._cached_fetch("toy", "https://example.org/large", "search", refresh=False, transport=lambda url: b"y" * 5000)
+        assert body == b"y" * 5000  # read, but too large to keep: the others stay
+        assert sorted(e["request"] for e in C.cache_entries()) == kept
+    finally:
+        C.configure_cache(max_bytes=64 * 1024 * 1024)
+

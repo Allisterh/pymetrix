@@ -97,6 +97,11 @@
   or into more than 1,000 parts, or whose XML declares a DOCTYPE, is refused (`philly.MAX_WORKBOOK_MB`,
   `MAX_WORKBOOK_PARTS`).
 
+### Fixed
+
+- **The connectors' cache:** an answer larger than the whole cache (`configure_cache(max_bytes=...)`) is no longer
+  kept, which pushed every other entry out first and then itself; it is read and used, and the others stay.
+
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
 The main additions, each detailed in its section below:
