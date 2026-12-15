@@ -4175,6 +4175,23 @@ def main_window(session: Session) -> Any:
 
     window.open_series_browser = open_series_browser
 
+    def open_get_data() -> Any:
+        """Data → Get data…: browse and search the registered catalogues, collect series in a basket, and read them as
+        recorded Dataset.read steps."""
+        from .get_data_qt import get_data
+
+        def read(names: list[str]) -> None:
+            refresh()
+            if names and names[-1] in current().objects:
+                show_object(names[-1])
+
+        dialog = get_data(current(), window, on_read=read)
+        window.get_data = dialog  # for scripting and tests
+        dialog.dialog.show()
+        return dialog
+
+    window.open_get_data = open_get_data
+
     def open_refresh_data() -> Any:
         """File → Refresh data…: read datasets again from their files or data services. A project keeps the data as
         read, so this is the one way new or revised data comes in (Session.refresh)."""
@@ -5543,6 +5560,10 @@ def main_window(session: Session) -> Any:
                 sheet_action.triggered.connect(lambda: open_sheet())
             elif entry.kind == "action" and entry.action == "series-browser":
                 menu.addAction("Browse series…").triggered.connect(lambda: open_series_browser())
+            elif entry.kind == "action" and entry.action == "get-data":
+                get_action = menu.addAction("Get data…")
+                get_action.triggered.connect(lambda: open_get_data())
+                set_search_terms(get_action, entry.terms)
             elif entry.kind == "action" and entry.action == "refresh-data":
                 menu.addAction("Refresh data…").triggered.connect(lambda: open_refresh_data())
             elif entry.kind == "action" and entry.action in exports:  # File → Export's lines that are not steps

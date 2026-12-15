@@ -39,9 +39,9 @@ from typing import Any, Protocol
 
 from .errors import NotFoundError, SpecificationError
 
-__all__ = ["Category", "Dimension", "Listing", "Searcher", "SeriesInfo", "Structure", "api_key", "browse", "cache_dir", "cache_entries",
-           "clear_cache", "configure_cache", "rank", "redact", "register_searcher", "searchable", "search", "set_api_key", "structure",
-           "to_frame"]
+__all__ = ["KEYCHAIN_SERVICE", "Category", "Dimension", "Listing", "Searcher", "SeriesInfo", "Structure", "api_key", "browse",
+           "cache_dir", "cache_entries", "cache_size", "clear_cache", "configure_cache", "forget_api_key", "rank", "redact",
+           "key_remembered", "register_searcher", "remember_api_key", "searchable", "search", "set_api_key", "structure", "to_frame"]
 
 # -- what a search finds ------------------------------------------------------------------------------------------------
 
@@ -196,27 +196,139 @@ def set_api_key(provider: str, key: str | None) -> None:
 
 
 def api_key(provider: str) -> str:
-    """The API key for ``provider``: given with :func:`set_api_key`, or ``<PROVIDER>_API_KEY`` in the environment; ""
-    when there is none."""
-    return _KEYS.get(provider.lower()) or os.environ.get(f"{provider.upper()}_API_KEY", "").strip()
+    """The API key for ``provider``: given with :func:`set_api_key`, ``<PROVIDER>_API_KEY`` in the environment, or
+    remembered in the operating system's keychain (:func:`remember_api_key`); "" when there is none."""
+    found = _KEYS.get(provider.lower()) or os.environ.get(f"{provider.upper()}_API_KEY", "").strip()
+    if not found:
+        found = _keychain_get(provider)
+        if found:
+            _KEYS[provider.lower()] = found  # in memory only, so the keychain is asked once a session
+    return found
+
+
+# The keychain (Windows Credential Manager, macOS Keychain, the Secret Service on Linux) through the ``keyring`` package,
+# an optional dependency. The only place pymetrix keeps a credential beyond a session: never a project, a script, a
+# log or the cache.
+KEYCHAIN_SERVICE = "pymetrix"
+
+
+def _keychain_user(provider: str) -> str:
+    return f"{provider.strip().lower()}_api_key"
+
+
+def _keyring() -> Any:
+    try:
+        import keyring
+    except ImportError:
+        return None
+    return keyring
+
+
+def _keychain_get(provider: str) -> str:
+    keyring = _keyring()
+    if keyring is None:
+        return ""
+    try:
+        return (keyring.get_password(KEYCHAIN_SERVICE, _keychain_user(provider)) or "").strip()
+    except Exception:  # noqa: BLE001 - no keychain backend, or a locked one: as if none were kept
+        return ""
+
+
+def remember_api_key(provider: str, key: str) -> None:
+    """Keep a provider's API key in the operating system's keychain (and use it this session), so later sessions find
+    it without its being typed again. Needs the ``keyring`` package (``pip install keyring``); without it, nothing is
+    kept and a SpecificationError says so. The key is never written anywhere else."""
+    key = str(key or "").strip()
+    if not key:
+        raise SpecificationError("give the key to remember")
+    keyring = _keyring()
+    if keyring is None:
+        raise SpecificationError("remembering a key needs the keyring package (pip install keyring), which keeps it in "
+                                 "the operating system's keychain; without it the key is kept for this session only")
+    try:
+        keyring.set_password(KEYCHAIN_SERVICE, _keychain_user(provider), key)
+    except Exception as exc:  # noqa: BLE001 - the backend's own error, without the key
+        raise SpecificationError(_redact_secrets(f"the keychain did not keep the key: {exc}", values=(key,))) from None
+    set_api_key(provider, key)
+
+
+def forget_api_key(provider: str) -> None:
+    """Forget a provider's API key: this session's, and the one kept in the keychain (if any)."""
+    set_api_key(provider, None)
+    keyring = _keyring()
+    if keyring is None:
+        return
+    try:
+        keyring.delete_password(KEYCHAIN_SERVICE, _keychain_user(provider))
+    except Exception:  # noqa: BLE001 - none was kept
+        pass
+
+
+def key_remembered(provider: str) -> bool:
+    """Whether the keychain holds a key for ``provider``."""
+    return bool(_keychain_get(provider))
 
 
 # -- the cache ---------------------------------------------------------------------------------------------------------
 
 _TTL = {"search": 24 * 3600.0, "metadata": 7 * 24 * 3600.0}
 _ENABLED = {"on": True}
+_LIMIT = {"bytes": 64 * 1024 * 1024}  # the cache's size on disk; the oldest entries go when it is larger
 SECRETS = ("api_key", "apikey", "token", "access_token", "subscription-key", "key_id", "password")
 
 
-def configure_cache(*, search_ttl: float | None = None, metadata_ttl: float | None = None, enabled: bool | None = None) -> dict[str, Any]:
-    """Change how long searches and metadata are kept (seconds), or turn the cache off; returns the settings."""
+def configure_cache(*, search_ttl: float | None = None, metadata_ttl: float | None = None, enabled: bool | None = None,
+                    max_bytes: int | None = None) -> dict[str, Any]:
+    """Change how long searches and metadata are kept (seconds), how large the cache may grow on disk (``max_bytes``,
+    64 MiB at first: the oldest entries go beyond it), or turn the cache off; returns the settings."""
+    if max_bytes is not None:
+        if int(max_bytes) < 0:
+            raise SpecificationError("max_bytes is 0 or more")
+        _LIMIT["bytes"] = int(max_bytes)
+        _prune()
     if search_ttl is not None:
         _TTL["search"] = float(search_ttl)
     if metadata_ttl is not None:
         _TTL["metadata"] = float(metadata_ttl)
     if enabled is not None:
         _ENABLED["on"] = bool(enabled)
-    return {"search_ttl": _TTL["search"], "metadata_ttl": _TTL["metadata"], "enabled": _ENABLED["on"], "folder": str(cache_dir())}
+    return {"search_ttl": _TTL["search"], "metadata_ttl": _TTL["metadata"], "enabled": _ENABLED["on"], "folder": str(cache_dir()),
+            "max_bytes": _LIMIT["bytes"]}
+
+
+def cache_size() -> int:
+    """The bytes the cache takes on disk."""
+    folder = cache_dir()
+    total = 0
+    for path in folder.glob("*.json") if folder.exists() else ():
+        try:
+            total += path.stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def _prune() -> None:
+    """Remove the oldest entries until the cache is within its size."""
+    folder = cache_dir()
+    if not folder.exists():
+        return
+    entries = []
+    for path in folder.glob("*.json"):
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        entries.append((st.st_mtime, st.st_size, path))
+    total = sum(size for _, size, _ in entries)
+    for _, size, path in sorted(entries, key=lambda e: e[0]):
+        if total <= _LIMIT["bytes"]:
+            break
+        try:
+            path.unlink()
+            total -= size
+        except OSError:
+            pass
 
 
 def cache_dir() -> Path:
@@ -301,6 +413,7 @@ def _cached_fetch(provider: str, url: str, kind: str, *, refresh: bool, transpor
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(entry), encoding="utf-8")
             os.replace(tmp, path)
+            _prune()
         except OSError:
             pass  # a cache that cannot be written is only slower
     return body
@@ -326,8 +439,11 @@ def cache_entries(provider: str | None = None) -> list[dict[str, Any]]:
 
 
 def clear_cache(provider: str | None = None) -> int:
-    """Forget what is kept (one provider's, or all); returns how many entries went."""
-    gone = 0
+    """Forget what is kept (one provider's, or all), on disk and the catalogues' answers remembered this session
+    (``pymetrix.catalogues``); returns how many entries went."""
+    from . import catalogues
+
+    gone = catalogues._forget(provider)
     for entry in cache_entries(provider):
         try:
             Path(entry["file"]).unlink()

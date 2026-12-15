@@ -15,7 +15,8 @@ New to PyMetrix? In the app, **Help → Start here** opens the Start window's to
 a demo project where there is one, and the page that takes it step by step. The same pages, by task:
 
 - Forecast: [Run a forecast round](../../src/pymetrix/howto/run-a-forecast-round.md) (demo `forecast_round`)
-- Data: [Load data with Browse series](../../src/pymetrix/howto/load-data-with-browse-series.md)
+- Data: [Load data with Browse series](../../src/pymetrix/howto/load-data-with-browse-series.md) (or Data → Get data…,
+  for every store at once: the help topic *Get data*)
 - Estimation: [Estimate an equation and test its residuals](../../src/pymetrix/howto/estimate-and-test-an-equation.md) (demo `consumption`)
 - Nowcasting: [Nowcast GDP](../../src/pymetrix/howto/nowcast-gdp.md)
 - Models: [Bring an IRIS or Dynare model across](../../src/pymetrix/howto/bring-in-an-iris-or-dynare-model.md) (demo `policy_and_nonlinear`, the `pymetrix-macro` plugin)

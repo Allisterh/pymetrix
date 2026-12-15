@@ -153,7 +153,7 @@ def test_the_browser_opens_a_dataset_searches_its_series_and_loads(net, qapp, mo
     assert b.source.isVisibleTo(b.dialog) and b.source.currentText() == DBNOMICS_ALL and b.source_value() == ""
     assert [b.tree.topLevelItem(i).text(0) for i in range(4)] == ["European Central Bank", "Eurostat", "International Monetary Fund", "World Bank"]
     found = b.search("fiji consumer prices")  # datasets
-    assert found[0].kind == "dataset" and b.table.item(0, 1).text() == "IMF/IFS"
+    assert found[0].kind == "table" and b.table.item(0, 1).text() == "IMF/IFS"  # a dataset: a table of series
     b.select_rows([0])
     assert "Double-click to list its series" in b.details.toPlainText()
     with pytest.raises(SpecificationError, match="select one or more series"):

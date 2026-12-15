@@ -2104,12 +2104,66 @@ add_topic("data-connectors", "Data connectors", """
     pymetrix.connectors.search("worldbank", "gdp per capita"), browse(...) and
     structure("sdmx", "ECB/EXR").key(FREQ="M", CURRENCY=["USD", "GBP"]).
 
+    Data → Get data… does the same for every store with a catalogue, plugins' included,
+    with facets, a page of results at a time, each series' metadata and licence before
+    it is read, and a basket of series to read together (see Get data).
+
     FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in the
-    browser, where it is kept for the session only. Reading FRED series by ID needs none.
+    browser, where it is kept for the session only (or in Get data, which can keep it in
+    the system keychain). Reading FRED series by ID needs none.
     Searches are kept on disk for a day and lists of categories, indicators, dataflows
     and structures for a week (in ~/.pymetrix/cache/connectors), so browsing again is
     quick; tick "Ask again" to skip them. A key is never written there.
-    """, (), ("nowcasting",))
+    """, (), ("nowcasting", "get-data"))
+add_topic("get-data", "Get data: browse and search data stores", """
+    Data → Get data… finds series in any store pymetrix can read and reads the ones
+    chosen. Each store is a catalogue registered beside its reader: the SDMX providers
+    (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the
+    Bundesbank, the ILO, the UN Statistics Division and any registered with
+    structure_url=), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
+    Real-Time Data Set, and those plugins add, such as a PSETS database
+    (pymetrix-psets).
+
+    Choose the Source, then browse its tree (an SDMX provider's dataflows in folders,
+    FRED's categories, the World Bank's sources and topics, DBnomics' providers and
+    datasets) or type words and Search. The facets beside the search box narrow it: an
+    SDMX provider, FRED's frequency, a World Bank source, a PSETS frequency, dataset or
+    topic, with counts where the store gives them. Results come a page at a time; More
+    results asks for the next. Selecting one shows its metadata before anything is
+    read: title, units, frequency, first and last observation, last update, the source
+    and its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX
+    dataflow shows its dimensions instead: choose codes for each and Add key to basket.
+
+    Double-click a series, or Add to basket, to collect it. Each series in the basket
+    has a short name made from its code (PCPI_LOC.M becomes pcpi_loc_m); edit it
+    before reading. The box under the basket shows the steps Read will record: one
+    Dataset.read for each address (series of one frequency are read together, an SDMX
+    key or a Philadelphia Fed variable on its own), with names={code: name} where a
+    short name was changed. Read records them as File → Load from connector… does, so
+    the script replays without the dialog, the catalogue or the cache. Browsing itself
+    is not a step.
+
+    Every question to a store is asked off the interface thread, so a slow store does
+    not freeze the app; Cancel stops waiting (the answer, when it comes, is thrown
+    away). Answers are remembered for the session, and the providers' answers are kept
+    on disk for a day (searches) or a week (lists and structures), up to 64 MiB, the
+    oldest going first; Clear cache forgets both, as does
+    pymetrix.catalogues.clear_cache() in code. Tick Ask again to skip them.
+
+    FRED's browsing and search need an API key. Type it in the dialog: it is kept for
+    the session, or, with Remember in the system keychain ticked, in the operating
+    system's keychain (Windows Credential Manager, the macOS Keychain, the Secret
+    Service on Linux; needs the keyring package), where later sessions find it. A key is
+    never written to a project, a script, the cache or a log. In code:
+    pymetrix.connectors.remember_api_key("fred", key) and forget_api_key("fred").
+
+    In code, pymetrix.catalogues.catalogue("fred").search("unemployment rate") gives a
+    page of descriptions, describe("UNRATE") one series, children("") the tree, and
+    catalogue("sdmx").dimensions("ECB/EXR") a dataflow's dimensions. A plugin registers
+    its own with register_catalogue(scheme, catalogue) beside register_reader.
+    Saved requests (a named set of series to read again) and keeping a snapshot of the
+    data with them are planned, not yet built.
+    """, (), ("data-connectors", "real-time-data"))
 add_topic("large-data", "Large Parquet data", """
     pymetrix keeps a dataset in memory, so a Parquet file larger than memory, or than is
     comfortable, is read in part: only the columns and rows needed. pyarrow does the

@@ -1,0 +1,22 @@
+{
+ "realtime_start": "2026-11-02",
+ "realtime_end": "2026-11-02",
+ "order_by": "search_rank",
+ "sort_order": "desc",
+ "count": 3,
+ "offset": 2,
+ "limit": 2,
+ "seriess": [
+  {
+   "id": "NROU",
+   "title": "Noncyclical Rate of Unemployment",
+   "observation_start": "1949-01-01",
+   "observation_end": "2036-10-01",
+   "frequency": "Quarterly",
+   "units": "Percent",
+   "seasonal_adjustment": "Not Seasonally Adjusted",
+   "last_updated": "2026-02-04 14:01:02-06",
+   "notes": "Starting with the July, 2021 report, the natural rate of unemployment is the noncyclical rate of unemployment."
+  }
+ ]
+}

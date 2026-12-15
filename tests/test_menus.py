@@ -46,11 +46,12 @@ def test_every_command_of_a_laid_out_menu_has_one_place():
 def test_menus_group_by_task_and_tidy_their_separators():
     infos = [i for i in COMMANDS.values() if i.menu]
     data = menu_entries("Data", infos)
-    assert [e.label if e.kind != "action" else "@" + e.action for e in data[:2]] == ["Plot series…", "@spreadsheet"]
+    shown = [e.label if e.kind != "action" else "@" + e.action for e in data if e.kind != "separator"]
+    assert shown[:3] == ["@get-data", "Plot series…", "@spreadsheet"]  # Get data… first, then a separator
     submenus = {e.label: [c.info.cls.__name__ for c in _flat(e.entries)] for e in data if e.kind == "submenu"}
     assert submenus == {"Sample": ["SetSample", "NewSample"], "Statistics": ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"], "Transform": ["Filter", "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers", "ApplyTransformCodes"],
                         "Panel": ["PanelStatistics", "BalancePanel", "Slice", "ToWide", "ToLong", "PivotTable", "AggregateEntities", "AddSeriesFrom"]}
-    assert sum(e.kind != "separator" for e in data) == 13  # 21 lines before; Import vintages added after the Panel submenu
+    assert sum(e.kind != "separator" for e in data) == 14  # 21 lines before; Import vintages added after the Panel submenu, Get data… first
     for top in ("Data", "Estimate", "Test", "Model", "File", "Forecast"):
         entries = menu_entries(top, infos)
         assert entries[0].kind != "separator" and entries[-1].kind != "separator"
@@ -84,7 +85,7 @@ def test_the_window_builds_the_menus_as_laid_out():
     try:
         data = window.command_menus["Data"]
         lines = [(a.text().replace("&", ""), a.menu().title().replace("&", "") if a.menu() else None) for a in data.actions() if not a.isSeparator()]
-        assert lines[0] == ("Plot series…", None) and lines[1][0] == "Spreadsheet editor…"
+        assert lines[0] == ("Get data…", None) and lines[1] == ("Plot series…", None) and lines[2][0] == "Spreadsheet editor…"
         assert [a for a in data.actions() if a.text().replace("&", "") == "Spreadsheet editor…"][0].shortcut().toString() == "Ctrl+E"
         transform = next(a.menu() for a in data.actions() if a.menu() and a.menu().title().replace("&", "") == "Transform")
         assert [a.text().replace("&", "") for a in transform.actions()] == ["Filter (trend and cycle)…", "Seasonal adjustment…",

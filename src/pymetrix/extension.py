@@ -1,4 +1,4 @@
-"""The extension API (1.16): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
+"""The extension API (1.17): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
 
 A plugin registers its calls, dialogs, results' views, help, report templates, example datasets, workspace, menu and
 panels through this module alone, so pymetrix can change its internals without breaking plugins:
@@ -134,6 +134,17 @@ simulation and the compiled model functions); recording and provenance (``method
 (``dialog_values``, ``dialog_model_fields``, ``dialog_priors``, ``dialog_bounds``...); the real-time study's registry
 (``register_real_time``, ``RealTimeRun``); and the views, figures and samplers' parts it shares. ``check_eviews``
 checks EViews model text without the plugin (what ``ModelSource(text, "eviews").check()`` gives).
+
+1.17 adds catalogues (``pymetrix.catalogues``): a data plugin registers one beside its reader, and its store then
+appears in *Data → Get data…*, browsed, searched with facets and described before anything is read. Subclass
+``Catalogue`` and override what the store supports: ``children(node)``, ``search(text, facets, page, size)``
+(a ``CataloguePage``), ``facets(chosen)`` (``CatalogueFacet``), ``describe(code)`` (a ``CatalogueDescription``) and
+``dimensions(code)``. ``catalogue_page`` cuts a list found whole into pages; ``short_name`` is the series name made
+from a code.
+
+    def register() -> None:
+        register_reader("psets", read_psets)
+        register_catalogue("psets", PsetsCatalogue())
 """
 
 from __future__ import annotations
@@ -350,6 +361,15 @@ _PUBLIC = {
     "register_real_time": ("pymetrix.real_time_study", "register_real_time"),  # a kind of method registered for real_time
     "scenario_guarded": ("pymetrix.scenario_sets", "_guarded"),  # a scenario's run, its error kept
     "run_scenarios": ("pymetrix.scenario_sets", "_run_all"),  # jobs run in turn or in processes, as scenarios does
+    # 1.17: catalogues, for Data → Get data… (pymetrix.catalogues; docs/design/plugins.md, decision 1, phase 1)
+    "register_catalogue": ("pymetrix.catalogues", "register_catalogue"),  # register_catalogue("scheme", catalogue), beside register_reader
+    "Catalogue": ("pymetrix.catalogues", "Catalogue"),  # a base class: override children, search, facets, describe, dimensions
+    "CatalogueNode": ("pymetrix.catalogues", "Node"),  # a place in a catalogue's tree: folder, table or series
+    "CatalogueDescription": ("pymetrix.catalogues", "Description"),  # a series' metadata before it is read
+    "CataloguePage": ("pymetrix.catalogues", "Page"),  # a page of a search: items, page, size, total
+    "CatalogueFacet": ("pymetrix.catalogues", "Facet"),  # a way to narrow a search: values with counts
+    "catalogue_page": ("pymetrix.catalogues", "page_of"),  # a page of a list found whole
+    "short_name": ("pymetrix.catalogues", "short_name"),  # a series name made from a store's code (PCPI_LOC.M -> pcpi_loc_m)
 }
 
 __all__ = ["STABLE", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]

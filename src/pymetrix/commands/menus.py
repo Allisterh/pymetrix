@@ -19,6 +19,7 @@ MENU_TOPS = ("File", "Data", "Estimate", "Test", "Model", "Forecast")  # the men
 SEPARATOR = None
 SPREADSHEET = "@spreadsheet"  # the app's spreadsheet editor: an action of the window, not a command
 SERIES_BROWSER = "@series-browser"  # File → Browse series…: finds codes; what it loads is a Load from connector step
+GET_DATA = "@get-data"  # Data → Get data…: browse and search catalogues; what it reads is a Load from connector step
 REFRESH_DATA = "@refresh-data"  # File → Refresh data…: reads loaded datasets again (Session.refresh), not a command
 # File → Export: the app's ways of writing work out to files, beside the Export report step; not steps themselves
 # (replaying them would write files)
@@ -28,7 +29,7 @@ EXPORT_DATA = "@export-data"  # a dataset as Excel, CSV or Parquet
 SAVE_CHART = "@save-chart"  # the active window's chart as PNG, SVG or PDF
 
 # the lines of the app actions a layout places (the spreadsheet, the series browser and Refresh data label their own)
-ACTION_LABELS = {EXPORT_SCRIPT: "Script...", EXPORT_SCRIPT_INPUTS: "Script with its inputs...", EXPORT_DATA: "Data...",
+ACTION_LABELS = {GET_DATA: "Get data...", EXPORT_SCRIPT: "Script...", EXPORT_SCRIPT_INPUTS: "Script with its inputs...", EXPORT_DATA: "Data...",
                  SAVE_CHART: "Chart..."}
 
 
@@ -52,6 +53,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
              # every export in one submenu: as five lines of File (until 0.1.0a25) they left File more lines than letters
              ("Export", [EXPORT_SCRIPT, EXPORT_SCRIPT_INPUTS, SEPARATOR, EXPORT_DATA, SAVE_CHART, ("ExportReport", "Report...")])],
     "Data": [
+        GET_DATA, SEPARATOR,
         "PlotSeries", SPREADSHEET, SEPARATOR,
         "SelectSeries", "GenerateSeries", "DeriveSeries", "DeriveEach", "AddToDataset", SEPARATOR,
         "CheckData", ("Sample", ["SetSample", "NewSample"]), ("Statistics", ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"]), SEPARATOR,
@@ -140,6 +142,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
 # another name for it, a former label (so a renamed item is still found by the name people know), or what it is
 # for. An item found by one of its terms ranks as if it were named so (``pymetrix.ui.palette.rank``).
 SEARCH_TERMS: dict[str, tuple[str, ...]] = {
+    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets"),
     "GenerateSeries": ("generate series", "new series", "compute a series"),  # its label until 0.1.0a25
     "DeriveSeries": ("derived series", "derive", "keep updated"),
     "SetSample": ("set sample", "smpl"),

@@ -1,7 +1,9 @@
 """File → Browse series…: search and browse a data service's series, then load them (or fill Load from connector).
 
 The browser only finds codes. What it loads is the step File → Load from connector… records, ``name =
-Dataset.read("provider://codes")``, so the script replays without the browser (or the cache). SDMX: choose a
+Dataset.read("provider://codes")``, so the script replays without the browser (or the cache). It asks each provider
+through its catalogue (``pymetrix.catalogues``), as Data → Get data… does: one path to each store, and what differs
+between providers (a Source box, an API key, a series key, countries) is what the catalogue says it offers. SDMX: choose a
 dataflow, then codes for its dimensions; the key is previewed as it is built. An SDMX provider's dataflows are in its own
 category folders where it publishes useful ones, else grouped by family (``pymetrix.ext.dataflow_groups``) or ID prefix
 (``pymetrix.ext.browse_folders`` has the rule; the tree's header says which), and the search box's words filter them
@@ -23,7 +25,7 @@ from ..errors import PyMetrixError, SpecificationError
 from . import theme
 from .metrics import add_space, set_margins
 
-NAME_ROLE, NOTES_ROLE = 0x0102, 0x0103  # a dataflow row's full name and notes (UserRole holds its code)
+NAME_ROLE, NOTES_ROLE, KIND_ROLE = 0x0102, 0x0103, 0x0104  # a dataflow row's full name and notes, a node's kind (UserRole: its code)
 COLUMNS = ("Title", "Code", "Frequency", "Units", "Start", "End", "Updated")
 CODE_COLUMNS = ("Name", "Code", "Dimension", "Description")  # the table's columns when it lists a dataflow's codes
 QUERY_HINT = "words in the title or code, e.g. unemployment rate"
@@ -62,12 +64,14 @@ class SeriesBrowser:
         from PySide6 import QtWidgets
         from PySide6.QtCore import Qt
 
+        from .. import catalogues
         from .. import connectors as api
         from ..io import connectors
         from .fit import ActionRow, fit_to_screen, scrolled_page
 
         self.session, self.on_load, self.on_edit = session, on_load, on_edit
         self.api = api
+        self.catalogues = catalogues.catalogues()
         self.results: list[Any] = []
         self.found_codes: list[tuple[str, str, str, str]] = []  # the codes the table lists, when it lists codes
         self.structure: Any = None
@@ -86,7 +90,8 @@ class SeriesBrowser:
         top = QtWidgets.QHBoxLayout()
         self.provider = QtWidgets.QComboBox()
         # DBnomics, an aggregator of the other providers' series, comes after them (the first provider is shown on opening)
-        self.descriptions = dict(sorted(((k, c) for k, c in connectors().items() if c.search), key=lambda kc: kc[0] == "dbnomics"))
+        self.descriptions = dict(sorted(((k, c) for k, c in connectors().items() if c.search and k in self.catalogues),
+                                        key=lambda kc: kc[0] == "dbnomics"))
         for key, conn in self.descriptions.items():
             self.provider.addItem(conn.label, key)
         top.addWidget(QtWidgets.QLabel("Provider"))
@@ -202,7 +207,7 @@ class SeriesBrowser:
         self.table.itemActivated.connect(lambda item: self.choose_found(item.row()))  # a double-click
         self._enter = _EnterChooses(self)  # Enter on a code found chooses it (and is not the dialog's Search)
         self.table.installEventFilter(self._enter)
-        self.key.textChanged.connect(lambda text: self.api.set_api_key("fred", text) if text else None)
+        self.key.textChanged.connect(lambda text: self.api.set_api_key(self.cat().key_provider, text) if text else None)
         self.search_button.clicked.connect(lambda: self.search())
         self.query.returnPressed.connect(lambda: self.search())
         self.query.textChanged.connect(lambda *_: self.filter_tree())
@@ -218,6 +223,30 @@ class SeriesBrowser:
 
     def provider_key(self) -> str:
         return str(self.provider.currentData() or "")
+
+    def cat(self) -> Any:
+        """The provider's catalogue (``pymetrix.catalogues``): every question the browser asks goes through it."""
+        return self.catalogues[self.provider_key()]
+
+    def offers(self) -> frozenset[str]:
+        from .. import catalogues
+
+        return catalogues.offers(self.cat())
+
+    def _ask(self, method: str, *args: Any, refresh: bool | None = None, **kwargs: Any) -> Any:
+        """``cat().method(...)``, asking the provider afresh when Ask again is ticked (or ``refresh``)."""
+        from .. import catalogues
+
+        token = catalogues.refreshing.set(self.refresh.isChecked() if refresh is None else refresh)
+        try:
+            return getattr(self.cat(), method)(*args, **kwargs)
+        finally:
+            catalogues.refreshing.reset(token)
+
+    def _source_facet(self) -> Any:
+        if "facets" not in self.offers():
+            return None
+        return next((f for f in self._ask("facets") if f.name == "source"), None)
 
     def set_provider(self, key: str) -> None:
         index = self.provider.findData(key)
@@ -245,39 +274,39 @@ class SeriesBrowser:
         self.status.setStyleSheet("")
 
     def _provider_changed(self) -> None:
-        from ..ext.connector_search import SDMX_STRUCTURES
-
         key = self.provider_key()
+        cat = self.cat()
         conn = self.descriptions.get(key)
         note = conn.search_note if conn is not None else ""
         self.note.setText(note[:1].upper() + note[1:] + ("." if note and not note.endswith((".", ")")) else ""))
-        self.key_label.setVisible(key == "fred")
-        self.key.setVisible(key == "fred")
+        keyed = bool(getattr(cat, "key_provider", ""))
+        self.key_label.setText(f"{cat.key_provider.upper()} API key" if keyed else "API key")
+        self.key_label.setVisible(keyed)
+        self.key.setVisible(keyed)
         self.source.blockSignals(True)
         self.source.clear()
-        if key == "sdmx":
-            for name in SDMX_STRUCTURES:
-                self.source.addItem(name, name)
-        elif key == "worldbank":
-            for code, label in WB_SOURCES:
-                self.source.addItem(f"{code} {label}", code)
-        elif key == "dbnomics":
-            self.source.addItem(DBNOMICS_ALL, "")
+        facet = self._source_facet()  # the catalogue's Source facet: SDMX providers, World Bank sources, DBnomics'
+        for value, label, _count in facet.values if facet is not None else ():
+            self.source.addItem(label if not value or value == label else f"{value} {label}", value)
         self.source.blockSignals(False)
-        has_source = key in ("sdmx", "worldbank", "dbnomics")
+        has_source = facet is not None
         self.source_label.setVisible(has_source)
         self.source.setVisible(has_source)
-        self.key_box.setVisible(key == "sdmx")
-        self.country_box.setVisible(key == "worldbank")
-        self.side.setVisible(key in ("sdmx", "worldbank"))  # FRED's results take the width (a third was left empty)
+        keys = "key_address" in self.offers()  # a series key built from a table's dimensions (SDMX)
+        options = getattr(cat, "options", None)  # rows to choose (the World Bank's countries)
+        self.key_box.setVisible(keys)
+        self.country_box.setVisible(bool(options))
+        if options:
+            self.country_box.setTitle(options[1])
+        self.side.setVisible(keys or bool(options))  # FRED's results take the width (a third was left empty)
         self._forget_structure()
         self._show([])
         self._fill_tree()
-        if key == "worldbank" and not self.countries_loaded:
+        if options and not self.countries_loaded:
             self._load_countries()
 
     def _source_changed(self) -> None:
-        if self.provider_key() == "dbnomics":  # where to search; the tree (providers and datasets) stays
+        if not getattr(self.cat(), "browse_by_source", False):  # where to search; the tree stays
             return
         self._forget_structure()  # the dataflow chosen was the last provider's
         self._fill_tree()
@@ -323,64 +352,57 @@ class SeriesBrowser:
         self.tree.clear()
         self._set_grouping("", "")
         key = self.provider_key()
-        if not key:
+        if not key or "children" not in self.offers():
             return
-        root_path = self.source_value() if key == "sdmx" else ""
-        try:
-            listing = self.api.browse(key, root_path, refresh=False) if key != "fred" or self.api.api_key("fred") else None
-        except (PyMetrixError, ConnectionError) as exc:
-            self._error(exc)
-            return
-        if listing is None:
-            text = "Enter a FRED API key above to browse FRED's categories (searching needs one too)."
+        by_source = getattr(self.cat(), "browse_by_source", False)
+        root_path = self.source_value() if by_source else ""
+        if self.cat().needs_key():
+            provider = self.cat().key_provider.upper()
+            text = f"Enter a {provider} API key above to browse {provider}'s categories (searching needs one too)."
             item = QtWidgets.QTreeWidgetItem([text])
             item.setToolTip(0, text)
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.tree.addTopLevelItem(item)
             return
-        if key == "sdmx" and root_path:
-            self._fill_dataflows(root_path, listing.categories)
-            self.filter_tree()
+        try:
+            nodes = self._ask("children", root_path, refresh=False)
+            if by_source and root_path:  # a provider's dataflows, in all their folders (to filter at any depth)
+                self._fill_dataflows(root_path, nodes)
+                self.filter_tree()
+                return
+        except (PyMetrixError, ConnectionError) as exc:
+            self._error(exc)
             return
-        for cat in listing.categories:
-            self.tree.addTopLevelItem(self._tree_item(cat))
+        for node in nodes:
+            if node.kind != "series":
+                self.tree.addTopLevelItem(self._tree_item(node))
 
-    def _fill_dataflows(self, provider: str, categories: Any) -> None:
+    def _fill_dataflows(self, provider: str, nodes: Any) -> None:
         """An SDMX provider's dataflows in folders: its categories, else by family or ID prefix, else a sorted list
-        (``browse_folders.choose_tree``); the header says which, its tooltip why."""
+        (the catalogue's ``children``, from ``browse_folders.choose_tree``); the header says which, its tooltip why."""
         from PySide6 import QtWidgets
 
-        from ..ext.browse_folders import Folder
-        from ..ext.connector_search import dataflow_tree
-
-        by_code = {cat.path: cat for cat in categories}
-        flows = [(cat.path, cat.title or cat.path) for cat in categories]
-        try:
-            tree = dataflow_tree(provider, flows)
-        except (PyMetrixError, ConnectionError) as exc:  # the dataflows were listed: show them, by name
-            from ..ext.browse_folders import choose_tree
-
-            tree = choose_tree(flows, None, why=_say_error(exc))
-
         def add(parent: Any, node: Any) -> None:
-            if isinstance(node, Folder):
-                folder = QtWidgets.QTreeWidgetItem([node.title])
-                count = len(node.codes())
-                folder.setToolTip(0, f"{node.title}\n{count} dataflow{'s' if count != 1 else ''}"
-                                  + (f"\n\n{node.notes[:1].upper()}{node.notes[1:]}" if node.notes else ""))
-                for child in node.children:
+            if node.kind == "folder":
+                folder = QtWidgets.QTreeWidgetItem([node.label])
+                count, _, rest = node.notes.partition(". ")
+                folder.setToolTip(0, f"{node.label}\n{count}" + (f"\n\n{rest[:1].upper()}{rest[1:]}" if rest else ""))
+                for child in self._ask("children", node.key, refresh=False):  # the folders are kept: nothing is asked
                     add(folder, child)
                 item = folder
             else:
-                item = self._tree_item(by_code[node.code], node.label)
+                item = self._tree_item(node, node.label)
             if parent is None:
                 self.tree.addTopLevelItem(item)
             else:
                 parent.addChild(item)
 
-        for node in tree.root.children:
+        for node in nodes:
             add(None, node)
-        self._set_grouping(tree.grouping, tree.note + (f".\nNot by the provider's categories: {tree.why}" if tree.why and tree.grouping != "categories" else "."))
+        grouping = getattr(self.cat(), "grouping", None)
+        if grouping is not None:
+            kind, note, why = grouping(provider)
+            self._set_grouping(kind, note + (f".\nNot by the provider's categories: {why}" if why and kind != "categories" else "."))
 
     def _set_grouping(self, grouping: str, note: str) -> None:
         """Say how the dataflows are grouped, quietly: in the tree's header (``Browse · by category``) and its tooltip."""
@@ -391,19 +413,24 @@ class SeriesBrowser:
         header.setText(0, f"{TREE_HEADER} · {HEADERS[grouping]}" if grouping else TREE_HEADER)
         header.setToolTip(0, note)
 
-    def _tree_item(self, cat: Any, label: str = "") -> Any:
+    def _tree_item(self, node: Any, label: str = "") -> Any:
         from PySide6 import QtWidgets
         from PySide6.QtCore import Qt
 
-        item = QtWidgets.QTreeWidgetItem([label or cat.title or cat.path])
-        item.setData(0, Qt.ItemDataRole.UserRole, cat.path)
-        item.setToolTip(0, cat.notes or cat.path)
-        if cat.provider == "sdmx" and "/" in cat.path:  # a dataflow: names are long and elided, so the whole of it
-            name = cat.title or cat.path
+        item = QtWidgets.QTreeWidgetItem([label or node.label or node.key])
+        item.setData(0, Qt.ItemDataRole.UserRole, node.key)
+        item.setData(0, KIND_ROLE, node.kind)
+        item.setToolTip(0, node.notes or node.key)
+        keyed = node.kind == "table" and "key_address" in self.offers()
+        if keyed:  # a dataflow: names are long and elided, so the whole of it
+            name = (node.info.title if node.info is not None else "") or node.label or node.key
+            notes = node.info.notes if node.info is not None else (node.notes if node.notes != name else "")
             item.setData(0, NAME_ROLE, name)
-            item.setData(0, NOTES_ROLE, cat.notes)
-            item.setToolTip(0, f"{name}\nDataflow {cat.path.partition('/')[2]}" + (f"\n\n{cat.notes}" if cat.notes else ""))
-        if not cat.leaf:
+            item.setData(0, NOTES_ROLE, notes)
+            item.setToolTip(0, f"{name}\nDataflow {node.key.partition('/')[2]}" + (f"\n\n{notes}" if notes else ""))
+        options = getattr(self.cat(), "options", None)
+        leaf = keyed or (options is not None and node.key.partition("/")[0] == options[2])
+        if not leaf:
             item.setChildIndicatorPolicy(QtWidgets.QTreeWidgetItem.ChildIndicatorPolicy.ShowIndicator)
         return item
 
@@ -418,27 +445,37 @@ class SeriesBrowser:
         path = item.data(0, Qt.ItemDataRole.UserRole)
         if not path:
             return
-        key = self.provider_key()
-        if key == "sdmx" and "/" in path:  # a dataflow
+        cat = self.cat()
+        if item.data(0, KIND_ROLE) == "table" and "key_address" in self.offers():  # a dataflow: its dimensions
             self.show_structure(path)
             return
-        if key == "worldbank" and path.startswith("country/"):
+        options = getattr(cat, "options", None)
+        if options is not None and path.partition("/")[0] == options[2]:  # a row to choose (a country)
             self.choose_countries([path.partition("/")[2]], add=True)
             return
-        if key == "dbnomics" and show and path.count("/") >= 1 and not path.split("/")[1].startswith("@"):
-            self.set_source("/".join(path.split("/")[:2]))  # a dataset: the search box now searches its series
+        source_of = getattr(cat, "source_of", None)
+        if show and source_of is not None and source_of(path):
+            self.set_source(source_of(path))  # a dataset: the search box now searches its series
         try:
-            listing = self.api.browse(key, path, refresh=self.refresh.isChecked())
+            nodes = self._ask("children", path)
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
             return
         if not item.childCount():
-            for cat in listing.categories:
-                item.addChild(self._tree_item(cat))
+            for node in nodes:
+                if node.kind != "series":
+                    item.addChild(self._tree_item(node))
             item.setData(0, 0x0101, "done")
-        if show and listing.series:
-            self._show(list(listing.series))
-            self._ok(f"{len(listing.series)} series in {item.text(0)}")
+        series = [self._info(n) for n in nodes if n.kind == "series"]
+        if show and series:
+            self._show(series)
+            self._ok(f"{len(series)} series in {item.text(0)}")
+
+    def _info(self, node: Any) -> Any:
+        """A series node's description: as the listing gave it, else its code and title."""
+        from ..catalogues import Description
+
+        return node.info or Description(self.provider_key(), node.code, title=node.label, notes=node.notes)
 
     def _items(self) -> tuple[list[Any], list[Any]]:
         """(dataflow rows, folders) of the tree, at any depth; folders innermost first."""
@@ -460,7 +497,7 @@ class SeriesBrowser:
         """Show only the dataflows whose name or code (else notes) hold every word of ``text`` (else the search box's),
         at any depth, opening the folders with any; nothing typed shows them all. The number shown (SDMX's list only:
         other providers' trees are places to browse into, and are left alone)."""
-        if self.provider_key() != "sdmx":
+        if not getattr(self.cat(), "browse_by_source", False):
             return 0
         words = (self.query.text() if text is None else text).strip()
         if text is None and self.codes_mode():  # the words are for the dataflow's codes, not the list of dataflows
@@ -500,9 +537,8 @@ class SeriesBrowser:
             return self.search_codes(words)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            found = self.api.search(self.provider_key(), words,
-                                    source=self.source_value() if self.provider_key() in ("sdmx", "worldbank", "dbnomics") else "",
-                                    refresh=self.refresh.isChecked())
+            facets = {"source": self.source_value()} if self.source.isVisibleTo(self.dialog) or self._source_facet() else {}
+            found = list(self._ask("search", words, {k: v for k, v in facets.items() if v}).items)
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
             return []
@@ -547,7 +583,7 @@ class SeriesBrowser:
     def choose_found(self, row: int) -> None:
         """Choose the code found in ``row`` of the table (as double-clicking it does), adding it to its dimension; a
         DBnomics dataset found is opened instead: its series are listed and it becomes the Source to search in."""
-        if not self.found_codes and 0 <= row < len(self.results) and self.results[row].kind == "dataset":
+        if not self.found_codes and 0 <= row < len(self.results) and self.results[row].kind != "series" and "key_address" not in self.offers():
             self.open_dataset(self.results[row].code)
             return
         if not self.found_codes or not 0 <= row < len(self.found_codes):
@@ -559,14 +595,14 @@ class SeriesBrowser:
     def open_dataset(self, code: str) -> list[Any]:
         """List a DBnomics dataset's series (``PROVIDER/DATASET``) and make it the Source, so a search is in its series."""
         try:
-            listing = self.api.browse(self.provider_key(), code, refresh=self.refresh.isChecked())
+            series = [self._info(n) for n in self._ask("children", code) if n.kind == "series"]
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
             return []
         self.set_source(code)
-        self._show(list(listing.series))
-        self._ok(f"{code}: {len(listing.series)} series listed; the search box now searches its series")
-        return list(listing.series)
+        self._show(series)
+        self._ok(f"{code}: {len(series)} series listed; the search box now searches its series")
+        return series
 
     def _show(self, found: list[Any]) -> None:
         """List series (or dataflows) in the table, in the order given: the provider's (a search's relevance)."""
@@ -667,9 +703,9 @@ class SeriesBrowser:
                  ("Source", s.source), ("Address", s.address if s.kind == "series" else "")]
         rows = "".join(f"<tr><td><b>{k}</b></td><td>{html.escape(v)}</td></tr>" for k, v in facts if v)
         notes = "".join(f"<p>{html.escape(p)}</p>" for p in s.notes.split("\n\n") if p.strip())
-        more = "<p>Double-click to list its series and search in them.</p>" if s.kind == "dataset" else ""
+        more = "<p>Double-click to list its series and search in them.</p>" if s.kind not in ("series", "dataflow") and "key_address" not in self.offers() else ""
         self.details.setHtml(f"<h3>{html.escape(s.title or s.code)}</h3><table>{rows}</table>{notes}{more}")
-        if structure and s.kind == "dataflow" and len(chosen) == 1:
+        if structure and s.kind != "series" and "key_address" in self.offers() and len(chosen) == 1:
             self.show_structure(s.code)
 
     # -- SDMX keys ----------------------------------------------------------------------------------------------------
@@ -694,7 +730,7 @@ class SeriesBrowser:
         from PySide6 import QtWidgets
 
         try:
-            structure = self.api.structure("sdmx", code, refresh=self.refresh.isChecked())
+            structure = self._ask("structure", code)
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
             return None
@@ -775,17 +811,20 @@ class SeriesBrowser:
     def _load_countries(self) -> None:
         from PySide6 import QtWidgets
 
+        options = getattr(self.cat(), "options", None)
+        if options is None:
+            return
         try:
-            listing = self.api.browse("worldbank", "countries")
+            nodes = self._ask("children", options[0], refresh=False)
         except (PyMetrixError, ConnectionError) as exc:
             self._error(exc)
             return
         self.countries.clear()
-        for cat in listing.categories:
-            code = cat.path.partition("/")[2]
-            item = QtWidgets.QListWidgetItem(f"{code}  {cat.title}")
+        for node in nodes:
+            code = node.key.partition("/")[2]
+            item = QtWidgets.QListWidgetItem(f"{code}  {node.label}")
             item.setData(0x0100, code)
-            item.setToolTip(cat.notes)
+            item.setToolTip(node.notes)
             self.countries.addItem(item)
         self.countries_loaded = True
 
@@ -808,21 +847,22 @@ class SeriesBrowser:
 
         key = self.provider_key()
         name = self.name.text().strip() or "data"
-        if key == "sdmx":
+        if "key_address" in self.offers():  # a series key built from a dataflow's dimensions
             if self.structure is None:
                 raise SpecificationError("choose a dataflow, then codes for its dimensions")
-            return LoadFromConnector("sdmx", self.key_preview.text().partition("://")[2], name=name)
+            return LoadFromConnector(key, self.key_preview.text().partition("://")[2], name=name)
         chosen = [s for s in self.selected() if s.kind == "series"]
         if not chosen:
             raise SpecificationError("select one or more series in the list")
-        if key in ("fred", "dbnomics"):
-            freqs = sorted({s.frequency for s in chosen if s.frequency})
-            if len(freqs) > 1:
-                raise SpecificationError(f"the series are {' and '.join(freqs)}: load series of one frequency at a time")
+        groups = self.cat().addresses(chosen)  # how the catalogue reads them: one frequency an address
+        if len(groups) > 1:
+            freqs = sorted({g[0].frequency for _a, g in groups if g[0].frequency})
+            raise SpecificationError(f"the series are {' and '.join(freqs)}: load series of one frequency at a time")
         options = ""
-        if key == "worldbank" and self.chosen_countries():
-            options = "country=" + ";".join(self.chosen_countries())
-        return LoadFromConnector(key, ",".join(s.code for s in chosen), name=name, options=options)
+        rows = getattr(self.cat(), "options", None)
+        if rows is not None and self.chosen_countries():
+            options = f"{rows[2]}=" + ";".join(self.chosen_countries())
+        return LoadFromConnector(key, groups[0][0].partition("://")[2], name=name, options=options)
 
     def add_to_load(self) -> Any:
         """Open File → Load from connector… filled with the codes chosen."""

@@ -238,6 +238,20 @@ class LoadFromConnector(Command):
     options: Annotated[str, Widget("text", advanced=True,
                                    help="other parameters of the address, as the connector takes them, e.g. country=WSM;TON (World Bank) "
                                         "or entity=REF_AREA (SDMX); several separated by &")] = ""
+    names: Annotated[str, Widget("text", advanced=True,
+                                 help="series renamed as they are read: code=name, e.g. GDPC1=y; UNRATE=u (empty: the names the "
+                                      "reader gives)")] = ""
+
+    def renames(self) -> dict[str, str]:
+        """``names`` as a mapping: ``"GDPC1=y; UNRATE=u"`` -> {"GDPC1": "y", "UNRATE": "u"} (separated by ``;``, or by
+        ``,`` when there is no ``;``: an SDMX flow's code may hold a comma, IMF.RES,WEO)."""
+        out = {}
+        text = self.names
+        for part in (p.strip() for p in text.split(";" if ";" in text else ",")):
+            if part:
+                code, _, name = part.rpartition("=")
+                out[code.strip()] = name.strip()
+        return out
 
     def _connector(self) -> Any:
         from ..io import connectors
@@ -272,6 +286,9 @@ class LoadFromConnector(Command):
                 errors.append(f"the {self.provider} connector takes no {label}: leave it empty")
         bad = [p for p in self.options.split("&") if p.strip() and "=" not in p]
         errors += [f"write each option as name=value, not {p.strip()!r}" for p in bad]
+        for code, new_name in self.renames().items():
+            if not code or not new_name.isidentifier():
+                errors.append(f"write each name as code=name, with a valid series name, not {code}={new_name}".rstrip("="))
         if self.vintage.strip():
             if not conn.vintage:
                 errors.append(f"the {self.provider} connector keeps no vintages: leave Vintage empty for the latest data")
@@ -285,8 +302,9 @@ class LoadFromConnector(Command):
     def to_call(self) -> Any:
         from ..calls import make_call
 
+        names = {"names": self.renames()} if self.names.strip() else {}
         return make_call("pymetrix:dataset.read", output=self.name, recorded_by=self.command_id, source=self.address(),
-                         vintage=self.vintage.strip() or "latest")
+                         vintage=self.vintage.strip() or "latest", **names)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

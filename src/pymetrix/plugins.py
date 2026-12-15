@@ -35,7 +35,7 @@ from typing import Any
 from .errors import NotFoundError, PluginUnavailable
 from ._version import __version__
 
-API = "1.16"  # 1.1 (additive): the app's workspaces, menus and panels; results' stage and next steps; 1.2: report templates, example datasets;
+API = "1.17"  # 1.1 (additive): the app's workspaces, menus and panels; results' stage and next steps; 1.2: report templates, example datasets;
 # 1.3: session observers (pymetrix.commands.events) and project attachments; 1.4: migration, call_migration and
 # renamed_arguments, for renaming a call's arguments or a dialog's fields; 1.5: who acted (SessionEvent.actor, Actor); 1.6: report notes
 # (ReportNote: a line per reported result, under the plugin's heading); 1.7 (additive): AppInterface.open_demo(name), a panel
@@ -61,6 +61,8 @@ API = "1.16"  # 1.1 (additive): the app's workspaces, menus and panels; results'
 # 1.16 (additive): what pymetrix-macro (the DSGE layer, moved out of the core) needs: pymetrix.expr, pymetrix.mcmc and
 # pymetrix.nuts stable; the engine's parts, recording and provenance helpers, the dialogs' text helpers, register_real_time
 # and RealTimeRun, check_eviews, and the views, figures and samplers' parts it shares (extension._PUBLIC lists them).
+# 1.17 (additive): catalogues for Data → Get data… (pymetrix.catalogues): register_catalogue, Catalogue, CatalogueNode,
+# CatalogueDescription, CataloguePage, CatalogueFacet, catalogue_page and short_name; a data plugin registers one beside its reader.
 # A plugin that needs a newer minor version than this pymetrix's says so in PluginInfo.api, and is
 # shown as unavailable (with the upgrade to make) and not loaded, when its module imports
 SUPPORTED_APIS = ("1",)  # the current major version and, once there is one, the previous
