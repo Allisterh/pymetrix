@@ -445,3 +445,10 @@ def test_one_answer_larger_than_the_cache_does_not_empty_it(net):
     finally:
         C.configure_cache(max_bytes=64 * 1024 * 1024)
 
+
+def test_one_renamed_series_whose_code_holds_a_comma():
+    # an SDMX dataflow of another agency is AGENCY,ID (IMF/IMF.RES,WEO); one name alone is written with no semicolon
+    cmd = LoadFromConnector("sdmx", "IMF/IMF.RES,WEO/A.USA.NGDP", name="weo", names="IMF/IMF.RES,WEO/A.USA.NGDP=ngdp")
+    assert cmd.renames() == {"IMF/IMF.RES,WEO/A.USA.NGDP": "ngdp"}
+    assert cmd.validate(Session()) == []
+    assert LoadFromConnector("fred", "GDPC1,UNRATE", names="GDPC1=y, UNRATE=u").renames() == {"GDPC1": "y", "UNRATE": "u"}

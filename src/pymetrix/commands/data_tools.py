@@ -244,10 +244,13 @@ class LoadFromConnector(Command):
 
     def renames(self) -> dict[str, str]:
         """``names`` as a mapping: ``"GDPC1=y; UNRATE=u"`` -> {"GDPC1": "y", "UNRATE": "u"} (separated by ``;``, or by
-        ``,`` when there is no ``;``: an SDMX flow's code may hold a comma, IMF.RES,WEO)."""
+        ``,`` when there is no ``;`` and every part has its ``=``: an SDMX flow's code may hold a comma, IMF.RES,WEO)."""
         out = {}
         text = self.names
-        for part in (p.strip() for p in text.split(";" if ";" in text else ",")):
+        parts = text.split(";" if ";" in text else ",")
+        if ";" not in text and not all("=" in p for p in parts if p.strip()):
+            parts = [text]  # one name whose code holds a comma (IMF/IMF.RES,WEO/A.USA.NGDP=ngdp), not several
+        for part in (p.strip() for p in parts):
             if part:
                 code, _, name = part.rpartition("=")
                 out[code.strip()] = name.strip()

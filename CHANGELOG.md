@@ -101,6 +101,9 @@
 
 - **The connectors' cache:** an answer larger than the whole cache (`configure_cache(max_bytes=...)`) is no longer
   kept, which pushed every other entry out first and then itself; it is read and used, and the others stay.
+- **Load from connector's Names:** one name for a series whose code holds a comma (an SDMX dataflow of another agency,
+  `IMF/IMF.RES,WEO/A.USA.NGDP=ngdp`) was split at the comma and refused, so Get data could not read such a series
+  with its short name.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
