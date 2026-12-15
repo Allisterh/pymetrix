@@ -50,6 +50,19 @@
   labs, a command that runs a lab from start to finish, timings, what to run live, the questions and their answers,
   the same steps in the app, and common problems.
 
+### Changed
+
+- **Downloads are capped at 200 MB** (`pymetrix.ext.connectors.download_limit()`): every connector (FRED, the World
+  Bank, the SDMX providers, DBnomics, Statistics Canada, the Bank of Canada, philly://) and ALFRED reads an answer in
+  chunks and stops, with an error naming the address and the limit, once it is larger (or says it will be).
+  `set_download_limit(mb)` or `PYMETRIX_MAX_DOWNLOAD_MB` sets another. Connectors fetch only https:// and http://
+  addresses, and `register_sdmx_provider` takes only those.
+- **Provider XML is parsed with no document type declaration:** an SDMX answer (data, dataflows, categories, code
+  lists) that declares a DOCTYPE or entities is refused before anything is expanded (`pymetrix.ext.safe_xml`).
+- **The Philadelphia Fed's workbooks are checked before they are opened:** one that would unzip to more than 256 MB
+  or into more than 1,000 parts, or whose XML declares a DOCTYPE, is refused (`philly.MAX_WORKBOOK_MB`,
+  `MAX_WORKBOOK_PARTS`).
+
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 
 The main additions, each detailed in its section below:

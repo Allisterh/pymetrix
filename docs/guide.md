@@ -1508,6 +1508,11 @@ empties it and `connectors.configure_cache(search_ttl=..., metadata_ttl=..., ena
 changes it. Requests are kept by their address with any key taken out. An institution's SDMX
 service becomes searchable with `register_sdmx_provider(name, url, structure_url=..., agency=...)`.
 
+A download is read up to 200 MB: a larger answer is refused with an error naming the address and the limit, which
+`pymetrix.ext.connectors.set_download_limit(mb)` (for the session) or `PYMETRIX_MAX_DOWNLOAD_MB` raises. Connectors
+fetch only https:// and http:// addresses; provider XML that declares a DOCTYPE or entities is not read, and a
+Philadelphia Fed workbook is opened only if it unzips to at most 256 MB.
+
 ## EViews workfiles (the EViews plugin)
 
 pymetrix does not read EViews's binary workfiles (`.wf1`). The supported way in is to save the workfile from EViews as

@@ -1,0 +1,271 @@
+"""The connectors' limits on what they read: a download is capped (in chunks, with an error naming the address and the
+limit), only https:// and http:// addresses are fetched, provider XML that declares a DOCTYPE is refused before
+anything is expanded, an RTDSM workbook is unzipped only within its limits, and the new providers (ABS, BBK, ILO, UNSD,
+philly://) are not asked while a project that is not trusted is opened. Never the network: urlopen is replaced."""
+
+from __future__ import annotations
+
+import io
+import xml.etree.ElementTree as ET
+import zipfile
+
+import pytest
+
+from pymetrix import Dataset
+from pymetrix.errors import SpecificationError
+from pymetrix.ext import (
+    browse_folders,
+    canada,
+    connector_search,
+    safe_xml,
+    sdmx_structure,
+)
+from pymetrix.ext import connectors as ext
+from pymetrix.models.source_files import ReadOutsideProject, confined_to_project
+
+LAUGHS = b"""<?xml version="1.0"?>
+<!DOCTYPE lolz [
+ <!ENTITY lol "lol">
+ <!ENTITY lol1 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
+ <!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">
+ <!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">
+]>
+<message:Structure xmlns:message="urn:x"><Text>&lol3;</Text></message:Structure>"""
+EXTERNAL = b"""<?xml version="1.0"?>
+<!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><r>&x;</r>"""
+
+
+class _Response:
+    def __init__(self, body: bytes, length: str | None = None) -> None:
+        self._body = io.BytesIO(body)
+        self.headers = {} if length is None else {"Content-Length": length}
+        self.sizes: list[int] = []
+
+    def read(self, n: int = -1) -> bytes:
+        self.sizes.append(n)
+        return self._body.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+@pytest.fixture()
+def limit():
+    yield ext.set_download_limit
+    ext.set_download_limit(None)
+
+
+@pytest.fixture()
+def answer(monkeypatch):
+    """urlopen answers with the body given (and records the requests), never the network."""
+    sent = []
+
+    def use(body: bytes, length: str | None = None):
+        def urlopen(request, timeout=None):
+            sent.append(request)
+            return _Response(body, length)
+
+        monkeypatch.setattr(ext.urllib.request, "urlopen", urlopen)
+        return sent
+
+    return use
+
+
+# -- the download limit -------------------------------------------------------------------------------------------------
+
+
+def test_download_limit_default_environment_and_setting(monkeypatch, limit):
+    monkeypatch.delenv("PYMETRIX_MAX_DOWNLOAD_MB", raising=False)
+    assert ext.download_limit() == ext.MAX_DOWNLOAD_MB * 2**20
+    monkeypatch.setenv("PYMETRIX_MAX_DOWNLOAD_MB", "1.5")
+    assert ext.download_limit() == int(1.5 * 2**20)
+    limit(2)
+    assert ext.download_limit() == 2 * 2**20  # the session's setting wins
+    limit(None)
+    assert ext.download_limit() == int(1.5 * 2**20)
+    with pytest.raises(SpecificationError):
+        limit(0)
+    monkeypatch.setenv("PYMETRIX_MAX_DOWNLOAD_MB", "lots")
+    with pytest.raises(SpecificationError, match="PYMETRIX_MAX_DOWNLOAD_MB"):
+        ext.download_limit()
+
+
+def test_get_reads_in_chunks_within_the_limit(answer, limit):
+    limit(1)
+    body = b"x" * (300 * 1024)
+    answer(body)
+    assert ext._get("https://data.example.org/a.csv") == body
+
+
+def test_get_refuses_an_answer_over_the_limit_while_reading(answer, limit):
+    limit(0.25)
+    answer(b"x" * (2**20))  # no Content-Length: refused once more than the limit has come
+    with pytest.raises(ext.DownloadTooLarge, match=r"https://data\.example\.org/big\.csv.*0\.25 MB") as caught:
+        ext._get("https://data.example.org/big.csv")
+    assert isinstance(caught.value, ConnectionError)
+
+
+def test_get_refuses_a_declared_length_over_the_limit_before_reading(limit):
+    limit(1)
+    response = _Response(b"", length=str(5 * 2**20))
+    with pytest.raises(ext.DownloadTooLarge):
+        ext.read_limited(response, "https://data.example.org/big.csv")
+    assert response.sizes == []  # nothing read
+
+
+def test_the_limit_error_leaves_out_an_api_key(answer, limit):
+    limit(0.001)
+    answer(b"x" * 4096)
+    with pytest.raises(ext.DownloadTooLarge) as caught:
+        ext._get("https://api.stlouisfed.org/fred/series/observations?series_id=GDPC1&api_key=abcdef0123456789")
+    assert "abcdef0123456789" not in str(caught.value)
+
+
+def test_statistics_canada_fetch_is_capped_too(answer, limit):
+    limit(0.001)
+    answer(b"[" + b"1," * 4096 + b"1]")
+    with pytest.raises(ext.DownloadTooLarge):
+        canada._fetch("https://www150.statcan.gc.ca/t1/wds/rest/getAllCubesListLite")
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://example.org/x", "data:text/plain,hello"])
+def test_only_web_addresses_are_fetched(answer, url):
+    sent = answer(b"never")
+    with pytest.raises(SpecificationError, match="https://"):
+        ext._get(url)
+    with pytest.raises(SpecificationError, match="https://"):
+        canada._fetch(url)
+    assert sent == []
+
+
+def test_a_registered_provider_is_a_web_address():
+    with pytest.raises(SpecificationError, match="https://"):
+        ext.register_sdmx_provider("LOCAL", "file:///tmp/{flow}/{key}")
+    with pytest.raises(SpecificationError, match="https://"):
+        ext.register_sdmx_provider("LOCAL", "https://x.example.org/{flow}/{key}", structure_url="file:///tmp")
+    assert "LOCAL" not in ext.sdmx_providers()
+
+
+# -- provider XML -------------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("payload", [LAUGHS, EXTERNAL, LAUGHS.decode()])
+def test_xml_with_a_doctype_is_refused(payload):
+    with pytest.raises(safe_xml.RefusedXML, match="DOCTYPE"):
+        safe_xml.fromstring(payload)
+    with pytest.raises(ET.ParseError):  # what the callers already catch
+        safe_xml.fromstring(payload)
+
+
+def test_xml_without_a_doctype_parses_as_elementtree_does():
+    text = b'<?xml version="1.0" encoding="UTF-8"?><m:S xmlns:m="urn:m"><m:T a="1">caf\xc3\xa9</m:T></m:S>'
+    root = safe_xml.fromstring(text)
+    assert root.tag == "{urn:m}S" and root[0].text == "café" and root[0].attrib == {"a": "1"}
+    with pytest.raises(ET.ParseError):
+        safe_xml.fromstring(b"<a><b></a>")
+
+
+def test_sdmx_xml_answers_with_a_doctype_are_refused(monkeypatch):
+    monkeypatch.setattr(ext, "_get", lambda url, headers=None: LAUGHS)
+    with pytest.raises(ET.ParseError, match="DOCTYPE"):
+        ext.read_sdmx("sdmx://ECB/EXR/M.USD.EUR.SP00.A")
+    with pytest.raises(ET.ParseError, match="DOCTYPE"):
+        browse_folders.parse_categories(LAUGHS)
+    with pytest.raises(ET.ParseError, match="DOCTYPE"):
+        connector_search.SdmxSearch().dataflows("ABS", lambda url, kind="metadata": LAUGHS)
+
+
+def test_the_search_and_structure_modules_parse_through_the_guard():
+    import inspect
+
+    for module in (ext, connector_search, sdmx_structure, browse_folders):
+        assert "ET.fromstring(" not in inspect.getsource(module), module.__name__
+
+
+# -- RTDSM workbooks ----------------------------------------------------------------------------------------------------
+
+
+def _zip(parts: dict[str, bytes], compression=zipfile.ZIP_DEFLATED) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", compression) as z:
+        for name, data in parts.items():
+            z.writestr(name, data)
+    return out.getvalue()
+
+
+def test_a_workbook_that_would_unzip_too_far_is_refused(monkeypatch):
+    from pymetrix.ext import philly
+
+    monkeypatch.setattr(philly, "MAX_WORKBOOK_MB", 1)
+    bomb = _zip({"xl/worksheets/sheet1.xml": b"\0" * (4 * 2**20)})  # 4 MB of zeros, a few kilobytes zipped
+    assert len(bomb) < 64 * 1024
+    with pytest.raises(SpecificationError, match="unzip"):
+        philly.parse_workbook(bomb, "ROUTPUT")
+
+
+def test_a_workbook_of_too_many_parts_is_refused(monkeypatch):
+    from pymetrix.ext import philly
+
+    monkeypatch.setattr(philly, "MAX_WORKBOOK_PARTS", 10)
+    many = _zip({f"xl/p{i}.bin": b"" for i in range(11)})
+    with pytest.raises(SpecificationError, match="parts"):
+        philly.parse_workbook(many, "ROUTPUT")
+
+
+def test_a_workbook_whose_xml_declares_a_doctype_is_refused():
+    from pymetrix.ext import philly
+
+    with pytest.raises(SpecificationError, match="DOCTYPE"):
+        philly.parse_workbook(_zip({"[Content_Types].xml": b"<Types/>", "xl/worksheets/sheet1.xml": LAUGHS}), "ROUTPUT")
+
+
+def test_what_is_not_a_workbook_is_refused_before_openpyxl():
+    from pymetrix.ext import philly
+
+    with pytest.raises(SpecificationError, match="not an xlsx"):
+        philly.parse_workbook(b"<html>not found</html>", "ROUTPUT")
+
+
+def test_a_real_workbook_still_reads():
+    openpyxl = pytest.importorskip("openpyxl")
+    from pymetrix.ext import philly
+
+    book = openpyxl.Workbook()
+    book.active.append(["DATE", "ROUTPUT65Q4", "ROUTPUT66Q1"])
+    book.active.append(["1965:Q1", 600.0, 601.0])
+    out = io.BytesIO()
+    book.save(out)
+    frame = philly.parse_workbook(out.getvalue(), "ROUTPUT")
+    assert list(frame.columns) == ["1965Q4", "1966Q1"]
+
+
+# -- a project that is not trusted ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("address", ["sdmx://ABS/CPI/1.10001.10.50.Q", "sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01",
+                                     "sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/A.AUS", "sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A",
+                                     "philly://ROUTPUT"])
+def test_new_providers_are_not_asked_from_a_project_that_is_not_trusted(answer, address):
+    from pymetrix.ext import philly
+
+    sent = answer(b"never")
+    reader = philly.read_philly if address.startswith("philly") else ext.read_sdmx
+    with confined_to_project():
+        with pytest.raises(ReadOutsideProject):
+            Dataset.read(address)
+        with pytest.raises(ReadOutsideProject):
+            reader(address)  # the connector's own fetch refuses too, not only Dataset.read
+    assert sent == []
+
+
+def test_philly_vintages_are_not_asked_from_a_project_that_is_not_trusted(answer, monkeypatch, tmp_path):
+    from pymetrix.vintages import read_vintages
+
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path))
+    sent = answer(b"never")
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("philly://ROUTPUT", cache=False)
+    assert sent == []
