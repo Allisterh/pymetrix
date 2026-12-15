@@ -23,16 +23,16 @@ from pymetrix.ext import (
 from pymetrix.ext import connectors as ext
 from pymetrix.models.source_files import ReadOutsideProject, confined_to_project
 
-LAUGHS = b"""<?xml version="1.0"?>
-<!DOCTYPE lolz [
- <!ENTITY lol "lol">
- <!ENTITY lol1 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
- <!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">
- <!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">
+NESTED_ENTITIES = b"""<?xml version="1.0"?>
+<!DOCTYPE doc [
+ <!ENTITY e "x">
+ <!ENTITY e1 "&e;&e;&e;&e;&e;&e;&e;&e;&e;&e;">
+ <!ENTITY e2 "&e1;&e1;&e1;&e1;&e1;&e1;&e1;&e1;&e1;&e1;">
+ <!ENTITY e3 "&e2;&e2;&e2;&e2;&e2;&e2;&e2;&e2;&e2;&e2;">
 ]>
-<message:Structure xmlns:message="urn:x"><Text>&lol3;</Text></message:Structure>"""
+<message:Structure xmlns:message="urn:x"><Text>&e3;</Text></message:Structure>"""
 EXTERNAL = b"""<?xml version="1.0"?>
-<!DOCTYPE r [<!ENTITY x SYSTEM "file:///etc/passwd">]><r>&x;</r>"""
+<!DOCTYPE r [<!ENTITY x SYSTEM "file:///nonexistent">]><r>&x;</r>"""
 
 
 class _Response:
@@ -131,7 +131,7 @@ def test_statistics_canada_fetch_is_capped_too(answer, limit):
         canada._fetch("https://www150.statcan.gc.ca/t1/wds/rest/getAllCubesListLite")
 
 
-@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://example.org/x", "data:text/plain,hello"])
+@pytest.mark.parametrize("url", ["file:///nonexistent", "ftp://example.org/x", "data:text/plain,hello"])
 def test_only_web_addresses_are_fetched(answer, url):
     sent = answer(b"never")
     with pytest.raises(SpecificationError, match="https://"):
@@ -152,7 +152,7 @@ def test_a_registered_provider_is_a_web_address():
 # -- provider XML -------------------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("payload", [LAUGHS, EXTERNAL, LAUGHS.decode()])
+@pytest.mark.parametrize("payload", [NESTED_ENTITIES, EXTERNAL, NESTED_ENTITIES.decode()])
 def test_xml_with_a_doctype_is_refused(payload):
     with pytest.raises(safe_xml.RefusedXML, match="DOCTYPE"):
         safe_xml.fromstring(payload)
@@ -169,13 +169,13 @@ def test_xml_without_a_doctype_parses_as_elementtree_does():
 
 
 def test_sdmx_xml_answers_with_a_doctype_are_refused(monkeypatch):
-    monkeypatch.setattr(ext, "_get", lambda url, headers=None: LAUGHS)
+    monkeypatch.setattr(ext, "_get", lambda url, headers=None: NESTED_ENTITIES)
     with pytest.raises(ET.ParseError, match="DOCTYPE"):
         ext.read_sdmx("sdmx://ECB/EXR/M.USD.EUR.SP00.A")
     with pytest.raises(ET.ParseError, match="DOCTYPE"):
-        browse_folders.parse_categories(LAUGHS)
+        browse_folders.parse_categories(NESTED_ENTITIES)
     with pytest.raises(ET.ParseError, match="DOCTYPE"):
-        connector_search.SdmxSearch().dataflows("ABS", lambda url, kind="metadata": LAUGHS)
+        connector_search.SdmxSearch().dataflows("ABS", lambda url, kind="metadata": NESTED_ENTITIES)
 
 
 def test_the_search_and_structure_modules_parse_through_the_guard():
@@ -200,10 +200,10 @@ def test_a_workbook_that_would_unzip_too_far_is_refused(monkeypatch):
     from pymetrix.ext import philly
 
     monkeypatch.setattr(philly, "MAX_WORKBOOK_MB", 1)
-    bomb = _zip({"xl/worksheets/sheet1.xml": b"\0" * (4 * 2**20)})  # 4 MB of zeros, a few kilobytes zipped
-    assert len(bomb) < 64 * 1024
+    large = _zip({"xl/worksheets/sheet1.xml": b"\0" * (4 * 2**20)})  # 4 MB of zeros, a few kilobytes zipped
+    assert len(large) < 64 * 1024
     with pytest.raises(SpecificationError, match="unzip"):
-        philly.parse_workbook(bomb, "ROUTPUT")
+        philly.parse_workbook(large, "ROUTPUT")
 
 
 def test_a_workbook_of_too_many_parts_is_refused(monkeypatch):
@@ -219,7 +219,7 @@ def test_a_workbook_whose_xml_declares_a_doctype_is_refused():
     from pymetrix.ext import philly
 
     with pytest.raises(SpecificationError, match="DOCTYPE"):
-        philly.parse_workbook(_zip({"[Content_Types].xml": b"<Types/>", "xl/worksheets/sheet1.xml": LAUGHS}), "ROUTPUT")
+        philly.parse_workbook(_zip({"[Content_Types].xml": b"<Types/>", "xl/worksheets/sheet1.xml": NESTED_ENTITIES}), "ROUTPUT")
 
 
 def test_what_is_not_a_workbook_is_refused_before_openpyxl():
