@@ -4,10 +4,10 @@ Draft roadmap for discussion, October 2026.
 
 This roadmap is founder-led until the project has active maintainers beyond the project lead. It is intended to make early review more concrete, not to lock the project into a fixed public plan.
 
-> **Where things stand (14 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
-> the development build 0.1.0a28 is on PyPI as a pre-release (`pip install --pre pymetrix`), with eight first-party
-> plugins (pymetrix-finance and pymetrix-eviews 0.1.0a4; pymetrix-guide, pymetrix-labbook and pymetrix-macro 0.1.0a3;
-> pymetrix-assistant and pymetrix-fiscal 0.1.0a2; pymetrix-seasonal 0.1.0a1). The first demos have not been scheduled yet.** The three demos, built from a wheel into
+> **Where things stand (16 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
+> the development build 0.1.0a29 is on PyPI as a pre-release (`pip install --pre pymetrix`), with eight first-party
+> plugins (pymetrix-finance 0.1.0a5; pymetrix-eviews 0.1.0a4; pymetrix-guide, pymetrix-labbook and pymetrix-macro
+> 0.1.0a3; pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal 0.1.0a2). The first demos have not been scheduled yet.** The three demos, built from a wheel into
 > a clean environment, run end to end as notebooks and in the app, and the modelling side is checked against Dynare
 > 6.0 (fs2000, Smets-Wouters). The documentation is published as a site, [docs.pymetrix.org](https://docs.pymetrix.org),
 > with a [design principles](principles.md) page, How do I walkthroughs, API pages by area and a validation register.
@@ -31,6 +31,11 @@ This roadmap is founder-led until the project has active maintainers beyond the 
 >   zero-lower-bound demos), with stories for them on pymetrix.org; added the Pacific Data Hub, DBnomics, Statistics
 >   Canada and Bank of Canada connectors, the tF procedure and exact weak-instrument-robust sets, and order-free news
 >   and bands from past errors in nowcasting; and made results go out of date whenever a dataset's steps' inputs change.
+> - **0.1.0a29** added Data → Get data… (one dialog to browse, search and read every store, through catalogues), four
+>   more SDMX providers and the Philadelphia Fed's real-time vintages, forecasts plotted against outturns and
+>   probability backtests, a forecast comparison demo with a walkthrough for teaching a forecasting session and a
+>   Treasury yield curve demo; and capped downloads, kept redirects to the web and refused XML with a document type
+>   declaration.
 >
 > The [changelog](../CHANGELOG.md) has the detail. Decisions already taken are recorded in
 > [GOVERNANCE.md](../GOVERNANCE.md#decided); this page marks them below.

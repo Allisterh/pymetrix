@@ -167,8 +167,8 @@ PyPI, released when it changes, by the same `release` workflow:
    PyPI. The plugin-floors job (scope `release`, `scripts/check_plugin_floors.py`) installs each plugin's wheel with
    that release from PyPI and runs its tests outside the checkout, with the other first-party plugins its `[test]`
    extra names (pymetrix-ha's names pymetrix-macro), built from the checkout. Its `PENDING` names a plugin that already needs the
-   next pymetrix, which waits for that release (none now; pymetrix-guide, whose guided Lab 3 loads the `us_macro`
-   example data, left it at 0.1.0a28). pymetrix-macro is released with the pymetrix it needs, the two in step while the extension
+   next pymetrix, which waits for that release (none now; pymetrix-psets, which registers its catalogue with
+   `pymetrix.catalogues` (extension API 1.17), left it at 0.1.0a29). pymetrix-macro is released with the pymetrix it needs, the two in step while the extension
    API changes.
 2. Commit, wait for CI, and tag the commit `<plugin>-v<version>` (`pymetrix-seasonal-v0.1.0`, say), as in step 5.
 3. Actions → release → Run workflow, on that tag, with the plugin chosen as the package. It checks that the tag and

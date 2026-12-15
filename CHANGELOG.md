@@ -1,14 +1,45 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
+
+The main additions, each detailed in its section below:
+
+- **Data → Get data…:** one dialog to browse, search and read every store's series (SDMX, FRED and ALFRED, the World
+  Bank, DBnomics, `philly://`, PSETS), through catalogues that plugins can register (extension API 1.17); API keys
+  kept in the system keychain.
+- **Data:** SDMX connectors for the Australian Bureau of Statistics, the Deutsche Bundesbank, the ILO and the UN
+  Statistics Division; vintages from the Philadelphia Fed's Real-Time Data Set for Macroeconomists (`philly://`), for
+  revision analysis and real-time backtests with no key.
+- **Forecast evaluation:** a backtest's forecasts drawn against what happened (Forecast → Plot forecasts and
+  outturns…), and probability backtests scored by Murphy's decomposition of the Brier score, event forecasts with
+  Pesaran and Timmermann's test, and the ROC curve (Forecast → Evaluate probability forecasts…).
+- **Teaching forecasting:** a forecast comparison demo (can we tell which forecast of US inflation is best?) and
+  [Teaching a forecasting session](docs/teaching-forecasting.md), an instructor's walkthrough for a class of two and a
+  half hours; a Treasury yield curve demo on the finance plugin. pymetrix.org tells both as stories.
+- **Safer downloads:** every connector's download is capped (200 MB by default), redirects are followed only to the
+  web, provider XML with a document type declaration is refused, and the Philadelphia Fed's workbooks are checked
+  before they are opened; the connectors' cache is limited in size.
+- **Plugins:** pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the same limit;
+  pymetrix-psets registers a catalogue for Get data.
+
+**Results that change:** the Berkowitz test of PITs no longer cuts PITs far in the tails, so a density missed by more
+than 6.4 standard deviations now fails it more clearly (in the forecast comparison demo every density now fails);
+probability forecasts of exactly 0.3, 0.6 or 0.7 move up a bin in `Backtest.calibration`; `pesaran_timmermann`
+refuses samples in which every forecast or every outcome is the same, where it gave 0.5; `Backtest.plot` draws
+forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy()`); a connector's answer larger than
+200 MB is refused. See Changed and Fixed.
 
 ### Added
 
 - **Data → Get data…:** one dialog to browse, search and read every store's series: a source picker, a tree, a search
   box with facets and counts, results a page at a time, a metadata pane (title, units, frequency, source line, licence
   or terms, last update, ALFRED's vintages), a key builder for SDMX dataflows and a basket of series with editable
-  short names (made from the codes). Read records ordinary `Dataset.read` steps, shown first as code. Catalogue calls
-  run off the interface thread, can be cancelled, and are cached; **Clear cache** forgets them.
+  short names (made from the codes). Read records ordinary `Dataset.read` steps, shown first as code, and checks every
+  step of the basket before reading any, so a basket with one step that cannot run is refused whole, with every
+  reason. Catalogue calls (the SDMX key builder's included) run off the interface thread, can be cancelled, and are
+  cached; **Clear cache** forgets them. A provider registered with `register_sdmx_provider` is offered at once. The
+  dialog fits a laptop screen (Read and Close in view at 1366 by 768), tabs in reading order, keeps the codes in view
+  beside long titles (the full title is the cell's tooltip), and asks FRED nothing until a key is given.
 - **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, catalogue)` beside
   `register_reader`, through the same `pymetrix.io` entry point and trust rules; a `Catalogue` answers
   `children(node)`, `search(text, facets, page, size)`, `facets()`, `describe(code)` and `dimensions(code)`, those
@@ -17,23 +48,28 @@
   File → Browse series… now asks providers through them. Saved requests and data snapshots are the next phase.
 - **API keys in the system keychain:** `connectors.remember_api_key("fred", key)` (and Get data's *Remember*) keeps a
   key in the operating system's keychain through the optional `keyring` package; `api_key` finds it there;
-  `forget_api_key` removes it. Never in a project, a script, the cache or a log.
+  `forget_api_key` removes it. Never in a project, a script, the cache or a log. Without `keyring`, Get data keeps the
+  key for the session only and leaves *Remember* unticked.
 - **`Dataset.read(..., names={code: name})`** renames series as they are read; Load from connector… has a *Names*
-  field for it.
-
-### Changed
-
-- The connectors' cache on disk is limited in size (64 MiB, `configure_cache(max_bytes=...)`; the oldest entries go
-  first), and `connectors.clear_cache()` also forgets the catalogues' answers remembered in the session.
-- **Probability backtests:** a logit or probit backtest's forecasts of a 0/1 event, re-estimated at each origin on
-  an expanding or rolling window, are scored by Murphy's decomposition of the Brier score
-  (`Backtest.brier_decomposition`, and `pymetrix.stats.murphy_decomposition` for any probabilities), the hit and
-  false-alarm rates and Kuipers score of forecasting the event at a threshold with Pesaran and Timmermann's test
-  (`event_forecasts`, `direction_test`), and the ROC curve (`roc`, `plot_roc`), beside the Brier, log score and ROC
-  area they had. `probability_evaluation` gives them all for one horizon in a table, which **Forecast → Evaluate
-  probability forecasts…** records; the backtest's window adds the views Brier decomposition, Event forecasts and ROC,
-  and its Tests view the Pesaran-Timmermann p-value. The guide's worked example forecasts US recessions a year ahead
-  from the 10-year less 3-month Treasury spread (the finance plugin's `treasury_yields` and the NBER's dates).
+  field for it (a code that holds a comma, such as another agency's SDMX dataflow, takes a name too).
+- **Four more SDMX providers:** the Australian Bureau of Statistics (`sdmx://ABS/CPI/1.10001.10.50.Q`, also
+  `AUSSTATS`), the Deutsche Bundesbank (`sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01`, also `BUNDESBANK`), the ILO
+  (`sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/...`, also `ILOSTAT`) and the UN Statistics Division (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/...`,
+  also `UNDATA`: the SDG Global Database and UNdata through data.un.org's SDMX service). Their dataflows are searchable
+  in File → Browse series… and Get data, and each dataset keeps the provider's licence or terms of use
+  (`meta.license`): CC BY 4.0 for the ABS, the Bundesbank's, ILOSTAT's and UNdata's terms for the others. The
+  Bundesbank, the ILO and UNSD are asked for SDMX-CSV by the request's Accept header; the Bundesbank's units, scale and
+  English titles are read from its own attributes (`BBK_UNIT`, `BBK_UNIT_MULT`, `BBK_TITLE_ENG`).
+- **Vintages from the Philadelphia Fed's Real-Time Data Set for Macroeconomists** (`read_vintages("philly://ROUTPUT")`,
+  `Dataset.read("philly://ROUTPUT?vintage=1998Q4")`, `pymetrix.ext.philly`). The Bank's workbook of a variable
+  (ROUTPUT, NOUTPUT, P, RCON, EMPLOY, RUC, CPI...) is read with no key into the same `VintageTable` ALFRED gives, so
+  revision analysis, `as_of` and real-time backtests (`nowcast_backtest(..., vintages=)`) take it; Vintages from
+  ALFRED… with a `philly://` address asks for no FRED key. Each vintage is dated as the RTDSM's documentation dates
+  it: a quarterly vintage the 15th of its quarter's middle month (1965Q4: 15 November 1965), a monthly one
+  (`?vintages=monthly`) the 15th of its month; `#N/A` cells are missing. The workbook is kept in the ALFRED cache by
+  the same rules; the table keeps the RTDSM's units and the Bank's terms (new `units` and `license` fields), and
+  `Dataset.read` reads one vintage (a label, or a date: the vintage in force that day) or the latest, with the source,
+  units, vintage date and terms recorded.
 - **Forecasts and outturns:** `Backtest.plot(variable, horizon)` now draws the forecasts at one horizon against what
   happened, by the period forecast (with the central 90% interval for normal densities, and, for a logit or probit's
   probabilities, the periods of the event shaded); `backtest_figure` puts several backtests' forecasts in one chart
@@ -41,23 +77,31 @@
   outturns** view, and **Forecast → Plot forecasts and outturns…** (also under Next in a backtest's window) records
   the chart as a step. The forecast comparison demo opens on it. The RMSE by horizon, what `plot()` drew before, is
   `plot_accuracy()` and still the **Graph** view.
-- **Four more SDMX providers:** the Australian Bureau of Statistics (`sdmx://ABS/CPI/1.10001.10.50.Q`, also
-  `AUSSTATS`), the Deutsche Bundesbank (`sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01`, also `BUNDESBANK`), the ILO
-  (`sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/...`, also `ILOSTAT`) and the UN Statistics Division (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/...`,
-  also `UNDATA`: the SDG Global Database and UNdata through data.un.org's SDMX service). Their dataflows are searchable
-  in File → Browse series…, and each dataset keeps the provider's licence or terms of use (`meta.license`): CC BY 4.0
-  for the ABS, the Bundesbank's, ILOSTAT's and UNdata's terms for the others. The Bundesbank, the ILO and UNSD are
-  asked for SDMX-CSV by the request's Accept header; the Bundesbank's units, scale and English titles are read from
-  its own attributes (`BBK_UNIT`, `BBK_UNIT_MULT`, `BBK_TITLE_ENG`).
-- **Vintages from the Philadelphia Fed's Real-Time Data Set for Macroeconomists** (`read_vintages("philly://ROUTPUT")`,
-  `Dataset.read("philly://ROUTPUT?vintage=1998Q4")`, `pymetrix.ext.philly`). The Bank's workbook of a variable
-  (ROUTPUT, NOUTPUT, P, RCON, EMPLOY, RUC, CPI...) is read with no key into the same `VintageTable` ALFRED gives, so
-  revision analysis, `as_of` and real-time backtests (`nowcast_backtest(..., vintages=)`) take it. Each vintage is
-  dated as the RTDSM's documentation dates it: a quarterly vintage the 15th of its quarter's middle month (1965Q4: 15
-  November 1965), a monthly one (`?vintages=monthly`) the 15th of its month; `#N/A` cells are missing. The workbook is
-  kept in the ALFRED cache by the same rules; the table keeps the RTDSM's units and the Bank's terms (new `units` and
-  `license` fields), and `Dataset.read` reads one vintage (a label, or a date: the vintage in force that day) or the
-  latest, with the source, units, vintage date and terms recorded.
+- **Probability backtests:** a logit or probit backtest's forecasts of a 0/1 event, re-estimated at each origin on
+  an expanding or rolling window, are scored by Murphy's decomposition of the Brier score
+  (`Backtest.brier_decomposition`, and `pymetrix.stats.murphy_decomposition` for any probabilities), the hit and
+  false-alarm rates and Kuipers score of forecasting the event at a threshold with Pesaran and Timmermann's test
+  (`event_forecasts`, `direction_test`), and the ROC curve (`roc`, `plot_roc`), beside the Brier, log score and ROC
+  area they had. `probability_evaluation` gives them all for one horizon in a table, which **Forecast → Evaluate
+  probability forecasts…** records; the backtest's window adds the views Brier decomposition, Event forecasts and ROC,
+  and its Tests view the Pesaran-Timmermann p-value (blank at a threshold no forecast crosses). The guide's worked
+  example forecasts US recessions a year ahead from the 10-year less 3-month Treasury spread (the finance plugin's
+  `treasury_yields` and the NBER's dates); in the recession months of 2001 and 2020 its probabilities are 0.96 and
+  0.31.
+- **A forecast comparison demo and a session plan for teaching forecasting.** `pymetrix.demo("forecast_comparison")`
+  (**File → Open demo project… → Comparing forecasts**) asks whether we can tell which forecast of US inflation is
+  best, on the FRED snapshot installed with pymetrix: four rival forecasts of PCE inflation one quarter ahead (the
+  prevailing mean, an AR(4), the AR(4) with the output gap, simple exponential smoothing), backtested on an expanding
+  window over 2000Q1-2019Q4; Diebold-Mariano cannot tell the mean from the AR(4) (p 0.85) where Clark-West, the test
+  for nested models, can (p 0.023); the gap adds nothing; an equal-weight combination has the lowest RMSE (1.63) and
+  the best log score; every density fails Berkowitz's test of its PITs (the AR(4) p 0.000005, the pooled density
+  p 0.027), on 2008Q4's fall in inflation, nine of the AR(4)'s standard errors below its forecast. Every step is a
+  dialog of the Forecast menu, and `live=True` reads the same vintage from FRED. The new docs page
+  [Teaching a forecasting session](docs/teaching-forecasting.md) sets up and runs a class of two and a half hours on
+  the forecasting course pack's labs F1 and F2 and this demo: installing on Windows, macOS and Linux, getting the
+  labs, a command that runs a lab from start to finish (it needs pytest, which pymetrix does not install), timings,
+  what to run live, the questions and their answers, the same steps in the app (its menu paths are among those the
+  tests follow through the app's menus), and common problems. pymetrix.org tells the demo as a story.
 - **A Treasury yield curve demo on the finance plugin** (`pymetrix.demo("treasury_curve")`, "Treasury yield curve"):
   how unusual was the US Treasury curve's inversion of 2022-25, and what does the curve say now? On the H.15
   constant-maturity yields that pymetrix-finance ships (3 months to 30 years, monthly, 1982-2026; `live=True` reads
@@ -73,99 +117,70 @@
   - a dynamic Nelson-Siegel model by the Kalman filter on 2000-2026 and its forecast of the curve a year ahead
     (`dns`), a statistical benchmark rather than the market's expectation.
 
-  Without pymetrix-finance the Start window says "Requires the finance plugin." and how to install it.
-- **A forecast comparison demo and a session plan for teaching forecasting.** `pymetrix.demo("forecast_comparison")`
-  (**File → Open demo project… → Comparing forecasts**) asks whether we can tell which forecast of US inflation is
-  best, on the FRED snapshot installed with pymetrix: four rival forecasts of PCE inflation one quarter ahead (the
-  prevailing mean, an AR(4), the AR(4) with the output gap, simple exponential smoothing), backtested on an expanding
-  window over 2000Q1-2019Q4; Diebold-Mariano cannot tell the mean from the AR(4) (p 0.85) where Clark-West, the test
-  for nested models, can (p 0.023); the gap adds nothing; an equal-weight combination has the lowest RMSE (1.63) and
-  the best log score; the AR(4)'s PITs fail Berkowitz's test at 5%. Every step is a dialog of the Forecast menu, and
-  `live=True` reads the same vintage from FRED. The new docs page
-  [Teaching a forecasting session](docs/teaching-forecasting.md) sets up and runs a class of two and a half hours on
-  the forecasting course pack's labs F1 and F2 and this demo: installing on Windows, macOS and Linux, getting the
-  labs, a command that runs a lab from start to finish, timings, what to run live, the questions and their answers,
-  the same steps in the app, and common problems.
+  Without pymetrix-finance the Start window says "Requires the finance plugin." and how to install it. pymetrix.org
+  tells it as a story.
+
+### Changed
+
 - **Downloads are capped at 200 MB** (`pymetrix.ext.connectors.download_limit()`): every connector (FRED, the World
   Bank, the SDMX providers, DBnomics, Statistics Canada, the Bank of Canada, philly://) and ALFRED reads an answer in
-  chunks and stops, with an error naming the address and the limit, once it is larger (or says it will be).
-  `set_download_limit(mb)` or `PYMETRIX_MAX_DOWNLOAD_MB` sets another. Connectors fetch only https:// and http://
-  addresses, and `register_sdmx_provider` takes only those.
+  chunks and stops, with an error naming the address and the limit, once it is larger (or says it will be): a
+  `DownloadTooLarge`, through the connectors' cache too. `set_download_limit(mb)` or `PYMETRIX_MAX_DOWNLOAD_MB` sets
+  another. Connectors fetch only https:// and http:// addresses, and `register_sdmx_provider` takes only those.
 - **Provider XML is parsed with no document type declaration:** an SDMX answer (data, dataflows, categories, code
   lists) that declares a DOCTYPE or entities is refused before anything is expanded (`pymetrix.ext.safe_xml`).
 - **The Philadelphia Fed's workbooks are checked before they are opened:** one that would unzip to more than 256 MB
   or into more than 1,000 parts, or whose XML declares a DOCTYPE, is refused (`philly.MAX_WORKBOOK_MB`,
   `MAX_WORKBOOK_PARTS`).
+- The connectors' cache on disk is limited in size (64 MiB, `configure_cache(max_bytes=...)`; the oldest entries go
+  first), and an answer larger than the whole cache is read and used but not kept, so the other entries stay.
+  `connectors.clear_cache()` also forgets the catalogues' answers remembered in the session.
+- **A page that scrolls fills its window down to its least height** and scrolls only below it. With word-wrapped
+  text it was held at its preferred height, so dialogs built this way (Get data, the Series browser, the model editor,
+  the result windows) could put their buttons below the edge of a laptop screen. The Series browser's facets now come
+  after the search row in Tab order.
 
 ### Fixed
 
-- The Berkowitz test of PITs (`berkowitz`, `Backtest.pit_test`, the Tests view) cut every PIT below 1e-10 or above
+- **The Berkowitz test of PITs** (`berkowitz`, `Backtest.pit_test`, the Tests view) cut every PIT below 1e-10 or above
   1 - 1e-10 to that bound, so a forecast missed by more than 6.4 standard deviations counted as a miss of 6.4. It now
-  takes such PITs as they are and moves in only those of exactly 0 or 1. In the `forecast_comparison` demo, where
-  2008Q4's fall in inflation was nine of the AR(4)'s standard errors below its forecast, every density now fails the
-  test (the AR(4) p 0.000005, the pooled density p 0.027, which had passed at p 0.14); the demo's text, the teaching
-  walkthrough and the site's story say so.
-- The teaching walkthrough (docs/teaching-forecasting.md) sent students to **Estimate → Exponential smoothing…**,
-  which is **Estimate → Time series → Exponential smoothing…**; the page is now among the docs whose menu paths the
-  tests follow through the app's menus.
-- `pymetrix-gui --demo NAME` opened the demo's session with no windows; it now opens its headline results and the
+  takes such PITs as they are and moves in only those of exactly 0 or 1.
+- **`pesaran_timmermann`** gave a statistic of 0 and a p-value of 0.5 for some samples in which every forecast (or
+  every outcome) was the same, where the test is not defined; it now refuses them, and the forecast evaluation tests
+  leave the p-value blank.
+- **Probability forecasts of exactly 0.3, 0.6 or 0.7** fell in the bin below in `Backtest.calibration` (0.3 in
+  0.2-0.3, while 0.1 fell in 0.1-0.2); every edge now belongs to the bin it begins, as in the binned
+  `murphy_decomposition`.
+- **The connectors follow redirects only to the web.** A data service's redirect to an `ftp://` address was followed
+  (as urllib does), so a download could leave https:// and http://; such a redirect is now refused, as one to
+  `file://` already was, for every connector and Statistics Canada's.
+- **`register_sdmx_provider`** accepted a name an address cannot hold (empty, or with `/`, a space or `:`), and the
+  provider could never be read; it is now refused.
+- **`pymetrix-gui --demo NAME`** opened the demo's session with no windows; it now opens its headline results and the
   status bar's note, as **File → Open demo project…** does.
-- The teaching walkthrough names the Backtest dialog's field as it is (Longest horizon, whose default is 8) and Plot
-  forecasts and outturns' (Series), and says that its test command needs pytest, which pymetrix does not install;
-  the release steps now include moving its version.
-- `pesaran_timmermann` gave a statistic of 0 and a p-value of 0.5 for some samples in which every forecast (or every
-  outcome) was the same, where the test is not defined; it now refuses them, so the event forecasts' table, the
-  probability evaluation and the forecast evaluation tests leave the p-value blank at a threshold no forecast crosses.
-- Probability forecasts of exactly 0.3, 0.6 or 0.7 fell in the bin below in `Backtest.calibration` and the binned
-  `murphy_decomposition` (0.3 in 0.2-0.3, while 0.1 fell in 0.1-0.2); every edge now belongs to the bin it begins.
-- The guide's recession example quoted the highest probabilities for the recessions of 2001 and 2020 from months after
-  they ended; in the recession months they are 0.96 and 0.31.
-- **The connectors' cache:** an answer larger than the whole cache (`configure_cache(max_bytes=...)`) is no longer
-  kept, which pushed every other entry out first and then itself; it is read and used, and the others stay.
-- **The connectors follow redirects only to the web.** A data service's redirect to an `ftp://` address was followed (as
-  urllib does), so a download could leave https:// and http://; such a redirect is now refused, as one to `file://`
-  already was, for every connector and Statistics Canada's.
-- **`register_sdmx_provider` and Get data.** A provider registered after Get data had listed the SDMX providers was
-  missing from its Provider list (and its folders) until the cache was cleared; registering one now forgets the SDMX
-  catalogue's answers remembered for the session. A name an address cannot hold (empty, or with `/`, a space or `:`)
-  was accepted and the provider could never be read; it is now refused.
-- **Load from connector's Names:** one name for a series whose code holds a comma (an SDMX dataflow of another agency,
-  `IMF/IMF.RES,WEO/A.USA.NGDP=ngdp`) was split at the comma and refused, so Get data could not read such a series
-  with its short name.
-- **Get data:** More results asked for the next page with the facets chosen since the search (and, pressed while a new
-  search was being asked, replaced it), so it could append another search's results; it now continues the search
-  shown. A folder whose opening was cancelled (or failed) stays openable, and one answered after the tree was
-  replaced (another SDMX provider chosen) is dropped rather than raising an error.
-- **Get data's Read and Close are in view on a laptop screen.** A page that scrolls held its content at its preferred
-  height whenever it had word-wrapped text, so at 1366 by 768 the Get data dialog scrolled with Read and Close below
-  the edge (at 150% scaling, a third of the dialog). Such a page now fills its window down to its least height and
-  scrolls only below it, as do the Series browser, the model editor and the result windows built the same way.
-- **Get data and the Series browser tab in reading order.** The facets and the key builder's codes are made after the
-  rest of the dialog, so Tab reached them after Close; they now come after the search row and after the metadata.
-- **Get data: Remember in the system keychain is unticked when there is no keychain.** Without the keyring package the
-  key is kept for the session only, as the message says, and the box no longer stays ticked.
-- **Get data: searching FRED without a key** says to give the key above, rather than pointing to the Series browser,
-  and asks FRED nothing.
-- **Get data: a long title leaves the codes in view.** The results' Title column is at most 45% of the table's width
-  (DBnomics' dataset titles pushed the Code column out of sight); the full title is the cell's tooltip.
-- **Vintages from ALFRED… with a `philly://` address** no longer asks for a FRED API key: the Philadelphia Fed's
-  real-time data set needs none.
-- **Get data's Read checks every step before reading any.** A basket whose later step could not run (a vintage for a
-  store that keeps none, beside the Philadelphia Fed's series) read the earlier series first and then stopped; the
-  whole basket is now refused, with every reason, and nothing is read.
-- **Get data's key builder asks off the interface thread.** Building an SDMX series key asked for the dataflow's
-  structure on the interface thread, and with the cache off asked the provider again at every code chosen, so the
-  dialog stopped responding while it waited; the key is now built in a worker thread, as every other catalogue call is.
-- **A download over the limit, through the connectors' cache, is still a `DownloadTooLarge`.** The cache took the
-  key out of the error's message by raising a plain `ConnectionError` in its place, so a caller could not tell an
-  answer too large to read from a failed connection; the error keeps its type, and the key is still left out.
-- **pymetrix-finance and pymetrix-seasonal read their downloads within the download limit.** The Fama-French example's
-  files and the JDemetra+ jars were read whole, however large the answer; they are now read in chunks and refused
-  beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default, as for the core's connectors).
 - **The choice logit's marginal effects at the means were now and then NaN on Windows.** The probabilities and the
   characteristics' effects were computed with matrix products, which BLAS writes into memory it has not cleared;
   for the one case at the means, a NaN left there could come through. They are now sums that start from zeros
   (as are the panel logit's effects at a fixed effect).
+
+### Plugins
+
+- **pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the download limit.** The
+  Fama-French example's files and the JDemetra+ jars were read whole, however large the answer; they are now read in
+  chunks and refused beyond the limit (`PYMETRIX_MAX_DOWNLOAD_MB`, 200 MB by default, as for the core's connectors),
+  without the core's internal connectors module.
+- **pymetrix-psets registers `PsetsCatalogue`** with `pymetrix.catalogues` (extension API 1.17), so Get data browses
+  and searches PSETS databases; its floor is pymetrix 0.1.0a29.
+
+### Development
+
+- **The connectors' limits are tested** (`tests/test_connector_limits.py`): the download cap, redirects away from the
+  web, provider names, the refused XML, the workbook checks and the cache's errors, with plainly named XML fixtures.
+- **The teaching walkthrough is kept current:** its version moves with each release (docs/releasing.md, step 3), and
+  its numbers are checked by `tests/test_demo_forecast_comparison.py` and `tests/test_forecasting_course.py`.
+- **pymetrix.org's demo section** no longer counts its worked examples; the forecast comparison's density slide is
+  recaptured with the corrected Berkowitz p-value. The Get data help topic is in the docs site's Data and workflow
+  section.
 
 ## 0.1.0a28: demos on real data, new connectors, the tF procedure and order-free nowcast news (14 December 2026)
 

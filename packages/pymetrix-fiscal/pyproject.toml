@@ -11,7 +11,7 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
-dependencies = ["pymetrix>=0.1.0a28"]  # Provenance.from_data; nothing beyond pymetrix's own dependencies
+dependencies = ["pymetrix>=0.1.0a29"]  # Provenance.from_data; nothing beyond pymetrix's own dependencies
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

@@ -14,7 +14,7 @@ authors = [{ name = "Geoffrey Heenan" }]
 # the latest pymetrix release (docs/releasing.md), the first with extension API 1.16 (read_model_file,
 # refuse_outside_read, derived_provenance), which the plugin uses.
 # scikit-learn is a base dependency (docs/design/text-plugin.md, decision 1): 1.5.0 fixes PYSEC-2024-110 (TfidfVectorizer)
-dependencies = ["pymetrix>=0.1.0a28", "numpy>=1.26", "pandas>=2.2", "scipy>=1.11", "scikit-learn>=1.5"]
+dependencies = ["pymetrix>=0.1.0a29", "numpy>=1.26", "pandas>=2.2", "scipy>=1.11", "scikit-learn>=1.5"]
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

@@ -10,26 +10,25 @@ openness without assembling their work from notebooks, spreadsheets, GUI package
 scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is open source
 (BSD-3-Clause).
 
-> **Status: development build (0.1.0a28, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause), and
+> **Status: development build (0.1.0a29, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause), and
 > reviews, bug reports and contributions are welcome ahead of 0.1 ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
 > works and is tested on Windows and Linux; see [known gaps](docs/known-gaps.md) for what is missing or rough, and
 > the [changelog](CHANGELOG.md).
 
-**New in 0.1.0a28:**
+**New in 0.1.0a29:**
 
-- demos on real data: a quarterly projection model for Canada, debt sustainability on the IMF's WEO, capital inflows
-  to emerging markets and a real-time GDP nowcast; the consumption, forecast round, New Keynesian estimation and
-  zero-lower-bound demos now use US data
-- connectors for the Pacific Data Hub, DBnomics, Statistics Canada and the Bank of Canada; a FRED read with a vintage
-  gives that vintage
-- the tF procedure for one instrument, and weak-instrument-robust Anderson-Rubin and CLR sets found exactly, LP-IV's
-  by horizon
-- nowcasting: order-free news in tracking, tracking on vintages, bands from past errors, and bridge equations whose
-  missing months a VAR of the indicators forecasts
-- forecast rounds compared and scored without a store; tunes and fan charts for a model's forecast
-- results go out of date when anything a dataset's steps used changes, and a setting is no longer taken for a read
-- pymetrix-fiscal 0.1.0a2 (debt history, partial financing needs), pymetrix-labbook 0.1.0a3 (the review bundle in the
-  app and as a web page), pymetrix-macro 0.1.0a3 (OccBin in sweeps), pymetrix-guide 0.1.0a3 (Lab 3 on US data)
+- Data → Get data…: one dialog to browse, search and read every store's series, through catalogues plugins can add;
+  API keys kept in the system keychain
+- connectors for four more SDMX providers (the ABS, the Bundesbank, the ILO and the UN Statistics Division) and the
+  Philadelphia Fed's real-time vintages (`philly://`)
+- forecasts against outturns in one chart, and probability backtests scored by the Brier decomposition, event
+  forecasts with Pesaran and Timmermann's test and the ROC curve
+- demos: comparing forecasts of US inflation, with a [walkthrough for teaching a forecasting session](docs/teaching-forecasting.md),
+  and the Treasury yield curve's inversion (with pymetrix-finance)
+- safer downloads: a size limit on every connector, redirects only to the web, and provider XML with no document type
+  declaration
+- the Berkowitz test keeps forecasts missed far in the tails
+- pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the same limit
 
 The [changelog](CHANGELOG.md) has every detail.
 
@@ -147,9 +146,9 @@ experimental.
 
 | Plugin | What it adds | Install |
 | --- | --- | --- |
-| [pymetrix-finance](packages/pymetrix-finance/README.md) | Financial econometrics: value at risk, multivariate GARCH, copulas, portfolios, options, yield curves, credit risk | PyPI 0.1.0a4, in `[all]` |
+| [pymetrix-finance](packages/pymetrix-finance/README.md) | Financial econometrics: value at risk, multivariate GARCH, copulas, portfolios, options, yield curves, credit risk | PyPI 0.1.0a5, in `[all]` |
 | [pymetrix-eviews](packages/pymetrix-eviews/README.md) | EViews workfiles (through a bundle) and EViews programs translated into pymetrix scripts | PyPI 0.1.0a4, in `[all]` |
-| [pymetrix-seasonal](packages/pymetrix-seasonal/README.md) | X-13ARIMA-SEATS and TRAMO-SEATS (needs `x13as`, or Java for TRAMO-SEATS) | PyPI 0.1.0a1, in `[all]`; `[jdemetra]` for TRAMO-SEATS |
+| [pymetrix-seasonal](packages/pymetrix-seasonal/README.md) | X-13ARIMA-SEATS and TRAMO-SEATS (needs `x13as`, or Java for TRAMO-SEATS) | PyPI 0.1.0a2, in `[all]`; `[jdemetra]` for TRAMO-SEATS |
 | [pymetrix-guide](packages/pymetrix-guide/README.md) | Guided case studies and How do I walkthroughs in the app's Guide panel | PyPI 0.1.0a3, in `[all]` |
 | [pymetrix-labbook](packages/pymetrix-labbook/README.md) | A research lab book: an append-only record of the work, kept in the project | PyPI 0.1.0a3, in `[all]` |
 | [pymetrix-assistant](packages/pymetrix-assistant/README.md) | An AI assistant panel in the app, or the open session served to your own assistant | PyPI 0.1.0a2, in `[all]` |

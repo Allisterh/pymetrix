@@ -12,7 +12,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
 # extension API 1.8 (build_mcp_server); anthropic and keyring for Ask (the key is kept in the system keychain)
-dependencies = ["pymetrix>=0.1.0a28", "mcp>=2.3", "uvicorn>=0.30", "anthropic>=2.6", "keyring>=24"]
+dependencies = ["pymetrix>=0.1.0a29", "mcp>=2.3", "uvicorn>=0.30", "anthropic>=2.6", "keyring>=24"]
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"
