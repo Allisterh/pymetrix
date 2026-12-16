@@ -440,3 +440,19 @@ def test_the_key_pickers_come_after_the_metadata_in_tab_order(net, qapp):
             order.append(w)
         w = w.nextInFocusChain()
     assert order == wanted  # the pickers are made after the rest: Qt put them after Close
+
+
+def test_the_browser_has_access_keys_on_its_buttons_and_fields_each_once(net, qapp):
+    from test_ui_access_keys import assert_dialog_keys
+
+    from pymetrix.ui.series_browser_qt import series_browser
+
+    b = series_browser(Session())
+    b.set_provider("sdmx")
+    b.search("exchange rates")
+    b.select_rows([0])  # a dataflow: its dimensions become pickers, and "In EXR's codes" is shown
+    assert b.pickers and b.in_flow.isVisibleTo(b.dialog)
+    keys = assert_dialog_keys(b.dialog, [b.provider, b.source, b.key, b.name, b.key_preview],
+                              made_later=b.pickers.values())
+    assert {"l", "c", "e", "i"} <= set(keys)  # Load, Close, Search, In ...'s codes
+    b.dialog.reject()

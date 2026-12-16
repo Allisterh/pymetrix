@@ -34,6 +34,9 @@ KEY_HINT = "Choose a dataflow on the left; its dimensions appear here to pick co
 WB_SOURCES = (("2", "World Development Indicators"), ("all", "All indicators (large)"))
 DBNOMICS_ALL = "All datasets"  # DBnomics' Source: datasets of every provider; PROVIDER or PROVIDER/DATASET narrows it
 TREE_HEADER = "Browse"
+# Access keys: each button's and labelled field's, unique in the dialog; a dataflow's dimensions' labels take letters
+# none of these use (pymetrix.forms.access_keys), as a command dialog's fields avoid its buttons' keys
+KEYS = set("pskeiadynlc")
 SORT_TIP = "Click to sort by this column, again for the reverse; a third click returns to the provider's order"
 
 
@@ -95,10 +98,13 @@ class SeriesBrowser:
                                         key=lambda kc: kc[0] == "dbnomics"))
         for key, conn in self.descriptions.items():
             self.provider.addItem(conn.label, key)
-        top.addWidget(QtWidgets.QLabel("Provider"))
+        provider_label = QtWidgets.QLabel("&Provider")
+        provider_label.setBuddy(self.provider)
+        top.addWidget(provider_label)
         top.addWidget(self.provider, 1)
-        self.source_label = QtWidgets.QLabel("Source")  # a World Bank source or an SDMX provider (ECB, IMF...): source=
+        self.source_label = QtWidgets.QLabel("&Source")  # a World Bank source or an SDMX provider (ECB, IMF...): source=
         self.source = QtWidgets.QComboBox()
+        self.source_label.setBuddy(self.source)
         self.source.setEditable(True)
         self.source.setMinimumWidth(200)
         top.addWidget(self.source_label)
@@ -106,8 +112,9 @@ class SeriesBrowser:
         root.addLayout(top)
 
         keyrow = QtWidgets.QHBoxLayout()
-        self.key_label = QtWidgets.QLabel("FRED API key")
+        self.key_label = QtWidgets.QLabel("FRED API &key")
         self.key = QtWidgets.QLineEdit()
+        self.key_label.setBuddy(self.key)
         self.key.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
         self.key.setPlaceholderText("kept for this session only, never saved (or set FRED_API_KEY)")
         keyrow.addWidget(self.key_label)
@@ -120,12 +127,12 @@ class SeriesBrowser:
         search_row = QtWidgets.QHBoxLayout()
         self.query = QtWidgets.QLineEdit()
         self.query.setPlaceholderText(QUERY_HINT)
-        self.search_button = QtWidgets.QPushButton("Search")
+        self.search_button = QtWidgets.QPushButton("S&earch")
         self.in_flow = QtWidgets.QCheckBox()  # shown once an SDMX dataflow is chosen: search its codes, not dataflows
         self.in_flow.setToolTip("search the names and descriptions of the chosen dataflow's codes (double-click a code "
                                 "found to choose it); untick to search the provider's dataflows")
         self.in_flow.setVisible(False)
-        self.refresh = QtWidgets.QCheckBox("Ask again (skip the cache)")
+        self.refresh = QtWidgets.QCheckBox("&Ask again (skip the cache)")
         self.refresh.setToolTip("searches are kept for a day and lists of categories, indicators and dataflows for a week; "
                                 "tick to ask the provider afresh")
         search_row.addWidget(self.query, 1)
@@ -168,7 +175,9 @@ class SeriesBrowser:
         key_layout.addWidget(self.pick_area, 1)
         self.key_preview = QtWidgets.QLineEdit()
         self.key_preview.setReadOnly(True)
-        key_layout.addWidget(QtWidgets.QLabel("Key (a dimension with nothing chosen is any code)"))
+        key_caption = QtWidgets.QLabel("Ke&y (a dimension with nothing chosen is any code)")
+        key_caption.setBuddy(self.key_preview)
+        key_layout.addWidget(key_caption)
         key_layout.addWidget(self.key_preview)
         side_layout.addWidget(self.key_box, 1)
         add_space(side_layout)  # a section's room above a group box, as above a section's heading
@@ -183,19 +192,21 @@ class SeriesBrowser:
         root.addWidget(split, 1)
 
         bottom = QtWidgets.QHBoxLayout()
-        bottom.addWidget(QtWidgets.QLabel("Name"))
+        name_label = QtWidgets.QLabel("&Name")
+        bottom.addWidget(name_label)
         self.name = QtWidgets.QLineEdit("data")
+        name_label.setBuddy(self.name)
         self.name.setMaximumWidth(160)
         bottom.addWidget(self.name)
         self.status = QtWidgets.QLabel()
         self.status.setWordWrap(True)
         bottom.addWidget(self.status, 1)
         self.actions_row = buttons = ActionRow()  # what does not fit goes in its » menu
-        self.edit_button = QtWidgets.QPushButton("Add to Load from connector…")
+        self.edit_button = QtWidgets.QPushButton("A&dd to Load from connector…")
         self.edit_button.setToolTip("open File → Load from connector… with these codes, to add periods, a vintage or options")
-        self.load_button = QtWidgets.QPushButton("Load")
+        self.load_button = QtWidgets.QPushButton("&Load")
         self.load_button.setToolTip("read the series now, recorded as Dataset.read(address)")
-        close = QtWidgets.QPushButton("Close")
+        close = QtWidgets.QPushButton("&Close")
         for b in (self.edit_button, self.load_button, close):
             buttons.addWidget(b)
         bottom.addWidget(buttons)
@@ -281,7 +292,7 @@ class SeriesBrowser:
         note = conn.search_note if conn is not None else ""
         self.note.setText(note[:1].upper() + note[1:] + ("." if note and not note.endswith((".", ")")) else ""))
         keyed = bool(getattr(cat, "key_provider", ""))
-        self.key_label.setText(f"{cat.key_provider.upper()} API key" if keyed else "API key")
+        self.key_label.setText(f"{cat.key_provider.upper().replace('&', '&&')} API &key" if keyed else "API &key")
         self.key_label.setVisible(keyed)
         self.key.setVisible(keyed)
         self.source.blockSignals(True)
@@ -338,6 +349,15 @@ class SeriesBrowser:
         else:
             self.query.setPlaceholderText(QUERY_HINT)
         self.filter_tree()
+
+    @staticmethod
+    def _label(text: str, field: Any) -> Any:
+        """A dimension's label, its access key going to its codes."""
+        from PySide6 import QtWidgets
+
+        label = QtWidgets.QLabel(text)
+        label.setBuddy(field)
+        return label
 
     def _flow_name(self) -> str:
         """The chosen dataflow's id: WEO for IMF.RES,WEO (or IMF.RES,WEO,1.0), EXR for EXR."""
@@ -737,7 +757,11 @@ class SeriesBrowser:
             return None
         self.structure = structure
         self._clear_pickers()
+        from ..forms import access_keys
+
         missing = []
+        texts = dict(zip((d.id for d in structure.dimensions),
+                         access_keys([d.id for d in structure.dimensions], taken=KEYS), strict=True))
         for dim in structure.dimensions:
             if not dim.codes:  # codes that could not be loaded: said in words, and typed instead
                 missing.append(dim.id)
@@ -750,7 +774,7 @@ class SeriesBrowser:
                 typed.setToolTip(f"{dim.name or dim.id}: {dim.note}" if dim.note else dim.name or dim.id)
                 typed.textChanged.connect(self._update_key)
                 self.pick_layout.addRow(said)  # the whole width, so the reason is read in full
-                self.pick_layout.addRow(dim.id, typed)
+                self.pick_layout.addRow(self._label(texts[dim.id], typed), typed)
                 self.unloaded[dim.id] = said
                 self.pickers[dim.id] = typed
                 continue
@@ -766,14 +790,14 @@ class SeriesBrowser:
                 picker.addItem(item)
             picker.itemSelectionChanged.connect(self._update_key)
             picker.setToolTip((dim.name or dim.id) + (f"\n{dim.note[:1].upper()}{dim.note[1:]}" if dim.note else ""))
-            self.pick_layout.addRow(dim.id, picker)
+            self.pick_layout.addRow(self._label(texts[dim.id], picker), picker)
             self.pickers[dim.id] = picker
         self.key_box.setTitle(f"Series key: {structure.title or structure.flow}")
         chain = [self.details, *self.pickers.values(), self.key_preview]  # made now: Qt would put them after Close
         for first, second in pairwise(chain):
             QtWidgets.QWidget.setTabOrder(first, second)
         self._update_key()
-        self.in_flow.setText(f"In {self._flow_name()}'s codes")
+        self.in_flow.setText(f"&In {self._flow_name().replace('&', '&&')}'s codes")
         self.in_flow.setVisible(True)
         self.in_flow.setChecked(True)  # the next search is in this dataflow's codes (untick for dataflows)
         self._search_mode_changed()

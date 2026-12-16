@@ -154,3 +154,33 @@ def test_alt_and_the_key_goes_to_the_field(app):
                 break
         assert QtWidgets.QApplication.focusWidget() is dialog.editors["method"].widget
     dialog.close()
+
+
+def assert_dialog_keys(dialog, fields, made_later=()):
+    """A dialog built by hand (Get data, the Series browser) as the command dialogs are: every button and check box
+    with text has an access key, each of ``fields`` has a label whose key goes to it, and no key is used twice in the
+    dialog (the labels made later, a source's facets and a table's dimensions, included). The labels of
+    ``made_later`` (a table's dimensions) take the letters left, so when there are none left one may have no key, as
+    ``access_keys`` gives. Called from those dialogs' tests, which have their recorded responses."""
+    from PySide6.QtWidgets import QAbstractButton, QLabel, QToolButton
+
+    keys = {}
+    for button in dialog.findChildren(QAbstractButton):
+        text = button.text()
+        if isinstance(button, QToolButton) or not any(ch.isalpha() for ch in text):
+            continue  # the » of a row of buttons, a table's corner
+        assert access_key(text), f"no access key: {text!r}"
+        keys.setdefault(access_key(text), []).append(text)
+    buddies, later = {}, {id(f) for f in made_later}
+    for label in dialog.findChildren(QLabel):
+        if label.buddy() is not None:
+            buddies[id(label.buddy())] = label.text()
+            if id(label.buddy()) in later and not access_key(label.text()):
+                continue
+            assert access_key(label.text()), f"no access key: {label.text()!r}"
+            keys.setdefault(access_key(label.text()), []).append(label.text())
+    for field in [*fields, *made_later]:
+        assert id(field) in buddies, f"{field.objectName() or type(field).__name__} has no label with an access key"
+    twice = {k: v for k, v in keys.items() if len(v) > 1}
+    assert not twice, f"access keys used twice: {twice}"
+    return keys

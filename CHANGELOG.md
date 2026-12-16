@@ -40,8 +40,9 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   cached; **Clear cache** forgets them. A provider registered with `register_sdmx_provider` is offered at once. The
   dialog fits a laptop screen (Read and Close in view at 1366 by 768), tabs in reading order, keeps the codes in view
   beside long titles (the full title is the cell's tooltip), asks FRED nothing until a key is given, and opens on the
-  source chosen last (kept in the app's settings, as the other dialogs' choices are). Opened from a script without
-  PySide6 (`get_data_qt.get_data`), it says to install `pymetrix[qt]`.
+  source chosen last (kept in the app's settings, as the other dialogs' choices are). Its buttons and fields have
+  access keys, each used once (the facets' and a table's dimensions' labels take the letters left). Opened from a
+  script without PySide6 (`get_data_qt.get_data`), it says to install `pymetrix[qt]`.
 - **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, catalogue)` beside
   `register_reader`, through the same `pymetrix.io` entry point and trust rules; a `Catalogue` answers
   `children(node)`, `search(text, facets, page, size)`, `facets()`, `describe(code)` and `dimensions(code)`, those
@@ -166,6 +167,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   (as are the panel logit's effects at a fixed effect).
 - **A `psets://` address read without pymetrix-psets** said only that there was no reader for `psets`; it now names
   the plugin and how to install it, as the other plugins' messages do.
+- **The Series browser had no access keys** on its buttons and fields; they now have them, each used once in the
+  dialog (a dataflow's dimensions' labels take the letters left), as Get data's do.
 - **The Series browser opened from a script without PySide6** (`series_browser_qt.series_browser`) failed with a bare
   `ModuleNotFoundError`; it now says to install `pymetrix[qt]`, as the desktop app does.
 

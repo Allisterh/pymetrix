@@ -356,11 +356,11 @@ def test_the_browser_as_the_page_uses_it(tmp_path):
     with _offline(tmp_path):
         s = Session()
         b = series_browser(s)
-        labels = {w.text() for w in b.dialog.findChildren(QtWidgets.QLabel)} | {
-            w.text() for w in b.dialog.findChildren(QtWidgets.QPushButton)} | {w.title() for w in b.dialog.findChildren(QtWidgets.QGroupBox)}
+        labels = {w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QLabel)} | {  # without access keys
+            w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QPushButton)} | {w.title() for w in b.dialog.findChildren(QtWidgets.QGroupBox)}
         assert {"Provider", "Source", "Search", "Name", "Load", "Add to Load from connector…", "Series key",
                 "FRED API key", "Countries (none: all)"} <= labels
-        assert "Ask again (skip the cache)" in {w.text() for w in b.dialog.findChildren(QtWidgets.QCheckBox)}
+        assert "Ask again (skip the cache)" in {w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QCheckBox)}
         provider = b.provider.itemText(b.provider.findData("sdmx"))
         assert f"Provider: {provider}, Source: ECB" in text
         b.set_provider("sdmx")

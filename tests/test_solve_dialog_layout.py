@@ -145,8 +145,8 @@ def test_browse_series_names_the_provider_once(app):
         for key, want in (("fred", ["Provider"]), ("worldbank", ["Provider", "Source"]), ("sdmx", ["Provider", "Source"])):
             b.set_provider(key)
             app.processEvents()
-            labels = [w.text() for w in b.dialog.findChildren(QtWidgets.QLabel)
-                      if not w.isHidden() and w.text() in ("Provider", "Source")]
+            labels = [w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QLabel)  # without access keys
+                      if not w.isHidden() and w.text().replace("&", "") in ("Provider", "Source")]
             assert sorted(labels) == want, key
     finally:
         b.dialog.close()

@@ -123,7 +123,7 @@ def test_fred_key_paging_facets_and_metadata(net, qapp, monkeypatch):
     asked = len(net)
     g.set_source("fred")
     g.wait()
-    assert g.key.isVisibleTo(g.dialog) and g.key_label.text() == "FRED API key"
+    assert g.key.isVisibleTo(g.dialog) and g.key_label.text().replace("&", "") == "FRED API key"
     assert "API key" in g.tree.topLevelItem(0).text(0) and len(net) == asked  # nothing asked without a key
     g.key.setText(KEY)
     g.key.editingFinished.emit()
@@ -369,7 +369,7 @@ def test_tab_reaches_the_facets_and_the_key_builder_in_reading_order(net, qapp):
     g.wait()
     pickers, facets = list(g.pickers.values()), list(g.facet_boxes.values())
     assert pickers and facets
-    close = next(b for b in g.dialog.findChildren(type(g.read_button)) if b.text() == "Close")
+    close = next(b for b in g.dialog.findChildren(type(g.read_button)) if b.text().replace("&", "") == "Close")
     wanted = [g.query, g.refresh, *facets, g.tree, g.details, *pickers, g.key_preview, g.read_button, close]
     assert _tab_stops(g.dialog, wanted) == wanted  # not the facets and pickers after Close, where Qt put them
     g.dialog.close()
@@ -473,3 +473,17 @@ def test_without_qt_the_dialogs_say_what_to_install(entry, monkeypatch):
         monkeypatch.setitem(sys.modules, mod, None)
     with pytest.raises(ImportError, match=r"pip install pymetrix\[qt\]"):
         opener(Session())
+
+
+def test_access_keys_on_the_buttons_and_fields_each_once(net, qapp):
+    from test_ui_access_keys import assert_dialog_keys
+
+    g = _dialog()
+    assert g.scheme() == "sdmx"
+    g._tree_clicked(g.find_item("ECB/EXR"))  # a dataflow: its dimensions' pickers, beside the Source facet
+    g.wait()
+    assert g.pickers and g.facet_boxes
+    keys = assert_dialog_keys(g.dialog, [g.source, g.key, g.name, g.vintage, *g.facet_boxes.values()],
+                              made_later=g.pickers.values())
+    assert {"r", "c", "e"} <= set(keys)  # Read, Close, Search
+    g.dialog.reject()
