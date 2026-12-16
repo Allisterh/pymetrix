@@ -144,9 +144,14 @@ class SeriesBrowser:
                                 "tick to ask the provider afresh")
         search_row.addWidget(self.query, 1)
         search_row.addWidget(self.search_button)
-        search_row.addWidget(self.in_flow)
-        search_row.addWidget(self.refresh)
         root.addLayout(search_row)
+        # the ticks on a row of their own: beside the search field they made SDMX's row wider than a laptop's
+        # screen at 150% on Windows
+        ticks = QtWidgets.QHBoxLayout()
+        ticks.addWidget(self.in_flow)
+        ticks.addWidget(self.refresh)
+        ticks.addStretch(1)
+        root.addLayout(ticks)
 
         split = QtWidgets.QSplitter(Qt.Orientation.Horizontal)
         self.tree = QtWidgets.QTreeWidget()

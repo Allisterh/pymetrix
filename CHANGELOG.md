@@ -178,7 +178,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   dialog (a dataflow's dimensions' labels take the letters left), as Get data's do.
 - **The Series browser scrolled sideways at 150% scaling** on a laptop's screen: its Provider list was as wide as
   its longest label (SDMX's, which lists its providers), and so were the Source list and an SDMX key's caption.
-  The lists now take the width the row leaves them and show the labels in full when opened; the caption wraps.
+  The lists now take the width the row leaves them and show the labels in full when opened; the caption wraps, and
+  the search's two ticks have a row of their own.
 - **The Series browser opened from a script without PySide6** (`series_browser_qt.series_browser`) failed with a bare
   `ModuleNotFoundError`; it now says to install `pymetrix[qt]`, as the desktop app does.
 
