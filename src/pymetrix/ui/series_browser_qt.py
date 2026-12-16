@@ -96,7 +96,7 @@ class SeriesBrowser:
         # as wide as the row leaves it, not as the longest label (SDMX's lists its providers): with large text
         # (150% scaling) that label alone would make the dialog scroll sideways; the list shows the labels in full
         self.provider.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-        self.provider.setMinimumContentsLength(24)
+        self.provider.setMinimumContentsLength(16)
         # DBnomics, an aggregator of the other providers' series, comes after them (the first provider is shown on opening)
         self.descriptions = dict(sorted(((k, c) for k, c in connectors().items() if c.search and k in self.catalogues),
                                         key=lambda kc: kc[0] == "dbnomics"))
@@ -110,7 +110,10 @@ class SeriesBrowser:
         self.source = QtWidgets.QComboBox()
         self.source_label.setBuddy(self.source)
         self.source.setEditable(True)
-        self.source.setMinimumWidth(200)
+        # the same for a source's labels (the World Bank's run to 60 characters): Windows' wider font at 150% made
+        # the row wider than a laptop's screen
+        self.source.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.source.setMinimumContentsLength(12)
         top.addWidget(self.source_label)
         top.addWidget(self.source)
         root.addLayout(top)
@@ -181,6 +184,7 @@ class SeriesBrowser:
         self.key_preview.setReadOnly(True)
         key_caption = QtWidgets.QLabel("Ke&y (a dimension with nothing chosen is any code)")
         key_caption.setBuddy(self.key_preview)
+        key_caption.setWordWrap(True)  # on two lines rather than widening the dialog at 150%
         key_layout.addWidget(key_caption)
         key_layout.addWidget(self.key_preview)
         side_layout.addWidget(self.key_box, 1)
