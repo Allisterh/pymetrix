@@ -106,3 +106,42 @@ def test_a_demo_named_on_the_command_line_opens_on_its_headline_windows(app, mon
     finally:
         window.state["session"].dirty = False
         window.close()
+
+
+def test_without_qt_the_launcher_says_why(monkeypatch):
+    """PySide6 installed but unable to load (a system library missing, as on a bare Linux machine) is not "needs
+    PySide6": installing it again would not help, so the launcher gives Qt's own reason and the system libraries."""
+    import builtins
+    import importlib.util
+
+    real = builtins.__import__
+
+    def no_qt(name, *args, **kwargs):
+        if name.startswith("PySide6"):
+            raise ImportError("libEGL.so.1: cannot open shared object file: No such file or directory")
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_qt)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: object() if name == "PySide6" else None)
+    with pytest.raises(SystemExit) as installed:
+        pymetrix_app.main(["--demo", "consumption"])
+    assert "libEGL.so.1" in str(installed.value) and "libegl1" in str(installed.value)
+    assert "needs PySide6" not in str(installed.value)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None)  # not installed at all
+    with pytest.raises(SystemExit, match=r'needs PySide6: pip install "pymetrix\[qt\]"'):
+        pymetrix_app.main([])
+
+
+def test_a_demo_whose_plugin_is_missing_stops_with_the_install_line(app, monkeypatch):
+    """``pymetrix-gui --demo NAME`` for a plugin's demo without the plugin says which plugin and how to install it,
+    before any step runs, not a traceback from inside the demo."""
+    import importlib
+
+    from pymetrix.ui import qt
+
+    demos = importlib.import_module("pymetrix.demos")  # the module: pymetrix.demos is also the function listing them
+    monkeypatch.setattr(demos, "missing", lambda name: {"LoadTemplate": "LoadTemplate is in the pymetrix-macro plugin: "
+                                                        'pip install "pymetrix[macro]"'} if name == "qpm" else {})
+    monkeypatch.setattr(demos, "demo", lambda name: pytest.fail("the demo was run"))
+    with pytest.raises(SystemExit, match=r"qpm demo cannot be opened: .*pymetrix-macro plugin"):
+        qt.main(["--demo", "qpm"], app=app, splash=pymetrix_app.splash(app))

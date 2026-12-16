@@ -149,6 +149,17 @@ def update(root: Path | None = None) -> tuple[bool, str]:
     return True, f"Updated {before} → {after}"
 
 
+def qt_missing(exc: ImportError) -> str:
+    """What the app says when Qt cannot be loaded: PySide6 is not installed, or it is but cannot load (on Linux, most
+    often a system library it needs, such as libEGL), when installing PySide6 again would not help."""
+    import importlib.util
+
+    if importlib.util.find_spec("PySide6") is None:
+        return 'the desktop app needs PySide6: pip install "pymetrix[qt]"'
+    return (f"PySide6 is installed but could not be loaded: {exc}. On Linux, Qt needs the system's OpenGL and XCB "
+            "libraries (on Ubuntu: sudo apt install libegl1 libxkbcommon-x11-0 libxcb-cursor0)")
+
+
 def main(argv: list[str] | None = None) -> None:
     """``pymetrix-gui``: the opening screen at once, then the app (``pymetrix.ui.qt.main``) loaded behind it.
     With ``--latest``, the checkout is updated first (``update``), while the opening screen says so."""
@@ -160,8 +171,8 @@ def main(argv: list[str] | None = None) -> None:
         return
     try:
         from PySide6.QtWidgets import QApplication
-    except ImportError:
-        raise SystemExit("the desktop app needs PySide6: pip install pymetrix[qt]") from None
+    except ImportError as exc:
+        raise SystemExit(qt_missing(exc)) from None
     app = QApplication.instance() or QApplication(sys.argv[:1] + args)
     identify(app)
     screen = splash(app)
