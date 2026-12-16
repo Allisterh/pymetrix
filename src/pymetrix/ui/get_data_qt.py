@@ -3,7 +3,8 @@
 One dialog for every store: the bundled connectors (SDMX providers, FRED and ALFRED, the World Bank, DBnomics, the
 Philadelphia Fed's real-time data) and any plugin that registers a catalogue (PSETS). It holds:
 
-- a source picker (the registered catalogues) and, for a source that needs one, its API key;
+- a source picker (the registered catalogues; it opens on the source chosen last, kept in the app's settings, key
+  ``dialogs/get_data/source``) and, for a source that needs one, its API key;
 - a tree to browse (for stores with one), a search box, and the source's facets;
 - a results table, a page at a time (More results asks for the next page);
 - a metadata pane (``describe``), with a key builder for a table whose dimensions make series keys (SDMX);
@@ -34,7 +35,17 @@ BASKET_COLUMNS = ("Short name", "Code", "Title", "Source")
 TITLE_SHARE = 0.45  # of the results table's width, at most, for its Title column: a long title (DBnomics') leaves the codes in view
 KEY_ROLE, KIND_ROLE, CODE_ROLE, DONE_ROLE = 0x0100, 0x0101, 0x0102, 0x0103
 ANY = "Any"
+# Access keys: each button's and labelled field's, unique in the dialog; the facets' and a table's dimensions' labels
+# take letters none of these use (pymetrix.forms.access_keys), as a command dialog's fields avoid its buttons' keys
+KEYS = set("skmleanobyvdirc")
 ORDER = ("sdmx", "fred", "worldbank", "philly", "dbnomics")  # the bundled sources first, DBnomics (an aggregator) last of them
+SOURCE_KEY = "dialogs/get_data/source"  # in QSettings("pymetrix", "desktop"): the source chosen last, which the dialog opens on
+
+
+def _settings() -> Any:
+    from PySide6.QtCore import QSettings
+
+    return QSettings(QSettings.defaultFormat(), QSettings.Scope.UserScope, "pymetrix", "desktop")
 
 
 def _message(exc: BaseException) -> str:
@@ -75,6 +86,7 @@ class GetData:
         self.dims: tuple[Any, ...] = ()
         self.pickers: dict[str, Any] = {}
         self.facet_boxes: dict[str, Any] = {}
+        self.facet_keys: set[str] = set()  # the facets' labels' access keys, which the dimensions' labels leave free
         self.last_error = ""
         self._next = 0
         self._pending: dict[int, tuple[str, Callable[[Any], None]]] = {}
@@ -91,22 +103,31 @@ class GetData:
         set_margins(root, "dialog_margin")
 
         top = QtWidgets.QHBoxLayout()
-        top.addWidget(QtWidgets.QLabel("Source"))
+        source_label = QtWidgets.QLabel("&Source")
+        top.addWidget(source_label)
         self.source = QtWidgets.QComboBox()
+        source_label.setBuddy(self.source)
         for scheme, cat in sorted(self.catalogues.items(), key=lambda sc: (sc[0] not in ORDER, ORDER.index(sc[0]) if sc[0] in ORDER else 0, sc[0])):
             self.source.addItem(getattr(cat, "label", "") or scheme, scheme)
+        try:
+            last = self.source.findData(str(_settings().value(SOURCE_KEY, "") or ""))
+        except Exception:  # noqa: BLE001 - unreadable settings: the first source
+            last = -1
+        if last >= 0:
+            self.source.setCurrentIndex(last)
         top.addWidget(self.source, 1)
-        self.clear_button = QtWidgets.QPushButton("Clear cache")
+        self.clear_button = QtWidgets.QPushButton("C&lear cache")
         self.clear_button.setToolTip("forget the searches and lists kept (in memory and on disk); they are asked again")
         top.addWidget(self.clear_button)
         root.addLayout(top)
 
         keyrow = QtWidgets.QHBoxLayout()
-        self.key_label = QtWidgets.QLabel("API key")
+        self.key_label = QtWidgets.QLabel("API &key")
         self.key = QtWidgets.QLineEdit()
+        self.key_label.setBuddy(self.key)
         self.key.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
         self.key.setPlaceholderText("kept for this session; tick Remember to keep it in the system keychain")
-        self.remember = QtWidgets.QCheckBox("Remember in the system keychain")
+        self.remember = QtWidgets.QCheckBox("Re&member in the system keychain")
         self.remember.setToolTip("keep the key in the operating system's keychain (needs the keyring package); it is "
                                  "never saved in a project, a script or the cache")
         keyrow.addWidget(self.key_label)
@@ -120,11 +141,11 @@ class GetData:
         search_row = QtWidgets.QHBoxLayout()
         self.query = QtWidgets.QLineEdit()
         self.query.setPlaceholderText("words in the title or code, e.g. unemployment rate")
-        self.search_button = QtWidgets.QPushButton("Search")
-        self.cancel_button = QtWidgets.QPushButton("Cancel")
+        self.search_button = QtWidgets.QPushButton("S&earch")
+        self.cancel_button = QtWidgets.QPushButton("Ca&ncel")
         self.cancel_button.setToolTip("stop waiting for what is being asked; its answer is thrown away")
         self.cancel_button.setEnabled(False)
-        self.refresh = QtWidgets.QCheckBox("Ask again (skip the cache)")
+        self.refresh = QtWidgets.QCheckBox("&Ask again (skip the cache)")
         search_row.addWidget(self.query, 1)
         search_row.addWidget(self.search_button)
         search_row.addWidget(self.cancel_button)
@@ -148,9 +169,9 @@ class GetData:
         self.table.horizontalHeader().setStretchLastSection(True)
         middle_layout.addWidget(self.table, 1)
         under = QtWidgets.QHBoxLayout()
-        self.more_button = QtWidgets.QPushButton("More results")
+        self.more_button = QtWidgets.QPushButton("M&ore results")
         self.more_button.setEnabled(False)
-        self.add_button = QtWidgets.QPushButton("Add to basket")
+        self.add_button = QtWidgets.QPushButton("Add to &basket")
         self.add_button.setToolTip("add the series selected (or double-click one)")
         under.addWidget(self.more_button)
         under.addStretch(1)
@@ -173,7 +194,7 @@ class GetData:
         self.key_preview = QtWidgets.QLineEdit()
         self.key_preview.setReadOnly(True)
         key_layout.addWidget(self.key_preview)
-        self.add_key_button = QtWidgets.QPushButton("Add key to basket")
+        self.add_key_button = QtWidgets.QPushButton("Add ke&y to basket")
         key_layout.addWidget(self.add_key_button)
         self.key_box.setVisible(False)
         side_layout.addWidget(self.key_box, 1)
@@ -189,7 +210,7 @@ class GetData:
         self.basket_table.setSelectionBehavior(QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows)
         basket_layout.addWidget(self.basket_table)
         basket_buttons = QtWidgets.QHBoxLayout()
-        self.remove_button = QtWidgets.QPushButton("Remove")
+        self.remove_button = QtWidgets.QPushButton("Remo&ve")
         basket_buttons.addWidget(self.remove_button)
         basket_buttons.addStretch(1)
         basket_layout.addLayout(basket_buttons)
@@ -201,12 +222,16 @@ class GetData:
         root.addWidget(basket_box)
 
         bottom = QtWidgets.QHBoxLayout()
-        bottom.addWidget(QtWidgets.QLabel("Dataset"))
+        name_label = QtWidgets.QLabel("&Dataset")
+        bottom.addWidget(name_label)
         self.name = QtWidgets.QLineEdit("data")
+        name_label.setBuddy(self.name)
         self.name.setMaximumWidth(140)
         bottom.addWidget(self.name)
-        bottom.addWidget(QtWidgets.QLabel("Vintage"))
+        vintage_label = QtWidgets.QLabel("V&intage")
+        bottom.addWidget(vintage_label)
         self.vintage = QtWidgets.QLineEdit()
+        vintage_label.setBuddy(self.vintage)
         self.vintage.setPlaceholderText("latest, or a date such as 2020-01-30")
         self.vintage.setMaximumWidth(200)
         bottom.addWidget(self.vintage)
@@ -214,9 +239,9 @@ class GetData:
         self.status.setWordWrap(True)
         bottom.addWidget(self.status, 1)
         self.buttons = ActionRow()
-        self.read_button = QtWidgets.QPushButton("Read")
+        self.read_button = QtWidgets.QPushButton("&Read")
         self.read_button.setToolTip("read the basket's series, recorded as Dataset.read steps")
-        self.close_button = close = QtWidgets.QPushButton("Close")
+        self.close_button = close = QtWidgets.QPushButton("&Close")
         self.buttons.addWidget(self.read_button)
         self.buttons.addWidget(close)
         bottom.addWidget(self.buttons)
@@ -352,12 +377,16 @@ class GetData:
 
     def _source_changed(self) -> None:
         self.cancel(quiet=True)
+        try:
+            _settings().setValue(SOURCE_KEY, self.scheme())
+        except Exception:  # noqa: BLE001 - a failure to write leaves the next dialog on the first source
+            pass
         cat = self.cat()
         offers = self.offers()
         note = getattr(cat, "note", "")
         self.note.setText(note[:1].upper() + note[1:] + ("." if note and not note.endswith(".") else ""))
         keyed = bool(getattr(cat, "key_provider", ""))
-        self.key_label.setText(f"{cat.key_provider.upper()} API key" if keyed else "API key")
+        self.key_label.setText(f"{cat.key_provider.upper().replace('&', '&&')} API &key" if keyed else "API &key")
         for w in (self.key_label, self.key, self.remember):
             w.setVisible(keyed)
         self.key.clear()
@@ -396,12 +425,15 @@ class GetData:
             if item.widget() is not None:
                 item.widget().deleteLater()
         self.facet_boxes = {}
+        self.facet_keys = set()
 
     def _show_facets(self, facets: tuple[K.Facet, ...]) -> None:
         from PySide6 import QtWidgets
 
+        from ..forms import access_key, access_keys
+
         self._clear_facets()
-        for facet in facets:
+        for facet, text in zip(facets, access_keys([f.label for f in facets], taken=KEYS)):
             box = QtWidgets.QComboBox()
             if facet.name != "source" or not getattr(self.cat(), "browse_by_source", False):
                 box.addItem(ANY, "")
@@ -411,7 +443,10 @@ class GetData:
                     continue
                 box.addItem(f"{label} ({count})" if count is not None else label, value)
             box.currentIndexChanged.connect(lambda *_a, n=facet.name: self._facet_changed(n))
-            self.facet_row.addWidget(QtWidgets.QLabel(facet.label))
+            label = QtWidgets.QLabel(text)
+            label.setBuddy(box)
+            self.facet_keys.add(access_key(text))
+            self.facet_row.addWidget(label)
             self.facet_row.addWidget(box)
             self.facet_boxes[facet.name] = box
         self.facet_row.addStretch(1)
@@ -658,9 +693,12 @@ class GetData:
     def _show_dimensions(self, code: str, dims: tuple[Any, ...]) -> None:
         from PySide6 import QtWidgets
 
+        from ..forms import access_keys
+
         self._forget_table()
         self.table_code, self.dims = code, tuple(dims)
-        for dim in dims:
+        texts = access_keys([dim.id for dim in dims], taken=KEYS | self.facet_keys)
+        for dim, text in zip(dims, texts):
             if dim.codes:
                 picker = QtWidgets.QListWidget()
                 picker.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.MultiSelection)
@@ -675,7 +713,9 @@ class GetData:
                 picker.setPlaceholderText("codes, e.g. A+B (empty: any)")
                 picker.textChanged.connect(self._update_key)
             picker.setToolTip((dim.name or dim.id) + (f"\n{dim.note}" if getattr(dim, "note", "") else ""))
-            self.pick_layout.addRow(dim.id, picker)
+            label = QtWidgets.QLabel(text)
+            label.setBuddy(picker)
+            self.pick_layout.addRow(label, picker)
             self.pickers[dim.id] = picker
         self.key_box.setTitle(f"Series key: {code}")
         self.key_box.setVisible(True)
@@ -871,4 +911,13 @@ class GetData:
 
 def get_data(session: Any, parent: Any = None, on_read: Callable[[list[str]], None] | None = None) -> GetData:
     """Data → Get data…: the dialog (``.dialog`` is the QDialog)."""
+    _needs_qt()
     return GetData(session, parent, on_read=on_read)
+
+
+def _needs_qt() -> None:
+    """Say what to install when Qt is not there, as the desktop app does, rather than a bare ModuleNotFoundError."""
+    try:
+        import PySide6.QtWidgets  # noqa: F401
+    except ImportError as exc:
+        raise ImportError("the desktop UI needs PySide6: pip install pymetrix[qt]") from exc

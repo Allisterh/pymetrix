@@ -40,7 +40,10 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   builder's included) run off the interface thread, can be cancelled, and are cached; **Clear cache** forgets them. A
   provider registered with `register_sdmx_provider` is offered at once. The dialog fits a laptop screen (Read and
   Close in view at 1366 by 768), tabs in reading order, keeps the codes in view beside long titles (the full title is
-  the cell's tooltip), and asks FRED nothing until a key is given.
+  the cell's tooltip), asks FRED nothing until a key is given, and opens on the source chosen last (kept in the app's
+  settings, as the other dialogs' choices are). Its buttons and fields have access keys, each used once (the facets'
+  and a table's dimensions' labels take the letters left). Opened from a script without PySide6
+  (`get_data_qt.get_data`), it says to install `pymetrix[qt]`.
 - **Catalogues (`pymetrix.catalogues`, extension API 1.17):** `register_catalogue(scheme, cat)` beside
   `register_reader`, through the same `pymetrix.io` entry point and trust rules; a `Catalogue` answers
   `children(node)`, `search(text, facets, page, size)`, `facets()`, `describe(code)` and `dimensions(code)`, those
@@ -76,8 +79,8 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   probabilities, the periods of the event shaded); `backtest_figure` puts several backtests' forecasts in one chart
   beside the outturn, with each one's RMSE in the footnote. In the app, a backtest's window has a **Forecasts and
   outturns** view, and **Forecast → Plot forecasts and outturns…** (also under Next in a backtest's window) records
-  the chart as a step. The forecast comparison demo opens on it. The RMSE by horizon, what `plot()` drew before, is
-  `plot_accuracy()` and still the **Graph** view.
+  the chart as a step (with no backtest named, the dialog asks for one). The forecast comparison demo opens on it.
+  The RMSE by horizon, what `plot()` drew before, is `plot_accuracy()` and still the **Graph** view.
 - **Probability backtests:** a logit or probit backtest's forecasts of a 0/1 event, re-estimated at each origin on
   an expanding or rolling window, are scored by Murphy's decomposition of the Brier score
   (`Backtest.brier_decomposition`, and `pymetrix.stats.murphy_decomposition` for any probabilities), the hit and
@@ -163,6 +166,15 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   characteristics' effects were computed with matrix products, which BLAS writes into memory it has not cleared;
   for the one case at the means, a NaN left there could come through. They are now sums that start from zeros
   (as are the panel logit's effects at a fixed effect).
+- **A `psets://` address read without pymetrix-psets** said only that there was no reader for `psets`; it now names
+  the plugin and how to install it, as the other plugins' messages do.
+- **The Series browser had no access keys** on its buttons and fields; they now have them, each used once in the
+  dialog (a dataflow's dimensions' labels take the letters left), as Get data's do.
+- **The Series browser scrolled sideways at 150% scaling** on a laptop's screen: its Provider list was as wide as
+  its longest label (SDMX's, which lists its providers). The list now takes the width the row leaves it, and shows
+  the labels in full when opened.
+- **The Series browser opened from a script without PySide6** (`series_browser_qt.series_browser`) failed with a bare
+  `ModuleNotFoundError`; it now says to install `pymetrix[qt]`, as the desktop app does.
 
 ### Plugins
 

@@ -775,7 +775,9 @@ def _backtests(session: Session, text: str, least: int = 2) -> list[str]:
     names = _names(text)
     problems = [f"no object named {n!r}" for n in names if n not in session.objects]
     problems += [f"{n} is not a backtest" for n in names if n in session.objects and not isinstance(session.objects[n], Backtest)]
-    return problems + ([f"name at least {least} backtests, separated by commas"] if len(names) < least else [])
+    if len(names) >= least:
+        return problems
+    return [*problems, "name a backtest" if least == 1 else f"name at least {least} backtests, separated by commas"]
 
 
 def _outturn_problems(session: Session, name: str) -> list[str]:

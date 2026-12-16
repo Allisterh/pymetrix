@@ -207,7 +207,7 @@ def test_searching_inside_the_chosen_dataflow_finds_codes_to_choose(weo):
     assert before == [] and b.table.horizontalHeaderItem(0).text() == COLUMNS[0]
     b.query.clear()
     _choose_weo(b)
-    assert b.in_flow.isChecked() and b.in_flow.text() == "In WEO's codes" and b.codes_mode()
+    assert b.in_flow.isChecked() and b.in_flow.text().replace("&", "") == "In WEO's codes" and b.codes_mode()
     from dataclasses import replace
 
     flow = b.structure

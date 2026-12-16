@@ -73,11 +73,20 @@ def _key(location: str) -> str:
     return Path(location).suffix.lower()
 
 
+# Schemes a pymetrix plugin reads: a read of one without the plugin says which plugin and how to install it.
+_PLUGIN_SCHEMES = {"psets": ("pymetrix-psets", ("pip install -e packages/pymetrix-psets in a clone of pymetrix (it is not "
+                                                "on PyPI yet), then enable it in Help → Plugins…"))}
+
+
 def _lookup(table: dict[str, Any], location: str, what: str) -> Any:
     key = _key(location)
     if key not in table:
         plugins.load("pymetrix.io")
     if key not in table:
+        if key in _PLUGIN_SCHEMES:
+            plugin, install = _PLUGIN_SCHEMES[key]
+            raise DataError(f"{key}:// addresses are read by the {plugin} plugin, which is not installed or not "
+                            f"enabled: {install}")
         raise DataError(f"no {what} for {key or location!r}; known: {sorted(table)}")
     return table[key]
 
