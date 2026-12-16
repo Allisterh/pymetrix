@@ -6,6 +6,7 @@ worker thread; ``wait()`` processes the interface's events until the answers are
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import sys
 import threading
@@ -29,11 +30,11 @@ def qapp():
 @pytest.fixture(autouse=True)
 def _first_source():
     """Each test's dialog opens on the first source, whatever source an earlier test's dialog chose last."""
-    try:
-        from pymetrix.ui.get_data_qt import SOURCE_KEY, _settings
-    except ImportError:
+    if importlib.util.find_spec("PySide6") is None:  # the no-extras jobs: no settings to clear
         yield
         return
+    from pymetrix.ui.get_data_qt import SOURCE_KEY, _settings
+
     _settings().remove(SOURCE_KEY)
     yield
     _settings().remove(SOURCE_KEY)
