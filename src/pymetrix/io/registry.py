@@ -74,8 +74,8 @@ def _key(location: str) -> str:
 
 
 # Schemes a pymetrix plugin reads: a read of one without the plugin says which plugin and how to install it.
-_PLUGIN_SCHEMES = {"psets": ("pymetrix-psets", "pip install -e packages/pymetrix-psets in a clone of pymetrix (it is not "
-                                               "on PyPI yet), then enable it in Help → Plugins…")}
+_PLUGIN_SCHEMES = {"psets": ("pymetrix-psets", ("pip install -e packages/pymetrix-psets in a clone of pymetrix (it is not "
+                                                "on PyPI yet), then enable it in Help → Plugins…"))}
 
 
 def _lookup(table: dict[str, Any], location: str, what: str) -> Any:
