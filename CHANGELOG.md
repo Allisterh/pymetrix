@@ -169,6 +169,9 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   the plugin and how to install it, as the other plugins' messages do.
 - **The Series browser had no access keys** on its buttons and fields; they now have them, each used once in the
   dialog (a dataflow's dimensions' labels take the letters left), as Get data's do.
+- **The Series browser scrolled sideways at 150% scaling** on a laptop's screen: its Provider list was as wide as
+  its longest label (SDMX's, which lists its providers). The list now takes the width the row leaves it, and shows
+  the labels in full when opened.
 - **The Series browser opened from a script without PySide6** (`series_browser_qt.series_browser`) failed with a bare
   `ModuleNotFoundError`; it now says to install `pymetrix[qt]`, as the desktop app does.
 

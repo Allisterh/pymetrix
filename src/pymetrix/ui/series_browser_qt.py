@@ -93,6 +93,10 @@ class SeriesBrowser:
 
         top = QtWidgets.QHBoxLayout()
         self.provider = QtWidgets.QComboBox()
+        # as wide as the row leaves it, not as the longest label (SDMX's lists its providers): with large text
+        # (150% scaling) that label alone would make the dialog scroll sideways; the list shows the labels in full
+        self.provider.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.provider.setMinimumContentsLength(24)
         # DBnomics, an aggregator of the other providers' series, comes after them (the first provider is shown on opening)
         self.descriptions = dict(sorted(((k, c) for k, c in connectors().items() if c.search and k in self.catalogues),
                                         key=lambda kc: kc[0] == "dbnomics"))

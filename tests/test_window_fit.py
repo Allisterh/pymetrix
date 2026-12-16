@@ -423,7 +423,36 @@ def test_the_connector_series_browser_fits_when_small(small_screen, net, provide
     d.close()
 
 
-def test_the_checks_find_a_squashed_window():
+@pytest.mark.parametrize("provider", ["fred", "worldbank", "sdmx"])
+def test_the_connector_series_browser_fits_its_width_at_150_percent(small_screen, net, provider):
+    """At 150% (the app's font half as big again, on a laptop's screen) the Series browser opens without scrolling
+    sideways, as Get data does: the Provider list was as wide as its longest label (SDMX's, which lists its providers)."""
+    app = _app()
+    before = app.font()
+    big = app.font()
+    big.setPointSizeF(before.pointSizeF() * 1.5 if before.pointSizeF() > 0 else 15)
+    app.setFont(big)
+    try:
+        from pymetrix.commands import Session
+        from pymetrix.ui.series_browser_qt import series_browser
+
+        b = series_browser(Session())
+        b.set_provider(provider)
+        if provider == "sdmx":
+            b.search("exchange rates")
+            b.select_rows([0])  # a dataflow: its dimensions become pickers
+            assert b.pickers
+        b.dialog.show()
+        _settle()
+        scroll = b.page.scroll
+        assert not scroll.horizontalScrollBar().isVisible(), (
+            f"{scroll.widget().minimumSizeHint().width()} wide in {scroll.viewport().width()}")
+        b.dialog.close()
+    finally:
+        app.setFont(before)
+
+
+
     """The checks themselves: a layout given less room than it needs is caught (buttons drawn over the widget above)."""
     _app()
     page = QtWidgets.QWidget()
