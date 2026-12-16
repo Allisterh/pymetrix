@@ -327,6 +327,13 @@ def missing(name: str) -> dict[str, str]:
     return out
 
 
+def unavailable(name: str) -> str:
+    """Why a demo cannot be opened in this installation (the first dialog it needs that cannot be had, with its
+    plugin's install line), or "" when it can: ``demo`` and ``pymetrix-gui --demo`` say this before running a step."""
+    gone = missing(name)
+    return f"the {name} demo cannot be opened: {next(iter(gone.values()))}" if gone else ""
+
+
 def _dialog(name: str) -> Any:
     """A plugin's dialog (``_PLUGIN_DIALOGS``), or an AttributeError saying which plugin it is in and how to install it."""
     import importlib
@@ -370,6 +377,9 @@ def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = N
 
     if name not in _DEMOS:
         raise NotFoundError(f"no demo {name!r}; demos: {', '.join(_DEMOS)}")
+    why = unavailable(name)  # a plugin's demo without the plugin: say which, not "cannot import name" from a step
+    if why:
+        raise AttributeError(why)
     s = Session()
     s.demo = name
     if countries is not None and name not in ("capital_inflows", "debt_sustainability"):

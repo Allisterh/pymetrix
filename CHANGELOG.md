@@ -162,6 +162,12 @@ forecasts against outturns (the RMSE by horizon it drew before is `plot_accuracy
   provider could never be read; it is now refused.
 - **`pymetrix-gui --demo NAME`** opened the demo's session with no windows; it now opens its headline results and the
   status bar's note, as **File → Open demo project…** does.
+- **A plugin's demo without the plugin** (`pymetrix.demo("nk_estimation")` or `pymetrix-gui --demo qpm` without
+  pymetrix-macro) stopped in its first step with "cannot import name 'LoadTemplate'"; it now says, before any step
+  runs, which plugin the demo needs and how to install it.
+- **`pymetrix-gui` said "the desktop app needs PySide6" when PySide6 was installed but could not load**, as on a Linux
+  machine without libEGL, so installing it again did not help; it now gives Qt's own reason and the system libraries
+  to install.
 - **The choice logit's marginal effects at the means were now and then NaN on Windows.** The probabilities and the
   characteristics' effects were computed with matrix products, which BLAS writes into memory it has not cleared;
   for the one case at the means, a NaN left there could come through. They are now sums that start from zeros

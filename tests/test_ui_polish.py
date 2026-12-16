@@ -150,6 +150,9 @@ def test_the_codespace_configuration():
         text = (root / ".devcontainer" / script).read_bytes()
         assert b"\r\n" not in text, f"{script} must have LF line endings to run on Linux"
     assert "--demo" in (root / ".devcontainer" / "start-app.sh").read_text(encoding="utf-8")
+    port = config["portsAttributes"]["6080"]["label"]  # the README and the codespace's own README name it as the Ports tab does
+    for readme in (root / "README.md", root / ".devcontainer" / "README.md"):
+        assert f"open **{port}**" in readme.read_text(encoding="utf-8"), readme
 
 
 def test_calculation_menu_frozen_and_not_computed_results(window):

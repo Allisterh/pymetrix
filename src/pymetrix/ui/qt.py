@@ -28,7 +28,9 @@ def _qt():
     try:
         from PySide6 import QtWidgets
     except ImportError as exc:
-        raise ImportError("the desktop UI needs PySide6: pip install pymetrix[qt]") from exc
+        from pymetrix_app import qt_missing
+
+        raise ImportError(qt_missing(exc)) from exc
     return QtWidgets
 
 
@@ -6595,8 +6597,11 @@ def main(argv: list[str] | None = None, app: Any = None, splash: Any = None) -> 
 
     if args.demo:
         loading(f"Opening the {args.demo} demo…")
-        from ..demos import demo
+        from ..demos import demo, unavailable
 
+        why = unavailable(args.demo)  # a plugin's demo without the plugin: say so, rather than a traceback
+        if why:
+            raise SystemExit(why)
         session = demo(args.demo)
     elif args.project:
         loading(f"Opening {Path(args.project).name}…")

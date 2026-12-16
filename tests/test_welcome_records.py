@@ -125,6 +125,12 @@ def test_a_demo_whose_dialogs_cannot_be_had_is_missing_them(monkeypatch):
     assert {"LoadTemplate", "OccasionallyBinding"} <= set(gone) and "pymetrix-macro" in gone["LoadTemplate"]
     assert demo_note(gone) == "Requires the macro plugin."
     assert demo_note({}) == ""
+    import pytest
+
+    from pymetrix import demo
+
+    with pytest.raises(AttributeError, match="policy_and_nonlinear demo cannot be opened: .*pymetrix-macro plugin"):
+        demo("policy_and_nonlinear")  # said before a step runs, not "cannot import name 'LoadTemplate'" from one
 
 
 def test_a_demo_without_the_fiscal_plugin_says_how_to_install_it(monkeypatch):

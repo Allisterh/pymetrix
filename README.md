@@ -76,7 +76,7 @@ pandas, SciPy, statsmodels, matplotlib and pyarrow. In a clone, `[all]` takes th
 
 **Try it in your browser, with nothing to install:** open this repository in GitHub Codespaces
 ([open a codespace](https://codespaces.new/GeoffHeenan/pymetrix), or **Code → Codespaces → Create codespace**). The codespace installs pymetrix and opens the desktop app
-with the Lab 3 demo on a desktop in your browser: in the **Ports** tab, open **pymetrix desktop**
+with the Lab 3 demo on a desktop in your browser: in the **Ports** tab, open **PyMetrix desktop**
 (port 6080), then connect with the password `vscode`. Notebooks run there too. It uses your
 GitHub account's free monthly Codespaces allowance; see [.devcontainer/README.md](.devcontainer/README.md).
 
