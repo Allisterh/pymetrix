@@ -67,7 +67,7 @@ then, in the folder where it is:
 python -m pip install "pymetrix-0.1.0a29-py3-none-any.whl[all]"
 ```
 
-**Or straight from the repository**, if you have access to it (git must be installed):
+**Or straight from the repository** (git must be installed):
 
 ```bash
 python -m pip install "pymetrix[all] @ git+https://github.com/GeoffHeenan/pymetrix@v0.1.0a29"

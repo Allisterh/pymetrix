@@ -35,6 +35,26 @@ code.
 Wherever a mature library exists (statsmodels, linearmodels, arch, SciPy), pymetrix uses it, and its own code
 is checked against libraries, published tables and hand formulas.
 
+## Plugins
+
+Separate packages on PyPI, all installed by `pymetrix[all]`, or one at a time (`pip install --pre pymetrix-finance`):
+
+- **pymetrix-macro:** DSGE models: solution, OccBin, regimes, estimation, DSGE-VAR, optimal policy, Dynare and IRIS files.
+- **pymetrix-finance:** value at risk, multivariate GARCH, copulas, portfolios, options, yield curves, credit risk.
+- **pymetrix-seasonal:** X-13ARIMA-SEATS and TRAMO-SEATS.
+- **pymetrix-eviews:** EViews workfiles and programs translated into pymetrix scripts.
+- **pymetrix-fiscal:** debt sustainability analysis and cyclically adjusted balances.
+- **pymetrix-labbook:** a research lab book, an append-only record of the work, checked by replay.
+- **pymetrix-guide:** guided case studies and walkthroughs in the app.
+- **pymetrix-assistant:** an AI assistant panel in the app, or the open session served to your own assistant.
+
+[The API pages](https://docs.pymetrix.org/api/) have a page for each.
+
+## Citing
+
+If you use pymetrix in published work, please cite the version you used; the repository's `CITATION.cff` has the
+details ([github.com/GeoffHeenan/pymetrix](https://github.com/GeoffHeenan/pymetrix), **Cite this repository**).
+
 ## Licence
 
 BSD-3-Clause. The name PyMetrix™ and the PyMetrix logo are trademarks, not covered by the licence: see

@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Documentation
+
+- **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
+  and on PyPI, and a test that keeps the citation's version with the release's.
+- **Stability and versions:** a new page under Get started: what is kept stable already (saved projects keep
+  opening, renamed names keep working with a warning, stable command identifiers, guarded defaults), what may still
+  change before 0.1, and how to pin a version for a course or a project.
+- **Coming from another package:** a new page under Get started that gathers the EViews and MATLAB/IRIS/Dynare
+  guides, the modelling quickstart and the defaults that differ, and says what exists for Stata and R users.
+- **PyPI:** the core and every plugin link the documentation site; PyPI's page lists the plugins.
+- **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
+  no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
+  no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
 The main additions, each detailed in its section below:

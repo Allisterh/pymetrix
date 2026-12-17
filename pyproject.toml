@@ -36,6 +36,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"
+Documentation = "https://docs.pymetrix.org"
 Source = "https://github.com/GeoffHeenan/pymetrix"
 Issues = "https://github.com/GeoffHeenan/pymetrix/issues"
 Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"

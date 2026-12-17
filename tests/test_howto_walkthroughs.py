@@ -98,7 +98,7 @@ def test_the_help_offers_walk_me_through_this():
 def test_the_help_says_how_to_get_the_guide_without_it(monkeypatch):
     monkeypatch.setattr(howto, "guide_installed", lambda: False)
     text = hp.page_for_link("pymetrix:topic/howto-run-a-forecast-round")
-    assert "pymetrix:walkthrough" not in text and "after 0.1.0a1" in text
+    assert "pymetrix:walkthrough" not in text and 'pip install --pre \"pymetrix[guide]\"' in text
     assert "pip install -e packages/pymetrix-guide" in hp.page_for_link("pymetrix:walkthrough/howto-run-a-forecast-round")
 
 
@@ -153,6 +153,6 @@ def test_the_docs_site_tells_the_reader_to_follow_a_walkthrough_in_the_app():
         tip = f"!!! tip \"Follow this step by step in the app\"\n    **View → Guide → How do I → {page.title}**."
         if howto.has_walkthrough(page):
             assert text.count("!!! tip") == 1 and f"## In the app\n\n{tip}" in text, page.id
-            assert "after 0.1.0a1" in text
+            assert '"pymetrix[guide]"' in text
         else:
             assert "!!! tip" not in text, page.id

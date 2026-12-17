@@ -110,6 +110,7 @@ def test_the_version_is_the_same_everywhere():
 
 
 REPO = "https://github.com/GeoffHeenan/pymetrix"
+DOCS = "https://docs.pymetrix.org"
 
 
 def test_the_pypi_page_links_nowhere_it_cannot_reach():
@@ -121,14 +122,14 @@ def test_the_pypi_page_links_nowhere_it_cannot_reach():
 
 
 def test_project_urls_point_at_the_public_repository():
-    """The core and every plugin name the public repository (PyPI's sidebar): Homepage, Source, Issues and
-    Changelog; a plugin's Source is its folder in packages/."""
+    """The core and every plugin name the public repository and the documentation site (PyPI's sidebar): Homepage,
+    Documentation, Source, Issues and Changelog; a plugin's Source is its folder in packages/."""
     tomls = [ROOT / "pyproject.toml"] + sorted((ROOT / "packages").glob("*/pyproject.toml"))
     assert len(tomls) > 1
     for toml in tomls:
         urls = tomllib.loads(toml.read_text(encoding="utf-8"))["project"].get("urls", {})
         source = REPO if toml.parent == ROOT else f"{REPO}/tree/main/packages/{toml.parent.name}"
-        assert urls == {"Homepage": REPO, "Source": source, "Issues": f"{REPO}/issues",
+        assert urls == {"Homepage": REPO, "Documentation": DOCS, "Source": source, "Issues": f"{REPO}/issues",
                         "Changelog": f"{REPO}/blob/main/CHANGELOG.md"}, toml.relative_to(ROOT)
 
 
@@ -197,3 +198,13 @@ def test_every_plugin_needs_the_current_pymetrix():
         deps = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["dependencies"]
         floors = [m.group(1) for d in deps if (m := re.fullmatch(r"pymetrix>=([0-9][^,;\s]*)", d.split(";")[0].strip()))]
         assert floors == [version], f"{pyproject.parent.name}: pymetrix>={version}, not {deps}"
+
+
+def test_the_citation_names_the_current_version():
+    """CITATION.cff (GitHub's "Cite this repository", Zenodo) gives the version written in src/pymetrix/_version.py,
+    and the README's suggested citation the same one, so a release cannot leave them behind."""
+    version = re.search(r'__version__ = "(.+)"', (ROOT / "src" / "pymetrix" / "_version.py").read_text(encoding="utf-8")).group(1)
+    cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    assert f'version: "{version}"' in cff
+    assert re.search(r'^date-released: "\d{4}-\d{2}-\d{2}"$', cff, re.MULTILINE)
+    assert f"(Version {version})" in (ROOT / "README.md").read_text(encoding="utf-8")

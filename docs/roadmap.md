@@ -133,7 +133,7 @@ Feedback should be triaged into:
 - A feedback summary, with names omitted where appropriate.
 - A revised roadmap for 0.1.
 - A 0.1 release checklist.
-- A decision on package name, PyPI name and name protection.
+- A decision on name protection beyond the trademark policy (the package and PyPI name, pymetrix, are settled).
 - A decision on DCO-only versus contributor agreement.
 - A decision on whether any reviewer is invited to contribute code, examples, validation cases or course material.
 

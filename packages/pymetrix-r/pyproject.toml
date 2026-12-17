@@ -15,6 +15,7 @@ dependencies = ["pymetrix>=0.1.0a29"]  # with the extension API 1.13 (only publi
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"
+Documentation = "https://docs.pymetrix.org"
 Source = "https://github.com/GeoffHeenan/pymetrix/tree/main/packages/pymetrix-r"
 Issues = "https://github.com/GeoffHeenan/pymetrix/issues"
 Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"

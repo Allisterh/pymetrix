@@ -17,6 +17,7 @@ dependencies = ["pymetrix>=0.1.0a29", "sequence-jacobian>=1.0,<2", "numba>=0.60"
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"
+Documentation = "https://docs.pymetrix.org"
 Source = "https://github.com/GeoffHeenan/pymetrix/tree/main/packages/pymetrix-ha"
 Issues = "https://github.com/GeoffHeenan/pymetrix/issues"
 Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"
