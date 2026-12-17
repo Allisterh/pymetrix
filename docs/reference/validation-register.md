@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-449 checks of 261 estimators and functions; 11 public estimators have no outside reference yet (rows with reference "none").
+450 checks of 262 estimators and functions; 10 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -387,7 +387,7 @@ Each row is one test that checks an estimator or function against something outs
 | `spatial_diagnostics` | spreg diagnostics | Moran's I and LM statistics | default | `tests/test_spatial.py::test_diagnostics_against_spreg` | test only: libpysal, spreg |
 | `spatial_regression` | spreg ML_Lag, ML_Error | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_spatial.py::test_against_spreg` | test only: libpysal, spreg |
 | `spatial_regression` | hand likelihood | log likelihood | 1e-10 | `tests/test_spatial.py::test_the_lag_likelihood_by_hand` |  |
-| `specification_grid` | none | fits other estimators over a grid: checked only against each cell fitted directly (tests/test_specification_sensitivity.py) |  |  |  |
+| `specification_grid` | statsmodels OLS and acorr_breusch_godfrey on each equation cell; statsmodels VAR (orthogonalised impulse responses, BIC) on each lag length | estimate and standard error of the quantity in each cell, Breusch-Godfrey p-values, a VAR's response and BIC | 1e-10 | `tests/test_outside_references.py::test_specification_grid_cells_are_statsmodels_fits` |  |
 | `spectrum` | scipy.signal periodogram and Welch | periodogram and spectral estimates | 1e-10 | `tests/test_spectral.py::test_the_periodogram_and_spectra` |  |
 | `splice` | hand calculation (ratio and difference links at an overlap) | spliced values and the link factor | 1e-12 | `tests/test_indexnumbers.py::test_splice_by_hand` |  |
 | `stability_mapping` | closed form (the Taylor principle) | share of determinate draws | Monte Carlo error | `packages/pymetrix-macro/tests/test_stability_mapping.py::test_taylor_principle_share_in_closed_form` |  |

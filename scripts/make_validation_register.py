@@ -81,8 +81,6 @@ NO_REFERENCE: dict[str, str] = {
     "set_figure_defaults": "sets the app-wide chart defaults, not an estimator: nothing to compare",
     "nowcast_refresh": "runs nowcasts and news day by day: checked only against those run directly "
                        "(tests/test_nowcast_refresh.py)",
-    "specification_grid": "fits other estimators over a grid: checked only against each cell fitted directly "
-                          "(tests/test_specification_sensitivity.py)",
     "sweep": "solves a model over parameter values: checked only against each solution computed directly "
              "(tests/test_sweeps.py)",
     "scenarios": "solves a model under several scenarios: checked only against each scenario solved directly "

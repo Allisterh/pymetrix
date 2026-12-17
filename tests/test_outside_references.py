@@ -17,6 +17,8 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
 - ``binary_scores`` and ``classification_table``: scikit-learn's ``brier_score_loss``, ``log_loss``, ``roc_auc_score``
   (with ties), ``confusion_matrix`` and the scores built on it, an event forecast at or above the threshold.
 - ``cumulative_incidence``: lifelines' AalenJohansenFitter, its output recorded (lifelines is not a dependency).
+- ``specification_grid``: each equation cell against statsmodels OLS (and its Breusch-Godfrey p-value, on the cells with
+  a constant), each VAR cell's orthogonalised response and BIC against statsmodels' VAR.
 """
 
 from __future__ import annotations
@@ -331,3 +333,42 @@ def test_cumulative_incidence_is_lifelines_aalen_johansen():
         known = ~np.isnan(lower)
         np.testing.assert_allclose(got["lower"].to_numpy()[:-1][known], lower[known], rtol=1e-12)
         np.testing.assert_allclose(got["upper"].to_numpy()[:-1][known], upper[known], rtol=1e-12)
+
+
+@pytest.mark.reference("specification_grid", ref="statsmodels OLS and acorr_breusch_godfrey on each equation cell; statsmodels "
+                       "VAR (orthogonalised impulse responses, BIC) on each lag length", what="estimate and standard error "
+                       "of the quantity in each cell, Breusch-Godfrey p-values, a VAR's response and BIC", tol="1e-10")
+@pytest.mark.filterwarnings("ignore")
+def test_specification_grid_cells_are_statsmodels_fits():
+    from statsmodels.stats.diagnostic import acorr_breusch_godfrey
+    from statsmodels.tsa.api import VAR as SmVAR
+
+    from pymetrix.sensitivity import irf
+
+    data = pm.Dataset.example("sample_macro").derive(dy="100*dlog(y)", dc="100*dlog(c)", di="100*dlog(i)")
+    frame = data.frame[["dy", "dc", "di"]]
+    grid = pm.specification_grid(pm.Equation("dc ~ dc[-1] + dy").fit(data), data,
+                                 vary={"lags": [0, 2], "deterministic": ["c", "n"], "controls": [(), ("di",)]}, quantity="dy")
+    k = 0
+    for lags in (0, 2):
+        for deterministic in ("c", "n"):
+            for controls in ((), ("di",)):
+                X = pd.concat([frame["dy"], *[frame["dc"].shift(j).rename(f"l{j}") for j in range(1, lags + 1)],
+                               *[frame[c] for c in controls]], axis=1)
+                if deterministic == "c":
+                    X = sm.add_constant(X)
+                rows = pd.concat([frame["dc"], X], axis=1).dropna()
+                ref = sm.OLS(rows["dc"], rows.drop(columns="dc")).fit()
+                assert grid.estimates[k] == pytest.approx(ref.params["dy"], rel=1e-10)
+                assert grid.se[k] == pytest.approx(ref.bse["dy"], rel=1e-10)
+                if deterministic == "c":  # without a constant statsmodels adds one to the auxiliary regression and
+                    # pymetrix does not (see BreuschGodfrey's convention)
+                    p_value = acorr_breusch_godfrey(ref, nlags=4)[1]
+                    assert grid.checks.loc[k + 1, "autocorrelation p"] == pytest.approx(p_value, rel=1e-10)
+                k += 1
+    var = pm.specification_grid(pm.VAR(["dy", "dc", "di"], lags=2).fit(data), data, vary={"lags": [1, 2, 3]},
+                                quantity=irf("di", "dy", horizon=4))
+    for i, lags in enumerate((1, 2, 3)):
+        ref = SmVAR(frame.dropna()).fit(lags)
+        assert var.estimates[i] == pytest.approx(ref.irf(4).orth_irfs[4][0, 2], rel=1e-10)
+        assert var.ic.loc[i + 1, "bic"] == pytest.approx(ref.bic, rel=1e-10)
