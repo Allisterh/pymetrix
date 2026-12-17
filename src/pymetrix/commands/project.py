@@ -1041,11 +1041,13 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
         session.history.append(CommandRecord(command, command.to_code(), ok=False, error=_NOT_RUN, skipped=True))
         return
     from ..data.conditions import ConditionError, check_condition
+    from ..matrix_expr import NotAllowed
 
     try:
         where = getattr(command, "where", None)  # a row condition: checked before the step's own validation sees it
         if isinstance(where, str) and where.strip():
             check_condition(where.strip())
+        _check_matrix_expression(command, session)
         session.run(command)
         changed = _kept_file_changed(session, command)
         if changed and session.history and session.history[-1].command is command:  # it used the copy: say so, as a load does
@@ -1068,7 +1070,8 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
             session.missing_plugins.setdefault(str(exc).split(":")[0], str(exc))
             unavailable |= set(outputs)
             return
-        if isinstance(exc, ConditionError):  # a row condition that could run code (or is not one): kept, never run
+        if isinstance(exc, (ConditionError, NotAllowed)):  # a row condition that could run code (or is not one), or a
+            # matrix expression reaching beyond numerical work: kept, never run
             if session.history and session.history[-1].command is command:
                 session.history.pop()
             session.history.append(CommandRecord(command, command.to_code(), ok=False, skipped=True, outputs=outputs,
@@ -1082,6 +1085,29 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
             session.history.pop()
         session.history.append(CommandRecord(command, command.to_code(), ok=False, skipped=True,
                                              error=f"not run: {exc} (it may need typed code that was not run)"))
+
+
+def _check_matrix_expression(command: Any, session: Session) -> None:
+    """A matrix step's expression, checked before the step's own validation sees it: ``NotAllowed`` when it reaches
+    beyond numerical work (the step is then kept, never run); any other problem is left to running it."""
+    from ..matrix_expr import MATRIX_EXPRESSION, ExpressionError, NotAllowed, check_expression
+
+    expression: Any = None
+    if getattr(command, "function", None) == MATRIX_EXPRESSION:
+        expression = (getattr(command, "arguments", None) or {}).get("expression")
+    elif type(command).__name__ in ("DefineMatrix", "MatrixFrom", "EnterMatrix"):
+        try:
+            expression = command.expression if isinstance(command.expression, str) else command.expression()
+        except Exception:  # noqa: BLE001 - not written yet (a grid that does not read): running it says why
+            return
+    if not isinstance(expression, str):
+        return
+    try:
+        check_expression(expression, session.objects)
+    except NotAllowed:
+        raise
+    except ExpressionError:
+        return
 
 
 def _plugins_used(records: list[CommandRecord]) -> dict[str, str]:

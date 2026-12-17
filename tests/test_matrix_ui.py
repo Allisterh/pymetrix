@@ -126,8 +126,9 @@ def test_each_command_round_trips_through_a_project(session, step, tmp_path):
     ("eval('V')", "eval is not allowed"),
     ("open('f')", "open is not allowed"),
     ("getattr(V, 'T')", "getattr is not allowed"),
-    ("np.save('f', V.values)", "save reads or writes files"),
-    ("V.to_frame().to_csv('f')", "to_csv reads or writes files"),
+    ("np.save('f', V.values)", "not allowed in a matrix expression: save"),
+    ("V.to_frame().to_csv('f')", "not allowed in a matrix expression: to_frame"),
+    ("V.values.tofile('f')", "not allowed in a matrix expression: tofile"),
     ("V if V else V", "if ... else is not allowed"),
     ("Matrix.cov(**{'result': V})", "** unpacking is not allowed"),
 ])

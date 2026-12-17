@@ -133,7 +133,7 @@ def test_matrix_expression_checked_as_typed(qapp):
         ("Gg.inv()", False, "no object named 'Gg' (did you mean "),
         ("G @@ G", False, "not a Python expression (invalid syntax at column 4)"),
         ("lambda: G", False, "lambda is not allowed in a matrix expression"),
-        ("G.to_csv('x')", False, "to_csv reads or writes files"),
+        ("G.to_csv('x')", False, "not allowed in a matrix expression: to_csv"),
         ("G.__class__", False, "attributes starting with an underscore"),
         ("import os", False, "imports are not allowed"),
         ("G @ g", False, "against"),  # evaluated: the shapes do not conform
