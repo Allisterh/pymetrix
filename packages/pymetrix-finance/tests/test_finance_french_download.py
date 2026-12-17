@@ -96,3 +96,21 @@ def test_a_download_over_the_limit_is_refused(monkeypatch):
         french._get(f"{french.BASE}F-F_Research_Data_Factors_CSV.zip")
     monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: io.BytesIO(b"x" * 1000))
     assert french._get(f"{french.BASE}F-F_Research_Data_Factors_CSV.zip") == b"x" * 1000
+
+
+def test_the_download_limit_set_for_the_session_holds_here(monkeypatch):
+    """set_download_limit(), the core's, caps the library's files as it caps the core's connectors."""
+    from pymetrix.ext.connectors import DownloadTooLarge, set_download_limit
+
+    monkeypatch.undo()  # the real _get; urlopen is replaced, so the network is never reached
+    monkeypatch.delenv("PYMETRIX_MAX_DOWNLOAD_MB", raising=False)
+    monkeypatch.setattr("urllib.request.urlopen", lambda request, timeout: io.BytesIO(b"x" * 2**20))
+    try:
+        set_download_limit(0.25)
+        with pytest.raises(DownloadTooLarge, match="set_download_limit"):
+            french._get(f"{french.BASE}F-F_Research_Data_Factors_CSV.zip")
+        monkeypatch.setenv("PYMETRIX_MAX_DOWNLOAD_MB", "0.1")
+        set_download_limit(2)  # the session's limit comes before the environment's
+        assert french._get(f"{french.BASE}F-F_Research_Data_Factors_CSV.zip") == b"x" * 2**20
+    finally:
+        set_download_limit(None)

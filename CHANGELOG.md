@@ -9,6 +9,10 @@
   gives the reference cell an id and keeps it when it rewrites the cell.
 - **Install commands with extras are quoted** (`pip install "pymetrix[qt]"`) in the messages, the help, the docs and
   the READMEs: zsh, macOS's shell, read `pip install pymetrix[qt]` as a file pattern and refused it.
+- **pymetrix-finance and pymetrix-seasonal follow `set_download_limit`.** The French data library's files and
+  JDemetra+'s libraries were capped only by `PYMETRIX_MAX_DOWNLOAD_MB`; they now read the limit the core's connectors
+  use (`pymetrix.ext.connectors.download_limit`), so a limit set for the session holds there too, and a download
+  over it raises `DownloadTooLarge`, as the connectors do.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
