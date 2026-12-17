@@ -35,8 +35,8 @@ sign to IF_theta, which swaps its lower and upper standard errors (the bounds an
 
 Learners: ``"ols"`` (least squares; a logit for the propensity score) needs nothing more; ``"lasso"``, ``"forest"``
 and ``"boosting"`` (and pymetrix's ``Lasso()``, ``RandomForest()`` and ``GradientBoosting()`` with their settings)
-need scikit-learn (``pip install pymetrix[ml]``); ``"lightgbm"`` and ``"xgboost"`` (and ``LightGBM()``, ``XGBoost()``)
-need LightGBM or XGBoost (``pip install pymetrix[lightgbm]``, ``pymetrix[xgboost]``).
+need scikit-learn (``pip install "pymetrix[ml]"``); ``"lightgbm"`` and ``"xgboost"`` (and ``LightGBM()``, ``XGBoost()``)
+need LightGBM or XGBoost (``pip install "pymetrix[lightgbm]"``, ``"pymetrix[xgboost]"``).
 """
 
 from __future__ import annotations

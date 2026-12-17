@@ -10,7 +10,7 @@ pricing, implied volatility and volatility surfaces (SVI, SABR, Heston), yield c
 model, bonds, and credit risk (Merton, CDS).
 
 ```
-pip install pymetrix[finance]        # or: pip install pymetrix-finance
+pip install "pymetrix[finance]"        # or: pip install pymetrix-finance
 ```
 
 ```python

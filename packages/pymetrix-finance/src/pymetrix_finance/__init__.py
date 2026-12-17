@@ -1,4 +1,4 @@
-"""First-party plugin: financial econometrics (``pymetrix-finance``, ``pip install pymetrix[finance]``).
+"""First-party plugin: financial econometrics (``pymetrix-finance``, ``pip install "pymetrix[finance]"``).
 
 Value at risk and expected shortfall with their backtests, multivariate GARCH, returns and performance measures,
 factor models and portfolio optimisation, option prices and implied volatility, yield curves,

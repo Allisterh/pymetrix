@@ -259,7 +259,7 @@ products.
 
 ## Finance (plugin)
 
-The finance plugin is its own package, `pymetrix-finance` (`pip install pymetrix[finance]`), with a Finance menu and
+The finance plugin is its own package, `pymetrix-finance` (`pip install "pymetrix[finance]"`), with a Finance menu and
 workspace; its help topic *Finance: which tool for which question* is the map.
 
 | Feature | API / dialog | Maturity | Detail |
@@ -313,7 +313,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | Autosave and recovery | every 2 minutes | beta | [guide](guide.md#autosave-and-recovery) |
 | Projects and replay; programs that read and write projects | `Session.add(..., deferred=True)`, `Call`, `Session.compute()` | beta | *Reading and writing projects from programs* |
 | Exercise packs, provisional | `pymetrix.exercises`, Help → Exercises…, `pymetrix-exercises check` | experimental | *Exercises and exercise packs* |
-| Guided case studies (`pymetrix-guide`, `pip install pymetrix[guide]`) | the Guide panel | experimental | [guide](guide.md#help-and-course-material) |
+| Guided case studies (`pymetrix-guide`, `pip install "pymetrix[guide]"`) | the Guide panel | experimental | [guide](guide.md#help-and-course-material) |
 | MCP server for AI assistants (stage 1, closed by default) | `pymetrix-mcp`, `[mcp]` | experimental | [guide](guide.md#using-pymetrix-from-an-ai-assistant-mcp) |
 
 ## Programs, plugins and translators

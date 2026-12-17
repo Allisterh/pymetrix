@@ -3994,7 +3994,7 @@ add_topic("likelihood-gradient", "The gradient of a model's likelihood", """
     Wouters 2007), not one per parameter. Where it does not apply
     (known-date regimes, the OccBin filter, DSGE-VARs, diffuse starts, growth models) central
     differences are used as before; Gradient in the dialogs chooses. With numba
-    installed (pip install pymetrix[fast]) the filter's loops run compiled, about twice
+    installed (pip install "pymetrix[fast]") the filter's loops run compiled, about twice
     as fast on small models. Which sampler? NUTS with a dense mass matrix (Metric, the
     default) undoes the correlations between parameters that DSGE posteriors have, and
     gave more effective draws a second than random-walk Metropolis-Hastings on the New

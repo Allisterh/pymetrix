@@ -713,7 +713,7 @@ Each its own pull request, tests unchanged. *Status (6 December 2026): all six i
   is a modelling language on the core's expression engine.
 - **Old code and projects keep working:**
   - `from pymetrix import read_mod` and the other moved names: a `_MACRO` table in `pymetrix.__getattr__`, as
-    `_FINANCE`, naming `pip install pymetrix[macro]` when the plugin is missing; the same in
+    `_FINANCE`, naming `pip install "pymetrix[macro]"` when the plugin is missing; the same in
     `pymetrix.models.__getattr__` for `from pymetrix.models import LinearSolution`.
   - `from pymetrix.models.dynare import read_mod`: forwarding modules for the moved module paths, as
     `pymetrix.jdemetra` forwards; deprecated for a few releases, then removed.
@@ -772,7 +772,7 @@ Each its own pull request, tests unchanged. *Status (6 December 2026): all six i
 
 *Status of stage 3 (6 December 2026): done but the release.* `macro = ["pymetrix-macro"]` and the plugin's tests in
 `testpaths`; not yet in `[all]`, which takes a plugin only once it is on PyPI (docs/releasing.md, `NOT_IN_ALL`), so
-`pip install pymetrix[all]` lacks the DSGE layer until the first release. `tests.yml` installs the plugin in the full
+`pip install "pymetrix[all]"` lacks the DSGE layer until the first release. `tests.yml` installs the plugin in the full
 and oldest-versions jobs (and `scripts/oldest_env.py`); the installed-wheel and no-extras jobs check the core without
 it, where the core's tests that need it skip: a test file imports the plugin's names in a guarded block
 (tests/_macro.py gives stand-ins), tests/conftest.py reports a test that fails only for want of the plugin as skipped,

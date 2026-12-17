@@ -25,7 +25,7 @@ script stays an ordinary Python file, which runs the same way outside the app.
   print(f"speed of adjustment: {speed:.2f}")
   ```
 
-- The Immediate window, a Jupyter console, for the script's printed output: it comes with `pip install pymetrix[qt]`
+- The Immediate window, a Jupyter console, for the script's printed output: it comes with `pip install "pymetrix[qt]"`
   (qtconsole). Without it scripts still run, and an error is shown in a message box instead.
 - An EViews program is not a Python script: [Translate an EViews program](translate-an-eviews-program.md) turns one
   into a script first.

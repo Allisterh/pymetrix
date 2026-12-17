@@ -2,7 +2,7 @@
 
 For lecturers and trainers. A case study takes a trainee through a workflow in the desktop app, one step at a
 time, through the app's real dialogs, and ticks each step as its result appears. It needs the `pymetrix-guide`
-plugin (`pip install pymetrix[guide]`; experimental), which adds the **Guide** panel (View → Guide).
+plugin (`pip install "pymetrix[guide]"`; experimental), which adds the **Guide** panel (View → Guide).
 
 A case study is an ordinary Markdown note in a course folder, so it goes wherever your course material goes:
 **Help → Course material…**, the `PYMETRIX_COURSES` variable for a lab, a package with a `pymetrix.courses` entry

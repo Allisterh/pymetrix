@@ -183,9 +183,9 @@ workflow, and PyPI prefers a publisher that names the job's environment over one
 publisher has no environment gets another package's token and its upload is refused ("OIDC scoped token is not valid
 for project", as 0.1.0a22's first upload was).
 
-**The plugins in `[all]`.** `pip install pymetrix[all]` installs the first-party plugins that are on PyPI:
+**The plugins in `[all]`.** `pip install "pymetrix[all]"` installs the first-party plugins that are on PyPI:
 pymetrix-finance, -labbook, -guide, -assistant, -seasonal (without `[jdemetra]`, which needs Java), -eviews, -fiscal and
--macro (the DSGE layer, in the core until 0.1.0a25), each with a floor at its published version. An unpublished package there would make `pip install pymetrix[all]` fail for
+-macro (the DSGE layer, in the core until 0.1.0a25), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
 everyone, so a plugin joins `[all]` only after its first release. Not in `[all]` yet (tests/test_packaging.py,
 `NOT_IN_ALL`, lists the same):
 - **pymetrix-r**: add to `[all]` once first published;

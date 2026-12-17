@@ -3080,7 +3080,7 @@ The gap macro modellers will feel first is the forecasting and policy-analysis w
 - **Why:** collaborators should see the desktop app, and many IMF and central-bank laptops cannot install software. A codespace needs only a browser.
 - **`.devcontainer/`:**
   - **Base:** Microsoft's Python 3.12 dev container image, plus the `desktop-lite` feature (Fluxbox, TigerVNC and noVNC on port 6080; password `vscode`). Both are MIT-licensed, and neither is a pymetrix dependency.
-  - **`setup.sh`:** installs Qt's system libraries and fonts, then `pip install -e .[all]`.
+  - **`setup.sh`:** installs Qt's system libraries and fonts, then `pip install -e ".[all]"`.
   - **`start-app.sh`:** waits for the display, then starts `pymetrix-gui --demo forecast_round --maximized` in the background.
   - **README:** what to click.
   - **Machine size:** a 4-core machine, so the free allowance gives about 30 hours a month per collaborator. Billing is to the person who creates the codespace.

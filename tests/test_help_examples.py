@@ -26,7 +26,7 @@ def test_example_runs(key):
     try:
         exec(compile(page.example, f"<example {key}>", "exec"), {"__name__": "__example__"})
     except ImportError as exc:  # an example of a wrapper needs its library: skipped where the extra is not installed
-        if "pip install pymetrix[" not in str(exc):
+        if 'pip install "pymetrix[' not in str(exc):
             raise
         pytest.skip(str(exc))
 

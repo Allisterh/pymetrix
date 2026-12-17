@@ -51,7 +51,7 @@ class _Call(Command):
 
 
 _LEARNER_HELP = ("ols: least squares (a logit for a propensity score), no extra library; lasso, forest, boosting: scikit-learn "
-                 "(pip install pymetrix[ml]); lightgbm, xgboost: LightGBM or XGBoost (pip install pymetrix[lightgbm], pymetrix[xgboost])")
+                 '(pip install "pymetrix[ml]"); lightgbm, xgboost: LightGBM or XGBoost (pip install "pymetrix[lightgbm]" "pymetrix[xgboost]")')
 
 
 @command(menu="Estimate/Double machine learning...")

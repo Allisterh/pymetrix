@@ -69,7 +69,7 @@ sm = require("statsmodels.api")
 ```
 
 `pymetrix.adapters.require` imports the module, or raises an `ImportError` that says how to install it. For an
-optional library, that's `pip install pymetrix[ml]`.
+optional library, that's `pip install "pymetrix[ml]"`.
 
 - **Bundled wrappers:** the library's extra must be listed in `adapters.EXTRAS`. A test checks this for every
   bundled plugin.

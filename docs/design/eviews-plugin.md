@@ -90,7 +90,7 @@ When EViews is installed on Windows, the plugin can drive it through EViews's CO
 `EViews.Manager` ProgID, `GetApplication`, `Run`, and from which version COM is offered)*. It opens the workfile,
 runs the same `pymetrix_export.prg` into a temporary folder, closes EViews, and imports the bundle. It does
 nothing that route 1 does not do, so there is one export to maintain and test. Its only Python dependency is
-`pywin32`, an optional extra (`pip install pymetrix-eviews[com]`). Without it, or off Windows, the dialog shows
+`pywin32`, an optional extra (`pip install "pymetrix-eviews[com]"`). Without it, or off Windows, the dialog shows
 route 1 only, with the reason.
 
 **Deferred (decision 8).** Without EViews it cannot be tested at all, so it is not built now.
@@ -345,7 +345,7 @@ The plugin follows the extension API (1.10) and the existing first-party plugins
 - **Help.** A help topic for the plugin (`add_help_topic`), linked from the dialog. It explains the export program
   and the statuses. The general "Coming from EViews / IRIS" page is separate.
 - **Help → Plugins** lists the plugin. When `pywin32` is missing, it lists route 2 as unavailable, with
-  `pip install pymetrix-eviews[com]`.
+  `pip install "pymetrix-eviews[com]"`.
 
 Package layout, as `pymetrix-psets` and `pymetrix-labbook`:
 

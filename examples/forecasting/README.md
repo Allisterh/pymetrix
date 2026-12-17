@@ -31,8 +31,8 @@ Each lab takes about two hours with its questions.
 
 **What you need:**
 - pymetrix, which brings statsmodels and matplotlib.
-- Lab F2's multiple-comparison tests need `arch` (`pip install pymetrix[arch]`).
-- Lab F5's ridge and lasso need scikit-learn (`pip install pymetrix[ml]`).
+- Lab F2's multiple-comparison tests need `arch` (`pip install "pymetrix[arch]"`).
+- Lab F5's ridge and lasso need scikit-learn (`pip install "pymetrix[ml]"`).
 
 Without those packages, the labs skip those cells and say why.
 
