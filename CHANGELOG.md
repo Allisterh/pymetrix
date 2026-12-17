@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Forecast… with Dynamic unticked for periods after the data's end** gave an empty result and no message (a static
+  forecast uses each period's actual lags and regressors, which are not there). The step now stops and says why, with
+  the data's last period, and that Dynamic forecasts past it.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
 The main additions, each detailed in its section below:

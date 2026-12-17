@@ -1,13 +1,31 @@
 """Release gates, continued: the journeys users take most often, each run three ways, which must agree.
 
-As in tests/test_release_gates.py (whose helpers these use), each journey is run (a) through the desktop's commands, as
+As in tests/test_release_gates.py (whose helpers are repeated here, so that these run without openpyxl), each journey is run (a) through the desktop's commands, as
 the dialogs run them, (b) as the Python script the session writes (``Session.script()`` in a fresh namespace, and
 File > Export > Script with its inputs in a fresh process) and (c) as a saved project reopened with ``load_project``;
 the paths must agree on the values, periods, units, sample and cautions. Each journey also records the values it
 checks (to 1e-6, relative), so that a later change in the results is seen here, and checks a few of them by hand.
 
 Gate 3: a CSV file, growth rates and a derived series, an equation with HAC standard errors on a span, residual
-tests, a dynamic forecast and a Markdown report.
+tests, a dynamic forecast and a Markdown report (and a static forecast past the data's end, which says why it fails).
+
+Gate 4: a VAR: lag length compared and chosen by Akaike's criterion, impulse responses with bootstrap bands and the
+variance decomposition.
+
+Gate 5: every bundled demo, on its bundled data (no network): built, its script run both ways, the project reopened by
+its author and by another user (every step computed again). The four slowest are marked slow.
+
+Gate 6: forecast evaluation: two models backtested, compared by Diebold and Mariano's test, combined with equal weights,
+and a fan chart from the combination's errors.
+
+Gate 7: a nowcast from the bundled vintages (the GDP nowcast demo's): release calendar, data as known on a day, a
+bridge equation and its nowcast, and the nowcast tracked release by release with each release's news.
+
+Gate 8: one estimation on a sub-sample set five ways (Set sample, Start and End, Generate series within a named sample
+and within Start and End, Rows where), which must agree; and year-only ends on quarterly data, recorded as read today.
+
+Gate 9: a project with matrix steps and typed code, opened by someone who does not trust its code: the safe steps run,
+the typed code and what needs it are marked not run, nothing raises; saved again and trusted, everything runs.
 
 Run them with ``pytest -m release_gate`` (docs/releasing.md, "Release gates").
 """
@@ -17,8 +35,10 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -28,18 +48,40 @@ import pytest
 pytest.importorskip("statsmodels")
 
 from pymetrix.commands import (  # noqa: E402
-    CombineForecasts, CompareBacktests, DeriveSeries, ExportReport, FitEquation, FitVAR, GenerateSeries, ImpulseResponse,
-    DefineMatrix, EnterMatrix, LoadData, LoadExample, MakeFanChart, MakeRound, MatrixFrom, NewSample, RunBacktest,
-    RunTest, Session, VARLagOrder, DataAsOf, FitBridge, ReleaseCalendarFromVintages, TrackNowcast,
-    VarianceDecomposition)
-from pymetrix.commands.samples import SetSample  # noqa: E402
+    CombineForecasts,
+    CompareBacktests,
+    DataAsOf,
+    DefineMatrix,
+    DeriveSeries,
+    EnterMatrix,
+    ExportReport,
+    FitBridge,
+    FitEquation,
+    FitVAR,
+    GenerateSeries,
+    ImpulseResponse,
+    LoadData,
+    LoadExample,
+    MakeFanChart,
+    MakeRound,
+    MatrixFrom,
+    NewSample,
+    ReleaseCalendarFromVintages,
+    RunBacktest,
+    RunTest,
+    Session,
+    TrackNowcast,
+    VarianceDecomposition,
+    VARLagOrder,
+)
 from pymetrix.commands.builtin import Forecast  # noqa: E402
 from pymetrix.commands.code import RunCode  # noqa: E402
 from pymetrix.commands.nowcast import CombineNowcasts  # noqa: E402
 from pymetrix.commands.nowcast_tools import ImportVintages  # noqa: E402
 from pymetrix.commands.project import load_project, save_project  # noqa: E402
+from pymetrix.commands.samples import SetSample  # noqa: E402
 from pymetrix.commands.script_export import export_script  # noqa: E402
-from test_release_gates import CAUTION, _agree, _floats, _reopen, _run_script_in_namespace  # noqa: E402
+from pymetrix.errors import SpecificationError  # noqa: E402
 
 pytestmark = pytest.mark.release_gate
 
@@ -47,7 +89,50 @@ MODULE = Path(__file__).stem
 RTOL = 1e-6  # the recorded values: a change beyond this is a change in the results
 
 
-# -- shared helpers --------------------------------------------------------------------------------------------------
+CAUTION = re.compile(r"^Caution: (.*)$", re.MULTILINE)
+
+
+# -- shared helpers (as tests/test_release_gates.py's, which needs openpyxl to be imported) ---------------------------
+
+def _floats(values) -> list:
+    """Floats for JSON: NaN as None."""
+    return [None if v is None or (isinstance(v, float) and math.isnan(v)) else float(v) for v in np.asarray(values, float)]
+
+
+def _agree(a, b, where: str = "") -> None:
+    """``a`` and ``b`` agree: numbers to 1e-9 (relative), everything else exactly; ``where`` names the first difference."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        assert sorted(a) == sorted(b), f"{where}: keys {sorted(a)} != {sorted(b)}"
+        for k in a:
+            _agree(a[k], b[k], f"{where}.{k}")
+    elif isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
+        assert len(a) == len(b), f"{where}: {len(a)} items != {len(b)}"
+        for i, (x, y) in enumerate(zip(a, b)):
+            _agree(x, y, f"{where}[{i}]")
+    elif isinstance(a, float) or isinstance(b, float):
+        assert a is not None and b is not None and math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12), f"{where}: {a!r} != {b!r}"
+    else:
+        assert a == b, f"{where}: {a!r} != {b!r}"
+
+
+def _run_script_in_namespace(script: str) -> dict:
+    """Run a session's script in a fresh namespace in this process (as the Code window's Run file would)."""
+    namespace: dict = {"__name__": "__main__"}
+    exec(compile(script, "<session script>", "exec"), namespace)  # noqa: S102 - the session's own script
+    return namespace
+
+
+def _reopen(project: Path) -> tuple[Session, list[str]]:
+    """The project opened again, with the warnings opening gave."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        opened = load_project(project, trust=True)
+        for step in opened.held():  # exports are not run on opening: run them, as History's Run export... does
+            opened.run_held(step)
+    return opened, [str(w.message) for w in caught if issubclass(w.category, UserWarning)]
+
+
+# -- the three paths --------------------------------------------------------------------------------------------------
 
 def _run_in_process(script: Path, summary: str, out: Path) -> None:
     """Run an exported script in a fresh Python process (its folder the working directory), then write ``summary``'s
@@ -59,7 +144,8 @@ def _run_in_process(script: Path, summary: str, out: Path) -> None:
     paths = [str(Path(__file__).parent), *(p for p in sys.path if p)]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths), "QT_QPA_PLATFORM": "offscreen"}
     env.pop("PYMETRIX_SKIP_INPUT_CHECK", None)
-    done = subprocess.run([sys.executable, "-c", code], cwd=script.parent, env=env, capture_output=True, text=True, timeout=300)
+    done = subprocess.run([sys.executable, "-c", code], cwd=script.parent, env=env, capture_output=True, text=True, timeout=300,
+                          check=False)
     assert done.returncode == 0, done.stderr[-4000:]
 
 
@@ -191,30 +277,66 @@ def test_gate3_by_hand(gate3):
     X = sm.add_constant(rows[["gi", "lag"]].to_numpy())
     ols = sm.OLS(rows["g"].to_numpy(), X).fit(cov_type="HAC", cov_kwds={"maxlags": 4, "use_correction": True})
     np.testing.assert_allclose(a["fit"]["params"], ols.params, rtol=1e-10)
-    n, k = X.shape
-    np.testing.assert_allclose(a["fit"]["se"], ols.bse * np.sqrt(n / (n - k)) if False else ols.bse, rtol=1e-8)
-    assert a["fit"]["nobs"] == n == 50 and a["fit"]["sample"] == ["2000Q3", G3_FIT_END]
+    np.testing.assert_allclose(a["fit"]["se"], ols.bse, rtol=1e-8)  # use_correction: statsmodels' n / (n - k)
+    assert a["fit"]["nobs"] == len(rows) == 50 and a["fit"]["sample"] == ["2000Q3", G3_FIT_END]
     bg = acorr_breusch_godfrey(sm.OLS(rows["g"].to_numpy(), X).fit(), nlags=4)
     np.testing.assert_allclose([a["bg"]["statistic"], a["bg"]["p_value"]], bg[:2], rtol=1e-8)
     jb = jarque_bera(ols.resid)
     np.testing.assert_allclose([a["jb"]["statistic"], a["jb"]["p_value"]], jb[:2], rtol=1e-8)
 
 
+G3_RECORDED = {  # the results as they are: a change beyond RTOL is a change in the results, to explain in the CHANGELOG
+    "params": [0.5535130193, 0.3943589041, 0.0621770746], "se": [0.2453007345, 0.05975199952, 0.09359409232],
+    "bg": [12.40816597, 0.01456061444], "jb": [0.4644352296, 0.7927735853],
+    "forecast": [2.242880895, 0.9229754507, 1.560416516, 1.344887783, 1.027509591, 1.772408016, 4.955532269, 1.629457638],
+    "forecast se": [1.698695155, 1.686824925, 1.687499773, 1.684927901, 1.685745612, 1.688568375, 1.769324405, 1.706841479],
+}
+
+
 def test_gate3_recorded_values(gate3):
     a = gate3["a"]
     assert a["fit"]["names"] == ["const", "gi", "g[-1]"]
-    assert a["fit"]["method"]["cov"] == "hac" and a["fit"]["method"]["hac_lags"] == 4
-    assert a["fit"]["sample_source"] == "span given to the estimator" or a["fit"]["sample_source"], a["fit"]["sample_source"]
-    print(json.dumps({k: a[k] for k in ("fit", "bg", "jb")}, indent=1)[:3000])
-    print(a["fc"])
+    assert a["fit"]["method"]["cov"] == "hac" and a["fit"]["method"]["hac_lags"] == 4 and a["fit"]["method"]["hac_correction"]
+    assert a["fit"]["sample_source"] == "explicit" and a["fit"]["sample_definition"] == {"span": [None, G3_FIT_END]}
+    assert a["fit"]["dropped_rows"]["rows"] == [["2000Q1", "missing"], ["2000Q2", "lag"]]
+    got = {"params": a["fit"]["params"], "se": a["fit"]["se"], "bg": [a["bg"]["statistic"], a["bg"]["p_value"]],
+           "jb": [a["jb"]["statistic"], a["jb"]["p_value"]], "forecast": a["fc"]["forecast"], "forecast se": a["fc"]["se"]}
+    for key, value in G3_RECORDED.items():
+        np.testing.assert_allclose(got[key], value, rtol=RTOL, err_msg=key)
+    assert a["data"]["real derived"] == "gdp / prices * 100"
+
+
+def test_gate3_a_static_forecast_past_the_data_says_why(gate3):
+    """Forecast with Dynamic unticked for quarters after the data's end used to give an empty result and no message;
+    it now stops and says why (nothing is kept), and the same step with Dynamic ticked forecasts them."""
+    session = gate3["session"]
+    names = set(session.objects)
+    with pytest.raises(SpecificationError) as refused:
+        session.run(Forecast("fit", "2015Q1", "2015Q4", name="past"))
+    assert str(refused.value).startswith("no forecast for 2015Q1 to 2015Q4; its data (data) end in 2014Q4: a static forecast")
+    assert "Tick Dynamic" in str(refused.value) and set(session.objects) == names
+    with pytest.raises(Exception, match=r"2015Q1: missing values for \['gi'\]"):
+        session.run(Forecast("fit", "2015Q1", "2015Q4", dynamic=True, name="past"))  # gi is not known after 2014Q4
+    session.run(FitEquation("g ~ g[-1]", end=G3_FIT_END, name="ar"))
+    session.run(Forecast("ar", "2015Q1", "2015Q4", dynamic=True, name="past"))
+    assert [str(p) for p in session["past"].frame.index] == ["2015Q1", "2015Q2", "2015Q3", "2015Q4"]
 
 
 def test_gate3_forecast_and_report(gate3):
+    """The forecast covers the quarters asked, after the span's end, with the outturns beside it; the report holds the
+    equation with its HAC standard errors and sample, both tests and the forecast's table, and no caution."""
     a = gate3["a"]
     assert a["fc"]["periods"] == [str(p) for p in pd.period_range(*G3_FORECAST, freq="Q")]
+    np.testing.assert_allclose(a["fc"]["actual"], a["data"]["g"][-8:], rtol=1e-12)
     md = gate3["a reports"]["growth.md"]
-    print(md[:4000])
     assert not CAUTION.findall(md)
+    for name, value, se in zip((r"const", r"gi", r"g\[-1\]"), a["fit"]["params"], a["fit"]["se"]):
+        assert re.search(rf"\| {name} \| {value:.4f} \| {se:.4f} \|", md), name
+    assert "*Method: OLS; HAC standard errors (Newey-West, Bartlett kernel, 4 lags in calendar periods)*" in md
+    assert "*Sample: 2000Q3 to 2012Q4, 50 observations (2 dropped)*" in md
+    assert "**Table 2. Breusch-Godfrey LM**" in md and "**Table 3. Jarque-Bera**" in md
+    for period, value in zip(a["fc"]["periods"], a["fc"]["forecast"]):
+        assert f"| {period} | {value:.4f} |" in md
 
 
 # == Gate 4: VAR: lags chosen -> fit -> impulse responses with bands -> variance decomposition -> saved and reopened ==
@@ -271,6 +393,33 @@ def test_gate4_by_hand(gate4):
                                rtol=1e-8, atol=1e-12)
 
 
+G4_RECORDED = {
+    "aic": [6.838599595, 6.20452079, 6.111868894, 6.203207173, 6.254222588, 6.322011362, 6.448556963],
+    "sigma": [18.96150422, 10.1726381, 20.00599739, 10.1726381, 27.99020574, 8.445795111, 20.00599739, 8.445795111, 22.39416741],
+    "impact": [4.354480936, 0.0, 0.0, 2.336131044, 4.746861857, 0.0, 4.594347221, -0.4818345527, 1.026633569],
+    "h4": [0.1371387841, -0.07124578475, 0.1021990573, 0.7366028542, -0.5039423495, 0.5283818595, 0.1394397429,
+           -0.04895402099, 0.09606427884],
+    "lower h4": [-0.06308352997, -0.3024632148, -0.1480146771, 0.2065061131, -1.217504641, -0.1723656648, -0.1260655106,
+                 -0.319934105, -0.1811904496],
+    "upper h4": [0.4311339569, 0.1896593113, 0.3536362156, 1.400304459, 0.1830603677, 1.264354076, 0.4669102293, 0.2734332643,
+                 0.4078763784],
+    "fevd h12": [0.9859704129, 0.008258507073, 0.005771080036, 0.2360908474, 0.7194456943, 0.04446345826, 0.9109394598,
+                 0.01418893245, 0.07487160777],
+}
+
+
+def test_gate4_recorded_values(gate4):
+    """The criteria, the error covariance, the responses on impact and at four quarters with their 90% bootstrap band
+    (200 draws, seed 7) and the variance shares at twelve quarters, as they are."""
+    a = gate4["a"]
+    irf = {k: np.reshape(a["irf"][k], (13, 3, 3)) for k in ("values", "lower", "upper")}
+    got = {"aic": a["lags"]["aic"], "sigma": a["var"]["sigma"], "impact": irf["values"][0], "h4": irf["values"][4],
+           "lower h4": irf["lower"][4], "upper h4": irf["upper"][4], "fevd h12": np.reshape(a["fevd"]["values"], (12, 3, 3))[-1]}
+    for key, value in G4_RECORDED.items():
+        np.testing.assert_allclose(np.ravel(got[key]), value, rtol=RTOL, atol=1e-12, err_msg=key)
+    assert a["irf"]["identification"] == "Cholesky (VAR order)" and a["irf"]["shocks"] == G4_VARS
+
+
 def test_gate4_bands_hold_the_estimate(gate4):
     a = gate4["a"]
     values, lower, upper = (np.reshape(a["irf"][k], (13, 3, 3)) for k in ("values", "lower", "upper"))
@@ -321,6 +470,13 @@ def test_gate6_paths_agree(gate6, path):
     _agree(gate6["a"], gate6[path], path)
 
 
+G6_RECORDED = {"dm": [0.3728660383, 0.7117855571],
+               "bt_var": [3.331911041, 3.256760975, 3.40773505, 3.466116987],  # RMSE at horizons 1 to 4
+               "bt_ar": [3.317032617, 3.276352773, 3.38908966, 3.452173262],
+               "mode": [2.798891752, 3.592840235, 3.450762941, 3.476187711],
+               "uncertainty": [3.322709106, 3.265234888, 3.39785301, 3.458981352]}
+
+
 def test_gate6_by_hand(gate6):
     """Diebold and Mariano's test with Harvey, Leybourne and Newbold's correction at horizon 1 from the two backtests'
     errors; the equal-weight combination's errors are the mean of the two; the fan's uncertainty is its RMSE by horizon
@@ -343,6 +499,14 @@ def test_gate6_by_hand(gate6):
     rmse = errors.groupby("horizon")["error"].apply(lambda e: float(np.sqrt((e ** 2).mean())))
     assert a["fan"]["periods"] == [str(p) for p in pd.period_range("2025Q1", "2025Q4", freq="Q")]
     np.testing.assert_allclose(a["fan"]["uncertainty"], rmse.to_numpy(), rtol=1e-12)
+    for key, value in G6_RECORDED.items():  # as they are
+        if key == "dm":
+            np.testing.assert_allclose([a["dm"]["statistic"], a["dm"]["p_value"]], value, rtol=RTOL)
+        elif key in ("mode", "uncertainty"):
+            np.testing.assert_allclose(a["fan"][key], value, rtol=RTOL, err_msg=key)
+        else:
+            e, h = np.array(a[key]["error"]), np.array(a[key]["horizon"])
+            np.testing.assert_allclose([np.sqrt(np.mean(e[h == i] ** 2)) for i in (1, 2, 3, 4)], value, rtol=RTOL, err_msg=key)
     np.testing.assert_allclose(a["fan"]["mode"], gate6["session"]["fc"].to_frame()["forecast"].to_numpy(), rtol=1e-12)
 
 
@@ -411,6 +575,10 @@ def test_gate8_every_way_gives_the_same_estimate(gate8):
     assert a["dialog_q"]["nobs"] == 32 and a["dialog_q"]["sample"] == list(G8_SPAN)
     assert a["dialog_q"]["sample_source"] == "active sample of the dataset" and a["span_q"]["sample_source"] == "explicit"
     assert a["all"]["sample"] == ["2000Q3", "2024Q4"] and a["all"]["nobs"] == 98 and a["active"] == "None"
+    np.testing.assert_allclose(a["dialog_q"]["params"], [5.132520594, -0.2422683283], rtol=RTOL)  # as they are
+    np.testing.assert_allclose(a["dialog_q"]["se"], [1.095294428, 0.1575728728], rtol=RTOL)
+    np.testing.assert_allclose(a["dialog_y"]["params"], [2.180567158, -0.0662980203], rtol=RTOL)
+    np.testing.assert_allclose(a["all"]["params"], [4.093702665, -0.178950268], rtol=RTOL)
 
 
 def test_gate8_year_only_ends_on_quarterly_data(gate8):
@@ -465,8 +633,6 @@ def gate9(tmp_path_factory):
     home = os.environ.get("PYMETRIX_HOME")
     os.environ["PYMETRIX_HOME"] = str(tmp_path_factory.mktemp("another_user"))
     try:
-        import warnings
-
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             opened = load_project(project)  # trust=None: the code runs only if trusted, and this user trusts nothing
@@ -502,6 +668,9 @@ def test_gate9_untrusted_runs_only_the_safe_steps(gate9):
     assert untrusted["names"] == ["A", "Ainv", "b", "bb", "data", "fit"]
     _agree({k: author[k] for k in ("b", "bb", "Ainv", "fit", "w")}, {k: untrusted[k] for k in ("b", "bb", "Ainv", "fit", "w")}, "untrusted")
     np.testing.assert_allclose(np.reshape(author["Ainv"], (2, 2)), np.linalg.inv([[1, 2], [3, 4]]), rtol=1e-12)
+    np.testing.assert_allclose(author["fit"], [4.093702665, -0.178950268], rtol=RTOL)  # as they are
+    np.testing.assert_allclose(author["fit_z"], [8.187405329, -0.357900536], rtol=RTOL)
+    np.testing.assert_allclose(author["bs"], np.multiply(author["b"], -author["fit"][1]), rtol=1e-12)
     script = opened.script()
     assert "# Not run when the project was opened (its typed code is not trusted):\n# speed = " in script
     assert "\n# fit_z = " in script and "\n# bs = b * speed" in script and "\ndata = data.with_series(w='dly + 1')" in script
@@ -552,7 +721,8 @@ def gate5_summary(objects) -> dict:
             if not k.startswith("_") and v is not getattr(pymetrix, k, None) and _is_result(v)}
 
 
-DEMOS_SLOW = {"nk_estimation", "treasury_curve", "gdp_nowcast"}  # each built four times: over a minute together
+# each built four times (and its script run in a fresh process): over a minute each, and forecast_comparison some 30 s
+DEMOS_SLOW = {"nk_estimation", "treasury_curve", "gdp_nowcast", "forecast_comparison"}
 
 
 def _demo_params():
@@ -642,6 +812,30 @@ def gate7(tmp_path_factory):
 @pytest.mark.parametrize("path", PATHS)
 def test_gate7_paths_agree(gate7, path):
     _agree(gate7["a"], gate7[path], path)
+
+
+G7_RECORDED = {"params": [1.795889059, 4.143663075, 0.2311874923], "nowcast": [2.150355893],
+               "path": [2.150483637, 2.162036744, 2.139413668, 2.139413668, 2.139413668, 2.187055565, 2.22065983, 2.22065983,
+                        2.22065983],
+               "by": {"indpro": -0.007952163545, "payems": 0.06014007106, "revisions": 0.01798828487}, "actual": 2.925051983}
+
+
+def test_gate7_recorded_values(gate7):
+    """The bridge equation (2010Q1 to 2025Q1, the pandemic's months masked), its nowcast on 30 June, the tracking's
+    path on each release day to the advance estimate and each release's contribution, as they are."""
+    a = gate7["a"]
+    assert a["bridge"]["names"] == ["const", "payrolls", "ip"]
+    assert a["bridge"]["sample"] == ["2010Q1", "2025Q1"] and a["bridge"]["nobs"] == 55
+    t = a["tracking"]
+    assert t["dates"] == ["2025-05-31", "2025-06-06", "2025-06-17", "2025-06-18", "2025-06-27", "2025-07-03", "2025-07-16",
+                          "2025-07-17", "2025-07-18"]
+    np.testing.assert_allclose(a["bridge"]["params"], G7_RECORDED["params"], rtol=RTOL)
+    np.testing.assert_allclose(a["nowcast"]["values"], G7_RECORDED["nowcast"], rtol=RTOL)
+    np.testing.assert_allclose(t["nowcast"], G7_RECORDED["path"], rtol=RTOL)
+    np.testing.assert_allclose(t["actual"], G7_RECORDED["actual"], rtol=RTOL)
+    assert sorted(t["by"]) == sorted(G7_RECORDED["by"])
+    for name, value in G7_RECORDED["by"].items():
+        np.testing.assert_allclose(np.nansum(t["by"][name]), value, rtol=RTOL, err_msg=name)
 
 
 def test_gate7_news_adds_up_and_uses_only_what_was_out(gate7):

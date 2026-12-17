@@ -245,7 +245,9 @@ def test_a_round_from_a_forecast_with_no_values_is_refused_naming_it():
     s = Session()
     s.objects["data"] = Dataset.from_frame(frame)
     s.run(FitEquation("y ~ x", name="fit"))
-    s.run(Forecast("fit", "2020Q1", "2021Q4", name="fc"))  # x ends in 2019Q4: every period is missing
+    with pytest.raises(SpecificationError, match="no forecast for 2020Q1 to 2021Q4"):  # x ends in 2019Q4: none forecast
+        s.run(Forecast("fit", "2020Q1", "2021Q4", name="fc"))  # the dialog's step says so (it used to make an empty one)
+    s.objects["fc"] = s["fit"].forecast(s["data"], ("2020Q1", "2021Q4"))  # as code can still make it: empty
     problems = MakeRound("fc", "base", as_name="y").validate(s)
     assert any(p.startswith("fc has no forecast values") and "exogenous variables" in p for p in problems), problems
     with pytest.raises(CommandError, match="fc has no forecast values"):  # refused before it runs: nothing recorded
