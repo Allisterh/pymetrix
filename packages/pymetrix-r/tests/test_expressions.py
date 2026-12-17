@@ -124,3 +124,46 @@ def test_values_follow_r(wages, line, r):
     got = data.eval(_expression(line)).to_numpy(float)
     want = r(frame).to_numpy(float)
     np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-14, equal_nan=True)
+
+
+# Model formulas: R's formula operators are not arithmetic. ^, / and * between terms, and brackets around terms, cross
+# or nest them; pymetrix's expressions would read them as a power, a ratio or a product, a different model.
+
+@pytest.mark.parametrize("formula, words", [
+    ("wage ~ (educ + exper)^2", "^ crosses terms"),
+    ("wage ~ educ^2", "x^2 is x"),
+    ("wage ~ educ/female", "/ nests terms"),
+    ("wage ~ educ*exper*female", "* crosses every term"),
+    ("wage ~ (educ + exper)*female", "brackets group terms"),
+    ("wage ~ female:(educ + exper)", "brackets group terms"),
+])
+def test_formula_operators_are_not_read_as_arithmetic(formula, words):
+    row = last(f"m <- lm({formula}, data = d)")
+    assert row.status == LEFT and words in row.reason, (row.status, row.python)
+
+
+@pytest.mark.parametrize("formula, python", [
+    ("wage ~ I(educ^2) + I((educ + exper)^2)", "wage ~ educ^2 + (educ + exper)^2"),  # I(): arithmetic
+    ("log(wage/2) ~ log(educ*exper) + exp(educ/10)", "log(wage / 2) ~ log(educ * exper) + exp(educ / 10)"),  # inside functions
+    ("wage ~ educ:exper:female", "wage ~ educ*exper*female"),
+    ("wage ~ educ*female", "wage ~ educ + female + educ*female"),
+    ("wage ~ (educ)", "wage ~ (educ)"),
+])
+def test_formulas_translated(formula, python):
+    row = last(f"m <- lm({formula}, data = d)")
+    assert row.status in (TRANSLATED, NOTE), row.reason
+    assert row.python.split("\n")[0] == f'm = Equation("{python}").fit(d)'
+
+
+def test_crossed_terms_fit_r_s_model(wages):
+    frame, data = wages
+    from pymetrix import Equation
+
+    fit = Equation(_expression_of_fit("m <- lm(wage ~ educ*female, data = d)")).fit(data)
+    f = frame.dropna(subset=["wage", "educ", "female"])
+    X = np.column_stack([np.ones(len(f)), f.educ, f.female, f.educ * f.female])  # R: educ + female + educ:female
+    np.testing.assert_allclose(fit.params.values, np.linalg.lstsq(X, f.wage, rcond=None)[0], rtol=1e-10)
+
+
+def _expression_of_fit(line: str) -> str:
+    return last(line).python.split('Equation("', 1)[1].split('")', 1)[0]

@@ -25,6 +25,10 @@
   `(x - mean(x, by=g))/sd(x, by=g)`. A grouped `cumsum(x)`, which R sums within each group, was translated as one
   running sum over every row; it is now left out with its reason, as pymetrix's `cumsum` takes no `by=`. A complex
   number such as `2i` lost its `i` (`2i * x` became `2 * x`); it is now left out.
+- **R scripts (`pymetrix-r`): formula operators read as arithmetic.** In an R model formula `(a + b)^2` is
+  `a + b + a:b` and `x^2` is `x`, `a/b` is `a + a:b`, and `a*b*c` or `(a + b)*c` cross every term; these were
+  translated as one regressor, a power, a ratio or a product, a different model with no note. They are now left out
+  with the reason (write the terms out, or `I(x^2)` for arithmetic, which translates as before).
 - **EViews programs (`pymetrix-eviews`): `for` loops over numbers that are not whole, and `@right(s, 0)`.** A loop
   such as `for !x = 0.5 to 2` was translated with `int()` around its bounds, so it ran 0, 1, 2 where EViews runs 0.5,
   1.5, and one with `step 0.25` stopped the script with a Python error; such loops are now left out with their reason
