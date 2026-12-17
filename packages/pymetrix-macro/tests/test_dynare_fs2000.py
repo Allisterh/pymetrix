@@ -2,13 +2,14 @@
 
 The reference (tests/fixtures/dynare-fs2000.json) comes from Dynare itself, run by the dynare-reference workflow
 (.github/workflows/dynare-reference.yml): numbers only. The model and data files are Dynare's (GPL), so they are not
-kept here: they are downloaded from git.dynare.org at the reference's Dynare version when the test runs, and the
-test is skipped without a network. The posterior mode, the log posterior there, standard errors and the Laplace
+kept here, and the tests download nothing: scripts/fetch_dynare_examples.py fetches them once, at the reference's
+Dynare version, into ~/.pymetrix/dynare/<tag> or the folder PYMETRIX_DYNARE_EXAMPLES names (CI keeps that folder in
+its cache), and the tests are skipped without them. The posterior mode, the log posterior there, standard errors and the Laplace
 marginal density are checked on every run; the Metropolis-Hastings comparison (several minutes) only when
 PYMETRIX_SLOW=1."""
 
 import json
-import urllib.request
+import os
 from pathlib import Path
 
 import numpy as np
@@ -23,16 +24,19 @@ REFERENCE = json.loads((CORE_TESTS / "fixtures" / "dynare-fs2000.json").read_tex
 FILES = ("fs2000.mod", "fs2000_data.m")
 
 
+def _folder() -> Path:
+    """Where scripts/fetch_dynare_examples.py put the files: PYMETRIX_DYNARE_EXAMPLES, else its default folder."""
+    named = os.environ.get("PYMETRIX_DYNARE_EXAMPLES")
+    return Path(named) if named else Path.home() / ".pymetrix" / "dynare" / REFERENCE["source"]["tag"]
+
+
 @pytest.fixture(scope="module")
-def fs2000(tmp_path_factory):
-    folder = tmp_path_factory.mktemp("fs2000")
-    base = f"https://git.dynare.org/Dynare/dynare/-/raw/{REFERENCE['source']['tag']}/examples"
-    try:
-        for name in FILES:
-            with urllib.request.urlopen(f"{base}/{name}", timeout=30) as response:  # noqa: S310 - a fixed https URL
-                (folder / name).write_bytes(response.read())
-    except OSError as exc:
-        pytest.skip(f"Dynare's fs2000 files could not be downloaded: {exc}")
+def fs2000():
+    folder = _folder()
+    missing = [name for name in FILES if not (folder / name).exists()]
+    if missing:
+        pytest.skip(f"Dynare's fs2000 files are not in {folder} ({', '.join(missing)}): "
+                    "run python scripts/fetch_dynare_examples.py")
     dyn = read_mod(folder / "fs2000.mod")
     return dyn, dyn.estimate()
 

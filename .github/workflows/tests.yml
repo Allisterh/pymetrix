@@ -131,6 +131,17 @@ jobs:
           key: jdemetra-${{ hashFiles('packages/pymetrix-seasonal/src/pymetrix_seasonal/jdemetra.py') }}
       - name: JDemetra+ libraries
         run: python -c "import pymetrix_seasonal.jdemetra as j; j.install(r'${{ runner.temp }}/jdemetra')"
+      # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
+      # checks pymetrix against: fetched from git.dynare.org once, at the reference's Dynare version, then kept in the
+      # cache; the tests themselves download nothing. A failed fetch (the site down on a cache miss) leaves the step
+      # marked and the comparison skipped, rather than failing the job
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/dynare-examples
+          key: dynare-fs2000-${{ hashFiles('tests/fixtures/dynare-fs2000.json', 'scripts/fetch_dynare_examples.py') }}
+      - name: Dynare's fs2000 example
+        continue-on-error: true
+        run: python scripts/fetch_dynare_examples.py "${{ runner.temp }}/dynare-examples"
       - name: Crash dumps on (Windows)
         # Windows Error Reporting writes a minidump of a python.exe that dies of a native fault (an access violation in
         # Qt, say) to the runner's temp folder; "Native stacks" below prints its C/C++ stack and the dump is kept.
@@ -159,6 +170,7 @@ jobs:
       - name: Tests
         env:
           JDPLUS_PATH: ${{ runner.temp }}/jdemetra
+          PYMETRIX_DYNARE_EXAMPLES: ${{ runner.temp }}/dynare-examples
           JAVA_TOOL_OPTIONS: -XX:ErrorFile=${{ runner.temp }}/hs_err_pid%p.log  # Java's crash report where the step below looks, whatever folder a test is in
           COVERAGE_CORE: sysmon  # where coverage runs (Python 3.13): sys.monitoring, faster than the tracer
         # one test process per core (pytest-xdist); --dist loadfile keeps each file's tests, and the fits its
@@ -302,8 +314,21 @@ jobs:
             Set-Content -Path "$site\zz-ci-crash-dumps.pth" -Encoding ascii -Value 'import ctypes; ctypes.windll.kernel32.SetErrorMode(ctypes.windll.kernel32.GetErrorMode() & ~2)'
             & $py -c "import ctypes, sys; print(sys.executable, 'starts with error mode', hex(ctypes.windll.kernel32.GetErrorMode()))"
           }
+      # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
+      # checks pymetrix against: fetched from git.dynare.org once, at the reference's Dynare version, then kept in the
+      # cache; the tests themselves download nothing. A failed fetch (the site down on a cache miss) leaves the step
+      # marked and the comparison skipped, rather than failing the job
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/dynare-examples
+          key: dynare-fs2000-${{ hashFiles('tests/fixtures/dynare-fs2000.json', 'scripts/fetch_dynare_examples.py') }}
+      - name: Dynare's fs2000 example
+        continue-on-error: true
+        run: python scripts/fetch_dynare_examples.py "${{ runner.temp }}/dynare-examples"
       - name: Tests against the installed copy
         shell: bash
+        env:
+          PYMETRIX_DYNARE_EXAMPLES: ${{ runner.temp }}/dynare-examples
         run: |
           PY=../fresh/bin/python; [ -x "$PY" ] || PY=../fresh/Scripts/python
           $PY -c "import pymetrix, sys; assert 'site-packages' in pymetrix.__file__, pymetrix.__file__; print(pymetrix.__file__)"
@@ -361,7 +386,20 @@ jobs:
         run: python -m pip install -e ".[all]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e packages/pymetrix-seasonal -e packages/pymetrix-eviews -e packages/pymetrix-fiscal -e packages/pymetrix-macro "pytest>=9.0.3" "pytest-xdist>=3.5" -c .github/oldest-supported.txt
       - name: Show what was installed
         run: python -m pip list
+      # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
+      # checks pymetrix against: fetched from git.dynare.org once, at the reference's Dynare version, then kept in the
+      # cache; the tests themselves download nothing. A failed fetch (the site down on a cache miss) leaves the step
+      # marked and the comparison skipped, rather than failing the job
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/dynare-examples
+          key: dynare-fs2000-${{ hashFiles('tests/fixtures/dynare-fs2000.json', 'scripts/fetch_dynare_examples.py') }}
+      - name: Dynare's fs2000 example
+        continue-on-error: true
+        run: python scripts/fetch_dynare_examples.py "${{ runner.temp }}/dynare-examples"
       - name: Tests
+        env:
+          PYMETRIX_DYNARE_EXAMPLES: ${{ runner.temp }}/dynare-examples
         run: python -m pytest -q -p no:cacheprovider -n auto --dist loadfile --max-worker-restart=0
       - name: Crash reports
         # a test process that went down: its last steps and exit status, and every thread's Python stack on a fatal
