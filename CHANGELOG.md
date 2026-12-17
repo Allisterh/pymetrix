@@ -20,6 +20,11 @@
 - **Spatial diagnostics with a constant alone** (`spatial_diagnostics(data, "y", [], W)`) gave the robust LM tests,
   which are 0/0 there, as rounding noise: a statistic such as -5e-16 with a p-value of 1. They are now missing values,
   as for a test that is not defined.
+- **R scripts (`pymetrix-r`): `scale()` and `cumsum()` after `group_by`.** In a grouped `mutate`, `scale(x)` was
+  translated as the standardisation over every row, where R standardises within each group; it is now
+  `(x - mean(x, by=g))/sd(x, by=g)`. A grouped `cumsum(x)`, which R sums within each group, was translated as one
+  running sum over every row; it is now left out with its reason, as pymetrix's `cumsum` takes no `by=`. A complex
+  number such as `2i` lost its `i` (`2i * x` became `2 * x`); it is now left out.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
