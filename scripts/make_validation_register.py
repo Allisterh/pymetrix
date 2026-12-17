@@ -79,11 +79,6 @@ NO_REFERENCE: dict[str, str] = {
     "count_usage": "switches local usage counting on or off, not an estimator: nothing to compare",
     "figure_defaults": "a settings read-out (the app-wide chart defaults), not an estimator: nothing to compare",
     "set_figure_defaults": "sets the app-wide chart defaults, not an estimator: nothing to compare",
-    "ols": "the array interface to Equation's OLS: checked only against the formula path "
-           "(tests/test_ols_arrays.py::test_time_series_matches_the_formula_path)",
-    "quantile_process": "Quantile at a grid of quantiles: checked only against Quantile fitted at each "
-                        "(tests/test_dialogs_tests_forecasts.py::test_the_quantile_process)",
-    "kmeans_k": "kmeans at each k: checked only against kmeans run directly (tests/test_kmeans.py::test_choosing_k)",
     "nowcast_refresh": "runs nowcasts and news day by day: checked only against those run directly "
                        "(tests/test_nowcast_refresh.py)",
     "specification_grid": "fits other estimators over a grid: checked only against each cell fitted directly "
@@ -94,8 +89,6 @@ NO_REFERENCE: dict[str, str] = {
                  "(tests/test_sweeps.py)",
     "compare_solutions": "collects solutions side by side: checked only against the solutions given "
                          "(tests/test_sweeps.py)",
-    "TargetedPredictors": "select_predictors followed by a factor model: checked only against the two run directly "
-                          "(tests/test_nowcast_targeted.py::test_the_model_is_fitted_on_the_kept_series)",
 }
 
 

@@ -203,7 +203,7 @@ kde,statsmodels KDEUnivariate,densities and bandwidths,default,tests/test_nonpar
 kernel_regression,statsmodels KernelReg,fitted values,1e-10,tests/test_nonparametric.py::test_kernel_regression_against_kernelreg,
 kmeans,scikit-learn silhouette_score,silhouette,1e-10,tests/test_kmeans.py::test_silhouette_equals_scikit_learns,ml
 kmeans,scikit-learn KMeans,"labels, centres and inertia",1e-10,tests/test_kmeans.py::test_well_separated_data_give_scikit_learns_clusters,ml
-kmeans_k,none,kmeans at each k: checked only against kmeans run directly (tests/test_kmeans.py::test_choosing_k),,,
+kmeans_k,scikit-learn KMeans (n_init=20) and silhouette_score on the data standardised,"within-cluster sums of squares (times n / (n - 1), scikit-learn's StandardScaler), mean silhouettes, the best k",1e-10,tests/test_outside_references.py::test_choosing_k_matches_scikit_learn,ml
 Lasso,the optimality (KKT) conditions,coefficients,1e-7,tests/test_sklearn_plugin.py::test_lasso_and_elastic_net_meet_their_optimality_conditions,ml
 LightGBM,"lightgbm (wrapped), fitted directly",predictions,1e-12,tests/test_boosting_learners.py::test_lightgbm_is_lightgbm,"lightgbm, ml"
 LightGBMClassifier,"xgboost.XGBClassifier and lightgbm.LGBMClassifier, fitted directly on the same folds","in-sample and cross-validated probabilities, binary and three classes",1e-12,tests/test_ml_trees_svm_classify.py::test_xgboost_and_lightgbm_classifiers_are_their_libraries,"lightgbm, ml, xgboost"
@@ -276,7 +276,7 @@ OLS,statsmodels cov_cluster_2groups,two-way clusters with labels containing the 
 OLS,hand recursion,weighted AR dynamic forecast variance,1e-10,tests/test_sweep_numerical.py::test_weighted_autoregression_propagates_each_period_variance_with_its_own_weight,
 OLS,statsmodels WLS,"log likelihood, AIC, BIC under rescaled weights",1e-10,tests/test_sweep_numerical.py::test_weighted_likelihood_is_in_observation_units,
 OLS,statsmodels WLS get_prediction with future weights,"weighted forecast standard errors, static and dynamic",1e-10,tests/test_sweep_numerical.py::test_wls_forecast_se_uses_future_weights_in_target_units,
-ols,none,the array interface to Equation's OLS: checked only against the formula path (tests/test_ols_arrays.py::test_time_series_matches_the_formula_path),,,
+ols,"statsmodels OLS and WLS (cov_type nonrobust, HC0-HC3, HAC with and without use_correction, cluster one- and two-way)","coefficients, standard errors, R-squared, log likelihood, information criteria",1e-10,tests/test_outside_references.py::test_ols_on_arrays_is_statsmodels,
 omitted_variables,"statsmodels compare_f_test, compare_lr_test",statistics and p-values,1e-10 (p 1e-8),tests/test_omitted_variables.py::test_matches_statsmodels_compare_tests,
 optimal_control,optimal policy under commitment (closed form on a linear-quadratic model),paths,1e-6,tests/test_frbus_example.py::test_optimal_control_equals_commitment_on_a_linear_quadratic_model,
 optimal_policy,closed form,policy rules,1e-12,packages/pymetrix-macro/tests/test_policy.py::test_commitment_equals_the_closed_form,
@@ -289,6 +289,7 @@ partially_linear,"Robinson's estimator by hand, and recovery",coefficients,1e-12
 particle_filter,the Kalman filter,filtered means,0.15 s.d.,packages/pymetrix-macro/tests/test_particle_filter.py::test_first_order_filtered_means_match_kalman,
 particle_filter,a grid filter (numerical integration),filtered means,Monte Carlo error,packages/pymetrix-macro/tests/test_particle_filter.py::test_nonlinear_measurement_against_a_grid_filter,
 PCA,hand SVD,factors and loadings,1e-10,tests/test_nowcast.py::test_principal_components_by_hand,
+PCA,scikit-learn PCA,"eigenvalues, explained shares, loadings and scores (up to sign), standardised and not",1e-10,tests/test_outside_references.py::test_principal_components_are_scikit_learns,ml
 PerfectForesight,Newton period by period on a backward-looking model,solved path,default,packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_equals_newton_on_a_backward_model,
 PerfectForesight,closed form (the analytic forward solution),solved path,1e-10,packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_matches_the_analytic_forward_solution,
 periodogram,scipy.signal periodogram and Welch,periodogram and spectral estimates,1e-10,tests/test_spectral.py::test_the_periodogram_and_spectra,
@@ -321,7 +322,7 @@ pymetrix_text.tone,"hand count of sentences written to cover prefixes, phrases, 
 pymetrix_text.TopicModel,"an LDA corpus simulated with ten known topics (500 documents, seed 1); scikit-learn, tomotopy and gensim (LdaModel) fitted to it","each engine's topics against the true ones, and against each other, matched by the Hungarian assignment on the Hellinger distance","every matched distance under 0.2 (scikit-learn, tomotopy) and 0.35 (gensim)",packages/pymetrix-text/tests/test_text_topics.py::test_simulated_topics_are_recovered,text; test only: gensim
 pymetrix_text.TopicModel,"the same fit repeated: twice in one process, in a second process, and from a saved project reopened",topic-term matrix and document shares,0 (identical),packages/pymetrix-text/tests/test_text_topics.py::test_the_same_seed_gives_the_same_topics,text
 Quantile,statsmodels QuantReg,coefficients and standard errors,default,tests/test_quantile.py::test_matches_statsmodels,
-quantile_process,none,Quantile at a grid of quantiles: checked only against Quantile fitted at each (tests/test_dialogs_tests_forecasts.py::test_the_quantile_process),,,
+quantile_process,"statsmodels QuantReg at each quantile, OLS","coefficients and standard errors at each quantile, OLS line, the plotted band",1e-7,tests/test_outside_references.py::test_the_quantile_process_is_quantreg_at_each_quantile,
 QuantileBridge,statsmodels QuantReg,coefficients at each quantile,1e-8,tests/test_nowcast_quantile.py::test_each_quantile_is_quantreg,
 QuantileVAR,statsmodels QuantReg equation by equation,coefficients and standard errors,1e-10 (s.e. 1e-5),tests/test_quantile_var.py::test_equations_against_quantreg,
 quantity_index,"hand calculation of the Laspeyres, Paasche, Fisher and Törnqvist formulas (ILO/IMF CPI Manual 2020)",fixed-base and chained price and quantity indices,1e-12,tests/test_indexnumbers.py::test_index_formulas_by_hand,
@@ -395,7 +396,7 @@ System,linearmodels SUR,"coefficients, standard errors, residual covariance",1e-
 System,linearmodels IV3SLS,coefficients and standard errors,1e-10,tests/test_systems.py::test_three_stage_least_squares_matches_linearmodels,panel
 SystemOLS,pymetrix OLS and IV equation by equation (closed-form relations),coefficients,default,tests/test_systems.py::test_simpler_methods_and_their_relations,
 TARCH,arch arch_model (wrapped),parameters and standard errors,default,tests/test_arch.py::test_arch_backed_models_match_arch,arch
-TargetedPredictors,none,select_predictors followed by a factor model: checked only against the two run directly (tests/test_nowcast_targeted.py::test_the_model_is_fitted_on_the_kept_series),,,
+TargetedPredictors,"statsmodels OLS: the t-tests of hard thresholding, then the bridge regression on the kept indicators' quarterly averages","indicators kept, coefficients and standard errors",1e-10,tests/test_outside_references.py::test_targeted_predictors_with_a_bridge_are_statsmodels_ols,
 tcode_transform,the FRED-MD transformation formulas,transformed series,1e-12,tests/test_tcodes.py::test_each_code_matches_its_formula,
 templates,"pymetrix.filters.hp_trend (the HP filter's normal equations, solved directly)","smoothed potential output of the MVF with output alone, theta = phi = 0, no level shock, against the HP trend with lambda = 1600 on 100*log GDP of sample_macro",1e-8,packages/pymetrix-macro/tests/test_mvf.py::test_check_1_the_hp_filter_is_a_special_case,
 templates,the parameters the data were simulated from (100 samples of 60 years),share of samples in which each estimated parameter is within 1.645 standard errors of its posterior mode; the smoothed gap's 90% band at the estimates,0.8 or more,packages/pymetrix-macro/tests/test_mvf.py::test_check_2_recovery_over_100_samples,
