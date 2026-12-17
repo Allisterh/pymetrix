@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- **The data connectors are checked against the live providers once a week** (`.github/workflows/live-providers.yml`,
+  `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
+  it; see [Releasing](docs/releasing.md).
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
 The main additions, each detailed in its section below:

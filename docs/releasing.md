@@ -36,6 +36,22 @@ Branches merged into `main` are deleted by `branch-cleanup.yml`, on Mondays and 
 workflow; tick "dry run" to see the list first): only a branch with no commit that `main` lacks, no open pull request
 and no commit in the last two days, never `main`, a protected branch or a tag.
 
+**Live provider checks.** `live-providers.yml` runs weekly (Wednesdays, 04:17 UTC) and by hand (Actions → live
+providers → Run workflow): one job per provider group (FRED and ALFRED, the World Bank, each SDMX provider, DBnomics,
+Statistics Canada and the Bank of Canada, the Philadelphia Fed) makes one or two small requests through pymetrix's
+public API and asserts the shape, frequency, a plausible range of values and the metadata, and for the catalogues a
+search that finds a known dataflow or series and a structure with its dimensions (`checks/live/providers.py`); the
+summary job's table lists every check as ok, failed or skipped. FRED's search, its metadata and ALFRED's vintages
+need the repository secret `FRED_API_KEY` and are skipped without it. The checks are outside pytest's `testpaths`, so
+the normal suite never touches the network; `tests/test_live_checks.py` tests their logic offline and fails when a
+connector or SDMX provider is added without a check. When a check fails, read its message in the table and the
+responses' first KB in the group's `live-responses-` artifact, then run that group again by hand: a provider down for
+a day passes the next time, and needs nothing. A failure that repeats is a change at the provider (an address, a
+format, a code list, a unit): reproduce it with `python checks/live/run.py run GROUP` on a machine that can reach the
+provider, record the new response as a fixture, fix the connector with a test against it, and say so under the next
+release's Fixed. Change a check's expectation only when the provider's data legitimately changed (a rebasing, a
+renamed dataflow), never to make a broken read pass.
+
 The R comparison for TRAMO-SEATS (`jdemetra-reference.yml`, against rjd3tramoseats) runs weekly and on demand, and on
 a pull request only when it touches `packages/pymetrix-seasonal/`, the core modules the plugin builds on
 (`seasonal.py`, `jdemetra.py`, `extension.py`) or the workflow itself. Start it on the release commit along with the
