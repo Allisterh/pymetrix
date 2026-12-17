@@ -372,7 +372,13 @@ class RDD:
 @api("pymetrix:rdd")
 def rdd(data: Dataset, outcome: str, running: str, cutoff: float = 0.0, bandwidth: float | None = None) -> RDD:
     """A sharp regression discontinuity: the jump in ``outcome`` where ``running`` reaches ``cutoff``, by local linear
-    regression with a triangular kernel; ``bandwidth`` by cross-validation unless given."""
+    regression with a triangular kernel; ``bandwidth`` by cross-validation unless given.
+
+    The jump is rdrobust's conventional estimate at the same bandwidth (``kernel="triangular", p=1, h=bandwidth``). Its
+    standard error is HC1 of the one weighted regression on both sides: rdrobust's ``vce="hc0"`` standard error times
+    sqrt(n / (n - 4)), n the observations within the bandwidth (rdrobust's ``vce="hc1"`` corrects each side on its own,
+    and its default, ``"nn"``, uses nearest neighbours). There is no bias correction: rdrobust's robust bias-corrected
+    interval is wider."""
     _check(data, [outcome, running])
     frame = data.frame.loc[data.sample_mask(), [running, outcome]].dropna()  # the active sample's rows
     x, y = frame[running].to_numpy(float), frame[outcome].to_numpy(float)

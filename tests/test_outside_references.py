@@ -19,6 +19,8 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
 - ``cumulative_incidence``: lifelines' AalenJohansenFitter, its output recorded (lifelines is not a dependency).
 - ``specification_grid``: each equation cell against statsmodels OLS (and its Breusch-Godfrey p-value, on the cells with
   a constant), each VAR cell's orthogonalised response and BIC against statsmodels' VAR.
+- ``rdd``: rdrobust's conventional estimate at the same bandwidth, recorded; the standard error is HC1 of the pooled
+  regression, rdrobust's HC0 times sqrt(n / (n - 4)).
 """
 
 from __future__ import annotations
@@ -372,3 +374,23 @@ def test_specification_grid_cells_are_statsmodels_fits():
         ref = SmVAR(frame.dropna()).fit(lags)
         assert var.estimates[i] == pytest.approx(ref.irf(4).orth_irfs[4][0, 2], rel=1e-10)
         assert var.ic.loc[i + 1, "bic"] == pytest.approx(ref.bic, rel=1e-10)
+
+
+# rdrobust 2.1.2 (Python), rdrobust(y, score, c=c, h=h, kernel="triangular", p=1, vce="hc0") on Dataset.example("rd_sample"):
+# the conventional estimate and standard error (coef and se, first row), and N_h, the observations each side
+_RDROBUST = {(0.4, 0.0): (1.4286741841594557, 0.07708038192041514, (363, 427)),
+             (0.25, 0.0): (1.455375034328, 0.09660605503993228, (224, 271)),
+             (0.3, 0.1): (-0.3844036211186488, 0.09570110946377179, (294, 317))}
+
+
+@pytest.mark.reference("rdd", ref="rdrobust 2.1.2 (Python), recorded: conventional estimate, triangular kernel, p=1, "
+                       "vce='hc0'", what="the jump, its standard error (HC0 times sqrt(n / (n - 4))), the observations "
+                       "each side", tol="1e-10")
+def test_the_discontinuity_is_rdrobusts_conventional_estimate():
+    data = pm.Dataset.example("rd_sample")
+    for (h, c), (jump, se, (left, right)) in _RDROBUST.items():
+        rd = pm.rdd(data, "y", "score", cutoff=c, bandwidth=h)
+        n = left + right
+        assert (rd.n_left, rd.n_right) == (left, right)
+        assert rd.estimate == pytest.approx(jump, rel=1e-10)
+        assert rd.se == pytest.approx(se * np.sqrt(n / (n - 4)), rel=1e-10)
