@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import livecheck  # noqa: E402
+import livecheck
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,13 +38,15 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "summary":
         results = livecheck.read_results(sorted(args.files))
         if args.all_groups:
-            from providers import CHECKS  # noqa: PLC0415  (pymetrix is not imported: the checks import it when they run)
+            from providers import (
+                CHECKS,
+            )
 
             results += livecheck.missing_groups(results, livecheck.groups(CHECKS))
         print(livecheck.write_summary(results))
         return 1 if args.fail and livecheck.failed(results) else 0
 
-    from providers import CHECKS  # noqa: PLC0415  (imports pymetrix only when needed)
+    from providers import CHECKS
 
     if args.command == "list":
         print("\n".join(livecheck.groups(CHECKS)))

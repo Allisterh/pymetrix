@@ -15,7 +15,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from livecheck import Check, expect, expect_dimensions, expect_found, expect_panel, expect_series
+from livecheck import (
+    Check,
+    expect,
+    expect_dimensions,
+    expect_found,
+    expect_panel,
+    expect_series,
+)
 
 FRED_KEY = ("FRED_API_KEY",)
 
