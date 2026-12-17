@@ -25,6 +25,8 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
   entity (with linearmodels' ``group_debias``).
 - ``staggered_did``: csdid and drdid (Python ports of R's did and DRDID), recorded: Callaway and Sant'Anna's
   post-adoption group-time effects and their aggregates.
+- ``choice_margins`` after a conditional logit with only case variables, which is a multinomial logit: statsmodels
+  MNLogit's ``get_margeff`` and ``predict``.
 """
 
 from __future__ import annotations
@@ -479,3 +481,32 @@ def test_staggered_did_is_csdid():
     assert cs.overall()["ATT"] == pytest.approx(_CSDID_SIMPLE, rel=1e-10)
     np.testing.assert_allclose(cs.cohorts["ATT"].to_numpy(dtype=float), _CSDID_GROUP, rtol=1e-10)
     np.testing.assert_allclose(cs.event.loc[[0, 1, 2, 3], "estimate"].to_numpy(dtype=float), _CSDID_DYNAMIC, rtol=1e-10)
+
+
+@pytest.mark.reference("choice_margins", ref="statsmodels MNLogit get_margeff(at='overall', method='dydx', atexog=...) and "
+                       "predict (a conditional logit with only case variables is a multinomial logit)",
+                       what="average derivatives of each probability, at a profile and over the sample, their "
+                       "delta-method standard errors; predicted probabilities at a profile", tol="1e-9 (s.e. 1e-7)")
+@pytest.mark.filterwarnings("ignore")
+def test_choice_margins_with_case_variables_are_mnlogits():
+    from statsmodels.datasets import modechoice
+
+    frame = modechoice.load_pandas().data
+    frame["mode"] = frame["mode"].map({1: "air", 2: "train", 3: "bus", 4: "car"})
+    frame["individual"] = frame["individual"].astype(int)
+    modes = pm.Dataset.from_frame(frame, entity=["individual", "mode"])
+    fit = pm.choice_logit(modes, "choice", [], alternative_constants=True, case_variables=["hinc", "psize"])
+    alternatives = ["air", "bus", "car", "train"]  # sorted, air the base, as pymetrix orders them
+    chosen = frame.pivot(index="individual", columns="mode", values="choice")[alternatives].to_numpy().argmax(1)
+    X = sm.add_constant(frame.groupby("individual")[["hinc", "psize"]].first())
+    ref = sm.MNLogit(chosen, X).fit(disp=False, tol=1e-12, maxiter=200)
+    for at, atexog in ((None, None), ({"hinc": 40}, {1: 40.0})):
+        ours = pm.choice_margins(fit, at=at, dydx=["hinc", "psize"]).to_frame()
+        theirs = ref.get_margeff(at="overall", method="dydx", atexog=atexog)
+        assert ours.index[0] == "dP(air)/dhinc" + (" @ hinc=40" if at else "")
+        np.testing.assert_allclose(ours["effect"].to_numpy(), theirs.margeff.ravel(), rtol=1e-7, atol=1e-9)
+        np.testing.assert_allclose(ours["std err"].to_numpy(), theirs.margeff_se.ravel(), rtol=1e-7)
+    profile = X.copy()
+    profile["hinc"] = 40.0
+    predicted = pm.choice_margins(fit, at={"hinc": 40}, predict=True).to_frame()
+    np.testing.assert_allclose(predicted["margin"].to_numpy(), ref.predict(profile).mean(0), rtol=1e-8)

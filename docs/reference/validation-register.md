@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-472 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+473 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -61,6 +61,7 @@ Each row is one test that checks an estimator or function against something outs
 | `choice_logit` | statsmodels MNLogit | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_clogit_effects.py::test_anes96_party_identification_against_statsmodels_mnlogit` |  |
 | `choice_logit` | hand likelihood | log likelihood and gradient | 1e-8 | `tests/test_conditional_logit.py::test_choice_model_against_its_likelihood_by_hand` |  |
 | `choice_margins` | hand calculation | probabilities and effects at a profile | 1e-10 | `tests/test_choice_margins.py::test_at_a_profile_by_hand` |  |
+| `choice_margins` | statsmodels MNLogit get_margeff(at='overall', method='dydx', atexog=...) and predict (a conditional logit with only case variables is a multinomial logit) | average derivatives of each probability, at a profile and over the sample, their delta-method standard errors; predicted probabilities at a profile | 1e-9 (s.e. 1e-7) | `tests/test_outside_references.py::test_choice_margins_with_case_variables_are_mnlogits` |  |
 | `choose_threshold` | brute-force search of the definitions (KLR 1998, Sarlin 2013, Youden 1950) | chosen threshold and trade-off | exact | `tests/test_signals.py::test_choose_threshold_by_brute_force` |  |
 | `choose_threshold` | hand calculation on a two-country panel (Kaminsky, Lizondo and Reinhart 1998: each country's threshold the same percentile of its own distribution) | entity thresholds, levels, counts | exact | `tests/test_signals_oos.py::test_entity_thresholds_by_hand` |  |
 | `ChristianoFitzgerald` | statsmodels hpfilter, bkfilter, cffilter | trends and cycles | default | `tests/test_filters.py::test_match_statsmodels` |  |
