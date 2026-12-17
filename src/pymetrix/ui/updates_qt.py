@@ -40,8 +40,7 @@ CHECK_KEY = "updates/check_on_opening"  # whether to check on opening (true by d
 RESULT_KEY = "updates/result"  # the last check's result (JSON), with its time
 DISMISSED_KEY = "updates/not_now"  # {package: version} put off with Not now (JSON)
 NOTED_KEY = "updates/noted"  # whether the first check's note has been shown
-NOTE = ("PyMetrix asks pypi.org once a day, when it opens, for a newer version; nothing about you is sent. To switch "
-        "it off: Edit → Preferences.")
+NOTE = "Checked on pypi.org once a day; nothing about you is sent. Switch off: Edit → Preferences."
 
 _HELPERS: list[Any] = []  # the update helper's process: its pipe stays open until this process ends
 _RELAYS: list[Any] = []  # background checks under way (kept until they report)
@@ -141,6 +140,43 @@ def in_background(work: Callable[[], Any], then: Callable[[Any], None], backgrou
 
 # -- the bar ------------------------------------------------------------------------------------------------------------
 
+class _OneLine(QtWidgets.QLabel):
+    """A label kept to one line: its text cut short with "…" to the width it is given, the whole text in its tooltip
+    (``text()`` gives the whole text)."""
+
+    def __init__(self, parent: Any = None) -> None:
+        super().__init__(parent)
+        self._whole = ""
+        self.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored, QtWidgets.QSizePolicy.Policy.Fixed)
+
+    def setText(self, text: str) -> None:  # noqa: N802 - Qt's name
+        self._whole = text
+        self.setToolTip(text)
+        self._cut()
+
+    def text(self) -> str:
+        return self._whole
+
+    def _cut(self) -> None:
+        width = max(self.contentsRect().width(), 1)
+        super().setText(self.fontMetrics().elidedText(self._whole, Qt.TextElideMode.ElideRight, width))
+
+    def resizeEvent(self, event: Any) -> None:  # noqa: N802 - Qt's name
+        super().resizeEvent(event)
+        self._cut()
+
+    def changeEvent(self, event: Any) -> None:  # noqa: N802 - Qt's name (the font changed: the text size setting)
+        super().changeEvent(event)
+        if self._whole:
+            self._cut()
+
+    def sizeHint(self) -> Any:  # noqa: N802 - Qt's name
+        hint = super().sizeHint()
+        hint.setWidth(self.fontMetrics().horizontalAdvance(self._whole) + 2 * self.margin() + 4)
+        return hint
+
+
 class UpdateBar(QtWidgets.QFrame):
     """The bar at the top of the workspace: a newer version (and the first check's note), with What's new, Install and
     restart and Not now; or how an update went, with Details… and Copy command."""
@@ -154,15 +190,16 @@ class UpdateBar(QtWidgets.QFrame):
         self.setBackgroundRole(self.palette().ColorRole.AlternateBase)
         layout = QtWidgets.QVBoxLayout(self)
         metrics.set_margins(layout, "normal", "hairline")  # a compact bar: the grid's half step top and bottom
-        layout.setSpacing(0)
-        row = QtWidgets.QHBoxLayout()  # the message, its buttons beside it: the bar takes little of the workspace
+        metrics.set_spacing(layout, "hairline")
+        # one line each, the message beside the buttons and the note (the first time) under them, cut short with "…"
+        # where the room runs out (the whole text in their tooltips and in Help → Check for updates…): a wrapping
+        # message took a fifth of a laptop's workspace with Windows' larger text and the side panels open
+        row = QtWidgets.QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
-        self.message = QtWidgets.QLabel(self)
-        self.message.setWordWrap(True)
-        self.message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.message = _OneLine(self)
         row.addWidget(self.message, 1)
-        self.note = QtWidgets.QLabel(NOTE, self)
-        self.note.setWordWrap(True)
+        self.note = _OneLine(self)
+        self.note.setText(NOTE)
         self.whats_new_button = QtWidgets.QPushButton("What's new", self)
         self.whats_new_button.setToolTip("the release notes of the new version (its section of the CHANGELOG)")
         self.install_button = QtWidgets.QPushButton("Install and restart", self)
@@ -174,7 +211,7 @@ class UpdateBar(QtWidgets.QFrame):
         self.close_button = QtWidgets.QPushButton("OK", self)
         for button in (self.whats_new_button, self.install_button, self.details_button, self.copy_button,
                        self.not_now_button, self.close_button):
-            row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
+            row.addWidget(button, 0, Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(row)
         layout.addWidget(self.note)
         self.found: list[Update] = []
