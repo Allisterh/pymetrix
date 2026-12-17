@@ -216,6 +216,18 @@ def test_predictive_margins_are_statsmodels_average_predictions():
         pred = ref.get_prediction(X.mean().to_frame().T, which="mean")
         assert at_means.rows[0][0] == pytest.approx(float(np.squeeze(pred.predicted)), rel=1e-10)
         assert at_means.rows[0][1] == pytest.approx(float(np.squeeze(pred.se)), rel=1e-8)
+    # terms built from a variable (a square, a product) rebuilt from the profile's value, as a formula's are
+    import statsmodels.formula.api as smf
+
+    fit = pm.Equation("inlf ~ educ + exper + exper^2 + educ*kidslt6", family=pm.Logit()).fit(data, method=pm.ML())
+    ref = smf.logit("inlf ~ educ + exper + I(exper**2) + educ:kidslt6", data=data.frame).fit(disp=False, tol=1e-12)
+    for name, values in (("exper", [5, 15]), ("kidslt6", [0, 2])):
+        table = pm.predictive_margins(fit, at={name: values}, data=data)
+        rows = dict(zip(table.index, table.rows))
+        for v in values:
+            pred = ref.get_prediction(data.frame.assign(**{name: v}), average=True, which="mean")
+            assert rows[f"{name}={v}"][0] == pytest.approx(float(np.squeeze(pred.predicted)), rel=1e-10)
+            assert rows[f"{name}={v}"][1] == pytest.approx(float(np.squeeze(pred.se)), rel=1e-8)
 
 
 def _probabilities(ties=False, n=200, seed=0):
