@@ -4,7 +4,7 @@ pymetrix needs Python 3.11 or later (3.13 is the main test platform) on Windows,
 is on PyPI as a pre-release (0.1.0a29: `pip install --pre pymetrix`, or `"pymetrix[all]"`), and the same builds are
 attached to releases of the GitHub repository. The plugins pymetrix-eviews, pymetrix-seasonal, pymetrix-finance,
 pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-macro are on PyPI too (0.1.0a5 for
-pymetrix-finance, 0.1.0a4 for pymetrix-eviews, 0.1.0a3 for pymetrix-guide, pymetrix-labbook and pymetrix-macro,
+pymetrix-finance and pymetrix-eviews, 0.1.0a4 for pymetrix-macro, 0.1.0a3 for pymetrix-guide and pymetrix-labbook,
 0.1.0a2 for pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal: `pip install --pre pymetrix-finance`, say).
 Install into a virtual environment of its own, so nothing else on your machine changes.
 
@@ -116,7 +116,7 @@ package of its own, `pymetrix-finance`, in `[all]`: `python -m pip install --pre
 in a clone, `python -m pip install -e packages/pymetrix-finance`.
 
 **EViews workfiles and programs** come in through the EViews plugin, `pymetrix-eviews`, a package of its own (in `[all]`):
-`python -m pip install --pre pymetrix-eviews` (0.1.0a4, which needs pymetrix 0.1.0a28), or, in a clone,
+`python -m pip install --pre pymetrix-eviews` (0.1.0a5, which needs pymetrix 0.1.0a29), or, in a clone,
 `python -m pip install -e packages/pymetrix-eviews`.
 Its export program, run in EViews, writes a bundle that File → Import EViews workfile… reads. The program is experimental (it
 has not been run in EViews); saving the workfile from EViews as CSV or Excel needs no plugin and is the supported way.

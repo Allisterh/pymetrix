@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
+  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
