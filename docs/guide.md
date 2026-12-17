@@ -235,9 +235,11 @@ A decomposition opens in a window with a table for each factor.
   `(X.T @ X).inv() @ X.T @ y`, `Matrix.cov(fit)`, `V.chol(upper=True)`, `A.kron(Matrix.identity(3))` or `A.svd()`
   (a decomposition). `Matrix`, `np` and the session's objects are there; the usual functions are methods
   (`A.inv()`, not `inv(A)`). The expression is checked before it runs: one Python expression of names, attribute
-  access, calls, operators, indexing and literals. Imports, `lambda`, comprehensions, attributes starting with `_`,
-  `exec`, `eval`, `open` and anything that reads or writes files are refused, with a message saying which, and an
-  unknown name is reported with the nearest one there is. The dialog checks as you type (a moment after typing
+  access, calls, operators, indexing and literals. Only NumPy's numerical functions and the numerical attributes and
+  methods of matrices, their factors and NumPy arrays may be used (a fit or a dataset is passed to `Matrix`'s
+  functions, as in `Matrix.cov(fit)`, not used by attribute); imports, `lambda`, comprehensions, attributes starting
+  with `_`, `exec`, `eval`, `open` and anything that reads or writes files are refused, with a message saying which,
+  and an unknown name is reported with the nearest one there is. The dialog checks as you type (a moment after typing
   stops): the problem shows under the field, a parse error with its column, and OK stays disabled until it is
   fixed; when the expression is cheap to compute it is evaluated, and the result's shape and row and column names
   (or a decomposition's factors) are shown. Large inputs, large numbers and arithmetic on numbers alone are checked

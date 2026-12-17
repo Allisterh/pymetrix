@@ -3556,8 +3556,9 @@ add_topic("matrices", "Matrices with names", """
 
     Each step records one line, name = expression, which the script runs to give the same matrix; it is recomputed
     when the objects it uses change. The expression is checked before it runs: names, attribute access, calls,
-    operators, indexing and literals only; imports, lambda, attributes starting with an underscore and anything
-    that reads or writes files are refused. The dialog checks it as you type, showing the problem (and keeping OK
+    operators, indexing and literals only, using NumPy's numerical functions and the numerical attributes and methods
+    of matrices, their factors and NumPy arrays; imports, lambda, attributes starting with an underscore and
+    anything that reads or writes files are refused. The dialog checks it as you type, showing the problem (and keeping OK
     disabled) or, when it is cheap to compute, the result's shape and names. The user guide's section on matrices
     covers the methods in full.
     """, ("pymetrix user guide: Matrices with names. https://github.com/GeoffHeenan/pymetrix/blob/main/docs/guide.md#matrices-with-names",
