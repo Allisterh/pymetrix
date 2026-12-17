@@ -136,9 +136,10 @@ select = ["F", "E9", "B", "PLE", "RUF006", "PLW0120", "PLW0129", "PLW0711", "PLW
 ignore = [
     # zip() without strict= (467 of them): nearly all pair sequences built to the same length a line or two earlier
     # (names and columns of one frame, parameters and their standard errors), and a few stop at the shorter on purpose
-    # (a call's arguments against its parameters). The ones that pair what a user or a file gives check the lengths
-    # first, with a message (a subroutine's arguments, a reader's columns); the test suite run with every zip in
-    # pymetrix's code checked for unequal lengths found no other. strict= everywhere would be noise
+    # (a call's arguments against its parameters, a history against its prefix, pairs of neighbours). The ones that
+    # pair what a user or a file gives check the lengths first, with a message (a subroutine's arguments, a reader's
+    # columns). The tests run with every zip in pymetrix's code and the plugins' checked found unequal lengths only in
+    # those deliberate places, so strict= everywhere would be noise
     "B905",
     "B007",  # an unused loop variable: style (`for name, _ in ...` reads no better)
     "B009",  # getattr(x, "constant"): style
