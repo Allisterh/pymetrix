@@ -43,7 +43,7 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass, field
 from functools import lru_cache
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 import numpy as np
 
@@ -482,7 +482,6 @@ def _breitung_terms(Y: np.ndarray, p: int, trend: str) -> tuple[np.ndarray, np.n
     With a constant, the levels are taken from the first: x_t = z_t-1 - z_0, and the differences are left alone; with a
     trend, the differences are forward orthogonalised (s_t (dz_t - the mean of dz_t+1..T), s_t^2 = (T - t) / (T - t + 1))
     and the levels detrended with the first and last, x_t = z_t-1 - z_0 - (t - 1) / T (z_T - z_0)."""
-    N = Y.shape[0]
     Z, scale = [], []
     for y in Y:
         dy = np.diff(y)
