@@ -44,6 +44,65 @@ def report_notes(rep: Any, session: Session, names: list[str]) -> Any:
     return rep
 
 
+def _short(code: str, limit: int = 160) -> str:
+    code = " ".join(code.split())
+    return code if len(code) <= limit else code[: limit - 1] + "…"
+
+
+def _names_of(values: list[str]) -> str:
+    unique = list(dict.fromkeys(values))
+    return unique[0] if len(unique) == 1 else ", ".join(unique[:-1]) + " and " + unique[-1]
+
+
+def ai_use_statement(session: Session) -> list[str]:
+    """How AI was used in the session's recorded work, as sentences for a report's "Use of AI" section
+    (``Report.ai_use``): the steps an AI assistant proposed and a person ran (``CommandRecord.proposed_by``), the steps
+    an AI agent took itself through the MCP server (``CommandRecord.agent``), each with its code, and what plugins add
+    (the ``ai_use`` group, ``AIUseNote``: an assistant's questions, model and what was sent). An empty list when the
+    record shows no AI use: then a report has no such section. A plugin's note that fails is left out, with a warning."""
+    import warnings
+
+    from ..extension import AIUseNote
+    from ..plugins import load, registry
+
+    steps = [(i, r) for i, r in enumerate(session.history, 1) if r.ok]
+    proposed = [(i, r) for i, r in steps if r.proposed_by]
+    taken = [(i, r) for i, r in steps if r.agent]
+    lines: list[str] = []
+    if proposed or taken:
+        parts = []
+        if proposed:
+            parts.append(f"{len(proposed)} {'was' if len(proposed) == 1 else 'were'} proposed by an AI assistant "
+                         f"({_names_of([r.proposed_by for _, r in proposed])}) and run by a person from "
+                         f"{'its dialog' if len(proposed) == 1 else 'their dialogs'}")
+        if taken:
+            parts.append(f"{len(taken)} {'was' if len(taken) == 1 else 'were'} taken by an AI agent "
+                         f"({_names_of([r.agent for _, r in taken])}) through pymetrix's MCP server")
+        lines.append(f"Of the {len(steps)} steps recorded in this project, {', and '.join(parts)}.")
+        for i, r in sorted([*proposed, *taken]):
+            who = f"proposed by {r.proposed_by}" if r.proposed_by else f"taken by {r.agent}"
+            lines.append(f"Step {i} ({who}): {_short(r.code)}")
+    load("ai_use")
+    for entry in registry("ai_use").entries(available=True):
+        spec = entry.obj
+        if not isinstance(spec, AIUseNote):
+            continue
+        try:
+            added = [str(line) for line in (spec.lines(session) or ()) if str(line).strip()]
+        except Exception as exc:  # noqa: BLE001 - a plugin's note must not stop the report
+            warnings.warn(f"the AI-use note {entry.qualified} failed: {exc}", stacklevel=2)
+            continue
+        lines += added
+    if not lines:
+        return []
+    code_by_agent = sum(1 for _, r in taken if type(r.command).__name__ == "RunCode")
+    how = ("An AI assistant only proposes steps, which a person checks and runs; an AI agent runs pymetrix's own "
+           "commands" + (f", and here also {code_by_agent} step{'s' if code_by_agent != 1 else ''} of Python it wrote"
+                          if code_by_agent else "") + ". Every step is recorded with the project and replays when it "
+           "is opened. Work done outside pymetrix is not recorded here.")
+    return [*lines, how]
+
+
 def _source_cautions(session: Session, names: list[str]) -> list[str]:
     """The "Using the saved copy" notices of the files the reported results were made from (``Session.source_cautions``)."""
     found = getattr(session, "source_cautions", None)
@@ -94,6 +153,12 @@ class ExportReport(Command):
     outline: Annotated[str, Widget("hidden", help="the report outline, as JSON: taken from the Report panel when it opens this")] = ""
     cautions: Annotated[str, Widget("hidden", help="the cautions the report says at its top, as JSON: set from the session "
                                                    "when the step runs, so the recorded script says them too")] = ""
+    ai_use: Annotated[bool, Widget("checkbox", advanced=True,
+                                   help="add a statement of how AI was used (Use of AI) when the session's record shows "
+                                        "any: the steps an assistant proposed or an AI agent took, and what an "
+                                        "assistant was asked and sent")] = True
+    ai_statement: Annotated[str, Widget("hidden", help="the statement of AI use, as JSON: set from the session when the step "
+                                                       "runs, so the recorded script writes it too")] = ""
 
     @classmethod
     def from_outline(cls, session: Session, **fields: Any) -> ExportReport:
@@ -186,7 +251,14 @@ class ExportReport(Command):
         from dataclasses import replace
 
         shown = self._session_cautions(session)
-        return replace(self, cautions=json.dumps(shown) if shown else "")
+        statement = ai_use_statement(session) if self.ai_use else []
+        return replace(self, cautions=json.dumps(shown) if shown else "",
+                       ai_statement=json.dumps(statement) if statement else "")
+
+    def _recorded_statement(self) -> list[str]:
+        import json
+
+        return [str(line) for line in json.loads(self.ai_statement)] if self.ai_statement else []
 
     def _recorded_cautions(self) -> list[str]:
         import json
@@ -202,9 +274,11 @@ class ExportReport(Command):
         # the load does (and as the recorded cautions of a report exported after reopening list it)
         for caution in dict.fromkeys([*_source_cautions(session, self._reported()), *session.current_cautions, *recorded]):
             rep.caution(caution)
-        if not self.plugin_notes:
-            return rep
-        return report_notes(rep, session, self._reported())
+        if self.plugin_notes:
+            report_notes(rep, session, self._reported())
+        if self.ai_use:  # how AI was used, from the record: as recorded when the step was, so a replay writes the same
+            rep.ai_use(self._recorded_statement() if self.ai_statement else ai_use_statement(session))
+        return rep
 
     def to_code(self) -> str:
         code = self._code()
@@ -217,6 +291,8 @@ class ExportReport(Command):
             + ([f"span={self._span()!r}"] if self._span() else [])
         extra = self._extra()
         said = [f"report.caution({c!r})" for c in self._recorded_cautions()]  # as the report said them when written
+        if self.ai_use and self._recorded_statement():  # the statement of AI use, as written from the session's record
+            said.append(f"report.ai_use({self._recorded_statement()!r})")
         if self.template and not self.use_outline:  # the outline wins: run ignores template and all_sections with it
             results = "{" + ", ".join(f"{n!r}: {n}" for n in _names(self.objects)) + "}"
             dated = [f"date={extra['date']!r}"] if "date" in extra else []

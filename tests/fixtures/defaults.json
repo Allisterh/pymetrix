@@ -625,6 +625,8 @@
   "syntax": "dynare"
  },
  "command pymetrix:export_report (schema 1)": {
+  "ai_statement": "",
+  "ai_use": true,
   "all_sections": false,
   "author": "",
   "cautions": "",

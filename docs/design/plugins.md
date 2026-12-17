@@ -1,7 +1,7 @@
 # Plugins: institutional data stores, data APIs, quantitative and graphics libraries
 
-> **Status (15 December 2026).** Built: the extension API it describes (`pymetrix.plugins`), now at version 1.17
-> (1.3 to 1.17 added after this note; see the guide's Plugins section), and phase 1 of decision 1 (catalogues and
+> **Status (15 December 2026).** Built: the extension API it describes (`pymetrix.plugins`), now at version 1.18
+> (1.3 to 1.18 added after this note; see the guide's Plugins section), and phase 1 of decision 1 (catalogues and
 > *Data → Get data…*), with API keys in the system keychain (decision 2) and a size-limited cache. Left: saved
 > requests and snapshots (decision 1, phase 2), caching of data read (decision 3), and the other shortfalls listed.
 

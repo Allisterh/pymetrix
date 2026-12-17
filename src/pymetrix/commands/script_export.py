@@ -127,6 +127,8 @@ def build_script(session: Session, code_of: Callable[[CommandRecord], str] | Non
             using = r.random_generator
         if r.proposed_by:
             lines.append(f"# proposed by {r.proposed_by} (an assistant); run from its dialog")
+        if r.agent:
+            lines.append(f"# taken by {r.agent} (an AI agent, through pymetrix's MCP server)")
         if r.held:  # an export kept unrun when the project was opened: the script writes it
             lines.append("# not run when the project was opened in the session (it writes files)")
         elif r.deferred:

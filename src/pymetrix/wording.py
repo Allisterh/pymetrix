@@ -518,6 +518,7 @@ FIELD_LABELS: dict[str, str] = {
     "all_sections": "Every tab of each result",
     "provenance": "Provenance appendix",
     "plugin_notes": "Plugins' notes",
+    "ai_use": "Use of AI",
     "use_outline": "Use the report outline",
     "code": "Code",
     "function": "Function ID",

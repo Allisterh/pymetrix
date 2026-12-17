@@ -1,6 +1,7 @@
 name,kind,signature,defined_in,summary
 Actor,class,"Actor(kind='person', name='', via='python')",pymetrix.commands.events.Actor,"Who took a step: ``kind`` ""person"" or ""agent""; ``name``, the person's login or the agent's client as it names itself (blank if unknown); ``via``, the interface: ""app"", ""python"" (scripts and notebooks) or ""mcp""."
 add_help_topic,function,"add_help_topic(id, title, text, references=(), see_also=())",pymetrix.help.add_topic,
+AIUseNote,class,"AIUseNote(name, lines)",pymetrix.extension.AIUseNote,"What a plugin adds to a report's statement of AI use (extension API 1.18): ``lines(session)`` returns its sentences about how AI was used in the session's work (questions asked, the model, what was sent), or None or an empty list for none. They follow the c…"
 api,function,"api(id=None, version=1, show=None, as_dataset=True, secrets=())",pymetrix._api.api,Make a public function or method a recorded call (see the module docstring). ``id`` defaults to ``plugin:class.method`` in lower case (``pymetrix:equation.fit``). ``show(arguments)`` names arguments that generated code writes even at their default (``vintag…
 AppInterface,class,"AppInterface(_session, _selected, _open_dialog, _run, _status, _listeners=<factory>, _open_demo=None, _closed=False)",pymetrix.extension.AppInterface,The desktop app as a plugin's panel sees it.
 AppPanel,class,"AppPanel(title, create, area='right', label='')",pymetrix.extension.AppPanel,"A docked panel: its title, ``create(app) -> QWidget`` and where it docks first (left, right or bottom)."
@@ -121,7 +122,7 @@ plan_path,function,"plan_path(value, periods)",pymetrix.models.plans._path,"A pa
 plan_periods,function,"plan_periods(span, freq=None)",pymetrix.models.plans._periods,"The periods of a span (``1990Q1:2019Q4`` or a pair), refused when it ends before it starts."
 plan_state_of,function,"plan_state_of(name, observed)",pymetrix.models.plans._state_of,"The variable and lag a state stands for: ``x`` is x at t-1 (lag 0 beyond the one in the state), ``x_lag2`` is x two periods further back; leads are not states."
 plugin_context,function,plugin_context(info),pymetrix.plugins.plugin_context,Registrations inside the block belong to ``info`` (not those of pymetrix's own modules first imported in it).
-PluginInfo,class,"PluginInfo(name, version, api='1.17', requires=<factory>, license='', maintainer='', description='', install='')",pymetrix.plugins.PluginInfo,"Who provides a set of extensions, what they need, and under which licence."
+PluginInfo,class,"PluginInfo(name, version, api='1.18', requires=<factory>, license='', maintainer='', description='', install='')",pymetrix.plugins.PluginInfo,"Who provides a set of extensions, what they need, and under which licence."
 point_estimate,function,"point_estimate(names, values, cov=None, aliases=None)",pymetrix.estimation.params.point,
 POLICY_RULES,value,POLICY_RULES,pymetrix.policy_rules.RULES,
 prepare_model,function,"prepare_model(model, data, span, sc, lenient=False)",pymetrix.models.model._prepare,The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``).

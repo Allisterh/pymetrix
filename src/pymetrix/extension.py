@@ -1,4 +1,4 @@
-"""The extension API (1.17): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
+"""The extension API (1.18): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
 
 A plugin registers its calls, dialogs, results' views, help, report templates, example datasets, workspace, menu and
 panels through this module alone, so pymetrix can change its internals without breaking plugins:
@@ -30,6 +30,12 @@ A plugin can add a line about each result a report exports (``ReportNote``): how
 in a section under the note's heading, before the appendix.
 
     register("report_notes", ReportNote("tried", "What was tried", lambda session, name: f"{name}: 1 of 23 fitted"))
+
+A plugin that involves AI in the work (an assistant) adds what it knows to the report's statement of AI use
+(``AIUseNote``, 1.18): what it was asked, which model, and what was sent. The core writes the steps an assistant
+proposed or an AI agent took; the plugin's lines follow, under "Use of AI".
+
+    register("ai_use", AIUseNote("assistant", lambda session: ["3 questions to Claude, in metadata-only mode"]))
 
 A panel's ``create(app)`` receives an ``AppInterface``: the session, the selection, opening a dialog filled in,
 running a step the way the app does (in the background, with Cancel and Undo, one at a time) and (1.7) opening a demo
@@ -145,6 +151,11 @@ from a code.
     def register() -> None:
         register_reader("psets", read_psets)
         register_catalogue("psets", PsetsCatalogue())
+
+1.18 adds the report's statement of AI use. ``CommandRecord.agent`` names the AI agent that took a step itself
+(through the MCP server, where ``commands.events.acting`` marks it), as ``proposed_by`` names the assistant that
+proposed one; both are saved with the project and noted in the script. ``ExportReport`` writes a "Use of AI" section
+from them (``Report.ai_use``), and an ``AIUseNote`` adds a plugin's own lines to it.
 """
 
 from __future__ import annotations
@@ -372,7 +383,7 @@ _PUBLIC = {
     "short_name": ("pymetrix.catalogues", "short_name"),  # a series name made from a store's code (PCPI_LOC.M -> pcpi_loc_m)
 }
 
-__all__ = ["STABLE", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]
+__all__ = ["STABLE", "AIUseNote", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]
 
 
 def __getattr__(name: str) -> Any:
@@ -439,6 +450,16 @@ class AppPanel:
             raise SpecificationError(f"a panel docks left, right or bottom, not {self.area!r}")
         if not self.label:
             object.__setattr__(self, "label", self.title)
+
+
+@dataclass(frozen=True)
+class AIUseNote:
+    """What a plugin adds to a report's statement of AI use (extension API 1.18): ``lines(session)`` returns its
+    sentences about how AI was used in the session's work (questions asked, the model, what was sent), or None or an
+    empty list for none. They follow the core's lines (the steps an assistant proposed or an AI agent took)."""
+
+    name: str
+    lines: Callable[[Any], Sequence[str] | None]
 
 
 @dataclass(frozen=True)

@@ -54,6 +54,14 @@ def register() -> None:
 
     with plugin_context(PLUGIN):
         add("panels", AppPanel("Assistant", create, area="right"), name="assistant")
+        from pymetrix import plugins
+
+        if "ai_use" in plugins.GROUPS:  # a pymetrix with extension API 1.18: its part of a report's "Use of AI"
+            from pymetrix.extension import AIUseNote
+
+            from .audit import ai_use_lines
+
+            add("ai_use", AIUseNote("assistant", ai_use_lines), name="assistant")
     _registered = True
 
 
