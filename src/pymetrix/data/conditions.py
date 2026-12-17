@@ -220,4 +220,10 @@ def condition_mask(frame: Any, where: str) -> np.ndarray:
     (``check_condition``), then evaluated by ``DataFrame.eval`` on the frame with its index as columns, with no Python
     variables in reach."""
     check_condition(where)
-    return np.asarray(frame.reset_index().eval(where, local_dict={}, global_dict={}), dtype=bool)
+    rows = frame.reset_index()
+    try:
+        return np.asarray(rows.eval(where, local_dict={}, global_dict={}), dtype=bool)
+    except NameError as exc:  # pandas' UndefinedVariableError: a name that is neither a series nor an axis
+        axes = [str(n) for n in frame.index.names if n is not None]
+        raise ConditionError(f"row condition {where!r}: {exc}: a condition reads the data's series and its axes "
+                             f"(here: {', '.join(axes) or 'none named'})") from None

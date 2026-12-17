@@ -7,6 +7,8 @@
 - **Forecast… with Dynamic unticked for periods after the data's end** gave an empty result and no message (a static
   forecast uses each period's actual lags and regressors, which are not there). The step now stops and says why, with
   the data's last period, and that Dynamic forecasts past it.
+- **Rows where naming something the data do not have** (`year` on quarterly data, whose axis is `time`) stopped with
+  pandas' `UndefinedVariableError`; it is now a `SpecificationError` that names the axes a condition can use.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 

@@ -581,6 +581,18 @@ def test_gate8_every_way_gives_the_same_estimate(gate8):
     np.testing.assert_allclose(a["all"]["params"], [4.093702665, -0.178950268], rtol=RTOL)
 
 
+def test_gate8_rows_where_naming_what_the_data_lack_says_so(gate8):
+    """Rows where naming neither a series nor an axis (year, on quarterly data whose axis is time) gave pandas'
+    UndefinedVariableError; it is a SpecificationError naming the axes the condition can use, and nothing is kept."""
+    session = gate8["session"]
+    names = set(session.objects)
+    with pytest.raises(SpecificationError) as refused:
+        session.run(FitEquation("dly ~ dly[-1]", where="year >= 2015", name="where_year"))
+    assert str(refused.value) == ("row condition 'year >= 2015': name 'year' is not defined: a condition reads the data's "
+                                  "series and its axes (here: time)")
+    assert set(session.objects) == names
+
+
 def test_gate8_year_only_ends_on_quarterly_data(gate8):
     """Year-only ends on quarterly data ("2001" to "2002"), recorded as they are read today: the end is taken as the
     first quarter of its year, so the span is 2001Q1 to 2002Q1 (5 quarters), not 2001Q1 to 2002Q4 (8), every way alike.
