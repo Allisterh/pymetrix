@@ -39,8 +39,8 @@ CHECK_KEY = "updates/check_on_opening"  # whether to check on opening (true by d
 RESULT_KEY = "updates/result"  # the last check's result (JSON), with its time
 DISMISSED_KEY = "updates/not_now"  # {package: version} put off with Not now (JSON)
 NOTED_KEY = "updates/noted"  # whether the first check's note has been shown
-NOTE = ("PyMetrix asks pypi.org once a day, when it opens, whether a newer version is out; nothing about you or your "
-        "work is sent. To stop it: Edit → Preferences → Check for a newer version on opening.")
+NOTE = ("PyMetrix asks pypi.org once a day, when it opens, for a newer version; nothing about you is sent. To switch "
+        "it off: Edit → Preferences.")
 
 _HELPERS: list[Any] = []  # the update helper's process: its pipe stays open until this process ends
 _RELAYS: list[Any] = []  # background checks under way (kept until they report)
@@ -152,17 +152,16 @@ class UpdateBar(QtWidgets.QFrame):
         self.setAutoFillBackground(True)
         self.setBackgroundRole(self.palette().ColorRole.AlternateBase)
         layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(8, 4, 8, 4)
-        layout.setSpacing(2)
+        layout.setContentsMargins(8, 3, 8, 3)
+        layout.setSpacing(0)
+        row = QtWidgets.QHBoxLayout()  # the message, its buttons beside it: the bar takes little of the workspace
+        row.setContentsMargins(0, 0, 0, 0)
         self.message = QtWidgets.QLabel(self)
         self.message.setWordWrap(True)
         self.message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        row.addWidget(self.message, 1)
         self.note = QtWidgets.QLabel(NOTE, self)
         self.note.setWordWrap(True)
-        layout.addWidget(self.message)
-        layout.addWidget(self.note)
-        row = QtWidgets.QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
         self.whats_new_button = QtWidgets.QPushButton("What's new", self)
         self.whats_new_button.setToolTip("the release notes of the new version (its section of the CHANGELOG)")
         self.install_button = QtWidgets.QPushButton("Install and restart", self)
@@ -172,12 +171,11 @@ class UpdateBar(QtWidgets.QFrame):
         self.not_now_button = QtWidgets.QPushButton("Not now", self)
         self.not_now_button.setToolTip("hide this; this version is not mentioned again, a newer one will be")
         self.close_button = QtWidgets.QPushButton("OK", self)
-        for button in (self.whats_new_button, self.install_button, self.details_button, self.copy_button):
-            row.addWidget(button)
-        row.addStretch(1)
-        row.addWidget(self.not_now_button)
-        row.addWidget(self.close_button)
+        for button in (self.whats_new_button, self.install_button, self.details_button, self.copy_button,
+                       self.not_now_button, self.close_button):
+            row.addWidget(button, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(row)
+        layout.addWidget(self.note)
         self.found: list[Update] = []
         self.report: dict[str, Any] = {}
         self.whats_new_button.clicked.connect(self._whats_new)
@@ -217,8 +215,9 @@ class UpdateBar(QtWidgets.QFrame):
     def show_note(self) -> None:
         """The first check's note on its own (nothing newer found, or not known yet)."""
         self.found, self.report = [], {}
-        self.message.setVisible(False)
-        self.note.setVisible(True)
+        self.message.setText(NOTE)
+        self.message.setVisible(True)
+        self.note.setVisible(False)
         self._buttons(self.close_button)
         self.show()
 

@@ -396,6 +396,37 @@ def test_other_windows_open_within_a_small_screen(small_screen, window):
     assert other.width() <= small_screen.width() and other.height() <= small_screen.height()
 
 
+@pytest.mark.parametrize("font", FONTS, indirect=True)
+def test_the_update_bar_and_its_dialogs_fit_a_small_screen(small_screen, window, font, monkeypatch):
+    """A newer version (pymetrix.ui.updates_qt): the bar over the workspace, with the first check's note, leaves the
+    workspace most of its room in a window on a 1024 by 600 screen, its buttons within it, at the font as it is and a third bigger; What's
+    new and the command to copy open within the screen."""
+    from pymetrix import updates
+    from pymetrix.ui import fit, updates_qt
+
+    monkeypatch.setattr(updates, "plan", lambda found, packages=None, python=None: updates.Plan("pip", text="x"))
+    fit.fit_to_screen(window, 1100, 700)
+    bar = updates_qt.bar(window)
+    bar.show_updates([updates.Update("pymetrix", "0.1.0a29", "0.1.0a30"),
+                      updates.Update("pymetrix-finance", "0.1.0a29", "0.1.0a30")], note=True)
+    try:
+        _settle()
+        assert bar.width() <= window.width() and bar.height() <= window.height() // 5, (bar.size(), window.size())
+        assert all(b.geometry().right() <= bar.width() for b in bar.findChildren(QtWidgets.QPushButton) if not b.isHidden())
+        assert window.mdi.height() >= 0.6 * window.centralWidget().height()  # the workspace keeps most of its room
+    finally:
+        bar.hide()
+    dialogs = (updates_qt.whats_new_dialog(window, "0.1.0a30", opener=lambda url, timeout: b"## 0.1.0a30\n\n- x\n",
+                                           background=False),
+               updates_qt.command_dialog(window, "How to update", "Nothing is run from here: " + "a reason " * 30,
+                                         "python -m pip install --upgrade pymetrix==0.1.0a30", "output\n" * 200))
+    for dialog in dialogs:
+        assert dialog.width() <= small_screen.width() and dialog.height() <= small_screen.height(), dialog.windowTitle()
+        least = dialog.minimumSizeHint()
+        assert least.width() <= small_screen.width() and least.height() <= small_screen.height(), dialog.windowTitle()
+        dialog.close()
+
+
 @pytest.mark.parametrize("provider", ["fred", "worldbank", "sdmx"])
 def test_the_connector_series_browser_fits_when_small(small_screen, net, provider):
     """File → Browse series…: it opens within a small screen; made small, its lists and boxes scroll and its buttons

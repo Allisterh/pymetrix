@@ -5817,6 +5817,34 @@ well (and `PYMETRIX_USAGE=1` counts in Python from the start). Counts are writte
 pymetrix closes, atomically and merged with what other pymetrix windows wrote; if the file cannot be written,
 counting stops quietly for that run and your work carries on.
 
+## Checking for a newer version
+
+Once a day, when it opens, the app asks pypi.org whether a newer pymetrix, or a newer release of an installed plugin
+(a package named `pymetrix-...`), is out. It asks in the background, so the app never waits for it, and keeps the
+answer for the rest of the day. Nothing about you is sent: only the plain request for each package's page
+(`https://pypi.org/pypi/pymetrix/json`), with no identifier. If PyPI cannot be reached, nothing is said. The first
+time it runs, a line at the top of the window says what it contacts and how to switch it off.
+
+When there is a newer version, a bar at the top of the workspace names it and the version you have, with any plugin
+that has a newer release too:
+
+- **What's new** shows that version's release notes (its section of the changelog, from the release on GitHub).
+- **Install and restart** closes the app (asking about unsaved work first, as on closing), runs
+  `python -m pip install --upgrade pymetrix==<new> pymetrix-<plugin>==<new>` with the Python the app runs on, and
+  starts the app again with the project that was open. On Windows a window shows pip's output. If pip does not
+  complete, the app starts as it was and the bar shows the error, with **Details…** and **Copy command**.
+- In a clone of the repository installed with `pip install -e`, the button is **Pull the latest code**: `git pull
+  --ff-only` on the checked-out branch, as `pymetrix-gui --latest` does, then `pip install -e` again for a package
+  whose `pyproject.toml` the pull changed.
+- In a conda environment, a folder your account cannot write to, or an install the app does not recognise, nothing is
+  run: **How to update…** shows the command, with **Copy command**.
+- **Not now** hides the bar; that version is not mentioned again, a newer one is.
+
+**Help → Check for updates…** asks at once, whatever was kept, and says what it found: up to date, a newer version
+(shown in the bar), or why PyPI could not be asked. To stop the check on opening, untick **Check for a newer version
+on opening** in **Edit → Preferences…**, or set the environment variable `PYMETRIX_NO_UPDATE_CHECK=1` (for a
+classroom or a locked-down computer); Help → Check for updates… still works.
+
 ## Help in the dialogs
 
 **Load data** shows the file's first rows and what they suggest: the column of periods and their frequency (years,
