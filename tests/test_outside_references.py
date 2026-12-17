@@ -23,6 +23,8 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
   regression, rdrobust's HC0 times sqrt(n / (n - 4)).
 - ``event_study``: linearmodels' PanelOLS with entity and time effects on the same binned leads and lags, clustered by
   entity (with linearmodels' ``group_debias``).
+- ``staggered_did``: csdid and drdid (Python ports of R's did and DRDID), recorded: Callaway and Sant'Anna's
+  post-adoption group-time effects and their aggregates.
 """
 
 from __future__ import annotations
@@ -421,3 +423,59 @@ def test_the_event_study_is_panelols_with_two_way_effects():
     assert names[:6] == ["rel_m3", "rel_m2", "rel_0", "rel_1", "rel_2", "rel_3"]
     np.testing.assert_allclose(study.fit.params.values[:6], ref.params.to_numpy(), rtol=1e-10)
     np.testing.assert_allclose(study.fit.params.se[:6], ref.std_errors.to_numpy(), rtol=1e-10)
+
+
+def _staggered_panel():
+    """40 units over 2001-2006: cohorts adopting in 2003 and 2005 and never-treated units, effects growing with time
+    since adoption, a covariate x shifting the trends; y rounded to 6 decimals, as written for the reference."""
+    rng = np.random.default_rng(7)
+    N, T = 40, 6
+    cohort = rng.choice([3, 5, 0], N, p=[0.35, 0.35, 0.3])  # 0: never treated
+    x = rng.normal(size=N)
+    alpha, lam = rng.normal(size=N) + 0.5 * x, np.cumsum(rng.normal(0, 0.3, T))
+    rows = []
+    for i in range(N):
+        for t in range(1, T + 1):
+            e = t - cohort[i] if cohort[i] else -99
+            y = alpha[i] + lam[t - 1] + 0.3 * x[i] * t + (1.0 + 0.5 * e if e >= 0 else 0.0) + rng.normal(0, 0.5)
+            rows.append({"unit": i, "year": 2000 + t, "d": float(e >= 0), "x": x[i], "y": round(float(y), 6)})
+    return pm.Dataset.from_frame(pd.DataFrame(rows), entity="unit", time="year", freq="Y")
+
+
+# csdid 0.4.5 (Python port of R's did, with drdid 1.1.7): ATTgt(yname="y", gname=<first treated year, 0 never>,
+# idname="unit", tname="year", xformla=..., control_group=...).fit(est_method=..., bstrap=False) on _staggered_panel();
+# the post-adoption ATT(g, t), cohort 2003 in 2003-2006 then cohort 2005 in 2005-2006. Its pre-adoption cells use the
+# period before each (base_period "varying"); pymetrix's use g - 1 for every period (R's base_period "universal"), so
+# only the post-adoption cells, which both measure from g - 1, are compared.
+_CSDID = {("never", (), "dr"): [0.498118225, 0.509008425, 0.8890577625, 1.0896590999999998, 0.7826695428571429,
+                                1.4200405857142855],
+          ("never", ("x",), "dr"): [1.0359406018750583, 0.9911313568889168, 1.7944480091079644, 1.9594210716530018,
+                                    1.1330776411887218, 1.7250412219161029],
+          ("never", ("x",), "or"): [1.0429237238696718, 0.9843344942148912, 1.7706817112960995, 1.950320608119926,
+                                    1.1082647078732588, 1.728837067611173],  # est_method="reg"
+          ("never", ("x",), "ipw"): [0.7032130541678621, 0.7008367880945491, 1.2560162658684675, 1.4337916615298405,
+                                     1.0315144600450032, 1.6287180685121385],
+          ("notyet", (), "dr"): [0.7970682083333335, 1.1715649583333334, 0.8890577625, 1.0896590999999998,
+                                 0.7826695428571429, 1.4200405857142855]}
+# aggte("simple"), aggte("group") and aggte("dynamic") after the first (never-treated controls, no covariates)
+_CSDID_SIMPLE, _CSDID_GROUP = 0.8544721521739129, [0.746460878125, 1.1013550642857142]
+_CSDID_DYNAMIC = [0.63090884, 0.9341567666666666, 0.8890577625, 1.0896590999999998]  # event times 0 to 3
+
+
+@pytest.mark.reference("staggered_did", ref="csdid 0.4.5 and drdid 1.1.7 (Python ports of R's did and DRDID), recorded",
+                       what="post-adoption ATT(g, t) with never- and not-yet-treated controls, with a covariate by "
+                       "doubly robust, outcome regression and IPW; overall, cohort and event-time aggregates",
+                       tol="1e-10 (1e-8 with a covariate)")
+@pytest.mark.filterwarnings("ignore")
+def test_staggered_did_is_csdid():
+    data = _staggered_panel()
+    for (control, controls, estimator), expected in _CSDID.items():
+        cs = pm.staggered_did(data, "y", "d", control=control, controls=controls, estimator=estimator, draws=19)
+        post = cs.att[cs.att["event"] >= 0]
+        assert [(str(g), str(t)) for g, t in zip(post["cohort"], post["period"])] == [("2003", "2003"), ("2003", "2004"), ("2003", "2005"),
+                                                                                   ("2003", "2006"), ("2005", "2005"), ("2005", "2006")]
+        np.testing.assert_allclose(post["ATT"].to_numpy(dtype=float), expected, rtol=1e-8 if controls else 1e-10)
+    cs = pm.staggered_did(data, "y", "d", draws=19)
+    assert cs.overall()["ATT"] == pytest.approx(_CSDID_SIMPLE, rel=1e-10)
+    np.testing.assert_allclose(cs.cohorts["ATT"].to_numpy(dtype=float), _CSDID_GROUP, rtol=1e-10)
+    np.testing.assert_allclose(cs.event.loc[[0, 1, 2, 3], "estimate"].to_numpy(dtype=float), _CSDID_DYNAMIC, rtol=1e-10)

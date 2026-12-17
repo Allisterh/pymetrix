@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-455 checks of 265 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+456 checks of 265 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -393,6 +393,7 @@ Each row is one test that checks an estimator or function against something outs
 | `spectrum` | scipy.signal periodogram and Welch | periodogram and spectral estimates | 1e-10 | `tests/test_spectral.py::test_the_periodogram_and_spectra` |  |
 | `splice` | hand calculation (ratio and difference links at an overlap) | spliced values and the link factor | 1e-12 | `tests/test_indexnumbers.py::test_splice_by_hand` |  |
 | `stability_mapping` | closed form (the Taylor principle) | share of determinate draws | Monte Carlo error | `packages/pymetrix-macro/tests/test_stability_mapping.py::test_taylor_principle_share_in_closed_form` |  |
+| `staggered_did` | csdid 0.4.5 and drdid 1.1.7 (Python ports of R's did and DRDID), recorded | post-adoption ATT(g, t) with never- and not-yet-treated controls, with a covariate by doubly robust, outcome regression and IPW; overall, cohort and event-time aggregates | 1e-10 (1e-8 with a covariate) | `tests/test_outside_references.py::test_staggered_did_is_csdid` |  |
 | `staggered_did` | hand calculation and recovery from simulation | group-time effects | 1e-12 | `tests/test_staggered.py::test_att_by_hand_and_the_effects_recovered` |  |
 | `StateSpace` | statsmodels SARIMAX | log likelihood and estimates | 1e-8 | `packages/pymetrix-macro/tests/test_diffuse_loglike_convention.py::test_arima_with_a_diffuse_start_matches_sarimax` |  |
 | `STL` | statsmodels STL, seasonal_decompose | components under every setting | 1e-12 | `tests/test_seasonal.py::test_every_stl_and_classical_setting_reaches_statsmodels` |  |
