@@ -29,9 +29,13 @@ pytest.importorskip("statsmodels")
 
 from pymetrix.commands import (  # noqa: E402
     CombineForecasts, CompareBacktests, DeriveSeries, ExportReport, FitEquation, FitVAR, GenerateSeries, ImpulseResponse,
-    LoadData, LoadExample, MakeFanChart, MakeRound, RunBacktest, RunTest, Session, VARLagOrder, VarianceDecomposition)
+    DefineMatrix, EnterMatrix, LoadData, LoadExample, MakeFanChart, MakeRound, MatrixFrom, NewSample, RunBacktest,
+    RunTest, Session, VARLagOrder,
+    VarianceDecomposition)
+from pymetrix.commands.samples import SetSample  # noqa: E402
 from pymetrix.commands.builtin import Forecast  # noqa: E402
-from pymetrix.commands.project import save_project  # noqa: E402
+from pymetrix.commands.code import RunCode  # noqa: E402
+from pymetrix.commands.project import load_project, save_project  # noqa: E402
 from pymetrix.commands.script_export import export_script  # noqa: E402
 from test_release_gates import CAUTION, _agree, _floats, _reopen, _run_script_in_namespace  # noqa: E402
 
@@ -338,3 +342,171 @@ def test_gate6_by_hand(gate6):
     assert a["fan"]["periods"] == [str(p) for p in pd.period_range("2025Q1", "2025Q4", freq="Q")]
     np.testing.assert_allclose(a["fan"]["uncertainty"], rmse.to_numpy(), rtol=1e-12)
     np.testing.assert_allclose(a["fan"]["mode"], gate6["session"]["fc"].to_frame()["forecast"].to_numpy(), rtol=1e-12)
+
+
+# == Gate 8: one estimation on a sub-sample set every way: Sample dialog, span fields, Within, Rows where ==============
+
+G8_SPAN = ("2001Q1", "2008Q4")
+G8_YEARS = ("2001", "2002")  # year-only ends on quarterly data: how each way reads them is recorded below
+G8_WAYS = ("dialog", "span", "within", "within_span", "where")
+
+
+def _gate8_ways(start: str, end: str, tag: str) -> list:
+    """The equation dly ~ dly[-1] on ``start`` to ``end``, each way a user can say so: an active sample from a named
+    sample (Sample > Set sample), the equation's own Start and End, the dependent variable generated only within the
+    sample (Generate series > Within: the named sample, or Start and End: EViews' smpl before an assignment), and
+    Rows where; each fit saved as <way>_<tag>."""
+    sample = f"sub_{tag}"
+    return [NewSample(sample, start=start, end=end),
+            SetSample("data", sample=sample), FitEquation("dly ~ dly[-1]", name=f"dialog_{tag}"), SetSample("data"),
+            FitEquation("dly ~ dly[-1]", start=start, end=end, name=f"span_{tag}"),
+            GenerateSeries(f"dly_{tag}", "dly", within=sample), FitEquation(f"dly_{tag} ~ dly[-1]", name=f"within_{tag}"),
+            GenerateSeries(f"dly_{tag}_s", "dly", start=start, end=end),
+            FitEquation(f"dly_{tag}_s ~ dly[-1]", name=f"within_span_{tag}"),
+            FitEquation("dly ~ dly[-1]", where=f"time >= '{start}' and time <= '{end}'", name=f"where_{tag}")]
+
+
+def gate8_steps() -> list:
+    return [LoadExample("sample_macro"), GenerateSeries("dly", "400*dlog(y)"),
+            *_gate8_ways(*G8_SPAN, "q"), *_gate8_ways(*G8_YEARS, "y"), FitEquation("dly ~ dly[-1]", name="all")]
+
+
+def gate8_summary(objects) -> dict:
+    out = {}
+    for name in [f"{w}_{t}" for t in ("q", "y") for w in G8_WAYS] + ["all"]:
+        fit = objects[name]
+        prov = fit.provenance
+        out[name] = {"params": _floats(fit.params.values), "se": _floats(np.sqrt(np.diag(fit.params.cov))), "nobs": int(prov.nobs),
+                     "sample": list(prov.sample), "sample_source": prov.sample_source}
+    out["active"] = str(objects["data"].meta.sample)
+    return out
+
+
+@pytest.fixture(scope="module")
+def gate8(tmp_path_factory):
+    return three_ways(tmp_path_factory.mktemp("gate8"), gate8_steps(), "gate8_summary")
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_gate8_paths_agree(gate8, path):
+    _agree(gate8["a"], gate8[path], path)
+
+
+def test_gate8_every_way_gives_the_same_estimate(gate8):
+    """The same rows, coefficients and standard errors whichever way the sub-sample is set, and by hand; the active
+    sample is cleared afterwards (the last fit uses every row)."""
+    a, data = gate8["a"], gate8["session"]["data"].frame
+    for tag in ("q", "y"):
+        first = a[f"dialog_{tag}"]
+        for way in G8_WAYS[1:]:
+            got = a[f"{way}_{tag}"]
+            _agree({k: first[k] for k in ("params", "se", "nobs", "sample")}, {k: got[k] for k in ("params", "se", "nobs", "sample")},
+                   f"{way}_{tag}")
+    rows = pd.DataFrame({"y": data["dly"], "lag": data["dly"].shift(1)}).loc[pd.Period(G8_SPAN[0], "Q"):pd.Period(G8_SPAN[1], "Q")]
+    X = np.column_stack([np.ones(len(rows)), rows["lag"]])
+    params, *_ = np.linalg.lstsq(X, rows["y"].to_numpy(), rcond=None)
+    np.testing.assert_allclose(a["dialog_q"]["params"], params, rtol=1e-10)
+    assert a["dialog_q"]["nobs"] == 32 and a["dialog_q"]["sample"] == list(G8_SPAN)
+    assert a["dialog_q"]["sample_source"] == "active sample of the dataset" and a["span_q"]["sample_source"] == "explicit"
+    assert a["all"]["sample"] == ["2000Q3", "2024Q4"] and a["all"]["nobs"] == 98 and a["active"] == "None"
+
+
+def test_gate8_year_only_ends_on_quarterly_data(gate8):
+    """Year-only ends on quarterly data ("2001" to "2002"), recorded as they are read today: the end is taken as the
+    first quarter of its year, so the span is 2001Q1 to 2002Q1 (5 quarters), not 2001Q1 to 2002Q4 (8), every way alike.
+    An audit reported this reading; it is recorded here, not changed: change this test with the reading, on purpose."""
+    a = gate8["a"]
+    for way in G8_WAYS:
+        assert a[f"{way}_y"]["sample"] == ["2001Q1", "2002Q1"] and a[f"{way}_y"]["nobs"] == 5, way
+
+
+# == Gate 9: a project with matrix steps and typed code, opened by someone who does not trust its code ================
+
+G9_MARKER = "typed_code_ran.txt"  # the typed code writes this file: opened untrusted, it must not appear
+
+
+def gate9_steps(folder: Path) -> list:
+    marker = (folder / G9_MARKER).as_posix()
+    return [LoadExample("sample_macro"), GenerateSeries("dly", "400*dlog(y)"), FitEquation("dly ~ dly[-1]", name="fit"),
+            MatrixFrom("coefficients", result="fit", name="b"), DefineMatrix("b.T @ b", name="bb"),
+            EnterMatrix("1 2\n3 4", rows="r1, r2", cols="c1, c2", name="A"), DefineMatrix("A.inv()", name="Ainv"),
+            RunCode("speed = -float(fit.params['dly[-1]'])\ndata = data.with_series(z='dly * 2')\n"
+                    f"open({marker!r}, 'w').write('ran')"),
+            FitEquation("z ~ dly[-1]", name="fit_z"),  # needs the typed code's series
+            DefineMatrix("b * speed", name="bs"),  # needs the typed code's number
+            GenerateSeries("w", "dly + 1")]  # needs nothing typed
+
+
+def gate9_summary(objects) -> dict:
+    out = {"names": sorted(k for k in objects if not k.startswith("_"))}
+    for name in ("b", "bb", "Ainv", "bs"):
+        if name in objects:
+            out[name] = _floats(np.ravel(np.asarray(objects[name].values if hasattr(objects[name], "values") else objects[name])))
+    for name in ("fit", "fit_z"):
+        if name in objects:
+            out[name] = _floats(objects[name].params.values)
+    out["w"] = _floats(objects["data"].frame["w"])
+    return out
+
+
+@pytest.fixture(scope="module")
+def gate9(tmp_path_factory):
+    """The project made and saved by its author (their code runs: they typed it), then opened as another user who
+    trusts nothing (``PYMETRIX_HOME`` elsewhere), saved again by them, and opened once more trusting it."""
+    root = tmp_path_factory.mktemp("gate9")
+    session = Session()
+    for step in gate9_steps(root):
+        session.run(step)
+    out = {"root": root, "author": gate9_summary(session.objects), "author script": session.script()}
+    (root / G9_MARKER).unlink()
+    project = save_project(session, root / "shared.pymx")
+    home = os.environ.get("PYMETRIX_HOME")
+    os.environ["PYMETRIX_HOME"] = str(tmp_path_factory.mktemp("another_user"))
+    try:
+        import warnings
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            opened = load_project(project)  # trust=None: the code runs only if trusted, and this user trusts nothing
+        out["opened"], out["warnings"] = opened, [str(w.message) for w in caught]
+        out["ran"] = (root / G9_MARKER).exists()
+        out["untrusted"] = gate9_summary(opened.objects)
+        resaved = save_project(opened, root / "resaved.pymx")
+        trusted = load_project(resaved, trust=True)
+        out["trusted"], out["trusted ran"] = gate9_summary(trusted.objects), (root / G9_MARKER).exists()
+    finally:
+        if home is None:
+            os.environ.pop("PYMETRIX_HOME", None)
+        else:
+            os.environ["PYMETRIX_HOME"] = home
+    return out
+
+
+def test_gate9_untrusted_runs_only_the_safe_steps(gate9):
+    """The dialog steps run (the matrices among them: their expressions are checked, not Python); the typed code does
+    not (its file is not written); the steps that need what it made are marked, saying why; nothing raises."""
+    opened = gate9["opened"]
+    steps = [(type(r.command).__name__, r.ok, r.skipped, r.error) for r in opened.history]
+    assert [s[:3] for s in steps] == [
+        ("LoadExample", True, False), ("GenerateSeries", True, False), ("FitEquation", True, False),
+        ("MatrixFrom", True, False), ("DefineMatrix", True, False), ("EnterMatrix", True, False), ("DefineMatrix", True, False),
+        ("RunCode", False, True), ("FitEquation", False, True), ("DefineMatrix", False, True), ("GenerateSeries", True, False)]
+    assert steps[7][3] == "not run: the project's typed code is not trusted"
+    assert steps[8][3].startswith("not run: unknown name(s) ['z']") and steps[8][3].endswith("(it may need typed code that was not run)")
+    assert steps[9][3] == "not run: no object named 'speed' (it may need typed code that was not run)"
+    assert not gate9["ran"]
+    assert any("1 step(s) of typed code were not run" in w for w in gate9["warnings"]), gate9["warnings"]
+    author, untrusted = gate9["author"], gate9["untrusted"]
+    assert untrusted["names"] == ["A", "Ainv", "b", "bb", "data", "fit"]
+    _agree({k: author[k] for k in ("b", "bb", "Ainv", "fit", "w")}, {k: untrusted[k] for k in ("b", "bb", "Ainv", "fit", "w")}, "untrusted")
+    np.testing.assert_allclose(np.reshape(author["Ainv"], (2, 2)), np.linalg.inv([[1, 2], [3, 4]]), rtol=1e-12)
+    script = opened.script()
+    assert "# Not run when the project was opened (its typed code is not trusted):\n# speed = " in script
+    assert "\n# fit_z = " in script and "\n# bs = b * speed" in script and "\ndata = data.with_series(w='dly + 1')" in script
+
+
+def test_gate9_saved_again_and_trusted_runs_everything(gate9):
+    """The steps not run are kept in the project: saved again and opened trusting it, every step runs and every
+    result is the author's."""
+    assert gate9["trusted ran"]
+    _agree(gate9["author"], gate9["trusted"], "trusted")
