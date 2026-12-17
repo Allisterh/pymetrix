@@ -12,9 +12,11 @@ The expression may use ``Matrix``, ``np`` (NumPy), a few harmless built-ins (``a
 ``len``, ``float``, ``int``, ``range``, ``sum``) and the session's objects by name. Before it runs it is parsed and
 checked: it must be one Python expression made of names, attribute access, calls, operators, indexing and literals.
 Imports, ``lambda``, comprehensions, assignments, attributes starting with an underscore (``__class__``), built-ins
-that run or reach code (``exec``, ``eval``, ``open``, ``getattr``, ...) and methods that read or write files
-(``to_csv``, ``np.save``, ...) are refused with a message saying which. So a project holding matrix steps rebuilds
-them on opening without the trust that typed code needs: the expression can compute, and nothing else.
+that run or reach code (``exec``, ``eval``, ``open``, ``getattr``, ...), methods that read or write files (``to_csv``,
+``np.save``, ...) or run code named in a string (pandas' ``eval``, ``query``, ``apply``) are refused with a message
+saying which, and so, as it runs, is reaching a module other than NumPy's numerical ones (``np.linalg``). So a
+project holding matrix steps rebuilds them on opening without the trust that typed code needs: the expression can
+compute, and nothing else.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import ast
 import dataclasses
 import difflib
 import threading
+import types
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -48,7 +51,11 @@ _FORBIDDEN_NAMES = {"exec", "eval", "compile", "open", "__import__", "getattr", 
 _FILES = {"save", "savez", "savez_compressed", "savetxt", "tofile", "dump", "dumps", "load", "loadtxt", "genfromtxt",
           "fromfile", "fromregex", "memmap", "ctypeslib", "lib", "DataSource", "to_csv", "to_excel", "to_parquet",
           "to_pickle", "to_json", "to_hdf", "to_sql", "to_stata", "to_feather", "write", "read", "read_csv", "savefig",
-          "save_figure", "save_result", "export"}
+          "save_figure", "save_result", "export", "to_latex", "to_html", "to_string", "to_markdown", "to_xml", "to_orc",
+          "to_clipboard", "to_gbq"}
+# methods that evaluate a string as code (pandas' eval and query, which can reach np) or call a method named by a
+# string (DataFrame.apply("to_csv", ...)): refused, since the string is not checked as the expression is
+_EVALUATES = {"eval", "query", "apply", "applymap", "agg", "aggregate", "transform"}
 _OPERATORS = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.MatMult, ast.Pow, ast.FloorDiv, ast.Mod, ast.USub, ast.UAdd)
 _ALLOWED = (ast.Expression, ast.Name, ast.Load, ast.Attribute, ast.Call, ast.keyword, ast.BinOp, ast.UnaryOp,
             ast.Constant, ast.List, ast.Tuple, ast.Subscript, ast.Slice, *_OPERATORS)
@@ -58,6 +65,13 @@ _WORDS = {ast.Lambda: "lambda", ast.ListComp: "a comprehension", ast.SetComp: "a
           ast.Set: "a set", ast.Starred: "* unpacking", ast.JoinedStr: "an f-string", ast.Await: "await",
           ast.Yield: "yield", ast.YieldFrom: "yield"}
 DECOMPOSITIONS = (SVD, QR, LU, Eig, Schur, QZ)
+# the modules an expression may reach by attribute (np.linalg.norm, np.random.default_rng): NumPy's numerical ones. Any
+# other module reached through an attribute is refused when the expression runs, since a module can lead anywhere
+# (np.f2py.os.system: a project's matrix step runs on opening without its typed code being trusted)
+_MODULES = frozenset(m.__name__ for m in (getattr(np, n, None) for n in ("linalg", "random", "fft", "polynomial", "ma", "emath",
+                                                                        "char", "strings", "rec", "dtypes", "exceptions"))
+                     if m is not None) | {"numpy"}
+_ATTRIBUTE = "__pymetrix_attribute__"  # the name the guarded attribute access runs under (no expression can write it)
 
 
 class ExpressionError(SpecificationError):
@@ -112,6 +126,8 @@ def check_expression(text: str, objects: Iterable[str]) -> set[str]:
                 raise ExpressionError(f"attributes starting with an underscore are not allowed ({node.attr})")
             if node.attr in _FILES:
                 raise ExpressionError(f"{node.attr} reads or writes files: not allowed in a matrix expression")
+            if node.attr in _EVALUATES:
+                raise ExpressionError(f"{node.attr} runs code named in a string: not allowed in a matrix expression")
         elif isinstance(node, ast.keyword) and node.arg is None:
             raise ExpressionError("** unpacking is not allowed in a matrix expression")
         elif isinstance(node, ast.Name):
@@ -129,12 +145,31 @@ def check_expression(text: str, objects: Iterable[str]) -> set[str]:
     return used
 
 
+def _attribute(obj: Any, name: str) -> Any:
+    """``obj.name``, refused when it is a module other than NumPy's numerical ones (``_MODULES``)."""
+    value = getattr(obj, name)
+    if isinstance(value, types.ModuleType) and value.__name__ not in _MODULES and not value.__name__.startswith("numpy.polynomial."):
+        raise ExpressionError(f"{name} is the module {value.__name__}: not allowed in a matrix expression")
+    return value
+
+
+class _Guarded(ast.NodeTransformer):
+    """Every attribute read ``a.b`` made ``__pymetrix_attribute__(a, 'b')``, so what it reaches is checked as it runs."""
+
+    def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
+        value = self.visit(node.value)
+        call = ast.Call(ast.Name(_ATTRIBUTE, ast.Load()), [value, ast.Constant(node.attr)], [])
+        return ast.copy_location(call, node)
+
+
 def _run(text: str, objects: Mapping[str, Any]) -> Any:
     tree = _parse(text)
     used = check_expression(text, objects)
     scope: dict[str, Any] = {"__builtins__": ALLOWED_BUILTINS, "Matrix": Matrix, "np": np}
     scope.update({n: objects[n] for n in used})
-    return eval(compile(tree, "<matrix expression>", "eval"), scope)  # noqa: S307 - checked above: names, calls, operators
+    scope[_ATTRIBUTE] = _attribute
+    guarded = ast.fix_missing_locations(_Guarded().visit(tree))
+    return eval(compile(guarded, "<matrix expression>", "eval"), scope)  # noqa: S307 - checked above: names, calls, operators
 
 
 def evaluate(text: str, objects: Mapping[str, Any] | None = None, *, pair: bool = False) -> Any:

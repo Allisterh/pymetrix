@@ -8,6 +8,16 @@
   first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
   Python 3.13 measures test coverage, keeping `coverage.xml` as an artifact.
 
+### Fixed
+
+- **Matrix expressions could reach the operating system.** A matrix step reruns when a project opens, even with its
+  typed code not trusted, but its expression could reach other modules through NumPy (`np.f2py.os.system(...)`),
+  evaluate a string with pandas (`M.to_frame().eval(...)`, `query`) or write a file through a method named in a string
+  (`M.to_frame().apply("to_csv", ...)`), so a project edited by someone else could run commands when opened. Reaching
+  a module other than NumPy's numerical ones (`np.linalg`, `np.random`, `np.fft`, ...) is now refused as the
+  expression runs, and pandas' `eval`, `query`, `apply`, `agg`, `aggregate` and `transform` and the remaining pandas
+  writers (`to_html`, `to_string`, `to_latex`, ...) are refused when it is checked.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
 The main additions, each detailed in its section below:
