@@ -228,6 +228,8 @@ def to_periods(values: pd.Series | pd.Index, freq: str | None, *, dayfirst: bool
     if missing.any():
         pos = int(np.flatnonzero(missing)[0])
         raise TimeKeyError(column, pos, raw.iloc[pos], "missing")
+    if isinstance(freq, str) and freq[:1].upper() == "A":  # "A" (annual), as first_period reads it: pandas 3 knows "Y" only
+        freq = "Y" + freq[1:]
     if isinstance(values.dtype, pd.PeriodDtype):
         idx = pd.PeriodIndex(values)
         return idx if freq is None else idx.asfreq(freq)

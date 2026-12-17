@@ -29,6 +29,9 @@
   such as `for !x = 0.5 to 2` was translated with `int()` around its bounds, so it ran 0, 1, 2 where EViews runs 0.5,
   1.5, and one with `step 0.25` stopped the script with a Python error; such loops are now left out with their reason
   (Python's `range` counts whole numbers). `@right(s, 0)` gave the whole string, where EViews gives an empty one.
+- **Annual data read with `freq="A"`** (`Dataset.read(path, time="year", freq="A")`, `Dataset.from_frame(...,
+  time=...)`) was refused under pandas 3 with a message blaming the data ("holds 2001 ... not a date or period at
+  frequency A"), though `start=` read "A" as "Y" already; a time column now reads "A" as "Y" too.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
