@@ -64,6 +64,8 @@ def macondo():
     return DSA(profile, Assumptions(frame.iloc[1:]), style="mac2013").project()
 
 
+@pytest.mark.reference("pymetrix_fiscal.DSA", ref="published (Acosta-Ormaechea and Martinez 2021, IMF Technical Notes and Manuals 2021/005: the Macondo example, inputs p. 15, outputs p. 22)",
+                       what="gross debt less guarantees, 2021-2025", tol="0.1 + 0.05 a year (the inputs printed to two decimals)")
 def test_debt(macondo):
     for k, year in enumerate(YEARS[1:], start=1):
         printed = GROSS_DEBT[k] - GUARANTEES[k]
@@ -71,6 +73,8 @@ def test_debt(macondo):
 
 
 @pytest.mark.parametrize("component", list(PRINTED))
+@pytest.mark.reference("pymetrix_fiscal.DSA", ref="published (Acosta-Ormaechea and Martinez 2021, IMF Technical Notes and Manuals 2021/005: the Macondo example, inputs p. 15, outputs p. 22)",
+                       what="contributions to the change in debt (the mac2013 decomposition)", tol="0.07")
 def test_contributions(macondo, component):
     ours = macondo.decomposition("mac2013")[component].to_numpy()
     for year, a, b in zip(YEARS[1:], ours, PRINTED[component]):
@@ -82,6 +86,8 @@ def test_effective_interest_rate(macondo):
         assert a == pytest.approx(b, abs=0.05 + 0.02), year
 
 
+@pytest.mark.reference("pymetrix_fiscal.DSA", ref="published (Acosta-Ormaechea and Martinez 2021, IMF Technical Notes and Manuals 2021/005: the Macondo example, inputs p. 15, outputs p. 22)",
+                       what="the debt-stabilising primary balance in 2021", tol="0.07")
 def test_debt_stabilising_primary_balance(macondo):
     """Printed for 2021 (the first projection year): -0.1 (the manual's Appendix IV.A, equation (14))."""
     assert macondo.stabilising_balance["2021"] == pytest.approx(STABILISING_2021, abs=0.05 + 0.02)
