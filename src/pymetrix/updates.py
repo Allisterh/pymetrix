@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from ._version import __version__
+from .errors import PyMetrixError
 
 __all__ = ["CheckResult", "Installed", "Plan", "Update", "check", "due", "installed", "latest_release", "plan",
            "switched_off"]
@@ -52,7 +53,7 @@ _NAME = re.compile(r"^pymetrix(?:-[a-z0-9]+)*$")  # pymetrix and pymetrix-* (can
 Opener = Callable[[str, float], bytes]  # (url, timeout) -> the body; raises OSError (or ValueError) on failure
 
 
-class UpdateCheckError(Exception):
+class UpdateCheckError(PyMetrixError):
     """PyPI could not be asked or its answer could not be read."""
 
 

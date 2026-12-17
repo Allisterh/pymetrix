@@ -31,6 +31,7 @@ from PySide6 import QtWidgets
 from PySide6.QtCore import QObject, Qt, Signal
 
 from .. import updates
+from . import metrics
 from ..updates import CheckResult, Update
 
 MENU_LABEL = "Check for updates…"
@@ -152,7 +153,7 @@ class UpdateBar(QtWidgets.QFrame):
         self.setAutoFillBackground(True)
         self.setBackgroundRole(self.palette().ColorRole.AlternateBase)
         layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(8, 3, 8, 3)
+        metrics.set_margins(layout, "normal", "hairline")  # a compact bar: the grid's half step top and bottom
         layout.setSpacing(0)
         row = QtWidgets.QHBoxLayout()  # the message, its buttons beside it: the bar takes little of the workspace
         row.setContentsMargins(0, 0, 0, 0)
