@@ -10,13 +10,11 @@
 
 ### Fixed
 
-- **Matrix expressions could reach the operating system.** A matrix step reruns when a project opens, even with its
-  typed code not trusted, but its expression could reach other modules through NumPy (`np.f2py.os.system(...)`),
-  evaluate a string with pandas (`M.to_frame().eval(...)`, `query`) or write a file through a method named in a string
-  (`M.to_frame().apply("to_csv", ...)`), so a project edited by someone else could run commands when opened. Reaching
-  a module other than NumPy's numerical ones (`np.linalg`, `np.random`, `np.fft`, ...) is now refused as the
-  expression runs, and pandas' `eval`, `query`, `apply`, `agg`, `aggregate` and `transform` and the remaining pandas
-  writers (`to_html`, `to_string`, `to_latex`, ...) are refused when it is checked.
+- **Matrix expressions are held to numerical work** (security). A matrix step reruns when a project opens, even when
+  the project's typed code is not trusted, and its expression could reach beyond NumPy's numerical functions, so a
+  project edited by someone else could act on the computer when opened. Expressions may now use only NumPy's numerical
+  modules and the matrices' and tables' numerical methods; anything else is refused. Upgrade before opening projects
+  from others.
 - **Spatial diagnostics with a constant alone** (`spatial_diagnostics(data, "y", [], W)`) gave the robust LM tests,
   which are 0/0 there, as rounding noise: a statistic such as -5e-16 with a p-value of 1. They are now missing values,
   as for a test that is not defined.
