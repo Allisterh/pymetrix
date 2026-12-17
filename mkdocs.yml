@@ -58,6 +58,10 @@ plugins:
   # griffe's static analysis (nothing is imported; the identifiers are where each name is defined). The docstrings are
   # prose, not Google or NumPy style, so they are rendered as they are written (docstring_style: null); the parameters
   # and return types are in the signatures
+  # a class is documented twice, on its area page (api/) and on its own page (classes/): a link to it (a signature's
+  # cross-reference) goes to the nearer of the two, so that API by area and API by object each link within themselves
+  - autorefs:
+      resolve_closest: true
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -113,11 +117,21 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
-  - pymdownx.superfences
+  # the class diagrams of "API by object" (scripts/make_class_pages.py): ```mermaid fences, which Material renders
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.tasklist:
       custom_checkbox: false
+
+# the class pages of "API by object" (classes/<name>.md, one per public class): linked from the index and the family
+# pages (classes/index.md, classes/family-*.md), which are in the navigation
+not_in_nav: |
+  /classes/*.md
 
 validation:
   omitted_files: warn
@@ -153,6 +167,9 @@ nav:
       - API reference: reference/reference.md
       # filled in by the hook: a page per area and per plugin (scripts/make_api_pages.py)
       - API by area: api/index.md
+      # filled in by the hook: the index and a page per family (scripts/make_class_pages.py); the class pages are
+      # linked from them, not listed (not_in_nav)
+      - API by object: classes/index.md
       - Defaults: defaults.md
       - Validation: validation.md
       - Validation register: reference/validation-register.md

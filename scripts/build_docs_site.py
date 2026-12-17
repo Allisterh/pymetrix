@@ -128,6 +128,7 @@ WALKTHROUGH_TIP = """!!! tip "Follow this step by step in the app"
 # the API reference (scripts/make_api_reference.py): its rows' names link to their entries on the API pages
 API_INDEX = "reference/reference.md"
 API_NAV = "API by area"  # the navigation's section for the API pages, under Reference
+CLASS_NAV = "API by object"  # its section for the class pages' index and families (scripts/make_class_pages.py)
 _ROW_NAME = re.compile(r"^(\|(?:[^|`]*\|)?\s*)`([\w.]+)`(\s*\|)")
 
 IMAGE_SUFFIXES = {".png", ".svg", ".jpg", ".jpeg", ".gif", ".webp"}
@@ -189,6 +190,7 @@ class Assembler:
         self.unresolved: list[tuple[str, str]] = []  # (site page, link) that no rule resolved
         self.topic_ids: set[str] = set()
         self.api_nav: list = []  # the API pages' navigation (scripts/make_api_pages.py)
+        self.class_nav: list = []  # the class pages' navigation (scripts/make_class_pages.py)
         self.api_anchors: dict[str, str] = {}  # public name -> its API page and anchor, as a site path
 
     # links ---------------------------------------------------------------------------------------------------
@@ -516,12 +518,18 @@ class Assembler:
         return groups
 
     def api_pages(self) -> None:
-        """The API pages (api/, scripts/make_api_pages.py): mkdocstrings fills them in when MkDocs builds the site."""
+        """The API pages, by area (api/, scripts/make_api_pages.py) and by object (classes/,
+        scripts/make_class_pages.py): mkdocstrings fills them in when MkDocs builds the site."""
         sys.path.insert(0, str(ROOT / "scripts"))
         import make_api_pages
+        import make_class_pages
 
         stems = {p.path.stem for p in _howto_pages()}
-        self.api_nav, self.api_anchors = make_api_pages.write_pages(self.write, self.topic_ids, stems)
+        pages = make_api_pages.all_pages()
+        model = make_class_pages.build_model(pages)
+        self.api_nav, self.api_anchors = make_api_pages.write_pages(self.write, self.topic_ids, stems, pages,
+                                                                    make_class_pages.area_links(model))
+        self.class_nav, _ = make_class_pages.write_pages(self.write, model)
 
     def run(self) -> dict:
         if self.staging.exists():
@@ -541,6 +549,7 @@ class Assembler:
             "how_do_i": [{p.title: f"how-do-i/{p.path.name}"} for p in _howto_pages()],
             "help": [{title: [{name: path} for name, path in members]} for title, members in groups],
             "api": self.api_nav,
+            "classes": self.class_nav,
         }
         self.nav_file.write_text(json.dumps(nav, indent=1, ensure_ascii=False), encoding="utf-8")
         return nav
@@ -643,8 +652,8 @@ def assemble(staging: Path = STAGING, nav_file: Path = NAV_FILE, verbose: bool =
 # the MkDocs hook (mkdocs.yml: hooks) ---------------------------------------------------------------------------
 
 def on_config(config, **kwargs):
-    """Fill the "How do I" and "Help topics" sections of the navigation, and "API by area" under Reference, from
-    build/docs-nav.json."""
+    """Fill the "How do I" and "Help topics" sections of the navigation, and "API by area" and "API by object" under
+    Reference, from build/docs-nav.json."""
     if not NAV_FILE.exists():
         raise SystemExit("build/docs-nav.json is missing: run python scripts/build_docs_site.py first")
     nav = json.loads(NAV_FILE.read_text(encoding="utf-8"))
@@ -654,7 +663,8 @@ def on_config(config, **kwargs):
         if isinstance(item, dict) and "Help topics" in item:
             item["Help topics"] = [{"Overview": "help/index.md"}, *nav["help"]]
         if isinstance(item, dict) and "Reference" in item:
-            item["Reference"] = [{API_NAV: nav["api"]} if isinstance(x, dict) and API_NAV in x else x
+            item["Reference"] = [{API_NAV: nav["api"]} if isinstance(x, dict) and API_NAV in x else
+                                 {CLASS_NAV: nav["classes"]} if isinstance(x, dict) and CLASS_NAV in x else x
                                  for x in item["Reference"]]
     return config
 

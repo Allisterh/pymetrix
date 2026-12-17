@@ -307,9 +307,14 @@ def _yaml_str(text: str) -> str:
 
 
 def page_markdown(page: Page, topic_ids: set[str] | None = None, howto_stems: set[str] | None = None,
-                  plugin_areas: dict[str, list[str]] | None = None) -> str:
+                  plugin_areas: dict[str, list[str]] | None = None,
+                  class_pages: list[tuple[str, str]] | None = None) -> str:
     """A page's Markdown. ``topic_ids`` and ``howto_stems``: the help topics and How do I pages the site publishes (the
-    links to others are left out); ``plugin_areas``: area key -> the plugin pages with names in that area."""
+    links to others are left out); ``plugin_areas``: area key -> the plugin pages with names in that area;
+    ``class_pages``: the page's classes' own pages in "API by object" (name, site path; scripts/make_class_pages.py)."""
+    by_object = ("**By object:** each class here has a page of its own, with what returns it and what accepts it: "
+                 + ", ".join(f"[`{n}`]({relative(p, page.site_path)})" for n, p in class_pages) + "."
+                 if class_pages else None)
     out = ["---", f"description: {_yaml_str(_description(page))}", "---", "", f"# {page.title}", ""]
     if page.plugin:
         p = page.plugin
@@ -322,6 +327,8 @@ def page_markdown(page: Page, topic_ids: set[str] | None = None, howto_stems: se
         out += [f"The names `{p['module']}` exports (its `__all__`), with their full documentation. "
                 f"Import them from the plugin: `from {p['module']} import ...`."
                 + (f" The plugin's [README]({p['readme']}) says more." if p["readme"] else ""), ""]
+        if by_object:
+            out += [by_object, ""]
         out += ["## Public names", ""] + [_directive(e) for e in page.entries if e.section != "other"]
         plumbing = [e for e in page.entries if e.section == "other"]
         if plumbing:
@@ -340,6 +347,8 @@ def page_markdown(page: Page, topic_ids: set[str] | None = None, howto_stems: se
     for plugin_key in (plugin_areas or {}).get(page.key, []):
         package = "pymetrix-" + plugin_key.removeprefix("plugin-")
         links.append(f"**From a plugin:** [{package}]({plugin_key}.md) has more for this area.")
+    if by_object:
+        links.append(by_object)
     if links:
         out += ["\n\n".join(links), ""]
     for section, heading in SECTIONS:
@@ -408,7 +417,8 @@ def index_markdown(pages: list[Page], areas: dict[str, list[str]] | None = None)
            "[Analytical tools](../reference/capabilities.md), with the names that are not analytical tools and the "
            "extension API after them, then a page per first-party plugin. The pages are generated from the code when "
            "the site is built, so they list every public name. [The API reference](../reference/reference.md) is the "
-           "index: a line per dialog, call and name, each name linking to its entry here.", "",
+           "index: a line per dialog, call and name, each name linking to its entry here. [API by object](../classes/index.md) "
+           "is the same API by class: a page per public class, with what returns it and what accepts it.", "",
            "## By area", ""]
     keys = {p.key for p in pages}
     titles = {p.key: p.title for p in pages}
@@ -423,15 +433,18 @@ def index_markdown(pages: list[Page], areas: dict[str, list[str]] | None = None)
     return "\n".join(out) + "\n"
 
 
-def write_pages(write, topic_ids: set[str] | None = None, howto_stems: set[str] | None = None) -> tuple[list, dict]:
+def write_pages(write, topic_ids: set[str] | None = None, howto_stems: set[str] | None = None,
+                pages: list[Page] | None = None,
+                class_pages: dict[str, list[tuple[str, str]]] | None = None) -> tuple[list, dict]:
     """Write the pages with ``write(site_path, text)``. Returns the navigation (a list for mkdocs.yml's "API by area")
-    and the anchors: public name -> site path#anchor, for the API reference's links."""
-    pages = all_pages()
+    and the anchors: public name -> site path#anchor, for the API reference's links. ``pages``: ``all_pages()``, if
+    already made; ``class_pages``: area page site path -> its classes' pages in "API by object" (name, site path)."""
+    pages = pages if pages is not None else all_pages()
     areas = plugin_areas(pages)
     write(f"{API}/index.md", index_markdown(pages, areas))
     anchors: dict[str, str] = {}
     for page in pages:
-        write(page.site_path, page_markdown(page, topic_ids, howto_stems, areas))
+        write(page.site_path, page_markdown(page, topic_ids, howto_stems, areas, (class_pages or {}).get(page.site_path)))
         for e in page.entries:
             for n in e.names:
                 anchors.setdefault(n if not page.plugin else f"{page.plugin['module']}.{n}", f"{page.site_path}#{e.path}")
