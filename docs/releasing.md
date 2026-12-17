@@ -244,6 +244,16 @@ The API reference's rows link to the entries. `tests/test_api_pages.py` fails wh
 `docs` workflow runs it. The API pages roughly triple the build's time (about 20 s for `mkdocs build`) and add about
 12 MB to the site.
 
+"API by object" (Reference → API by object, `classes/` on the site) is generated from the same pages:
+`scripts/make_class_pages.py` writes a page per class on them, with the area page it is on, its public parents and
+children, and what returns and accepts it, read by griffe from the type annotations (string annotations, `from
+__future__ import annotations` and `TYPE_CHECKING` imports included), so a function without a return annotation is
+missing from the lists (`python scripts/make_class_pages.py` prints how many); a page per family (`FAMILIES`, by the
+rules of `family_of`) with Mermaid class diagrams; and an index. The class pages are left out of the navigation
+(`not_in_nav` in `mkdocs.yml`) and of the search index, as the area pages have the same text. They roughly double
+`mkdocs build`'s time again (about 45 s) and add about 85 MB to the site, mostly the navigation repeated on each page.
+`tests/test_class_pages.py` checks them.
+
 The pictures are made, not kept: `scripts/make_docs_images.py` renders the app's dialogs and result windows off-screen
 from each How do I page's steps in the app, and the gallery's charts from pymetrix's figures, into
 `build/docs-images/` (about a minute); `docs/images.toml` says which, with each one's alternative text and caption,

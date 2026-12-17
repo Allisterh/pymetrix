@@ -24,7 +24,8 @@ Everything is read by griffe's static analysis, as mkdocstrings reads it: nothin
 resolved where it is written (string annotations, ``from __future__ import annotations`` and imports under
 ``TYPE_CHECKING`` included). Functions without a return annotation cannot be placed; ``write_pages`` returns how many
 there are, and ``python scripts/make_class_pages.py`` prints the counts. The class pages are not in the navigation
-(mkdocs.yml: ``not_in_nav``): the index and family pages are, and link to them.
+(mkdocs.yml: ``not_in_nav``) nor in the search index (the same text is on the area pages, which are): the index and
+family pages are in both, and link to them.
 """
 
 from __future__ import annotations
@@ -268,6 +269,7 @@ class ClassPage:
     area_page: str  # its site path
     stem: str = ""
     summary: str = ""  # the docstring's first sentence
+    defined: str = ""  # where griffe finds it defined (``path`` with a plugin's alias followed)
     qualified: str = ""  # the name it is imported by: ``VAR``, ``pymetrix.translation.Var``, ``pymetrix_finance.Copula``
 
     @property
@@ -386,7 +388,7 @@ def build_model(api_pages: list | None = None, collection=None) -> Model:
                             command.path if command is not None else None)
             # the identifier mkdocstrings documents is the entry's (a plugin's alias, followed by griffe)
             c = ClassPage(e.path, heading, name, fam, page.key, page.title, page.site_path,
-                          summary=summary(obj.docstring.value if obj.docstring else ""),
+                          summary=summary(obj.docstring.value if obj.docstring else ""), defined=obj.path,
                           qualified=f"{page.plugin['module']}.{name}" if plugin else heading.split(" ")[0])
             classes[obj.path] = c
     rel = relations(collection, classes, functions)
@@ -455,7 +457,10 @@ def class_markdown(c: ClassPage, model: Model) -> str:
     here = c.site_path
     rel = model.relations
     title = _family_title(model, c.family)
-    out = ["---", f"description: {_yaml_str(c.summary or f'The class {c.name}.')}", "---", "", f"# {c.name}", ""]
+    # out of the search index: the same documentation is on the area page, which search finds; the index and family
+    # pages, which are searched, name the class and link here
+    out = ["---", f"description: {_yaml_str(c.summary or f'The class {c.name}.')}", "search:", "  exclude: true", "---",
+           "", f"# {c.name}", ""]
     out += [f"**Family:** [{title}]({_rel(_family_page(c.family), here)}). "
             f"**In API by area:** [{c.area_title}]({_rel(c.area_page, here)}#{c.path}).", ""]
     parents = [p for p in rel.parents.get(c.path, []) if p in model.by_path]
@@ -534,7 +539,9 @@ def diagram(model: Model, members: list[ClassPage]) -> str | None:
     if not edges or len(nodes) > MAX_NODES:
         return None
     ids = {p: f"c{i}" for i, p in enumerate(sorted(nodes, key=lambda p: by_path[p].name.lower()))}
-    out = ["```mermaid", "classDiagram", "  direction LR"]
+    # the classes as boxes with their names only: the members are on the class pages
+    out = ["```mermaid", "---", "config:", "  class:", "    hideEmptyMembersBox: true", "---", "classDiagram",
+           "  direction LR"]
     out += [f'  class {ids[p]}["{by_path[p].name}"]' for p in sorted(nodes, key=lambda p: ids[p])]
     for src, arrow, dst, label in edges:
         out.append(f"  {ids[src]} {arrow} {ids[dst]}" + (f" : {label}" if label else ""))

@@ -128,8 +128,10 @@ def test_the_landing_page_links_to_pages_the_site_has(site):
 def test_every_page_is_in_the_navigation(site):
     module, _, staging, nav_file = site
 
+    config = yaml.load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"), Loader=_Loader)
+
     class Config:
-        nav = yaml.load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"), Loader=_Loader)["nav"]
+        nav = config["nav"]
 
     module.NAV_FILE, saved = nav_file, module.NAV_FILE
     try:
@@ -150,7 +152,13 @@ def test_every_page_is_in_the_navigation(site):
     listed = list(leaves(nav))
     assert len(listed) == len(set(listed)), "a page is in the navigation twice"
     pages = {p.relative_to(staging).as_posix() for p in staging.rglob("*.md")}
-    assert set(listed) == pages
+    # mkdocs.yml's not_in_nav: the pages linked from others rather than listed (API by object's class pages), each a
+    # pattern "/folder/*.md" here
+    patterns = [line.strip() for line in (config.get("not_in_nav") or "").split("\n") if line.strip()]
+    assert all(re.fullmatch(r"/[\w/-]+/\*\.md", p) for p in patterns), patterns
+    unlisted = {p for p in pages if any(posixpath.dirname(p) == pat[1:-len("/*.md")] for pat in patterns)}
+    assert set(listed) <= pages and set(listed) | unlisted == pages
+    assert len(pages - set(listed)) > 500  # a page per public class
     help_topics = [p for p in listed if p.startswith("help/") and p != "help/index.md"]
     assert len(help_topics) > 80
     groups = [next(iter(g)) for g in json.loads(nav_file.read_text(encoding="utf-8"))["help"]]

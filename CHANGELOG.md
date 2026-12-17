@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **API by object on the documentation site** (Reference → API by object, `classes/` on the site): the same API as
+  API by area, by class. A page per public class (704 today: pymetrix's, the extension API's and the first-party
+  plugins'), with its signature, docstring, methods and properties, a link to its area page, what it inherits from
+  and what inherits from it, and two lists worked out from the type annotations by griffe, nothing imported:
+  **Returned by** (the public functions, methods and properties whose return annotation is or contains the class, as
+  in `X | None`, `list[X]` or `tuple[X, Y]`) and **Accepted by** (those, constructors included, with a parameter
+  annotated with it). The classes are grouped into families (settings classes and results by area, dialogs,
+  connectors and catalogues, session and records, errors, the extension API, each plugin); each family's page has
+  Mermaid class diagrams of inheritance and of what methods return, and the index has a line per class. Generated when
+  the site is built (`scripts/make_class_pages.py`, called by `scripts/build_docs_site.py`), so a new public class gets
+  its page by itself; each area page links to its classes' pages. `tests/test_class_pages.py` checks the relations on
+  a small package of its own, that every public class has one page, that the diagrams name only public classes and
+  that the links resolve. `mkdocs.yml` adds the `mermaid` fence (pymdownx.superfences; Material renders it, no new
+  dependency), lists the class pages under `not_in_nav` and sets autorefs' `resolve_closest`.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
 The main additions, each detailed in its section below:
