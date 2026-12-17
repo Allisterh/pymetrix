@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
+## Unreleased
+
+## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
 The main additions, each detailed in its section below:
 
