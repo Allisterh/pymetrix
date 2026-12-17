@@ -13,7 +13,6 @@ from typing import Annotated, Any, ClassVar, Literal, Protocol
 import numpy as np
 
 from ..errors import PyMetrixError
-from .._planned import planned
 from ..forms import Widget
 from ..plugins import register
 

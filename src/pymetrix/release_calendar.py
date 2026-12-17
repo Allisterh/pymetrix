@@ -483,7 +483,7 @@ def _uk_holidays(first: pd.Timestamp, last: pd.Timestamp) -> list[pd.Timestamp]:
     for moved in (moved_early, moved_spring):
         for year, day in moved.items():
             rule = "Early May" if moved is moved_early else "Spring"
-            usual = _day(England().holidays(f"{year}-05-01", f"{year}-08-01", return_name=True).loc[lambda x: x == rule].index[0])
+            usual = _day(England().holidays(f"{year}-05-01", f"{year}-08-01", return_name=True).loc[lambda x: x == rule].index[0])  # noqa: B023 (called in this iteration)
             days.discard(usual)
             days.add(_day(day))
     days |= {_day(d) for d in UK_ONE_OFF}

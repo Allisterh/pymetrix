@@ -131,7 +131,7 @@ class ToneResult(TextMeasures):
         from pymetrix.extension import frame_table
 
         shown = self.matches.head(limit)
-        return frame_table(shown.reset_index(drop=True), f"Matches: each sentence's words that set its tone"
+        return frame_table(shown.reset_index(drop=True), "Matches: each sentence's words that set its tone"
                                                          + (f" (the first {limit} of {len(self.matches)})" if len(self.matches) > limit else ""))
 
 

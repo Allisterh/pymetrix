@@ -274,7 +274,7 @@ def matplotlib_code(figure: Any) -> str:
                 sc.add(f"z = np.sort(({v} - {v}.mean()) / sd)  # standardised, sorted")
                 sc.add("p = (np.arange(1, len(z) + 1) - 0.5) / len(z)")
                 sc.add("from scipy.stats import norm")
-                sc.add(f"theory = norm.ppf(p)  # the normal quantiles at the same probabilities")
+                sc.add("theory = norm.ppf(p)  # the normal quantiles at the same probabilities")
                 sc.add(f"{ax}.scatter(theory, z, s=12, alpha=0.75, color={theme.palette[0]!r}, label={shown or None!r})")
                 sc.add(f"{ax}.axline((0, 0), slope=1, color='#888888', linewidth=0.9, linestyle='--')  # where normal values lie")
                 sc.add(f"{ax}.set_xlabel({panel.xlabel or 'normal quantiles'!r}); {ax}.set_ylabel({panel.ylabel or 'standardised values'!r})")
@@ -461,7 +461,7 @@ def matplotlib_code(figure: Any) -> str:
             elif isinstance(layer, Box):
                 names = [sc.values(s.dropna()) for s in layer.series]
                 sc.add(f"boxes = {ax}.boxplot([{', '.join(names)}], widths=0.5, patch_artist=True, medianprops={{'color': '#222222', 'linewidth': 1.6}})")
-                sc.add(f"for j, patch in enumerate(boxes['boxes']):")
+                sc.add("for j, patch in enumerate(boxes['boxes']):")
                 sc.add(f"    patch.set_facecolor({list(theme.palette)!r}[j % {len(theme.palette)}]); patch.set_alpha(0.45)")
                 labels = list(layer.labels) or [str(s.name or j + 1) for j, s in enumerate(layer.series)]
                 sc.add(f"{ax}.set_xticks(range(1, {len(labels) + 1}), {labels!r})")

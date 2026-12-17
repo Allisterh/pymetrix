@@ -34,7 +34,7 @@ import pandas as pd
 from ._api import api
 from .errors import SpecificationError
 from .growth_at_risk import MATCHED, _Z, _standard_cdf, fit_skewt, skewt_pdf, skewt_quantiles, skewt_shortfall
-from .nowcast import Bridge, FittedBridge, fill_edge
+from .nowcast import Bridge, FittedBridge
 from .output import Table
 
 if TYPE_CHECKING:

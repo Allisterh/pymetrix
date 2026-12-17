@@ -469,7 +469,6 @@ class FittedDoubleML:
                     benchmark: Sequence[str] | None = None, data: Dataset | None = None) -> DoubleMLSensitivity:
         """Sensitivity of the estimate to omitted confounding (Chernozhukov, Cinelli, Newey, Sharma and Syrgkanis
         2022): ``dml_sensitivity``."""
-        level = complement(alpha)
         return dml_sensitivity(self, cf_y=cf_y, cf_d=cf_d, rho=rho, alpha=alpha, null=null, benchmark=benchmark, data=data)
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:

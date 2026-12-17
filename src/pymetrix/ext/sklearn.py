@@ -530,8 +530,8 @@ class FittedLearner(BackendResult):
                 frame.loc[period, target] = value
             else:
                 def gap(x: float) -> float:
-                    frame.loc[period, target] = x
-                    return float(self._lhs(_Dataset(frame, data.axes, data.variables)).loc[period]) - value
+                    frame.loc[period, target] = x  # noqa: B023 (called in this iteration)
+                    return float(self._lhs(_Dataset(frame, data.axes, data.variables)).loc[period]) - value  # noqa: B023 (called in this iteration)
 
                 previous = frame[target].loc[:period].iloc[:-1].dropna()
                 start = float(previous.iloc[-1]) if len(previous) else 1.0

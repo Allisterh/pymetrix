@@ -22,7 +22,6 @@ survival regression (the exponential is Poisson regression with log t as offset,
 
 from __future__ import annotations
 
-import dataclasses
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal

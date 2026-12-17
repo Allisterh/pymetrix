@@ -1257,7 +1257,7 @@ def _continue_innovations(model: Model, arrays: dict[str, np.ndarray], first: in
             continue
         for pos in range(int(known[-1]) + 1, first):
             def resolve(name: str, lag: int, pos: int = pos) -> float:
-                if name == v and lag == 0:
+                if name == v and lag == 0:  # noqa: B023 (called in this iteration)
                     return 0.0
                 p = pos + lag
                 return float(arrays[name][p]) if name in arrays and 0 <= p < len(arrays[name]) else np.nan

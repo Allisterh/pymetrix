@@ -1096,7 +1096,6 @@ class FittedVAR:
         """Dynamic forecasts from the period before ``span``; intervals reflect shock uncertainty only."""
         alpha = complement(coverage)
         from .data import Dataset
-        from .estimation.design import instrument_series
         from .metadata import DatasetMeta
 
         if not dynamic:
@@ -1291,7 +1290,7 @@ class FittedVAR:
         span = as_span(span)  # '1990Q1:2019Q4' or a pair
         start, end = pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq)
         periods = pd.period_range(start, end, freq=freq, name=data.time_axis.name)  # type: ignore[union-attr]
-        K, p = len(self.variables), self.lags
+        p = self.lags
         history = []
         for l in range(p, 0, -1):
             row = data.frame.reindex([start - l])[list(self.variables)].to_numpy(float)[0]

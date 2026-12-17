@@ -156,7 +156,7 @@ class _Watcher(QtCore.QObject):
         if id(sub) not in self.watched:
             self.watched.add(id(sub))
             sub.installEventFilter(self)
-            sub.destroyed.connect(lambda *_, key=id(sub): self.watched.discard(key))
+            sub.destroyed.connect(lambda *_, key=id(sub): self.watched.discard(key))  # noqa: B008 (binds the id now, as a default)
 
     def activated(self, _sub: Any) -> None:
         try:
@@ -216,7 +216,7 @@ class _PanelWatcher(QtCore.QObject):
             if dock is not None and id(dock) not in self.watched:
                 self.watched.add(id(dock))
                 dock.installEventFilter(self)
-                dock.destroyed.connect(lambda *_, key=id(dock): self.watched.discard(key))
+                dock.destroyed.connect(lambda *_, key=id(dock): self.watched.discard(key))  # noqa: B008 (binds the id now, as a default)
             for each in (previous, dock):
                 if each is not None:
                     each.update()

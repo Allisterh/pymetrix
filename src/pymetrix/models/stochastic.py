@@ -602,7 +602,7 @@ def _solve_draws(model: Any, data: Any, span: Any, scenario: Any, solver: Any, f
                             for i, e in enumerate(eqs)], axis=1)
 
             def residual(x: np.ndarray, rows: np.ndarray | None = None) -> np.ndarray:
-                return batch.residuals(x, rows) - (add if rows is None else add[rows])
+                return batch.residuals(x, rows) - (add if rows is None else add[rows])  # noqa: B023 (called in this iteration)
 
             live = ~failed
             F = residual(x)

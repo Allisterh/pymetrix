@@ -62,7 +62,6 @@ from .errors import NotFoundError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
-    from .data import Dataset
     from .figures import Figure
 
 __all__ = ["NORMALISATIONS", "SurveillanceHeatmap", "SurveillanceSpec", "normalise", "surveillance_heatmap"]

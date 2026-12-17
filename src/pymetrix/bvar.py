@@ -30,7 +30,7 @@ from scipy import linalg, optimize, special
 
 from pymetrix._lazy import stats
 
-from ._lineage import SHOCKS_AND_PARAMETERS, SHOCKS_ONLY, records_forecast
+from ._lineage import SHOCKS_AND_PARAMETERS, records_forecast
 from ._lineage import intervals as _intervals
 from ._api import api, complement, renamed_arguments, renamed_call
 from ._capture import _sample_fields, data_fingerprint
@@ -41,7 +41,7 @@ from .errors import SpecificationError
 from .forms import Widget
 from .metadata import Provenance, labels_of, series_labels
 from .output import Table
-from .var import IRF, FittedVAR, _Arrays, _Estimate, _lag_matrices, _ma, _scheme_label
+from .var import IRF, FittedVAR, _Arrays, _Estimate, _lag_matrices, _scheme_label
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -608,7 +608,6 @@ class FittedBVAR(FittedVAR):
         """Forecasts from the predictive distribution: each posterior draw simulates a path with its own shocks,
         so the intervals include parameter uncertainty. Columns: mean, sd, median and the ``coverage`` interval."""
         alpha = complement(coverage)
-        from .data import Dataset
         from .metadata import DatasetMeta
 
         if not dynamic:

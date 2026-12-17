@@ -46,7 +46,6 @@ from .yields import loadings
 if TYPE_CHECKING:
     from pymetrix.data import Dataset
     from pymetrix.figures import Figure
-    from .yields import YieldCurve
 
 
 def _row(yc: Any, period: Any) -> np.ndarray:

@@ -298,7 +298,7 @@ def run(engine: _Engine, y: np.ndarray, errors: np.ndarray, trends: np.ndarray, 
     quantiles of the model's variables, observed and reported series; with ``smooth_paths``, the particle smoother's
     (``_smooth``) means and quantiles too, from that many paths, each drawn among ``candidates`` particles a period."""
     r = engine.r
-    N, (T, p) = int(particles), y.shape
+    N, (T, _) = int(particles), y.shape
     n, k, ns = engine.n, engine.k, engine.ns
     if not 0 < resample <= 1:
         raise SpecificationError("resample is the share of the particles the effective sample size may fall to: above 0, up to 1")

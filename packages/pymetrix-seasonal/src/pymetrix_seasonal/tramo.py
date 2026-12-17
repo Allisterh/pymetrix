@@ -188,8 +188,8 @@ class TramoSeats:
             if index is not None and not (index[0] <= p <= index[-1]):
                 raise SpecificationError(f"interventions: {kind} {when} is outside the series ({index[0]} to {index[-1]})")
             at = J("java.time.LocalDateTime").of(p.start_time.year, p.start_time.month, 1, 0, 0)
-            core = {"ao": lambda: J(R + "AdditiveOutlier")(at), "ls": lambda: J(R + "LevelShift")(at, True),
-                    "tc": lambda: J(R + "TransitoryChange")(at, 0.7), "so": lambda: J(R + "PeriodicOutlier")(at, period, True)}[kind]()
+            core = {"ao": lambda: J(R + "AdditiveOutlier")(at), "ls": lambda: J(R + "LevelShift")(at, True),  # noqa: B023 (called in this iteration)
+                    "tc": lambda: J(R + "TransitoryChange")(at, 0.7), "so": lambda: J(R + "PeriodicOutlier")(at, period, True)}[kind]()  # noqa: B023 (called in this iteration)
             label = f"{kind.upper()} ({p.start_time.year}-{p.start_time.month:02d})"
             regression_build.outlier(variable.variable(label, core))
         for name, effect in self.user_regressors():

@@ -372,7 +372,7 @@ _PUBLIC = {
     "short_name": ("pymetrix.catalogues", "short_name"),  # a series name made from a store's code (PCPI_LOC.M -> pcpi_loc_m)
 }
 
-__all__ = ["STABLE", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]
+__all__ = ["STABLE", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]  # noqa: PLE0604 (_PUBLIC is a dict of names)
 
 
 def __getattr__(name: str) -> Any:

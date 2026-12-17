@@ -519,7 +519,6 @@ class CompareRounds(Command):
 
     def to_call(self) -> Any:
         from ..calls import make_call
-        from ..codec import Ref
 
         from ..forecasting import ForecastStore
 

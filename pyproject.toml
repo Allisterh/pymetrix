@@ -119,3 +119,45 @@ markers = ["timing: a wall-clock check, with generous slack (best of three runs)
            "macro: uses the DSGE layer (the pymetrix-macro plugin); skipped where the plugin is not installed",
            "without_macro: simulates the pymetrix-macro plugin's absence, so a failure naming the plugin is a failure, not a skip",
            "release_gate: an end-to-end workflow run through the commands, its script and a reopened project, which must agree before any release (docs/releasing.md)"]
+
+# Ruff finds bugs here, not style: the rules below are the bug-finding ones (CI's lint job runs `ruff check`; the version
+# is pinned there). Formatting and style rules are not selected, so the code's own layout stands.
+[tool.ruff]
+target-version = "py311"
+src = ["src", "packages/*/src"]
+extend-exclude = ["docs", "examples"]
+
+[tool.ruff.lint]
+# F: pyflakes (undefined and unused names, redefinitions, bad __all__); E9: syntax errors; B: bugbear (closures over
+# loop variables, mutable defaults and the like); PLE: pylint's errors; RUF006: an asyncio task not kept (it can be
+# collected mid-run); PLW0120: else on a loop with no break; PLW0129: assert on a string; PLW0711: `except A or B`;
+# PLW1501: a bad open() mode
+select = ["F", "E9", "B", "PLE", "RUF006", "PLW0120", "PLW0129", "PLW0711", "PLW1501"]
+ignore = [
+    # zip() without strict=: most of the code's zips pair sequences built to the same length a line earlier (names and
+    # columns of one frame, a row and its cells), where strict= would only add noise; the zips where a mismatch would
+    # drop data silently were checked one by one and carry strict=True (or an explicit check with a clear message)
+    "B905",
+    "B007",  # an unused loop variable: style (`for name, _ in ...` reads no better)
+    "B009",  # getattr(x, "constant"): style
+    "B010",  # setattr(x, "constant", v): style
+    "B904",  # raise in except without from: the original stays chained as __context__; style
+]
+
+[tool.ruff.lint.per-file-ignores]
+# packages' __init__ modules re-export their names and import modules for their registrations
+"__init__.py" = ["F401"]
+# register_sdmx_provider(): ext.catalogues is imported at the end for its registrations, and the function imports the core's
+# pymetrix.catalogues under the same local name
+"src/pymetrix/ext/connectors.py" = ["F811"]
+# tests (the core's and the plugins'): fixtures imported from a helper module and taken as parameters (F401, F811); a value computed for its side
+# effects or left for reading (F841, B018); closures over loop variables called at once, or that must never run (B023);
+# pytest.raises(Exception) where any failure will do (B017); stand-in warnings (B028); a static key read from one
+# keyword (B035); a test double built once as a default (B008)
+"**/tests/**" = ["F401", "F811", "F841", "B008", "B017", "B018", "B023", "B028", "B035"]
+# exercise solutions run in a namespace the checker gives them (Equation, OLS and the data already defined)
+"tests/fixtures/**" = ["F821"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Qt's QModelIndex() as a default argument is Qt's own idiom: an empty index, never changed
+extend-immutable-calls = ["PySide6.QtCore.QModelIndex"]

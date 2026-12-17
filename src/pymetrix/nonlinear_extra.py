@@ -25,7 +25,6 @@ import numpy as np
 import pandas as pd
 from scipy import optimize
 
-from pymetrix._lazy import stats as sps
 
 from ._api import api, renamed_arguments, renamed_call
 from ._random import generator as make_rng
@@ -142,7 +141,7 @@ class FittedThresholdVAR:
         searched again in every draw (Hansen 1996)."""
         from .stats.base import TestResult
 
-        Yfull, m, p, K = self.Y, max(self.lags, self.delay), self.lags, len(self.variables)
+        Yfull, m, p = self.Y, max(self.lags, self.delay), self.lags
         y, X = _design(Yfull, m, p)
         b_lin = np.linalg.lstsq(X, y, rcond=None)[0]
         U = y - X @ b_lin

@@ -566,7 +566,7 @@ class Report:
         body = []
         for i, values in enumerate(frame.itertuples(index=False)):
             def style(j: int) -> str:
-                colour = fills[i][j] if fills else None
+                colour = fills[i][j] if fills else None  # noqa: B023 (called in this iteration)
                 return f" style='background:{colour};color:{_ink(colour)}'" if colour else ""
 
             cells = "".join(f"<td class='n'{style(j)}>{_fmt(v, self.digits)}</td>" if isinstance(v, (int, float, np.number)) and not isinstance(v, bool)

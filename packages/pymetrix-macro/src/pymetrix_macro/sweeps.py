@@ -46,7 +46,7 @@ from pymetrix.extension import api
 from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.output import Table
 from pymetrix import ScenarioSet, compare_solutions, scenarios  # noqa: F401 - the core's
-from pymetrix.extension import scenario_guarded as _guarded, run_scenarios as _run_all
+from pymetrix.extension import run_scenarios as _run_all
 
 __all__ = ["ScenarioSet", "SweepResult", "compare_solutions", "scenarios", "sweep"]
 

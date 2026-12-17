@@ -292,16 +292,16 @@ class MeasurementMap:
                 slope = diff(expr, Name(raw, 0))
 
                 def resolve(name: str, lag: int, x: np.ndarray = current) -> np.ndarray:
-                    if name == raw and lag == 0:
+                    if name == raw and lag == 0:  # noqa: B023 (called in this iteration)
                         return x
-                    src = pos + lag
+                    src = pos + lag  # noqa: B023 (called in this iteration)
                     return series[name][:, src] if 0 <= src < len(periods) else np.full(D, np.nan)
 
                 previous = series[raw][:, pos - 1] if pos > 0 else np.full(D, np.nan)
                 x = np.where(np.isfinite(previous), previous, 1.0)
                 for _ in range(100):  # Newton's method on the transform, draw by draw at once
-                    f = np.asarray(evaluate(expr, lambda n, lag: resolve(n, lag, x), params), float) - target
-                    g = np.asarray(evaluate(slope, lambda n, lag: resolve(n, lag, x), params), float) * np.ones(D)
+                    f = np.asarray(evaluate(expr, lambda n, lag: resolve(n, lag, x), params), float) - target  # noqa: B023 (called in this iteration)
+                    g = np.asarray(evaluate(slope, lambda n, lag: resolve(n, lag, x), params), float) * np.ones(D)  # noqa: B023 (called in this iteration)
                     step = np.where(unknown & (g != 0), f / np.where(g != 0, g, 1.0), 0.0)
                     x = x - step
                     if np.all(np.abs(step[unknown]) <= _REVERSE_TOL * (1 + np.abs(x[unknown]))):

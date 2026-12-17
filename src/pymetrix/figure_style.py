@@ -247,7 +247,7 @@ def on_surface(fig: Any, surface: Surface) -> None:
         # what was drawn in the axes, not its axes (ticks, grid, tick labels) or spines: those have the surface's colours
         found = [a for a in ax.get_children() if isinstance(a, kinds) and not isinstance(a, (Axis, Spine))]
         if legend is not None:
-            found += legend.findobj(lambda a: isinstance(a, kinds))
+            found += legend.findobj(lambda a: isinstance(a, kinds))  # noqa: B023 (called in this iteration)
         for art in found:
             if art is ax.patch or (legend is not None and art is legend.legendPatch):
                 continue

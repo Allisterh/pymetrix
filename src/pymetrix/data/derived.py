@@ -104,7 +104,6 @@ class SeasonallyAdjusted:
         return frozenset({self.of, *(used() if callable(used) else ())})
 
     def compute(self, data: Dataset) -> pd.Series:
-        from ..seasonal import seasonal_components
 
         return self.compute_noted(data, {})[0]
 

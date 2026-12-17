@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar
 
-from pymetrix.translation import (ERROR, LEFT, NOTE, TRANSLATED, Arg, Code, New, Outcome, Py, RefTo, SampleSpec, Step, Text,
+from pymetrix.translation import (ERROR, NOTE, TRANSLATED, Arg, Code, New, Outcome, Py, RefTo, SampleSpec, Step, Text,
                                   Translation, TranslationReport, Untranslated, allocate_name, error, left, left_reason,
                                   pymetrix_imports, quote, render, report_rows, reserved_names)
 

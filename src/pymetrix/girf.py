@@ -549,7 +549,6 @@ def threshold_var(fit: Any) -> _Simulator:
     p, d = fit.lags, fit.delay
     m = max(p, d)
     Y = fit.Y
-    K = len(fit.variables)
     rows = np.arange(m, len(Y))
     lags = np.stack([Y[r - m:r] for r in rows])
     regime = (np.asarray(fit.z) > fit.gamma).astype(int)

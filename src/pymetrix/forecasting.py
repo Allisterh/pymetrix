@@ -2069,11 +2069,11 @@ class Backtest:
         rows, index = [], []
         for v in names:
             for h in sorted(e.loc[e["variable"] == v, "horizon"].unique()):
-                row = [int(((e["variable"] == v) & (e["horizon"] == h)).sum()), p(lambda: self.efficiency(v, h))]
+                row = [int(((e["variable"] == v) & (e["horizon"] == h)).sum()), p(lambda: self.efficiency(v, h))]  # noqa: B023 (called in this iteration)
                 if dens:
-                    row += [p(lambda: self.pit_test(v, h)), p(lambda: self.interval_test(v, h, coverage))]
+                    row += [p(lambda: self.pit_test(v, h)), p(lambda: self.interval_test(v, h, coverage))]  # noqa: B023 (called in this iteration)
                 if prob:
-                    row.append(p(lambda: self.direction_test(v, h)))
+                    row.append(p(lambda: self.direction_test(v, h)))  # noqa: B023 (called in this iteration)
                 rows.append(row)
                 index.append(f"{v}, h={h}")
         columns = (["n", "efficiency (MZ)"] + (["PIT (Berkowitz)", f"{coverage:.0%} intervals (Christoffersen)"] if dens else [])

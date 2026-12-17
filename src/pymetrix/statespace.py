@@ -64,7 +64,7 @@ from ._api import api, complement, renamed_arguments, renamed_call
 from .errors import NotFoundError, SpecificationError
 from ._capture import data_fingerprint, records_warnings, with_effective_sample
 from ._version import __version__
-from .expr import Coef, Expr, ExpressionError, Name, Num, diff, evaluate, parse_expression
+from .expr import Expr, ExpressionError, Name, Num, diff, evaluate, parse_expression
 from .forms import Widget
 from .metadata import Param, Provenance
 from .output import Table
@@ -659,7 +659,6 @@ def _diffuse_parts(y: np.ndarray, m: SystemMatrices, mode: str = "auto") -> tupl
         raise SpecificationError("exact diffuse filtering needs uncorrelated measurement errors")
     y = np.atleast_2d(np.asarray(y, dtype=float))
     n = len(y)
-    k = len(m.T)
     a, P_star, D = m.start(mode)
     P_inf = np.diag(D.astype(float))
     RQR = m.R @ m.Q @ m.R.T
