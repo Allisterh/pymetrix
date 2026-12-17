@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
+  id, which nbformat 4.5 requires: nbformat warned that they would be refused. `pymetrix.testing.write_api_reference`
+  gives the reference cell an id and keeps it when it rewrites the cell.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
 The main additions, each detailed in its section below:

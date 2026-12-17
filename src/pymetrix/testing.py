@@ -19,6 +19,7 @@ import collections.abc as cabc
 import json
 import types
 import typing
+import uuid
 from dataclasses import MISSING, fields, is_dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, get_args, get_origin, get_type_hints
@@ -558,6 +559,10 @@ def write_api_reference(notebook: str | Path) -> bool:
     source[-1] = source[-1].rstrip("\n")
     new = {"cell_type": "markdown", "metadata": {"tags": [REFERENCE_TAG], "pymetrix": {"reference": entries}}, "source": source}
     cell = _reference_cell(nb)
+    if cell is not None and "id" in cell:  # keep the cell's id (nbformat 4.5), so that rewriting it changes only its text
+        new["id"] = cell["id"]
+    elif (nb.get("nbformat", 0), nb.get("nbformat_minor", 0)) >= (4, 5):
+        new["id"] = uuid.uuid4().hex[:8]
     if cell == new:
         return False
     if cell is None:
