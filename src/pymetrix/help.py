@@ -1292,6 +1292,42 @@ add_topic("report-a-problem", "Report a problem (alpha reviewers)", """
     `history.json`, `screenshots/`, and when chosen `data/`, `project.pymx` and
     `usage.json`; `crash.txt` with an error.
     """, (), ("programs-and-projects",))
+add_topic("check-for-updates", "Checking for a newer version", """
+    Once a day, when it opens, the desktop app asks pypi.org whether a newer pymetrix,
+    or a newer release of an installed plugin (a package named `pymetrix-...`), is out.
+    It asks in the background, so the app never waits for it, and the answer is kept
+    for the rest of the day. **Nothing about you is sent:** only the plain request for
+    each package's page (`https://pypi.org/pypi/pymetrix/json`), with no identifier.
+    If PyPI cannot be reached (offline, behind a proxy), nothing is said. The first
+    time it runs, a line at the top of the window says so.
+
+    **When there is a newer version,** a bar at the top of the workspace names it and
+    the version you have, and any plugin with a newer release too:
+
+    - **What's new** shows that version's release notes (its section of the
+      changelog, from the release on GitHub).
+    - **Install and restart** closes the app (asking about unsaved work first, as on
+      closing), installs the new version with pip for the Python the app runs on
+      (`python -m pip install --upgrade pymetrix==... pymetrix-...==...`), and starts
+      the app again with the project that was open. A window shows pip's output on
+      Windows. If it does not complete, the app starts as it was and the bar shows the
+      error, with **Details…** and **Copy command** to run it yourself.
+    - Installed from a clone of the repository (`pip install -e`), the button is
+      **Pull the latest code** instead: `git pull --ff-only` on the checked-out branch,
+      as `pymetrix-gui --latest` does, then `pip install -e` again for a package whose
+      `pyproject.toml` the pull changed.
+    - In a conda environment, a folder your account cannot write to, or an install
+      the app does not recognise, nothing is run: **How to update…** shows the command
+      to copy.
+    - **Not now** hides the bar; that version is not mentioned again, a newer one is.
+
+    **Help → Check for updates…** asks at once, whatever was kept, and says what it
+    found: up to date, a newer version (in the bar), or why PyPI could not be asked.
+
+    **Switching it off:** untick **Check for a newer version on opening** in **Edit →
+    Preferences…**, or set the environment variable `PYMETRIX_NO_UPDATE_CHECK=1` (for a
+    classroom or a locked-down computer); Help → Check for updates… still works.
+    """, (), ("report-a-problem",))
 add_topic("programs-and-projects", "Reading and writing projects from programs", """
     Every step of a session is a call of a public function: its stable ID, its arguments
     (settings written out in full, datasets and results by name) and the name its result

@@ -6,6 +6,7 @@ import os
 # machine loaded. pymetrix itself limits its own long calculations the same way (pymetrix.threads).
 for _variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_variable, "1")
+os.environ["PYMETRIX_NO_UPDATE_CHECK"] = "1"  # the app never asks PyPI for a newer version in tests (tests/test_updates.py fakes it)
 
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402

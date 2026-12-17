@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- **A newer version, in the app:** once a day, when it opens, the desktop app asks pypi.org in the background whether
+  a newer pymetrix or installed plugin is out (only the plain request for each package's page: nothing about you or
+  your work is sent). A bar at the top of the workspace names the new version and the one you have, with **What's
+  new** (that version's section of the changelog), **Install and restart** and **Not now** (that version is not
+  mentioned again). Install and restart closes the app, asking about unsaved work first, runs one `pip install
+  --upgrade` for pymetrix and its outdated plugins with the Python the app runs on, and starts the app again with the
+  project that was open; if pip fails, the app starts as it was and shows the error with **Copy command**. In a clone
+  (`pip install -e`) the button is **Pull the latest code** (`git pull --ff-only`, as `--latest` does); in a conda
+  environment or a folder you cannot write to, nothing is run and the command is shown to copy. **Help → Check for
+  updates…** asks at once and says what it found, or why PyPI could not be reached. Switched off with **Check for a
+  newer version on opening** in **Edit → Preferences…** or `PYMETRIX_NO_UPDATE_CHECK=1`; the first check says so.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
 The main additions, each detailed in its section below:

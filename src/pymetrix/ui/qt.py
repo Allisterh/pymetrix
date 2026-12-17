@@ -3460,7 +3460,12 @@ def main_window(session: Session) -> Any:
         Qt.QApplication.instance().setWindowIcon(QIcon(str(ICON)))
     Dock = _dock_class(Qt)  # panels: their default sizes (default_dock_size)
     mdi = Qt.QMdiArea()
-    window.setCentralWidget(mdi)
+    central = Qt.QWidget()  # the workspace, with room above it for a bar (a newer version: pymetrix.ui.updates_qt)
+    window.top_bars = Qt.QVBoxLayout(central)
+    window.top_bars.setContentsMargins(0, 0, 0, 0)
+    window.top_bars.setSpacing(0)
+    window.top_bars.addWidget(mdi, 1)
+    window.setCentralWidget(central)
     from .active_window import follow_active_window, follow_panel_focus
 
     follow_active_window(mdi)  # the window in front: an accent title bar and frame; the others' titles muted
@@ -5533,7 +5538,8 @@ def main_window(session: Session) -> Any:
     edit_menu.addSeparator()
     preferences_action = edit_menu.addAction("Preferences…")
     preferences_action.setMenuRole(preferences_action.MenuRole.PreferencesRole)  # the application menu's, on macOS
-    preferences_action.setToolTip("app-wide choices kept for the next start: how new charts draw missing periods")
+    preferences_action.setToolTip("app-wide choices kept for the next start: how new charts draw missing periods, reduce motion, "
+                                  "and whether to check for a newer version on opening")
 
     def open_preferences() -> Any:
         from .preferences import preferences_dialog
@@ -5952,6 +5958,9 @@ def main_window(session: Session) -> Any:
         coming.triggered.connect(lambda _=False, k=key: open_help(_hp.link("topic", k)))
     help_menu.addSeparator()
     help_menu.addAction("Plugins…").triggered.connect(show_plugins)
+    from .updates_qt import install as install_updates
+
+    install_updates(window, help_menu)  # Help → Check for updates…: a newer PyMetrix on PyPI, installed if you choose
     help_menu.addSeparator()
     from .feedback_qt import install as install_feedback
 
@@ -6534,6 +6543,7 @@ def _arguments(argv: list[str]) -> Any:
     parser.add_argument("--latest", action="store_true",
                         help="update a git checkout (git pull --ff-only) before starting; with --shortcut, make a "
                              "shortcut that does so each time")
+    parser.add_argument("--update-report", help=argparse.SUPPRESS)  # given by the update helper: how the update went
     ours, skip = [], False
     for arg in argv:  # Qt's own options (-platform offscreen, -style fusion, ...) are left for Qt
         if skip:
@@ -6631,6 +6641,12 @@ def main(argv: list[str] | None = None, app: Any = None, splash: Any = None) -> 
     from .usage_qt import start as count_usage
 
     count_usage(app)  # the local usage summary (pymetrix.usage), unless switched off: never sent
+    from . import updates_qt
+
+    if args.update_report:  # started again by the update helper: how the update went (no check this time)
+        QTimer.singleShot(0, lambda: updates_qt.show_report(window, args.update_report))
+    else:
+        QTimer.singleShot(0, lambda: updates_qt.start(window))  # a newer version, in the background, unless switched off
     app.aboutToQuit.connect(install_excepthook(window))  # an error nothing caught: offer a report
     sys.exit(_run(app))
 

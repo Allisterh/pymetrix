@@ -10,6 +10,10 @@ keeps it has no extra step.
 Appearance: **Reduce motion** (key ``appearance/reduce_motion``, off by default) makes the Start window's tour change
 its preview at once instead of fading it in. Qt tells no platform's reduced-motion preference reliably, so the app
 keeps its own; it is not part of any project.
+
+Updates: **Check for a newer version on opening** (key ``updates/check_on_opening``, on by default): once a day, when the
+app opens, ask pypi.org whether a newer PyMetrix is out (``pymetrix.ui.updates_qt``). ``PYMETRIX_NO_UPDATE_CHECK=1``
+switches it off whatever this says.
 """
 
 from __future__ import annotations
@@ -123,6 +127,22 @@ def preferences_dialog(parent: Any, run_step: Any) -> Any:
     box.addWidget(motion)
     layout.addWidget(appearance)
     dialog.motion = motion
+    from . import updates_qt
+    from .. import updates
+
+    updates_box = QtWidgets.QGroupBox("Updates", dialog)
+    column = QtWidgets.QVBoxLayout(updates_box)
+    check = QtWidgets.QCheckBox("Check for a newer version on opening", updates_box)
+    check.setChecked(updates_qt.check_on_opening())
+    check.setToolTip("once a day, when PyMetrix opens, ask pypi.org whether a newer version is out; nothing about you or "
+                     "your work is sent. Help → Check for updates… asks at any time")
+    column.addWidget(check)
+    if updates.switched_off():
+        off = QtWidgets.QLabel(f"Switched off on this computer by {updates.ENV}.", updates_box)
+        off.setWordWrap(True)
+        column.addWidget(off)
+    layout.addWidget(updates_box)
+    dialog.check_updates = check
     buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
                                          dialog)
     layout.addWidget(buttons)
@@ -132,6 +152,7 @@ def preferences_dialog(parent: Any, run_step: Any) -> Any:
         chosen = gaps.currentData()
         save_gaps(chosen)
         save_reduce_motion(motion.isChecked())
+        updates_qt.save_check_on_opening(check.isChecked())
         if chosen != figure_defaults()["gaps"] and not run_step(FigureDefaults(gaps=chosen)):
             return
         dialog.accept()
