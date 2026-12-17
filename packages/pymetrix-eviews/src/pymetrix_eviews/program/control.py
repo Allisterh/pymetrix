@@ -322,7 +322,7 @@ _STRING_FUNCTIONS = {
     "@rtrim": (1, lambda a: f"{_m(a[0])}.rstrip()", "str"), "@len": (1, lambda a: f"len({a[0][0]})", "num"),
     "@length": (1, lambda a: f"len({a[0][0]})", "num"),
     "@replace": (3, lambda a: f"{_m(a[0])}.replace({a[1][0]}, {a[2][0]})", "str"),
-    "@left": (2, lambda a: f"{_m(a[0])}[:{_int(a[1])}]", "str"), "@right": (2, lambda a: f"{_m(a[0])}[-{_int(a[1], True)}:]", "str"),
+    "@left": (2, lambda a: f"{_m(a[0])}[:{_int(a[1])}]", "str"), "@right": (2, lambda a: f"({_m(a[0])}[-{_int(a[1], True)}:] if {_int(a[1])} > 0 else \"\")", "str"),
     "@mid": ((2, 3), lambda a: f"{_m(a[0])}[{_int(a[1])} - 1:{_int(a[1])} - 1 + {_int(a[2])}]" if len(a) == 3
              else f"{_m(a[0])}[{_int(a[1])} - 1:]", "str"),
     "@instr": (2, lambda a: f"({_m(a[0])}.find({a[1][0]}) + 1)", "num"),
@@ -1257,6 +1257,9 @@ class Flow:
                 code, value = b
                 if re.fullmatch(r"-?\d+", code):
                     return code
+                if value is not _UNKNOWN and isinstance(value, (int, float)) and not float(value).is_integer():
+                    raise _left(f"a for loop over numbers that are not whole ({code}) is not translated: Python's range "
+                                "counts in whole numbers")
                 if value is not _UNKNOWN and isinstance(value, (int, float)) and float(value).is_integer():
                     return f"int({code})" if not re.fullmatch(r"len\(.*\)", code) else code
                 return code if re.fullmatch(r"len\(.*\)", code) else f"int({code})"

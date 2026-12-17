@@ -25,6 +25,10 @@
   `(x - mean(x, by=g))/sd(x, by=g)`. A grouped `cumsum(x)`, which R sums within each group, was translated as one
   running sum over every row; it is now left out with its reason, as pymetrix's `cumsum` takes no `by=`. A complex
   number such as `2i` lost its `i` (`2i * x` became `2 * x`); it is now left out.
+- **EViews programs (`pymetrix-eviews`): `for` loops over numbers that are not whole, and `@right(s, 0)`.** A loop
+  such as `for !x = 0.5 to 2` was translated with `int()` around its bounds, so it ran 0, 1, 2 where EViews runs 0.5,
+  1.5, and one with `step 0.25` stopped the script with a Python error; such loops are now left out with their reason
+  (Python's `range` counts whole numbers). `@right(s, 0)` gave the whole string, where EViews gives an empty one.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
