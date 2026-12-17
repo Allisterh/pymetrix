@@ -16,6 +16,37 @@
   updates…** asks at once and says what it found, or why PyPI could not be reached. Switched off with **Check for a
   newer version on opening** in **Edit → Preferences…** or `PYMETRIX_NO_UPDATE_CHECK=1`; the first check says so.
 
+### Reports
+
+- **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the
+  session's record shows any: the steps an AI assistant proposed and a person ran, and the steps an AI agent took
+  through the MCP server, each with its code; and, from the assistant plugin, the questions asked, the model, what
+  was sent and what became of each proposal. No AI in the record, no section. The statement is recorded with the
+  step, so the script (`report.ai_use([...])`) and a reopened project write the same; `ai_use=False` (or Use of AI,
+  under Advanced) leaves it out. `pymetrix.commands.report.ai_use_statement(session)` gives the sentences.
+- **Steps an AI agent took are marked.** `CommandRecord.agent` names the agent that took a step through the MCP
+  server, as `proposed_by` names the assistant that proposed one: saved with the project, shown in History ("by an
+  agent") and noted in the script.
+
+### Plugins
+
+- **Extension API 1.18 (additive):** `CommandRecord.agent`, `Report.ai_use`, and the `ai_use` group (`AIUseNote`), where
+  a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
+
+### Documentation
+
+- **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
+  and on PyPI, and a test that keeps the citation's version with the release's.
+- **Stability and versions:** a new page under Get started: what is kept stable already (saved projects keep
+  opening, renamed names keep working with a warning, stable command identifiers, guarded defaults), what may still
+  change before 0.1, and how to pin a version for a course or a project.
+- **Coming from another package:** a new page under Get started that gathers the EViews and MATLAB/IRIS/Dynare
+  guides, the modelling quickstart and the defaults that differ, and says what exists for Stata and R users.
+- **PyPI:** the core and every plugin link the documentation site; PyPI's page lists the plugins.
+- **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
+  no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
+  no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
 The main additions, each detailed in its section below:

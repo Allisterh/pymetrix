@@ -233,6 +233,17 @@ class Report:
             self.blocks.append(_Block("text", " ".join(para.split())))
         return self
 
+    def ai_use(self, lines: Sequence[str]) -> Report:
+        """A statement of how AI was used in the work behind the report, under the heading "Use of AI": one paragraph
+        per line, as ``pymetrix.commands.report.ai_use_statement`` writes them from a session's record (the steps an
+        assistant proposed or an AI agent took, and what an assistant was asked and sent). No lines, no section."""
+        lines = [" ".join(str(line).split()) for line in lines if str(line).strip()]
+        if lines:
+            self.heading("Use of AI", 1)
+            for line in lines:
+                self.blocks.append(_Block("text", line))
+        return self
+
     def add(self, obj: Any, caption: str = "", sections: Sequence[str] | str | None = None) -> Report:
         """Add a table, a figure, or a result. A result adds its summary and its graph (a forecast round its paths,
         graph, judgement and conditions: ``views.report_defaults``); ``sections`` picks

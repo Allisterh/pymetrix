@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use pymetrix in published work, please cite it as below, with the version you used."
+title: "pymetrix: applied macroeconometrics in Python, from data to forecast report"
+type: software
+authors:
+  - family-names: Heenan
+    given-names: Geoffrey
+version: "0.1.0a29"
+date-released: "2026-12-17"
+license: BSD-3-Clause
+repository-code: "https://github.com/GeoffHeenan/pymetrix"
+url: "https://pymetrix.org"
+abstract: >-
+  An open-source Python workbench for applied macroeconometrics: estimation and testing, VARs and Bayesian VARs,
+  DSGE and semi-structural models, forecasting, nowcasting and reports, from scripts, notebooks or a desktop app
+  whose dialogs record the code they run, with projects that replay to rebuild every result.
+keywords:
+  - econometrics
+  - macroeconomics
+  - forecasting
+  - time series
+  - DSGE
+  - VAR

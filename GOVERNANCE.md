@@ -143,16 +143,16 @@ a project lead, the lead must also agree.
 2. **Steering group.** At least three active maintainers. The decision to move rests on there
    being a sufficient core of active contributors to carry the project forward as the project
    lead steps back (see Decision Making).
-3. **Name.** The name is checked and protected on PyPI, and possibly as a trademark, before the
-   0.1 release. As of 11 October 2026, `pymetrix` is not taken on PyPI.
+3. **Name.** The name is held on PyPI by pymetrix's own pre-releases, and the name and logo are
+   covered by the trademark policy (TRADEMARKS.md); whether to register the trademark is decided
+   before the 0.1 release.
 4. **Sign-off or agreement.** The DCO sign-off is enough; there is no contributor agreement for
    everyone. Current staff of institutions with outside-activity rules are asked directly whether
    their approval says who owns their contributions. If an employer requires a written agreement,
    it is handled for that contributor only.
-5. **Release timing.** The repository is public. After the first collaborators' findings are
-   fixed, 0.1 is released on PyPI. The name is
-   claimed by that real release, not by an empty placeholder, and its availability is checked again
-   before launch. A trademark search, if wanted, is done before launch.
+5. **Release timing.** The repository is public, and pymetrix is on PyPI as pre-releases (0.1.0aN), with its
+   plugins. 0.1 follows once the first collaborators' findings are fixed. The name is claimed by those real
+   releases, not by an empty placeholder; the name and logo are trademarks (TRADEMARKS.md).
 6. **Interoperability, in order.**
    - Dynare `.mod` import, which exists.
    - IRIS model files next.

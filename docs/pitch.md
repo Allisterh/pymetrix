@@ -58,7 +58,7 @@ files, and its help says where its defaults differ from EViews and Stata, and wh
 
 ## Where it stands
 
-- **Version 0.1.0a19:** a development build, founder-led, public and open source (BSD-3-Clause).
+- **A development build:** pre-releases on PyPI, founder-led, public and open source (BSD-3-Clause).
 - **Broad, and unevenly tested.**
   - Most econometrics and macro-modelling workflows are there, in code and in the app.
   - About 4,200 tests run on Windows, macOS and Linux. The [validation page](validation.md) lists over 350

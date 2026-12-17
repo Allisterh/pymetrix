@@ -292,6 +292,7 @@ class CommandRecord:
     call: Any = None  # the API call the step made (a pymetrix.calls.Call): a dialog's, or typed code recorded as one
     random_generator: str = field(default_factory=lambda: _current_generator())  # the bit generator its draws used (pymetrix.set_random_generator)
     proposed_by: str = ""  # who proposed the step the user then ran from its dialog (an AI assistant: "Claude"); see Session.proposing
+    agent: str = ""  # the AI agent that took the step itself (through the MCP server: commands.events.acting), as it names itself
     note: str = ""  # a deferred step: why it may not compute where it stands (an object it uses is missing there)
     inputs: dict[str, Any] = field(default_factory=dict, compare=False, repr=False)  # a deferred step: the objects it reads, as at its place
     # the model files the step read, by path, as the SHA-256 of their text (Session.source_texts has the text): a step
@@ -959,9 +960,13 @@ class Session:
         if self._proposal is not None and isinstance(cmd, self._proposal[0]) and not self._recomputing:
             proposed_by = self._proposal[1]  # the proposed step itself, not a recalculation after it
             self._proposal = None
+        actor = getattr(self, "actor", None)
+        agent = ""
+        if actor is not None and getattr(actor, "kind", "") == "agent" and not self._recomputing:
+            agent = " ".join(str(getattr(actor, "name", "") or "an AI agent").split())[:60]
         record = CommandRecord(cmd, code, ok, error, reads={n: before[n] for n in reads if n in before}, writes=writes, series=series,
                                schema=_whole_datasets(cmd, call, reads), seconds=seconds, outputs=tuple(sorted(writes)),
-                               cautions=cautions, call=call, proposed_by=proposed_by)
+                               cautions=cautions, call=call, proposed_by=proposed_by, agent=agent)
         self.history.append(record)
         if ok:
             self.made |= set(writes)

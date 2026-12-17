@@ -10,8 +10,9 @@ openness without assembling their work from notebooks, spreadsheets, GUI package
 scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is open source
 (BSD-3-Clause).
 
-> **Status: development build (0.1.0a29, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause), and
-> reviews, bug reports and contributions are welcome ahead of 0.1 ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
+> **Status: development build (0.1.0a29, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause).
+> Reviews, bug reports, validation cases and course material are welcome now; broad code contributions wait until the
+> contribution terms are settled ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
 > works and is tested on Windows and Linux; see [known gaps](docs/known-gaps.md) for what is missing or rough, and
 > the [changelog](CHANGELOG.md).
 
@@ -206,6 +207,17 @@ Background notes:
 - [Positioning](docs/notes/positioning.md): where pymetrix sits among open-source workbenches;
 - [AI-assisted development](docs/notes/ai-assisted-development.md): the reasoning behind the AI rules;
 - [AI in the UI](docs/notes/ai-assistance-in-the-ui.md): the planned design for an assistant.
+
+## Citing pymetrix
+
+If you use pymetrix in published work, please cite the version you used. [CITATION.cff](CITATION.cff) has the
+details, and GitHub's **Cite this repository** button gives them as APA or BibTeX:
+
+> Heenan, G. (2026). *pymetrix: applied macroeconometrics in Python, from data to forecast report* (Version 0.1.0a29)
+> [Computer software]. https://github.com/GeoffHeenan/pymetrix
+
+A project records the pymetrix version behind each result (its provenance), so the version to cite is in the work
+itself.
 
 ## Contributing
 

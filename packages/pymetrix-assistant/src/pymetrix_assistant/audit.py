@@ -13,7 +13,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
-__all__ = ["ATTACHMENT", "FILE", "append", "as_text", "next_question", "read", "resumable"]
+__all__ = ["ATTACHMENT", "FILE", "ai_use_lines", "append", "as_text", "next_question", "read", "resumable"]
 
 ATTACHMENT = "pymetrix-assistant"
 FILE = "audit.jsonl"
@@ -76,6 +76,63 @@ def as_text(entries: list[dict[str, Any]]) -> str:
         elif kind == "skipped":
             parts.append(f"Proposal {q}.{e.get('proposal')} ({e.get('command')}), {when} UTC: skipped")
     return "\n".join(parts) if parts else "Nothing asked in this project yet."
+
+
+def _plural(n: int, one: str, many: str | None = None) -> str:
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def _join(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def ai_use_lines(session: Any) -> list[str]:
+    """The assistant's part of a report's statement of AI use (pymetrix's ``AIUseNote``, extension API 1.18), from
+    this record: the questions asked and to which model, what was sent with them, the tables sent on request, and
+    what became of the proposals. None of the questions or answers themselves: they are in the record (Record…)."""
+    entries = read(session)
+    asked = [e for e in entries if e.get("kind") == "asked"]
+    if not asked:
+        return []
+    models = []
+    for e in asked:
+        name = str(e.get("model") or "").strip()
+        models.append(f"{name or 'a model'} on this computer" if e.get("provider") == "local" else
+                      f"Claude ({name})" if name else "Claude")
+    lines = [(f"An AI assistant (the pymetrix-assistant plugin) was asked {_plural(len(asked), 'question')}, "
+              f"answered by {_join(list(dict.fromkeys(models)))}.")]
+    sent = []
+    for e in asked:
+        if e.get("provider") == "local":
+            sent.append("to a model running on this computer, so nothing left it" + (", with full context (the steps' "
+                        "code, and tables on request)" if e.get("full") else ", in metadata only"))
+        elif e.get("mode") == "full_context":
+            sent.append("full context to Anthropic: the steps' code, and tables the user approved one at a time")
+        else:
+            sent.append("metadata only to Anthropic: the names, kinds, sizes and periods of the objects and the names of "
+                        "the steps, never data values, estimates or code")
+    lines.append(f"What it was sent: {'; '.join(dict.fromkeys(sent))}.")
+    tables = [e for e in entries if e.get("kind") == "shown" and e.get("sent")]
+    if tables:
+        lines.append(f"{_plural(len(tables), 'table was', 'tables were')} sent to it when it asked to see them.")
+    if any(e.get("explain") for e in asked):
+        lines.append("Under a course's rule, some answers only explained, with no steps proposed.")
+    proposed = sum(len(e.get("proposals") or []) for e in asked)
+    if proposed:
+        opened = [e for e in entries if e.get("kind") == "opened"]
+        ran = [e for e in opened if e.get("step")]
+        changed = [e for e in ran if e.get("changed")]
+        closed = len(opened) - len(ran)
+        skipped = sum(1 for e in entries if e.get("kind") == "skipped")
+        left = max(proposed - len(opened) - skipped, 0)
+        fates = [f"{len(ran)} run by a person" + (f" ({len(changed)} after changing settings)" if changed else "")]
+        fates += [f"{closed} opened and not run"] if closed else []
+        fates += [f"{skipped} skipped"] if skipped else []
+        fates += [f"{left} not acted on"] if left else []
+        lines.append(f"It proposed {_plural(proposed, 'step')}: {_join(fates)}. It runs nothing itself and never writes code.")
+    else:
+        lines.append("It proposed no steps; it runs nothing itself and never writes code.")
+    return lines
 
 
 MAX_RESUMED = 20  # questions brought back into a resumed conversation, at most (the latest)

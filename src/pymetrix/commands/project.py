@@ -158,7 +158,7 @@ def _entry(command: Any, call: Any = None) -> dict[str, Any]:
     from .missing import MissingStep
 
     if isinstance(command, MissingStep):
-        return {k: v for k, v in command.entry.items() if k not in ("seconds", "outputs", "dead", "deferred", "proposed_by")}
+        return {k: v for k, v in command.entry.items() if k not in ("seconds", "outputs", "dead", "deferred", "proposed_by", "agent")}
     entry = {"id": command.command_id, "version": command.schema_version, "command": type(command).__name__,
              "fields": asdict(command)}
     if call is not None and call is not command:
@@ -540,6 +540,8 @@ def _saved_entry(record: CommandRecord, needed: bool, loaded: str | None = None)
         entry["random_generator"] = record.random_generator
     if record.proposed_by:
         entry["proposed_by"] = record.proposed_by
+    if record.agent:
+        entry["agent"] = record.agent
     if record.sources:  # the model files the step read: path -> SHA-256 of the version (manifest "source_texts")
         entry["sources"] = dict(record.sources)
     return entry
@@ -846,6 +848,9 @@ def _replay_entries(session: Session, path: Path, manifest: dict[str, Any], comm
         by = entry.get("proposed_by")
         if by and len(session.history) > first:  # the step an assistant proposed: marked again, as saved
             session.history[first] = replace(session.history[first], proposed_by=" ".join(str(by).split())[:60])
+        agent = entry.get("agent")
+        if agent and len(session.history) > first:  # the step an AI agent took: marked again, as saved
+            session.history[first] = replace(session.history[first], agent=" ".join(str(agent).split())[:60])
 
 
 def _revive_used(commands: list[Any]) -> list[Any]:

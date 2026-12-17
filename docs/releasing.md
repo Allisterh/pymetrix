@@ -128,6 +128,8 @@ the gate in the same commit and say why in the CHANGELOG.
    reference (`python scripts/make_api_reference.py`) and the defaults snapshot (`python tests/test_defaults_guard.py`); raise
    every plugin's floor to the new version (`pymetrix>=<version>` in `packages/*/pyproject.toml`; see Releasing a
    plugin) and remove the plugins it covers from `PENDING` in `scripts/check_plugin_floors.py`.
+   Set the new version and date in `CITATION.cff` and the version in the README's suggested citation (Citing
+   pymetrix); `tests/test_packaging.py` checks that they match.
    Update the version the pages name as current, so the site deployed with the release says it: the README's status
    and install lines (and its "New in" list), `docs/install.md` (the wheel's file name and the tag), the top of
    `docs/known-gaps.md` and `docs/features.md`'s Status heading, and the plugin versions where they changed.

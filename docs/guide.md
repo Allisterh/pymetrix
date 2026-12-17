@@ -1825,6 +1825,18 @@ It is applied to pymetrix's figures only, never to matplotlib's global settings,
 you set them. In the app, a dark palette gives dark charts; what is copied, saved or put in a report is light. Chart options (`span`, `subtitle`, `footnote`, `theme`) work the same way:
 `fig.data()` gives the numbers drawn.
 
+### Use of AI
+
+When the session's record shows AI was used, an exported report ends, before its appendix, with a section **Use of
+AI**. It says how many of the project's steps an AI assistant proposed (and a person ran from their dialogs) and how
+many an AI agent took itself through the MCP server, lists each of those steps with its code, and adds what plugins
+know: the assistant plugin says how many questions it was asked, which model answered, what it was sent (metadata
+only, full context, or a model on this computer) and what became of its proposals. It ends by saying what an
+assistant and an agent can and cannot do, and that work done outside pymetrix is not recorded. With no AI in the
+record there is no section. The statement is written into the recorded step, so the script (`report.ai_use([...])`)
+and a reopened project say the same; untick **Use of AI** (Advanced) in Export report, or `ai_use=False`, to leave
+it out. In code, `pymetrix.commands.report.ai_use_statement(session)` gives the sentences.
+
 Reports are built from results' views, and views from named fields, so a report never reads
 printed text. The Export report dialog has a template, a theme and the dates for figures. Like
 every dialog, it records code that writes the same report again.
@@ -6556,6 +6568,10 @@ names that stay put as pymetrix changes:
   more tightly than real data, or names a path outside itself (absolute, or through `..`); and the trading
   calendar pymetrix counts days on: `trading_calendar`, `on_trading_calendar`, `next_trading_days`, `holiday_dates`
   and `weekdays_only` (daily data with weekends and listed holidays not counted as gaps)
+- (API 1.18) the report's statement of AI use: `CommandRecord.agent` (the AI agent that took a step through the MCP
+  server), `Report.ai_use(lines)`, and the `ai_use` group, where `AIUseNote(name, lines)` adds a plugin's sentences
+  about how AI was used (`lines(session)`: an assistant's questions, its model and what it was sent), as the
+  assistant plugin does
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

@@ -36,9 +36,9 @@ PREFIX = "howto-"  # each page's topic id: this and its file name
 WALKTHROUGH = "walkthrough"  # the link that opens a page's walkthrough in the Guide: pymetrix:walkthrough/<topic id>
 GUIDE = "pymetrix-guide"  # the plugin with the Guide panel
 GUIDE_COURSE = "How do I"  # the walkthroughs' heading in the Guide's list
-GUIDE_INSTALL = ("It is in the pymetrix-guide plugin, which is experimental: `pip install --pre \"pymetrix[guide]\"`. "
-                 "The walkthroughs come with its release after 0.1.0a1; until then, from a clone of the repository, "
-                 "`pip install -e packages/pymetrix-guide`. Then start the app again (Help → Plugins… lists it).")
+GUIDE_INSTALL = ("It is in the pymetrix-guide plugin, which is experimental: `pip install --pre \"pymetrix[guide]\"`, "
+                 "or, from a clone of the repository, `pip install -e packages/pymetrix-guide`. Then start the app "
+                 "again (Help → Plugins… lists it).")
 
 
 @dataclass(frozen=True)

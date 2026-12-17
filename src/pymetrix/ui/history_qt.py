@@ -116,6 +116,9 @@ class HistoryPanel(QtWidgets.QTreeWidget):
             if record.proposed_by:  # an assistant proposed it; the user ran it from its dialog
                 item.setText(1, f"{item.text(1)} · proposed")
                 item.setToolTip(1, f"{item.toolTip(1)}\nProposed by {record.proposed_by} (an assistant); you ran it from its dialog")
+            if record.agent:  # an AI agent took it itself, through the MCP server
+                item.setText(1, f"{item.text(1)} · by an agent")
+                item.setToolTip(1, f"{item.toolTip(1)}\nTaken by {record.agent} (an AI agent, through the MCP server)")
             if record.skipped:
                 for col in range(5):
                     item.setForeground(col, grey)
