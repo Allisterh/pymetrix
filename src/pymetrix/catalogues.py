@@ -52,6 +52,7 @@ from __future__ import annotations
 import contextvars
 import re
 import threading
+import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -295,7 +296,7 @@ def catalogue_plugin(scheme: str) -> Any:
 
 # -- answers remembered for the session ----------------------------------------------------------------------------
 
-_MEMO: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
+_MEMO: OrderedDict[tuple[Any, ...], tuple[float, Any]] = OrderedDict()  # key -> (when it was stored, the answer)
 _LOCK = threading.Lock()
 
 
@@ -309,7 +310,9 @@ def _frozen(value: Any) -> Any:
 
 def call(scheme: str, method: str, *args: Any, refresh: bool = False, **kwargs: Any) -> Any:
     """``catalogue(scheme).method(*args, **kwargs)``, its answer remembered for the session (the oldest forgotten
-    beyond ``MEMORY_ENTRIES``). ``refresh`` asks again. Safe to call from a worker thread."""
+    beyond ``MEMORY_ENTRIES``) for as long as the disk cache keeps a search (``configure_cache``'s ``search_ttl``, 24
+    hours at first; the shorter of its two lifetimes), so it never outlives what it was read from. ``refresh`` asks
+    again. Safe to call from a worker thread."""
     if method not in (*METHODS, "key_address"):
         raise SpecificationError(f"a catalogue answers {', '.join(METHODS)}, not {method!r}")
     cat = catalogue(scheme)
@@ -319,10 +322,14 @@ def call(scheme: str, method: str, *args: Any, refresh: bool = False, **kwargs: 
 
     settings = connectors.configure_cache()  # the memory mirrors the disk cache: off with it, and per cache folder
     key = (scheme.lower(), method, _frozen(args), _frozen(kwargs), settings["folder"])
+    lifetime = min(settings["search_ttl"], settings["metadata_ttl"])
     with _LOCK:
         if not refresh and settings["enabled"] and key in _MEMO:
-            _MEMO.move_to_end(key)
-            return _MEMO[key]
+            stored, remembered = _MEMO[key]
+            if time.time() - stored < lifetime:
+                _MEMO.move_to_end(key)
+                return remembered
+            del _MEMO[key]  # as old as the disk cache's entries get: asked again
     token = refreshing.set(bool(refresh))
     try:
         answer = getattr(cat, method)(*args, **kwargs)
@@ -331,7 +338,7 @@ def call(scheme: str, method: str, *args: Any, refresh: bool = False, **kwargs: 
     if not settings["enabled"]:
         return answer
     with _LOCK:
-        _MEMO[key] = answer
+        _MEMO[key] = (time.time(), answer)
         while len(_MEMO) > MEMORY_ENTRIES:
             _MEMO.popitem(last=False)
     return answer

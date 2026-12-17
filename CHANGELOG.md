@@ -13,6 +13,9 @@
   JDemetra+'s libraries were capped only by `PYMETRIX_MAX_DOWNLOAD_MB`; they now read the limit the core's connectors
   use (`pymetrix.ext.connectors.download_limit`), so a limit set for the session holds there too, and a download
   over it raises `DownloadTooLarge`, as the connectors do.
+- **Catalogues' answers remembered for the session expire** after as long as the disk cache keeps a search (24 hours,
+  or `configure_cache(search_ttl=...)`): they were kept until the app closed, so a Get data or Series browser left
+  open for days showed what the provider listed when it first asked.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 

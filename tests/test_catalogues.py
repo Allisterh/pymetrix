@@ -190,6 +190,29 @@ def test_answers_are_remembered_for_the_session_and_forgotten_on_request(toy):
         C.configure_cache(enabled=True)
 
 
+def test_answers_remembered_for_the_session_expire_with_the_disk_cache(toy, monkeypatch):
+    """The session's memory keeps an answer as long as the disk cache keeps a search (24 hours), not for ever."""
+    import time
+
+    now = [1_000_000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])  # a faked clock, for the memory and the disk cache alike
+    first = K.call("toy", "search", "a", None, 0, 2)
+    now[0] += 23 * 3600
+    assert K.call("toy", "search", "a", None, 0, 2) is first and toy.asked == 1  # within the day: remembered
+    now[0] += 2 * 3600
+    again = K.call("toy", "search", "a", None, 0, 2)
+    assert again is not first and toy.asked == 2  # a day old: asked again
+    assert K.call("toy", "search", "a", None, 0, 2) is again and toy.asked == 2  # and remembered from then
+    settings = C.configure_cache()
+    C.configure_cache(search_ttl=60)
+    try:
+        now[0] += 61
+        K.call("toy", "search", "a", None, 0, 2)
+        assert toy.asked == 3  # a shorter lifetime set for the cache holds for the memory too
+    finally:
+        C.configure_cache(search_ttl=settings["search_ttl"])
+
+
 def test_short_names_and_the_reads_recorded(toy):
     assert K.short_name("PCPI_LOC.M") == "pcpi_loc_m" and K.short_name("ECB/EXR/M.USD.EUR.SP00.A") == "m_usd_eur_sp00_a"
     assert K.short_name("1ABC") == "s_1abc" and toy.describe("A.Q").short_name == "a_q"
