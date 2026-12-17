@@ -12,6 +12,10 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
 - ``PCA``: scikit-learn PCA (eigenvalues, shares, loadings and scores, up to each component's sign).
 - ``TargetedPredictors`` with a bridge equation: the indicators kept by statsmodels OLS t-tests (Bai and Ng's hard
   thresholding), then statsmodels OLS of the target on the kept indicators' quarterly averages.
+- ``predictive_margins`` after a logit and a probit: statsmodels' ``get_prediction(average=True)`` on the design with
+  the profile's values set (the delta method with the covariates held fixed, as Stata's ``margins``), and at the means.
+- ``binary_scores`` and ``classification_table``: scikit-learn's ``brier_score_loss``, ``log_loss``, ``roc_auc_score``
+  (with ties), ``confusion_matrix`` and the scores built on it, an event forecast at or above the threshold.
 """
 
 from __future__ import annotations
@@ -176,3 +180,78 @@ def test_targeted_predictors_with_a_bridge_are_statsmodels_ols():
     assert list(fit.model.params.names) == ["const", *kept]
     np.testing.assert_allclose(fit.model.params.values, ref.params.to_numpy(), rtol=1e-10)
     np.testing.assert_allclose(fit.model.params.se, ref.bse.to_numpy(), rtol=1e-10)
+
+
+@pytest.mark.reference("predictive_margins", ref="statsmodels Logit and Probit get_prediction(average=True, which='mean')",
+                       what="margins at profiles and at the means, delta-method standard errors", tol="1e-10 (s.e. 1e-8)")
+@pytest.mark.filterwarnings("ignore")
+def test_predictive_margins_are_statsmodels_average_predictions():
+    data = pm.Dataset.example("mroz")
+    for family, model in ((pm.Logit(), sm.Logit), (pm.Probit(), sm.Probit)):
+        fit = pm.Equation("inlf ~ educ + exper + age + kidslt6 + city", family=family).fit(data, method=pm.ML())
+        X = fit.design.copy()
+        y = data.frame["inlf"].reindex(X.index)
+        ref = model(y, X).fit(disp=False)
+        np.testing.assert_allclose(fit.params.values, ref.params.to_numpy(), rtol=1e-6)
+        table = pm.predictive_margins(fit, at={"kidslt6": [0, 1, 2]})
+        rows = dict(zip(table.index, table.rows))
+        for k in (0, 1, 2):
+            Xk = X.copy()
+            Xk["kidslt6"] = k
+            pred = ref.get_prediction(Xk, average=True, which="mean")
+            assert rows[f"kidslt6={k}"][0] == pytest.approx(float(np.squeeze(pred.predicted)), rel=1e-10)
+            assert rows[f"kidslt6={k}"][1] == pytest.approx(float(np.squeeze(pred.se)), rel=1e-8)
+        at_means = pm.predictive_margins(fit, at="mean")
+        pred = ref.get_prediction(X.mean().to_frame().T, which="mean")
+        assert at_means.rows[0][0] == pytest.approx(float(np.squeeze(pred.predicted)), rel=1e-10)
+        assert at_means.rows[0][1] == pytest.approx(float(np.squeeze(pred.se)), rel=1e-8)
+
+
+def _probabilities(ties=False, n=200, seed=0):
+    rng = np.random.default_rng(seed)
+    p = rng.uniform(0.01, 0.99, n)
+    if ties:
+        p = np.round(p, 1).clip(0.05, 0.95)
+    return pd.Series(p), pd.Series((rng.uniform(size=n) < p).astype(int))
+
+
+@pytest.mark.parametrize("ties", [False, True])
+@pytest.mark.reference("binary_scores", ref="scikit-learn brier_score_loss, log_loss, roc_auc_score, recall_score",
+                       what="Brier and log scores, ROC area (with ties), hit and false-alarm rates", tol="1e-12")
+def test_binary_scores_are_scikit_learns(ties):
+    pytest.importorskip("sklearn")
+    from sklearn import metrics
+
+    p, y = _probabilities(ties)
+    frame = pm.binary_scores(p, y).to_frame()
+    got = dict(zip(frame.iloc[:, 0].astype(str).str.strip(), frame["value"]))
+    event = (p >= 0.5).astype(int)
+    assert got["Brier score"] == pytest.approx(metrics.brier_score_loss(y, p), abs=1e-12)
+    assert got["Brier score of the base rate"] == pytest.approx(metrics.brier_score_loss(y, np.full(len(y), y.mean())), abs=1e-12)
+    assert got["log score"] == pytest.approx(-metrics.log_loss(y, p), abs=1e-12)
+    assert got["ROC area"] == pytest.approx(metrics.roc_auc_score(y, p), abs=1e-12)
+    hit, false_alarm = metrics.recall_score(y, event), 1 - metrics.recall_score(y, event, pos_label=0)
+    assert got["hit rate"] == pytest.approx(hit, abs=1e-12) and got["false-alarm rate"] == pytest.approx(false_alarm, abs=1e-12)
+    assert got["Kuipers score"] == pytest.approx(hit - false_alarm, abs=1e-12)
+
+
+@pytest.mark.reference("classification_table", ref="scikit-learn confusion_matrix, recall, precision, f1, accuracy and "
+                       "balanced_accuracy scores", what="counts and rates, signal above and below the threshold", tol="1e-12")
+def test_the_classification_table_is_scikit_learns_confusion_matrix():
+    pytest.importorskip("sklearn")
+    from sklearn import metrics
+
+    p, y = _probabilities()
+    event = (p >= 0.5).astype(int)
+    tn, fp, fn, tp = metrics.confusion_matrix(y, event).ravel()
+    for table in (pm.classification_table(p, y), pm.classification_table(-p, y, threshold=-0.5, direction="below")):
+        assert (table.tp, table.fp, table.fn, table.tn) == (tp, fp, fn, tn)
+        for ours, theirs in ((table.hit_rate, metrics.recall_score(y, event)),
+                             (table.specificity, metrics.recall_score(y, event, pos_label=0)),
+                             (table.precision, metrics.precision_score(y, event)),
+                             (table.npv, metrics.precision_score(y, event, pos_label=0)),
+                             (table.f1, metrics.f1_score(y, event)), (table.accuracy, metrics.accuracy_score(y, event)),
+                             (table.balanced_accuracy, metrics.balanced_accuracy_score(y, event))):
+            assert ours == pytest.approx(theirs, abs=1e-12)
+        assert table.false_alarm_rate == pytest.approx(1 - table.specificity, abs=1e-12)
+        assert table.kuipers == pytest.approx(table.hit_rate - table.false_alarm_rate, abs=1e-12)

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-445 checks of 261 estimators and functions; 11 public estimators have no outside reference yet (rows with reference "none").
+448 checks of 261 estimators and functions; 11 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Between` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
 | `bilinear` | hand loop (the bilinear recursion) and recovery | residuals and estimates | 1e-10 | `tests/test_threshold_var_bilinear_bhhh.py::test_bilinear` |  |
 | `binary_scores` | hand calculation | Brier and log scores, hit rates | default | `tests/test_forecast_evaluation.py::test_binary_scores_by_hand` |  |
+| `binary_scores` | scikit-learn brier_score_loss, log_loss, roc_auc_score, recall_score | Brier and log scores, ROC area (with ties), hit and false-alarm rates | 1e-12 | `tests/test_outside_references.py::test_binary_scores_are_scikit_learns` | ml |
 | `BMA` | hand enumeration with statsmodels OLS | posterior model probabilities, coefficients, inclusion | 1e-9 | `tests/test_bma.py::test_posteriors_coefficients_and_inclusion_by_hand` |  |
 | `Bridge` | hand calculation (quarterly averages and OLS) | bridge nowcasts | 1e-10 | `tests/test_nowcast.py::test_bridge_equations` |  |
 | `Bridge` | hand calculation | news by figure: each impact the change in the nowcast as the figures are added in publication order, expected values the AR fill, revisions by series; the parts add up | 1e-12 | `tests/test_nowcast_news.py::test_a_bridge_equations_news_figure_by_figure` |  |
@@ -64,6 +65,7 @@ Each row is one test that checks an estimator or function against something outs
 | `ChristianoFitzgerald` | statsmodels hpfilter, bkfilter, cffilter | trends and cycles | default | `tests/test_filters.py::test_match_statsmodels` |  |
 | `Classical` | statsmodels STL, seasonal_decompose | components under every setting | 1e-12 | `tests/test_seasonal.py::test_every_stl_and_classical_setting_reaches_statsmodels` |  |
 | `classification_scores` | sklearn.metrics (log_loss, brier_score_loss, roc_auc_score, accuracy_score) | log loss, Brier score, ROC area and accuracy, binary and multiclass | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_the_scores_are_sklearn_metrics` | ml |
+| `classification_table` | scikit-learn confusion_matrix, recall, precision, f1, accuracy and balanced_accuracy scores | counts and rates, signal above and below the threshold | 1e-12 | `tests/test_outside_references.py::test_the_classification_table_is_scikit_learns_confusion_matrix` | ml |
 | `classification_table` | hand calculation; statsmodels proportion_confint (wilson) | rates, Wilson intervals, noise-to-signal, odds ratio and usefulness | 1e-12 | `tests/test_signals.py::test_classification_table_by_hand` |  |
 | `clear_usage` | none | forgets the local usage counts, not an estimator: nothing to compare |  |  |  |
 | `clogit_effects` | closed-form effects and finite differences | marginal effects and elasticities | 1e-10 | `tests/test_clogit_effects.py::test_effects_at_the_means_by_the_formulas_and_finite_differences` |  |
@@ -311,6 +313,7 @@ Each row is one test that checks an estimator or function against something outs
 | `pooled_mean_group` | the likelihood by hand; statsmodels OLS for one entity; recovery from simulation | long-run coefficients and log likelihood | 1e-10 (one entity 1e-6) | `tests/test_panel_time_series.py::test_the_pooled_mean_group` |  |
 | `PraisWinsten` | statsmodels GLS with the AR(1) covariance | coefficients and standard errors | 1e-10 (s.e. 1e-8) | `tests/test_regression_extras.py::test_prais_winsten_is_gls` |  |
 | `predictive_margins` | hand calculation (predictions averaged over the sample) | predictive margins, contrasts and standard errors | 1e-10 (s.e. 1e-6) | `tests/test_margins.py::test_profiles_contrasts_and_predictive_margins` |  |
+| `predictive_margins` | statsmodels Logit and Probit get_prediction(average=True, which='mean') | margins at profiles and at the means, delta-method standard errors | 1e-10 (s.e. 1e-8) | `tests/test_outside_references.py::test_predictive_margins_are_statsmodels_average_predictions` |  |
 | `price_index` | published (ILO et al. CPI Manual 2020, Table 9.4, p. 207: the CPI with a new price reference period, Young and Lowe) | January 2018 indices (December 2017 = 100) of the Bread & Cereals and Meat groups, with the 2015 shares (Young) and the price-updated shares (Lowe) | half the last printed digit (0.005) plus the printed elementary indices' rounding (0.005) | `tests/test_cpi_manual_examples.py::test_young_and_lowe_reproduce_table_9_4` |  |
 | `price_index` | hand calculation of the Laspeyres, Paasche, Fisher and Törnqvist formulas (ILO/IMF CPI Manual 2020) | fixed-base and chained price and quantity indices | 1e-12 | `tests/test_indexnumbers.py::test_index_formulas_by_hand` |  |
 | `price_index` | hand calculation of the Lowe and Young formulas (ILO et al. CPI Manual 2020, paragraphs 9.53-9.58) and of price-updating weights (Table 9.2's method) | Lowe and Young indices with a weight period other than the price reference period; price-updated weights | 1e-12 | `tests/test_indexnumbers.py::test_lowe_and_young_by_hand` |  |
