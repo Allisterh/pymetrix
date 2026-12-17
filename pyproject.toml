@@ -161,3 +161,22 @@ ignore = [
 [tool.ruff.lint.flake8-bugbear]
 # Qt's QModelIndex() as a default argument is Qt's own idiom: an empty index, never changed
 extend-immutable-calls = ["PySide6.QtCore.QModelIndex"]
+
+# mypy (CI's lint job; the version is pinned there) on a first set of modules, those of the public surface that check
+# clean today: widen the list module by module as each is made clean. mypy rather than pyright: it leaves the bodies
+# of unannotated functions alone, so it reports far less noise here, and the code's type: ignore[code] comments are
+# mypy's. Imported modules are read for their types but not reported on (follow_imports = "silent").
+[tool.mypy]
+files = ["src/pymetrix/errors.py", "src/pymetrix/_api.py", "src/pymetrix/metadata.py", "src/pymetrix/data/axes.py",
+         "src/pymetrix/io/registry.py", "src/pymetrix/estimation/registry.py", "src/pymetrix/estimation/equation.py",
+         "src/pymetrix/expr/evaluate.py", "src/pymetrix/seasonal.py", "src/pymetrix/stats/timeseries.py"]
+python_version = "3.12"  # numpy's stubs use 3.12 syntax; the code itself supports 3.11
+mypy_path = "src"
+follow_imports = "silent"
+ignore_missing_imports = true
+
+# coverage (CI measures it on one job: tests.yml, full, Linux with Python 3.13): the core and the first-party plugins
+[tool.coverage.run]
+source_pkgs = ["pymetrix", "pymetrix_app", "pymetrix_finance", "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant",
+               "pymetrix_psets", "pymetrix_seasonal", "pymetrix_eviews", "pymetrix_ha", "pymetrix_r", "pymetrix_fiscal",
+               "pymetrix_official_stats", "pymetrix_macro", "pymetrix_text"]
