@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-450 checks of 262 estimators and functions; 10 public estimators have no outside reference yet (rows with reference "none").
+453 checks of 265 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ Each row is one test that checks an estimator or function against something outs
 | `cointegrating_regression` | arch DynamicOLS, FullyModifiedOLS, CanonicalCointegratingReg | coefficients and standard errors | 1e-10 | `tests/test_cointegrating_regression.py::test_against_arch` | arch |
 | `combine_forecasts` | hand calculation | combination weights and forecasts | 1e-9 | `tests/test_forecast_evaluation.py::test_combination_weights_by_hand` |  |
 | `compare` | statsmodels compare_lr_test | likelihood-ratio statistic, df and p-value | 1e-10 (p 1e-8) | `tests/test_crosschecks.py::test_likelihood_ratio_test` |  |
-| `compare_solutions` | none | collects solutions side by side: checked only against the solutions given (tests/test_sweeps.py) |  |  |  |
+| `compare_solutions` | closed form (the three-equation New Keynesian model by undetermined coefficients) | a scenario's paths less the baseline's: the response to a unit demand shock | 1e-10 | `packages/pymetrix-macro/tests/test_sweeps.py::test_a_scenario_less_the_baseline_is_the_closed_form_response` |  |
 | `ComponentBridge` | closed form (the Fisher ideal quantity index, computed by hand) | chained aggregate growth with deflators | 1e-12 | `tests/test_nowcast_components.py::test_chained_with_deflators` |  |
 | `concordance` | Harding and Pagan's (2002) identity for the index; statsmodels OLS with HAC (Newey-West) standard errors called directly for the t-test (Harding and Pagan 2006) | concordance index, rho_S, t-statistic, p-value | 1e-12 | `tests/test_cycles.py::test_concordance_by_hand_and_against_statsmodels` |  |
 | `conditional_logit` | statsmodels ConditionalLogit | coefficients and standard errors | 1e-6 | `tests/test_conditional_logit.py::test_panel_against_statsmodels` |  |
@@ -368,7 +368,7 @@ Each row is one test that checks an estimator or function against something outs
 | `rounding_diagnostics` | exact decimal arithmetic (Python decimal) of McMahon, Petersen and Rholes's R = 1{value mod x = 0}; pandas means and medians | rounding flags, rates, means and medians with and without rounders, by group and tenure | exact (flags), 1e-12 (means) | `tests/test_rounding.py::test_flags_rates_and_means_against_exact_arithmetic` |  |
 | `SARIMA` | hand recursion | forecasts and forecast variances | 1e-6 | `tests/test_arima.py::test_seasonal_ar_forecasts_and_variances_by_hand` |  |
 | `SARIMA` | R arima (recorded) | coefficients and log likelihood of the airline model | as printed | `tests/test_arima.py::test_the_airline_model_matches_r` |  |
-| `scenarios` | none | solves a model under several scenarios: checked only against each scenario solved directly (tests/test_sweeps.py) |  |  |  |
+| `scenarios` | closed form (the three-equation New Keynesian model by undetermined coefficients) | a scenario's paths less the baseline's: the response to a unit demand shock | 1e-10 | `packages/pymetrix-macro/tests/test_sweeps.py::test_a_scenario_less_the_baseline_is_the_closed_form_response` |  |
 | `second_order` | closed form (a model with a known exact solution) | every second-order term | 1e-12 | `packages/pymetrix-macro/tests/test_second_order.py::test_every_term_equals_the_exact_solution` |  |
 | `select_predictors` | statsmodels OLS t-tests in a loop | kept series and t statistics | 1e-10 | `tests/test_nowcast_targeted.py::test_hard_thresholding_is_a_loop_of_t_tests` |  |
 | `select_predictors` | scikit-learn enet_path | selection order and coefficients | 1e-8 | `tests/test_nowcast_targeted.py::test_the_elastic_net_is_scikit_learns_path` | ml |
@@ -402,7 +402,7 @@ Each row is one test that checks an estimator or function against something outs
 | `SUR` | linearmodels SUR | coefficients, standard errors, residual covariance | 1e-10 | `tests/test_systems.py::test_sur_matches_linearmodels` | panel |
 | `surveillance_heatmap` | scipy.cluster.hierarchy leaves_list | series order | exact | `tests/test_surveillance_heatmap.py::test_cluster_order_is_scipys_leaves_order` |  |
 | `surveillance_heatmap` | hand calculation (z-scores, percentiles) | normalised values | 1e-12 | `tests/test_surveillance_heatmap.py::test_normalised_values_by_hand` |  |
-| `sweep` | none | solves a model over parameter values: checked only against each solution computed directly (tests/test_sweeps.py) |  |  |  |
+| `sweep` | closed form (the three-equation New Keynesian model by undetermined coefficients) | impulse responses of y, pi and i at each phi_pi | 1e-10 | `packages/pymetrix-macro/tests/test_sweeps.py::test_the_swept_parameter_reaches_each_solution` |  |
 | `synthetic_control` | closed form (a treated unit that is an exact combination) | weights | 1e-4 | `tests/test_treatment.py::test_synthetic_control_recovers_exact_weights` |  |
 | `synthetic_did` | statsmodels WLS (weighted two-way fixed effects) | estimate | 1e-10 | `tests/test_synthdid.py::test_the_weighted_twfe_identity_and_did` |  |
 | `System` | linearmodels SUR | coefficients, standard errors, residual covariance | 1e-10 | `tests/test_systems.py::test_sur_matches_linearmodels` | panel |

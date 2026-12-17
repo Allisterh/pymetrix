@@ -51,6 +51,8 @@ def _by_hand(phi_pi, sigma=1.0, beta=0.99, kappa=0.1, rho=0.8, phi_y=0.5, period
     return np.array(out)
 
 
+@pytest.mark.reference("sweep", ref="closed form (the three-equation New Keynesian model by undetermined coefficients)",
+                       what="impulse responses of y, pi and i at each phi_pi", tol="1e-10")
 def test_the_swept_parameter_reaches_each_solution(nk):
     """Each run of a sweep over phi_pi equals the hand calculation at its own phi_pi. The output response to a demand
     shock hardly moves (an iid shock, a smoothed rule and a flat Phillips curve leave policy little to do), so that
@@ -65,6 +67,26 @@ def test_the_swept_parameter_reaches_each_solution(nk):
     y_epi = s.table("y", "epi", horizon=0).to_frame().iloc[:, 0]
     assert y_ey.max() - y_ey.min() < 0.01 * y_ey.abs().max()  # under 1%: the four lines overlap
     assert y_epi.abs().max() > 1.9 * y_epi.abs().min()
+
+
+@pytest.mark.reference("scenarios", "compare_solutions", ref="closed form (the three-equation New Keynesian model by "
+                       "undetermined coefficients)", what="a scenario's paths less the baseline's: the response to a unit "
+                       "demand shock", tol="1e-10")
+def test_a_scenario_less_the_baseline_is_the_closed_form_response(nk):
+    """A unit demand shock added in one quarter: the scenario's paths less the baseline's are the model's response to
+    it, from the closed form, whatever the data the solution starts from."""
+    solution = nk.solve()
+    path = solution.simulate(40, nk.shock_sd, seed=1)
+    path.index = pd.period_range("2000Q1", periods=40, freq="Q", name="time")
+    data = Dataset.from_frame(path)
+    c = scenarios(solution, {"baseline": Scenario(), "demand": Scenario(shift={"ey": {"2010Q1": 1.0}})}, ("2010Q1", "2012Q4"),
+                  data=data)
+    hand = _by_hand(1.5, periods=12)  # the template's calibration
+    for gap in (c.difference("demand", "baseline", ["y", "pi", "i"]).to_frame(),
+                compare_solutions(baseline=c["baseline"], demand=c["demand"]).difference("demand", "baseline",
+                                                                                         ["y", "pi", "i"]).to_frame()):
+        assert list(gap.index.astype(str))[:2] == ["2010Q1", "2010Q2"]
+        np.testing.assert_allclose(gap.to_numpy(), hand, atol=1e-10)
 
 
 def test_the_graph_shows_the_pair_chosen(nk):
