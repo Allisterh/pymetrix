@@ -30,11 +30,13 @@ pytest.importorskip("statsmodels")
 from pymetrix.commands import (  # noqa: E402
     CombineForecasts, CompareBacktests, DeriveSeries, ExportReport, FitEquation, FitVAR, GenerateSeries, ImpulseResponse,
     DefineMatrix, EnterMatrix, LoadData, LoadExample, MakeFanChart, MakeRound, MatrixFrom, NewSample, RunBacktest,
-    RunTest, Session, VARLagOrder,
+    RunTest, Session, VARLagOrder, DataAsOf, FitBridge, ReleaseCalendarFromVintages, TrackNowcast,
     VarianceDecomposition)
 from pymetrix.commands.samples import SetSample  # noqa: E402
 from pymetrix.commands.builtin import Forecast  # noqa: E402
 from pymetrix.commands.code import RunCode  # noqa: E402
+from pymetrix.commands.nowcast import CombineNowcasts  # noqa: E402
+from pymetrix.commands.nowcast_tools import ImportVintages  # noqa: E402
 from pymetrix.commands.project import load_project, save_project  # noqa: E402
 from pymetrix.commands.script_export import export_script  # noqa: E402
 from test_release_gates import CAUTION, _agree, _floats, _reopen, _run_script_in_namespace  # noqa: E402
@@ -510,3 +512,161 @@ def test_gate9_saved_again_and_trusted_runs_everything(gate9):
     result is the author's."""
     assert gate9["trusted ran"]
     _agree(gate9["author"], gate9["trusted"], "trusted")
+
+
+# == Gate 5: every bundled demo: built, its script run, saved and reopened ===========================================
+
+def _is_result(value) -> bool:
+    """A session's result, not what a script imports (pymetrix's names, modules, functions, classes)."""
+    import inspect
+    import types
+
+    return not (isinstance(value, (types.ModuleType, type)) or inspect.isroutine(value) or callable(value) and not hasattr(value, "__dict__"))
+
+
+def _numbers(value) -> dict:
+    """A result's type and its numbers, by the first of: a dataset's numeric columns, the coefficients, ``to_frame()``'s
+    numeric columns. Something that cannot say its numbers says which error it gave (the same in every path)."""
+    out: dict = {"type": type(value).__name__}
+    try:
+        if hasattr(value, "frame") and hasattr(value, "names"):
+            frame = value.frame.select_dtypes("number")
+            out |= {"columns": [str(c) for c in frame.columns], "rows": [str(i) for i in frame.index]}
+        elif hasattr(value, "params") and hasattr(value.params, "values"):
+            return out | {"values": _floats(np.ravel(np.asarray(value.params.values, float)))}
+        elif hasattr(value, "to_frame"):
+            frame = value.to_frame().select_dtypes("number")
+            out["rows"] = len(frame)
+        else:
+            return out
+        out["values"] = _floats(np.ravel(frame.to_numpy(float)))
+    except Exception as exc:  # noqa: BLE001 - recorded, and compared across the paths
+        out["error"] = type(exc).__name__
+    return out
+
+
+def gate5_summary(objects) -> dict:
+    import pymetrix
+
+    return {k: _numbers(v) for k, v in sorted(objects.items())
+            if not k.startswith("_") and v is not getattr(pymetrix, k, None) and _is_result(v)}
+
+
+DEMOS_SLOW = {"nk_estimation", "treasury_curve", "gdp_nowcast"}  # each built four times: over a minute together
+
+
+def _demo_params():
+    import importlib
+
+    demos = importlib.import_module("pymetrix.demos")
+    return [pytest.param(name, marks=[pytest.mark.slow] if name in DEMOS_SLOW else []) for name in demos.demos()]
+
+
+@pytest.mark.parametrize("name", _demo_params())
+def test_gate5_demo_three_ways(name, tmp_path, tmp_path_factory, monkeypatch):
+    """The demo built (its steps are dialog commands, on the bundled data: no network), its script in a fresh
+    namespace and exported with its inputs in a fresh process, the project saved and reopened (its saved results
+    read back), and opened by someone else (every step computed again, the slow ones on Compute): the same results,
+    each one's numbers."""
+    import importlib
+
+    import pymetrix
+
+    demos = importlib.import_module("pymetrix.demos")
+    if demos.unavailable(name):
+        pytest.skip(demos.unavailable(name))
+    monkeypatch.setattr("socket.socket.connect", lambda *a, **k: (_ for _ in ()).throw(OSError("no network in the gates")))
+    session = pymetrix.demo(name)
+    assert all(r.ok for r in session.history), [(type(r.command).__name__, r.error) for r in session.history if not r.ok]
+    a = gate5_summary(session.objects)
+    assert set(a) == {k for k in session.objects if not k.startswith("_")}
+    assert not [k for k, v in a.items() if "error" in v and v["type"] != "ScenarioSet"], a
+    _agree(a, gate5_summary(_run_script_in_namespace(session.script())), "b1")
+    exported = export_script(session, tmp_path / "exported")
+    _run_in_process(exported, "gate5_summary", tmp_path / "b2.json")
+    _agree(a, json.loads((tmp_path / "b2.json").read_text()), "b2")
+    project = save_project(session, tmp_path / f"{name}.pymx")
+    opened, warned = _reopen(project)
+    assert not warned, warned
+    _agree(a, gate5_summary(opened.objects), "c")
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path_factory.mktemp("another_user")))
+    stranger = load_project(project)  # no code typed in a demo: every step runs, the saved results are not trusted
+    stranger.compute()  # the slow steps, deferred on opening (Manual mode): the app's Compute
+    assert all(r.ok for r in stranger.history), [(type(r.command).__name__, r.note or r.error) for r in stranger.history if not r.ok]
+    _agree(a, gate5_summary(stranger.objects), "c stranger")
+
+
+# == Gate 7: a nowcast from the bundled vintages -> its news release by release -> saved and reopened ================
+
+G7_DAY = "2025-06-30"  # 2025Q2's last day: the bridge equation is estimated on the data as known then
+G7_QUARTER = "2025Q2"
+G7_MASK = "2020-03 to 2021-06"  # the pandemic's months, left out of estimation (as the GDP nowcast demo does)
+
+
+def gate7_steps() -> list:
+    import importlib
+
+    demos = importlib.import_module("pymetrix.demos")
+    return [LoadData(demos.us_snapshot_file("us_activity"), name="monthly"),
+            LoadData(demos.us_snapshot_file("us_gdp"), name="quarterly"),
+            ImportVintages(demos.us_vintages_file(), name="vintages"),
+            GenerateSeries("gy", "400*dlog(gdpc1)", data="quarterly", keep_updated=True),
+            GenerateSeries("payrolls", "100*dlog(payems)", data="monthly", keep_updated=True),
+            GenerateSeries("ip", "100*dlog(indpro)", data="monthly", keep_updated=True),
+            ReleaseCalendarFromVintages("vintages", name="calendar"),
+            DataAsOf(G7_DAY, data="monthly", calendar="calendar", name="m_day"),
+            DataAsOf(G7_DAY, data="quarterly", release_lags="gdpc1=30", name="q_day"),
+            FitBridge("gy ~ payrolls + ip", low="q_day", high="m_day", start="2010Q1", mask=G7_MASK, name="bridge"),
+            CombineNowcasts("bridge", low="q_day", high="m_day", name="nowcast"),
+            TrackNowcast("bridge", "gy", G7_QUARTER, low="quarterly", high="monthly", before=30, after=29, step=0,
+                         release_lags="gdpc1=30", calendar="calendar", vintages="vintages", name="tracking")]
+
+
+def gate7_summary(objects) -> dict:
+    bridge, nowcast, tracking = objects["bridge"], objects["nowcast"], objects["tracking"]
+    path, by = tracking.path, tracking.contributions()
+    known = {k: {"last": {c: str(objects[k].frame[c].last_valid_index()) for c in objects[k].names}} for k in ("m_day", "q_day")}
+    return {**known,
+            "bridge": {"params": _floats(bridge.params.values), "names": list(bridge.params.names), **_sample(bridge)},
+            "nowcast": {"periods": [str(p) for p in nowcast.index], "values": _floats(nowcast)},
+            "tracking": {"dates": [str(d) for d in path.index], "stage": list(path["stage"]),
+                         **{k: _floats(path[k]) for k in ("nowcast", "change", "news", "revisions")},
+                         "by": {str(c): _floats(by[c]) for c in by.columns}, "actual": float(tracking.actual)}}
+
+
+@pytest.fixture(scope="module")
+def gate7(tmp_path_factory):
+    return three_ways(tmp_path_factory.mktemp("gate7"), gate7_steps(), "gate7_summary")
+
+
+@pytest.mark.parametrize("path", PATHS)
+def test_gate7_paths_agree(gate7, path):
+    _agree(gate7["a"], gate7[path], path)
+
+
+def test_gate7_news_adds_up_and_uses_only_what_was_out(gate7):
+    """On 30 June the data end where their releases did (no figure of the quarter's GDP; June's indicators not out);
+    each day's change is its news and revisions, and the releases' contributions add up to the whole change."""
+    a = gate7["a"]
+    assert a["q_day"]["last"]["gdpc1"] == "2025Q1" and a["m_day"]["last"]["payems"] == "2025-05"
+    assert a["nowcast"]["periods"] == [G7_QUARTER]
+    t = a["tracking"]
+    assert t["dates"][0] == "2025-05-31" and t["dates"][-1] <= "2025-07-29"
+    change = np.nan_to_num(t["change"][1:])
+    np.testing.assert_allclose(change, np.nan_to_num(t["news"][1:]) + np.nan_to_num(t["revisions"][1:]), atol=1e-12)
+    total = sum(np.nansum(v) for v in t["by"].values())
+    np.testing.assert_allclose(total, t["nowcast"][-1] - t["nowcast"][0], atol=1e-10)
+
+
+def test_gate7_a_bridge_estimated_through_an_earlier_quarter_nowcasts_the_next(gate7):
+    """Recorded as it is: Start and End on a bridge equation (here to leave the pandemic out by ending in 2019Q4,
+    rather than by Mask) make a historical nowcast, of the quarter after the sample's end, said in the nowcast's notes
+    and its summary; the current quarter needs the sample to run to the data's end (Mask for the months left out)."""
+    session = gate7["session"]
+    session.run(FitBridge("gy ~ payrolls + ip", low="q_day", high="m_day", start="2010Q1", end="2019Q4", name="bridge_2019"))
+    session.run(CombineNowcasts("bridge_2019", low="q_day", high="m_day", name="nowcast_2019"))
+    early = session["nowcast_2019"]
+    assert [str(p) for p in early.index] == ["2020Q1"]
+    assert early.attrs["nowcast"] == "2020Q1, after the estimation sample's end, 2019Q4"
+    assert any(n.startswith("Estimated through 2019Q4: nowcasts on data that run past it start in the quarter after it")
+               for n in session["bridge_2019"].summary().notes)
