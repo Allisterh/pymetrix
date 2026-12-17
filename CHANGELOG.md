@@ -16,6 +16,9 @@
 - **Catalogues' answers remembered for the session expire** after as long as the disk cache keeps a search (24 hours,
   or `configure_cache(search_ttl=...)`): they were kept until the app closed, so a Get data or Series browser left
   open for days showed what the provider listed when it first asked.
+- **`philly://` workbooks with cell comments read.** Their comment boxes are VML, which Excel writes as XML that is
+  not well formed, and the workbook check refused them as "not well-formed XML". A VML part is now refused only if it
+  declares a DOCTYPE or entities (openpyxl never parses it); every other part is checked as before.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 

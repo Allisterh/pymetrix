@@ -291,6 +291,48 @@ def test_a_real_workbook_still_reads():
     assert list(frame.columns) == ["1965Q4", "1966Q1"]
 
 
+EXCEL_VML = b"""<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+ <o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout>
+ <v:shape id="_x0000_s1025" type="#_x0000_t202"><v:fill color2="#ffffe1"/><v:shadow on="t" obscured="t"/>
+  <x:ClientData ObjectType="Note"><x:MoveWithCells/><x:SizeWithCells/><x:Anchor>
+    2, 15, 0, 10, 4, 15, 4, 4</x:Anchor><x:AutoFill>False</x:AutoFill><x:Row>1</x:Row><x:Column>1</x:Column>
+  </x:ClientData></v:shape><br>
+</xml>"""  # as Excel writes it: an undeclared prefix (x:) and an open <br>, so not well-formed XML
+
+
+def _with_comment(vml: bytes) -> bytes:
+    """A workbook with a cell comment (openpyxl writes its box as a VML part), the VML replaced by ``vml``."""
+    openpyxl = pytest.importorskip("openpyxl")
+    from openpyxl.comments import Comment
+
+    book = openpyxl.Workbook()
+    book.active.append(["DATE", "ROUTPUT65Q4", "ROUTPUT66Q1"])
+    book.active.append(["1965:Q1", 600.0, 601.0])
+    book.active["B2"].comment = Comment("revised", "RTDSM")
+    out = io.BytesIO()
+    book.save(out)
+    with zipfile.ZipFile(io.BytesIO(out.getvalue())) as z:
+        parts = {name: z.read(name) for name in z.namelist()}
+    names = [name for name in parts if name.endswith(".vml")]
+    assert names  # the comment's legacy drawing
+    return _zip({**parts, **dict.fromkeys(names, vml)})
+
+
+def test_a_workbook_with_excels_comments_reads():
+    """The RTDSM's workbooks have cell comments, whose VML Excel writes not well formed: openpyxl never parses it,
+    so only a DOCTYPE or entities refuse it."""
+    from pymetrix.ext import philly
+
+    frame = philly.parse_workbook(_with_comment(EXCEL_VML), "ROUTPUT")
+    assert list(frame.columns) == ["1965Q4", "1966Q1"] and frame.iloc[0].tolist() == [600.0, 601.0]
+    with pytest.raises(SpecificationError, match="DOCTYPE"):
+        philly.parse_workbook(_with_comment(NESTED_ENTITIES), "ROUTPUT")
+    with pytest.raises(SpecificationError, match="DOCTYPE"):
+        philly.parse_workbook(_with_comment(b'<!doctype xml [<!ENTITY a "b">]>' + EXCEL_VML), "ROUTPUT")
+    with pytest.raises(SpecificationError, match="DOCTYPE"):
+        philly.parse_workbook(_with_comment(b"<!DOCTYPE x>".decode().encode("utf-16") + EXCEL_VML), "ROUTPUT")
+
+
 # -- a project that is not trusted ------------------------------------------------------------------------------------
 
 

@@ -146,10 +146,19 @@ def _number(value: Any) -> float:
         return np.nan  # "#N/A" and the like
 
 
+def _declares_a_doctype(data: bytes) -> bool:
+    """Whether a part's text has a DOCTYPE or ENTITY declaration anywhere (in UTF-8, a single-byte code or UTF-16)."""
+    text = data.replace(b"\0", b"").upper()
+    return b"<!DOCTYPE" in text or b"<!ENTITY" in text
+
+
 def _check_workbook(content: bytes, variable: str) -> None:
     """Refuse a workbook larger than the download limit, one that would unzip to more than ``MAX_WORKBOOK_MB``
     megabytes or into more than ``MAX_WORKBOOK_PARTS`` parts, and one whose XML declares a DOCTYPE. The sizes are
-    those the zip file declares, which are the most ``zipfile`` (and so openpyxl) reads of each part."""
+    those the zip file declares, which are the most ``zipfile`` (and so openpyxl) reads of each part.
+
+    A VML part (a legacy drawing: the boxes of cell comments) is refused only for a DOCTYPE or ENTITY declaration.
+    Excel writes VML that is not well-formed XML (``<br>`` left open), and openpyxl, reading values, never parses it."""
     import xml.etree.ElementTree as ET
 
     from . import safe_xml
@@ -171,8 +180,13 @@ def _check_workbook(content: bytes, variable: str) -> None:
             raise SpecificationError(f"{what} would unzip to {unzipped / 2**20:.0f} MB, more than the {MAX_WORKBOOK_MB} MB "
                                      "allowed: not read")
         for part in parts:
-            if part.filename.lower().endswith((".xml", ".rels", ".vml")):
+            vml = part.filename.lower().endswith(".vml")
+            if vml or part.filename.lower().endswith((".xml", ".rels")):
                 try:
+                    if vml:
+                        if _declares_a_doctype(archive.read(part)):
+                            raise SpecificationError(f"{what} ({part.filename}) declares a DOCTYPE or entities: not read")
+                        continue
                     with archive.open(part) as f:
                         safe_xml.check(f, f"{what} ({part.filename})")
                 except (zipfile.BadZipFile, OSError, RuntimeError) as exc:
