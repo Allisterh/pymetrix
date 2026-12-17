@@ -64,7 +64,10 @@ SKIP = {"y >", "sample", "span", ", ", "Rows where", "{where}",  # not condition
         # on columns this frame does not have the range of (ids, trade partners): selecting all or none here
         "id >= 1000 and id < 1300", "reporter in ['DEU', 'FRA'] and exports > 0",
     # outlets of confidential price data (tests/test_extension_official_stats.py, pymetrix._capture)
-    "outlet < 20 and price > 5", "outlet == 'Shop 12'"}
+    "outlet < 20 and price > 5", "outlet == 'Shop 12'",
+    # R's is.na and %in% as translated (packages/pymetrix-r/tests/test_expressions.py): missing values and one level,
+    # which this frame (no missing values, few repeated values) selects all or none of
+    "((wage == wage)) and ((educ != 12) or (female == 1))", "(wage != wage)", "educ in [12]"}
 
 
 def _panel() -> Dataset:

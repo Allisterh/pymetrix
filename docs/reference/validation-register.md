@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-440 checks of 257 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+441 checks of 257 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -381,6 +381,7 @@ Each row is one test that checks an estimator or function against something outs
 | `spa` | arch.bootstrap SPA and MCS (wrapped), simulation | the best forecast found; provenance names arch | exact | `tests/test_forecast_evaluation.py::test_spa_and_the_model_confidence_set_find_the_best_forecast` | arch |
 | `spatial_diagnostics` | spreg diagnostics | Moran's I and LM statistics | default | `tests/test_spatial.py::test_diagnostics_against_spreg` | test only: libpysal, spreg |
 | `spatial_regression` | spreg ML_Lag, ML_Error | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_spatial.py::test_against_spreg` | test only: libpysal, spreg |
+| `spatial_regression` | hand likelihood | error model's log likelihood | 1e-10 | `tests/test_spatial.py::test_the_error_likelihood_by_hand_and_lambda_recovered` |  |
 | `spatial_regression` | hand likelihood | log likelihood | 1e-10 | `tests/test_spatial.py::test_the_lag_likelihood_by_hand` |  |
 | `specification_grid` | none | fits other estimators over a grid: checked only against each cell fitted directly (tests/test_specification_sensitivity.py) |  |  |  |
 | `spectrum` | scipy.signal periodogram and Welch | periodogram and spectral estimates | 1e-10 | `tests/test_spectral.py::test_the_periodogram_and_spectra` |  |
