@@ -134,9 +134,11 @@ extend-exclude = ["docs", "examples"]
 # PLW1501: a bad open() mode
 select = ["F", "E9", "B", "PLE", "RUF006", "PLW0120", "PLW0129", "PLW0711", "PLW1501"]
 ignore = [
-    # zip() without strict=: most of the code's zips pair sequences built to the same length a line earlier (names and
-    # columns of one frame, a row and its cells), where strict= would only add noise; the zips where a mismatch would
-    # drop data silently were checked one by one and carry strict=True (or an explicit check with a clear message)
+    # zip() without strict= (467 of them): nearly all pair sequences built to the same length a line or two earlier
+    # (names and columns of one frame, parameters and their standard errors), and a few stop at the shorter on purpose
+    # (a call's arguments against its parameters). The ones that pair what a user or a file gives check the lengths
+    # first, with a message (a subroutine's arguments, a reader's columns); the test suite run with every zip in
+    # pymetrix's code checked for unequal lengths found no other. strict= everywhere would be noise
     "B905",
     "B007",  # an unused loop variable: style (`for name, _ in ...` reads no better)
     "B009",  # getattr(x, "constant"): style

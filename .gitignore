@@ -3,6 +3,10 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .pytest_tmp/
+.mypy_cache/
+.coverage
+.coverage.*
+coverage.xml
 .venv/
 .venv-oldest/
 build/

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The code itself is checked in CI:** a `lint` job runs ruff's bug-finding rules over the repository and mypy over a
+  first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
+  Python 3.13 measures test coverage, keeping `coverage.xml` as an artifact.
+
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
 The main additions, each detailed in its section below:
