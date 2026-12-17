@@ -7,6 +7,11 @@
 - **The code itself is checked in CI:** a `lint` job runs ruff's bug-finding rules over the repository and mypy over a
   first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
   Python 3.13 measures test coverage, keeping `coverage.xml` as an artifact.
+- **The tests stay off the network:** a test that looks up or connects to any host but this machine fails, naming the
+  host, even when the code under test caught the error (`tests/network_guard.py`, for the core's and every plugin's
+  tests; requests through a proxy are judged by the host asked for). Dynare's fs2000 example, which the comparison with
+  Dynare reads, is fetched once by `scripts/fetch_dynare_examples.py` and kept in CI's cache instead of being
+  downloaded by the test.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 
