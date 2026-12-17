@@ -88,6 +88,11 @@ plugins:
 extra_css:
   - assets/extra.css
 
+# Mermaid from the site itself: with `mermaid` defined, Material draws the diagrams with it instead of loading it
+# from unpkg.com, so the pages fetch nothing from elsewhere
+extra_javascript:
+  - assets/javascripts/mermaid.min.js
+
 extra:
   generator: false
   social:

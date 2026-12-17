@@ -69,6 +69,8 @@ INCLUDED_DESIGN = ("design/plugins.md", "design/provenance.md")
 ASSETS = {
     "src/pymetrix_app/icons/pymetrix.png": "assets/logo.png",
     "docs/assets/extra.css": "assets/extra.css",
+    # Mermaid, for the class diagrams, served from the site rather than a CDN (THIRD-PARTY-NOTICES.md: MIT)
+    "docs/assets/javascripts/mermaid-11.17.2.min.js": "assets/javascripts/mermaid.min.js",
 }
 
 # help topics published elsewhere on the site: topic id -> site path
