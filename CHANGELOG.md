@@ -17,6 +17,9 @@
   a module other than NumPy's numerical ones (`np.linalg`, `np.random`, `np.fft`, ...) is now refused as the
   expression runs, and pandas' `eval`, `query`, `apply`, `agg`, `aggregate` and `transform` and the remaining pandas
   writers (`to_html`, `to_string`, `to_latex`, ...) are refused when it is checked.
+- **Spatial diagnostics with a constant alone** (`spatial_diagnostics(data, "y", [], W)`) gave the robust LM tests,
+  which are 0/0 there, as rounding noise: a statistic such as -5e-16 with a p-value of 1. They are now missing values,
+  as for a test that is not defined.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (16 December 2026)
 

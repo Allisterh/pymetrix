@@ -99,8 +99,10 @@ def spatial_diagnostics(data: Dataset, outcome: str, regressors: Sequence[str], 
     d_lag = (e @ Wm @ Y) / s2
     lm_err = d_err**2 / T
     lm_lag = d_lag**2 / (n * J)
-    rlm_lag = (d_lag - d_err) ** 2 / (n * J - T)
-    rlm_err = (d_err - T / (n * J) * d_lag) ** 2 / (T * (1 - T / (n * J)))
+    # the robust forms are 0/0 when W X b lies in X's span (a constant alone, with row-standardised weights): not defined
+    defined = n * J - T > 1e-10 * T
+    rlm_lag = (d_lag - d_err) ** 2 / (n * J - T) if defined else np.nan
+    rlm_err = (d_err - T / (n * J) * d_lag) ** 2 / (T * (1 - T / (n * J))) if defined else np.nan
     rows = [["Moran's I (residuals)", float(I), float(zI), float(2 * sps.norm.sf(abs(zI)))],
             ["LM lag", float(lm_lag), np.nan, float(sps.chi2.sf(lm_lag, 1))],
             ["robust LM lag", float(rlm_lag), np.nan, float(sps.chi2.sf(rlm_lag, 1))],
