@@ -7,8 +7,8 @@ import pytest
 from pymetrix import adapters
 
 
-@pytest.mark.parametrize(("module", "hint"), [("sklearn.linear_model", "pip install pymetrix[ml]"), ("mcp.server.mcpserver", "pip install pymetrix[mcp]"), ("arch.bootstrap", "pip install pymetrix[arch]"),
-                                              ("linearmodels.iv", "pip install pymetrix[panel]"), ("statsmodels.api", "which pymetrix requires")])
+@pytest.mark.parametrize(("module", "hint"), [("sklearn.linear_model", 'pip install "pymetrix[ml]"'), ("mcp.server.mcpserver", 'pip install "pymetrix[mcp]"'), ("arch.bootstrap", 'pip install "pymetrix[arch]"'),
+                                              ("linearmodels.iv", 'pip install "pymetrix[panel]"'), ("statsmodels.api", "which pymetrix requires")])
 def test_require_names_the_install(module, hint, monkeypatch):
     def missing(name, *args, **kw):
         raise ModuleNotFoundError(f"No module named {name!r}")

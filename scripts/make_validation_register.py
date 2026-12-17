@@ -202,7 +202,7 @@ def as_markdown(rows: list[dict[str, str]]) -> str:
            "another program's recorded output, a published table, a closed form, a hand calculation or recovery from "
            "simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "
            "\"Default\" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs "
-           "beyond the core install (`pip install pymetrix[...]`); \"test only\" libraries are references, not "
+           "beyond the core install (`pip install \"pymetrix[...]\"`); \"test only\" libraries are references, not "
            "dependencies.", "",
            f"{len(rows) - len(NO_REFERENCE)} checks of {len(covered)} estimators and functions; "
            f"{len(NO_REFERENCE)} public estimators have no outside reference yet (rows with reference \"none\").", "",

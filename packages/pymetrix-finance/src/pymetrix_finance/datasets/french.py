@@ -91,14 +91,12 @@ def _get(url: str) -> bytes:
 
 
 def _read_capped(response: Any, url: str) -> bytes:
-    """A response's body, refused once it is larger than pymetrix's download limit (``PYMETRIX_MAX_DOWNLOAD_MB``, else
-    200 MB, as the core's connectors use), read in chunks."""
-    given = os.environ.get("PYMETRIX_MAX_DOWNLOAD_MB", "").strip()
-    try:
-        mb = float(given) if given else 200.0
-    except ValueError:
-        mb = 200.0
-    limit = int((mb if mb > 0 else 200.0) * 2**20)
+    """A response's body, read in chunks, refused (``DownloadTooLarge``) once it is larger than the download limit the
+    core's connectors use (``pymetrix.ext.connectors.download_limit``: ``set_download_limit(mb)``'s, else
+    ``PYMETRIX_MAX_DOWNLOAD_MB``'s, else 200 MB)."""
+    from pymetrix.ext.connectors import DownloadTooLarge, download_limit  # both in pymetrix 0.1.0a29, this plugin's floor
+
+    limit = download_limit()
     declared = str(getattr(response, "headers", {}).get("Content-Length") or "").strip()
     too_large = declared.isdigit() and int(declared) > limit
     chunks, total = [], 0
@@ -108,8 +106,8 @@ def _read_capped(response: Any, url: str) -> bytes:
         chunks.append(chunk)
     if not too_large:
         return b"".join(chunks)
-    raise ConnectionError(f"the answer from {url} is larger than the download limit of {limit / 2**20:g} MB, so it was "
-                          "not read (PYMETRIX_MAX_DOWNLOAD_MB sets another)")
+    raise DownloadTooLarge(f"the answer from {url} is larger than the download limit of {limit / 2**20:g} MB, so it was "
+                           "not read (pymetrix.ext.connectors.set_download_limit(mb) or PYMETRIX_MAX_DOWNLOAD_MB sets another)")
 
 
 def monthly_table(text: str) -> pd.DataFrame:

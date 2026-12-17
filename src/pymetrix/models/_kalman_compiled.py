@@ -1,4 +1,4 @@
-"""The Kalman filter's sequential loops compiled by numba, when it is installed (``pip install pymetrix[fast]``).
+"""The Kalman filter's sequential loops compiled by numba, when it is installed (``pip install "pymetrix[fast]"``).
 
 Never required: without numba (or with ``COMPILED = "off"``, or the environment variable ``PYMETRIX_NUMBA=0``) the
 same recursions run in NumPy (``pymetrix.models.kalman_score``) and statsmodels' compiled filter gives the plain log

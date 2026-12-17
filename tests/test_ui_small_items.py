@@ -8,6 +8,7 @@ import pytest
 
 from pymetrix import Dataset
 from pymetrix.commands import COMMANDS, Session
+from test_series_browser import net  # noqa: F401 - every request answered from a fixture
 
 
 @pytest.fixture(scope="module")
@@ -129,7 +130,7 @@ def test_the_demo_picker_lists_short_lines(app, monkeypatch):
         window.close()
 
 
-def test_the_series_browser_gives_fred_the_width(app):
+def test_the_series_browser_gives_fred_the_width(app, net):  # the SDMX list read from a fixture, not the ECB
     from pymetrix.ui.series_browser_qt import series_browser
 
     browser = series_browser(Session())

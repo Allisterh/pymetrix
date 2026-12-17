@@ -201,7 +201,7 @@ def test_the_checker_finds_a_wrong_path_and_passes_right_ones():
     assert bad_paths("In the app: **Estimate →\n  Nonlinear → Bilinear model…**", tree, TOPS) == ["Estimate → nonlinear → Bilinear model…"]
     assert bad_paths("Help → About PyMetrix; Finance → Anything (no plugin)", tree, TOPS) == []
     assert bad_paths("the figure's Edit… → Style", tree, TOPS) == []
-    plugin = "The **Guide** panel (`pymetrix-guide`; `pip install pymetrix[guide]`): View → Guide."
+    plugin = 'The **Guide** panel (`pymetrix-guide`; `pip install "pymetrix[guide]"`): View → Guide.'
     tree["View"] = {"workspace": {}}
     assert bad_paths(plugin, tree, TOPS) == ["View → Guide"]
     assert bad_paths(plugin + "\n\nAnd View → Nothing.", tree, TOPS, ["guide"]) == ["View → Nothing"]

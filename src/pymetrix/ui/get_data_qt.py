@@ -920,4 +920,4 @@ def _needs_qt() -> None:
     try:
         import PySide6.QtWidgets  # noqa: F401
     except ImportError as exc:
-        raise ImportError("the desktop UI needs PySide6: pip install pymetrix[qt]") from exc
+        raise ImportError('the desktop UI needs PySide6: pip install "pymetrix[qt]"') from exc

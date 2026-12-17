@@ -16,7 +16,7 @@ or any result object (estimates, VARs, forecasts, rounds, backtests...), which a
 same tables and graph as its window. Each result's provenance (data vintages, sample,
 method, package version) is listed in an appendix, so a report says where every number
 came from. Excel puts each table on its own sheet, with a contents sheet; Word (needs
-``python-docx``: ``pip install pymetrix[report]``), HTML and Markdown follow the report's order;
+``python-docx``: ``pip install "pymetrix[report]"``), HTML and Markdown follow the report's order;
 Markdown writes its figures as PNG files in a folder beside it.
 
 A report is built from results' views, which are built from their named fields, never from
@@ -387,7 +387,7 @@ class Report:
             from openpyxl.styles import Alignment, Font
             from openpyxl.worksheet.hyperlink import Hyperlink
         except ImportError as exc:
-            raise ImportError("Excel reports need openpyxl: pip install pymetrix[report]") from exc
+            raise ImportError('Excel reports need openpyxl: pip install "pymetrix[report]"') from exc
 
         wb = Workbook()
         contents = wb.active
@@ -482,7 +482,7 @@ class Report:
             import docx
             from docx.shared import Inches, Pt
         except ImportError as exc:
-            raise ImportError("Word reports need python-docx: pip install pymetrix[report]") from exc
+            raise ImportError('Word reports need python-docx: pip install "pymetrix[report]"') from exc
 
         doc = docx.Document()
         doc.core_properties.title = self.title

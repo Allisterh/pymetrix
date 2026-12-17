@@ -1,6 +1,6 @@
 """PySide6 desktop frontend: menus and dialogs generated from the command registry.
 
-Run with ``pymetrix-gui`` after ``pip install pymetrix[qt]``.
+Run with ``pymetrix-gui`` after ``pip install "pymetrix[qt]"``.
 """
 
 from __future__ import annotations
@@ -3630,7 +3630,7 @@ def main_window(session: Session) -> Any:
         immediate = console_qt.Immediate(session, lambda record: after_code(record))
         immediate_dock.setWidget(immediate.widget)
     else:
-        immediate_dock.setWidget(Qt.QLabel("  The Immediate window needs qtconsole:  pip install pymetrix[qt]"))
+        immediate_dock.setWidget(Qt.QLabel('  The Immediate window needs qtconsole:  pip install "pymetrix[qt]"'))
     window.addDockWidget(QtNS.DockWidgetArea.BottomDockWidgetArea, immediate_dock)
     window.tabifyDockWidget(script_dock, immediate_dock)
     problems_view = Qt.QTreeWidget()  # what needs attention: out-of-date results, cautions, failures, warnings

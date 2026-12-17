@@ -17,7 +17,7 @@ Each is judged as the regression learners are, by expanding-window cross-validat
 ``folds`` windows, each fitted on the periods before it and scored on its own later periods, so every score is of a
 probability made without the outcome it predicts. A window whose training periods hold a single class is not scored
 (the summary says so). The in-sample scores, which flatter flexible learners, are shown beside them and labelled.
-Returns a ``FittedClassifier``. Install with ``pip install pymetrix[ml]``.
+Returns a ``FittedClassifier``. Install with ``pip install "pymetrix[ml]"``.
 """
 
 from __future__ import annotations

@@ -21,7 +21,7 @@ def notebook(markdown: str) -> dict:
         if not text:
             continue
         kind = "code" if i % 2 else "markdown"
-        cell = {"cell_type": kind, "metadata": {}, "source": text.splitlines(keepends=True)}
+        cell = {"cell_type": kind, "id": f"cell-{len(cells) + 1}", "metadata": {}, "source": text.splitlines(keepends=True)}
         if kind == "code":
             cell.update(execution_count=None, outputs=[])
         cells.append(cell)

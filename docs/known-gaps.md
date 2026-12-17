@@ -8,8 +8,8 @@ blocking you, say so: that is how priorities get set.
 ## Project and release
 
 - **A development build, pre-release on PyPI.** pymetrix 0.1.0a29 is on PyPI (`pip install --pre pymetrix`), and so
-  are the plugins pymetrix-finance (0.1.0a5), pymetrix-eviews (0.1.0a4), pymetrix-guide, pymetrix-labbook and
-  pymetrix-macro (0.1.0a3), and pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a2; `pip install --pre pymetrix-seasonal`, say); pymetrix-psets, pymetrix-ha,
+  are the plugins pymetrix-finance and pymetrix-eviews (0.1.0a5), pymetrix-macro (0.1.0a4),
+  pymetrix-guide and pymetrix-labbook (0.1.0a3), and pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a2; `pip install --pre pymetrix-seasonal`, say); pymetrix-psets, pymetrix-ha,
   pymetrix-r, pymetrix-official-stats and pymetrix-text are installed from the repository. Alpha versions: APIs may still change. No installer yet; see [installing pymetrix](install.md). A one-step installer for
   locked-down Windows machines is not started (proposed in a [design note](design/windows-installer.md)); `pymetrix-gui --shortcut` makes a desktop shortcut once installed.
 - **One developer so far.** Most code was written quickly, with AI assistance, and checked

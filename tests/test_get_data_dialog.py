@@ -472,7 +472,7 @@ def test_without_qt_the_dialogs_say_what_to_install(entry, monkeypatch):
     opener = getattr(importlib.import_module(f"pymetrix.ui.{module}"), name)
     for mod in ("PySide6", "PySide6.QtWidgets", "PySide6.QtCore"):
         monkeypatch.setitem(sys.modules, mod, None)
-    with pytest.raises(ImportError, match=r"pip install pymetrix\[qt\]"):
+    with pytest.raises(ImportError, match=r'pip install "pymetrix\[qt\]"'):
         opener(Session())
 
 

@@ -208,3 +208,15 @@ def test_the_citation_names_the_current_version():
     assert f'version: "{version}"' in cff
     assert re.search(r'^date-released: "\d{4}-\d{2}-\d{2}"$', cff, re.MULTILINE)
     assert f"(Version {version})" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def test_install_commands_with_extras_are_quoted():
+    """``pip install pymetrix[qt]`` fails in zsh (macOS's shell), which reads the brackets as a pattern: every command
+    shown to users (docs, READMEs, messages, docstrings) quotes the requirement, ``pip install "pymetrix[qt]"``."""
+    unquoted = re.compile(r"pip install(?: -{1,2}[\w-]+)* [\w.-]*\[")
+    places = [ROOT / "README.md", ROOT / "PYPI.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "src").rglob("*.py"),
+              *(ROOT / "src").rglob("*.md"), *(ROOT / "examples").rglob("*.md"), *(ROOT / "packages").glob("*/README.md"),
+              *(ROOT / "packages").glob("*/docs/*.md"), *(ROOT / "packages").glob("*/src/**/*.py")]
+    found = [f"{p.relative_to(ROOT)}:{i}" for p in places for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+             if unquoted.search(line)]
+    assert not found, f"quote the requirement (pip install \"pkg[extra]\"): {found}"

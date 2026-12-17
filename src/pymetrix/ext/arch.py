@@ -46,7 +46,7 @@ PLUGIN = PluginInfo(
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
     description="EGARCH, TARCH, FIGARCH and APARCH volatility models; skewed-t and GED errors; unit-root tests",
-    install="pip install pymetrix[arch]",
+    install='pip install "pymetrix[arch]"',
 )
 
 _ARCH = Widget("number", min=0, max=10, help="lags of the shocks (ARCH terms)")

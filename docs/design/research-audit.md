@@ -336,7 +336,7 @@ outside it. There are two ways to narrow the gap:
 ## Decisions needed
 
 1. **Is the lab book installed by default?** As a plugin, it cannot be on for every project. *Decided (November
-   2026):* not yet. It stays a separate add-in, installed on purpose (`pip install pymetrix[labbook]`), and is not in
+   2026):* not yet. It stays a separate add-in, installed on purpose (`pip install "pymetrix[labbook]"`), and is not in
    `[all]` while it is at this stage. The save log shows where it was not installed.
 2. **Typed code in audited projects:** refused, or recorded as trusted but not replayed. *Recommended:* recorded and
    counted (design question 2).

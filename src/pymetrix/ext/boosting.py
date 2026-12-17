@@ -11,7 +11,7 @@ importance, SHAP values (``fit.shap()``), conformal intervals (``fit.conformal(.
 runs on one thread with its reproducible settings, so the same seed gives the same fit on every run. Double machine
 learning takes them as nuisance learners (``learner="lightgbm"`` or ``learner=XGBoost(...)``).
 
-Install with ``pip install pymetrix[lightgbm]`` or ``pip install pymetrix[xgboost]``.
+Install with ``pip install "pymetrix[lightgbm]"`` or ``pip install "pymetrix[xgboost]"``.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ LIGHTGBM_PLUGIN = PluginInfo(
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
     description="Gradient-boosted trees from LightGBM",
-    install="pip install pymetrix[lightgbm]",
+    install='pip install "pymetrix[lightgbm]"',
 )
 XGBOOST_PLUGIN = PluginInfo(
     name="pymetrix-xgboost",
@@ -49,7 +49,7 @@ XGBOOST_PLUGIN = PluginInfo(
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
     description="Gradient-boosted trees from XGBoost",
-    install="pip install pymetrix[xgboost]",
+    install='pip install "pymetrix[xgboost]"',
 )
 
 __all__ = ["LightGBM", "LightGBMClassifier", "XGBoost", "XGBoostClassifier"]

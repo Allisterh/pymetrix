@@ -234,7 +234,7 @@ class FitTargetedPredictors(_Runs, Command):
             import importlib.util
 
             if importlib.util.find_spec("sklearn") is None:
-                errors.append("the elastic net needs scikit-learn (pip install pymetrix[ml]); choose lars for soft thresholding without it")
+                errors.append('the elastic net needs scikit-learn (pip install "pymetrix[ml]"); choose lars for soft thresholding without it')
         return errors
 
     def to_call(self) -> Any:

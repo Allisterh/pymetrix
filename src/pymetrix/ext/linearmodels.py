@@ -42,7 +42,7 @@ PLUGIN = PluginInfo(
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
     description="LIML, IV-GMM and panel estimators (random effects, between, first difference, Fama-MacBeth)",
-    install="pip install pymetrix[panel]",
+    install='pip install "pymetrix[panel]"',
 )
 
 

@@ -7,7 +7,7 @@ replays. See docs/notes/mcp-server.md.
 
 Closed by default: no Python code, no file writes and no network data unless the server is started with
 ``--allow-code``, ``--allow-writes`` or ``--allow-network``, and every file it reads or writes must be inside its root
-folder. Run it with ``pymetrix-mcp`` (``pip install pymetrix[mcp]``); a client configuration such as Claude Desktop's::
+folder. Run it with ``pymetrix-mcp`` (``pip install "pymetrix[mcp]"``); a client configuration such as Claude Desktop's::
 
     {"mcpServers": {"pymetrix": {"command": "pymetrix-mcp", "args": ["--root", "C:/work/forecasts"]}}}
 """

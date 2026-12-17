@@ -18,7 +18,7 @@ nearest neighbours as local averaging) return a ``FittedLearner``: in-sample fit
 equations with lags of their own target are built recursively from their own earlier forecasts.
 
 Bundled with pymetrix; written against the Extension API only, so it can move to its own package unchanged.
-Install with ``pip install pymetrix[ml]``.
+Install with ``pip install "pymetrix[ml]"``.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ PLUGIN = PluginInfo(
     maintainer="Geoffrey Heenan",
     description=("Ridge, lasso, elastic net and bagging; decision trees, random forests, extra trees, boosted trees, neural networks, "
                  "nearest neighbours and support vector machines, as regressions and classifiers"),
-    install="pip install pymetrix[ml]",
+    install='pip install "pymetrix[ml]"',
 )
 
 __all__ = ["Bagging", "DecisionTree", "ElasticNet", "ExtraTrees", "FittedLearner", "GradientBoosting", "Lasso", "NearestNeighbours",

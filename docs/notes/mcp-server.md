@@ -1,6 +1,6 @@
 # An MCP server for pymetrix
 
-Design note, 18 October 2026. **Status: stage 1 built** (`pymetrix.mcp_server`, `pip install pymetrix[mcp]`).
+Design note, 18 October 2026. **Status: stage 1 built** (`pymetrix.mcp_server`, `pip install "pymetrix[mcp]"`).
 
 ## Why
 

@@ -344,3 +344,20 @@ def test_install_refuses_a_download_over_the_limit(monkeypatch, tmp_path):
     with pytest.raises(ConnectionError, match="download limit"):
         jdemetra.install(str(tmp_path / "jars"))
     assert not list((tmp_path / "jars").glob("*"))
+
+
+def test_install_follows_the_download_limit_set_for_the_session(monkeypatch, tmp_path):
+    """set_download_limit(), the core's, caps the jars as it caps the core's connectors."""
+    from pymetrix.ext.connectors import DownloadTooLarge, set_download_limit
+
+    big = b"x" * 2**20
+    monkeypatch.setattr(jdemetra, "JARS", {"x.jar": ("g/x/1", hashlib.sha1(big).hexdigest())})
+    monkeypatch.delenv("PYMETRIX_MAX_DOWNLOAD_MB", raising=False)
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout: io.BytesIO(big))
+    try:
+        set_download_limit(0.25)
+        with pytest.raises(DownloadTooLarge, match="set_download_limit"):
+            jdemetra.install(str(tmp_path / "jars"))
+        assert not list((tmp_path / "jars").glob("*"))
+    finally:
+        set_download_limit(None)

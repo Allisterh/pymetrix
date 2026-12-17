@@ -99,5 +99,5 @@ def test_missing_writers_say_which_extra_installs_them(monkeypatch, tmp_path):
     from pymetrix import Report
 
     monkeypatch.setitem(sys.modules, "openpyxl", None)  # as if not installed
-    with pytest.raises(ImportError, match=r"pip install pymetrix\[report\]"):
+    with pytest.raises(ImportError, match=r'pip install "pymetrix\[report\]"'):
         Report("x").save(tmp_path / "r.xlsx")

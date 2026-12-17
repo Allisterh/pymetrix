@@ -16,6 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from pymetrix import Dataset, Equation, Model  # noqa: E402
 from pymetrix.commands import FitEquation, DefineEquation, Session, SolveModel  # noqa: E402
 from pymetrix.models.solvers import GaussSeidel, Newton  # noqa: E402
+from test_series_browser import net  # noqa: E402,F401 - every request answered from a fixture
 
 Role = QtWidgets.QFormLayout.ItemRole
 
@@ -135,7 +136,7 @@ def test_the_default_step_is_unchanged(app, session):
         d.close()
 
 
-def test_browse_series_names_the_provider_once(app):
+def test_browse_series_names_the_provider_once(app, net):  # the World Bank's and the ECB's lists from fixtures
     """With SDMX chosen, the row read "Provider [SDMX]  Provider [ECB]": the second is the source (ECB, IMF...),
     source= in connectors.search, as it is called for the World Bank."""
     from pymetrix.ui.series_browser_qt import SeriesBrowser

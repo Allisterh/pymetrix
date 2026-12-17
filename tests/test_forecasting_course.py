@@ -30,12 +30,12 @@ def start_here() -> str:
         current.append(line)
     sections.append(current)
     cells = []
-    for lines in sections:
+    for i, lines in enumerate(sections, 1):
         while lines and not lines[-1].strip():
             lines.pop()
         source = [line + "\n" for line in lines]
         source[-1] = source[-1].rstrip("\n")
-        cells.append({"cell_type": "markdown", "metadata": {}, "source": source})
+        cells.append({"cell_type": "markdown", "id": f"section-{i}", "metadata": {}, "source": source})
     nb = {"cells": cells, "metadata": {"kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
                                        "language_info": {"name": "python"}, "pymetrix": meta},
           "nbformat": 4, "nbformat_minor": 5}
@@ -125,6 +125,35 @@ def test_the_reference_helpers_notice_when_a_lab_changes(tmp_path):
     lab.write_text(json.dumps(nb), encoding="utf-8")
     with pytest.raises(AssertionError, match="no longer has"):
         check_api_reference(lab)
+
+
+def test_the_reference_cell_has_an_id_that_rewriting_keeps(tmp_path):
+    # nbformat 4.5 notebooks need an id on every cell (nbformat warns, and will refuse them, otherwise)
+    from pymetrix.testing import write_api_reference
+
+    lab = tmp_path / "lab.ipynb"
+    cell = {"cell_type": "code", "execution_count": None, "id": "first", "metadata": {}, "outputs": [],
+            "source": ["from pymetrix import Dataset\n", "data = Dataset.example('sample_macro')"]}
+    lab.write_text(json.dumps({"cells": [cell], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}), encoding="utf-8")
+    assert write_api_reference(lab)
+    nb = json.loads(lab.read_text(encoding="utf-8"))
+    given = nb["cells"][-1]["id"]
+    nb["cells"][0]["source"].append("\ndata = data.with_series(ly='log(y)')")
+    lab.write_text(json.dumps(nb), encoding="utf-8")
+    assert write_api_reference(lab)  # the reference changes, its id does not
+    assert json.loads(lab.read_text(encoding="utf-8"))["cells"][-1]["id"] == given
+
+
+def test_every_notebook_in_the_repository_has_cell_ids():
+    nbformat = pytest.importorskip("nbformat")
+    root = Path(__file__).parents[1]
+    notebooks = [p for folder in ("examples", "docs", "packages") for p in (root / folder).rglob("*.ipynb")
+                 if ".ipynb_checkpoints" not in p.parts]
+    assert len(notebooks) >= 14
+    for path in notebooks:
+        nb = json.loads(path.read_text(encoding="utf-8"))
+        assert all("id" in cell for cell in nb["cells"]), f"{path.relative_to(root)}: a cell has no id"
+        nbformat.validate(nbformat.from_dict(nb))
 
 
 @pytest.mark.parametrize("path", [*LABS, START], ids=lambda p: p.name)

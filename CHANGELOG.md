@@ -31,6 +31,29 @@
   that the links resolve. `mkdocs.yml` adds the `mermaid` fence (pymdownx.superfences; Material renders it, no new
   dependency), lists the class pages under `not_in_nav` and sets autorefs' `resolve_closest`.
 
+### Changed
+
+- **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
+  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release.
+
+### Fixed
+
+- **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
+  id, which nbformat 4.5 requires: nbformat warned that they would be refused. `pymetrix.testing.write_api_reference`
+  gives the reference cell an id and keeps it when it rewrites the cell.
+- **Install commands with extras are quoted** (`pip install "pymetrix[qt]"`) in the messages, the help, the docs and
+  the READMEs: zsh, macOS's shell, read `pip install pymetrix[qt]` as a file pattern and refused it.
+- **pymetrix-finance and pymetrix-seasonal follow `set_download_limit`.** The French data library's files and
+  JDemetra+'s libraries were capped only by `PYMETRIX_MAX_DOWNLOAD_MB`; they now read the limit the core's connectors
+  use (`pymetrix.ext.connectors.download_limit`), so a limit set for the session holds there too, and a download
+  over it raises `DownloadTooLarge`, as the connectors do.
+- **Catalogues' answers remembered for the session expire** after as long as the disk cache keeps a search (24 hours,
+  or `configure_cache(search_ttl=...)`): they were kept until the app closed, so a Get data or Series browser left
+  open for days showed what the provider listed when it first asked.
+- **`philly://` workbooks with cell comments read.** Their comment boxes are VML, which Excel writes as XML that is
+  not well formed, and the workbook check refused them as "not well-formed XML". A VML part is now refused only if it
+  declares a DOCTYPE or entities (openpyxl never parses it); every other part is checked as before.
+
 ### Reports
 
 - **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the

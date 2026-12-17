@@ -121,7 +121,7 @@ class ExportReport(Command):
     the decimals in tables; the sample limits the dates drawn in figures. An appendix lists where the numbers come
     from: data vintages, samples, methods and the pymetrix version. Plugins' notes (Advanced) add a line about each
     result from a plugin, such as the lab book's count of the specifications tried. Word reports need python-docx
-    (pip install pymetrix[report]).
+    (pip install "pymetrix[report]").
     """
 
     topics: ClassVar[tuple[str, ...]] = ("reports",)

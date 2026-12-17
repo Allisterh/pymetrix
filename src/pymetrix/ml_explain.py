@@ -16,7 +16,7 @@ with every subset of regressors evaluated (exact) when there are at most ten, an
 orderings (the permutation explainer). SHAP values describe the fitted model, not causal effects: correlated
 regressors share credit in ways that depend on how absence is defined.
 
-The work is done by the ``shap`` package (``pip install pymetrix[shap]``).
+The work is done by the ``shap`` package (``pip install "pymetrix[shap]"``).
 """
 
 from __future__ import annotations

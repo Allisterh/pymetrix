@@ -25,7 +25,7 @@ def _widgets():
     try:
         import ipywidgets
     except ImportError as exc:
-        raise ImportError("Jupyter forms need ipywidgets: pip install pymetrix[jupyter]") from exc
+        raise ImportError('Jupyter forms need ipywidgets: pip install "pymetrix[jupyter]"') from exc
     return ipywidgets
 
 

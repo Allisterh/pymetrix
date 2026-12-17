@@ -16,7 +16,7 @@ from. Writing the report is a recorded step, so the script writes it again.
   test its residuals](estimate-and-test-an-equation.md): its summary and graph, and the table of its residuals'
   tests.
 - The format. HTML and Markdown need nothing more; Excel puts each table on a sheet of its own, with the numbers as
-  numbers; Word needs python-docx (`pip install pymetrix[report]`).
+  numbers; Word needs python-docx (`pip install "pymetrix[report]"`).
 
 ## In the app
 

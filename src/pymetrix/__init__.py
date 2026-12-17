@@ -218,7 +218,7 @@ __all__ = [
 ]
 
 
-# the finance plugin's names, when it is installed (pip install pymetrix[finance]): from pymetrix import value_at_risk
+# the finance plugin's names, when it is installed (pip install "pymetrix[finance]"): from pymetrix import value_at_risk
 _FINANCE = ('AbnormalReturns', 'BlackLittermanPosterior', 'CDSCurve', 'FactorModel', 'FittedCopula', 'FittedDCCCopula', 'FittedDNS', 'FittedHAR', 'FittedMGARCH', 'FittedTVCopula', 'FittedVine', 'FittedVolSurface', 'MertonModel', 'OptionValuation', 'Performance', 'Portfolio', 'RiskContributions', 'RiskForecast', 'StrategyBacktest', 'VolatilitySmile', 'YieldCurve', 'abnormal_returns', 'backtest_strategy', 'black_litterman', 'bond_measures', 'cds_curve', 'compare_copulas', 'copula', 'dcc_copula', 'dynamic_nelson_siegel', 'factor_model', 'har', 'heston_price', 'implied_volatility', 'merton', 'merton_point', 'mgarch', 'optimize_portfolio', 'option_price', 'performance', 'realized_measures', 'returns', 'risk_contributions', 'risk_parity_weights', 'tv_copula', 'value_at_risk', 'vine_copula', 'vol_surface', 'yield_curve')
 
 
@@ -251,6 +251,6 @@ def __getattr__(name: str):
         try:
             import pymetrix_finance
         except ImportError:
-            raise AttributeError(f"pymetrix.{name} is in the finance plugin: pip install pymetrix[finance]") from None
+            raise AttributeError(f'pymetrix.{name} is in the finance plugin: pip install "pymetrix[finance]"') from None
         return getattr(pymetrix_finance, name)
     raise AttributeError(f"module 'pymetrix' has no attribute {name!r}")
