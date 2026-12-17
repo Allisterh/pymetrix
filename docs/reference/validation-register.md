@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-454 checks of 265 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+455 checks of 265 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -151,6 +151,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Equation` | hand recursion | weighted AR dynamic forecast variance | 1e-10 | `tests/test_sweep_numerical.py::test_weighted_autoregression_propagates_each_period_variance_with_its_own_weight` |  |
 | `Equation` | statsmodels WLS | log likelihood, AIC, BIC under rescaled weights | 1e-10 | `tests/test_sweep_numerical.py::test_weighted_likelihood_is_in_observation_units` |  |
 | `Equation` | statsmodels WLS get_prediction with future weights | weighted forecast standard errors, static and dynamic | 1e-10 | `tests/test_sweep_numerical.py::test_wls_forecast_se_uses_future_weights_in_target_units` |  |
+| `event_study` | linearmodels PanelOLS (entity and time effects, clustered by entity, group_debias) | leads and lags and their standard errors | 1e-10 | `tests/test_outside_references.py::test_the_event_study_is_panelols_with_two_way_effects` | panel |
 | `event_study` | recovery from simulation (the policy_panel example, true effect 2) | leads near zero, lags near the true effect | 3 s.e. | `tests/test_treatment.py::test_the_policy_panel_and_its_event_study` |  |
 | `event_windows` | hand-built cases (Bussiere and Fratzscher 2006) | target, sample and status | exact | `tests/test_signals.py::test_event_windows_by_hand` |  |
 | `ExponentialSmoothing` | hand recursion | damped-trend forecasts | 1e-8 | `tests/test_ets.py::test_damped_trend_forecasts_by_hand` |  |
@@ -261,7 +262,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Newton` | Newton period by period on a backward-looking model | solved path | default | `packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_equals_newton_on_a_backward_model` |  |
 | `Newton` | the data the model was built from | solved paths and identities | default | `tests/test_models.py::test_solve_reproduces_the_data` |  |
 | `Newton` | the joint (unblocked) solution | solved paths | 1e-10 | `tests/test_solver_options.py::test_blocks_give_the_joint_solution` |  |
-| `nonparametric_autoregression` | hand kernel regression on the lags | fitted values | 1e-12 | `tests/test_nonparametric.py::test_nonparametric_autoregression` |  |
+| `nonparametric_autoregression` | statsmodels KernelReg (local linear) on the lags | fitted values | 1e-12 | `tests/test_nonparametric.py::test_nonparametric_autoregression` |  |
 | `NormalWishart` | closed form limits (loose prior near least squares, tight near the prior) | posterior means | 0.01 | `tests/test_bvar_independent.py::test_the_prior_shrinks_as_documented` |  |
 | `nowcast_backtest` | hand calculation | errors and RMSE by horizon | 1e-12 | `tests/test_nowcast_backtest.py::test_rmse_by_horizon_by_hand` |  |
 | `nowcast_refresh` | none | runs nowcasts and news day by day: checked only against those run directly (tests/test_nowcast_refresh.py) |  |  |  |

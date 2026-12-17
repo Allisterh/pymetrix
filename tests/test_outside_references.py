@@ -21,6 +21,8 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
   a constant), each VAR cell's orthogonalised response and BIC against statsmodels' VAR.
 - ``rdd``: rdrobust's conventional estimate at the same bandwidth, recorded; the standard error is HC1 of the pooled
   regression, rdrobust's HC0 times sqrt(n / (n - 4)).
+- ``event_study``: linearmodels' PanelOLS with entity and time effects on the same binned leads and lags, clustered by
+  entity (with linearmodels' ``group_debias``).
 """
 
 from __future__ import annotations
@@ -394,3 +396,28 @@ def test_the_discontinuity_is_rdrobusts_conventional_estimate():
         assert (rd.n_left, rd.n_right) == (left, right)
         assert rd.estimate == pytest.approx(jump, rel=1e-10)
         assert rd.se == pytest.approx(se * np.sqrt(n / (n - 4)), rel=1e-10)
+
+
+@pytest.mark.reference("event_study", ref="linearmodels PanelOLS (entity and time effects, clustered by entity, group_debias)",
+                       what="leads and lags and their standard errors", tol="1e-10")
+def test_the_event_study_is_panelols_with_two_way_effects():
+    pytest.importorskip("linearmodels")
+    from linearmodels import PanelOLS
+
+    data = pm.Dataset.example("policy_panel")
+    study = pm.event_study(data, "y", "d", window=(-3, 3))
+    frame = data.frame
+    year = np.asarray(pd.PeriodIndex(frame.index.get_level_values("year")).year)
+    position = pd.Series(year, index=frame.index)
+    first = position.where(frame["d"] == 1).groupby(level="state").transform("min")  # each state's first treated year
+    relative = (position - first).clip(-3, 3)  # periods beyond the window gathered at its ends
+    leads_lags = (-3, -2, 0, 1, 2, 3)  # -1 the reference
+    X = pd.DataFrame({f"r{r}": ((relative == r) & first.notna()).astype(float).to_numpy() for r in leads_lags},
+                     index=pd.MultiIndex.from_arrays([frame.index.get_level_values("state"), year]))
+    y = pd.Series(frame["y"].to_numpy(), index=X.index)
+    ref = PanelOLS(y, X, entity_effects=True, time_effects=True).fit(cov_type="clustered", cluster_entity=True,
+                                                                     group_debias=True)
+    names = list(study.fit.params.names)
+    assert names[:6] == ["rel_m3", "rel_m2", "rel_0", "rel_1", "rel_2", "rel_3"]
+    np.testing.assert_allclose(study.fit.params.values[:6], ref.params.to_numpy(), rtol=1e-10)
+    np.testing.assert_allclose(study.fit.params.se[:6], ref.std_errors.to_numpy(), rtol=1e-10)
