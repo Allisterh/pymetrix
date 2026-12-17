@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install pymetrix[...]`); "test only" libraries are references, not dependencies.
 
-448 checks of 261 estimators and functions; 11 public estimators have no outside reference yet (rows with reference "none").
+449 checks of 261 estimators and functions; 11 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@ Each row is one test that checks an estimator or function against something outs
 | `cox_survival_curves` | statsmodels PHReg baseline cumulative hazard (Breslow) | baseline hazard and survival curves | 1e-12 | `tests/test_survival_completion.py::test_cox_curves_baseline_is_statsmodels_breslow_hazard` |  |
 | `cox_test` | statsmodels compare_j_test, compare_cox | statistics and p-values | 1e-10 (p 1e-8) | `tests/test_regression_extras.py::test_non_nested_against_statsmodels` |  |
 | `cross_spectrum` | closed form (known gain and coherence of a filtered series) | gain and coherence | 0.02 | `tests/test_spectral.py::test_coherence_and_gain` |  |
+| `cumulative_incidence` | lifelines 0.30.3 AalenJohansenFitter, recorded | cumulative incidence of each cause, its delta-method variance and log(-log) interval | 1e-12 | `tests/test_outside_references.py::test_cumulative_incidence_is_lifelines_aalen_johansen` |  |
 | `cumulative_incidence` | the Aalen-Johansen variance formula by hand loops | cumulative incidence and its variance | 1e-13 | `tests/test_survival_completion.py::test_cumulative_incidence_variance_by_its_formula` |  |
 | `CycleDating` | hand calculation of Harding and Pagan's (2002) phase statistics | durations, amplitudes, cumulative movements, excess, steepness, phases | 1e-12 | `tests/test_cycles.py::test_phase_statistics_by_hand` |  |
 | `date_cycles` | hand-built quarterly series with known turning points (Harding and Pagan 2002 rules) | peaks and troughs, each censoring rule at its boundary | exact | `tests/test_cycles.py::test_bbq_censoring_rules_at_their_boundaries` |  |
