@@ -101,6 +101,8 @@ def test_table_9_2_price_updating_weights():
         assert abs(frame.loc[mine, "weight"].sum() / 206.883 * 100 - classes.at[code, "normalized"]) <= bound / 2 + 0.005
 
 
+@pytest.mark.reference("pymetrix_official_stats.price_index", ref="published (ILO et al. CPI Manual 2020, Table 9.4, p. 207)",
+                       what="Young and Lowe class indices with a new price reference period", tol="the rounding of the printed inputs")
 def test_table_9_4_young_and_lowe_with_a_new_price_reference_period():
     """Table 9.4: the classes' January 2018 indices, December 2017 = 100, from the items' with the 2015 shares (Young,
     column E, equation 9.8) and with the shares price-updated to December 2017 (Lowe, column G, equation 9.9). The

@@ -32,6 +32,8 @@ EXPECTED_8 = read("cpi_manual_2020_tables_8_6_8_8_indices.csv")
 
 @pytest.mark.parametrize("row", EXPECTED_8.to_dict("records"),
                          ids=lambda r: f"{r['table']}{r['part'] or ''}-{r['formula']}-{r['method']}")
+@pytest.mark.reference("pymetrix_official_stats.elementary_index", ref="published (ILO et al. CPI Manual 2020, Tables 8.6-8.8, pp. 187-188)",
+                       what="elementary indices with replacements, without and with overlapping prices", tol="the digits printed")
 def test_tables_8_6_to_8_8(row):
     prices, replaces = _table_8("8.6" if str(row["table"]) in ("8.6", "8.7") else "8.8")
     index = elementary_index(prices, row["formula"], chained=row["method"] == "chained", replacements=replaces,
