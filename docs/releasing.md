@@ -136,7 +136,9 @@ the gate in the same commit and say why in the CHANGELOG.
    `tests/test_demo_forecast_comparison.py` and `tests/test_forecasting_course.py`).
 4. **Green again, with Windows.** Push that commit and run the `tests` workflow on it with scope `release`; wait for
    every job, Windows included. This is the release's one full run. Fast-forward `main` to it.
-5. **Tag** that exact commit from a fresh clone, naming the full hash:
+5. **By hand on Windows** (about ten minutes; see "Checks by hand on Windows" below), on that commit's wheel from the
+   run's artifacts or the release branch. CI cannot judge these; stop and fix anything that fails before tagging.
+6. **Tag** that exact commit from a fresh clone, naming the full hash:
 
    ```bash
    git clone https://github.com/GeoffHeenan/pymetrix.git pymetrix-tag
@@ -147,13 +149,40 @@ the gate in the same commit and say why in the CHANGELOG.
 
    Type or paste the lines one at a time (Windows PowerShell 5 has no `&&`); some terminals add stray characters around
    a pasted block.
-6. **Publish** the GitHub release from the tag, with the CHANGELOG section as its notes.
-7. **To PyPI** (when the package is to be installable with `pip`): Actions → release → Run workflow, on the tag, with
+7. **Publish** the GitHub release from the tag, with the CHANGELOG section as its notes.
+8. **To PyPI** (when the package is to be installable with `pip`): Actions → release → Run workflow, on the tag, with
    package `pymetrix`. It publishes to TestPyPI, installs from there and runs a demo, then waits for a reviewer before
    PyPI. Once the files are on PyPI, its last job attaches the same sdist and wheel to the GitHub release of step 6,
    which `docs/install.md` offers as a download. If that release does not exist yet, the job fails: publish it, then
    re-run the failed job (Actions → the run → Re-run failed jobs).
-8. **Unfreeze.** Open a new "Unreleased" section in the CHANGELOG.
+9. **Unfreeze.** Open a new "Unreleased" section in the CHANGELOG.
+
+## Checks by hand on Windows
+
+Before tagging (step 5 above), on a Windows laptop, in a new virtual environment with the release's wheel and
+`[all]` installed, with the display at 150% scaling. Each is a minute or so; note anything odd, even if it works.
+
+1. **Install and start.** `python -m pip install "<wheel>[all]"`, then `pymetrix-gui`. The app opens within about
+   ten seconds, the Start window shows, and Help → About names the new version.
+2. **Shortcut.** `pymetrix-gui --shortcut`; the Start menu entry opens the app with no console window left open.
+3. **A demo end to end.** File → Open demo project… → the consumption demo. Every step runs, its windows show, and
+   nothing is cut off at 150%: dialogs fit, buttons are visible, no sideways scroll bars.
+4. **Your own file.** Load a small CSV or Excel file of your own (File → Load data…), make a growth rate (Data →
+   Calculate series (fixed values)…), fit an equation (Estimate → Equation…), and forecast it. Read the numbers: they should look
+   right to you.
+5. **Save, close, reopen.** Save the project, quit, start the app again from the shortcut and reopen it from File →
+   Open recent. Everything is there, with the same numbers.
+6. **A project from someone else.** Copy the saved project to another folder, open it, and check the trust prompt:
+   typed code is not run until you trust it.
+7. **Get data.** Data → Get data…, search FRED or the World Bank, read one series. (With no network, the message says
+   so plainly.)
+8. **Export.** File → Export report… to Word and to HTML; open both.
+9. **The update check.** Help → Check for updates… says it is up to date (or names the newer version); Edit →
+   Preferences turns the check off.
+10. **Close cleanly.** Quit with unsaved changes: the app asks to save. Then check Task Manager: no `python` process is
+   left running.
+
+Anything that fails goes into an issue (or Help → Report a problem…) before the tag, and the release waits for its fix.
 
 ## Releasing a plugin
 
