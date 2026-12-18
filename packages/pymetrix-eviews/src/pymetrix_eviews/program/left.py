@@ -1,6 +1,6 @@
 """What the translation leaves out, and why: the report's reasons for what stays in the report (design note, section
 2, phase 4), and the expression functions pymetrix has no equivalent of (the audit, docs/known-gaps.md); the words
-of control flow (phase 3, ``control.py``), named in the report when one is out of place. Phase 2's own refusals (an estimator's option not mapped, testadd,
+of control flow (phase 3, ``control.py``), named in the report when one is out of place. Phase 2's own refusals (an estimator's option not mapped,
 censored's extreme-value errors) are given where they are met, in ``estimation.py`` and ``models.py``.
 
 Every statement is either translated or left out with one of these reasons: nothing is dropped silently.

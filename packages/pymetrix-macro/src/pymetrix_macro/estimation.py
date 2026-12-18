@@ -298,14 +298,17 @@ class FittedModel:
 
     @api("pymetrix:fitted_model.filter")
     def filter(self, data: Any = None, tunes: Any = None, tune_sd: Any = None, shocks: bool = False, se: bool = False,
-               tune_source: Any = None) -> Any:
+               tune_source: Any = None, span: Any = None) -> Any:
         """The model's variables estimated by the Kalman smoother at the estimates (``system.filter``): on the data and
-        sample it was estimated on, or on ``data`` (newer data, filtered with the estimated model). ``tunes``,
+        sample it was estimated on, or on ``data`` (newer data, filtered with the estimated model). ``span`` (start,
+        end) filters another sample of either (each end may be None: the data's own); by default the estimation's
+        sample of its own data, and the whole of ``data``. ``tunes``,
         ``tune_sd``, ``tune_source``, ``shocks`` and ``se`` as ``StateSpaceSystem.filter``: ``se=True`` adds each
         variable's standard error, ``<variable>_se`` (filter uncertainty at the estimates). The estimates keep the data's
         vintage request and release dates, and the tunes with their sources (``meta.extra["lineage"]``)."""
-        out = self.system.filter(self.data if data is None else data, self.span if data is None else None, tunes, tune_sd,
-                                 shocks, se, tune_source)
+        if span is None:
+            span = self.span if data is None else None
+        out = self.system.filter(self.data if data is None else data, span, tunes, tune_sd, shocks, se, tune_source)
         return _labelled(out, getattr(self.model, "labels", None) or {})
 
     @api("pymetrix:fitted_model.contributions")

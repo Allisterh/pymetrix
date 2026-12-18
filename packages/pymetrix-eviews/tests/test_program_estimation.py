@@ -192,6 +192,27 @@ def test_least_squares_and_what_is_read_from_it(data_file):
     assert (page["yf_se"].loc["2008Q1":] > math.sqrt(s2)).all()  # the forecast's standard error exceeds the regression's
 
 
+def test_testadd_is_the_omitted_variables_test(data_file):
+    """eq.testadd w d: omitted_variables on the equation over its own sample, whose F is EViews's (sums of squares)."""
+    program = "wfopen est\nsmpl 1991q1 2007q4\nequation eq.ls y c x\neq.testadd w d\nsmpl @all\n"
+    t = _translate(program, data_file)
+    row = t.report.line(4)
+    assert row.status == "translated with a note", row.reason
+    assert row.python == 'eq_testadd = omitted_variables(eq.equation, est, "w, d", method=eq.method)'
+    _, out = _both(t)
+    est = _frame(data_file).loc["1991Q1":"2007Q4"]
+    X = np.column_stack([np.ones(len(est)), est["x"]])
+    _, e_r, *_ = _ols(est["y"].to_numpy(), X)
+    _, e_u, *_ = _ols(est["y"].to_numpy(), np.column_stack([X, est["w"], est["d"]]))
+    n, q = len(est), 2
+    f = (e_r @ e_r - e_u @ e_u) / q / (e_u @ e_u / (n - 4))
+    assert float(out["session"]["eq_testadd"].statistic) == pytest.approx(f, rel=1e-9)
+    after = _translate("wfopen est\nequation eq.ls y c x\nsmpl 1995q1 2009q4\neq.testadd w\n", data_file).report.line(4)
+    assert after.status == "left out" and "sample changed" in after.reason
+    bare = _translate("wfopen est\nequation eq.ls y c x\neq.testadd\n", data_file).report.line(3)
+    assert bare.status == "error" and "names the series" in bare.reason
+
+
 def test_c_holds_the_last_estimation_that_uses_it(data_file):
     t = _translate("wfopen est\nequation a.ls y c x\nequation b.ls y = c(1) + c(2)*z\nscalar s = c(2)\n", data_file)
     assert t.report.line(4).python == 's = float(b.params["c_2"])'
@@ -308,7 +329,6 @@ def test_tests_on_an_equation_and_on_series(data_file):
 
 
 @pytest.mark.parametrize("line, words", [
-    ("eq.testadd w", ("testadd", "omitted_variables")),  # was a gap: pymetrix now has the test, not its translation
     ("ls(w=x) y c x", ("option w", "would differ")),
     ("equation e.stepls y c x", ("stepwise",)), ("breakls y c x", ("bai_perron",)), ("threshold y c x", ("ThresholdAR",)),
     ("switchreg y c x", ("MarkovSwitching",)), ("glm y c x", ("family",)), ("nls y = c(1)*x", ("explicit form",)),

@@ -31,6 +31,14 @@
   that the links resolve. `mkdocs.yml` adds the `mermaid` fence (pymdownx.superfences; Material renders it, no new
   dependency), lists the class pages under `not_in_nav` and sets autorefs' `resolve_closest`.
 
+- **EViews's `testadd` is translated** by pymetrix-eviews: `eq.testadd w z` after a least-squares estimation becomes
+  `omitted_variables(eq.equation, data, "w, z", method=eq.method)`, over the sample the equation was estimated on;
+  its F is EViews's omitted-variables F. After another estimator, or once the page or sample has changed since the
+  estimation, the line is left out, saying so.
+- **Start and End for an estimated model's Kalman filter.** Model → Kalman filter… took no sample for an estimated
+  model (it filtered the data in full); `FittedModel.filter(span=...)` and the dialog's Start and End now filter
+  another sample of its own data, or of the data given (pymetrix-macro).
+
 ### Changed
 
 - **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
@@ -52,6 +60,10 @@
 - **Refusals say what is supported.** Four refusals that said a feature was "planned for build stage" 3 or 5 (ML with
   a family it does not know, a VAR estimated by another method, a panel VAR given `method=`, an identification a VAR
   does not take) now raise `SpecificationError` naming what is taken. `PlannedError` stays for code that catches it.
+
+- **numba's threads follow `set_blas_threads`.** Inside the calculations that hold BLAS to `set_blas_threads`'s
+  limit, numba's parallel loops (those of heterogeneous-agent models' libraries, say) are held to it too, when numba
+  is imported, and get their own setting back afterwards.
 
 ### Fixed
 

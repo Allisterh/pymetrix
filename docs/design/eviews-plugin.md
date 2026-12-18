@@ -277,7 +277,7 @@ coefficient map, EViews's `c(i)` against pymetrix's term or parameter. Later lin
 | `eq.auto(4)`, `eq.hettest(type=...)`, `eq.archtest`, `eq.reset(2)`, `eq.chow 1990q1` *(verify the forms)* | `eq.test("breusch_godfrey", lags=4)`, `"breusch_pagan"`, `"white"`, `"arch"`, `"reset"`, `"chow"` | translated |
 | `eq.hist`, `eq.rls(q)` *(verify)* | `eq.test("jarque_bera")`, `eq.recursive_residuals()` (CUSUM) | translated |
 | `eq.testdrop x` | `eq.wald("x = 0")`, the same F statistic under least squares with classic errors | translated with a note |
-| `eq.testadd z` (omitted variables) | none | **gap** |
+| `eq.testadd z` (omitted variables) | `omitted_variables(eq.equation, data, "z", method=eq.method)`, over the sample the equation was estimated on | translated with a note (0.1.0a30; after least squares only, and only while the page and sample are those of the estimation) |
 | `x.uroot(adf, ...)` *(verify the options)* | `data.test("adf", "x", ...)`; also `kpss`, `phillips_perron`, `dfgls`, `ers_point_optimal`, `ng_perron` | translated |
 | `g.coint(...)` | `data.johansen([...])` | translated |
 | `eq.forecast yf`, `eq.fit yf` | `eq.forecast(data, span, dynamic=True)`, `dynamic=False`, then the forecast added to the Dataset (Add to dataset) | translated |

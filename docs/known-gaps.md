@@ -607,7 +607,6 @@ an audit of the nowcasting workflow against central-bank practice):
     makes each scenario with Forecast from estimated model… and compares the solutions.
   - The sources of a template's values (`Template.with_sources`) are not carried to the estimated model's Parameters
     view.
-  - Kalman filter… on an estimated model takes no Start or End: it filters the data given in full.
   - Estimating a shock size that sits on a flat ridge (the QPM's unemployment-gap shock on Canada's data) can leave
     L-BFGS-B without a success flag; the estimator then polishes with Nelder-Mead for up to ten times Max
     iterations. When only shock sizes (or measurement errors) are estimated, each evaluation now reuses the solved
@@ -632,7 +631,7 @@ an audit of the nowcasting workflow against central-bank practice):
   Responses are first order in aggregate shocks; transitions are nonlinear but perfect foresight. There is no
   aggregate risk beyond first order, no occasionally binding aggregate constraint, and no estimation of household
   parameters by MCMC. Continuous-time and life-cycle models are not covered. The representative-agent check against
-  the Kalman likelihood waits for phase 3. numba's threads are not yet set to match `set_blas_threads`. The HANK
+  the Kalman likelihood waits for phase 3. The HANK
   notebooks' own grids take a minute (the two-asset model's Jacobians several seconds each); their checks run only
   with `PYMETRIX_HA_NOTEBOOKS=1`.
 - **Stochastic simulation** draws equation errors (and optionally coefficients) for backward-looking models, and
@@ -1014,8 +1013,8 @@ an audit of the nowcasting workflow against central-bank practice):
   a larger expression (give a scalar the statistic first), objects' data members inside a series expression
   (`eq.@coefs(2)` is translated as a scalar's value) and string, date and matrix functions (`@str`, `@val`,
   `@word`, `@datestr`, `@rows`...); `@datestr` without a format. Within estimation: `stepls`, `breakls` (`bai_perron`), `threshold`
-  (`ThresholdAR`), `switchreg` (`MarkovSwitching`), `glm` and `nls` options; **`testadd`** (pymetrix's
-  `omitted_variables` is not yet translated to); `censored`'s extreme-value (`d=x`) and logistic errors (no
+  (`ThresholdAR`), `switchreg` (`MarkovSwitching`), `glm` and `nls` options; `testadd` after an estimator other than least squares, or after the page or sample
+  changed; `censored`'s extreme-value (`d=x`) and logistic errors (no
   such censored family; `binary` and `ordered` with `d=x` are `CLogLog` and `OrderedCLogLog`) and its limits given as series; `count`'s other
   distributions; seasonal ARMA terms (`sar`, `sma`), ARMA ranges, `pdl` and `@expand`; weights (`w=`) and every
   other option not mapped (the line is left out naming it); VAR lags other than one range from 1, VEC cases e and

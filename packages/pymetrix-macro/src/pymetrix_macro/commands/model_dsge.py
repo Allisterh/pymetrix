@@ -477,7 +477,8 @@ class KalmanFilter(Command):
     and interest rates. The result has every model variable in levels and each observed series as the model fits it.
 
     Choose a model in state-space form (Model > Analysis > State-space form), with its parameters as calibrated, or an
-    estimated model, filtered at its estimates (on the data it was estimated on when Data is empty). Nothing is
+    estimated model, filtered at its estimates (on the data it was estimated on when Data is empty, over its estimation
+    sample unless Start or End says otherwise). Nothing is
     estimated here. The smoother uses the whole sample, so estimates near its end rest on fewer later observations
     and are revised as new data arrive, as the output gap is in practice. Compare each ``<series>_fitted`` with the
     data: the gaps are the measurement errors, and large, persistent ones mean the model or its measurement equation
@@ -521,10 +522,7 @@ class KalmanFilter(Command):
             return [f"no model named {self.system!r}"]
         if self.data and self.data not in session.objects:
             return [f"no dataset named {self.data!r}"]
-        if self._fitted(session, self.system):
-            if self._span() is not None:
-                return ["an estimated model is filtered on its data's sample: leave Start and End empty"]
-        elif not self.data:
+        if not self.data and not self._fitted(session, self.system):
             return ["choose the data to filter (only an estimated model has data of its own)"]
         return _tune_problems(self.tunes, self.tune_sd, self.tune_source, session)
 
@@ -539,7 +537,8 @@ class KalmanFilter(Command):
             from ..estimation import FittedModel
 
             return method_call(FittedModel, "filter", Ref(self.system), **record,
-                               **({"data": Ref(self.data)} if self.data else {}), **extra)
+                               **({"data": Ref(self.data)} if self.data else {}), **extra,
+                               **({"span": self._span()} if self._span() is not None else {}))
         return make_call("pymetrix:state_space_system.filter", Ref(self.system), **record, data=Ref(self.data),
                          span=self._span(), **extra)
 

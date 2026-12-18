@@ -101,3 +101,34 @@ def test_estimation_runs_with_the_limit(monkeypatch):
     nk.estimate(data, estimate=["rho"])
     assert seen and all(s == _one_thread() for s in seen)
     assert _state() == outside and np.all(np.array(_blas_threads()) >= 1)
+
+
+def test_numba_threads_follow_the_limit_while_numba_is_imported(monkeypatch):
+    """numba's parallel loops (heterogeneous-agent models' libraries) keep to set_blas_threads inside the block, and
+    get their own setting back after it; numba is never imported for this."""
+    import types
+
+    calls: list[int] = []
+    fake = types.SimpleNamespace(config=types.SimpleNamespace(NUMBA_NUM_THREADS=8), get_num_threads=lambda: 8,
+                                 set_num_threads=calls.append)
+    monkeypatch.setitem(sys.modules, "numba", fake)
+    before = pymetrix.get_blas_threads()
+    try:
+        pymetrix.set_blas_threads(2)
+        with threads.blas_threads():
+            assert calls == [2]
+        assert calls == [2, 8]
+        pymetrix.set_blas_threads(64)  # never above the threads numba started with
+        with threads.blas_threads():
+            pass
+        assert calls[-2:] == [8, 8]
+        calls.clear()
+        pymetrix.set_blas_threads(None)  # None leaves numba alone, as it leaves BLAS
+        with threads.blas_threads():
+            pass
+        assert calls == []
+    finally:
+        pymetrix.set_blas_threads(before)
+    monkeypatch.delitem(sys.modules, "numba")
+    with threads.blas_threads():  # without numba nothing is imported
+        assert "numba" not in sys.modules

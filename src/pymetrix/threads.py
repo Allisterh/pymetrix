@@ -15,7 +15,8 @@ their speed from processes instead, one thread each.
 On a Mac, NumPy and SciPy use Apple's Accelerate, which ``threadpoolctl`` cannot see. From macOS 15 Accelerate has
 its own switch (``BLASSetThreading``): one thread, or as many as Accelerate decides. pymetrix uses it as well, so one
 thread means one thread there too, and more than one means Accelerate's own choice (it takes no number). Before macOS
-15 there is no such switch and the limit does nothing on Accelerate (docs/known-gaps.md).
+15 there is no such switch and the limit does nothing on Accelerate (docs/known-gaps.md). numba's own threads (its
+parallel loops) follow the same limit inside the block when numba has been imported.
 """
 
 from __future__ import annotations
@@ -97,10 +98,31 @@ def _accelerate_limit(n: int) -> Iterator[None]:
 
 
 @contextmanager
+def _numba_limit(n: int) -> Iterator[None]:
+    """numba's threads (its parallel loops, as heterogeneous-agent models' libraries compile them) held to ``n`` inside
+    the block, when numba is already imported (it is never imported here just for this). numba keeps the setting per
+    calling thread and cannot go above the threads it started with (``NUMBA_NUM_THREADS``)."""
+    numba = sys.modules.get("numba")
+    if numba is None:
+        yield
+        return
+    try:
+        before = numba.get_num_threads()
+        numba.set_num_threads(min(n, numba.config.NUMBA_NUM_THREADS))
+    except Exception:  # a numba without a threading layer: leave it as it is
+        yield
+        return
+    try:
+        yield
+    finally:
+        numba.set_num_threads(before)
+
+
+@contextmanager
 def blas_threads() -> Iterator[None]:
     """Limit BLAS to ``get_blas_threads()`` threads inside the block (nothing changes when that is None). The limit
-    goes through ``threadpoolctl`` (OpenBLAS, MKL, BLIS; nothing when it is not installed) and, on macOS 15 or later,
-    Accelerate's own switch."""
+    goes through ``threadpoolctl`` (OpenBLAS, MKL, BLIS; nothing when it is not installed), on macOS 15 or later
+    Accelerate's own switch, and numba's thread count when numba is imported."""
     if _BLAS_THREADS is None:
         yield
         return
@@ -112,4 +134,5 @@ def blas_threads() -> Iterator[None]:
         else:
             stack.enter_context(threadpool_limits(limits=_BLAS_THREADS, user_api="blas"))
         stack.enter_context(_accelerate_limit(_BLAS_THREADS))
+        stack.enter_context(_numba_limit(_BLAS_THREADS))
         yield
