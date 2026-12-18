@@ -1,6 +1,6 @@
 """Demo projects: a session built step by step from the app's own commands, ready to explore.
 
-    s = pymetrix.demo("forecast_round")      # File > Open demo project in the app
+    s = pymetrix.demo("forecast_round")      # File > Examples > Open demo project in the app
     s.script()                               # every step as Python
     demos()                                  # the names
 
@@ -487,7 +487,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
                            MakeSurveillanceHeatmap, ToWide)
 
     def gen(series: str, formula: str, **options: Any) -> None:
-        s.run(GenerateSeries(series, formula, data="flows", **options))
+        s.run(GenerateSeries(series, formula, data="flows", **options, keep_updated=False))
 
     countries = sorted(str(c).upper() for c in (countries or " ".join(_EM.values()).split()))
     regions = {region: [c for c in members.split() if c in countries] for region, members in _EM.items()}
@@ -500,7 +500,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     else:  # snapshots of the IMF's data installed with pymetrix (live=True reads the IMF: see _ABOUT)
         s.run(LoadExample("em_capital_flows", name="flows"))
         s.run(LoadExample("em_gdp", name="gdp"))
-    s.run(GenerateSeries("group_gdp", "sum(gdp, time)", data="gdp"))  # the group's GDP each year, every country in it
+    s.run(GenerateSeries("group_gdp", "sum(gdp, time)", data="gdp", keep_updated=False))  # the group's GDP each year, every country in it
     s.run(AddSeriesFrom("flows", "gdp", "gdp, group_gdp"))  # annual GDP in each quarter of its year
     gen("fdi", "l_nil_t_d_f")  # gross inflows by type, US dollars
     gen("pdebt", "l_nil_t_p_f3")
@@ -683,9 +683,9 @@ def _debt_sustainability(s: Any, live: bool = False, countries: Any = None) -> N
     else:  # the snapshot installed with pymetrix (its meta says which WEO and when it was read): no typed code, so a
         s.run(LoadExample("weo_fiscal", name="weo"))  # project opened without trusting code still computes
     for series, (formula, source) in _DRIVERS.items():
-        s.run(GenerateSeries(series, formula, data="weo"))
+        s.run(GenerateSeries(series, formula, data="weo", keep_updated=False))
         s.run(SeriesInfo(data="weo", series=series, info=json.dumps({"source": source})))
-    s.run(GenerateSeries("r_g", "interest - 100*((1 + growth/100)*(1 + inflation/100) - 1)", data="weo"))
+    s.run(GenerateSeries("r_g", "interest - 100*((1 + growth/100)*(1 + inflation/100) - 1)", data="weo", keep_updated=False))
     for c in order:
         data, profile = f"weo_{c}", f"profile_{c}"
         s.run(Slice("weo", entity=c, name=data))
@@ -794,7 +794,7 @@ def _treasury_curve(s: Any, live: bool = False) -> None:
 
     The data. Constant-maturity Treasury yields at ten maturities, 3 months to 30 years, monthly averages, 1982-01 to
     2026-09: the Federal Reserve Board's H.15 release, public domain, via FRED. Offline, the snapshot treasury_yields
-    the plugin ships (File > Load example data; packages/pymetrix-finance/scripts/make_datasets.py); live, the same ten
+    the plugin ships (File > Examples > Load example data; packages/pymetrix-finance/scripts/make_datasets.py); live, the same ten
     FRED series (GS3M to GS30) for the same months, read again (no key; H.15's yields are not revised), renamed as
     the snapshot's. The 20-year is missing from 1987 to 1993 and the 30-year from 2002 to 2006, when the Treasury
     did not issue them; each month's curve is fitted on the maturities it has, and the Kalman filter takes the gaps.
@@ -845,10 +845,10 @@ def _treasury_curve(s: Any, live: bool = False) -> None:
 
     read("treasury")
     # (1) the spread, and the months it is negative
-    s.run(GenerateSeries("spread", "y10 - m3", data="treasury"))
+    s.run(GenerateSeries("spread", "y10 - m3", data="treasury", keep_updated=False))
     s.run(SeriesInfo("treasury", "spread", json.dumps({"label": "10-year less 3-month Treasury yield", "units": "percentage points",
                                                        "source": _T_SOURCE})))
-    s.run(GenerateSeries("inverted", "spread < 0", data="treasury"))
+    s.run(GenerateSeries("inverted", "spread < 0", data="treasury", keep_updated=False))
     s.run(SeriesInfo("treasury", "inverted", json.dumps({"label": "Curve inverted (10-year below 3-month)", "units": "1 or 0",
                                                          "source": _T_SOURCE})))
     # (2) the tightening
@@ -910,7 +910,7 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
     change in real GDP's log, an annual rate. The growth rates are kept updated (derived series), so the data as known
     on a day, and each vintage, recompute them from the levels then published.
 
-    Release calendar from vintages dates each figure by the day ALFRED's vintages first hold it, its actual release
+    Release calendar… with Source: vintages dates each figure by the day ALFRED's vintages first hold it, its actual release
     day (June 2025's payrolls on 3 July, the day before the holiday). A vintage that only revised earlier figures
     dates nothing: the calendar holds first releases, and revisions stay in the vintages, where the backtests and the
     tracking read them on the day they came out. Figures published before June 2021 are all dated by the archive's
@@ -1129,8 +1129,8 @@ def _qpm(s: Any, live: bool = False) -> None:
     # the question the demo opens on: the QPM's own gap and the gap with the multivariate filter's potential growth
     for data, suffix, words in (("filtered", "qpm", "QPM's own filter"),
                                 ("filtered_mvf", "mvf", "with the multivariate filter's potential growth")):
-        s.run(GenerateSeries(f"y_gap_{suffix}", "y_gap", data=data))
-        s.run(GenerateSeries(f"y_gap_{suffix}_se", "y_gap_se", data=data))
+        s.run(GenerateSeries(f"y_gap_{suffix}", "y_gap", data=data, keep_updated=False))
+        s.run(GenerateSeries(f"y_gap_{suffix}_se", "y_gap_se", data=data, keep_updated=False))
         s.run(SeriesInfo(data, f"y_gap_{suffix}", json.dumps({"label": f"Output gap, {words}", "units": "percent of potential"})))
         s.run(SeriesInfo(data, f"y_gap_{suffix}_se", json.dumps({"label": f"Standard error of the output gap, {words}",
                                                                  "units": "percentage points"})))
@@ -1289,7 +1289,7 @@ def _consumption(s: Any, live: bool = False) -> None:
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _C_SERIES.items():
-        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(GenerateSeries(series, formula, data="data", keep_updated=False))
         s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
     s.run(FitEquation("c ~ y", name="static", end=_C_FIT_END))  # Keynes's consumption function, in logs
     s.run(RunTest("static", "breusch_godfrey", options="lags=4", name="serial_correlation"))
@@ -1453,7 +1453,7 @@ def _zlb(s: Any, live: bool = False) -> None:
         s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="us"))
     else:  # the consumption demo's snapshot, read as a file: the project and an exported script keep a copy
         s.run(LoadData(us_macro_file(), name="us"))
-    s.run(GenerateSeries("pce_infl", "400*log(pcepi/pcepi[-1])", data="us"))
+    s.run(GenerateSeries("pce_infl", "400*log(pcepi/pcepi[-1])", data="us", keep_updated=False))
     for series in ("fedfunds", "pce_infl"):
         info(series)
     start, end = _ZLB_SPAN
@@ -1599,7 +1599,7 @@ def _forecast_round(s: Any, live: bool = False) -> None:
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _R_SERIES.items():  # 1. the data
-        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(GenerateSeries(series, formula, data="data", keep_updated=False))
         s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
     s.run(FitVAR("gy, pi, r", lags="2", start=_R_FIT[0], end=_R_FIT[1], name="var"))  # the model
     s.run(Forecast("var", *_R_FORECAST, data="data", name="fc"))  # 2. the baseline
@@ -1674,16 +1674,16 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     disinflation): mean, the prevailing mean (pi on a constant); ar, an AR(4); pc, the AR(4) with the output gap of the
     quarter before, a backward-looking Phillips curve (Stock and Watson 1999); ets, simple exponential smoothing, a
     local level (Stock and Watson 2007). mean is nested in ar, and ar in pc; ets nests neither. (2) A backtest of each
-    (Forecast > Backtest): re-estimated at every origin from 1999Q4 to 2019Q3 on all the data from 1985Q1 (an expanding
+    (Forecast > Evaluate > Backtest): re-estimated at every origin from 1999Q4 to 2019Q3 on all the data from 1985Q1 (an expanding
     window), and forecast one quarter ahead: 80 forecasts of 2000Q1-2019Q4, before the pandemic, scored against the
     vintage's data. Each forecast's density is a normal with the forecast's standard error, so each backtest has
     density scores, PIT histograms and tests (Mincer-Zarnowitz efficiency, Berkowitz's test of the PITs, Christoffersen's
-    of the 90% intervals) besides its RMSE. (3) Comparisons (Forecast > Compare backtests), at horizon 1 on squared
+    of the 90% intervals) besides its RMSE. (3) Comparisons (Forecast > Evaluate > Compare backtests), at horizon 1 on squared
     errors: mean against ar by Diebold and Mariano (1995, with Harvey, Leybourne and Newbold's correction) and by Clark
     and West (2007), the test for nested models; ar against pc by Clark-West (does the gap help?); ets against ar by
-    Diebold-Mariano (not nested). (4) The four combined with equal weights (Forecast > Combine forecasts; the density a
+    Diebold-Mariano (not nested). (4) The four combined with equal weights (Forecast > Evaluate > Combine forecasts; the density a
     linear pool of the four), and the combination against ar by Diebold-Mariano. (5) The forecasts and the outturns
-    (Forecast > Plot forecasts and outturns): mean's, ar's and the combination's forecasts of each quarter beside the
+    (Forecast > Evaluate > Plot forecasts and outturns): mean's, ar's and the combination's forecasts of each quarter beside the
     inflation that followed, with their RMSEs in the footnote. The demo opens on that chart, with Clark-West's test of
     mean against ar and Diebold-Mariano's of the same pair behind; each backtest's Forecasts and outturns view is the
     same chart for one model, and its Density scores, PIT and Tests views are the density check.
@@ -1730,7 +1730,7 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _F_SERIES.items():  # the data
-        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(GenerateSeries(series, formula, data="data", keep_updated=False))
         s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
     start, end = _F_FIT
     for name, (formula, _) in _F_MODELS.items():  # 1. the rivals, fitted to the first origin
@@ -1865,7 +1865,7 @@ def _nk_estimation(s: Any, live: bool = False) -> None:
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _NK_SERIES.items():  # 1. the observed series
-        s.run(GenerateSeries(series, formula, data="data"))
+        s.run(GenerateSeries(series, formula, data="data", keep_updated=False))
         s.run(SeriesInfo("data", series, json.dumps({"label": label, "units": units, "source": source})))
     means = nk_means(s["data"])  # 1. the model: the gap observed, AR(1) shocks, every value's source
     fixed = ", ".join(f"{k}={v:g}" for k, (v, _) in _NK_FIXED.items())

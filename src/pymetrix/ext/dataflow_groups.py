@@ -1,4 +1,4 @@
-"""SDMX dataflows grouped into families by their names, for File → Browse series….
+"""SDMX dataflows grouped into families by their names, for Data → Get data… (and Browse series…, in File until 0.1.0a30).
 
 A provider such as the IMF lists hundreds of dataflows, unsorted, many of them parts or releases of a larger dataset:
 "Monetary and Financial Statistics (MFS), Interest Rates", "Labor Statistics (LS) 2026 January". :func:`group_dataflows`

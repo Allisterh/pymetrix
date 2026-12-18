@@ -74,14 +74,15 @@ blocking you, say so: that is how priorities get set.
 - **Data → Get data…** (catalogues) is the first phase of the design ([plugins.md](design/plugins.md), decision 1):
   saved requests (`DataRequest`, *Saved requests* in the dialog) and snapshots of the data read are not built. Cancel
   stops waiting for a request but cannot interrupt one already sent: its answer is dropped when it arrives. Paging is
-  on the server for FRED only; the other stores' lists are found whole (and cached) and cut into pages. The World Bank's
-  countries are chosen in File → Browse series… or Load from connector…, not in Get data (which reads every country).
+  on the server for FRED only; the other stores' lists are found whole (and cached) and cut into pages. What Browse
+  series… (in File until 0.1.0a30) alone did and Get data does not: its tree's filter as words were typed, its results
+  sorted by a clicked column, and Add to Load from connector… (Load from connector… takes periods and options).
   Statistics Canada and the Bank of Canada have no catalogue. The bundled catalogues were tested on recorded and
   hand-written answers only, not on the providers' live services; PSETS's on a stand-in for its API. A key is kept in
   the keychain only where the `keyring` package finds a working backend.
 - **Data connectors** cache searches and metadata but not downloaded data (each `Dataset.read` asks the provider
   again). `Dataset.read` takes one ALFRED vintage by date; every vintage of a series comes through `read_vintages`
-  (ALFRED's with a FRED API key, the Philadelphia Fed's with none; see Nowcasting), but the series browser shows no vintages or release dates. File → Browse series… searches FRED only with an API key (reading
+  (ALFRED's with a FRED API key, the Philadelphia Fed's with none; see Nowcasting), but Get data shows no vintages or release dates. Get data searches FRED only with an API key (reading
   by ID needs none). World Bank search filters a source's indicator list locally (the World Development Indicators by
   default; "all" downloads every indicator once); SDMX search matches dataflow names and descriptions, not series
   titles, and the browser does not check that a key has data before Load; SDMX providers' structure queries follow
@@ -125,7 +126,7 @@ blocking you, say so: that is how priorities get set.
   not the licence text. Search with no source finds datasets (DBnomics' own search), not series; series are searched
   within one dataset (Source: PROVIDER/DATASET). A dataset's series are listed up to the first 1000 (narrow them by a
   dimension's code in the tree, or search). DBnomics' observation-level attributes (flags, notes) are not kept.
-- **Calculate series for each** (Data → Calculate series (fixed values)… with For each; `Dataset.with_each`) matches names with
+- **Calculate series for each** (Data → Calculate series… with For each; `Dataset.with_each`) matches names with
   `*` and `?` only (no `[...]` sets or regular expressions) and does not take a named selection or metadata in the
   dialog: type the names, pick them in the series list, or pass `data.series(units=...)` to `with_each` in code. The
   preview checks names, parsing and that the series a formula uses exist; a formula that fails only when computed (a
@@ -449,7 +450,7 @@ an audit of the nowcasting workflow against central-bank practice):
   delay changes, or one that publishes several periods at once; weekly and daily series are not read. The BEA's and
   BLS's own schedules and other countries' release calendars are not read; rules know US federal holidays, bank
   holidays in England and Wales and TARGET2's closing days (Scotland's and Northern Ireland's, other countries' and a
-  statistical office's own closures are given as `holidays=`), and the Release calendar from rules dialog offers
+  statistical office's own closures are given as `holidays=`), and Release calendar… with Source: rules offers
   each of the three or none.
 - **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key) and the Philadelphia Fed's Real-Time Data
   Set for Macroeconomists (`philly://ROUTPUT`, no key), several series in turn and with an on-disk cache (a day for
@@ -461,7 +462,7 @@ an audit of the nowcasting workflow against central-bank practice):
   a variable not listed in `philly.VARIABLES` is taken to have quarterly data (`?data=monthly` says otherwise) and
   has no units. Its vintages are read one variable at a time: in code, in Data → Get data… (which lists the RTDSM's
   variables) and in Vintages from ALFRED… with a `philly://` address (whose field still asks for a FRED series ID);
-  File → Browse series… does not list it. There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
+  Load from connector… does not list its variables. There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
   adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is

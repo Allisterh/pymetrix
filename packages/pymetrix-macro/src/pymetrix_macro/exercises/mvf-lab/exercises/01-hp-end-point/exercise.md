@@ -14,7 +14,7 @@ end-of-sample gap is from the gap the full sample gives for the same quarter.
 
 ## Step 1: Output in logs
 
-Choose Data → Create derived series (keeps formula)…, with Data: sample_macro, New series name: ly and Formula:
+Choose Data → Calculate series…, with Data: sample_macro, New series name: ly and Formula:
 `100*log(y)`.
 
 ```python

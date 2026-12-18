@@ -718,9 +718,11 @@ class PlotBacktests(Command):
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
-    backtests: Annotated[str, Widget("object", source="Backtest", multiple=True, help="one backtest, or several over the same targets to compare in one chart")]
+    backtests: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", multiple=True,
+                                     help="one backtest, or several over the same targets to compare in one chart (nowcast backtests too)")]
     variable: Annotated[str, Widget("text", help="the variable forecast; empty = the first backtest's first")] = ""
-    horizon: Annotated[int, Widget("number", min=1, max=40, help="how far ahead: the forecasts made this many periods before the period they forecast")] = 1
+    horizon: Annotated[int, Widget("number", min=1, max=400, help="how far ahead: the forecasts made this many periods before the "
+                                                                     "period they forecast" + _NOWCAST_HORIZON)] = 1
     title: Annotated[str, Widget("text", help="a title for the chart; empty = what it shows")] = ""
     name: str = "backtest_chart"
 
@@ -738,20 +740,19 @@ class PlotBacktests(Command):
         from ..forecasting import backtest_figure
 
         names = _names(self.backtests)
-        target = session[names[0]] if len(names) == 1 else {n: session[n] for n in names}
+        target = _backtest_of(session, names[0]) if len(names) == 1 else {n: _backtest_of(session, n) for n in names}
         return backtest_figure(target, self.variable or None, self.horizon, self.title)
 
-    def to_call(self) -> Any:
+    def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
-        from ..codec import Ref
 
         names = _names(self.backtests)
         return make_call("pymetrix:backtest_figure", output=self.name, recorded_by=self.command_id,
-                         backtests=Ref(names[0]) if len(names) == 1 else {n: Ref(n) for n in names},
+                         backtests=_backtest_ref(session, names[0]) if len(names) == 1 else {n: _backtest_ref(session, n) for n in names},
                          variable=self.variable or None, horizon=self.horizon, title=self.title)
 
     def run(self, session: Session) -> Any:
-        return self.to_call().run(session)
+        return self.to_call(session).run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()
@@ -773,10 +774,36 @@ def _backtests(session: Session, text: str, least: int = 2) -> list[str]:
 
     names = _names(text)
     problems = [f"no object named {n!r}" for n in names if n not in session.objects]
-    problems += [f"{n} is not a backtest" for n in names if n in session.objects and not isinstance(session.objects[n], Backtest)]
+    problems += [f"{n} is not a backtest" for n in names
+                 if n in session.objects and not isinstance(session.objects[n], Backtest) and not _is_nowcast_backtest(session.objects[n])]
     if len(names) >= least:
         return problems
     return [*problems, "name a backtest" if least == 1 else f"name at least {least} backtests, separated by commas"]
+
+
+def _is_nowcast_backtest(obj: Any) -> bool:
+    return type(obj).__name__ == "NowcastBacktest"
+
+
+def _backtest_ref(session: Session | None, name: str) -> Any:
+    """A backtest by name, for a call: a nowcast backtest as a backtest (``nb.as_backtest()``: origin the day, horizon the
+    days from the quarter's end), so the forecast-evaluation dialogs compare, combine and plot nowcasts too."""
+    from ..codec import Ref
+
+    obj = session.objects.get(name) if session is not None else None
+    if _is_nowcast_backtest(obj):
+        from ..calls import method_call
+
+        return method_call(type(obj), "as_backtest", Ref(name))
+    return Ref(name)
+
+
+def _backtest_of(session: Session, name: str) -> Any:
+    obj = session[name]
+    return obj.as_backtest() if _is_nowcast_backtest(obj) else obj
+
+
+_NOWCAST_HORIZON = "; for a nowcast backtest, the days after the quarter's end"
 
 
 def _outturn_problems(session: Session, name: str) -> list[str]:
@@ -803,7 +830,9 @@ class CombineForecasts(Command):
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
-    backtests: Annotated[str, Widget("object", source="Backtest", multiple=True, help="two or more backtests over the same origins and variables; only common forecasts are combined")]
+    backtests: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", multiple=True,
+                                     help="two or more backtests over the same origins and variables (nowcast backtests too); only "
+                                          "common forecasts are combined")]
     method: Annotated[Literal["equal", "inverse_mse", "regression"], Widget("choice", help="equal (robust, hard to beat), inverse MSE, or regression weights (can be negative; noisy if few outcomes)")] = "equal"
     min_history: Annotated[int, Widget("number", min=1, max=200, advanced=True, help="equal weights until this many outcomes are known")] = 4
     name: str = "combination"
@@ -813,16 +842,16 @@ class CombineForecasts(Command):
     def validate(self, session: Session) -> list[str]:
         return _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
 
-    def to_call(self) -> Any:
+    def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
         return make_call("pymetrix:combine_forecasts", output=self.name, recorded_by=self.command_id,
-                         backtests={n: Ref(n) for n in _names(self.backtests)}, method=self.method, min_history=self.min_history,
-                         **({"outturn": Ref(self.outturn)} if self.outturn else {}))
+                         backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, method=self.method,
+                         min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}))
 
     def run(self, session: Session) -> Any:
-        return self.to_call().run(session)
+        return self.to_call(session).run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()
@@ -853,10 +882,11 @@ class CompareBacktests(Command):
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
-    first: Annotated[str, Widget("object", source="Backtest", help="the first backtest (for Clark-West, the smaller, nested model)")]
-    second: Annotated[str, Widget("object", source="Backtest", help="the backtest to compare it with")]
+    first: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", help="the first backtest (for Clark-West, the smaller, nested model)")]
+    second: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", help="the backtest to compare it with")]
     variable: Annotated[str, Widget("text", help="the variable both forecast")]
-    horizon: Annotated[int, Widget("number", min=1, max=40, help="which horizon to compare; both backtests must have forecast this far ahead")] = 1
+    horizon: Annotated[int, Widget("number", min=1, max=400, help="which horizon to compare; both backtests must have forecast this "
+                                                                     "far ahead" + _NOWCAST_HORIZON)] = 1
     test: Annotated[Literal["diebold-mariano", "giacomini-white", "clark-west", "encompassing"],
                     Widget("choice", help="equal accuracy, conditional ability, nested models, or does the first encompass the second")] = "diebold-mariano"
     loss: Annotated[_LOSS, Widget("choice", help="not used by Clark-West and encompassing; CRPS and log score need density forecasts")] = "squared"
@@ -870,19 +900,20 @@ class CompareBacktests(Command):
         return (_backtests(session, f"{self.first}, {self.second}") + ([] if self.variable else ["name the variable to compare"])
                 + _outturn_problems(session, self.outturn))
 
-    def to_call(self) -> Any:
+    def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
         record = {"output": self.name, "recorded_by": self.command_id, **({"outturn": Ref(self.outturn)} if self.outturn else {})}
+        first, second = _backtest_ref(session, self.first), _backtest_ref(session, self.second)
         if self.test == "encompassing":
-            return make_call("pymetrix:backtest.encompasses", Ref(self.first), other=Ref(self.second), variable=self.variable,
+            return make_call("pymetrix:backtest.encompasses", first, other=second, variable=self.variable,
                              horizon=self.horizon, **record)
-        return make_call("pymetrix:backtest.compare", Ref(self.first), other=Ref(self.second), variable=self.variable,
+        return make_call("pymetrix:backtest.compare", first, other=second, variable=self.variable,
                          horizon=self.horizon, loss=self.loss, test=self.test, tau=self.tau, a=self.linex_a, **record)
 
     def run(self, session: Session) -> Any:
-        return self.to_call().run(session)
+        return self.to_call(session).run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()
@@ -911,9 +942,11 @@ class CompareManyForecasts(Command):
 
     schema_version: ClassVar[int] = 2  # 2: reps became draws
 
-    backtests: Annotated[str, Widget("object", source="Backtest", multiple=True, help="the competing backtests; their common forecast targets are compared")]
+    backtests: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", multiple=True,
+                                     help="the competing backtests (nowcast backtests too); their common forecast targets are compared")]
     variable: Annotated[str, Widget("text", help="the variable they all forecast")]
-    horizon: Annotated[int, Widget("number", min=1, max=40, help="which horizon to compare; also the shortest default bootstrap block")] = 1
+    horizon: Annotated[int, Widget("number", min=1, max=400, help="which horizon to compare; also the shortest default bootstrap block"
+                                                                     + _NOWCAST_HORIZON)] = 1
     loss: Annotated[_LOSS, Widget("choice", help="the loss to compare; CRPS and log score need density forecasts")] = "squared"
     tau: Annotated[float, _TAU] = 0.5
     linex_a: Annotated[float, _LINEX] = 1.0
@@ -930,18 +963,19 @@ class CompareManyForecasts(Command):
         return (_backtests(session, self.backtests) + ([] if self.variable else ["name the variable to compare"])
                 + _outturn_problems(session, self.outturn))
 
-    def to_call(self) -> Any:
+    def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
         options = {"tau": self.tau} if self.loss == "lin-lin" else {"a": self.linex_a} if self.loss == "linex" else {}
         bootstrap = {k: getattr(self, k) for k, d in (("draws", 1000), ("block", None), ("seed", 0)) if getattr(self, k) != d}
         return make_call("pymetrix:forecast_confidence_set", output=self.name, recorded_by=self.command_id,
-                         backtests={n: Ref(n) for n in _names(self.backtests)}, variable=self.variable, horizon=self.horizon,
-                         loss=self.loss, **options, alpha=self.alpha, **bootstrap, **({"outturn": Ref(self.outturn)} if self.outturn else {}))
+                         backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, variable=self.variable,
+                         horizon=self.horizon, loss=self.loss, **options, alpha=self.alpha, **bootstrap,
+                         **({"outturn": Ref(self.outturn)} if self.outturn else {}))
 
     def run(self, session: Session) -> Any:
-        return self.to_call().run(session)
+        return self.to_call(session).run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()

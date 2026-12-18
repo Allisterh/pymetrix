@@ -44,7 +44,7 @@ The forecast is only part of a round. The rest is the record: what was done, wit
 - **Two rounds** in the session can be set side by side (**Forecast → Revisions to a round**), and a round judged
   against what happened (**Forecast → Score round**). **A forecast store** (**Forecast → Save round**) is a folder
   that keeps every round unchanged, so later rounds can be compared with it (**Forecast → Compare rounds**).
-- **A backtest** (**Forecast → Backtest**) gives a model's track record, and **Forecast → Compare backtests** tests
+- **A backtest** (**Forecast → Evaluate → Backtest**) gives a model's track record, and **Forecast → Evaluate → Compare backtests** tests
   whether one model's forecasts are better than another's by more than chance.
 - **A report** (**File → Export → Report**) puts the round, its judgement and the track record in one document, with
   an appendix of the data, sample and method behind the numbers.
@@ -89,14 +89,14 @@ when its result is there; **Undo** takes the tick back and **Redo** gives it aga
 ordinary step: the History, **File → Export → Script** and the saved project keep it.
 
 Each step says why it is done and what to look for in its result. The strip above the step shows where it is in
-the workflow. The `forecast_round` demo project (**File → Open demo project…**) is the 2026Q3 round as step 10
+the workflow. The `forecast_round` demo project (**File → Examples → Open demo project…**) is the 2026Q3 round as step 10
 leaves it, with the revisions and the previous round's scores made without a store (**Forecast → Revisions to a
 round**, **Forecast → Score round**), the logs `ly`, `lc` and `li`, and a chart titled with the question, if you want
 to look ahead.
 
 ---
 
-First, the data: load the example dataset `us_macro` (**File → Load example data**).
+First, the data: load the example dataset `us_macro` (**File → Examples → Load example data**).
 
 ```pymetrix-step
 title: Load the US data
@@ -108,7 +108,7 @@ why: Every forecast starts from the data as they are now; their last period sets
 look: Nine series, quarterly from 1960Q1 to 2026Q3, each with its FRED code and vintage in Variables: 2026Q3 is the last period of data, so the forecast will start in 2026Q4.
 ```
 
-The VAR is in growth rates. Add GDP growth, `gy = 400*dlog(gdpc1)`, with **Data → Calculate series (fixed values)**.
+The VAR is in growth rates. Add GDP growth, `gy = 400*dlog(gdpc1)`, with **Data → Calculate series**.
 
 ```pymetrix-step
 title: GDP growth
@@ -265,7 +265,7 @@ and Q2), and the funds rate over-predicted by about half a point. Four quarters 
 track record, backtest the model.
 
 How good has the VAR been over many quarters? A backtest re-estimates the model at every forecast origin from 2010 to
-2018 and forecasts four quarters ahead (**Forecast → Backtest**), so every forecast is of a quarter before 2020.
+2018 and forecasts four quarters ahead (**Forecast → Evaluate → Backtest**), so every forecast is of a quarter before 2020.
 
 ```pymetrix-step
 title: Backtest the VAR
@@ -304,7 +304,7 @@ look: Its Accuracy tab next to the VAR's: which has the smaller RMSE for gy four
 ```
 
 Which forecasts growth better four quarters ahead, and is the difference more than chance? The Diebold-Mariano
-test (**Forecast → Compare backtests**) asks.
+test (**Forecast → Evaluate → Compare backtests**) asks.
 
 ```pymetrix-step
 title: Compare the backtests
@@ -346,5 +346,5 @@ it and open it again: the steps run again and the round is unchanged.
 - The forecasting course pack (`examples/forecasting`): F2 on comparing forecasts (Diebold-Mariano and, for nested
   models, Clark-West), F3 on combining them, F4 on density forecasts (are the fan's bands right?) and F6 on breaks.
 - Related dialogs: **Forecast → Conditional forecast** (judgement as an assumed path for one variable, with the
-  others following), **Forecast → Combine forecasts** and **Forecast → Compare many forecasts**.
-- The help page "The forecast workflow", and the `forecast_round` demo project (**File → Open demo project…**).
+  others following), **Forecast → Evaluate → Combine forecasts** and **Forecast → Evaluate → Compare many forecasts**.
+- The help page "The forecast workflow", and the `forecast_round` demo project (**File → Examples → Open demo project…**).

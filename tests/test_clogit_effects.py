@@ -217,7 +217,7 @@ def test_the_dialog_records_the_call_and_the_script_replays(trips):
     s.objects["data"] = Dataset.example("wage_panel")
     s.objects["trips"] = trips
     s.run(COMMANDS["FitChoiceLogit"].cls("chosen", "cost, time", data="trips", alternative_constants=True, case_variables="income"))
-    assert [label for label, *_ in steps_for(s.objects["choice"])] == ["Marginal effects…", "Margins at chosen values…", "IIA test (Hausman-McFadden)…"]
+    assert [label for label, *_ in steps_for(s.objects["choice"])] == ["Margins and marginal effects…", "IIA test (Hausman-McFadden)…"]
     s.run(COMMANDS["ClogitMarginalEffects"].cls("choice", at="mean"))
     assert s.history[-1].code == "effects = clogit_effects(choice, at='mean')"
     s.run(COMMANDS["FitConditionalLogit"].cls("union", "married, exper"))

@@ -78,7 +78,7 @@ def test_new_dataset_dialog_is_the_call_and_replays(tmp_path):
     expected = Dataset.empty("M", "2020-01", "2021-06")
     pd.testing.assert_frame_equal(s["scen"].frame, expected.frame)
     assert s.history[-1].code == "scen = Dataset.empty('M', '2020-01', '2021-06')"
-    s.run(GenerateSeries("g", "1", data="scen", start="2021-01"))
+    s.run(GenerateSeries("g", "1", data="scen", start="2021-01", keep_updated=False))
     replayed = _replay(s, "scen")
     pd.testing.assert_frame_equal(replayed.frame, s["scen"].frame)
     path = save_project(s, tmp_path / "p.pymx")
@@ -191,19 +191,19 @@ def test_recorded_code_replays(quarterly, tmp_path):
 def test_generate_series_within_is_the_call(quarterly, tmp_path):
     s = Session()
     s.objects["data"] = quarterly
-    s.run(GenerateSeries("x", "x[-1]*1.02", replace=True, start="2000Q1", end="2001Q2"))
+    s.run(GenerateSeries("x", "x[-1]*1.02", replace=True, start="2000Q1", end="2001Q2", keep_updated=False))
     expected = quarterly.with_series(x="x[-1]*1.02", within=Sample(start="2000Q1", end="2001Q2"))
     pd.testing.assert_frame_equal(s["data"].frame, expected.frame)
     assert s.history[-1].code == "data = data.with_series(within=Sample(('2000Q1', '2001Q2')), x='x[-1]*1.02')"
     s.run(NewSample(name="pre", where="x < 3"))
-    s.run(GenerateSeries("low", "1", within="pre"))
+    s.run(GenerateSeries("low", "1", within="pre", keep_updated=False))
     pd.testing.assert_frame_equal(s["data"].frame, expected.with_series(low="1", within=Sample(where="x < 3")).frame)
     assert s.history[-1].code == "data = data.with_series(within=pre, low='1')"
-    each = GenerateSeries("{x}_hi", "{x}", for_each="x", start="2001Q4")
+    each = GenerateSeries("{x}_hi", "{x}", for_each="x", start="2001Q4", keep_updated=False)
     s.run(each)
     assert s.history[-1].code == "data = data.with_series(within=Sample(start='2001Q4'), x_hi='x')"  # the expansion
     assert each.to_code() == "data = data.with_each('x', '{x}_hi', '{x}', within=Sample(start='2001Q4'))"  # without the data
-    named = GenerateSeries("{x}_lo", "{x}", for_each="x", within="pre").to_code()
+    named = GenerateSeries("{x}_lo", "{x}", for_each="x", within="pre", keep_updated=False).to_code()
     assert named == "data = data.with_each('x', '{x}_lo', '{x}', within=pre)"
     assert s["data"]["x_hi"].notna().sum() == 1
     replayed = _replay(s, data=quarterly)
@@ -215,16 +215,16 @@ def test_generate_series_within_is_the_call(quarterly, tmp_path):
 def test_generate_series_checks_and_schema(quarterly):
     s = Session()
     s.objects["data"] = quarterly
-    assert GenerateSeries("y", "1", within="pre", start="2000Q1").validate(s) == [
+    assert GenerateSeries("y", "1", within="pre", start="2000Q1", keep_updated=False).validate(s) == [
         "Within: choose a named sample or give periods, not both"]
-    assert "Keep updated" in GenerateSeries("y", "1", keep_updated=True, start="2000Q1").validate(s)[0]
-    assert GenerateSeries("y", "1", within="nope").validate(s) == ["no sample named 'nope'"]
-    assert GenerateSeries("y", "1", start="2000Q1").validate(s) == []
+    assert "Keep up to date" in GenerateSeries("y", "1", keep_updated=True, start="2000Q1").validate(s)[0]
+    assert GenerateSeries("y", "1", within="nope", keep_updated=False).validate(s) == ["no sample named 'nope'"]
+    assert GenerateSeries("y", "1", start="2000Q1", keep_updated=False).validate(s) == []
     # schema 3: a step saved at schema 2 opens with the Within fields empty and gives the same code as before
-    assert GenerateSeries.schema_version == 3
+    assert GenerateSeries.schema_version == 4
     old = {"series": "z", "formula": "x*2", "data": "data", "keep_updated": False, "replace": False, "for_each": ""}
     assert upgrade("pymetrix:generate_series", 2, dict(old)) == old
     cmd = from_json({"kind": "command", "id": "pymetrix:generate_series", "version": 2, "fields": old})
     assert (cmd.within, cmd.start, cmd.end) == ("", "", "") and cmd.to_code() == "data = data.with_series(z='x*2')"
-    new = GenerateSeries("z", "x", start="2000Q1")
+    new = GenerateSeries("z", "x", start="2000Q1", keep_updated=False)
     assert from_json(json.loads(json.dumps(to_json(new)))) == new

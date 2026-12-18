@@ -532,7 +532,7 @@ class AppInterface:
         self._status(message)
 
     def open_demo(self, name: str) -> None:
-        """Open the demo project ``name`` (``pymetrix.demos()``) as it first was, as File → Open demo project does:
+        """Open the demo project ``name`` (``pymetrix.demos()``) as it first was, as File → Examples → Open demo project does:
         the app asks to save unsaved work first, and nothing changes if the user cancels (extension API 1.7).
 
         Raises ``NotFoundError`` (with the demos there are) for an unknown name, and ``NotSupportedError`` from an
@@ -540,7 +540,7 @@ class AppInterface:
         if self._open_demo is None:
             from .errors import NotSupportedError
 
-            raise NotSupportedError("this app cannot open demo projects from a panel: use File → Open demo project…")
+            raise NotSupportedError("this app cannot open demo projects from a panel: use File → Examples → Open demo project…")
         self._open_demo(name)
 
     def on_history_changed(self, callback: Callable[[], None]) -> None:

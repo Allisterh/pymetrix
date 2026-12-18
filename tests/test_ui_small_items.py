@@ -8,7 +8,7 @@ import pytest
 
 from pymetrix import Dataset
 from pymetrix.commands import COMMANDS, Session
-from test_series_browser import net  # noqa: F401 - every request answered from a fixture
+from test_connector_search import net  # noqa: F401 - every request answered from a fixture
 
 
 @pytest.fixture(scope="module")
@@ -103,7 +103,7 @@ def test_the_immediate_window_follows_a_dark_palette(app):
 
 
 def test_the_demo_picker_lists_short_lines(app, monkeypatch):
-    """File → Open demo project…: a list of the demos (not a dropdown of cut lines), each with its description, and
+    """File → Examples → Open demo project…: a list of the demos (not a dropdown of cut lines), each with its description, and
     the dialog no wider than a laptop's screen leaves room for."""
     from PySide6 import QtWidgets
 
@@ -128,21 +128,6 @@ def test_the_demo_picker_lists_short_lines(app, monkeypatch):
     finally:
         window.state["session"].dirty = False
         window.close()
-
-
-def test_the_series_browser_gives_fred_the_width(app, net):  # the SDMX list read from a fixture, not the ECB
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    browser = series_browser(Session())
-    keys = [browser.provider.itemData(i) for i in range(browser.provider.count())]
-    if "fred" not in keys:
-        pytest.skip("no FRED connector")
-    browser.provider.setCurrentIndex(keys.index("fred"))
-    assert not browser.side.isVisibleTo(browser.dialog) and browser.note.text()[:1].isupper()
-    if "sdmx" in keys:
-        browser.provider.setCurrentIndex(keys.index("sdmx"))
-        assert browser.side.isVisibleTo(browser.dialog)
-    browser.dialog.close()
 
 
 def test_window_titles_follow_one_pattern():

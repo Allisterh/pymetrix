@@ -6,7 +6,7 @@
 - Test > Non-nested tests: Davidson-MacKinnon's J and the Cox test, of one fitted equation against another;
 - Test > Omitted variables: regressors added to a fitted equation, tested jointly (Wald F, LR and LM forms);
 - Test > Gregory-Hansen cointegration test (beside Johansen cointegration);
-- Estimate > Quantile process (beside Coefficient plot): a quantile regression's coefficients across quantiles;
+- Estimate > After estimation > Quantile process (beside Coefficient plot): a quantile regression's coefficients across quantiles;
 - Estimate > Panel mean group and CCE: mean group, CCE mean group, CCE pooled and the pooled mean group (with its
   Hausman test in the result's window).
 

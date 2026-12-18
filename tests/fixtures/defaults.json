@@ -208,8 +208,10 @@
   "atmeans": false,
   "change": "",
   "contrast": false,
+  "dummy": false,
   "dydx": "",
   "fit": "<required>",
+  "fixed_effect": "",
   "kind": "effects",
   "name": "cmargins",
   "values": ""
@@ -599,10 +601,14 @@
   "window": 40
  },
  "command pymetrix:evaluate_probability_forecasts (schema 1)": {
-  "backtest": "<required>",
+  "backtest": "",
   "bins": 10,
+  "data": "data",
   "horizon": 1,
   "name": "probability_scores",
+  "outcomes": "",
+  "probabilities": "",
+  "source": "a backtest",
   "threshold": 0.5,
   "variable": ""
  },
@@ -1492,13 +1498,14 @@
   "shock": "",
   "size": "1"
  },
- "command pymetrix:generate_series (schema 3)": {
+ "command pymetrix:generate_series (schema 4)": {
   "data": "data",
   "end": "",
   "for_each": "",
   "formula": "<required>",
-  "keep_updated": false,
+  "keep_updated": true,
   "replace": false,
+  "selection": "",
   "series": "<required>",
   "start": "",
   "within": ""
@@ -1522,13 +1529,13 @@
   "name": "hausman",
   "sigma": "efficient"
  },
- "command pymetrix:historical_decomposition (schema 1)": {
+ "command pymetrix:historical_decomposition (schema 2)": {
   "band_type": "percentile",
   "bias_correct": false,
   "block_length": 0,
   "bootstrap_design": "recursive",
   "bootstrap_kind": "model default",
-  "coverage": 0.95,
+  "coverage": null,
   "draws": 0,
   "entity": "",
   "long_run_zeros": "",
@@ -1600,16 +1607,16 @@
   "vintage_month": 2,
   "when": ""
  },
- "command pymetrix:impulse_response (schema 1)": {
+ "command pymetrix:impulse_response (schema 2)": {
   "band_type": "percentile",
   "bias_correct": false,
   "block_length": 0,
   "bootstrap_design": "recursive",
   "bootstrap_kind": "model default",
   "breaks": "",
-  "coverage": 0.95,
+  "coverage": null,
   "cumulative": false,
-  "draws": 500,
+  "draws": null,
   "long_run_zeros": "",
   "max_tries": 200000,
   "name": "irf",
@@ -2183,10 +2190,19 @@
   "start": "<required>"
  },
  "command pymetrix:release_calendar_from_table (schema 1)": {
+  "first": "",
+  "first_day": "",
+  "holidays": "US federal",
+  "last": "",
+  "last_day": "",
   "linked": false,
   "name": "calendar",
-  "path": "<required>",
-  "releases": ""
+  "path": "",
+  "releases": "",
+  "rules": "",
+  "series": "",
+  "source": "a table",
+  "vintages": ""
  },
  "command pymetrix:release_calendar_from_vintages (schema 1)": {
   "name": "calendar",
@@ -2590,20 +2606,24 @@
  "command pymetrix:var_lag_order (schema 1)": {
   "by": "",
   "data": "data",
+  "deterministic": "unrestricted constant (case 3)",
   "exog": "",
+  "exog_coint": "",
   "max_lags": 8,
+  "model": "VAR",
   "name": "lag_order",
+  "seasons": 0,
   "trend": "c",
   "variables": "<required>"
  },
- "command pymetrix:variance_decomposition (schema 1)": {
+ "command pymetrix:variance_decomposition (schema 2)": {
   "band_type": "percentile",
   "bias_correct": false,
   "block_length": 0,
   "bootstrap_design": "recursive",
   "bootstrap_kind": "model default",
   "breaks": "",
-  "coverage": 0.68,
+  "coverage": null,
   "draws": 0,
   "generalised": false,
   "long_run_zeros": "",

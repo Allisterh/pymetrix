@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import _fit_check as fc  # noqa: E402
 import _gallery  # noqa: E402
-from test_series_browser import net  # noqa: E402,F401 - every request answered from a fixture
+from test_connector_search import net  # noqa: E402,F401 - every request answered from a fixture
 
 SIZES = ((680, 460), (400, 300), (230, 150), fc.NARROW, fc.SHORT)  # the opening size, small, and one way at a time
 
@@ -425,81 +425,6 @@ def test_the_update_bar_and_its_dialogs_fit_a_small_screen(small_screen, window,
         least = dialog.minimumSizeHint()
         assert least.width() <= small_screen.width() and least.height() <= small_screen.height(), dialog.windowTitle()
         dialog.close()
-
-
-@pytest.mark.parametrize("provider", ["fred", "worldbank", "sdmx"])
-def test_the_connector_series_browser_fits_when_small(small_screen, net, provider):
-    """File → Browse series…: it opens within a small screen; made small, its lists and boxes scroll and its buttons
-    fold into » rather than overlap, for each provider's layout (SDMX with a dataflow's dimension pickers)."""
-    _app()
-    from pymetrix.commands import Session
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    b = series_browser(Session())
-    b.set_provider(provider)
-    if provider == "sdmx":
-        b.search("exchange rates")
-        b.select_rows([0])  # a dataflow: its dimensions become pickers
-        assert b.pickers
-    d = b.dialog
-    d.show()
-    assert d.width() <= small_screen.width() and d.height() <= small_screen.height()
-    assert fc.check_sizes(d, SIZES[1:]) == []
-    d.resize(300, 250)
-    _app().processEvents()
-    scroll = b.page.scroll
-    assert scroll.verticalScrollBar().isVisible()
-    # Load, Add to Load from connector… and Close fold into » unless the row is wider than this, scrolled sideways
-    assert b.actions_row.folded() or scroll.horizontalScrollBar().isVisible()
-    d.close()
-
-
-@pytest.mark.parametrize("provider", ["fred", "worldbank", "sdmx"])
-def test_the_connector_series_browser_fits_its_width_at_150_percent(small_screen, net, provider):
-    """At 150% (the app's font half as big again, on a laptop's screen) the Series browser opens without scrolling
-    sideways, as Get data does: the Provider list was as wide as its longest label (SDMX's, which lists its providers)."""
-    app = _app()
-    before = app.font()
-    big = app.font()
-    big.setPointSizeF(before.pointSizeF() * 1.5 if before.pointSizeF() > 0 else 15)
-    app.setFont(big)
-    try:
-        from pymetrix.commands import Session
-        from pymetrix.ui.series_browser_qt import series_browser
-
-        b = series_browser(Session())
-        b.set_provider(provider)
-        if provider == "sdmx":
-            b.search("exchange rates")
-            b.select_rows([0])  # a dataflow: its dimensions become pickers
-            assert b.pickers
-        b.dialog.show()
-        _settle()
-        scroll = b.page.scroll
-        assert not scroll.horizontalScrollBar().isVisible(), (
-            f"{scroll.widget().minimumSizeHint().width()} wide in {scroll.viewport().width()}")
-        b.dialog.close()
-    finally:
-        app.setFont(before)
-
-
-
-    """The checks themselves: a layout given less room than it needs is caught (buttons drawn over the widget above)."""
-    _app()
-    page = QtWidgets.QWidget()
-    layout = QtWidgets.QVBoxLayout(page)
-    big = QtWidgets.QLabel("figure")
-    big.setMinimumSize(320, 220)
-    layout.addWidget(big)
-    row = QtWidgets.QHBoxLayout()
-    for text in ("Edit…", "Copy image", "Save…", "Copy data"):
-        row.addWidget(QtWidgets.QPushButton(text))
-    layout.addLayout(row)
-    mdi, sub = _in_workspace(page)
-    sub.resize(250, 150)
-    _app().processEvents()
-    assert fc.problems(page)
-    mdi.deleteLater()
 
 
 def test_the_fit_check_leaves_no_layout_item_behind_to_be_mistaken_for_a_widget():

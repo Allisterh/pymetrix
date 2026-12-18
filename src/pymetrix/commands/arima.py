@@ -116,7 +116,7 @@ class FitSARIMA(_Fit):
     The series is differenced d times and seasonally D times (at the season length s: 4 for quarters, 12 for
     months); AR and MA terms at lags 1 to p and q, and seasonal ones at multiples of s, model what is left. The
     airline model of Box and Jenkins is (0, 1, 1)(0, 1, 1) on the log of the series. Forecast from the result with
-    Forecast, or evaluate it with Forecast → Backtest; regressors need their values for the forecast periods.
+    Forecast, or evaluate it with Forecast → Evaluate → Backtest; regressors need their values for the forecast periods.
 
     Choose d and D from the data, not the fit: a unit-root test or the correlogram should suggest differencing,
     and too much differencing leaves a non-invertible MA root near one. Each difference also changes the forecasts'
@@ -177,7 +177,7 @@ class FitTheta(_Fit):
     adjustment when the series is seasonal (statsmodels' ThetaModel).
 
     A simple method that did well in forecasting competitions (M3), and so a benchmark worth beating. Forecast from
-    the result with Forecast, or evaluate it with Forecast → Backtest.
+    the result with Forecast, or evaluate it with Forecast → Evaluate → Backtest.
 
     The forecast extends the series' smoothed recent level by half the slope of its long-run linear trend, so it suits
     smooth series with a steady drift and does poorly after a break in trend. It has almost nothing to choose, which
@@ -210,7 +210,7 @@ class FitSTLForecast(_Fit):
     exponential smoothing model, and add back the last year's seasonal component (statsmodels' STLForecast).
 
     The components are in the result's window. Forecast from the result with Forecast, or evaluate it with
-    Forecast → Backtest.
+    Forecast → Evaluate → Backtest.
 
     Separating the seasonal pattern lets a simple non-seasonal model handle the trend and cycle, which is often more
     robust than a seasonal ARIMA when the seasonal pattern changes slowly over time. The seasonal component is

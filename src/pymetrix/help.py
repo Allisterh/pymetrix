@@ -949,7 +949,7 @@ add_topic("quantile-regression", "Quantile regression", """
     Plotting each coefficient across quantiles, with OLS for comparison, shows where in
     the distribution an effect lies. Standard errors use a kernel estimate of the error
     density at the quantile (robust), or assume identically distributed errors (iid).
-    Estimate → Quantile process draws that plot for a fitted equation.
+    Estimate → After estimation → Quantile process draws that plot for a fitted equation.
     """, ("Koenker, R. and Bassett, G. (1978). Regression quantiles. Econometrica 46(1), 33-50. doi:10.2307/1913643",
           "Koenker, R. (2005). Quantile Regression. Cambridge University Press. doi:10.1017/cbo9780511754098",
           "Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923"),
@@ -1241,8 +1241,8 @@ add_topic("reports", "Reports", """
     series was released), the sample, the method and the version of pymetrix. A reader
     can then tell whether two reports used the same data, and reproduce either.
     """, (), ("forecast-workflow",))
-add_topic("report-a-problem", "Report a problem (alpha reviewers)", """
-    For reviewers of this alpha: **Help → Report a problem (alpha reviewers)…** makes a
+add_topic("report-a-problem", "Report a problem", """
+    **Help → Report a problem…** makes a
     report file (a zip) for the maintainers, to email to feedback@pymetrix.org. It goes
     only by an email you send yourself: nothing is sent by pymetrix. The dialog saves
     the file, opens your email program with the address, subject and description filled
@@ -1564,7 +1564,7 @@ add_topic("nowcasting", "Nowcasting and the ragged edge", """
     A nowcast estimates the current quarter (or the one just ended) before its official
     figure, from monthly indicators that come out sooner. Each indicator is published
     with its own delay, so on any day they end in different months: the ragged edge.
-    Estimate → Mixed frequency → Ragged edge… shows it; Data as known on a day… rebuilds
+    Data → Real-time data → Ragged edge… shows it; Data as known on a day… rebuilds
     it for any past day from each series' publication lag (Variable.release_lag) or a
     release calendar, so a model can be evaluated with only the data that were known
     when its nowcast would have been made.
@@ -1710,7 +1710,7 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     federal holidays skipped, or holidays="UK" for bank holidays in England and Wales, "TARGET" for the euro area's
     TARGET2 closing days); merge() puts calendars together. as_of(...,
     calendar=), nowcast_backtest(..., calendar=) and nowcast_tracking(..., calendar=) then date each figure by its
-    actual release, and tracking adds the news up by release. From vintages (Release calendar from vintages…), each
+    actual release, and tracking adds the news up by release. From vintages (Release calendar… (Source: vintages)), each
     period's day is the first vintage that holds it, so a vintage that only revised earlier figures dates nothing:
     give the vintages to the backtest or the tracking as well (nowcast_tracking(..., vintages=), Track a nowcast →
     Vintages), and each revision counts on the day it came out.
@@ -1726,17 +1726,17 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
     evaluation, whose errors are usually larger than a pseudo-real-time one's. Vintages kept in your own archive (a
-    central bank's or statistics office's) are read from a CSV or Excel file by read_vintage_file, or Data → Import
-    vintages (real-time archive)…, into the same tables: see Import vintages.
+    central bank's or statistics office's) are read from a CSV or Excel file by read_vintage_file, or Data → Real-time
+    data → Import vintages (real-time archive)…, into the same tables: see Import vintages.
 
     Scoring. A real-time backtest is scored against the latest data by default; outturn="first" (or a release number)
     scores it against each quarter's first (or k-th) release instead, from the vintages: the earlier figures are what
     the nowcasters of the time were judged by.
 
-    In the app: Masked periods under Advanced in the bridge equation, MIDAS and dynamic factor model dialogs; Estimate
-    → Mixed frequency → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in File → Browse series…:
+    In the app: Masked periods under Advanced in the bridge equation, MIDAS and dynamic factor model dialogs; Data →
+    Real-time data → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in Data → Get data…:
     kept for the session, never in the step's code), Revision analysis… (Next ▸ from a vintage table), Release
-    calendar from a table…, Release calendar from FRED… (the same key) and Release calendar from rules…; Data → Transform → Apply transformation codes…. The Nowcast backtest by release day… and
+    calendar… (Source: a table, FRED with the same key, rules or vintages); Data → Transform → Apply transformation codes…. The Nowcast backtest by release day… and
     Track a nowcast… dialogs take the calendar (Release calendar) and weekly data (Weekly data) under Advanced, and the
     backtest the vintage tables (Vintages) and the outturn (Score against: the latest data, the first release or a
     chosen release).
@@ -1754,7 +1754,7 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
           ("nowcasting", "nowcast-evaluation", "data-connectors", "vintage-archives"))
 add_topic("vintage-archives", "Import vintages: your own real-time archive of releases", """
     ALFRED keeps the vintages of FRED's series, but central banks, ministries and statistics offices keep their own
-    real-time archives: each figure as it was published on each release date. Data → Import vintages (real-time
+    real-time archives: each figure as it was published on each release date. Data → Real-time data → Import vintages (real-time
     archive)… reads such an archive from a CSV or Excel file, with no API key, into the same vintage tables ALFRED
     gives, so everything that takes vintages takes it.
 
@@ -1975,7 +1975,7 @@ add_topic("k-means-clusters", "K-means cluster analysis", """
           ("surveillance-heatmaps", "factor-analysis"))
 add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
     An early-warning indicator is judged by how well it signals events before they
-    happen: banking or currency crises, recessions, debt distress, defaults. Forecast →
+    happen: banking or currency crises, recessions, debt distress, defaults. Forecast → Evaluate →
     Evaluate early-warning signals… (early_warning(data, indicators, events) in code)
     ranks many candidates at once; the pieces are functions of their own.
 
@@ -2100,7 +2100,7 @@ add_topic("data-connectors", "Data connectors", """
     Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
     GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those
     plugins add. Statistics Canada and the Bank of Canada need no key; their series are
-    read by code (File → Browse series… does not search them). A series read through
+    read by code (Data → Get data… does not search them). A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…
@@ -2116,37 +2116,24 @@ add_topic("data-connectors", "Data connectors", """
     Refresh data… reads the sources again, runs again the steps that changed the data
     and recomputes the results that use it.
 
-    File → Browse series… finds the codes: choose a provider, search by words and pick
-    from the results (title, code, frequency, units, first and last period, last
-    update, with the provider's notes beside them), or browse FRED's categories, the
-    World Bank's sources, topics and countries (a long topic has a folder for each
-    indicator-code prefix, NY., SL., ...), DBnomics' providers and datasets (a dataset's
-    dimensions narrow its series; opening a dataset makes it the Source, so a search is
-    in its series), or an SDMX provider's dataflows: in the
-    provider's own category folders where it publishes useful ones, else in a folder for
-    each family such as the IMF's "Monetary and Financial Statistics (MFS)" (newest
-    releases first), else by the first part of their IDs (Eurostat's nama_, prc_); the
-    tree's header says which, and the search box's words filter it as you type. Click a
-    column's heading to sort the results (a third click returns to the provider's order,
-    FRED's relevance for a search). With
-    a dataflow chosen, the search box searches its codes' names and descriptions ("In
-    WEO's codes" beside Search; untick it to search dataflows), and double-clicking a
-    code found, or Enter, chooses it. A dimension whose codes cannot be loaded says why
-    and takes typed codes. For SDMX, a dataflow's dimensions each get a list of codes, and the series key is
-    previewed as it is built (a dimension with nothing chosen is any code). Load reads
-    the series at once, recorded as Dataset.read with the address, so the script replays
-    without the browser; Add to Load from connector… opens that dialog with the codes
-    filled in, to add periods, a vintage or options. In code:
-    pymetrix.connectors.search("worldbank", "gdp per capita"), browse(...) and
-    structure("sdmx", "ECB/EXR").key(FREQ="M", CURRENCY=["USD", "GBP"]).
+    Data → Get data… finds the codes (see Get data): choose the Source, search by words
+    or browse its tree (FRED's categories, the World Bank's sources and topics, a long
+    topic in a folder for each indicator-code prefix, NY., SL., ...; DBnomics' providers
+    and datasets; an SDMX provider's dataflows, in the provider's own category folders
+    where it publishes useful ones, else in a folder for each family such as the IMF's
+    "Monetary and Financial Statistics (MFS)", else by the first part of their IDs), and
+    see each series' metadata before reading it. For SDMX, a dataflow's dimensions each
+    get a list of codes, which a box above them narrows to the codes whose names or
+    descriptions hold its words; the series key is previewed as it is built (a dimension
+    with nothing chosen is any code). The World Bank's countries are chosen in their own
+    list (none: all). Read records Dataset.read with the address, so the script replays
+    without the dialog. In code: pymetrix.connectors.search("worldbank", "gdp per
+    capita"), browse(...) and structure("sdmx", "ECB/EXR").key(FREQ="M", CURRENCY=["USD",
+    "GBP"]).
 
-    Data → Get data… does the same for every store with a catalogue, plugins' included,
-    with facets, a page of results at a time, each series' metadata and licence before
-    it is read, and a basket of series to read together (see Get data).
-
-    FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in the
-    browser, where it is kept for the session only (or in Get data, which can keep it in
-    the system keychain). Reading FRED series by ID needs none.
+    FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in Get
+    data, where it is kept for the session (or, ticked, in the system keychain). Reading
+    FRED series by ID needs none.
     Searches are kept on disk for a day and lists of categories, indicators, dataflows
     and structures for a week (in ~/.pymetrix/cache/connectors), so browsing again is
     quick; tick "Ask again" to skip them. A key is never written there.
@@ -2170,6 +2157,11 @@ add_topic("get-data", "Get data: browse and search data stores", """
     read: title, units, frequency, first and last observation, last update, the source
     and its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX
     dataflow shows its dimensions instead: choose codes for each and Add key to basket.
+    The box above them finds codes by words (united states, current account) in their
+    names and descriptions, so a long list such as the IMF's countries need not be
+    scrolled. The World Bank's indicators are read for every country unless some are
+    chosen in its Countries list (none: all), which becomes country=TON;WSM in the
+    address. (Browse series…, in File until 0.1.0a30, did these two.)
 
     Double-click a series, or Add to basket, to collect it. Each series in the basket
     has a short name made from its code (PCPI_LOC.M becomes pcpi_loc_m); edit it
@@ -2796,7 +2788,7 @@ add_topic("conditional-logit", "Conditional logit", """
     alternatives' attributes: with exactly one choice per case it is the same likelihood, each case a group. Its
     probabilities assume the independence of irrelevant alternatives.
 
-    Marginal effects (Next, Marginal effects, or clogit_effects): after the choice model, how each alternative's
+    Marginal effects (Next, Margins and marginal effects, with Margins of: every effect; or clogit_effects): after the choice model, how each alternative's
     probability moves with each attribute of each alternative (own effects negative for a cost, cross effects
     positive, each column summing to zero) and with each characteristic of the decision maker, as derivatives and
     elasticities, averaged over the cases or at the means, with delta-method standard errors. The fixed-effects
@@ -2805,7 +2797,7 @@ add_topic("conditional-logit", "Conditional logit", """
     tick 0/1 variables for discrete changes (the change in the probabilities when the variable goes from 0 to 1), and
     list others under Changes (e.g. cost: 1) for the change when a variable rises by that amount.
 
-    Margins at chosen values (Next, Margins at chosen values, or choice_margins): the same effects, discrete changes
+    Margins at chosen values (Next, Margins and marginal effects, or choice_margins): the same effects, discrete changes
     or the probabilities themselves with variables set to chosen values, e.g. cost: 2 4 for the effects with every
     alternative's cost 2 and then 4 (or only one alternative's, naming it), the other variables as observed and
     averaged over the cases; Contrast adds the difference between profiles. They work after the nested and mixed
@@ -2862,7 +2854,7 @@ add_topic("nested-and-mixed-logit", "Nested and mixed logit", """
           ("conditional-logit", "maximum-likelihood"))
 add_topic("margins", "Marginal effects and margins", """
     In a logit, probit, count, Tobit, ordered or multinomial model the coefficients are effects on an index, not on
-    the probability or the expected outcome; marginal effects translate them (Estimate > Margins, or
+    the probability or the expected outcome; marginal effects translate them (Estimate > After estimation > Margins, or
     marginal_effects(fit)). The average marginal effect averages each observation's effect over the sample; the
     effect at the means evaluates it once, at the average person, who may not exist (the mean of a 0/1 variable is
     a share). A 0/1 variable's effect is the change from 0 to 1. Standard errors are by the delta method.
@@ -3377,7 +3369,7 @@ add_topic("selections-and-loops", "Selections and loops", """
     scalars. Everything run in the Immediate or Code window is recorded, loops included.
     """, (), ("derived-series",))
 add_topic("generate-for-each", "Calculate series for each", """
-    Data > Calculate series (fixed values) makes one series from a formula; fill in For each and it
+    Data > Calculate series makes one series from a formula; fill in For each and it
     makes one for each of several series. For each takes names (gdp cons inv),
     wildcards (*_sa, ip_*: * any run of characters, ? one character) or both; in a
     dataset's window, pick series in the series list and press Generate for each.
@@ -3411,7 +3403,7 @@ add_topic("samples", "Samples", """
     code, samples combine with & (and), | (or) and ~ (not).
 
     To assign a series only within a sample, as EViews' smpl followed by y = ... does,
-    give the sample under Within in Data > Calculate series (fixed values) (with_series(y="...",
+    give the sample under Within in Data > Calculate series (with_series(y="...",
     within=Sample(...)) in code): the sample's rows are assigned and the others keep
     their values, missing in a new series. A formula that uses the series it assigns,
     such as y[-1]*1.02, is then computed one period at a time, each period seeing the

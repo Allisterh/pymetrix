@@ -282,7 +282,7 @@ def test_dialog_titles_are_full_and_descriptive(every_dialog):
         assert not title.endswith(("…", "...", "/")) and title[:1].isupper() or title.startswith("matplotlib"), (name, title)
     assert every_dialog["ImportFRBUS"]["title"] == "Import FRB/US XML file"
     assert every_dialog["CheckModel"]["title"] == "Check model" and every_dialog["SolveModel"]["title"] == "Solve model"
-    assert every_dialog["DeriveEach"]["title"] == "Derived series for each selected series"
+    assert every_dialog["GenerateSeries"]["title"] == "Calculate series"
     assert every_dialog["Calibrate"]["title"] == "Calibrate model"
 
 

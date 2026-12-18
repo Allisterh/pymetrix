@@ -154,7 +154,7 @@ def test_every_synonym_has_a_menu_path_or_a_topic():
 
 
 def _fake(log: list[str]) -> list[PaletteEntry]:
-    titles = ["Data → Calculate series (fixed values)…", "Data → Plot series…", "Estimate → Equation…",
+    titles = ["Data → Calculate series…", "Data → Plot series…", "Estimate → Equation…",
               "Finance → Fixed income → Dynamic Nelson-Siegel…", "Model → Model editor…", "Model → Import → IRIS file…"]
     out = [PaletteEntry(t, "Menu", lambda t=t: log.append(t)) for t in titles]
     out[0].terms = ("generate series",)  # its label until 0.1.0a25, as the app's menus give it (menus.SEARCH_TERMS)
@@ -165,8 +165,8 @@ def _fake(log: list[str]) -> list[PaletteEntry]:
 def test_synonyms_rank_after_pymetrix_names():
     log: list[str] = []
     entries = _fake(log)
-    synonyms = [("genr", "EViews", "Data → Calculate series (fixed values)…", "coming-from-eviews"),
-                ("series", "EViews", "Data → Calculate series (fixed values)…", "coming-from-eviews"),
+    synonyms = [("genr", "EViews", "Data → Calculate series…", "coming-from-eviews"),
+                ("series", "EViews", "Data → Calculate series…", "coming-from-eviews"),
                 ("ls", "EViews", "Estimate → Equation…", "coming-from-eviews"),
                 ("model", "IRIS", "Model → Import → IRIS file…", "coming-from-iris"),
                 ("model", "EViews", "Model → Model editor…", "coming-from-eviews"),
@@ -175,13 +175,13 @@ def test_synonyms_rank_after_pymetrix_names():
     extra = synonym_entries(entries, synonyms, lambda key: log.append(key))
     titles = [e.title for e in extra]
     # series and the model editor's model: their names already say it, so they add nothing
-    assert titles == ["Calculate series (fixed values)… (EViews: genr)", "Equation… (EViews: ls)",
+    assert titles == ["Calculate series… (EViews: genr)", "Equation… (EViews: ls)",
                       "IRIS file… (IRIS: model)", "Coming from MATLAB/IRIS and Dynare (IRIS: acf)"]
     everything = entries + extra
-    assert rank(everything, "genr")[0].title == "Calculate series (fixed values)… (EViews: genr)"
-    assert rank(everything, "gen")[0].title == "Data → Calculate series (fixed values)…"  # pymetrix's own (former) name first
+    assert rank(everything, "genr")[0].title == "Calculate series… (EViews: genr)"
+    assert rank(everything, "gen")[0].title == "Data → Calculate series…"  # pymetrix's own (former) name first
     by_series = [e.title for e in rank(everything, "series")]
-    assert set(by_series[:2]) == {"Data → Plot series…", "Data → Calculate series (fixed values)…"}
+    assert set(by_series[:2]) == {"Data → Plot series…", "Data → Calculate series…"}
     by_ls = [e.title for e in rank(everything, "ls")]
     assert by_ls[0] == "Equation… (EViews: ls)" and "Finance → Fixed income → Dynamic Nelson-Siegel…" in by_ls  # ahead of letters inside a word
     by_model = [e.title for e in rank(everything, "model")]
@@ -190,7 +190,7 @@ def test_synonyms_rank_after_pymetrix_names():
     assert all(not e.synonym for e in rank(everything, ""))  # nothing typed: the menus as they are
     rank(everything, "genr")[0].run()
     rank(everything, "acf")[0].run()
-    assert log == ["Data → Calculate series (fixed values)…", "coming-from-iris"]
+    assert log == ["Data → Calculate series…", "coming-from-iris"]
 
 
 @pytest.fixture(scope="module")
@@ -252,7 +252,7 @@ def test_typing_a_familiar_name_finds_the_command(window):
                  e.title.lower().rsplit("→", 1)[-1])) for t in word.lower().split())]
         assert all(found.index(e) < first_synonym for e in named if e in found), word
     shown = {e.title for e in rank(entries, "genr")}
-    assert "Calculate series (fixed values)… (EViews: genr)" in shown
+    assert "Calculate series… (EViews: genr)" in shown
     assert rank(entries, "var")[0].title == "Estimate → VARs and local projections → VAR…"  # unchanged
     assert rank(entries, "seas adj")[0].title == "Data → Transform → Seasonal adjustment…"
 

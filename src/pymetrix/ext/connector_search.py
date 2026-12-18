@@ -307,7 +307,7 @@ class SdmxSearch:
 
 
 def dataflow_tree(provider: str, flows: list[tuple[str, str]] | None = None, *, refresh: bool = False) -> DataflowTree:
-    """An SDMX provider's dataflows in folders, as File → Browse series… shows them (``browse_folders.choose_tree``):
+    """An SDMX provider's dataflows in folders, as Data → Get data… shows them (``browse_folders.choose_tree``):
     ``dataflow_tree("ECB").grouping`` is "categories", "names", "prefixes" or "flat". ``flows`` are (code, name) pairs
     already listed (``connectors.browse("sdmx", "ECB")``), else asked for. Answers are kept a week, as other metadata."""
     from .. import connectors as api

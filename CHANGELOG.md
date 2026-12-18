@@ -105,6 +105,66 @@
   - **An equation without a constant shows "R-squared (uncentred)"** in its summary: its R-squared is 1 - SSR/Σy²,
     as before, now labelled so.
 
+- **Impulse responses, Variance decomposition and Historical decomposition follow each model's own band defaults.**
+  Draws and Coverage start empty, which means what the same call from Python means: 500 draws and 0.95 bands for a VAR
+  or panel VAR, no bands for a VECM or a Markov-switching VAR, 0.68 bands for a BVAR with stochastic volatility. The
+  dialogs gave every model 500 draws and 0.95 bands (Variance decomposition 0.68), so an MS-VAR's responses drew bands
+  Python did not and a BVAR-SV's were wider. Steps saved before keep the bands they had: the three dialogs' steps rise
+  to schema 2, and a step that left the fields out gets the old values.
+
+- **Data → Calculate series… is the one dialog that makes a series from a formula.** It was **Calculate series (fixed
+  values)…**; **Create derived series (keeps formula)…** and **Derived series for each selected series…** did the same
+  job and leave the menus. **Keep up to date** (a derived series, which follows its inputs) is now ticked by default:
+  untick it for values computed once, as for random draws (`normrnd`) or a formula that uses the series itself, which
+  the dialog now says before it runs. **For each** takes a **Named selection** (Data → Select series…) as well as a list
+  and wildcards. The step rises to schema 4: a step saved before that left Keep up to date out still makes fixed
+  values. The two retired dialogs stay registered, so projects and scripts that use them still run, and Find anything
+  finds Calculate series… by their names. The How do I pages that used them now use Calculate series….
+
+- **One Release calendar… dialog, with a Source.** The four dialogs Release calendar from a table…, from FRED…, from
+  rules… and from vintages… are one, whose **Source** (a table, FRED, rules or vintages) shows the fields each had;
+  each source records the call its own dialog did. Steps saved with any of the four still open and run: the three
+  others stay registered out of the menus, and a step saved from a table reads its table, as before. Find anything
+  finds the dialog by the old names.
+
+- **Evaluate probability forecasts… also scores two series** (From: series): the forecast probabilities and what
+  happened, both in a dataset, as **Binary forecast scores…** did; that dialog leaves the menus.
+- **Choice model margins… gives every effect and elasticity of a conditional logit** (Margins of: every effect, with
+  0/1 variables, Changes, the means and a panel logit's fixed effect), as **Conditional logit marginal effects…** did;
+  that dialog leaves the menus, and a choice logit's Next menu offers **Margins and marginal effects…**. Both retired
+  dialogs stay registered, so their steps still run, and Find anything finds the survivors by their names.
+
+- **VAR lag selection… also chooses a VECM's lags** (Model: VECM, with the deterministic case, restricted exogenous
+  series and seasonal dummies), as **VECM lag selection…** did; that dialog leaves the menus and stays registered.
+
+- **The forecast-evaluation dialogs take a nowcast backtest.** Compare backtests…, Compare many forecasts…, Superior
+  predictive ability…, Combine forecasts… and Plot forecasts and outturns… offer nowcast backtests (Nowcast backtest by
+  release day…) beside backtests, so nowcasts can be compared and combined in the app. Each is used as
+  `nb.as_backtest()` (origin the day, horizon the days after the quarter's end), which the step's code writes out.
+
+- **The two generalised impulse responses have names of their own.** Estimate → VARs and local projections →
+  **Nonlinear impulse responses…** (Koop, Pesaran and Potter's, of threshold, smooth-transition and Markov-switching
+  models) was Generalised impulse responses…; in Impulse responses…, Pesaran and Shin's scheme for a linear VAR reads
+  **ordering-free (Pesaran-Shin)**. Steps and scripts are unchanged; Find anything finds the dialog by its old name.
+
+- **Shorter menus.** File keeps the ways data comes in together (Load data…, Load from connector…, Refresh
+  data…, New dataset…), puts the demo projects and example data in **File → Examples** (Open demo
+  project…, Reload demo project, Load example data…), and has **Open result…** beside **Save result…**. **Autosave for
+  recovery** moved from File to **Edit → Preferences…** (Recovery). The real-time data tools left Estimate → Mixed
+  frequency for a new **Data → Real-time data** submenu: Vintages from ALFRED…, Import vintages…, Revision analysis…,
+  Release calendar…, Data as known on a day…, Ragged edge…, Fill the ragged edge… and Realign the ragged edge…. What
+  follows an estimate (Coefficient plot…, Quantile process…, Margins…, Bootstrap intervals…, Shapley R-squared…) is in
+  **Estimate → After estimation**, and the evaluation of forecasts (Backtest… to Evaluate early-warning signals…) in
+  **Forecast → Evaluate**. Help → Report a problem (alpha reviewers)… is now **Help → Report a problem…**. Every
+  dialog keeps its name, so Find anything finds each as before; saved projects and scripts are unchanged.
+
+- **Get data is the one place to find series; File → Browse series… is gone.** Data → Get data… now has what only
+  Browse series had: the World Bank's countries, chosen in a Countries list (none: all) and read as
+  `country=TON;WSM`, and a box in the series key builder that finds a dataflow's codes by the words of their names and
+  descriptions. Find anything finds Get data by "browse series". A catalogue (`register_catalogue`) is the one way a
+  plugin adds search; `register_searcher` is the plumbing of the bundled catalogues. Projects and scripts are
+  unchanged: what Browse series loaded was a `Dataset.read` step.
+
 ### Removed
 
 - **The names deprecated in the development builds before the first public release.** The keywords and attributes

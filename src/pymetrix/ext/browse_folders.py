@@ -1,5 +1,5 @@
-"""Folders for File → Browse series…: an SDMX provider's dataflows in its own category tree (or grouped by name or ID
-prefix), and a long World Bank indicator list grouped by the first segment of its codes.
+"""Folders for Data → Get data… (and Browse series…, in File until 0.1.0a30): an SDMX provider's dataflows in its own
+category tree (or grouped by name or ID prefix), and a long World Bank indicator list grouped by the first segment of its codes.
 
 **SDMX.** A provider publishes its *category schemes* (folders, nested) and *categorisations* (each puts one dataflow in
 one category) as SDMX 2.1 structures; :func:`parse_categories` reads them and :func:`category_tree` puts the provider's

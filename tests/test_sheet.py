@@ -86,7 +86,7 @@ def test_steps_record_replay_and_save(data, tmp_path):
     s.run(EditData("data", json.dumps([["c", ["2000Q1"], 500.0], ["g", ["2000Q3"], None]])))
     s.run(RenameSeries("data", "i", "inv"))
     s.run(SeriesInfo("data", "c", json.dumps({"units": "USD bn"})))
-    s.run(GenerateSeries("lc", "log(c)"))
+    s.run(GenerateSeries("lc", "log(c)", keep_updated=False))
     s.run(GenerateSeries("dlc", "dlog(c)", keep_updated=True))
     s.run(FreezeSeries("data", "share"))
     s.run(DropSeries("data", "lc"))
@@ -158,7 +158,7 @@ def test_sheet_follows_and_protects_pending_edits(app, data):
     s.objects["data"] = data
     sheet = _sheet(s)
     sheet.set_cells({(0, 0): "500"}, "Edit cell")
-    s.run(GenerateSeries("z", "c * 2"))  # the dataset changes elsewhere while edits are pending
+    s.run(GenerateSeries("z", "c * 2", keep_updated=False))  # the dataset changes elsewhere while edits are pending
     sheet.sync()
     assert not sheet.banner.isHidden() and sheet.model.pending and "z" in sheet.model.columns
     assert sheet.apply() and s["data"]["c"].iloc[0] == 500.0 and "z" in s["data"]

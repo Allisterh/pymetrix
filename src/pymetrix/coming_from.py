@@ -2,7 +2,7 @@
 
 One table, ``TRANSLATIONS``, feeds both the help topics "Coming from EViews" and "Coming from MATLAB/IRIS and
 Dynare" (a row per command: the menu path and the Python call) and the command palette's synonyms (typing ``genr``
-in Find anything offers "Calculate series (fixed values)… (EViews: genr)"), so the two cannot drift apart. Every menu path and
+in Find anything offers "Calculate series… (EViews: genr)"), so the two cannot drift apart. Every menu path and
 every ``pymetrix`` name used here is checked by ``tests/test_coming_from.py``. X-13ARIMA-SEATS and TRAMO-SEATS are
 the ``pymetrix-seasonal`` plugin's (``pymetrix_seasonal.X13``, ``pymetrix_seasonal.TramoSeats``): their rows name the
 plugin, and the Seasonal adjustment dialog they point to is the core's, there with or without it (STL and classical
@@ -25,7 +25,7 @@ class Translation:
     package: str  # "EViews", "IRIS" or "Dynare"
     commands: tuple[str, ...]  # as its users type them: ("genr", "series"); one-word ones are the palette's synonyms
     does: str  # what it does, in a few words
-    menu: str = ""  # the app's menu path, as the menu bar shows it ("Data → Calculate series (fixed values)…"); "" when code only
+    menu: str = ""  # the app's menu path, as the menu bar shows it ("Data → Calculate series…"); "" when code only
     python: str = ""  # the pymetrix call
 
 
@@ -40,13 +40,13 @@ TRANSLATIONS: tuple[Translation, ...] = (
     Translation("EViews", ("wfcreate", "pagecreate"), "a new, empty workfile page", "File → New dataset…",
                 'data = Dataset.empty("Q", "1990Q1", "2030Q4")'),
     Translation("EViews", ("wfsave",), "save the workfile", "File → Save project", ""),
-    Translation("EViews", ("genr", "series"), "a new series, computed once", "Data → Calculate series (fixed values)…",
+    Translation("EViews", ("genr", "series"), "a new series, computed once (untick Keep up to date)", "Data → Calculate series…",
                 'data = data.with_series(dy="d(y)")'),
-    Translation("EViews", ("frml",), "a series that follows its formula", "Data → Create derived series (keeps formula)…",
+    Translation("EViews", ("frml",), "a series that follows its formula", "Data → Calculate series…",
                 'data = data.derive(dly="dlog(y)")'),
     Translation("EViews", ("smpl",), "the active sample", "Data → Sample → Set active sample…",
                 'data = data.with_sample(("2000Q1", "2019Q4"))'),
-    Translation("EViews", ("smpl then y =",), "assign a series within a sample", "Data → Calculate series (fixed values)…",
+    Translation("EViews", ("smpl then y =",), "assign a series within a sample (untick Keep up to date)", "Data → Calculate series…",
                 'data = data.with_series(y="x / 2", within=("2000Q1", "2019Q4"))'),
     Translation("EViews", ("sample",), "a named sample", "Data → Sample → Create named sample…",
                 'Sample(start="2000Q1", end="2019Q4")'),

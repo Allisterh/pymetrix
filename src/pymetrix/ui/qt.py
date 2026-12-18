@@ -4161,27 +4161,6 @@ def main_window(session: Session) -> Any:
             if isinstance(dialog.result_value, _Path):  # a file written: say where
                 window.statusBar().showMessage(f"Saved {dialog.result_value.resolve()}", 15000)
 
-    def open_series_browser() -> Any:
-        """File → Browse series…: find series on a data service; Load records a Load from connector step, and Add to
-        Load from connector opens that dialog with the codes filled in."""
-        from .series_browser_qt import series_browser
-
-        def loaded(name: str) -> None:
-            refresh()
-            if name in current().objects:
-                show_object(name)
-
-        def edit(cmd: Any) -> None:
-            browser.dialog.accept()
-            run_dialog(type(cmd), initial=cmd)
-
-        browser = series_browser(current(), window, on_load=loaded, on_edit=edit)
-        window.series_browser = browser  # for scripting and tests
-        browser.dialog.show()
-        return browser
-
-    window.open_series_browser = open_series_browser
-
     def open_get_data() -> Any:
         """Data → Get data…: browse and search the registered catalogues, collect series in a basket, and read them as
         recorded Dataset.read steps."""
@@ -5106,13 +5085,13 @@ def main_window(session: Session) -> Any:
                                        "Demo opened: History and Script show each step", 20000)
 
     window.show_demo = show_demo
-    app_interface._open_demo = open_demo  # panels open demos as File → Open demo project does
+    app_interface._open_demo = open_demo  # panels open demos as File → Examples → Open demo project does
 
     def reload_demo() -> None:
         """Open the current demo again as it first was (after trying things in it during a walkthrough)."""
         name = getattr(current(), "demo", None)
         if not name:
-            window.statusBar().showMessage("This is not a demo project: File → Open demo project… opens one", 5000)
+            window.statusBar().showMessage("This is not a demo project: File → Examples → Open demo project… opens one", 5000)
             return
         open_built_demo(name)
 
@@ -5379,15 +5358,13 @@ def main_window(session: Session) -> Any:
             save(as_new=as_new)
 
     file_menu = menus["File"]
-    # File → Export (script, script with its inputs, data, chart, report) is laid out with the commands, below
+    # File → Export (script, script with its inputs, data, chart, report), Save result… and Examples (the demo projects
+    # and example data) are laid out with the commands, below (pymetrix.commands.menus)
     for label, handler, keys in(("New session", new_session, QKeySequence.StandardKey.New),
                                  ("Open project…", open_project, QKeySequence.StandardKey.Open),
-                                 ("Open demo project…", open_demo, None),
-                                 ("Reload demo project", reload_demo, None),
                                  ("Trust this project…", trust_project, None),
                                  ("Save project", lambda: save_focused(as_new=False), QKeySequence.StandardKey.Save),
                                  ("Save project as…", lambda: save_focused(as_new=True), QKeySequence.StandardKey.SaveAs),
-                                 ("Save result…", save_result_file, None),
                                  (None, None, None),
                                  ("New script", lambda: open_editor(), "Ctrl+Shift+N"),
                                  ("New script from session", new_script_from_session, None),
@@ -5539,7 +5516,8 @@ def main_window(session: Session) -> Any:
     preferences_action = edit_menu.addAction("Preferences…")
     preferences_action.setMenuRole(preferences_action.MenuRole.PreferencesRole)  # the application menu's, on macOS
     preferences_action.setToolTip("app-wide choices kept for the next start: how new charts draw missing periods, reduce motion, "
-                                  "and whether to check for a newer version on opening")
+                                  "whether to check for a newer version on opening, and autosave for recovery")
+    set_search_terms(preferences_action, ("settings", "options", "autosave", "autosave for recovery", "recovery"))
 
     def open_preferences() -> Any:
         from .preferences import preferences_dialog
@@ -5566,14 +5544,16 @@ def main_window(session: Session) -> Any:
                 sheet_action = menu.addAction("Spreadsheet editor…")
                 sheet_action.setShortcut(QKeySequence("Ctrl+E"))
                 sheet_action.triggered.connect(lambda: open_sheet())
-            elif entry.kind == "action" and entry.action == "series-browser":
-                menu.addAction("Browse series…").triggered.connect(lambda: open_series_browser())
             elif entry.kind == "action" and entry.action == "get-data":
                 get_action = menu.addAction("Get data…")
                 get_action.triggered.connect(lambda: open_get_data())
                 set_search_terms(get_action, entry.terms)
             elif entry.kind == "action" and entry.action == "refresh-data":
                 menu.addAction("Refresh data…").triggered.connect(lambda: open_refresh_data())
+            elif entry.kind == "action" and entry.action in file_actions:  # File's lines that open no dialog
+                action = menu.addAction(entry.label)
+                action.triggered.connect(lambda _=False, h=file_actions[entry.action]: h())
+                set_search_terms(action, entry.terms)
             elif entry.kind == "action" and entry.action in exports:  # File → Export's lines that are not steps
                 action = menu.addAction(entry.label)
                 action.triggered.connect(lambda _=False, h=exports[entry.action]: h())
@@ -5586,12 +5566,13 @@ def main_window(session: Session) -> Any:
     exports = {"export-script": export_script, "export-script-inputs": export_script_with_inputs,
                "export-data": export_data,  # a dataset as Excel, CSV or Parquet
                "save-chart": save_chart}  # the active window's chart as PNG, SVG or PDF
+    file_actions = {"save-result": save_result_file, "open-demo": open_demo, "reload-demo": reload_demo}
     infos = [i for i in COMMANDS.values() if i.menu]
     submenus: list[Any] = []
     for top, menu in menus.items():
         fill(menu, menu_entries(top, infos))
     window.command_menus, window.command_submenus = menus, submenus
-    quit_separator = file_menu.addSeparator()  # last in File: leave the app (asking to save, as closing the window does)
+    file_menu.addSeparator()  # last in File: leave the app (asking to save, as closing the window does)
     quit_action = file_menu.addAction("&Quit" if sys.platform == "darwin" else "E&xit")
     quit_action.setShortcut(QKeySequence("Ctrl+Q"))
     quit_action.setMenuRole(quit_action.MenuRole.QuitRole)
@@ -5964,7 +5945,7 @@ def main_window(session: Session) -> Any:
     help_menu.addSeparator()
     from .feedback_qt import install as install_feedback
 
-    install_feedback(window, current, help_menu)  # Help → Report a problem (alpha reviewers)…: window.report_problem
+    install_feedback(window, current, help_menu)  # Help → Report a problem…: window.report_problem
     from .usage_qt import install as install_usage
 
     install_usage(window, help_menu)  # Help → Usage summary…: the local counts (pymetrix.usage), Clear, Count usage
@@ -6126,15 +6107,7 @@ def main_window(session: Session) -> Any:
     recovery.heartbeat(autosave["key"])
     window.autosave_timer, window.autosave_now, window.offer_recovery = autosave_timer, autosave_now, offer_recovery
     window.autosave_key = autosave["key"]
-    from PySide6.QtGui import QAction
-
-    autosave_toggle = QAction("Autosave for recovery", file_menu)
-    file_menu.insertAction(quit_separator, autosave_toggle)  # before Exit, which stays last
-    autosave_toggle.setCheckable(True)
-    autosave_toggle.setChecked(autosave_minutes() > 0)
-    autosave_toggle.setToolTip("every 2 minutes, a copy of unsaved work in ~/.pymetrix/recovery, offered back after a crash")
-    autosave_toggle.toggled.connect(lambda on: settings.setValue("autosave_minutes", 2 if on else 0))
-    window.autosave_toggle = autosave_toggle
+    # Autosave for recovery is in Edit → Preferences… (in File until 0.1.0a30); autosave_minutes reads it each time
 
     for top in window.menuBar().actions():  # every line of every menu gets an access key (Alt+M, then K: Kalman filter)
         if top.menu() is not None:
@@ -6624,7 +6597,7 @@ def main(argv: list[str] | None = None, app: Any = None, splash: Any = None) -> 
 
     fit_to_screen(window, 1100, 700)  # a laptop at 1024 by 600 gets a window that fits it
     window.showMaximized() if args.maximized else window.show()
-    if args.demo:  # its headline windows and the status bar's note, as File → Open demo project opens it
+    if args.demo:  # its headline windows and the status bar's note, as File → Examples → Open demo project opens it
         app.processEvents()  # the workspace laid out first: the top window is sized to it
         window.show_demo(args.demo)
     splash.finish(window)

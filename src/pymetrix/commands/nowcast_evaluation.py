@@ -1,4 +1,4 @@
-"""Nowcast evaluation dialogs, in Estimate → Mixed frequency after the ragged-edge tools: a backtest of a nowcasting
+"""Nowcast evaluation dialogs, in Estimate → Mixed frequency (the ragged-edge tools are in Data → Real-time data): a backtest of a nowcasting
 model by release day (pymetrix.nowcast_backtest) and the tracking chart of one quarter's nowcast with its news
 (pymetrix.nowcast_tracking)."""
 
@@ -73,7 +73,7 @@ def _all_names(session: Session, *datasets: str) -> list[str]:
     return [n for d in datasets if d and d in session.objects for n in getattr(session.objects[d], "names", [])]
 
 
-_CALENDAR_HELP = ("the actual release day of each figure (Release calendar from a table…); empty = each series' fixed "
+_CALENDAR_HELP = ("the actual release day of each figure (Release calendar…); empty = each series' fixed "
                   "publication lag")
 _WEEKLY_HELP = ("weekly or daily series, made monthly on each day from what was known then (complete months' means, and "
                 "the month so far as name_mtd) and put beside the monthly data; empty = none")
@@ -425,7 +425,7 @@ class NowcastBands(Command):
     """A model's nowcast with a band around it: a normal band from the model's standard error, or a band made from the
     errors of its own earlier nowcasts (a backtest), which need not be normal or symmetric.
 
-    Give the data as known on the day (Estimate → Mixed frequency → Data as known on a day…); a dynamic factor model
+    Give the data as known on the day (Data → Real-time data → Data as known on a day…); a dynamic factor model
     nowcasts from its own data, so it needs only the series to nowcast. Normal: the nowcast plus and minus the normal
     quantile times the model's standard error. From past errors: the backtest's errors (actual less nowcast) of the
     nowcasts made Days from the quarter's end (the nearest horizon it has), the band running from the nowcast plus the

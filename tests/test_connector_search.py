@@ -1,4 +1,5 @@
-"""Searching and browsing data connectors (pymetrix.connectors), the cache of what was found, and File → Browse series….
+"""Searching and browsing data connectors (pymetrix.connectors) and the cache of what was found: what the bundled
+catalogues of Data → Get data… are built on (Browse series…, which used them directly, left the File menu in 0.1.0a30).
 
 Nothing here uses the network: every request is answered from tests/fixtures/connectors (the readers' recorded
 responses) and tests/fixtures/connectors/search. The search fixtures are written by hand from the providers'
@@ -14,14 +15,12 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 from pathlib import Path
 
 import pytest
 
 from pymetrix import Dataset
 from pymetrix import connectors as C
-from pymetrix.commands import LoadFromConnector, Session
 from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.ext import connectors as ext
 from pymetrix.io import connectors as described
@@ -286,173 +285,3 @@ def test_no_key_is_ever_written_to_disk_or_shown(net, monkeypatch):
     assert not any(KEY in p.read_text(encoding="utf-8") for p in home.rglob("*.json"))
     C.set_api_key("fred", None)
     assert C.api_key("fred") == ""
-
-
-# -- the browser ---------------------------------------------------------------------------------------------------------
-
-
-@pytest.fixture()
-def qapp():
-    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-def _same(a, b):
-    assert a.names == b.names and a.frame.equals(b.frame)
-
-
-def _replay_without_the_browser(s, name, monkeypatch):
-    """The recorded script, run with no searchers, no cache and the browser's module unimportable."""
-    script = s.script()
-    assert "connectors." not in script and "browse" not in script.lower()
-    monkeypatch.setattr(C, "_SEARCHERS", {})
-    monkeypatch.setitem(sys.modules, "pymetrix.ui.series_browser_qt", None)
-    C.clear_cache()
-    ns: dict = {}
-    exec(script, ns)
-    return ns[name]
-
-
-def test_the_browser_fred_search_select_load(net, qapp, monkeypatch):
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    s = Session()
-    loaded, edited = [], []
-    b = series_browser(s, on_load=loaded.append, on_edit=edited.append)
-    b.set_provider("fred")
-    assert b.key.isVisibleTo(b.dialog) and not b.key_box.isVisibleTo(b.dialog) and "API key" in b.note.text()
-    assert b.search("unemployment") == [] and "needs an API key" in b.last_error  # said in the dialog, not raised
-    b.key.setText(KEY)  # for this session only
-    found = b.search("unemployment")
-    assert b.table.rowCount() == 4 and b.table.item(0, 1).text() == "UNRATE" and b.table.item(0, 2).text() == "Monthly"
-    assert [b.table.horizontalHeaderItem(i).text() for i in range(4)] == ["Title", "Code", "Frequency", "Units"]
-    b.select_rows([0, 2])  # monthly and quarterly
-    with pytest.raises(SpecificationError, match="Monthly and Quarterly"):
-        b.command()
-    b.select_rows([0])
-    assert "labor force" in b.details.toPlainText() and "fred://UNRATE" in b.details.toPlainText()
-    b.name.setText("u")
-    cmd = b.add_to_load()
-    assert edited == [cmd] and cmd == LoadFromConnector("fred", "UNRATE", name="u")  # fills Load from connector…
-    assert b.load() == cmd and loaded == ["u"]
-    _same(s["u"], Dataset.read(found[0].address))  # what the browser loads is what the address reads
-    assert "u = Dataset.read('fred://UNRATE', vintage='latest')" in s.script()
-    assert KEY not in s.script()
-    _same(_replay_without_the_browser(s, "u", monkeypatch), s["u"])
-
-
-def test_the_browser_world_bank_with_countries(net, qapp, monkeypatch):
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    s = Session()
-    b = series_browser(s)
-    b.set_provider("worldbank")
-    assert b.country_box.isVisibleTo(b.dialog) and b.countries.count() == 4 and b.source_value() == "2"
-    assert [b.tree.topLevelItem(i).text(0) for i in range(3)] == ["Sources", "Topics", "Countries"]
-    b._open_item(b.tree.topLevelItem(1))  # Topics: its topics under it
-    topic = b.tree.topLevelItem(1).child(1)
-    b._open_item(topic)  # a topic: its indicators in the table
-    assert topic.text(0) == "Economy & Growth" and b.table.rowCount() == 5
-    b.search("gdp current")
-    b.select_rows([0])
-    b.choose_countries(["WSM", "TON"])
-    b.name.setText("wb")
-    cmd = b.command()
-    assert cmd == LoadFromConnector("worldbank", "NY.GDP.MKTP.CD", name="wb", options="country=TON;WSM")
-    b.load()
-    _same(s["wb"], Dataset.read("worldbank://NY.GDP.MKTP.CD?country=TON;WSM"))
-    assert s["wb"].kind == "panel"
-    _same(_replay_without_the_browser(s, "wb", monkeypatch), s["wb"])
-
-
-def test_the_browser_sdmx_dataflow_dimensions_key(net, qapp, monkeypatch):
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    s = Session()
-    b = series_browser(s)
-    b.set_provider("sdmx")
-    assert b.key_box.isVisibleTo(b.dialog) and not b.key.isVisibleTo(b.dialog) and b.source_value() == "ECB"
-    assert b.tree.topLevelItemCount() == 6  # the ECB's dataflows
-    with pytest.raises(SpecificationError, match="choose a dataflow"):
-        b.command()
-    b.search("exchange rates")
-    b.select_rows([0])  # a dataflow: its dimensions become pickers
-    assert list(b.pickers) == ["FREQ", "CURRENCY", "CURRENCY_DENOM", "EXR_TYPE", "EXR_SUFFIX"]
-    assert b.key_preview.text() == "sdmx://ECB/EXR/...."
-    b.choose("FREQ", ["M"])
-    b.choose("CURRENCY", ["USD", "GBP"])
-    b.choose("CURRENCY_DENOM", ["EUR"])
-    b.choose("EXR_TYPE", ["SP00"])
-    b.choose("EXR_SUFFIX", ["A"])
-    assert b.key_preview.text() == "sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A"  # codes in the codelist's order
-    with pytest.raises(SpecificationError, match="no dimension 'REGION'"):
-        b.choose("REGION", ["X"])
-    b.name.setText("fx")
-    assert b.command() == LoadFromConnector("sdmx", "ECB/EXR/M.GBP+USD.EUR.SP00.A", name="fx")
-    b.load()
-    direct = Dataset.read("sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A")
-    _same(s["fx"], direct)
-    assert "fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')" in s.script()
-    _same(_replay_without_the_browser(s, "fx", monkeypatch), direct)
-
-
-def test_file_menu_opens_the_browser_and_add_fills_load_from_connector(net, qapp, monkeypatch):
-    from pymetrix.commands import COMMANDS
-    from pymetrix.commands.menus import menu_entries
-    from pymetrix.help import topic
-    from pymetrix.ui import qt as ui
-
-    entries = menu_entries("File", [i for i in COMMANDS.values() if i.menu])
-    labels = [e.label if e.kind != "action" else "@" + e.action for e in entries]
-    assert labels[labels.index("Load from connector…") + 1] == "@series-browser"
-    assert "File → Browse series" in topic("data-connectors").text
-    opened = []
-    monkeypatch.setattr(ui, "command_dialog", lambda cls, session, parent=None, initial=None: opened.append(initial) or
-                        type("D", (), {"exec": lambda self: 0})())
-    window = ui.main_window(Session())
-    try:
-        file_menu = window.command_menus["File"]
-        action = next(a for a in file_menu.actions() if a.text().replace("&", "") == "Browse series…")
-        action.trigger()
-        b = window.series_browser
-        b.set_provider("sdmx")
-        b.show_structure("ECB/EXR")
-        b.choose("FREQ", ["M"])
-        b.edit_button.click()
-        assert opened == [LoadFromConnector("sdmx", "ECB/EXR/M....", name="data")]
-    finally:
-        window.close()
-
-
-def test_the_key_pickers_come_after_the_metadata_in_tab_order(net, qapp):
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    b = series_browser(Session())
-    b.set_provider("sdmx")
-    b.search("exchange rates")
-    b.select_rows([0])
-    pickers = list(b.pickers.values())
-    wanted = [b.details, *pickers, b.key_preview, b.name, b.load_button]
-    order, w = [], b.dialog.nextInFocusChain()
-    for _ in range(500):
-        if any(w is x for x in wanted) and not any(w is x for x in order):
-            order.append(w)
-        w = w.nextInFocusChain()
-    assert order == wanted  # the pickers are made after the rest: Qt put them after Close
-
-
-def test_the_browser_has_access_keys_on_its_buttons_and_fields_each_once(net, qapp):
-    from test_ui_access_keys import assert_dialog_keys
-
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    b = series_browser(Session())
-    b.set_provider("sdmx")
-    b.search("exchange rates")
-    b.select_rows([0])  # a dataflow: its dimensions become pickers, and "In EXR's codes" is shown
-    assert b.pickers and b.in_flow.isVisibleTo(b.dialog)
-    keys = assert_dialog_keys(b.dialog, [b.provider, b.source, b.key, b.name, b.key_preview],
-                              made_later=b.pickers.values())
-    assert {"l", "c", "e", "i"} <= set(keys)  # Load, Close, Search, In ...'s codes
-    b.dialog.reject()

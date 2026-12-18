@@ -7,7 +7,10 @@ Philadelphia Fed's real-time data) and any plugin that registers a catalogue (PS
   ``dialogs/get_data/source``) and, for a source that needs one, its API key;
 - a tree to browse (for stores with one), a search box, and the source's facets;
 - a results table, a page at a time (More results asks for the next page);
-- a metadata pane (``describe``), with a key builder for a table whose dimensions make series keys (SDMX);
+- a metadata pane (``describe``), with a key builder for a table whose dimensions make series keys (SDMX), and a box
+  that finds codes in it by the words of their names and descriptions (``find_codes``);
+- for a store whose rows are chosen apart from its series (the World Bank's countries: the catalogue's ``options``),
+  a list of them; none chosen reads every one (``choose_rows``);
 - a basket of the series chosen, each with its short name (made from its code; edit it before reading);
 - Read, which records an ordinary ``Dataset.read`` step for each address (``Load from connector``), shown first as code.
 
@@ -19,6 +22,7 @@ kept for the session, or in the operating system's keychain when Remember is tic
 
 from __future__ import annotations
 
+import dataclasses
 import html
 import threading
 from collections.abc import Callable
@@ -85,6 +89,7 @@ class GetData:
         self.table_code = ""  # the table whose dimensions the key builder shows
         self.dims: tuple[Any, ...] = ()
         self.pickers: dict[str, Any] = {}
+        self.row_choices: dict[str, list[str]] = {}  # a scheme's rows chosen (the World Bank's countries), kept per scheme
         self.facet_boxes: dict[str, Any] = {}
         self.facet_keys: set[str] = set()  # the facets' labels' access keys, which the dimensions' labels leave free
         self.last_error = ""
@@ -185,6 +190,12 @@ class GetData:
         side_layout.addWidget(self.details, 1)
         self.key_box = QtWidgets.QGroupBox("Series key")
         key_layout = QtWidgets.QVBoxLayout(self.key_box)
+        self.code_find = QtWidgets.QLineEdit()
+        self.code_find.setPlaceholderText("find codes by words, e.g. united states")
+        self.code_find.setToolTip("show only the codes whose code, name or description holds every word; codes chosen "
+                                  "stay chosen (and in view)")
+        self.code_find.setClearButtonEnabled(True)
+        key_layout.addWidget(self.code_find)
         self.pick_area = QtWidgets.QScrollArea()
         self.pick_area.setWidgetResizable(True)
         self.pick_host = QtWidgets.QWidget()
@@ -198,6 +209,17 @@ class GetData:
         key_layout.addWidget(self.add_key_button)
         self.key_box.setVisible(False)
         side_layout.addWidget(self.key_box, 1)
+        self.rows_box = QtWidgets.QGroupBox("Rows")
+        rows_layout = QtWidgets.QVBoxLayout(self.rows_box)
+        self.rows_find = QtWidgets.QLineEdit()
+        self.rows_find.setPlaceholderText("find by name or code")
+        self.rows_find.setClearButtonEnabled(True)
+        rows_layout.addWidget(self.rows_find)
+        self.rows = QtWidgets.QListWidget()
+        self.rows.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.MultiSelection)
+        rows_layout.addWidget(self.rows, 1)
+        self.rows_box.setVisible(False)
+        side_layout.addWidget(self.rows_box, 1)
         split.addWidget(side)
         split.setSizes([260, 480, 320])
         root.addWidget(split, 1)
@@ -263,6 +285,9 @@ class GetData:
         self.table.itemActivated.connect(lambda item: self._result_activated(item.row()))
         self.add_button.clicked.connect(lambda: self.add_selected())
         self.add_key_button.clicked.connect(lambda: self.add_key())
+        self.code_find.textChanged.connect(lambda text: self.find_codes(text))
+        self.rows_find.textChanged.connect(lambda text: self._filter_rows(text))
+        self.rows.itemSelectionChanged.connect(self._rows_chosen)
         self.remove_button.clicked.connect(self._remove_selected)
         self.basket_table.itemChanged.connect(self._short_name_edited)
         self.name.textChanged.connect(lambda *_: self._update_preview())
@@ -398,6 +423,7 @@ class GetData:
         self._show([], None)
         self._forget_table()
         self.details.clear()
+        self._show_rows()
         self._clear_facets()
         if "facets" in offers:
             self._ask("facets", then=self._show_facets, channel="facets")
@@ -411,7 +437,8 @@ class GetData:
 
         chain = [self.source, self.clear_button, self.key, self.remember, self.query, self.search_button,
                  self.cancel_button, self.refresh, *self.facet_boxes.values(), self.tree, self.table, self.more_button,
-                 self.add_button, self.details, *self.pickers.values(), self.key_preview, self.add_key_button,
+                 self.add_button, self.details, self.code_find, *self.pickers.values(), self.key_preview, self.add_key_button,
+                 self.rows_find, self.rows,
                  self.basket_table, self.remove_button, self.preview, self.name, self.vintage, self.read_button,
                  self.close_button]
         for first, second in pairwise(chain):
@@ -679,6 +706,9 @@ class GetData:
 
     def _forget_table(self) -> None:
         self.table_code, self.dims = "", ()
+        self.code_find.blockSignals(True)
+        self.code_find.clear()
+        self.code_find.blockSignals(False)
         while self.pick_layout.rowCount():
             self.pick_layout.removeRow(0)
         self.pickers = {}
@@ -703,9 +733,12 @@ class GetData:
                 picker = QtWidgets.QListWidget()
                 picker.setSelectionMode(QtWidgets.QAbstractItemView.SelectionMode.MultiSelection)
                 picker.setMaximumHeight(90)
+                notes = dict(getattr(dim, "descriptions", ()) or ())
                 for c, label in dim.codes:
                     item = QtWidgets.QListWidgetItem(f"{c}  {label}".rstrip())
                     item.setData(KEY_ROLE, c)
+                    if notes.get(c):
+                        item.setToolTip(f"{label}\n\n{notes[c]}" if label else notes[c])
                     picker.addItem(item)
                 picker.itemSelectionChanged.connect(self._update_key)
             else:
@@ -722,6 +755,36 @@ class GetData:
         self._tab_order()
         self._update_key()
         self._ok(f"{code}: {len(dims)} dimensions; choose codes, then Add key to basket")
+
+    def find_codes(self, text: str) -> list[tuple[str, str, str]]:
+        """Show in each dimension only the codes whose code, name or description holds every word of ``text`` (all of
+        them when it is empty); codes chosen stay chosen and in view. The codes found, as (dimension, code, name), an
+        indicator dimension's first (as Browse series…, in File until 0.1.0a30, did)."""
+        from PySide6 import QtWidgets
+
+        if self.code_find.text() != text:
+            self.code_find.blockSignals(True)
+            self.code_find.setText(text)
+            self.code_find.blockSignals(False)
+        words = str(text).lower().split()
+        found: list[tuple[str, str, str]] = []
+        dims = sorted(self.dims, key=lambda d: "INDICATOR" not in d.id.upper())
+        for dim in dims:
+            picker = self.pickers.get(dim.id)
+            if not isinstance(picker, QtWidgets.QListWidget):
+                continue
+            names = dict(dim.codes)
+            for i in range(picker.count()):
+                item = picker.item(i)
+                code = item.data(KEY_ROLE)
+                hit = all(w in f"{item.text()} {item.toolTip()}".lower() for w in words)
+                item.setHidden(not hit and not item.isSelected())
+                if hit and words:
+                    found.append((dim.id, code, names.get(code, "")))
+        if words and self.dims:
+            self._ok(f"{len(found)} codes hold those words: choose them in their dimensions" if found
+                     else "no code holds those words: try others")
+        return found
 
     def choose(self, dimension: str, codes: list[str]) -> None:
         from PySide6 import QtWidgets
@@ -765,6 +828,64 @@ class GetData:
             self._ask("describe", code, then=lambda d: self.add([d]), channel=f"add:{code}")
 
         self._ask("key_address", self.table_code, self.choices(), then=describe, channel="add-key")
+
+    # -- rows chosen apart from the series: the World Bank's countries -------------------------------------------------
+
+    def _show_rows(self) -> None:
+        """The source's list of rows to choose (``options``: the node that lists them, the list's title and the
+        address's option), asked for off the interface thread; hidden for a source without one."""
+        from PySide6 import QtWidgets
+
+        options = getattr(self.cat(), "options", None)
+        self._drop("rows")
+        self.rows.blockSignals(True)
+        self.rows.clear()
+        self.rows.blockSignals(False)
+        self.rows_box.setVisible(options is not None)
+        if options is None:
+            return
+        self.rows_box.setTitle(options[1])
+        scheme = self.scheme()
+
+        def fill(nodes: list[K.Node]) -> None:
+            chosen = set(self.row_choices.get(scheme, []))
+            self.rows.blockSignals(True)
+            self.rows.clear()
+            for node in nodes:
+                code = node.key.partition("/")[2] or node.key
+                item = QtWidgets.QListWidgetItem(f"{code}  {node.label}".rstrip())
+                item.setData(KEY_ROLE, code)
+                item.setToolTip(node.notes)
+                self.rows.addItem(item)
+                item.setSelected(code in chosen)
+            self.rows.blockSignals(False)
+            self._filter_rows(self.rows_find.text())
+
+        self._ask("children", options[0], then=fill, channel="rows")
+
+    def _filter_rows(self, text: str) -> None:
+        words = str(text).lower().split()
+        for i in range(self.rows.count()):
+            item = self.rows.item(i)
+            item.setHidden(not item.isSelected() and not all(w in item.text().lower() for w in words))
+
+    def _rows_chosen(self) -> None:
+        self.row_choices[self.scheme()] = [i.data(KEY_ROLE) for i in self.rows.selectedItems()]
+        self._update_preview()
+
+    def choose_rows(self, codes: list[str]) -> None:
+        """Choose the rows read (the World Bank's countries, by code); none chosen reads every one."""
+        if getattr(self.cat(), "options", None) is None:
+            raise SpecificationError(f"{getattr(self.cat(), 'label', '') or self.scheme()} has no rows to choose")
+        for i in range(self.rows.count()):
+            self.rows.item(i).setSelected(self.rows.item(i).data(KEY_ROLE) in codes)
+        self._rows_chosen()
+
+    def _row_option(self, scheme: str) -> str:
+        """The address's option for the rows chosen of ``scheme`` (``country=TON;WSM``), or ""."""
+        options = getattr(self.catalogues.get(scheme), "options", None)
+        chosen = self.row_choices.get(scheme) or []
+        return f"{options[2]}={';'.join(sorted(chosen))}" if options is not None and chosen else ""
 
     # -- the basket --------------------------------------------------------------------------------------------------
 
@@ -834,8 +955,14 @@ class GetData:
 
     def plans(self) -> list[K.ReadPlan]:
         """The reads the basket makes (a SpecificationError says what is missing)."""
-        return K.read_calls(self.basket, self.name.text(), self.vintage.text().strip() or "latest",
-                            catalogue_of=lambda s: self.catalogues[s])
+        plans = K.read_calls(self.basket, self.name.text(), self.vintage.text().strip() or "latest",
+                             catalogue_of=lambda s: self.catalogues[s])
+        out = []
+        for plan in plans:  # the rows chosen (countries) are an option of the address
+            option = self._row_option(plan.address.partition("://")[0])
+            out.append(dataclasses.replace(plan, address=f"{plan.address}{'&' if '?' in plan.address else '?'}{option}")
+                       if option else plan)
+        return out
 
     def _update_preview(self) -> None:
         if not self.basket:
@@ -852,9 +979,10 @@ class GetData:
 
         out = []
         for plan in self.plans():
-            scheme, _, codes = plan.address.partition("://")
+            scheme, _, rest = plan.address.partition("://")
+            codes, _, options = rest.partition("?")
             out.append(LoadFromConnector(scheme, codes, name=plan.name, vintage="" if plan.vintage == "latest" else plan.vintage,
-                                         names="; ".join(f"{k}={v}" for k, v in plan.names.items())))
+                                         options=options, names="; ".join(f"{k}={v}" for k, v in plan.names.items())))
         return out
 
     def read(self) -> list[str]:

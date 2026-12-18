@@ -26,9 +26,9 @@ with the regimes k-means finds in the data drawn as a band above the dates.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
    sample_monthly and Save as: monthly.
-2. Data → Create derived series (keeps formula)…, with Data: data, New series name: gy and Formula: `400*dlog(y)` (GDP growth, annualised).
+2. Data → Calculate series…, with Data: data, New series name: gy and Formula: `400*dlog(y)` (GDP growth, annualised).
    Again with Data: monthly: New series name: gr, Formula: `1200*dlog(retail)`; New series name: gip, Formula:
    `1200*dlog(ip)`; New series name: gemp, Formula: `1200*dlog(emp)`.
 3. Estimate → Clusters → Number of clusters (k-means)…, with Series: gip, gr, gemp, pmi, Data: monthly, Most
@@ -86,7 +86,7 @@ Report("Surveillance").add(heatmap, sections=["Graph", "Latest"]).save("surveill
 
 - Each cell is the indicator's percentile rank among its last 60 months, the month itself included, turned round
   where higher is better: retail sales' 93.3 in March 2025 is `100 - movpctrank(gr, 60)` there, which a formula
-  in Data → Create derived series (keeps formula)… gives too. Its growth that month, -9.8% annualised, is lower than in 56 of the 60 months.
+  in Data → Calculate series… gives too. Its growth that month, -9.8% annualised, is lower than in 56 of the 60 months.
 - GDP is quarterly: each month of a quarter shows the quarter's rank (Lower-frequency readings, under Advanced
   settings, can show it in the quarter's last month only, or from its release), computed over 20 quarters, the
   60 months' worth. Its last figure is 2024Q4, so January to March 2025 are hatched: missing, not average.

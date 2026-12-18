@@ -68,7 +68,7 @@ cab.summary()                                   # the balance, its cyclical part
 
 ## The demo
 
-`pymetrix.demo("debt_sustainability")` (File → Open demo project… in the app) runs all of it on public data: the IMF
+`pymetrix.demo("debt_sustainability")` (File → Examples → Open demo project… in the app) runs all of it on public data: the IMF
 World Economic Outlook for Brazil, India, Italy, Japan and South Africa, 2000-2031, from a snapshot installed with
 pymetrix (`Dataset.example("weo_fiscal")`, the October 2026 WEO, read on 2026-12-12), or live from the IMF with
 `live=True` (and `countries=[...]` for others). For each country it decomposes the debt's history, projects the

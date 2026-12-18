@@ -4,7 +4,6 @@ answers it: the recorded series asked for, and an error for each it does not hav
 
 import io
 import json
-import sys
 import urllib.parse
 from datetime import date
 from pathlib import Path
@@ -14,7 +13,6 @@ import pytest
 
 from pymetrix import Dataset
 from pymetrix import connectors as C
-from pymetrix.commands import LoadFromConnector, Session
 from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.ext import connectors as ext
 from pymetrix.io import connectors as described
@@ -141,52 +139,6 @@ def test_browse_providers_folders_datasets_dimensions_and_series(net):
 def qapp():
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-
-
-def test_the_browser_opens_a_dataset_searches_its_series_and_loads(net, qapp, monkeypatch):
-    from pymetrix.ui.series_browser_qt import DBNOMICS_ALL, series_browser
-
-    s = Session()
-    b = series_browser(s)
-    assert b.provider_key() == "fred"  # DBnomics, the aggregator, comes after the providers it gathers
-    b.set_provider("dbnomics")
-    assert b.source.isVisibleTo(b.dialog) and b.source.currentText() == DBNOMICS_ALL and b.source_value() == ""
-    assert [b.tree.topLevelItem(i).text(0) for i in range(4)] == ["European Central Bank", "Eurostat", "International Monetary Fund", "World Bank"]
-    found = b.search("fiji consumer prices")  # datasets
-    assert found[0].kind == "table" and b.table.item(0, 1).text() == "IMF/IFS"  # a dataset: a table of series
-    b.select_rows([0])
-    assert "Double-click to list its series" in b.details.toPlainText()
-    with pytest.raises(SpecificationError, match="select one or more series"):
-        b.command()
-    imf = b.tree.topLevelItem(2)
-    b._open_item(imf)
-    cpi = imf.child(0)
-    b._open_item(cpi)  # a dataset: its series listed, and it becomes the Source
-    assert b.source_value() == "IMF/CPI" and b.table.rowCount() == 3
-    found = b.search("fiji all items")  # now in IMF/CPI's series
-    assert [f.code for f in found][:1] == ["IMF/CPI/A.FJ.PCPI_IX"]
-    b._show([*found, C.SeriesInfo("dbnomics", "IMF/CPI/M.FJ.PCPI_IX", frequency="monthly")])
-    b.select_rows([0, 3])  # annual and monthly
-    with pytest.raises(SpecificationError, match="annual and monthly"):
-        b.command()
-    b.select_rows([0])
-    b.name.setText("cpi")
-    assert b.command() == LoadFromConnector("dbnomics", "IMF/CPI/A.FJ.PCPI_IX", name="cpi")
-    b.load()
-    assert s["cpi"].variables["a_fj_pcpi_ix"].source == "International Monetary Fund (IMF) / CPI via DBnomics: A.FJ.PCPI_IX"
-    assert "cpi = Dataset.read('dbnomics://IMF/CPI/A.FJ.PCPI_IX', vintage='latest')" in s.script()
-    b.set_provider("dbnomics")
-    assert b.source_value() == ""
-    b._show([C.SeriesInfo("dbnomics", "IMF/CPI", title="Consumer Price Index (CPI)", kind="dataset")])  # as a search finds it
-    b.choose_found(0)  # double-clicking a dataset found opens it
-    assert b.source_value() == "IMF/CPI" and b.table.rowCount() == 3 and b.results[0].kind == "series"
-    script = s.script()  # replays with no searcher, cache or browser
-    monkeypatch.setattr(C, "_SEARCHERS", {})
-    monkeypatch.setitem(sys.modules, "pymetrix.ui.series_browser_qt", None)
-    C.clear_cache()
-    ns: dict = {}
-    exec(script, ns)
-    assert ns["cpi"].frame.equals(s["cpi"].frame)
 
 
 def test_a_providers_html_description_is_shown_as_text():

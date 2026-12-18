@@ -517,7 +517,7 @@ data = data.derive(stress="movpctrank(spread, 60)", surprise="movrzscore(dlog(ip
 silently turns a gap into a "no".
 
 **Uses:**
-- **dummies:** made with **Data → Calculate series (fixed values)**;
+- **dummies:** made with **Data → Calculate series**;
 - **regressors** written in the equation, such as `c ~ y + (gy < 0)`;
 - **switches in models**, such as `i ~ (infl > 2) * rule + (infl <= 2) * floor`;
 - **shading in charts:** `shade="recession"`.
@@ -665,8 +665,8 @@ data = data.with_series(d="1", within=Sample(where="u > 8", country=["FRA"]))  #
 Lags reach outside the sample. A formula that uses the series it assigns is computed one period at a time, each
 period seeing the values assigned before it, as in EViews: the third line compounds from the last value before
 2025Q1. A lead, or the series at the same period, sees the values before the call. Without `within` a formula is
-computed once over every row from the values before the call, as before. In the app, **Data → Calculate series (fixed values)…**
-has **Within** under Advanced: a named sample, or a first and last period. **Keep updated** (a derived series) and
+computed once over every row from the values before the call, as before. In the app, **Data → Calculate series…**
+has **Within** under Advanced, with Keep up to date unticked: a named sample, or a first and last period. **Keep up to date** (a derived series) and
 **Within** do not go together: a derived series follows its formula in every period. `with_each(..., within=...)` does
 the same for each of several series.
 
@@ -684,7 +684,7 @@ the frequency (`1990`, `1990Q1` or `1990-01` for quarters; not `1990-03`), and i
 
 `with_series` stays static (like EViews' `genr`); `derive` is dynamic. In code both add or
 replace; a replaced series keeps its label and units but not its source or vintage, which
-described the old values. The dialogs that add series (**Calculate series (fixed values)**, **Create derived series (keeps formula)**, **Add to dataset**, **Derive for each series**) refuse a name the dataset already
+described the old values. The dialogs that add series (**Calculate series**, **Add to dataset**) refuse a name the dataset already
 has unless **Replace existing series** is ticked. A series of another frequency is refused rather than
 turned into missing values: a dataset has one frequency, so convert it first (`to_freq`;
 **Data → Transform → Convert frequency…**) or keep it in a dataset of its own. A panel's entities
@@ -692,7 +692,7 @@ add up to totals with `aggregate` (**Data → Panel → Aggregate over entities�
 are saved in Parquet files and projects. Taking a subset or converting the
 frequency keeps the values but drops the recipes. Two-sided filters revise
 their history when the series changes, as with a new release. A derived
-series' vintage is that of its most recent input. In the app: **Data → Create derived series (keeps formula)…**, and **Keep up to date** in **Data → Transform → Filter (trend and cycle)…** (on by default; the
+series' vintage is that of its most recent input. In the app: **Data → Calculate series…** (Keep up to date, on by default), and **Keep up to date** in **Data → Transform → Filter (trend and cycle)…** (on by default; the
 trend and cycle are added to the dataset itself).
 
 **One formula for several series.** `with_each` makes a series for each of several, from a name
@@ -712,7 +712,7 @@ first); `{{` and `}}` are literal braces. Names the dataset has already are refu
 is recorded, and written in scripts, as the one `with_series` (or, with `derived=True`, `derive`) call it
 makes, every new series written out:
 `data = data.with_series(us_growth='100*dlog(ip_us)', de_growth='100*dlog(ip_de)')`, so the script replays
-the same whatever series are added later. In the app: **Data → Calculate series (fixed values)…** with **For each** filled
+the same whatever series are added later. In the app: **Data → Calculate series…** with **For each** filled
 in (or pick series in a dataset's series list and press **Generate for each…**); Series and Formula are then
 the templates, and a preview lists every new series, its formula and any problem (a name that is not valid,
 a formula that does not parse or uses a missing series, a name made twice, a series that exists: tick
@@ -813,11 +813,11 @@ bt.accuracy(); bt.compare(bvar_bt, "gdp", horizon=4)               # Diebold-Mar
 ```
 
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
-real-time (in **Forecast → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
+real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
 (a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Compare backtests,
-Compare many forecasts, Superior predictive ability and Binary forecast scores.
+Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
 In the app the data follow the work from one step to the next. **Next → Forecast…** on a
 fit (and **Forecast → Forecast…** once a model is chosen) fills **Data** in with the
@@ -873,7 +873,7 @@ the target's lags (`c ~ c[-1] + y`), simulated otherwise (`dlog(c) ~ dlog(c)[-1]
 ```python
 bt.plot("gdp", horizon=4)                  # the forecasts four periods ahead against the outturns
 bt.plot_accuracy()                         # the RMSE by horizon
-backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Plot forecasts and outturns…)
+backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Evaluate → Plot forecasts and outturns…)
 bt.density_accuracy()                      # log score, CRPS, coverage of the 50% and 90% intervals
 bt.evaluation()                            # p-values: efficiency, PIT calibration, interval coverage
 bt.efficiency("gdp", 4)                    # Mincer-Zarnowitz: outcome = a + b forecast, a = 0, b = 1
@@ -888,9 +888,9 @@ combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, metho
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
-ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Superior predictive ability…)
+ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)
 model_confidence_set({n: b.losses("gdp", 1, "crps") for n, b in backtests.items()})
-forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Compare many forecasts…)
+forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Evaluate → Compare many forecasts…)
 bt.estimation_samples()                    # each origin's refit: first and last period, rows used
 ```
 
@@ -931,7 +931,7 @@ for the direction of change:
 from pymetrix.stats import binary_scores, pesaran_timmermann, roc_curve
 
 binary_scores(probabilities, outcomes)     # Brier (against the base rate's), log score, ROC area, Kuipers
-binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast → Binary forecast scores…)
+binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast → Evaluate → Evaluate probability forecasts…, From: series)
 roc_curve(probabilities, outcomes)         # false and true positive rates by threshold
 pesaran_timmermann(actual, forecast)       # are the signs right more often than chance?
 ```
@@ -941,7 +941,7 @@ the event in each period ahead, from the model re-estimated on the data to then,
 window, or `window=` for a rolling one). Lag the regressors by at least the horizon, so that each forecast uses only
 what was known at its origin. The backtest scores each forecast (`log score`, and the squared error, the Brier score)
 and its window adds the probabilities against the events, the scores, the ROC curve and the reliability diagram.
-**Forecast → Evaluate probability forecasts…** scores one horizon in a table.
+**Forecast → Evaluate → Evaluate probability forecasts…** scores one horizon in a table.
 
 The worked example: the probability of a US recession a year ahead from the 10-year less 3-month Treasury spread, as
 in Estrella and Mishkin (1998). The yields are the snapshot `treasury_yields` of the finance plugin (the Federal
@@ -987,7 +987,7 @@ Task page: [Evaluate early-warning signals of crises](../src/pymetrix/howto/eval
 
 How well an indicator, or a model's probability, signals an event before it happens (a banking crisis, a recession,
 debt distress): its power to signal the event (hit rate, sensitivity) against its false alarms (1 - specificity).
-**Forecast → Evaluate early-warning signals…** ranks many candidates at once.
+**Forecast → Evaluate → Evaluate early-warning signals…** ranks many candidates at once.
 
 ```python
 from pymetrix import (choose_threshold, classification_table, early_warning, event_windows, roc_analysis, roc_test)
@@ -1444,7 +1444,7 @@ one. `Theta` and `STLForecast` are simple, strong benchmarks. All three backtest
 
 ## Data from FRED, the World Bank and SDMX services
 
-Task page: [Load data with Browse series (FRED, IMF, ECB, Eurostat, World Bank)](../src/pymetrix/howto/load-data-with-browse-series.md).
+Task page: [Load data with Get data (FRED, IMF, ECB, Eurostat, World Bank)](../src/pymetrix/howto/load-data-with-browse-series.md).
 
 
 ```python
@@ -1521,39 +1521,32 @@ Dataset.read(found[0].address)
 ```
 
 Every result is a `SeriesInfo`: code, title, frequency, units, first and last period, last
-update and notes, where the provider gives them. **File → Browse series…** does the same in
-the app: choose the provider, search or browse, select one or more series (for SDMX, a
-dataflow, then codes for each dimension, with the key previewed), and **Load** them at once
-or **Add to Load from connector…** to add periods, a vintage or options. Either way the step
-recorded is `Dataset.read(address)`, so the script replays without the browser. A saved project keeps the data as
-it was read and opens with it, whatever the provider has revised since; **File → Refresh data…**
-(`session.refresh("fx")`) reads it again, runs again the steps that changed it and recomputes what uses it. An SDMX
-provider's dataflows are in the provider's own folders where it publishes them (its SDMX
-category schemes, such as the ECB's "Monetary and financial statistics › Balance sheet items";
-dataflows in none are under "Other"). Where it publishes none, or they put nearly everything in
-one folder, the dataflows are grouped by family, such as the IMF's "Monetary and Financial
-Statistics (MFS)", with dated releases newest first, else by the first part of their ID
-(Eurostat's `nama_`, `prc_`), else listed by name; the tree's header says which ("Browse · by
-category"). A row's tooltip gives its full name and dataflow ID, and the search box's words
-filter the tree as you type, opening the folders down to each match. A long World Bank topic
-or source has a folder for each indicator-code prefix (`NY.`, `SL.`, `SP.`…). DBnomics browses its providers, their
-folders and datasets, then a dataset's dimensions (a code of one narrows the series listed); opening a dataset, or
-double-clicking one a search found, makes it the Source, so the search box then searches its series. Click a column's
-heading to sort the results by it (again for the reverse, a third time for the provider's own
-order: FRED's relevance for a search).
-Once a dataflow is chosen, the search box searches its codes' names and descriptions instead
-(the "In WEO's codes" box beside Search shows this; untick it to search dataflows again), and
-a code found is chosen by double-clicking it or pressing Enter. A dimension whose codes cannot
-be loaded says why in its box and takes codes typed with `+` between them.
+update and notes, where the provider gives them. **Data → Get data…** does the same in
+the app (see [Get data](#get-data-browsing-every-store)): choose the Source, search or browse, select one or more
+series (for SDMX, a dataflow, then codes for each dimension, with the key previewed), put them in the basket and
+**Read** them. The step recorded is `Dataset.read(address)`, so the script replays without the dialog. A saved
+project keeps the data as it was read and opens with it, whatever the provider has revised since; **File → Refresh
+data…** (`session.refresh("fx")`) reads it again, runs again the steps that changed it and recomputes what uses it. An
+SDMX provider's dataflows are in the provider's own folders where it publishes them (its SDMX category schemes, such
+as the ECB's "Monetary and financial statistics › Balance sheet items"; dataflows in none are under "Other"). Where it
+publishes none, or they put nearly everything in one folder, the dataflows are grouped by family, such as the IMF's
+"Monetary and Financial Statistics (MFS)", with dated releases newest first, else by the first part of their ID
+(Eurostat's `nama_`, `prc_`), else listed by name. A long World Bank topic or source has a folder for each
+indicator-code prefix (`NY.`, `SL.`, `SP.`…), and the World Bank's countries are chosen in their own list (none: all
+of them). DBnomics browses its providers, their folders and datasets, then a dataset's dimensions (a code of one
+narrows the series listed); double-clicking a dataset lists its series. Once a dataflow is chosen, the box above its
+dimensions finds codes by the words of their names and descriptions (`united states`, `current account`), each list
+keeping only its codes that hold them and the codes chosen. A dimension whose codes cannot be loaded says why and
+takes codes typed with `+` between them. (Browse series…, in File until 0.1.0a30, did this.)
 
 FRED's search uses its web service, which needs a free API key: set `FRED_API_KEY`, or type it
-in the browser (kept for the session only, never saved). Reading FRED series by ID needs
+in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID needs
 none. A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
 the project and a result's provenance leave it out, so replaying the step (or opening the project elsewhere) uses
 `FRED_API_KEY` or `connectors.set_api_key` there. Typed code that holds a key as text is recorded with `None` in its
 place, and errors and problem reports show `***` for any key, `api_key=`/`token=` value or Authorization header. Searches are kept for a day and lists of categories, indicators, dataflows and
 structures for a week, in `~/.pymetrix/cache/connectors` (under `$PYMETRIX_HOME` if set);
-`refresh=True` (the browser's "Ask again") asks the provider afresh, `connectors.clear_cache()`
+`refresh=True` (Get data's "Ask again") asks the provider afresh, `connectors.clear_cache()`
 empties it and `connectors.configure_cache(search_ttl=..., metadata_ttl=..., enabled=...)`
 changes it. Requests are kept by their address with any key taken out. An institution's SDMX
 service becomes searchable with `register_sdmx_provider(name, url, structure_url=..., agency=...)`.
@@ -1629,7 +1622,9 @@ def register() -> None:                                          # the pymetrix.
 ```
 
 It is registered through the same `pymetrix.io` entry point as the reader, so the same trust rules apply: a plugin
-that is not enabled registers neither. File → Browse series… now asks each provider through the same catalogues.
+that is not enabled registers neither. A catalogue is the one way a plugin adds search: `register_searcher`
+(`pymetrix.connectors`) is the plumbing the bundled catalogues are built on, and nothing in the app shows a searcher
+registered alone.
 Saved requests (`DataRequest`) and snapshots of the data read are the design's second phase, not built yet
 ([plugins.md](design/plugins.md#proposal-for-decision-1-browsing-series-and-requests-kept-for-reuse)).
 
@@ -2111,11 +2106,11 @@ a release number k) scores them against each quarter's first (or k-th) release: 
 or, for a target derived from quarterly series with vintages (`gy = 400*dlog(gdpc1)`), the target recomputed in each
 of their vintages; a quarter without that release is not scored.
 
-In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Estimate → Mixed
-frequency → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or File → Browse series…,
+In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
+data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
 never in the step's code), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
-**Release calendar from a table…**, **from FRED…** and **from rules…** (`ReleaseCalendar.from_table`, `from_fred`,
-`from_rules`); **Data → Transform → Apply transformation codes…**
+**Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
+`from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).
 
 `nowcast_refresh` runs the models headless from a TOML or JSON specification and appends the day's nowcasts, bands
@@ -2298,11 +2293,11 @@ components as `gc: c_bridge; gi: i_bridge`), Next ▸ **Component nowcast…**, 
 
 Known gaps: [Nowcasting](known-gaps.md#nowcasting).
 **Estimate → Mixed frequency → Bridge equation…** and **Estimate → Mixed frequency → Dynamic factor model (nowcasting)…** in the app,
-and in the same menu the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
-(`known.fill_edge(lags=2)`), **Realign the ragged edge…** (`known.realign()`), **Combine nowcasts…**
+and in **Data → Real-time data** the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
+(`known.fill_edge(lags=2)`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
 (`nowcast.combine(...)` of bridge and dynamic factor models' nowcasts), **Nowcast backtest by release day…** and **Track a nowcast…**.
-**Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as
-Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic
+**Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as its own place
+in Data → Real-time data or Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic
 factor model) and **Update and evaluate** (Track a nowcast, with the news by indicator; Backtest nowcasts by release
 day; Combine nowcasts). Find anything finds them by "nowcast", "as of" or "snapshot".
 
@@ -2693,7 +2688,7 @@ heatmap_figure(posterior, view="Summary", scale="auto")             # each colum
   `center`); others a single-hue one. Each value is written in its cell, in white where the colour is dark.
   `cmap`, `center`, `vmin`, `vmax`, `annotate` and `fmt` change that. Correlations always run from −1 to 1.
 
-In the app: **Estimate → Coefficient plot…** (tick the equations; the coefficients and the level are optional),
+In the app: **Estimate → After estimation → Coefficient plot…** (tick the equations; the coefficients and the level are optional),
 and **correlation** among Plot series' kinds.
 
 **Distributions.**
@@ -3283,7 +3278,7 @@ from one draw of the periods:
 The 68% and wide bands come from the draws; `se` stays the analytic standard error and `bootstrap se` is the draws'. Not
 for panels or LP-IV. An equation's `bootstrap(kind, draws=999, seed=0, alpha=0.05)` is for linear OLS: pairs (rows,
 or blocks of rows with `block_length`), residual, wild or block; each draw is re-estimated with the fit's own standard
-errors, which the bootstrap-t uses. In the app: the local-projection dialog's Bootstrap group, and **Estimate →
+errors, which the bootstrap-t uses. In the app: the local-projection dialog's Bootstrap group, and **Estimate → After estimation →
 Bootstrap intervals…** (or Next ▸ Bootstrap intervals… after an equation). `forecast(..., errors="bootstrap")` still
 resamples the residuals in a dynamic forecast's simulation, as before (the residual kind, for the shocks only; it has
 no `bootstrap=`, for the reasons in the bootstrap design note's section 10). A panel VAR's `irf(..., bootstrap="pairs")`
@@ -3409,7 +3404,7 @@ selection_stability(lasso_fit, bootstrap=Bootstrap("pairs", block_length=8), cv=
 `shapley_r2` averages each group's gain in R-squared over every order of adding the groups, exactly up to 15 groups
 (`draws=` samples orderings beyond). `selection_stability` refits a lasso or elastic net on 500 bootstrap draws,
 choosing the penalty by 10-fold cross-validation in each, as Byrne, Goodhead, McMahon and Parle (2023);
-`scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → Shapley R-squared…** and **Estimate →
+`scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → After estimation → Shapley R-squared…** and **Estimate →
 Model selection → Selection stability…**, also in a fitted equation's Next menu.
 
 ## Robust regression and restricted least squares
@@ -3569,8 +3564,8 @@ history, both with the same future shocks (and regimes), in mirrored pairs, so a
 responses exactly. `history` groups the histories by the regime the shock arrives in (the default), or takes `"all"`,
 a regime (number or label), a period, or a list. `regime="evolve"` lets the regime change after the shock;
 `"fixed"` holds it, giving that regime's linear responses. `SmoothTransitionAR` and `MSVAR` fits (an MS-AR with one
-variable) have the same method. In the app: **Estimate → VARs and local projections → Generalised impulse
-responses…**, or Next ▸ from the fit.
+variable) have the same method. In the app: **Estimate → VARs and local projections → Nonlinear impulse
+responses…** (Generalised impulse responses… until 0.1.0a30), or Next ▸ from the fit.
 
 ## Monte Carlo experiments
 
@@ -4018,7 +4013,7 @@ in each regressor (0 to 1 for a dummy), averaged over the sample or at the means
 errors; logit, probit and Poisson fits have them too, and the result window shows them. In the app: the family
 choice under ML in **Estimate → Equation…**, and Heckman among the methods.
 
-Margins, as Stata's `margins` (**Estimate → Margins…**, also for linear equations):
+Margins, as Stata's `margins` (**Estimate → After estimation → Margins…**, also for linear equations):
 
 ```python
 fit = Equation("inlf ~ educ + exper + exper^2 + age*educ + log(faminc)", family=Logit()).fit(mroz, method=ML())
@@ -5578,7 +5573,7 @@ for name in s:                                # or an ordinary Python loop
 
 Results are a `Results` collection (by series, dict-like) with `coefficients()`,
 `stats()`, `tests()` and `failures()` (with `errors="collect"`). The menus have
-**Data → Select series**, **Data → Derived series for each selected series**,
+**Data → Select series**, **Data → Calculate series** (For each),
 **Estimate → Equation for each selected series** and **Test → Test each
 selected series**. (`data.group(...)` still works, as an older name.)
 
@@ -5749,14 +5744,14 @@ Putting the outline together is not recorded; the outline is saved with the proj
 While a session has unsaved changes, the app writes a copy of it every 2 minutes to `recovery` in `~/.pymetrix`, as
 an ordinary project file; the session itself is not saved, renamed or marked as saved. If pymetrix stops without
 closing (a crash, a power cut), the next start offers the copy back: it opens with its original file name, marked
-unsaved, until you save it. Saving, closing normally or opening another project deletes the copy. **File →
-Autosave for recovery** turns it off and on. A copy is never written over the project itself, and it remembers which
+unsaved, until you save it. Saving, closing normally or opening another project deletes the copy. **Autosave for
+recovery** in **Edit → Preferences…** turns it off and on. A copy is never written over the project itself, and it remembers which
 revision of the project the session had: recovered work saves over the project only if nobody has saved it since;
 otherwise Save says the workfile changed on disk and offers to save a copy (see [Projects](#projects)).
 
-## Report a problem (alpha reviewers)
+## Report a problem
 
-For reviewers of the alpha, **Help → Report a problem (alpha reviewers)…** makes a report file for the maintainers,
+**Help → Report a problem…** makes a report file for the maintainers,
 to email to **feedback@pymetrix.org**. pymetrix sends nothing: the dialog saves a zip
 (`pymetrix-report-YYYYMMDD-HHMMSS.zip`, in Downloads unless you choose another folder), opens your email program on a
 message to that address with the subject (`[pymetrix report] <version> <title>`), your description and the versions
@@ -5946,7 +5941,7 @@ place, "Data → Transform → Seasonal adjustment…"), the workspace's objects
 of any words ("seas adj", "var lag", "gdp") and press Enter, or choose another with the arrows. It opens what the
 menu would; nothing more is recorded.
 
-It knows EViews', IRIS's and Dynare's names too: `genr` offers **Calculate series (fixed values)… (EViews: genr)**, `smpl` **Set active sample…**, `ls` **Equation…**, `sstate` **Check model…**, `stoch_simul` **Rational expectations…** and
+It knows EViews', IRIS's and Dynare's names too: `genr` offers **Calculate series… (EViews: genr)**, `smpl` **Set active sample…**, `ls` **Equation…**, `sstate` **Check model…**, `stoch_simul` **Rational expectations…** and
 `estimated_params` **Estimate model…**. They come after whatever pymetrix's own names match, so they never push
 those down. The names come from the tables of the help pages **Coming from EViews** and **Coming from MATLAB/IRIS
 and Dynare** (`pymetrix.coming_from`), so the palette and the pages agree.
@@ -6037,7 +6032,7 @@ data = data.freeze('share')                                 # derived -> plain, 
 Shading shows pending edits, cells edited earlier (flagged `edited`, saved with
 the data), derived series (read-only) and other flagged observations. An edit
 keeps the series' vintage, because a vintage is a release date. New series
-come from a formula, fixed or kept updated (**Data → Calculate series (fixed values)…** in
+come from a formula, fixed or kept updated (**Data → Calculate series…** in
 the menus). If the dataset changes elsewhere while edits are pending, the
 editor says so and Apply puts the edits on the new version.
 
@@ -6114,7 +6109,7 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   keep their own sizes whatever the text size, so a report looks the same on every
   machine. The text size has no keyboard shortcut (the zoom has Ctrl+=, Ctrl+- and
   Ctrl+0).
-- **File → Open demo project…** lists the demos, each with what it shows and the windows it opens (Up and Down
+- **File → Examples → Open demo project…** lists the demos, each with what it shows and the windows it opens (Up and Down
   move, Enter or a click opens one), and opens a session with the demo's steps already
   run (`forecast_round`, Lab 3; `consumption`, Lecture 1; `forecast_comparison`, rival forecasts of US inflation
   backtested and compared (Diebold-Mariano, Clark-West, a combination, density tests), the forecasting course pack in
@@ -6135,7 +6130,7 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   the Treasury spread, the nowcast's backtest),
   as the status bar says. A plugin's demo says when the plugin is missing
   ("Requires the fiscal plugin.", "Requires the finance plugin.") and how to install it. In code:
-  `pymetrix.demo("forecast_round")`. The window title names the demo; **File →
+  `pymetrix.demo("forecast_round")`. The window title names the demo; **File → Examples →
   Reload demo project** opens it again as it first was, after trying things in
   it; its steps are in Script, and **File → Export → Script…** saves them as a
   Python file. Each demo's script is tested in a fresh Python process with no
@@ -6484,7 +6479,7 @@ A panel's `create(app)` gets an `AppInterface`:
 - `app.run(command)` (as a dialog runs it: recorded, in the background with Cancel, undoable)
 - `app.on_history_changed(callback)`
 - `app.status(text)`
-- (API 1.7) `app.open_demo(name)`, which opens a demo project (`pymetrix.demos()`) as File → Open demo project does:
+- (API 1.7) `app.open_demo(name)`, which opens a demo project (`pymetrix.demos()`) as File → Examples → Open demo project does:
   the app asks to save unsaved work first, and an unknown name raises `NotFoundError` with the demos there are
 
 An interface made without the app (in a plugin's own

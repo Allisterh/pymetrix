@@ -12,7 +12,7 @@ Readers call ``read_model_file(path)`` and ``model_file_exists(path)`` instead o
 steps that read a file the same way use them too (``read_source_file``, ``read_source_bytes``): a release calendar's
 table, a FRED-MD file's transformation codes, an aggregation matrix's table, FRB/US XML and EViews program files.
 
-A step can instead be linked to its file (Release calendar from a table, Keep linked to the file): opening the project
+A step can instead be linked to its file (Release calendar… from a table, Keep linked to the file): opening the project
 then checks the file is there and has the SHA-256 recorded, and refuses to open otherwise (``LinkedFileChanged``)
 rather than read the project's copy; ``load_project(path, changed_data="read")`` reads it as it is now, and
 ``Session.refresh(name)`` reads it again in a session.

@@ -25,10 +25,10 @@ judgement with its uncertainty, see which data moved the latest output gap, fore
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_open_economy and Save as: data.
+1. File → Examples → Load example data…, with Example dataset: sample_open_economy and Save as: data.
 2. Data → Transform → Convert frequency…, with Data: data, New frequency: Annual, Combine periods by: Average and Save as:
    annual.
-3. Data → Create derived series (keeps formula)…, with Data: annual, New series name: obs_pi and Formula:
+3. Data → Calculate series…, with Data: annual, New series name: obs_pi and Formula:
    `obs_l_cpi - obs_l_cpi[-1]`. Annual inflation is the change in the year's average of 100*log CPI.
 4. Model → Template model…, with Template: Multivariate filter (potential output, annual), Parameters:
    `unemployment=0, g_ss=3` and Save as: mvf.

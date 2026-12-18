@@ -19,7 +19,7 @@ def test_each_story_is_a_demo_named_as_the_app_names_it():
                                             "treasury-curve", "forecast-comparison"]
     for story in stories:
         assert story["demo"] in demos.demos(), story["demo"]
-        assert story["demo_name"] == demos.title(story["demo"])  # "Try this demo" names it as File -> Open demo project...
+        assert story["demo_name"] == demos.title(story["demo"])  # "Try this demo" names it as File -> Examples -> Open demo project...
 
 
 def test_each_story_opens_on_a_title_slide():

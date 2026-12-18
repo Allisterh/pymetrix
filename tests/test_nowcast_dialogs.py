@@ -278,11 +278,11 @@ def test_menus_next_steps_and_display_names(data, alfred):
     paths = {info.cls.__name__: path for info, path in menu_order(list(COMMANDS.values()))}
     for name, label in (("FitQuantileBridge", "Quantile bridge equation (growth at risk)…"),
                         ("NowcastQuantiles", "Quantile nowcast and growth at risk…"), ("FitTargetedPredictors", "Targeted predictors…"),
-                        ("FitMixedFrequencyBVAR", "Mixed-frequency BVAR…"), ("WeeklyToMonthly", "Weekly to monthly…"),
-                        ("ReadVintages", "Vintages from ALFRED…"), ("AnalyseRevisions", "Revision analysis…"),
-                        ("ReleaseCalendarFromTable", "Release calendar from a table…"),
-                        ("ReleaseCalendarFromFred", "Release calendar from FRED…"), ("ReleaseCalendarFromRules", "Release calendar from rules…")):
+                        ("FitMixedFrequencyBVAR", "Mixed-frequency BVAR…"), ("WeeklyToMonthly", "Weekly to monthly…")):
         assert paths[name] == f"Estimate → Mixed frequency → {label}"
+    for name, label in (("ReadVintages", "Vintages from ALFRED…"), ("AnalyseRevisions", "Revision analysis…"),
+                        ("ReleaseCalendarFromTable", "Release calendar…")):  # in Estimate → Mixed frequency until 0.1.0a30
+        assert paths[name] == f"Data → Real-time data → {label}"
     assert paths["ApplyTransformCodes"] == "Data → Transform → Apply transformation codes…"
     q, m = data
     fit = QuantileBridge("gy ~ gr + pmi").fit(q, m)

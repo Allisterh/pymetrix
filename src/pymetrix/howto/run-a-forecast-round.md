@@ -23,7 +23,7 @@ report.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Create derived series (keeps formula)…, with
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
    Data: data, New series name: dly and Formula: `100*dlog(y)`; again with New series name: dli and Formula:
    `100*dlog(i)`.
 2. Estimate → VARs and local projections → VAR…, with Series: dly, dli, Lags: 1 and Save as: var. Forecast →

@@ -556,10 +556,10 @@ _FILE_CALLS = ("pymetrix:read_mod", "pymetrix:read_iris", "pymetrix:read_eviews_
 def model_target(cmd: Any) -> str | None:
     """The model a step reads from a model file (Import Dynare file, Import IRIS file, Import FRB/US XML file, Import
     EViews state-space object, a recorded ``read_mod``, ``read_iris``...), or the result of another step that reads a
-    file a project keeps a copy of (Release calendar from a table, Apply transformation codes from a FRED-MD file, a
+    file a project keeps a copy of (Release calendar… from a table, Apply transformation codes from a FRED-MD file, a
     temporal disaggregation's aggregation file); None for any other step. File > Refresh data... reads them again."""
     kind = type(cmd).__name__
-    if kind in _FILE_STEPS:
+    if kind in _FILE_STEPS and getattr(cmd, "source", "a table") == "a table":  # Release calendar… reads a file from a table only
         return getattr(cmd, "name", None)
     if kind == "ApplyTransformCodes" and str(getattr(cmd, "file", "")).strip():
         return getattr(cmd, "name", None)

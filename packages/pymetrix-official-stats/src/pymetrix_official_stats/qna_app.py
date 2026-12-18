@@ -35,7 +35,7 @@ add_help_topic("quarterly-national-accounts", "Compiling quarterly national acco
     contributions (`contributions_to_growth`), seasonal adjustment and vintages (`VintageTable`). Results say so;
     none is an IMF product.
 
-    **The inputs**, each a dataset in the session (File → Load data…, or File → Load example data… for the
+    **The inputs**, each a dataset in the session (File → Load data…, or File → Examples → Load example data… for the
     `qna_annual_example` and `qna_quarterly_example` of a fictional country):
     - *annual data*: a row per year, a column per aggregate, at current prices (the annual national accounts);
     - *indicators*: a row per quarter, a column per indicator (retail sales, construction output, customs data...);

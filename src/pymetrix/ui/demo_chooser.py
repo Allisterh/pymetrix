@@ -1,4 +1,4 @@
-"""File → Open demo project…: a small dialog listing the demos, each with what it shows and the windows it opens,
+"""File → Examples → Open demo project…: a small dialog listing the demos, each with what it shows and the windows it opens,
 in the Start window's list (``pymetrix.ui.fit.EntryList``) rather than a dropdown of cut lines.
 
 Up and Down move between the demos, Enter (or a click) opens one, Open opens the one with the focus, Esc cancels.

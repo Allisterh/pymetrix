@@ -123,7 +123,7 @@ record the values they check (to a relative 1e-6), so a change in the results is
 |---|---|---|
 | 1. Workbook to report | An Excel workbook (two sheets, one series with units and scale, a blank cell) → Load data → an active sample → an equation `y ~ y[-1]` → a dynamic forecast → Make round → fan chart → the data edited after fitting → Export report as Markdown and Excel | least squares and the forecast path; 30 observations with the blank's 2 rows dropped; the round starts the quarter after the data's end; each report carries the out-of-date cautions; the reports' tables are the results' values; the Excel report's text cells are text and nothing is a formula |
 | 2. Vintages to outturn | A vintage file (long layout, a monthly indicator and a quarterly target, five releases) → Import vintages as of a day between releases → bridge equation → nowcast → real-time nowcast backtests scored against the first release and the latest data → report | the data as known on the day (nothing published after it), the bridge equation and its nowcast; the backtest's nowcast on the day is the same; the errors against the first and the revised figure; each backtest records and reports its outturn, and comparing the two is refused |
-| 3. CSV to report | A CSV file → growth rates (Generate series) and a derived series → an equation with HAC standard errors on a span → Breusch-Godfrey and Jarque-Bera tests → a dynamic forecast → Export report as Markdown | the growth rates, the coefficients and HAC standard errors and both tests by statsmodels; the report's tables; a static forecast past the data's end says why it fails |
+| 3. CSV to report | A CSV file → growth rates (Calculate series) and a derived series → an equation with HAC standard errors on a span → Breusch-Godfrey and Jarque-Bera tests → a dynamic forecast → Export report as Markdown | the growth rates, the coefficients and HAC standard errors and both tests by statsmodels; the report's tables; a static forecast past the data's end says why it fails |
 | 4. VAR | Lag order (Akaike, Schwarz, Hannan-Quinn, FPE) → a VAR with the lag length chosen by Akaike's → impulse responses with bootstrap bands → variance decomposition | the coefficients, Cholesky responses and variance shares by statsmodels; the bands hold the estimate |
 | 5. Every demo | Each bundled demo built on its bundled data, its script run both ways, the project reopened by its author and by another user (every step computed again, the slow ones by Compute); the four slowest marked `slow` | every result's numbers agree in every path |
 | 6. Forecast evaluation | Two models backtested → Diebold-Mariano → an equal-weight combination → a forecast round and a fan chart from the combination's errors | the test (with Harvey, Leybourne and Newbold's correction), the combination's errors, the fan's uncertainty as the RMSE by horizon |
@@ -192,10 +192,10 @@ Before tagging (step 5 above), on a Windows laptop, in a new virtual environment
 1. **Install and start.** `python -m pip install "<wheel>[all]"`, then `pymetrix-gui`. The app opens within about
    ten seconds, the Start window shows, and Help → About names the new version.
 2. **Shortcut.** `pymetrix-gui --shortcut`; the Start menu entry opens the app with no console window left open.
-3. **A demo end to end.** File → Open demo project… → the consumption demo. Every step runs, its windows show, and
+3. **A demo end to end.** File → Examples → Open demo project… → the consumption demo. Every step runs, its windows show, and
    nothing is cut off at 150%: dialogs fit, buttons are visible, no sideways scroll bars.
 4. **Your own file.** Load a small CSV or Excel file of your own (File → Load data…), make a growth rate (Data →
-   Calculate series (fixed values)…), fit an equation (Estimate → Equation…), and forecast it. Read the numbers: they should look
+   Calculate series…), fit an equation (Estimate → Equation…), and forecast it. Read the numbers: they should look
    right to you.
 5. **Save, close, reopen.** Save the project, quit, start the app again from the shortcut and reopen it from File →
    Open recent. Everything is there, with the same numbers.
@@ -203,7 +203,7 @@ Before tagging (step 5 above), on a Windows laptop, in a new virtual environment
    typed code is not run until you trust it.
 7. **Get data.** Data → Get data…, search FRED or the World Bank, read one series. (With no network, the message says
    so plainly.)
-8. **Export.** File → Export report… to Word and to HTML; open both.
+8. **Export.** File → Export → Report… to Word and to HTML; open both.
 9. **The update check.** Help → Check for updates… says it is up to date (or names the newer version); Edit →
    Preferences turns the check off.
 10. **Close cleanly.** Quit with unsaved changes: the app asks to save. Then check Task Manager: no `python` process is

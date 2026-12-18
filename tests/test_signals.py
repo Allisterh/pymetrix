@@ -511,4 +511,4 @@ def test_the_dialog_records_and_replays_the_call():
     assert EvaluateEarlyWarning("crisis", "crisis", data="panel").validate(s)
     assert EvaluateEarlyWarning("dsr", "crisis", data="panel", below="reserves").validate(s)
     places = {info.cls.__name__: path for info, path in menu_order(list(COMMANDS.values()))}
-    assert places["EvaluateEarlyWarning"] == "Forecast → Evaluate early-warning signals…"
+    assert places["EvaluateEarlyWarning"] == "Forecast → Evaluate → Evaluate early-warning signals…"

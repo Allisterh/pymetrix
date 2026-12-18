@@ -139,7 +139,7 @@ anticipated paths; `PerfectForesight(terminal="growth")` ends them on a balanced
 
 ## 6. The same in the app, and back to code
 
-`pymetrix-gui --demo nk_estimation` (or **File → Open demo project…**) opens section 3 as a project, built one dialog at
+`pymetrix-gui --demo nk_estimation` (or **File → Examples → Open demo project…**) opens section 3 as a project, built one dialog at
 a time, with 3000 draws a chain (300 do not converge with these shocks) and a source for every value;
 `pymetrix-gui --demo policy_and_nonlinear` opens section 5, beside the federal funds rate and PCE inflation of
 2006-2016 (an illustrative calibration, each value with its source, not an estimate of the episode). **History** lists the steps, **Script** shows them as

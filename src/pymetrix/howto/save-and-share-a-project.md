@@ -20,7 +20,7 @@ runs without the app; a colleague can open the project, or run the script.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Estimate → Equation…, with
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data. Estimate → Equation…, with
    Formula: `dlog(c) ~ dlog(y) + log(c)[-1] + log(y)[-1]` and Save as: ecm.
 2. In View → Immediate, type `speed = -float(ecm.params['log(c[-1])'])` and press Enter: the speed at which
    consumption returns to its long-run ratio to output. Typed code is a step too: History lists it beside the

@@ -137,8 +137,10 @@ def test_markov_switching_var_and_its_responses(session):
     assert session["msv"].loglike == pytest.approx(ref.loglike, rel=1e-12)
     np.testing.assert_allclose(session["msv"].smoothed.to_numpy(), ref.smoothed.to_numpy())
     session.run(ImpulseResponse("msv", periods=6, regime=1, name="msv_irf"))
-    _same_irf(session["msv_irf"], ref.irf(regime=1, periods=6, draws=500, coverage=0.95))  # the dialog's Draws and Coverage
-    assert session["msv_irf"].lower is not None
+    _same_irf(session["msv_irf"], ref.irf(regime=1, periods=6))  # Draws and Coverage empty: the MS-VAR's own, no bands
+    assert session["msv_irf"].lower is None
+    session.run(ImpulseResponse("msv", periods=6, regime=1, draws=50, name="msv_bands"))
+    _same_irf(session["msv_bands"], ref.irf(regime=1, periods=6, draws=50))  # its own coverage, 0.68
     assert "msv = MSVAR(" in session.script() and "switching='intercept'" in session.script()
     assert _replay(session, "msv").loglike == pytest.approx(ref.loglike, rel=1e-12)
     _same_irf(_replay(session, "msv_irf"), session["msv_irf"])

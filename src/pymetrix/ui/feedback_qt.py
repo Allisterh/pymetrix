@@ -1,4 +1,4 @@
-"""Help → Report a problem (alpha reviewers)…: the dialog that makes a problem report (``pymetrix.feedback``), shows
+"""Help → Report a problem…: the dialog that makes a problem report (``pymetrix.feedback``), shows
 exactly what it holds before it is saved, saves it and opens the reviewer's email program addressed to
 ``feedback.FEEDBACK_ADDRESS``. Nothing is sent by pymetrix: the reviewer attaches the file and sends the email.
 
@@ -22,7 +22,7 @@ from PySide6.QtCore import Qt
 from .. import feedback
 from .._version import __version__
 
-MENU_LABEL = "Report a problem (alpha reviewers)…"
+MENU_LABEL = "Report a problem…"
 MENU_TIP = (f"For reviewers of this alpha: makes a report file to email to {feedback.FEEDBACK_ADDRESS}; you see what it "
             "holds first, and nothing is sent until you send the email yourself")
 _SKIPPED_TYPES = (Qt.WindowType.Popup, Qt.WindowType.ToolTip, Qt.WindowType.SplashScreen, Qt.WindowType.Desktop)
@@ -401,7 +401,7 @@ def offer_crash_logs(window: Any, answer: Callable[[list[Path]], str] | None = N
 
 
 def install(window: Any, current: Callable[[], Any], help_menu: Any) -> Any:
-    """Help → Report a problem (alpha reviewers)…, and ``window.report_problem(error=None, crash="")``, which opens the
+    """Help → Report a problem…, and ``window.report_problem(error=None, crash="")``, which opens the
     dialog (one at a time) on the current session."""
     dialogs: list[ReportDialog] = []
 

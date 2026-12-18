@@ -40,7 +40,7 @@ place = "top"
 alt = "An estimated equation's window on its Diagnostics view: a table of Breusch-Godfrey, Breusch-Pagan, Jarque-Bera and RESET tests, each with its statistic, p-value and null hypothesis; the list of views runs down the left."
 caption = "The equation's Diagnostics view: Breusch-Godfrey rejects, so the residuals are serially correlated."
 
-# -- load data with Browse series
+# -- load data with Get data
 [[app]]
 page = "load-data-with-browse-series"
 file = "connector-dialog"
@@ -208,7 +208,7 @@ file = "backtest-dialog"
 dialog = "RunBacktest"
 place = "app"
 alt = "The Backtest dialog: estimated model var, from 2015Q1 to 2022Q4, longest horizon 4, saved as bt_var."
-caption = "Forecast → Backtest…, as in step 3."
+caption = "Forecast → Evaluate → Backtest…, as in step 3."
 
 [[app]]
 page = "check-a-forecasts-record"

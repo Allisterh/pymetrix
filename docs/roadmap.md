@@ -18,7 +18,7 @@ This roadmap is founder-led until the project has active maintainers beyond the 
 >   since) and pymetrix-r (R scripts translated; not yet on PyPI). An independent QA review found estimators that
 >   gave wrong numbers; they are fixed.
 > - **0.1.0a25** is mainly about correctness: calendar periods instead of rows in about thirty tools, weights handled
->   throughout, numerical reliability, real-time data, and **Help → Report a problem (alpha reviewers)…** for reviewers.
+>   throughout, numerical reliability, real-time data, and **Help → Report a problem…** for reviewers.
 > - **0.1.0a26** moved the DSGE layer into its own plugin, pymetrix-macro, and added the multivariate filter and
 >   real-time output gaps, machine-learning classifiers, safer project opening, and two plugins not yet on PyPI:
 >   pymetrix-text (text as data) and pymetrix-official-stats (price indices and quarterly national accounts).

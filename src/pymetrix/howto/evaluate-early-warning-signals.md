@@ -27,8 +27,8 @@ alarms, with the threshold a policymaker would set and how early the first warni
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: crisis_panel and Save as: panel.
-2. Forecast → Evaluate early-warning signals…, with Indicators: credit_gap, dsr, house_gap, reserves, spread, Events:
+1. File → Examples → Load example data…, with Example dataset: crisis_panel and Save as: panel.
+2. Forecast → Evaluate → Evaluate early-warning signals…, with Indicators: credit_gap, dsr, house_gap, reserves, spread, Events:
    crisis, Data: panel, Horizon (periods): 8, Post-event periods left out: 4, Weight on missed events (mu): 0.9 and Save
    as: ew.
 3. The window: Ranking is each indicator's AUROC with its interval and DeLong's p-value against the best, the threshold,

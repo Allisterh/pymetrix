@@ -85,7 +85,7 @@ add_help_topic("debt-sustainability", "Debt sustainability analysis (pymetrix-fi
     the columns with their units and defaults. `pymetrix_fiscal.layout.example_file()` is an example (a fictional
     country, also `Dataset.example("dsa_example")`).
 
-    **In the app:** load the data (File → Load example data…, `dsa_example`, or your own file).
+    **In the app:** load the data (File → Examples → Load example data…, `dsa_example`, or your own file).
     - Fiscal → Debt profile… names the series and checks the identity on history (History to: the last year of
       history, when the data's later years are a forecast).
     - Fiscal → Debt history… splits each year's change in debt on history into its drivers and the residual.

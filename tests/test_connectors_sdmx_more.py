@@ -9,7 +9,6 @@ are illustrative, not the providers' published figures.
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -127,7 +126,6 @@ def test_the_read_is_a_step_that_replays(net, monkeypatch, name, codes):
     script = s.script()
     assert f"{name} = Dataset.read('sdmx://{codes}', vintage='latest')" in script
     monkeypatch.setattr(C, "_SEARCHERS", {})
-    monkeypatch.setitem(sys.modules, "pymetrix.ui.series_browser_qt", None)
     C.clear_cache()
     before = len(net)
     ns: dict = {}

@@ -222,8 +222,8 @@ def gate3_csv(path: Path, frame: pd.DataFrame) -> Path:
 
 def gate3_steps(csv: Path, report: Path) -> list:
     return [LoadData(str(csv), time="quarter", freq="Q"),
-            GenerateSeries("g", "400*dlog(gdp)"),  # growth rates, % a year
-            GenerateSeries("gi", "400*dlog(inc)"),
+            GenerateSeries("g", "400*dlog(gdp)", keep_updated=False),  # growth rates, % a year
+            GenerateSeries("gi", "400*dlog(inc)", keep_updated=False),
             DeriveSeries("real", "gdp / prices * 100"),  # a derived series: it follows its formula
             FitEquation("g ~ gi + g[-1]", cov="hac", hac_lags=4, end=G3_FIT_END, name="fit"),
             RunTest("fit", "breusch_godfrey", "lags=4", name="bg"),
@@ -346,7 +346,7 @@ G4_VARS = ["dly", "dli", "dlc"]
 
 def gate4_steps() -> list:
     return [LoadExample("sample_macro"),
-            *[GenerateSeries(f"dl{v}", f"400*dlog({v})") for v in ("y", "i", "c")],
+            *[GenerateSeries(f"dl{v}", f"400*dlog({v})", keep_updated=False) for v in ("y", "i", "c")],
             VARLagOrder(", ".join(G4_VARS), max_lags=6, name="lags"),
             FitVAR(", ".join(G4_VARS), lags="aic", max_lags=6, name="var"),
             ImpulseResponse("var", periods=12, draws=200, seed=7, coverage=0.9, name="irf"),
@@ -433,7 +433,7 @@ def test_gate4_bands_hold_the_estimate(gate4):
 
 def gate6_steps() -> list:
     return [LoadExample("sample_macro"),
-            GenerateSeries("dly", "400*dlog(y)"), GenerateSeries("dli", "400*dlog(i)"),
+            GenerateSeries("dly", "400*dlog(y)", keep_updated=False), GenerateSeries("dli", "400*dlog(i)", keep_updated=False),
             FitVAR("dly, dli", lags="1", name="var"),
             FitEquation("dly ~ dly[-1]", name="ar"),
             RunBacktest("var", "2015Q1", "2022Q4", horizon=4, name="bt_var"),
@@ -526,14 +526,14 @@ def _gate8_ways(start: str, end: str, tag: str) -> list:
     return [NewSample(sample, start=start, end=end),
             SetSample("data", sample=sample), FitEquation("dly ~ dly[-1]", name=f"dialog_{tag}"), SetSample("data"),
             FitEquation("dly ~ dly[-1]", start=start, end=end, name=f"span_{tag}"),
-            GenerateSeries(f"dly_{tag}", "dly", within=sample), FitEquation(f"dly_{tag} ~ dly[-1]", name=f"within_{tag}"),
-            GenerateSeries(f"dly_{tag}_s", "dly", start=start, end=end),
+            GenerateSeries(f"dly_{tag}", "dly", within=sample, keep_updated=False), FitEquation(f"dly_{tag} ~ dly[-1]", name=f"within_{tag}"),
+            GenerateSeries(f"dly_{tag}_s", "dly", start=start, end=end, keep_updated=False),
             FitEquation(f"dly_{tag}_s ~ dly[-1]", name=f"within_span_{tag}"),
             FitEquation("dly ~ dly[-1]", where=f"time >= '{start}' and time <= '{end}'", name=f"where_{tag}")]
 
 
 def gate8_steps() -> list:
-    return [LoadExample("sample_macro"), GenerateSeries("dly", "400*dlog(y)"),
+    return [LoadExample("sample_macro"), GenerateSeries("dly", "400*dlog(y)", keep_updated=False),
             *_gate8_ways(*G8_SPAN, "q"), *_gate8_ways(*G8_YEARS, "y"), FitEquation("dly ~ dly[-1]", name="all")]
 
 
@@ -609,14 +609,14 @@ G9_MARKER = "typed_code_ran.txt"  # the typed code writes this file: opened untr
 
 def gate9_steps(folder: Path) -> list:
     marker = (folder / G9_MARKER).as_posix()
-    return [LoadExample("sample_macro"), GenerateSeries("dly", "400*dlog(y)"), FitEquation("dly ~ dly[-1]", name="fit"),
+    return [LoadExample("sample_macro"), GenerateSeries("dly", "400*dlog(y)", keep_updated=False), FitEquation("dly ~ dly[-1]", name="fit"),
             MatrixFrom("coefficients", result="fit", name="b"), DefineMatrix("b.T @ b", name="bb"),
             EnterMatrix("1 2\n3 4", rows="r1, r2", cols="c1, c2", name="A"), DefineMatrix("A.inv()", name="Ainv"),
             RunCode("speed = -float(fit.params['dly[-1]'])\ndata = data.with_series(z='dly * 2')\n"
                     f"open({marker!r}, 'w').write('ran')"),
             FitEquation("z ~ dly[-1]", name="fit_z"),  # needs the typed code's series
             DefineMatrix("b * speed", name="bs"),  # needs the typed code's number
-            GenerateSeries("w", "dly + 1")]  # needs nothing typed
+            GenerateSeries("w", "dly + 1", keep_updated=False)]  # needs nothing typed
 
 
 def gate9_summary(objects) -> dict:

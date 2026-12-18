@@ -16,7 +16,9 @@ from pymetrix import VAR, Dataset  # noqa: E402
 from pymetrix.commands import Session  # noqa: E402
 from pymetrix.ui.next_steps import steps_for  # noqa: E402
 
-RENAMED = {"Generate series": "Calculate series (fixed values)…", "Derived series": "Create derived series (keeps formula)…",
+RENAMED = {"Generate series": "Calculate series…", "Derived series": "Calculate series…",
+           "Calculate series (fixed values)": "Calculate series…", "Create derived series (keeps formula)": "Calculate series…",
+           "Derived series for each selected series": "Calculate series…",
            "Set sample": "Set active sample…", "New sample": "Create named sample…"}
 
 
@@ -104,10 +106,11 @@ def test_forecast_nowcasting_opens_the_three_starting_dialogs(window, monkeypatc
         action.trigger()
     assert [c.__name__ for c in opened] == ["DataAsOf", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts", "CombineNowcasts",
                                             "NowcastBands"]
-    # Estimate → Mixed frequency is as it was
+    # each keeps its own place: the data's in Data → Real-time data (since 0.1.0a30), the nowcasts' in Estimate →
+    # Mixed frequency
     mixed = _submenu(win.command_menus["Estimate"], "Mixed frequency")
-    assert {"Data as known on a day…", "Dynamic factor model (nowcasting)…", "Track a nowcast…",
-            "Nowcast backtest by release day…"} <= set(_texts(mixed))
+    assert {"Dynamic factor model (nowcasting)…", "Track a nowcast…", "Nowcast backtest by release day…"} <= set(_texts(mixed))
+    assert "Data as known on a day…" in _texts(_submenu(win.command_menus["Data"], "Real-time data"))
 
 
 def test_lists_of_the_commands_give_each_its_own_place_once():
@@ -116,7 +119,7 @@ def test_lists_of_the_commands_give_each_its_own_place_once():
 
     places = [(info.cls.__name__, path) for info, path in menu_order([i for i in COMMANDS.values() if i.menu])]
     assert len({name for name, _ in places}) == len(places)
-    assert dict(places)["DataAsOf"] == "Estimate → Mixed frequency → Data as known on a day…"
+    assert dict(places)["DataAsOf"] == "Data → Real-time data → Data as known on a day…"
     from pymetrix.commands.menus import MENU_LAYOUT, Also
 
     def also(entries):
@@ -142,9 +145,9 @@ def test_find_anything_finds_nowcasting_saving_and_exporting(window):
     assert _found(win, "nowcast", 1) == ["Forecast → Nowcasting → Estimate a nowcast…"]
     for words in ("as of", "as-of", "snapshot"):
         found = _found(win, words)
-        assert "Estimate → Mixed frequency → Data as known on a day…" in found, words
+        assert "Data → Real-time data → Data as known on a day…" in found, words
         assert "Forecast → Nowcasting → Prepare as-of data…" in found, words
-    assert "Estimate → Mixed frequency → Data as known on a day…" in _found(win, "vintage", 5)
+    assert "Data → Real-time data → Data as known on a day…" in _found(win, "vintage", 5)
     for words in ("export chart", "save chart", "png"):
         assert _found(win, words, 1) == ["File → Export → Chart…"], words
     for words in ("export data", "excel"):
@@ -166,12 +169,14 @@ def test_file_export_gathers_the_exports(window):
 def test_the_renamed_items_and_their_old_names(window):
     win, _ = window
     data = win.command_menus["Data"]
-    assert {"Calculate series (fixed values)…", "Create derived series (keeps formula)…"} <= set(_texts(data))
+    assert "Calculate series…" in _texts(data)
     assert _texts(_submenu(data, "Sample"))[:2] == ["Set active sample…", "Create named sample…"]
     shown = set(_texts(data) + _texts(_submenu(data, "Sample")))
-    assert not shown & {"Generate series…", "Derived series…", "Set sample…", "New sample…"}
-    for old, new in RENAMED.items():  # the old names still find them, first
-        assert _found(win, old.lower(), 1)[0].endswith("→ " + new), old
+    assert not shown & {"Generate series…", "Derived series…", "Set sample…", "New sample…", "Calculate series (fixed values)…",
+                        "Create derived series (keeps formula)…", "Derived series for each selected series…"}
+    for old, new in RENAMED.items():  # the old names still find them, first (after the help page called Derived series)
+        found = _found(win, old.lower(), 2 if old == "Derived series" else 1)
+        assert found[-1].endswith("→ " + new), (old, found)
 
 
 def test_a_dataset_s_right_click_exports_it_and_a_chart_is_saved_from_the_menus(window, monkeypatch, tmp_path):

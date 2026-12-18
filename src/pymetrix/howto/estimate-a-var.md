@@ -23,8 +23,8 @@ Cholesky ordering.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data.
-2. Data → Create derived series (keeps formula)…, with Data: data, New series name: dly and Formula: `100*dlog(y)`. Again with New series
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data.
+2. Data → Calculate series…, with Data: data, New series name: dly and Formula: `100*dlog(y)`. Again with New series
    name: dli and Formula: `100*dlog(i)`.
 3. Estimate → VARs and local projections → VAR…, with Series: dly, dli (ticked in that order: the order is the
    Cholesky ordering), Lags: bic, Deterministic terms: Constant and Save as: var. Lags takes a number, or a criterion
@@ -76,7 +76,7 @@ fc.plot()
 - **Criteria choose different lags.** AIC tends to choose more than BIC. Check the residuals (Residual correlogram)
   with the lags chosen; too few lags leave serial correlation, which biases every response.
 - **The forecast intervals are too narrow in small samples.** A least-squares VAR's intervals allow for the shocks,
-  not for the uncertainty about the coefficients. Forecast → Backtest… shows how far off the forecasts were in the
+  not for the uncertainty about the coefficients. Forecast → Evaluate → Backtest… shows how far off the forecasts were in the
   past.
 - **One unit or one standard deviation.** Orthogonalised responses (the default) are to a one-standard-deviation
   shock; untick Orthogonalised shocks (under Advanced settings) for a one-unit shock in a residual.

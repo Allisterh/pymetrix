@@ -3,7 +3,7 @@
     python scripts/make_site_demos.py CAPTURES [--commit SHA]
 
 CAPTURES holds one folder per story slug (capital-flows, gdp-nowcasting, ...) with 01.png to 06.png, captured from
-the desktop app at 1600x1000 (each demo opened with File -> Open demo project..., the result maximised). For every
+the desktop app at 1600x1000 (each demo opened with File -> Examples -> Open demo project..., the result maximised). For every
 slide in site/pymetrix.org/demos/stories.json this keeps the original PNG (the page's full-size view) and writes
 WebP copies 800 and 1600 pixels wide (after the slide's "crop", [x, y, width, height] in capture pixels, if it has
 one). --commit records the revision the captures were taken from in each story's capture_commit. Needs Pillow.

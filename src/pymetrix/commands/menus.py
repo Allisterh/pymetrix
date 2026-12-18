@@ -18,9 +18,11 @@ MENU_TOPS = ("File", "Data", "Estimate", "Test", "Model", "Forecast")  # the men
 
 SEPARATOR = None
 SPREADSHEET = "@spreadsheet"  # the app's spreadsheet editor: an action of the window, not a command
-SERIES_BROWSER = "@series-browser"  # File → Browse series…: finds codes; what it loads is a Load from connector step
 GET_DATA = "@get-data"  # Data → Get data…: browse and search catalogues; what it reads is a Load from connector step
 REFRESH_DATA = "@refresh-data"  # File → Refresh data…: reads loaded datasets again (Session.refresh), not a command
+SAVE_RESULT = "@save-result"  # File → Save result…: writes a result to a file; not a step (replaying it would write files)
+OPEN_DEMO = "@open-demo"  # File → Examples → Open demo project…: a new session built by the demo's own steps
+RELOAD_DEMO = "@reload-demo"  # File → Examples → Reload demo project: the current demo again, as it first was
 # File → Export: the app's ways of writing work out to files, beside the Export report step; not steps themselves
 # (replaying them would write files)
 EXPORT_SCRIPT = "@export-script"  # the session as a Python script
@@ -28,8 +30,9 @@ EXPORT_SCRIPT_INPUTS = "@export-script-inputs"  # the script in a folder with th
 EXPORT_DATA = "@export-data"  # a dataset as Excel, CSV or Parquet
 SAVE_CHART = "@save-chart"  # the active window's chart as PNG, SVG or PDF
 
-# the lines of the app actions a layout places (the spreadsheet, the series browser and Refresh data label their own)
-ACTION_LABELS = {GET_DATA: "Get data...", EXPORT_SCRIPT: "Script...", EXPORT_SCRIPT_INPUTS: "Script with its inputs...", EXPORT_DATA: "Data...",
+# the lines of the app actions a layout places (the spreadsheet and Refresh data label their own)
+ACTION_LABELS = {GET_DATA: "Get data...", SAVE_RESULT: "Save result...", OPEN_DEMO: "Open demo project...",
+                 RELOAD_DEMO: "Reload demo project", EXPORT_SCRIPT: "Script...", EXPORT_SCRIPT_INPUTS: "Script with its inputs...", EXPORT_DATA: "Data...",
                  SAVE_CHART: "Chart..."}
 
 
@@ -49,18 +52,25 @@ class Also:
 # An entry is a command's class name, SEPARATOR, an app action ("@..."), (submenu title, [entries]), or ``Also``. A
 # command's label is its own (the part of its menu path after the "/"), unless given as (class name, label).
 MENU_LAYOUT: dict[str, list[Any]] = {
-    "File": ["LoadData", "LoadFromConnector", SERIES_BROWSER, REFRESH_DATA, "LoadExample", "NewDataset", "OpenResult", SEPARATOR,
+    # the ways data comes in together, the examples in a submenu, a saved result's Open beside its Save (0.1.0a30)
+    # (Browse series… was in File until 0.1.0a30: Data → Get data… finds series in every store, countries and codes included)
+    "File": ["LoadData", "LoadFromConnector", REFRESH_DATA, "NewDataset",
+             ("Examples", [OPEN_DEMO, RELOAD_DEMO, SEPARATOR, "LoadExample"]), SEPARATOR,
+             "OpenResult", SAVE_RESULT, SEPARATOR,
              # every export in one submenu: as five lines of File (until 0.1.0a25) they left File more lines than letters
              ("Export", [EXPORT_SCRIPT, EXPORT_SCRIPT_INPUTS, SEPARATOR, EXPORT_DATA, SAVE_CHART, ("ExportReport", "Report...")])],
     "Data": [
         GET_DATA, SEPARATOR,
         "PlotSeries", SPREADSHEET, SEPARATOR,
-        "SelectSeries", "GenerateSeries", "DeriveSeries", "DeriveEach", "AddToDataset", SEPARATOR,
+        "SelectSeries", "GenerateSeries", "AddToDataset", SEPARATOR,
         "CheckData", ("Sample", ["SetSample", "NewSample"]), ("Statistics", ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"]), SEPARATOR,
         ("Transform", [("Filter", "Filter (trend and cycle)..."), "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers",
                        "ApplyTransformCodes"]),
         ("Panel", ["PanelStatistics", "BalancePanel", "Slice", "ToWide", "ToLong", "PivotTable", "AggregateEntities", "AddSeriesFrom"]), SEPARATOR,
-        "ImportVintages",  # real-time data: your own archive of vintages (the ALFRED reader is in Estimate → Mixed frequency)
+        # data as it was known on each day: vintages and their revisions, release days, and a nowcast's ragged edge
+        # (in Estimate → Mixed frequency until 0.1.0a30)
+        ("Real-time data", ["ReadVintages", "ImportVintages", "AnalyseRevisions", "ReleaseCalendarFromTable", SEPARATOR,
+                            "DataAsOf", "RaggedEdge", "FillEdge", "RealignEdge"]),
     ],
     "Estimate": [
         "FitEquation", "FitEach", "FitSystem", "FitRolling", "FitBMA", SEPARATOR,
@@ -70,15 +80,13 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         ("Nonparametric", ["FitKernelDensity", "FitKernelRegression"]),
         ("Mixed frequency", [("FitMIDAS", "MIDAS..."), "FitBridge", "FitDynamicFactor", "FitQuantileBridge", "NowcastQuantiles",
                              "FitTargetedPredictors", "FitMixedFrequencyBVAR", "FitComponentBridge", "NowcastComponents", SEPARATOR,
-                             "RaggedEdge", "DataAsOf", "FillEdge", "RealignEdge", "WeeklyToMonthly", SEPARATOR,
-                             "ReadVintages", "AnalyseRevisions", "ReleaseCalendarFromTable", "ReleaseCalendarFromFred",
-                             "ReleaseCalendarFromRules", "ReleaseCalendarFromVintages", SEPARATOR, "CombineNowcasts",
+                             "WeeklyToMonthly", SEPARATOR, "CombineNowcasts",
                              "BacktestNowcasts", "TrackNowcast", "NowcastBands"]),
         ("Factors", ["FitPCA", "FitFactorModel"]),
         ("Clusters", ["FitKMeans", "ChooseKMeansClusters"]),
         ("Treatment effects", ["DifferenceInDifferences", "FitEventStudy", "FitStaggeredDiD", "BaconDecompose",
                                "RegressionDiscontinuity", "PropensityWeighting", "FitSyntheticControl", "FitSyntheticDiD"]),
-        ("Microeconometrics", ["DoubleMachineLearning", "DoubleMLSensitivityAnalysis", "FitCausalForest", "ShiftShareIV", "FitInteractiveFE", "FitConditionalLogit", "FitChoiceLogit", "ClogitMarginalEffects", "ChoiceMargins", "IIATest",
+        ("Microeconometrics", ["DoubleMachineLearning", "DoubleMLSensitivityAnalysis", "FitCausalForest", "ShiftShareIV", "FitInteractiveFE", "FitConditionalLogit", "FitChoiceLogit", "ChoiceMargins", "IIATest",
                                "FitNestedLogit", "FitMixedLogit", SEPARATOR, "FitKaplanMeier", "FitCoxPH", "CoxCurves", "FitDurationModel", "FitCumulativeIncidence"]),
         ("Machine learning", ["TuneLearner", "ExplainLearner", "ConformalForecast"]),  # after a learner from Estimate → Equation…
         # estimation first (reduced-form VARs, then cointegrated systems, then local projections), then identification
@@ -89,9 +97,10 @@ MENU_LAYOUT: dict[str, list[Any]] = {
                                         "FitLocalProjection", "FitGrowthAtRisk", SEPARATOR,
                                         "IdentifyStructuralVAR", "ProxySVARCommand", "ImpulseResponse", "GeneralisedImpulseResponses", "VarianceDecomposition",
                                         "HistoricalDecomposition", SEPARATOR,
-                                        "VARLagOrder", "VECMLagOrder"]),
+                                        "VARLagOrder"]),
         SEPARATOR,
-        "CoefficientPlot", "QuantileProcessPlot", "Margins", "BootstrapIntervals", "ShapleyDecomposition",
+        # what to do with an estimate once made (in Estimate itself until 0.1.0a30)
+        ("After estimation", ["CoefficientPlot", "QuantileProcessPlot", "Margins", "BootstrapIntervals", "ShapleyDecomposition"]),
     ],
     "Test": [
         "RunTest", "TestEach", "FindBreaks", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", SEPARATOR,
@@ -122,9 +131,10 @@ MENU_LAYOUT: dict[str, list[Any]] = {
     "Forecast": [  # a forecast from an estimated model first, then forecast rounds, then the evaluation of forecasts
         "Forecast", "ConditionalForecast", SEPARATOR,
         "MakeRound", "AdjustRound", "MakeFanChart", "SaveRound", "CompareRounds", "RoundRevisions", "ScoreRound", SEPARATOR,
-        "RunBacktest", "PlotBacktests", "CombineForecasts", "CompareBacktests", "CompareManyForecasts", "SuperiorPredictiveAbility", "BinaryForecastScores",
-        "EvaluateProbabilityForecasts", "EvaluateEarlyWarning", SEPARATOR,
-        # where a nowcast starts: three dialogs of Estimate → Mixed frequency (which keeps all of them, in its order)
+        # the evaluation of forecasts (in Forecast itself until 0.1.0a30)
+        ("Evaluate", ["RunBacktest", "PlotBacktests", "CombineForecasts", "CompareBacktests", "CompareManyForecasts",
+                      "SuperiorPredictiveAbility", "EvaluateProbabilityForecasts", "EvaluateEarlyWarning"]), SEPARATOR,
+        # where a nowcast starts: dialogs of Data → Real-time data and Estimate → Mixed frequency (which keep their own places)
         ("Nowcasting", [Also("DataAsOf", "Prepare as-of data...", ("as of", "as-of", "snapshot", "vintage", "data as known")),
                         Also("FitDynamicFactor", "Estimate a nowcast...", ("nowcast", "nowcasting", "dynamic factor")),
                         ("Update and evaluate", [Also("TrackNowcast", "Track a nowcast (news by indicator)...",
@@ -142,10 +152,27 @@ MENU_LAYOUT: dict[str, list[Any]] = {
 # another name for it, a former label (so a renamed item is still found by the name people know), or what it is
 # for. An item found by one of its terms ranks as if it were named so (``pymetrix.ui.palette.rank``).
 SEARCH_TERMS: dict[str, tuple[str, ...]] = {
-    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets"),
-    "GenerateSeries": ("generate series", "new series", "compute a series"),  # its label until 0.1.0a25
-    "DeriveSeries": ("derived series", "derive", "keep updated"),
+    # Browse series…, in File until 0.1.0a30, when Get data took over its countries and its search of a dataflow's codes
+    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets", "browse series",
+               "series browser", "world bank countries", "find codes"),
+    # "Generate series" its label until 0.1.0a25, "Calculate series (fixed values)" until 0.1.0a30; since 0.1.0a30 it
+    # also does what Create derived series and Derived series for each selected series did
+    "GenerateSeries": ("generate series", "new series", "compute a series", "calculate series (fixed values)",
+                       "create derived series (keeps formula)", "create derived series", "derived series", "derive",
+                       "keep updated", "derived series for each selected series", "derived series for each"),
     "SetSample": ("set sample", "smpl"),
+    # File's lines that are not steps: Examples' since 0.1.0a30, and Save result beside Open result
+    OPEN_DEMO: ("demo", "demo project", "example project", "open demo"),
+    RELOAD_DEMO: ("reload demo", "start the demo again"),
+    SAVE_RESULT: ("save result", "pymxr", "freeze"),
+    # Generalised impulse responses… until 0.1.0a30, when Impulse responses' Generalised scheme had the same name
+    "GeneralisedImpulseResponses": ("generalised impulse responses", "girf", "koop pesaran potter", "threshold responses"),
+    "VARLagOrder": ("vecm lag selection", "vecm lag order", "lag length", "lag order"),
+    "ChoiceMargins": ("conditional logit marginal effects", "clogit effects", "elasticities", "odds ratios"),
+    "EvaluateProbabilityForecasts": ("binary forecast scores", "brier score", "roc area", "score probability forecasts"),
+    # one dialog since 0.1.0a30, with a Source; each source was a dialog of its own: their labels find it
+    "ReleaseCalendarFromTable": ("release calendar from a table", "release calendar from fred", "release calendar from rules",
+                                 "release calendar from vintages", "release days", "publication dates"),
     "ShapleyDecomposition": ("relative importance", "dominance analysis", "lmg", "shapley-owen", "r-squared decomposition"),
     "LassoStability": ("lasso bootstrap", "selection frequency", "post-lasso", "elastic net stability"),
     "RoundingCheck": ("heaping", "round numbers", "rounders", "survey expectations"),

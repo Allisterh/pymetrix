@@ -163,7 +163,7 @@ class NowcastComponents(_Runs, Command):
     """The aggregate's nowcast from a component bridge, with each component's nowcast, share and contribution to
     growth, and the aggregate's band.
 
-    Give the data as known on the day (Estimate → Mixed frequency → Data as known on a day…): each component is
+    Give the data as known on the day (Data → Real-time data → Data as known on a day…): each component is
     nowcast by its own model for the quarters after its last figure, through the indicators' latest quarter (or
     Through); a component already published enters with its figure. A quarter whose previous quarter's levels are not
     yet out has its shares rolled forward by the components' nowcasts. The contributions add up to the aggregate; the

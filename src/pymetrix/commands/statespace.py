@@ -182,7 +182,7 @@ class FitExponentialSmoothing(Command):
 
     No trend and no season is simple exponential smoothing; an additive trend is Holt's method; adding seasons gives
     Holt-Winters. Parameters and initial states are estimated by maximum likelihood (statsmodels). Forecast from the
-    result with Forecast, or evaluate it with Forecast → Backtest.
+    result with Forecast, or evaluate it with Forecast → Evaluate → Backtest.
     """
 
     maturity: ClassVar[str] = "beta"

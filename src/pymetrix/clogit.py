@@ -196,7 +196,7 @@ class FittedConditionalLogit:
     design: Any = field(default=None, repr=False)  # the rows used, for marginal effects (pymetrix.clogit_effects)
 
     stage = "estimate"
-    next_steps = (("Marginal effects…", "ClogitMarginalEffects", "fit", "estimate"), ("Margins at chosen values…", "ChoiceMargins", "fit", "estimate"),
+    next_steps = (("Margins and marginal effects…", "ChoiceMargins", "fit", "estimate"),
                   ("IIA test (Hausman-McFadden)…", "IIATest", "fit", "estimate"))
 
     @property

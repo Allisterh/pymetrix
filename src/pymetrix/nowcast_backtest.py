@@ -657,6 +657,7 @@ class NowcastBacktest:
             raise NowcastBacktestError(f"no nowcasts of {q} in this backtest; it has {', '.join(self.quarters)}")
         return pd.Series(rows["nowcast"].to_numpy(float), index=pd.PeriodIndex(rows["date"], freq="D"), name=f"{self.variable} {q}")
 
+    @api()
     def as_backtest(self) -> Any:
         """The nowcasts as a ``Backtest`` (origin: the day; horizon: days from the quarter's end), for the forecast
         evaluation tools (``compare``, ``losses``, ``combine_forecasts``)."""

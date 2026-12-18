@@ -148,7 +148,7 @@ Optional closing sections: any "## " heading after the last step.
   - `data`: each name must be a file of `data/` (by its stem) or an example dataset. When the user starts the
     exercise in the app, they are asked once; if they agree, each is loaded into the session as a `Dataset` named
     after the name (the file's stem): File → Load data… for a file of the pack (with its `[data.<name>]` options),
-    File → Load example data… for an example dataset. These are recorded steps (History, the script; Undo takes
+    File → Examples → Load example data… for an example dataset. These are recorded steps (History, the script; Undo takes
     them back), and an object of the same name is replaced (the question says so). If they decline, nothing loads,
     and the panel says the data are not loaded. `pymetrix-exercises check` loads them the same way, without asking.
   - `models`: each name must be a file of `models/`, by its stem or the session name `[models.<stem>]` gives it;
@@ -273,7 +273,7 @@ How it runs, for each exercise:
 
 1. a fresh `Session`;
 2. the exercise's `data` loaded into it, each as a `Dataset` under its name, exactly as the app loads them (File →
-   Load data… for a file of `data/`, with its `[data.<name>]` options, equivalent to `load_data`; File → Load
+   Load data… for a file of `data/`, with its `[data.<name>]` options, equivalent to `load_data`; File → Examples → Load
    example data… for an example dataset);
 3. `solution.py` run as the Immediate window runs typed code: in the session's namespace (pymetrix's public names,
    `np`, `pd`, `sp`, and the session's objects, so the datasets by name), with

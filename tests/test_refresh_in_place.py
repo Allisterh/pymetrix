@@ -30,8 +30,8 @@ def project(tmp_path):
     s.run(LoadData(str(target), name="aa"))
     s.run(LoadData(str(other), name="zz"))
     s.run(AddSeriesFrom("aa", "zz", "gdp"))
-    s.run(GenerateSeries("x", "x + 100", data="aa", replace=True))
-    s.run(GenerateSeries("y", "x*gdp", data="aa"))
+    s.run(GenerateSeries("x", "x + 100", data="aa", replace=True, keep_updated=False))
+    s.run(GenerateSeries("y", "x*gdp", data="aa", keep_updated=False))
     s.run(ToWide("aa", "y", name="wide"))
     return s, target, other
 
@@ -78,7 +78,7 @@ def test_automatic_mode_recomputes_the_dataset_changed_in_place(project):
 
 def test_a_change_to_the_other_dataset_without_a_refresh_counts_too(project):
     s = project[0]
-    s.run(GenerateSeries("gdp", "gdp*10", data="zz", replace=True))
+    s.run(GenerateSeries("gdp", "gdp*10", data="zz", replace=True, keep_updated=False))
     assert set(s.stale()) == {"aa", "wide"}
     s.recompute()
     assert s["aa"].frame["y"].tolist() == _expected([10.0, 20.0])
@@ -87,7 +87,7 @@ def test_a_change_to_the_other_dataset_without_a_refresh_counts_too(project):
 
 def test_a_series_added_to_the_other_dataset_changes_nothing(project):
     s = project[0]
-    s.run(GenerateSeries("other", "gdp*10", data="zz"))  # aa used zz's gdp only
+    s.run(GenerateSeries("other", "gdp*10", data="zz", keep_updated=False))  # aa used zz's gdp only
     assert s.stale() == {}
 
 
@@ -95,7 +95,7 @@ def test_a_result_made_by_a_step_then_changed_in_place_is_made_again_whole(proje
     from pymetrix.commands.project import load_project, save_project
 
     s, _, other = project
-    s.run(GenerateSeries("z", "2*y_A", data="wide"))  # wide: made by a step, then a series generated into it
+    s.run(GenerateSeries("z", "2*y_A", data="wide", keep_updated=False))  # wide: made by a step, then a series generated into it
     _annual([5.0, 6.0]).write(str(other))
     s.refresh("zz")
     assert set(s.stale()) == {"aa", "wide"}

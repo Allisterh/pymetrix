@@ -433,7 +433,7 @@ def _make_panel_class() -> type:
                 opener(self.study.demo)  # the app asks to save unsaved work; the trainee may cancel
             except NotSupportedError:  # say where it is in the menus instead
                 again = getattr(self._session(), "demo", None) == self.study.demo
-                self.app.status(f"Guide: open the demo with File → {'Reload demo project' if again else 'Open demo project…'} "
+                self.app.status(f"Guide: open the demo with File → Examples → {'Reload demo project' if again else 'Open demo project…'} "
                                 f"({self.study.demo})")
             except Exception as exc:  # noqa: BLE001 - e.g. a demo this pymetrix does not have: said, not raised
                 self.app.status(f"Guide: the demo {self.study.demo} did not open: {exc}")

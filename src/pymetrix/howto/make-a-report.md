@@ -20,7 +20,7 @@ from. Writing the report is a recorded step, so the script writes it again.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Estimate → Equation…, with
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data. Estimate → Equation…, with
    Formula: `dlog(c) ~ dlog(y) + log(c)[-1] + log(y)[-1]` and Save as: ecm.
 2. In the result's window, Add to report (in its corner) puts its summary and graph in the report outline. Choose
    the Diagnostics view, and Add to report under its table puts that table in too. (A forecast round with judgement

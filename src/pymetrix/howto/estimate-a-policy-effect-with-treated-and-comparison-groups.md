@@ -28,7 +28,7 @@ the trends before adoption, the standard errors and the rows each estimate used.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: policy_panel and Save as: data. The data are indexed by state,
+1. File → Examples → Load example data…, with Example dataset: policy_panel and Save as: data. The data are indexed by state,
    the entity, and year, the time; the treatment `d` is 1 in the 25 adopting states from 2010.
 2. Estimate → Treatment effects → Difference-in-differences…, with Outcome: y, Treatment: d and Save as: dd. The
    Summary gives the effect, 2.12 with a standard error of 0.17, clustered by state, from 1000 observations. The

@@ -77,9 +77,13 @@ def test_the_app_autosaves_unsaved_work_and_forgets_it_when_saved(app, tmp_path)
         window.autosave_now(force=True)
         assert copy.exists()
 
-        window.autosave_toggle.setChecked(False)
+        from pymetrix.ui import preferences
+
+        preferences.save_autosave(False)  # Edit → Preferences → Autosave for recovery
+        assert not preferences.autosave_on()
         assert not window.autosave_now()  # off
-        window.autosave_toggle.setChecked(True)
+        preferences.save_autosave(True)
+        assert preferences.autosave_on()
     finally:
         s.dirty = False
         window.close()

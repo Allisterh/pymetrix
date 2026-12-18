@@ -117,7 +117,7 @@ def test_objects_status_column_shows_when_a_result_needs_attention(app, data):
     window = main_window(s)
     try:
         assert window.objects.isColumnHidden(2)
-        s.run(GenerateSeries("y", "y * 1.01", replace=True))
+        s.run(GenerateSeries("y", "y * 1.01", replace=True, keep_updated=False))
         window.refresh()
         assert not window.objects.isColumnHidden(2)
         from PySide6.QtCore import Qt

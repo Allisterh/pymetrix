@@ -340,8 +340,9 @@ def test_menus_next_steps_and_help():
     assert paths["AggregateEntities"] == "Data → Panel → Aggregate over entities…"
     assert paths["LoadFromConnector"] == "File → Load from connector…"
     for name, label in (("RaggedEdge", "Ragged edge…"), ("DataAsOf", "Data as known on a day…"), ("FillEdge", "Fill the ragged edge…"),
-                        ("RealignEdge", "Realign the ragged edge…"), ("CombineNowcasts", "Combine nowcasts…")):
-        assert paths[name] == f"Estimate → Mixed frequency → {label}"
+                        ("RealignEdge", "Realign the ragged edge…")):  # in Estimate → Mixed frequency until 0.1.0a30
+        assert paths[name] == f"Data → Real-time data → {label}"
+    assert paths["CombineNowcasts"] == "Estimate → Mixed frequency → Combine nowcasts…"
     assert paths["FitPCA"] == "Estimate → Factors → Principal components…"
     assert paths["FitFactorModel"] == "Estimate → Factors → Factor analysis…"
     order = list(paths)
@@ -394,7 +395,7 @@ def test_file_refresh_data_reads_the_checked_datasets_again(responses, monkeypat
     try:
         file_menu = window.command_menus["File"]
         labels = [a.text().replace("&", "") for a in file_menu.actions()]
-        assert labels.index("Refresh data…") == labels.index("Browse series…") + 1
+        assert labels.index("Refresh data…") == labels.index("Load from connector…") + 1  # Browse series… between until 0.1.0a30
         asked = len(responses)
         next(a for a in file_menu.actions() if a.text().replace("&", "") == "Refresh data…").trigger()
         dialog = window.refresh_data_dialog

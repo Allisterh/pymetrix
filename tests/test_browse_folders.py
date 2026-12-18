@@ -1,6 +1,6 @@
-"""Folders in File → Browse series… (pymetrix.ext.browse_folders): an SDMX provider's dataflows in its own category tree,
+"""Folders in Data → Get data…'s tree (pymetrix.ext.browse_folders): an SDMX provider's dataflows in its own category tree,
 the rule that falls back to name families, ID prefixes or a flat list, World Bank indicators grouped by code prefix,
-and FRED's search order with sortable columns.
+and FRED's search order.
 
 Nothing here uses the network, and none of it has been checked against the providers' live answers (they could not be
 reached when it was written). The category schemes are written by hand from the SDMX 2.1 standard, each fixture's
@@ -19,11 +19,9 @@ import json
 from pathlib import Path
 
 import pytest
-from test_series_browser import KEY, _replay_without_the_browser, _same, net, qapp  # noqa: F401 - requests answered from fixtures
+from test_connector_search import KEY, net  # noqa: F401 - requests answered from fixtures
 
-from pymetrix import Dataset
 from pymetrix import connectors as C
-from pymetrix.commands import LoadFromConnector, Session
 from pymetrix.ext import connectors as ext
 from pymetrix.ext.browse_folders import (Categories, DataflowTree, Folder, choose_tree, code_prefix_groups, flow_id, flow_key,
                                          id_prefix, judge, name_tree, parse_categories, prefix_tree)
@@ -182,7 +180,7 @@ def test_ids_and_prefixes():
 
 @pytest.fixture()
 def serve(net, monkeypatch):  # noqa: F811
-    """Answers for the category requests (and Eurostat's dataflows), before test_series_browser's routes."""
+    """Answers for the category requests (and Eurostat's dataflows), before test_connector_search's routes."""
     routes: dict[str, object] = {f"{ESTAT_ROOT}/dataflow/ESTAT": SEARCH / "estat_dataflows.xml"}
     others = ext._get
 
@@ -269,180 +267,3 @@ def test_fred_search_asks_for_and_keeps_freds_relevance_order(serve, monkeypatch
     answer = json.loads((SEARCH / "fred_series_search_gdp.json").read_text())
     assert (answer["order_by"], answer["sort_order"]) == ("search_rank", "desc")  # FRED says how it ordered them
     assert [s.code for s in found] == [s["id"] for s in answer["seriess"]]  # and that order is kept
-
-
-# -- the browser --------------------------------------------------------------------------------------------------------------
-
-
-@pytest.fixture()
-def browser(serve, qapp):
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    routes, asked = serve
-    s = Session()
-    b = series_browser(s)
-    yield s, b, routes, asked
-    b.dialog.close()
-
-
-def _sdmx(b, provider: str) -> None:
-    b.set_provider("sdmx")
-    b.source.setCurrentIndex(b.source.findText(provider))
-
-
-def _child(item, title):
-    return next(item.child(j) for j in range(item.childCount()) if item.child(j).text(0) == title)
-
-
-def _top(b, title):
-    return next(b.tree.topLevelItem(i) for i in range(b.tree.topLevelItemCount()) if b.tree.topLevelItem(i).text(0) == title)
-
-
-def _tree_shape(item) -> list:
-    from PySide6.QtCore import Qt
-
-    kids = [item.child(j) for j in range(item.childCount())]
-    return [[k.text(0), _tree_shape(k)] if k.childCount() else k.data(0, Qt.ItemDataRole.UserRole) for k in kids]
-
-
-def test_the_browser_shows_the_ecb_categories_and_says_so(browser):
-    _s, b, routes, _asked = browser
-    routes[f"{ECB_ROOT}/categoryscheme/ECB/all/latest?references=parentsandsiblings"] = ECB_CATS
-    _sdmx(b, "ECB")
-    assert b.grouping == "categories" and b.tree.headerItem().text(0) == "Browse · by category"
-    assert b.tree.headerItem().toolTip(0) == "Grouped by the provider's categories."
-    expected = choose_tree(ecb(), parse_categories(ECB_CATS.read_bytes()), "ECB")
-    assert _tree_shape(b.tree.invisibleRootItem()) == shape(expected.root)
-    markets = _top(b, "Financial markets and interest rates")
-    assert markets.toolTip(0) == "Financial markets and interest rates\n2 dataflows"
-    prices = _child(_top(b, "Prices, output, demand and labour market"), "Prices")
-    assert prices.toolTip(0) == "Prices\n1 dataflow\n\nConsumer and producer prices"
-    yc = _child(_child(markets, "Yield curves"), "Financial market data - yield curve")
-    assert yc.toolTip(0).splitlines()[:2] == ["Financial market data - yield curve", "Dataflow YC"]
-    b.set_provider("fred")
-    assert b.grouping == "" and b.tree.headerItem().text(0) == "Browse"  # another provider: no note
-
-
-def test_the_filter_works_across_nested_folders(browser):
-    _s, b, routes, _asked = browser
-    routes[f"{ESTAT_ROOT}/categoryscheme/ESTAT/all/latest?references=parentsandsiblings"] = ESTAT_CATS
-    _sdmx(b, "ESTAT")
-    economy = _top(b, "Economy and finance")
-    prices = _child(economy, "Prices")
-    hicp = _child(prices, "Harmonised index of consumer prices (HICP)")
-    euro = _child(economy, "Euro indicators")
-    euro.setExpanded(True)  # opened by hand: stays open
-    b.query.setText("hicp")  # typed: filters as it is typed
-    assert b.filter_tree() == 4  # three under Prices, one under Euro indicators, three levels down
-    shown = [hicp.child(j).text(0) for j in range(hicp.childCount()) if not hicp.child(j).isHidden()]
-    assert shown == ["HICP - annual data (average index and rate of change)", "HICP - monthly data (annual rate of change)",
-                     "HICP - monthly data (index)"]
-    assert economy.isExpanded() and prices.isExpanded() and hicp.isExpanded()  # every folder down to them is opened
-    assert [euro.child(j).text(0) for j in range(euro.childCount()) if not euro.child(j).isHidden()] == ["HICP (2015 = 100) - monthly data"]
-    assert _child(prices, "Purchasing power parities").isHidden() and _child(economy, "Government statistics").isHidden()
-    assert _top(b, "Population and social conditions").isHidden() and _top(b, "Other").isHidden()
-    assert b.filter_tree("per capita") == 3  # NAMA_10_PC, NAMQ_10_PC, SDG_08_10: NAMA_10_PC is shown twice, counted once
-    rows, _folders = b._items()
-    assert sorted(r.data(0, 0x0100) for r in rows if not r.isHidden()) == [
-        "ESTAT/NAMA_10_PC", "ESTAT/NAMA_10_PC", "ESTAT/NAMQ_10_PC", "ESTAT/SDG_08_10"]
-    assert not _top(b, "Sustainable development indicators").isHidden()
-    assert b.filter_tree("nama_10_gdp") == 1  # by code
-    b.query.setText("")
-    assert not economy.isExpanded() and not prices.isExpanded() and not hicp.isExpanded()  # what the filter opened is closed
-    assert euro.isExpanded()  # what was opened by hand is not
-    assert all(not b.tree.topLevelItem(i).isHidden() for i in range(b.tree.topLevelItemCount()))
-
-
-def test_loading_from_a_nested_folder_records_what_the_address_reads(browser, monkeypatch):
-    s, b, routes, _asked = browser
-    routes[f"{ECB_ROOT}/categoryscheme/ECB/all/latest?references=parentsandsiblings"] = ECB_CATS
-    _sdmx(b, "ECB")
-    exr = _child(_top(b, "Financial markets and interest rates"), "Exchange Rates")  # a row beside a sub-folder
-    b.tree.itemClicked.emit(exr, 0)  # as a click does
-    assert b.structure is not None and b.structure.flow == "EXR"
-    for dim, codes in (("FREQ", ["M"]), ("CURRENCY", ["USD", "GBP"]), ("CURRENCY_DENOM", ["EUR"]), ("EXR_TYPE", ["SP00"]),
-                       ("EXR_SUFFIX", ["A"])):
-        b.choose(dim, codes)
-    address = "sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A"
-    assert b.key_preview.text() == address
-    b.name.setText("fx")
-    assert b.command() == LoadFromConnector("sdmx", address.partition("://")[2], name="fx")
-    assert b.load() is not None
-    direct = Dataset.read(address)
-    _same(s["fx"], direct)
-    assert f"fx = Dataset.read({address!r}, vintage='latest')" in s.script()
-    _same(_replay_without_the_browser(s, "fx", monkeypatch), direct)
-
-
-def test_the_header_says_when_the_tree_is_by_name_or_id_prefix(browser):
-    _s, b, routes, _asked = browser
-    routes[f"{ESTAT_ROOT}/categoryscheme/ESTAT/all/latest?references=parentsandsiblings"] = ConnectionError("HTTP 403 Forbidden")
-    _sdmx(b, "ESTAT")
-    assert b.grouping == "prefixes" and b.tree.headerItem().text(0) == "Browse · by ID prefix"
-    assert b.tree.headerItem().toolTip(0).startswith("Grouped by the start of the dataflow's ID.\nNot by the provider's categories: "
-                                                     "no categories (HTTP 403 Forbidden)")
-    assert b.tree.topLevelItem(0).text(0) == "bop_ Balance of payments"
-    routes["api.imf.org/external/sdmx/2.1/categoryscheme/"] = IMF_COARSE
-    routes["api.imf.org/external/sdmx/2.1/dataflow/all"] = SEARCH / "imf_dataflows_long.xml"
-    b.source.setCurrentIndex(b.source.findText("IMF"))
-    assert b.grouping == "names" and b.tree.headerItem().text(0) == "Browse · by name"
-    assert "four fifths" in b.tree.headerItem().toolTip(0)
-    assert [b.tree.topLevelItem(i).text(0) for i in range(b.tree.topLevelItemCount())] == [f.title for f in group_dataflows(imf())]
-
-
-def test_the_browser_world_bank_topic_has_a_folder_per_code_prefix(browser, wb):
-    _s, b, _routes, _asked = browser
-    b.set_provider("worldbank")
-    topics = b.tree.topLevelItem(1)
-    b._open_item(topics)
-    topic = next(topics.child(j) for j in range(topics.childCount()) if topics.child(j).text(0).startswith("Agriculture"))
-    b._open_item(topic)
-    assert b.table.rowCount() == 45  # the whole topic, as before
-    assert [topic.child(j).text(0) for j in range(3)] == ["AG. Agriculture and land", "AGRIC.", "DC."]
-    b._open_item(topic.child(0))
-    assert b.table.rowCount() == 20 and b.table.item(0, 1).text() == "AG.LND.AGRI.ZS" and "20 series" in b.status.text()
-    b.select_rows([0])
-    b.name.setText("land")
-    assert b.command() == LoadFromConnector("worldbank", "AG.LND.AGRI.ZS", name="land")
-
-
-def test_the_table_sorts_by_a_clicked_column_and_back_to_freds_order(browser, monkeypatch):
-    s, b, routes, _asked = browser
-    from PySide6.QtCore import QPoint, Qt
-    from PySide6.QtTest import QTest
-
-    routes["fred/series/search?search_text=gdp&"] = SEARCH / "fred_series_search_gdp.json"
-    b.set_provider("fred")
-    b.key.setText(KEY)
-    b.search("gdp")
-    relevance = ["GDP", "GDPC1", "A191RL1Q225SBEA", "GDPPOT", "GDPDEF", "NYGDPMKTPCDWLD"]  # FRED's order
-    codes = lambda: [b.table.item(r, 1).text() for r in range(b.table.rowCount())]  # noqa: E731
-    assert codes() == relevance and not b.table.horizontalHeader().isSortIndicatorShown()
-    b.select_rows([1])  # GDPC1
-    header = b.table.horizontalHeader()
-    at = QPoint(header.sectionViewportPosition(0) + header.sectionSize(0) // 2, header.height() // 2)
-    QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=at)  # a click on Title's heading
-    by_title = ["GDP", "NYGDPMKTPCDWLD", "GDPDEF", "GDPC1", "A191RL1Q225SBEA", "GDPPOT"]
-    assert codes() == by_title  # ties ("Real Gross Domestic Product") keep FRED's order
-    assert by_title == [x.code for x in sorted(C.search("fred", "gdp"), key=lambda x: x.title.casefold())]  # Python's stable sort agrees
-    assert header.isSortIndicatorShown() and header.sortIndicatorSection() == 0
-    assert header.sortIndicatorOrder() == Qt.SortOrder.AscendingOrder
-    assert [x.code for x in b.selected()] == ["GDPC1"]  # the selection follows the row
-    b.sort_by(0)
-    assert codes() == ["GDPPOT", "GDPC1", "A191RL1Q225SBEA", "GDPDEF", "NYGDPMKTPCDWLD", "GDP"]
-    assert header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
-    b.sort_by(0)
-    assert codes() == relevance and not header.isSortIndicatorShown()  # a third click: FRED's order again
-    b.sort_by(2)  # Frequency: Annual before Quarterly
-    assert codes()[0] == "NYGDPMKTPCDWLD" and codes()[1:] == relevance[:-1]
-    b.sort_by(6)  # Updated, as dates written YYYY-MM-DD
-    assert codes()[:2] == ["GDPPOT", "NYGDPMKTPCDWLD"]
-    assert b.table.horizontalHeaderItem(0).toolTip().startswith("Click to sort by this column")
-    assert [x.code for x in b.selected()] == ["GDPC1"]
-    b.name.setText("y")
-    assert b.command() == LoadFromConnector("fred", "GDPC1", name="y")  # the sorted row's series, not the row number's
-    assert b.load() is not None
-    _same(s["y"], Dataset.read("fred://GDPC1"))
-    assert "y = Dataset.read('fred://GDPC1', vintage='latest')" in s.script() and KEY not in s.script()
-    b.search("gdp")
-    assert codes() == relevance and not header.isSortIndicatorShown()  # a new search: its own order
