@@ -665,6 +665,41 @@ itself (`tests/test_finance_french_download.py`): the dataset built from the fiv
 simulated returns over 100 exactly, the first load fetches once and caches, later loads fetch nothing, and offline the
 first load fails with a message that names the library and the cache folder.
 
+## NUTS against Metropolis-Hastings
+
+NUTS with the dense mass matrix (the models' default) beats random-walk Metropolis-Hastings per effective draw a
+second on both models measured: on the New Keynesian template 10.5 against 4.1 (smallest effective sample per
+second, one chain; 13.1 against 7.1 with four chains in parallel), on Smets and Wouters (2007) 0.023 against 0.005
+(one chain of 1,000 draws after 500 warmup against Metropolis-Hastings for the same time, on a loaded machine; mean
+tree depth 5, 33 gradients a draw), and there NUTS's posterior means matched Dynare's long run within 0.14 posterior
+s.d. where Metropolis-Hastings's were off by up to 0.64. Four parallel chains were measured on the template only
+(Smets and Wouters would have held the shared machine's four cores for an hour). Smets and Wouters still mixes slowly
+in a few parameters (smallest effective sample 78 of 1,000 draws), and its dense metric, estimated from the 200 draws
+of the last warmup window for 36 parameters, is noisy (a longer warmup should help; not measured). `metric="mode"`
+(the inverse Hessian at the mode kept, no metric adaptation) is fastest on the near-Gaussian template (16 a second,
+150 warmup draws) but poor on Smets and Wouters (smallest effective sample 5 of 1,000), where the curvature at the
+mode misstates some parameters' spread. On the template about one draw in ten ends a trajectory at the edge of
+determinacy (counted as a divergence; the posterior there is zero, and the means agree with Metropolis-Hastings's).
+
+## Results that look wrong but are not
+
+Two outputs of the modelling demos surprise people:
+
+- *Data contributions* with no measurement errors: a variable observed as it is (in the New Keynesian template,
+  inflation through "infl" and the policy rate through "rate") is known exactly, so its smoothed value comes from
+  its own series alone, and output, observed through its growth, leans almost entirely on "growth". The series
+  share the work only when the measurement equations have errors (checked against the smoothed-state weights
+  calculated directly).
+- *Parameter sweeps* where the lines overlap: in the New Keynesian template (serially uncorrelated shocks, a
+  smoothed policy rule, a flat Phillips curve) output's response to a demand shock changes by under 1% between
+  phi_pi = 1.2 and 3, while its response to a cost-push shock doubles (the panel the demo opens on).
+  `table()` shows the differences; `sweep(..., response=, shock=)` or `plot(response, shock)` draws another pair.
+
+## Packaging
+
+CI checks on every change that the wheel installs and passes the whole test suite in a fresh environment, and that
+every dependency works at the oldest version `pyproject.toml` allows (Python 3.11).
+
 ## Not yet independently checked
 
 These are native code whose tests check behaviour (direction, consistency, recovery) but not a

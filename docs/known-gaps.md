@@ -9,19 +9,16 @@ blocking you, say so: that is how priorities get set.
 
 - **A development build, pre-release on PyPI.** pymetrix 0.1.0a29 is on PyPI (`pip install --pre pymetrix`), and so
   are the plugins pymetrix-finance and pymetrix-eviews (0.1.0a5), pymetrix-macro (0.1.0a4),
-  pymetrix-guide and pymetrix-labbook (0.1.0a3), and pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a2; `pip install --pre pymetrix-seasonal`, say); pymetrix-psets, pymetrix-ha,
-  pymetrix-r, pymetrix-official-stats and pymetrix-text are installed from the repository. Alpha versions: APIs may still change. No installer yet; see [installing pymetrix](install.md). A one-step installer for
+  pymetrix-guide and pymetrix-labbook (0.1.0a3), and pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a2; `pip install --pre pymetrix-seasonal`, say);
+  pymetrix-ha, pymetrix-r, pymetrix-official-stats and pymetrix-text are ready for their first release (0.1.0a1) and
+  until then are installed from the repository, as pymetrix-psets is. Alpha versions: APIs may still change. No installer yet; see [installing pymetrix](install.md). A one-step installer for
   locked-down Windows machines is not started (proposed in a [design note](design/windows-installer.md)); `pymetrix-gui --shortcut` makes a desktop shortcut once installed.
 - **One developer so far.** Most code was written quickly, with AI assistance, and checked
   against other implementations (see [validation](validation.md)). It has not yet been reviewed
   by anyone else, and some internals will change.
-- **Packaging.** CI checks on every change that the wheel installs and passes the whole test
-  suite in a fresh environment, and that every dependency works at the oldest version
-  `pyproject.toml` allows (Python 3.11). The course labs are in the repository, not in the installed package.
+- **The course labs** are in the repository, not in the installed package.
 - **The API may change** before 0.1. Saved projects are versioned, and older ones are
   migrated when opened, so projects should keep opening as it changes.
-- **Documentation** is the README, the [user guide](guide.md), the in-app help, the course packs and a
-  [command and function reference](reference/reference.md) generated from the code, all published as a site at [docs.pymetrix.org](https://docs.pymetrix.org).
 
 ## Data and connectors
 
@@ -58,7 +55,8 @@ blocking you, say so: that is how priorities get set.
   (read a CSV or Excel file whole, then `keep` and `select`); arithmetic, functions, `not`, comparisons of two
   columns and `==`, `!=` and `in` on periods and dates are applied after reading, not pushed down. A folder must be
   partitioned the hive way (`year=2010/`); the Load data dialog picks a file, not a folder (a folder is read in code),
-  and offers its Part of a large file fields above a fixed 100 MB. Object stores (`s3://`, `gs://`) are not read.
+  and offers its Part of a large file fields above a fixed 100 MB. Object stores and other URLs (`s3://`, `gs://`, `https://`) are not read: they are refused at once, naming
+  the address; copy the data to this machine or a mounted drive first.
   A project's reference to a file (`embed=False`) is its absolute path, checked by a fingerprint of each file's size
   and footer, not a hash of every byte. There is no lazy engine: polars or DuckDB (not dependencies) would add
   group-bys, joins and aggregation over data larger than memory, computed before anything is loaded, which pymetrix
@@ -77,8 +75,7 @@ blocking you, say so: that is how priorities get set.
   hand-written answers only, not on the providers' live services; PSETS's on a stand-in for its API. A key is kept in
   the keychain only where the `keyring` package finds a working backend.
 - **Data connectors** cache searches and metadata but not downloaded data (each `Dataset.read` asks the provider
-  again). `Dataset.read` takes one ALFRED vintage by date; every vintage of a series comes through `read_vintages`
-  (ALFRED's with a FRED API key, the Philadelphia Fed's with none; see Nowcasting), but the series browser shows no vintages or release dates. File → Browse series… searches FRED only with an API key (reading
+  again). Vintages are under *Vintages beyond ALFRED* in Nowcasting. File → Browse series… searches FRED only with an API key (reading
   by ID needs none). World Bank search filters a source's indicator list locally (the World Development Indicators by
   default; "all" downloads every indicator once); SDMX search matches dataflow names and descriptions, not series
   titles, and the browser does not check that a key has data before Load; SDMX providers' structure queries follow
@@ -201,8 +198,8 @@ blocking you, say so: that is how priorities get set.
   contrasts; like `C()` they cannot be used in explicit-form equations, models or GMM. Prediction and forecasts with
   `C()` and `fe()` terms take the fixed effects as known (their estimation error is not in the standard errors), and
   a dynamic forecast from such an equation needs it linear in the target's lags (no simulation for it).
-- **Convergence** is recorded for the iterative estimators (ML, ARMA, GARCH, Markov switching, MIDAS,
-  state space, model estimation); quantile regression reports non-convergence only as a warning.
+- **Quantile regression** reports non-convergence only as a warning; the other iterative estimators record it with
+  the result.
 
 ## Microeconometrics
 
@@ -271,9 +268,8 @@ blocking you, say so: that is how priorities get set.
   (statsmodels' survdiff mixes entry times across strata).
 - **Panel unit roots and cointegration:** Breitung, Pedroni, Kao and Westerlund are checked by hand, against published
   moments and by simulation, not against another package's output; Westerlund's bootstrap for cross-section dependence
-  and CIPS with several factors are not built.
-- **Simulated critical values.** The Im-Pesaran-Shin, Pedroni and Westerlund moments and the CIPS critical values are
-  simulated for each panel rather than read from published tables, so results differ from other
+  and CIPS with several factors are not built. The Im-Pesaran-Shin, Pedroni and Westerlund moments and the CIPS
+  critical values are simulated for each panel rather than read from published tables, so results differ from other
   packages by simulation error (reported with the result; typically under 0.02).
 
 ## Time series and macro
@@ -346,11 +342,8 @@ blocking you, say so: that is how priorities get set.
   plug-in rule it is noisy: one more autocovariance in the pilot can move it by several lags, and it can be 0 (no
   serial-correlation correction at all) when the summed series' autocovariances cancel, as for FMOLS and CCR with a
   trend on the 400-row simulated system in the tests, whose errors are AR(1) with 0.5. Give a bandwidth and check that
-  the conclusion survives a few. pymetrix 0.1.0a18's rule (`bandwidth_rule="legacy"`, arch's before 9.0) was
-  removed after 0.1.0a20: results from 0.1.0a18 and earlier can be repeated only with pymetrix 0.1.0a20 or earlier
-  (or arch 7 or 8, with a whole-number bandwidth given, where the two rules use the same lags).
-- **Phillips-Ouliaris** is computed by arch, and with the bandwidth left empty arch chooses it: arch 9.0 chooses it
-  differently from arch 7 and 8 (Newey and West's rule as above), which can move the statistic and p-value a long way
+  the conclusion survives a few (the CHANGELOG records the earlier rule's removal). Phillips-Ouliaris is computed by
+  arch, and with the bandwidth left empty arch chooses it: arch 9.0 chooses it differently from arch 7 and 8 (Newey and West's rule as above), which can move the statistic and p-value a long way
   (US consumption on income, statsmodels' macrodata: Zt -3.03, p = 0.105 with arch 8; -3.33, p = 0.052 with arch 9).
   pymetrix supports arch 7 and later, so the details give arch's version and the bandwidth used; give a bandwidth to
   repeat a result under any version.
@@ -401,32 +394,7 @@ blocking you, say so: that is how priorities get set.
 
 ## Nowcasting
 
-- Bridge equations, MIDAS and the mixed-frequency dynamic factor model each give a nowcast with a standard error, an
-  interval and density scores against the outturn (`nowcast_density`); the factor model takes block structures and,
-  optionally, each series' full history, period masks and an outlier rule (`mask=`, `outliers=`; bridge equations
-  and MIDAS take masks too)
-- `nowcast_backtest` scores nowcasts by release day, pseudo-real-time or, with ALFRED vintages (`read_vintages`,
-  `vintages=`), in real time; release calendars come from a table, fixed lags, ALFRED's vintage dates, FRED's release
-  calendar (`ReleaseCalendar.from_fred`) or weekday and holiday rules (`from_rules`: US, UK or TARGET holidays)
-- ALFRED's answers are cached on disk, with a listing, clearing by age or series and an optional size limit
-  (`vintage_cache_info`, `clear_vintage_cache`, `configure_vintage_cache`)
-- `nowcast_tracking` follows a quarter's nowcast with each release's news, grouped by release with a
-  `ReleaseCalendar`; every model has news figure by figure (the factor model's from its Kalman filter, a bridge
-  equation's and MIDAS model's by adding the figures one at a time in publication order, with an optional order-free
-  split beside it: `news(..., shapley=True)`, each release's Shapley value over the orders it could have come in,
-  which tracking, the refresh store and the Track a nowcast dialog's Order of releases offer too), and revisions by
-  series
-- `revision_analysis` describes a series' revisions
-- `apply_tcodes` applies FRED-MD transformation codes
-- a real-time backtest is scored against the latest data or a chosen release (`outturn=`)
-- `nowcast_refresh` (`pymetrix-nowcast refresh`) runs the models headless and keeps a store of each day's nowcasts
-- `QuantileBridge` gives quantile nowcasts and growth at risk from monthly data (scored in backtests by pinball loss,
-  CRPS and PITs)
-- `TargetedPredictors` chooses indicators by Bai and Ng's thresholding
-- `weekly_to_monthly` brings weekly and daily series in as monthly means with a month-to-date indicator
-- `MixedFrequencyBVAR` is a Schorfheide-Song mixed-frequency BVAR
-
-What remains, most useful first (from
+What nowcasting does is in [features.md](features.md#nowcasting). What remains, most useful first (from
 an audit of the nowcasting workflow against central-bank practice):
 
 - **News for bridge equations and MIDAS** is taken figure by figure in publication order; the order-free split
@@ -468,7 +436,7 @@ an audit of the nowcasting workflow against central-bank practice):
   variance given the estimates); the bridge's leaves out the error in the AR coefficients that fill the missing
   months; all three are normal, unless made from past errors instead (`density.with_past_errors(backtest,
   days=...)`: the nowcast plus the split-conformal ranks of a backtest's errors at that horizon, needing 19 errors
-  for 90%; code only, no dialog, and not in the refresh store; no Student-t band: see
+  for 90%; Estimate → Mixed frequency → Nowcast with bands… makes them in the app; not in the refresh store; no Student-t band: see
   [design/nowcast-bands.md](design/nowcast-bands.md)). `nowcast.combine` averages points only: no density of a combination. The factor
   model's `factor_multiplicities`, per-block VAR orders and `standardize` are reached only through `backend_options`,
   and the dialog's blocks are one factor each.
@@ -598,7 +566,8 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Models: solution and estimation
 
-- **A calibrated QPM (or any template) in dialogs** (found building the QPM demo, December 2026):
+- **A calibrated QPM (or any template) in dialogs, and the QPM template** (found building the QPM demo, December
+  2026):
   - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a
     rational-expectations solution. A wholly calibrated template therefore has no dialog that forecasts it from its
     filtered state, or with draws for a fan; in code, `template.solve().solve(filtered, span)`. The demo estimates the
@@ -613,13 +582,12 @@ an audit of the nowcasting workflow against central-bank practice):
     model, so that takes seconds; with structural parameters free, each evaluation solves the model again and it
     can take minutes. A difference in the data's last decimal places can tip it either way. The demo estimates
     four shock sizes and keeps the template's for the rest.
-- **The QPM template has no energy or oil block:** an oil-price scenario can only be a cost-push shock to headline
-  inflation (`e_pi`), and headline CPI inflation, energy included, makes the estimated inflation shock large. The
-  QPM demo's NAIRU anchor (`u_ss`) is Canada's 2000-2019 average unemployment rate, an assumption: the Bank of Canada
-  publishes no level for the NAIRU. A fan chart's probabilities are each quarter's own: the chance that inflation
-  stays inside a range over several quarters needs the joint paths (a stochastic simulation's draws), which Fan
-  chart… does not compute.
-
+  - The QPM template has no energy or oil block: an oil-price scenario can only be a cost-push shock to headline
+    inflation (`e_pi`), and headline CPI inflation, energy included, makes the estimated inflation shock large. The
+    QPM demo's NAIRU anchor (`u_ss`) is Canada's 2000-2019 average unemployment rate, an assumption: the Bank of
+    Canada publishes no level for the NAIRU.
+  - A fan chart's probabilities are each quarter's own: the chance that inflation stays inside a range over several
+    quarters needs the joint paths (a stochastic simulation's draws), which Fan chart… does not compute.
 - **Heterogeneous-agent models** (`pymetrix-ha`, phases 1 and 2 of docs/design/heterogeneous-agents.md). The dialog
   (Model → Heterogeneous-agent model…) offers the three examples only: a model of the user's own blocks is code, and
   is not saved and replayed in a project. A step cannot be cancelled while the library solves, and reports no
@@ -713,21 +681,10 @@ an audit of the nowcasting workflow against central-bank practice):
     Wouters, where the batched products over 230 variance states, the solution's derivative and building the model
     remain. Not done: the Chandrasekhar recursions (no gain measured here). Not built: second derivatives (the
     Hessian is a difference of gradients).
-  - *NUTS* with the dense mass matrix (the models' default) beats random-walk Metropolis-Hastings per effective draw
-    a second on both models measured: on the template 10.5 against 4.1 (smallest effective sample per second, one
-    chain; 13.1 against 7.1 with four chains in parallel), on Smets and Wouters 0.023 against 0.005 (one chain of
-    1,000 draws after 500 warmup against Metropolis-Hastings for the same time, on a loaded machine; mean tree depth
-    5, 33 gradients a draw), and there NUTS's posterior means matched Dynare's long run within 0.14 posterior s.d.
-    where Metropolis-Hastings's were off by up to 0.64. Four parallel chains were measured on the template only
-    (Smets and Wouters would have held the shared machine's four cores for an hour). Smets and Wouters still mixes
-    slowly in a few parameters (smallest effective sample 78 of 1,000 draws), and its dense metric, estimated from the
-    200 draws of the last warmup window for 36 parameters, is noisy (a longer warmup should help; not measured).
-    `metric="mode"` (the inverse Hessian at the mode kept, no metric adaptation) is fastest on the near-Gaussian
-    template (16 a second, 150 warmup draws) but poor on Smets and Wouters (smallest effective sample 5 of 1,000),
-    where the curvature at the mode misstates some parameters' spread. No Riemannian (position-dependent) metric, so
-    funnels and posteriors whose scale changes across the support still cost divergences or deep trees. On the
-    template about one draw in ten ends a trajectory at the edge of determinacy (counted as a divergence; the
-    posterior there is zero, and the means agree with Metropolis-Hastings's). Not built: slice sampling.
+  - *NUTS* has no Riemannian (position-dependent) metric, so funnels and posteriors whose scale changes across the
+    support still cost divergences or deep trees; Smets and Wouters still mixes slowly in a few parameters, and its
+    dense metric, estimated from the last warmup window's 200 draws, is noisy. Not built: slice sampling. Its
+    measured speed against Metropolis-Hastings is in [validation](validation.md#nuts-against-metropolis-hastings).
   - Forecasts from a posterior draw measurement errors only when asked (`measurement_errors=True`, off by default so
     earlier results stay as they were), and not with OccBin.
   - *DSGE-VAR(lambda)* (`dsge_var`): stationary observables only (no unit roots, no cointegration or trends in the
@@ -783,16 +740,6 @@ an audit of the nowcasting workflow against central-bank practice):
   (foreign variables, world aggregates) with weights fixed over time; draws of linked entities are for
   backward-looking models, without coefficient draws or GARCH errors; not yet: time-varying weights, and checks,
   steady states and first-order solutions of the linked model as a whole (they are for one time series).
-- **Results that look wrong but are not.** Two outputs of the modelling demos surprise people:
-  - *Data contributions* with no measurement errors: a variable observed as it is (in the New Keynesian template,
-    inflation through "infl" and the policy rate through "rate") is known exactly, so its smoothed value comes from
-    its own series alone, and output, observed through its growth, leans almost entirely on "growth". The series
-    share the work only when the measurement equations have errors (checked against the smoothed-state weights
-    calculated directly).
-  - *Parameter sweeps* where the lines overlap: in the New Keynesian template (serially uncorrelated shocks, a
-    smoothed policy rule, a flat Phillips curve) output's response to a demand shock changes by under 1% between
-    phi_pi = 1.2 and 3, while its response to a cost-push shock doubles (the panel the demo now opens on).
-    `table()` shows the differences; `sweep(..., response=, shock=)` or `plot(response, shock)` draws another pair.
 
 ## Fiscal (plugin)
 
@@ -880,9 +827,9 @@ an audit of the nowcasting workflow against central-bank practice):
   but processors that tomotopy drives with different instruction sets can give different chains; provenance names
   the set. The number of topics is the user's choice: `TopicModel.compare` reports coherence and held-out perplexity,
   and the held-out perplexity takes each held-out document's shares from its own words, so it is optimistic.
-- **Replaying a topic model refits it.** A saved project keeps the fitted topics and shows them without refitting,
-  but a step that is run again refits and replaces them; the refit is not compared with the saved topics.
-- **Shares of documents not in the fit** (`transform`): for the Gibbs engine they come from a deterministic fixed
+  Replaying a topic model refits it: a saved project keeps the fitted topics and shows them without refitting,
+  but a step that is run again refits and replaces them; the refit is not compared with the saved topics. The
+  shares of documents not in the fit (`transform`) for the Gibbs engine they come from a deterministic fixed
   point at the fitted topics, not from sampling, so they are close to, but not the same as, what tomotopy's own
   inference would give.
 - **Conceptual complexity** is checked against values worked by hand and the example corpus's planted jargon, not
@@ -893,7 +840,7 @@ an audit of the nowcasting workflow against central-bank practice):
 ## Reports and figures
 
 - **Reports** write Word, Excel, HTML and Markdown, but not PowerPoint or PDF. Charts are
-  images. There are five built-in themes and three templates; custom templates are a list of view
+  images. There are five built-in themes and four templates (plugins add their own); custom templates are a list of view
   titles written in code, and there is no template editor or institutional branding (logos, fonts
   shipped with the report).
 
@@ -903,22 +850,10 @@ an audit of the nowcasting workflow against central-bank practice):
   parameter sweeps and scenario lists, specification grids, bootstrap draws, nowcast backtests, Monte Carlo
   experiments, stochastic simulation and MCMC chains). Typed code that writes reports cannot be checked for
   out-of-date inputs.
-- **Provenance** (with a data fingerprint, the rows actually used and why others were not, and the backend that did
-  the numbers) is recorded for every result estimated from data, and for tests on data; backtests, combinations,
-  rolling and recursive fits and quantile processes gather their fits' (a report's appendix gives a backtest's origins
-  and the estimation samples of its first and last re-estimates). A rolling fit's data fingerprint is left blank (no
-  one window holds every row); a recursive fit's is its last window's. Bands made from an estimate (bootstrapped
-  impulse responses and variance decompositions, generalised impulse responses, proxy SVARs, panel VAR historical
-  decompositions, nowcast densities and quantile nowcasts) carry the estimate's provenance with the band's method;
-  so do historical and shock decompositions (with or without bands), structural and heteroskedasticity
-  identifications, conformal intervals, SHAP values, nowcast news, specification grids and duration curves. Results
-  computed from a model alone (solutions and steady states, moments, OccBin paths, optimal policy and simple rules,
-  sweeps, calibration, stability mapping, identification without data) record the model's equations and parameter
-  values and the method, with no sample or fingerprint; a solution's and a steady state's is worked out when first
-  asked for, not stored, since they are made at every trial value of an estimation. Results from numbers given
-  directly (an option's value, a CDS curve, minimum distance) record those numbers the same way. Impulse responses
-  and variance decompositions without bands still have none, and a collection of results (`Results`) has none of its
-  own (each member has its own).
+- **Provenance:** a rolling fit's data fingerprint is left blank (no one window holds every row); a recursive fit's is
+  its last window's. A solution's and a steady state's is worked out when first asked for, not stored. Impulse
+  responses and variance decompositions without bands have none, and a collection of results (`Results`) has none of
+  its own (each member has its own).
 - **Saving a single result** (`save_result`, File → Save result…) keeps its views, summary and provenance, not the
   live object: a saved result cannot be forecast from or estimated again (its project can). Its call is kept only for a
   result a session step made (a dialog, or typed code recorded as calls): a result made in a plain script, or by
@@ -938,20 +873,18 @@ an audit of the nowcasting workflow against central-bank practice):
   versions only. `dirty` covers tracked files under the package folder, not files git does not track.
 - **Trust:** a project's typed code runs only once you trust it. Trust can be withdrawn in code
   (`pymetrix.trust.forget`), but the app has no list of trusted projects to review, and projects are not signed.
-- Tested automatically without a screen on Windows, macOS and Linux, but with little hands-on use
-  beyond the developer's own, mostly on Windows.
+- **Little hands-on use.** The app is tested automatically without a screen on Windows, macOS and Linux, but has had
+  little hands-on use beyond the developer's own, mostly on Windows. Dialogs on the main demo path (load data,
+  estimate, test, model, forecast, report, project) are the most used; others work but have had less polish.
 - **On a Mac:** dialogs' fields have no Alt (Option) access keys, as in every Mac app (Qt turns them off there by
   design): Tab moves between the fields, and Space opens or folds the Advanced settings header once Tab reaches it.
   With macOS's Keyboard navigation off (System Settings → Keyboard), Tab stops only at text boxes and lists, not at
   pop-up menus, check boxes or that header; turn it on to reach every control from the keyboard. Message boxes have no
   title on a Mac, so where the title says what failed it is the first line of the text instead. The help topics,
   written for every platform, say Ctrl for keys that are ⌘ on a Mac (the app's tooltips and Help → Keyboard shortcuts
-  give the Mac's keys).
-- **BLAS threads on a Mac.** NumPy and SciPy use Apple's Accelerate there, which takes no thread count: pymetrix's
+  give the Mac's keys). NumPy and SciPy use Apple's Accelerate there, which takes no thread count: pymetrix's
   limit (`set_blas_threads`) makes it single-threaded for a limit of one, and leaves it to choose for more. That
   switch arrived in macOS 15; before it, the limit does nothing on Accelerate.
-- Dialogs on the main demo path (load data, estimate, test, model, forecast, report, project)
-  are the most used. Others work but have had less polish.
 - Pivot tables are commands, not an interactive drag-and-drop grid.
 - **Exercise packs** (provisional): a check compares one value (a number within a tolerance, a string, true or
   false); there are no checks of a whole table, a range, a sign alone, or "any of", and none that depend on another
@@ -962,15 +895,14 @@ an audit of the nowcasting workflow against central-bank practice):
   column. A step's code that reads a pack's file (`PACK_DIR`) runs as written only from the CLI: the Immediate window
   has no `PACK_DIR`. Models are imported by the user (Import…), never on start; EViews programs and FRB/US XML are
   not among a pack's model files. Packs are not translated, and the exercise folder's number orders exercises only within a pack.
-- **How do I… task pages:** the fifteen planned and three more are written (`docs/how-do-i/README.md` lists the
-  eighteen). Results windows' Next ▸ menus and the dialogs' help pages link to them. The connector page's code is tested against
+- **How do I… task pages:** twenty-five are written (`docs/how-do-i/README.md` lists them). Results windows' Next ▸ menus and the dialogs' help pages link to them. The connector page's code is tested against
   recorded responses only, not the providers themselves; the EViews translation page cannot show its bundle route
   running (the export program is untested in EViews), and its code runs only where `pymetrix-eviews` is installed.
-- The front window's accent title bar is checked automatically with the Fusion and Windows styles only; on the
+- **Light and dark.** The front window's accent title bar is checked automatically with the Fusion and Windows styles only; on the
   windowsvista and windows11 styles (Windows' own) it is painted the same way but has been looked at by hand less.
   Status colours and muted text are picked when a widget is made, so switching the system between light and dark
   while the app runs leaves them as they were until the window is reopened (the title bars follow at once).
-- Charts under a dark palette turn neutral dark greys light, including a dark grey a user chose for a line or note;
+  Charts under a dark palette turn neutral dark greys light, including a dark grey a user chose for a line or note;
   the saved file keeps the colour chosen. A chart already open keeps its colours when the system switches between
   light and dark until it is drawn again.
 
@@ -1009,7 +941,7 @@ an audit of the nowcasting workflow against central-bank practice):
   operations (`pagestruct`, `pagedelete`...), alpha series, weekly, daily, undated and semi-annual new pages,
   samples of several pairs of dates, conditions with lags or functions other than log, exp, abs and sqrt, groups of
   expressions, `rename` and `delete` with patterns, element assignment in matrices and tables, `label(r)` remarks,
-  `@trend`, `@seas` and `@elem` in data work (`eviews_series` makes them only for a model), sample statistics inside
+  the expression functions listed at the end of this entry, sample statistics inside
   a larger expression (give a scalar the statistic first), objects' data members inside a series expression
   (`eq.@coefs(2)` is translated as a scalar's value) and string, date and matrix functions (`@str`, `@val`,
   `@word`, `@datestr`, `@rows`...); `@datestr` without a format. Within estimation: `stepls`, `breakls` (`bai_perron`), `threshold`
@@ -1029,6 +961,16 @@ an audit of the nowcasting workflow against central-bank practice):
   here); add factors used in every scenario; the alias series outside the solved span holding the data. A declared
   scalar starts as NA and `x.label` without an option sets the description; both are marked to verify. In the app,
   the plugin's Translate EViews program dialog and translation panel (see the entry above).
+  EViews expression functions pymetrix's expressions lack (the audit of phase 1): `@date` (each observation's
+  date number: use `@year`, `@quarter`, `@month`, `@day`), `@trend`, `@seas` and `@elem` in data work
+  (`eviews_series` makes them for a model), `@obssmpl` inside a series' formula (it is translated as a scalar's
+  value), `@strdate` (an alpha series), and the by-group statistics grouped by an expression (`@sumsby(x, g(-1))`:
+  make the group series first). The translator leaves a line that uses one out, naming it. Translated with a
+  difference: `@cumsum` and the by-group statistics are computed over all the page's rows (EViews: the current
+  sample; the report says so under a `smpl`); `@obsnum` counts within each cross-section (EViews's counts a panel's
+  rows straight through); random draws are pymetrix's own, seeded from `rndseed`, never EViews's numbers, and inside a
+  loop every pass draws the same ones. In pymetrix's own formulas, the calendar functions and random draws cannot be
+  lagged or differenced (`d(year())`): make them a series first.
 - **R scripts are translated for phase 1 only** by `pymetrix-r` (`translate_r`; docs/design/r-translator.md), in
   code and from the command line: there is no "Translate R script" dialog or R translation panel yet (section
   8 of the note), and no validation workflow that runs R (`r-reference.yml`, R's recorded numbers, the parser
@@ -1060,13 +1002,3 @@ an audit of the nowcasting workflow against central-bank practice):
   first-difference models; tseries' table p-values; urca's lag search from 1; vars' bootstrap bands and its
   criteria's constants; glm probit's standard errors (expected against observed information); `.dta` value labels
   not read. A file without an identifying column needs `read_options`.
-- **EViews expression functions pymetrix's expressions lack** (the audit of phase 1): `@date` (each observation's
-  date number: use `@year`, `@quarter`, `@month`, `@day`), `@trend`, `@seas` and `@elem` in data work
-  (`eviews_series` makes them for a model), `@obssmpl` inside a series' formula (it is translated as a scalar's
-  value), `@strdate` (an alpha series), and the by-group statistics grouped by an expression (`@sumsby(x, g(-1))`:
-  make the group series first). The translator leaves a line that uses one out, naming it. Translated with a
-  difference: `@cumsum` and the by-group statistics are computed over all the page's rows (EViews: the current
-  sample; the report says so under a `smpl`); `@obsnum` counts within each cross-section (EViews's counts a panel's
-  rows straight through); random draws are pymetrix's own, seeded from `rndseed`, never EViews's numbers, and inside a
-  loop every pass draws the same ones. In pymetrix's own formulas, the calendar functions and random draws cannot be
-  lagged or differenced (`d(year())`): make them a series first.

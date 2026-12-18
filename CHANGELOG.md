@@ -177,6 +177,13 @@
   (stable) from Hansen's SPA test and binary scores (beta). The DSGE-VAR and heterogeneous-agent dialogs are
   experimental, as their features are (they said beta).
 
+- docs/known-gaps.md lists gaps only. Five stale entries are corrected: there are twenty-five How do I… pages, reports
+  have four templates, nowcast bands from past errors have a dialog (Estimate → Mixed frequency → Nowcast with
+  bands…), Data → Get data… describes vintages, and the cointegrating-regression bandwidth history is left to this
+  changelog. What nowcasting does, provenance, convergence and the documentation moved to features.md; the NUTS
+  timings, the results that look wrong but are not and the packaging checks moved to validation.md. Nine pairs of
+  entries that said the same thing are merged.
+
 ### Removed
 
 - **The `jax` extra and `pymetrix.backend`.** The extra installed JAX for a switch (`set_backend("jax")`) that only

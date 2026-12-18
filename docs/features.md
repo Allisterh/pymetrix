@@ -27,6 +27,10 @@ Each row names the feature, its API (or the menu path of its dialog) and its tie
 detail: an in-app help topic (Help → Help contents, or F1; shown here as *Title*) or a section of the
 [user guide](guide.md). The CHANGELOG lists what changed in each release.
 
+The documentation is the README, the [user guide](guide.md), the in-app help, the How do I… task pages, the course
+packs and a [command and function reference](reference/reference.md) generated from the code, all published as a
+site at [docs.pymetrix.org](https://docs.pymetrix.org).
+
 Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single-equations) ·
 [Microeconometrics](#microeconometrics) · [Time series and macro](#time-series-and-macro) ·
 [Nowcasting](#nowcasting) · [Forecasting and evaluation](#forecasting-and-evaluation) ·
@@ -172,6 +176,10 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Component bridges (GDPNow style): components' models aggregated by nominal shares or chained (Fisher) contributions, with bands, backtests and tracking by component | `ComponentBridge`, `nowcast_components`; Estimate → Mixed frequency → Component bridge (GDPNow style)… | beta | *Component bridges: GDP nowcast from its components (GDPNow style)* |
 | A mixed-frequency BVAR (Schorfheide and Song) | `MixedFrequencyBVAR`; Estimate → Mixed frequency → Mixed-frequency BVAR… | beta | *Quantile nowcasts, targeted predictors, weekly data and the mixed-frequency BVAR* |
 | A headless refresh with a store of each day's nowcasts and news | `nowcast_refresh`, `pymetrix-nowcast refresh` | beta | [guide](guide.md#real-time-data-masks-release-calendars-vintages-and-a-daily-refresh) |
+| Release calendars from a table, fixed lags, ALFRED's vintage dates, FRED's release calendar or weekday and holiday rules (US, UK, TARGET) | `ReleaseCalendar.from_fred`, `ReleaseCalendar.from_rules` | beta | *Real-time data: masks, release calendars and vintages* |
+| ALFRED's answers cached on disk, listed, cleared by age or series, with an optional size limit | `vintage_cache_info`, `clear_vintage_cache`, `configure_vintage_cache` | beta | *Real-time data: masks, release calendars and vintages* |
+| News figure by figure for every model, with an order-free (Shapley) split beside it, and revisions by series | `news(..., shapley=True)`, `nowcast_tracking` | beta | *Nowcast backtests and tracking* |
+| Nowcast bands from a backtest's past errors (split-conformal) | `density.with_past_errors`; Estimate → Mixed frequency → Nowcast with bands… | beta | *Nowcast backtests and tracking* |
 
 ## Forecasting and evaluation
 
@@ -306,6 +314,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
 | Command registry, session script capture, Jupyter forms | `pymetrix.commands`, `Session.script()` | stable | [guide](guide.md#history-immediate-and-code-windows) |
+| Provenance for every result estimated from data and every test on data: a data fingerprint, the rows used and why others were not, the backend, convergence of iterative estimators; bands, decompositions and backtests carry their estimate's; results from a model alone record its equations, parameters and method | `result.provenance` | beta | [guide](guide.md#working-with-results) |
 | Desktop window: dock panels, a window per object, one theme module | PySide6 app | beta | [guide](guide.md#views-of-a-result) |
 | Generated dialogs: required fields, one Advanced section, plain-word errors | every dialog | beta | [guide](guide.md#help-in-the-dialogs) |
 | Undo and Redo of dialog steps and figure edits | Edit → Undo, `session.undo()` | beta | [guide](guide.md#undo-and-redo) |
