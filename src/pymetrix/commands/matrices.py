@@ -61,8 +61,9 @@ class DefineMatrix(Command):
 
     The expression may use ``Matrix``, ``np`` and the session's objects; the usual functions are methods (``A.inv()``,
     ``A.pinv()``, ``A.power(2)``, ``A.det()``) or ``Matrix``'s (``Matrix.lyapunov(F, Q)``, ``Matrix.hcat(A, B)``). It
-    is checked before it runs: one expression of names, calls, operators, indexing and literals; imports, ``lambda``,
-    attributes starting with ``_`` and anything that reads or writes files are refused. The step records
+    is checked before it runs: one expression of names, calls, operators, indexing and literals, using NumPy's numerical
+    functions and the numerical attributes and methods of matrices, their factors and NumPy arrays; imports,
+    ``lambda``, attributes starting with ``_`` and anything that reads or writes files are refused. The step records
     ``name = expression`` and is recomputed when the objects it uses change.
     """
 

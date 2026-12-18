@@ -867,6 +867,15 @@ class Translator:
             return f"{a}*{b}"
         if n.kind == "binop" and n.op == "|":
             raise left("| in a formula is translated in feols() only")
+        # R's formula operators, which pymetrix's expressions would read as arithmetic: (a + b)^2 is a + b + a:b and
+        # x^2 is x (I(x^2) is the square), a/b is a + a:b, and a*b*c or (a + b)*c cross every term
+        inner = n.operand if n.kind == "paren" else n
+        if inner.kind == "binop" and inner.op in ("^", "/", "*", "+", "-", ":") and (n.kind == "paren" or inner.op in ("^", "/", "*")):
+            meaning = {"^": "^ crosses terms ((a + b)^2 is a + b + a:b, and x^2 is x)", "/": "/ nests terms (a/b is a + a:b)",
+                       "*": "* crosses every term (a*b*c is a + b + c + a:b + a:c + b:c + a:b:c)"}.get(
+                inner.op, "brackets group terms ((a + b)*c is a + b + c + a:c + b:c)")
+            raise Gap(f"in an R formula {meaning}, which is not translated: write the terms out, with : for products, "
+                      "or I(x^2) for arithmetic")
         return conv.plain(n)
 
     def _fit_step(self, var: str, equation: New, frame: _Frame, method: New | None, extra: tuple[Arg, ...]) -> Step:

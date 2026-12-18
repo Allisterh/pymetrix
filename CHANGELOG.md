@@ -63,6 +63,32 @@
   not well formed, and the workbook check refused them as "not well-formed XML". A VML part is now refused only if it
   declares a DOCTYPE or entities (openpyxl never parses it); every other part is checked as before.
 
+- **Matrix expressions are held to numerical work** (security). A matrix step reruns when a project opens, even when
+  the project's typed code is not trusted, and its expression could reach beyond NumPy's numerical functions, so a
+  project edited by someone else could act on the computer when opened. Expressions may now use only NumPy's numerical
+  functions and the numerical methods of matrices, their factors and NumPy arrays, named in an allowlist; anything else
+  is refused, and a project step whose expression is refused is kept, not run, when the project opens. Upgrade before
+  opening projects from others.
+- **Spatial diagnostics with a constant alone** (`spatial_diagnostics(data, "y", [], W)`) gave the robust LM tests,
+  which are 0/0 there, as rounding noise: a statistic such as -5e-16 with a p-value of 1. They are now missing values,
+  as for a test that is not defined.
+- **R scripts (`pymetrix-r`): `scale()` and `cumsum()` after `group_by`.** In a grouped `mutate`, `scale(x)` was
+  translated as the standardisation over every row, where R standardises within each group; it is now
+  `(x - mean(x, by=g))/sd(x, by=g)`. A grouped `cumsum(x)`, which R sums within each group, was translated as one
+  running sum over every row; it is now left out with its reason, as pymetrix's `cumsum` takes no `by=`. A complex
+  number such as `2i` lost its `i` (`2i * x` became `2 * x`); it is now left out.
+- **R scripts (`pymetrix-r`): formula operators read as arithmetic.** In an R model formula `(a + b)^2` is
+  `a + b + a:b` and `x^2` is `x`, `a/b` is `a + a:b`, and `a*b*c` or `(a + b)*c` cross every term; these were
+  translated as one regressor, a power, a ratio or a product, a different model with no note. They are now left out
+  with the reason (write the terms out, or `I(x^2)` for arithmetic, which translates as before).
+- **EViews programs (`pymetrix-eviews`): `for` loops over numbers that are not whole, and `@right(s, 0)`.** A loop
+  such as `for !x = 0.5 to 2` was translated with `int()` around its bounds, so it ran 0, 1, 2 where EViews runs 0.5,
+  1.5, and one with `step 0.25` stopped the script with a Python error; such loops are now left out with their reason
+  (Python's `range` counts whole numbers). `@right(s, 0)` gave the whole string, where EViews gives an empty one.
+- **Annual data read with `freq="A"`** (`Dataset.read(path, time="year", freq="A")`, `Dataset.from_frame(...,
+  time=...)`) was refused under pandas 3 with a message blaming the data ("holds 2001 ... not a date or period at
+  frequency A"), though `start=` read "A" as "Y" already; a time column now reads "A" as "Y" too.
+
 ### Reports
 
 - **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the

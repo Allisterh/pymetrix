@@ -237,12 +237,18 @@ class Converter:
             self.rowwise = False
             return f"count(1, by={self.group[0]})" if len(self.group) == 1 else self._group_gap()
         if fn == "cumsum" and len(pos) == 1:
+            if self.group:
+                raise Gap("cumsum() within groups is not translated: pymetrix's cumsum runs within each entity of a "
+                          "panel, not by a column")
             self.rowwise = False
             self.note("cumsum: R gives NA from the first missing value on; pymetrix's cumsum skips missing values")
             return f"cumsum({self.convert(pos[0])})"
         if fn == "scale" and len(pos) == 1 and not named:
             x = self.convert(pos[0])
             self.rowwise = False
+            if self.group:  # a grouped mutate standardises within each group
+                by = f", by={self.group[0]}" if len(self.group) == 1 else self._group_gap()
+                return f"({x} - mean({x}{by}))/sd({x}{by})"
             return f"({x} - mean({x}))/sd({x})"
         if fn in ("as.numeric", "as.double", "as.integer") and len(pos) == 1:
             self.note(f"{fn}(x) is x as it is: pymetrix's series are numbers")
@@ -336,7 +342,9 @@ _PREC = {"+": 10, "-": 10, "*": 20, "/": 20}
 
 
 def _number(text: str) -> str:
-    text = text.rstrip("Li")
+    if text.endswith("i"):
+        raise Gap(f"{text}: complex numbers are not in pymetrix's expressions")
+    text = text.rstrip("L")
     if text.lower().startswith("0x"):
         return str(int(text, 16))
     value = float(text)
