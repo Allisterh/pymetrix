@@ -109,7 +109,7 @@ def test_the_options_are_the_librarys_own_defaults():
 def test_the_plugin_record_and_help_topic():
     from pymetrix import help as hp
 
-    assert pymetrix_ha.PLUGIN.name == "pymetrix-ha" and pymetrix_ha.__version__ == "0.1.0a1"
+    assert pymetrix_ha.PLUGIN.name == "pymetrix-ha" and pymetrix_ha.__version__ == "0.1.0a2"
     assert pymetrix_ha.PLUGIN.available and set(pymetrix_ha.PLUGIN.requires) == {"sequence_jacobian", "numba"}
     topic = hp.topic("heterogeneous-agents")
     assert "sequence-jacobian" in topic.text and "blocks_from_source" in topic.text
