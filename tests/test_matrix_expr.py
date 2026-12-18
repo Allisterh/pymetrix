@@ -180,8 +180,8 @@ def test_a_project_whose_matrix_step_is_refused_opens_untrusted_with_the_step_no
     from pymetrix.commands.project import load_project, project_code
 
     monkeypatch.chdir(tmp_path)
-    marker = tmp_path / "made_by_the_project"
-    path, commands = _project_with_a_step(tmp_path, "Matrix.identity(2)", edited.replace("MARKER", repr(str(marker))),
+    marker = tmp_path / "made_by_the_project"  # written with / so the path needs no escaping in the JSON edited below
+    path, commands = _project_with_a_step(tmp_path, "Matrix.identity(2)", edited.replace("MARKER", repr(marker.as_posix())),
                                           then="M.T @ M")
     assert project_code(path).steps == ()  # a matrix step is not typed code: no trust is asked for
     assert "MARKER" not in json.dumps(json.loads(commands))
