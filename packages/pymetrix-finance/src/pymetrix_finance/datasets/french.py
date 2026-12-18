@@ -94,7 +94,7 @@ def _read_capped(response: Any, url: str) -> bytes:
     """A response's body, read in chunks, refused (``DownloadTooLarge``) once it is larger than the download limit the
     core's connectors use (``pymetrix.ext.connectors.download_limit``: ``set_download_limit(mb)``'s, else
     ``PYMETRIX_MAX_DOWNLOAD_MB``'s, else 200 MB)."""
-    from pymetrix.ext.connectors import DownloadTooLarge, download_limit  # both in pymetrix 0.1.0a29, this plugin's floor
+    from pymetrix.ext.connectors import DownloadTooLarge, download_limit  # both in pymetrix since 0.1.0a29
 
     limit = download_limit()
     declared = str(getattr(response, "headers", {}).get("Content-Length") or "").strip()

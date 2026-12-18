@@ -44,7 +44,7 @@ def test_a_local_model_is_said_to_keep_everything_on_the_computer():
 
 
 def test_registered_its_lines_reach_the_report(tmp_path):
-    if "ai_use" not in plugins.GROUPS:  # its floor, pymetrix 0.1.0a29, has extension API 1.17: nothing to register with
+    if "ai_use" not in plugins.GROUPS:  # a pymetrix before 0.1.0a30 has extension API 1.17: nothing to register with
         pytest.skip("needs a pymetrix with extension API 1.18 (the report's statement of AI use)")
     saved = dict(plugins.registry("ai_use")._entries)
     try:
