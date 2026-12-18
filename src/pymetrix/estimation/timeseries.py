@@ -166,7 +166,7 @@ class GARCH:
 
 def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, weights: Any, missing: str) -> FittedEquation:
     if weights:
-        raise NotImplementedError("weights with ARMA errors or GARCH variance")
+        raise SpecificationError("ARMA errors and GARCH variances are estimated without weights: leave weights= empty")
     if data.kind != "time_series":
         raise SpecificationError("ARMA errors and GARCH variance need a single time series")
     d = linear_design(eq, data, span, where, None, missing, allow_empty=True)

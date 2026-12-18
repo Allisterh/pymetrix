@@ -239,7 +239,7 @@ def linear_design(
     codes: list[np.ndarray] = []
     if eq.fixed_effects:
         if w is not None:
-            raise NotImplementedError("weights with fixed effects are not supported yet")
+            raise SpecificationError("weights with fe() terms are not taken: put the effects in as C() dummies to weight")
         codes = [pd.factorize(data.values_of(f).reindex(used.index))[0] for f in eq.fixed_effects]
         blocks = [y[:, None], X] + ([Z] if Z is not None else [])
         M = absorb(np.column_stack(blocks), codes)

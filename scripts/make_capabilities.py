@@ -38,7 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # the first-party plugins whose public names count, and the plugin names their registrations carry
 PLUGINS = ("pymetrix_finance", "pymetrix_eviews", "pymetrix_r", "pymetrix_seasonal", "pymetrix_ha", "pymetrix_psets",
-           "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant")
+           "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant", "pymetrix_text", "pymetrix_official_stats",
+           "pymetrix_fiscal")
 # ... and the plugins bundled in pymetrix itself (pymetrix.ext), which register when their library is installed
 BUNDLED = ("pymetrix-arch", "pymetrix-linearmodels", "pymetrix-sklearn", "pymetrix-lightgbm", "pymetrix-xgboost",
            "pymetrix-connectors")
@@ -53,14 +54,17 @@ KEEP = ("Model", "Matrix", "Sample", "Regime", "Report", "ReleaseCalendar", "Min
 # results the return annotations do not show: not counted
 RESULTS = ("Solution", "StructuralEstimate", "BootstrapReport", "ModelCheck", "StateSpaceSystem", "PointEstimate",
            "pymetrix_ha.HADecomposition", "pymetrix_ha.HALinear", "pymetrix_ha.HASteadyState",
-           "pymetrix_ha.HATransition", "pymetrix_eviews.TranslationReport")
+           "pymetrix_ha.HATransition", "pymetrix_eviews.TranslationReport", "pymetrix_text.ComplexityResult",
+           "pymetrix_text.ConceptualComplexityResult", "pymetrix_text.SimilarityResult", "pymetrix_text.ToneResult",
+           "pymetrix_text.TextMeasures")
 # public names that are not analytical functions, with the reason
 _RECORD = "a data or metadata record"
 _SESSION = "session setting"
 _PLUMBING = "plugin plumbing"
 NOT_COUNTED: dict[str, str] = {
     **dict.fromkeys(("Adjustment", "DatasetMeta", "Measure", "Prices", "Role", "Status", "Variable", "Vintage",
-                     "Provenance", "Param", "Parameter", "ParameterSet", "CodeList", "EntityAxis", "TimeAxis"), _RECORD),
+                     "Provenance", "Param", "Parameter", "ParameterSet", "CodeList", "EntityAxis", "TimeAxis",
+                     "pymetrix_text.Document"), _RECORD),
     **dict.fromkeys(("get_random_generator", "set_random_generator", "random_generator", "get_blas_threads",
                      "set_blas_threads", "get_theme", "set_theme", "themes", "show"), _SESSION),
     **dict.fromkeys(("plugin_table", "registry", "PluginInfo",
@@ -280,6 +284,39 @@ GROUPS: dict[str, Group] = {
         examples=(Example("Value at risk with backtests", "pymetrix_finance.value_at_risk", "../features.md#finance-plugin"),
                   Example("Multivariate GARCH (DCC)", "pymetrix_finance.mgarch", "../features.md#finance-plugin"),
                   Example("Vine copulas", "pymetrix_finance.vine_copula", "../features.md#finance-plugin"))),
+    "fiscal": Group(
+        "Fiscal (plugin)",
+        modules=("pymetrix_fiscal",),
+        commands=("CyclicallyAdjustedBalance", "DebtHistory", "DebtProfileDialog", "DebtStressTests", "DebtSustainability"),
+        examples=(Example("Debt dynamics: the change in the debt ratio decomposed", "pymetrix_fiscal.DSA",
+                          "topic:debt-sustainability"),
+                  Example("Cyclically adjusted and structural balances", "pymetrix_fiscal.cyclically_adjusted_balance",
+                          "topic:cyclically-adjusted-balance"),
+                  Example("Stress tests: shocks to growth, interest rates and the primary balance", "pymetrix_fiscal.Shock",
+                          "topic:debt-sustainability"))),
+    "official": Group(
+        "Official statistics (plugin)",
+        modules=("pymetrix_official_stats",),
+        commands=("CompilePriceIndex", "CompareQNARounds", "CompileQNA", "DefineQNARound", "LinkPriceIndices",
+                  "ReadClassification", "ReadWeights", "SetQualityAdjustment"),
+        examples=(Example("Elementary price indices (Jevons, Dutot, Carli)", "pymetrix_official_stats.elementary_index",
+                          "topic:price-index-compilation"),
+                  Example("A consumer price index by Lowe or Young aggregation",
+                          "pymetrix_official_stats.price_index", "topic:price-index-compilation"),
+                  Example("Quarterly national accounts: benchmarking, chain-linking and revisions triangles",
+                          "pymetrix_official_stats.compile_qna", "topic:quarterly-national-accounts"))),
+    "text": Group(
+        "Text as data (plugin)",
+        modules=("pymetrix_text",),
+        commands=("CleanCorpus", "LoadCorpus", "LoadExampleCorpus", "PseudonymiseCorpus", "SelectDocuments",
+                  "SplitSentences", "TextCompareTopics", "TextComplexity", "TextConceptualComplexity",
+                  "TextDocumentTerms", "TextLabelTopics", "TextSimilarity", "TextToSeries", "TextTone", "TextTopicModel",
+                  "TextTopicShares"),
+        examples=(Example("Dictionary tone of statements, as a time series", "pymetrix_text.tone",
+                          "topic:text-tone-and-dictionaries"),
+                  Example("Readability and jargon", "pymetrix_text.complexity", "topic:text-complexity"),
+                  Example("Topic models (LDA) with coherence and held-out perplexity", "pymetrix_text.TopicModel",
+                          "topic:text-topic-models"))),
     "report": Group(
         "Reporting, reproducibility & translation",
         modules=("pymetrix.report", "pymetrix.figures", "pymetrix.views", "pymetrix.saved", "pymetrix.output",
@@ -482,7 +519,7 @@ COUNT_DEFINITION = (
     "filter, an identification scheme, a solver), each counted once: the names in `pymetrix.__all__`, the settings "
     "classes registered in the plugin registries but not exported (the diagnostic tests that `test(...)` runs, X-13 "
     "and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, "
-    "-psets and -labbook). Not counted: what calls return (fitted results, test results, tables, figures), the methods "
+    "-psets, -labbook, -guide, -assistant, -text, -official-stats and -fiscal). Not counted: what calls return (fitted results, test results, tables, figures), the methods "
     "of results (`.irf`, `.forecast`, `.test`), exceptions, constants, data and metadata records, session settings and "
     "plugin plumbing. **Dialogs** are the commands in the app's menus, the plugins' menus included (not the buttons "
     "and panels that edit a figure or a series).")

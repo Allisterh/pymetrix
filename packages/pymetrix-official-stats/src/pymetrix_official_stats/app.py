@@ -38,7 +38,8 @@ REFERENCES = (
 add_help_topic("price-index-compilation", "Compiling a consumer price index (pymetrix-official-stats)", """
     The pymetrix-official-stats plugin compiles a consumer price index from price quotes, as a statistics office
     does: elementary aggregates from the prices of the products in each, then the higher levels of the
-    classification by expenditure weights. Install it in a clone with `pip install -e packages/pymetrix-official-stats`.
+    classification by expenditure weights. Install it with `pip install "pymetrix[official-stats]"` (in a clone,
+    `pip install -e packages/pymetrix-official-stats`).
 
     **PyMetrix's implementation.** The methods follow the ILO/IMF *Consumer Price Index Manual* (2020) and, with the
     HICP rule set, Eurostat's *HICP Methodological Manual* (2024), reimplemented from the documents. Results say so;

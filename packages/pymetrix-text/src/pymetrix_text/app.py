@@ -57,8 +57,9 @@ add_help_topic("text-as-data", "Text as data (pymetrix-text)", """
     Central banks are judged by what they say as much as by what they do, and economists measure that speech: how
     hawkish a statement is, how hard it is to read, how closely a governor's answers follow journalists' questions.
     The measures are built from text and then used as time series. The pymetrix-text plugin goes from a folder of
-    statements to those series, with the same provenance and replay as the rest of your work. Install it in a clone
-    with `pip install -e packages/pymetrix-text`; it needs scikit-learn and nothing else beyond pymetrix.
+    statements to those series, with the same provenance and replay as the rest of your work. Install it with
+    `pip install "pymetrix[text]"` (in a clone, `pip install -e packages/pymetrix-text`); it needs scikit-learn and
+    nothing else beyond pymetrix.
 
     **Text in, series out.** The plugin keeps everything with words in it in its own objects: a `Corpus` (documents
     with ids, dates and metadata), a `DocumentTermMatrix`, a `Dictionary`. What leaves it is a value per document on

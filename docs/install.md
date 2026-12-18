@@ -129,10 +129,9 @@ The core keeps semi-structural models (Model → Solution → Solve model…, sc
 written before the move work unchanged with the plugin installed; without it, a DSGE name or step says how to install
 it.
 
-**R scripts** are translated by the plugin `pymetrix-r`, a package of its own and not yet on PyPI. In a clone:
-`python -m pip install -e packages/pymetrix-r`; `"pymetrix[r]"` installs it once it is published, and `[all]` will then
-include it. It needs nothing
-but pymetrix: no R, no native code.
+**R scripts** are translated by the plugin `pymetrix-r`, a package of its own on PyPI: `python -m pip install
+"pymetrix[r]"` installs it (it is not yet in `[all]`). In a clone: `python -m pip install -e packages/pymetrix-r`. It
+needs nothing but pymetrix: no R, no native code.
 
 **Debt sustainability analysis** is in the plugin `pymetrix-fiscal`, a package of its own on PyPI:
 `python -m pip install "pymetrix[fiscal]"` installs it, and so does `"pymetrix[all]"`. In a clone:
@@ -140,8 +139,8 @@ but pymetrix: no R, no native code.
 It needs nothing but pymetrix.
 
 **Heterogeneous-agent models** (Krusell-Smith so far, by sequence-jacobian) are in the plugin `pymetrix-ha`, a
-package of its own and not yet on PyPI. In a clone: `python -m pip install -e packages/pymetrix-ha`; `"pymetrix[ha]"`
-installs it once it is published. It is not in `[all]`: it brings numba, which has wheels for Python 3.11 to 3.13 on
+package of its own on PyPI: `python -m pip install "pymetrix[ha]"` installs it. In a clone: `python -m pip install
+-e packages/pymetrix-ha`. It is not in `[all]`: it brings numba, which has wheels for Python 3.11 to 3.13 on
 Linux, macOS and Windows but supports new Python versions late, and sequence-jacobian 1.0.0, whose release declares
 no dependencies (the plugin declares NumPy, SciPy and numba for it).
 

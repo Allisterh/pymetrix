@@ -17,7 +17,7 @@ out = t.run(session)      # steps mode: each data and estimation statement a rec
 From a terminal: `python -m pymetrix_r analysis.R` prints the script; `--report` prints the report, `--data
 wages.csv=C:/work/wages.csv` says where a file is now, `--run` runs the steps.
 
-**Phase 1** (docs/design/r-translator.md): reading data (`read.csv`, readr, readxl, haven's `read_dta`); dplyr's
+**Phase 1** ([the design note](https://github.com/GeoffHeenan/pymetrix/blob/main/docs/design/r-translator.md)): reading data (`read.csv`, readr, readxl, haven's `read_dta`); dplyr's
 verbs and base subsetting; `lm` and `glm` with `summary`; sandwich's `vcovHC`, `vcovCL` and `NeweyWest` in lmtest's
 `coeftest`, `bptest`, `bgtest`; fixest's `feols` with fixed effects and clusters; `plm`; `ts` and `window`; tseries'
 and urca's ADF and KPSS tests; vars' `VAR`, `VARselect`, `irf` and `fevd`. Every line has a status (translated,
@@ -27,5 +27,5 @@ levels, `round`, `NA` in summaries, dplyr's `lag`, fixest's covariance) are note
 Not yet: control flow and functions (phase 3), the File → Translate R script… dialog and the R translation panel,
 and the validation workflow that runs R. See the help topic *R scripts (the pymetrix-r plugin)*.
 
-Install in a clone: `python -m pip install -e packages/pymetrix-r`; `"pymetrix[r]"` once it is published.
-BSD-3-Clause.
+Experimental, 0.1.0a1. Install it from PyPI with `python -m pip install "pymetrix[r]"` (it is not yet in
+`"pymetrix[all]"`), or in a clone of pymetrix with `python -m pip install -e packages/pymetrix-r`. BSD-3-Clause.

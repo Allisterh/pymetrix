@@ -1739,7 +1739,7 @@ arguments. The translation opens in the **EViews translation** panel (View → E
 
 ## R scripts (the R plugin)
 
-The `pymetrix-r` plugin (`pip install -e packages/pymetrix-r` in a clone; experimental) translates an R script into a
+The `pymetrix-r` plugin (`pip install "pymetrix[r]"`, or `pip install -e packages/pymetrix-r` in a clone; experimental) translates an R script into a
 pymetrix script, without R: it parses R itself.
 
 ```python
@@ -5052,7 +5052,7 @@ draws, links included. Coefficient draws, GARCH errors and first-order solutions
 ## Heterogeneous-agent models (the pymetrix-ha plugin)
 
 Models whose households differ in income and wealth, such as Krusell and Smith's, are in the `pymetrix-ha` plugin
-(`pip install -e packages/pymetrix-ha` in a clone; experimental, code only). It wraps sequence-jacobian:
+(`pip install "pymetrix[ha]"`, or `pip install -e packages/pymetrix-ha` in a clone; experimental). It wraps sequence-jacobian:
 
 ```python
 from pymetrix_ha.examples import krusell_smith

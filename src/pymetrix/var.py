@@ -28,7 +28,6 @@ from ._capture import (
     records_warnings,
     with_effective_sample,
 )
-from ._planned import planned
 from ._random import generator as make_rng
 from ._serial import to_jsonable
 from ._version import __version__
@@ -245,7 +244,8 @@ class VAR:
         see ``pymetrix.panelvar``)."""
         if self.by:
             if method is not None:
-                planned("Other estimators for panel VARs", 3)
+                raise SpecificationError("a panel VAR is estimated by GMM only (transform='fod' or 'within'): leave method= "
+                                         "empty")
             from .panelvar import fit_panel
             from .panelvar import select_order as panel_select_order
 
@@ -260,7 +260,8 @@ class VAR:
         from .estimation import OLS, Bayes
 
         if method is not None and not isinstance(method, (OLS, Bayes, Restricted)):
-            planned(f"VAR estimation by {type(method).__name__}", 5)
+            raise SpecificationError(f"a VAR is not estimated by {type(method).__name__}: give method=OLS(), Bayes(...) "
+                                     "or Restricted(...), or leave it empty")
         p = self.select_order(data, self.max_lags, span).best[self.lags] if isinstance(self.lags, str) else self.lags
         if p < 1:
             raise SpecificationError("the selected lag length is 0; a VAR needs at least one lag (set lags= explicitly)")
@@ -618,7 +619,8 @@ def _impact(scheme: Any, sigma: np.ndarray, A: np.ndarray, variables: Sequence[s
         draws = _accepted(scheme, sigma, A, variables, scheme.rotations, make_rng(scheme.seed), resid)
         phi = _ma(A, max(scheme.horizon, 20))
         return _median_target(draws, np.stack([phi @ B for B in draws]))
-    planned(f"{type(scheme).__name__} identification", 3)
+    raise SpecificationError(f"{type(scheme).__name__} is not an identification this VAR takes: give Cholesky, LongRun, "
+                             "MaxShare, AB or SignRestrictions")
 
 
 def sign_rotations(scheme: SignRestrictions, sigma: np.ndarray, A: np.ndarray, variables: Sequence[str], want: int,

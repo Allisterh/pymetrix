@@ -17,6 +17,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -34,9 +35,22 @@ LARGE = 100 * 2**20  # bytes: Load data offers columns and a row condition for P
 SELECTION = "_selection"  # what read_selected read: moved into the load's provenance by pymetrix.io.read
 
 
+_URL = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]+://")
+
+
+def refuse_url(path: Any) -> None:
+    """Refuse an address with a scheme (``s3://``, ``gs://``, ``https://``...): pyarrow would try the object store
+    (asking AWS for credentials, or waiting minutes on a bucket it cannot reach) where pymetrix reads local files."""
+    if isinstance(path, str) and _URL.match(path):
+        scheme = path.split("://", 1)[0]
+        raise DataError(f"{path}: {scheme}:// addresses are not read; pymetrix reads Parquet files and folders on this "
+                        "machine or a mounted drive. Copy the data here first.")
+
+
 def _source(path: str) -> Any:
     import pyarrow.dataset as pads
 
+    refuse_url(path)
     folder = Path(path).is_dir()
     try:
         return pads.dataset(path, format="parquet", partitioning="hive" if folder else None)
@@ -246,6 +260,7 @@ def scan(path: str | Path) -> ParquetScan:
     columns and rows to load with ``Dataset.read(path, columns=..., where=..., span=...)``."""
     import pyarrow.dataset as pads
 
+    refuse_url(path)
     path = str(path)
     source = _source(path)
     schema = source.schema
@@ -322,6 +337,7 @@ def fingerprint(path: str | Path) -> str:
     one. Only the footers are read, so it is quick for a file of any size. (Two files with equal footers and sizes but
     different values inside a row group whose statistics did not change would share a fingerprint: rare, but this is
     not a hash of every byte.)"""
+    refuse_url(path)
     path = Path(path)
     if not path.exists():
         raise DataError(f"{path} does not exist")

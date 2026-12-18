@@ -130,20 +130,20 @@ Single equations & tests,MonteCarlo,class,pymetrix,
 Single equations & tests,MultiplicativeHeteroskedasticity,class,pymetrix,yes
 Single equations & tests,NeuralNetwork (test),class,tests registry (pymetrix),
 Single equations & tests,OLS,class,pymetrix,yes
-Single equations & tests,ols,function,pymetrix,
+Single equations & tests,ols,function,pymetrix,yes
 Single equations & tests,omitted_variables,function,pymetrix,yes
 Single equations & tests,partially_linear,function,pymetrix,yes
 Single equations & tests,PraisWinsten,class,pymetrix,yes
 Single equations & tests,QuandtAndrews,class,tests registry (pymetrix),
 Single equations & tests,Quantile,class,pymetrix,yes
-Single equations & tests,quantile_process,function,pymetrix,
+Single equations & tests,quantile_process,function,pymetrix,yes
 Single equations & tests,RESET,class,tests registry (pymetrix),
 Single equations & tests,ResponseAt,class,pymetrix,
 Single equations & tests,RobustLS,class,pymetrix,yes
 Single equations & tests,RollingFit,class,pymetrix,
 Single equations & tests,selection_stability,function,pymetrix,yes
 Single equations & tests,shapley_r2,function,pymetrix,yes
-Single equations & tests,specification_grid,function,pymetrix,
+Single equations & tests,specification_grid,function,pymetrix,yes
 Single equations & tests,Wald,class,tests registry (pymetrix),
 Single equations & tests,White,class,tests registry (pymetrix),
 Single equations & tests,Windows,class,pymetrix,
@@ -446,7 +446,7 @@ Nowcasting & mixed frequency,QuantileBridge,class,pymetrix,yes
 Nowcasting & mixed frequency,select_predictors,function,pymetrix,yes
 Nowcasting & mixed frequency,surveillance_heatmap,function,pymetrix,yes
 Nowcasting & mixed frequency,SurveillanceSpec,class,pymetrix,
-Nowcasting & mixed frequency,TargetedPredictors,class,pymetrix,
+Nowcasting & mixed frequency,TargetedPredictors,class,pymetrix,yes
 Nowcasting & mixed frequency,BacktestNowcasts,dialog,Estimate → Nowcast backtest by release day…,
 Nowcasting & mixed frequency,CombineNowcasts,dialog,Estimate → Combine nowcasts…,
 Nowcasting & mixed frequency,FillEdge,dialog,Data → Fill the ragged edge…,
@@ -507,7 +507,7 @@ DSGE & model solution,ShockDecomposition,dialog,Model → Shock decomposition…
 DSGE & model solution,SolveRationalExpectations,dialog,Model → Rational expectations…,
 DSGE & model solution,SolveSecondOrder,dialog,Model → Second-order solution…,
 DSGE & model solution,StateSpaceForm,dialog,Model → State-space form…,
-Large models & policy simulation,compare_solutions,function,pymetrix,
+Large models & policy simulation,compare_solutions,function,pymetrix,yes
 Large models & policy simulation,export_model,function,pymetrix,
 Large models & policy simulation,Fallback,class,pymetrix,
 Large models & policy simulation,GaussSeidel,class,pymetrix,yes
@@ -524,8 +524,8 @@ Large models & policy simulation,policy_rules,function,pymetrix,yes
 Large models & policy simulation,read_eviews_sspace,function,pymetrix,
 Large models & policy simulation,read_eviews_xml,function,pymetrix,
 Large models & policy simulation,Scenario,class,pymetrix,
-Large models & policy simulation,scenarios,function,pymetrix,
-Large models & policy simulation,sweep,function,pymetrix,
+Large models & policy simulation,scenarios,function,pymetrix,yes
+Large models & policy simulation,sweep,function,pymetrix,yes
 Large models & policy simulation,AddFactors,dialog,Model → Add factors…,
 Large models & policy simulation,Calibrate,dialog,Model → Calibrate model…,
 Large models & policy simulation,CheckModel,dialog,Model → Check model…,
@@ -556,7 +556,7 @@ Machine learning,FactorModel,class,pymetrix,yes
 Machine learning,GradientBoosting,class,pymetrix,yes
 Machine learning,GradientBoostingClassifier,class,pymetrix,yes
 Machine learning,kmeans,function,pymetrix,yes
-Machine learning,kmeans_k,function,pymetrix,
+Machine learning,kmeans_k,function,pymetrix,yes
 Machine learning,Lasso,class,pymetrix,yes
 Machine learning,LightGBM,class,pymetrix,yes
 Machine learning,LightGBMClassifier,class,pymetrix,yes
@@ -585,29 +585,29 @@ Machine learning,FitPCA,dialog,Estimate → Principal components…,
 Machine learning,TuneLearner,dialog,Estimate → Settings search…,
 Finance (plugin),pymetrix_finance.abnormal_returns,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.backtest_strategy,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.black_litterman,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.black_litterman,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.bond_measures,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.cds_curve,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.compare_copulas,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.copula,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.copula,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.dcc_copula,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.dynamic_nelson_siegel,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.factor_model,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.har,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.factor_model,function,pymetrix-finance,yes
+Finance (plugin),pymetrix_finance.har,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.heston_price,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.implied_volatility,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.merton,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.merton_point,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.mgarch,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.optimize_portfolio,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.option_price,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.option_price,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.performance,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.realized_measures,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.returns,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.risk_contributions,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.risk_parity_weights,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.tv_copula,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.value_at_risk,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.value_at_risk,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.vine_copula,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.vol_surface,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.yield_curve,function,pymetrix-finance,
@@ -639,6 +639,56 @@ Finance (plugin),RealizedVolatility,dialog,Finance → Realised volatility…,
 Finance (plugin),Returns,dialog,Finance → Returns…,
 Finance (plugin),StudyEvents,dialog,Finance → Event study of returns…,
 Finance (plugin),ValueAtRisk,dialog,Finance → Value at risk…,
+Fiscal (plugin),pymetrix_fiscal.ConstantPrimaryBalance,class,pymetrix-fiscal,
+Fiscal (plugin),pymetrix_fiscal.Custom,class,pymetrix-fiscal,
+Fiscal (plugin),pymetrix_fiscal.cyclically_adjusted_balance,function,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.DSA,class,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.HistoricalScenario,class,pymetrix-fiscal,
+Fiscal (plugin),pymetrix_fiscal.Shock,class,pymetrix-fiscal,
+Fiscal (plugin),pymetrix_fiscal.StressTest,class,pymetrix-fiscal,
+Fiscal (plugin),CyclicallyAdjustedBalance,dialog,Fiscal → Cyclically adjusted balance…,
+Fiscal (plugin),DebtHistory,dialog,Fiscal → Debt history…,
+Fiscal (plugin),DebtProfileDialog,dialog,Fiscal → Debt profile…,
+Fiscal (plugin),DebtStressTests,dialog,Fiscal → Stress tests…,
+Fiscal (plugin),DebtSustainability,dialog,Fiscal → Debt sustainability…,
+Official statistics (plugin),pymetrix_official_stats.compile_qna,function,pymetrix-official-stats,
+Official statistics (plugin),pymetrix_official_stats.elementary_index,function,pymetrix-official-stats,yes
+Official statistics (plugin),pymetrix_official_stats.price_index,function,pymetrix-official-stats,yes
+Official statistics (plugin),pymetrix_official_stats.qna_revisions,function,pymetrix-official-stats,
+Official statistics (plugin),pymetrix_official_stats.QNARound,class,pymetrix-official-stats,
+Official statistics (plugin),pymetrix_official_stats.QualityAdjustment,class,pymetrix-official-stats,
+Official statistics (plugin),CompareQNARounds,dialog,Compile → QNA revisions…,
+Official statistics (plugin),CompilePriceIndex,dialog,Compile → Price index…,
+Official statistics (plugin),CompileQNA,dialog,Compile → QNA compilation…,
+Official statistics (plugin),DefineQNARound,dialog,Compile → QNA round…,
+Official statistics (plugin),LinkPriceIndices,dialog,Compile → Link price indices…,
+Official statistics (plugin),ReadClassification,dialog,Compile → Classification…,
+Official statistics (plugin),ReadWeights,dialog,Compile → Weights…,
+Official statistics (plugin),SetQualityAdjustment,dialog,Compile → Quality adjustment…,
+Text as data (plugin),pymetrix_text.Cleaning,class,pymetrix-text,
+Text as data (plugin),pymetrix_text.complexity,function,pymetrix-text,yes
+Text as data (plugin),pymetrix_text.conceptual_complexity,function,pymetrix-text,yes
+Text as data (plugin),pymetrix_text.similarity,function,pymetrix-text,yes
+Text as data (plugin),pymetrix_text.Terms,class,pymetrix-text,
+Text as data (plugin),pymetrix_text.to_series,function,pymetrix-text,yes
+Text as data (plugin),pymetrix_text.tone,function,pymetrix-text,yes
+Text as data (plugin),pymetrix_text.TopicModel,class,pymetrix-text,yes
+Text as data (plugin),CleanCorpus,dialog,Text → Clean corpus…,
+Text as data (plugin),LoadCorpus,dialog,Text → Load corpus…,
+Text as data (plugin),LoadExampleCorpus,dialog,Text → Load example corpus…,
+Text as data (plugin),PseudonymiseCorpus,dialog,Text → Pseudonymise corpus…,
+Text as data (plugin),SelectDocuments,dialog,Text → Select documents…,
+Text as data (plugin),SplitSentences,dialog,Text → Split into sentences…,
+Text as data (plugin),TextCompareTopics,dialog,Text → Compare numbers of topics…,
+Text as data (plugin),TextComplexity,dialog,Text → Complexity…,
+Text as data (plugin),TextConceptualComplexity,dialog,Text → Conceptual complexity…,
+Text as data (plugin),TextDocumentTerms,dialog,Text → Document-term matrix…,
+Text as data (plugin),TextLabelTopics,dialog,Text → Label topics…,
+Text as data (plugin),TextSimilarity,dialog,Text → Similarity…,
+Text as data (plugin),TextTone,dialog,Text → Tone…,
+Text as data (plugin),TextTopicModel,dialog,Text → Topic model…,
+Text as data (plugin),TextTopicShares,dialog,Text → Topic shares…,
+Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",clear_usage,function,pymetrix,
 "Reporting, reproducibility & translation",coefficient_figure,function,pymetrix,
 "Reporting, reproducibility & translation",count_usage,function,pymetrix,

@@ -17,8 +17,8 @@ It is a plugin because it brings numba, a large dependency that supports new Pyt
 ## Install
 
 ```bash
-pip install -e packages/pymetrix-ha        # from a clone of the pymetrix repository (not on PyPI yet)
-pip install "pymetrix[ha]"                 # once it is published
+python -m pip install "pymetrix[ha]"                  # from PyPI
+python -m pip install -e packages/pymetrix-ha         # in a clone of the pymetrix repository
 ```
 
 It installs sequence-jacobian 1.0, numba, NumPy and SciPy. sequence-jacobian's release declares no dependencies of its

@@ -817,6 +817,9 @@ class Translator:
                 walk(n.left, sign)
                 walk(n.right, sign if n.op == "+" else -sign)
                 return
+            if n.kind == "unary" and n.op in ("+", "-"):  # -1 + x: R's formula minus, not a negative number
+                walk(n.operand, sign if n.op == "+" else -sign)
+                return
             if n.kind == "num" and n.value in ("0", "1"):
                 intercept = (n.value == "1") == (sign > 0)
                 return

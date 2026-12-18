@@ -256,7 +256,7 @@ def forecast(fit: FittedEquation, data: Dataset, span: tuple[Any, Any], dynamic:
     params = pd.Series(np.asarray(fit.params.values, float))  # arch's own order: the mean, then the variance and distribution
     names = fit.extra["regressors"]
     if any(n != "const" for n in names):
-        raise NotImplementedError("forecasts for arch-backed volatility models need a mean of a constant only (e.g. 'r ~ 1')")
+        raise SpecificationError("forecasts for arch-backed volatility models need a mean of a constant only (e.g. 'r ~ 1')")
     freq = data.frame.index.freq
     from ..data.sample import as_span
     span = as_span(span)  # '1990Q1:2019Q4' or a pair

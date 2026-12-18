@@ -357,7 +357,7 @@ def _ols_parts(fit: FittedEquation, test: str, linear: bool = False,
     if not isinstance(fit.method, OLS):
         raise SpecificationError(f"{test} applies to least-squares (OLS) fits")
     if fit.weights and not weighted:
-        raise NotImplementedError(f"{test} for weighted fits")
+        raise SpecificationError(f"{test} is computed for unweighted fits only: fit the equation without weights")
     if linear and (fit.equation.form != "linear" or fit.equation.fixed_effects):
         raise SpecificationError(f"{test} needs a linear-form equation without fixed effects")
     X = fit.design.to_numpy(float)  # type: ignore[union-attr]
@@ -660,7 +660,7 @@ def _iv_parts(fit: FittedEquation, test: str) -> tuple[np.ndarray, np.ndarray, n
     if not isinstance(fit.method, IV):
         raise SpecificationError(f"{test} applies to IV fits")
     if fit.weights:
-        raise NotImplementedError(f"{test} for weighted fits")
+        raise SpecificationError(f"{test} is computed for unweighted fits only: fit the equation without weights")
     X = fit.design.to_numpy(float)  # type: ignore[union-attr]
     u = fit.resid.to_numpy(float)  # type: ignore[union-attr]
     Z = fit.extra["instruments"].to_numpy(float)

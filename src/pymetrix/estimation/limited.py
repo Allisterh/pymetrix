@@ -315,7 +315,7 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
         return inv_info @ score_outer(S, w if frequency else None) @ inv_info
     if isinstance(kind, Cluster):
         if len(groups) != 1:
-            raise NotImplementedError("two-way clustering for these models")
+            raise SpecificationError("these models cluster in one dimension: Cluster('g'), not two-way")
         codes = pd.factorize(groups[0])[0]
         G = codes.max() + 1
         sums = np.zeros((G, S.shape[1]))
@@ -351,7 +351,8 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
     if eq.form != "linear":
         raise SpecificationError(f"{type(family).__name__} equations are linear in their coefficients: y ~ x1 + x2")
     if eq.fixed_effects:
-        raise NotImplementedError("fixed effects in nonlinear ML models are not supported (incidental parameters)")
+        raise SpecificationError("fe() terms are not taken by these models (the incidental-parameters problem): use C() "
+                                 "dummies for a few groups")
     if method.cov == "hac":
         raise SpecificationError("these models take cov='classic', 'white' or Cluster(...)")
     d = linear_design(eq, data, span, where, weights, missing, cov=method.cov)

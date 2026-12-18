@@ -33,7 +33,7 @@ COLUMNS = ("estimator", "reference", "what", "tolerance", "test", "extras")
 # a test's imports -> the pymetrix extra that installs them (core dependencies, such as statsmodels and SciPy, need none)
 EXTRAS = {"linearmodels": "panel", "arch": "arch", "sklearn": "ml", "lightgbm": "lightgbm", "xgboost": "xgboost",
           "shap": "shap", "PySide6": "qt", "qtconsole": "qt", "qtpy": "qt", "openpyxl": "excel", "docx": "report",
-          "jax": "jax", "numba": "fast", "mcp": "mcp", "ipywidgets": "jupyter", "pymetrix_finance": "finance",
+          "numba": "fast", "mcp": "mcp", "ipywidgets": "jupyter", "pymetrix_finance": "finance",
           "pymetrix_seasonal": "seasonal", "pymetrix_eviews": "eviews", "pymetrix_ha": "ha",
           "pymetrix_fiscal": "fiscal", "pymetrix_official_stats": "official-stats", "pymetrix_text": "text"}
 # libraries the tests use only as references: not extras of pymetrix, installed separately

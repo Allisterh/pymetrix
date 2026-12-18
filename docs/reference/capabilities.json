@@ -1,12 +1,12 @@
 {
   "title": "Analytical tools",
-  "count_definition": "Functions are the public API's functions and the classes a user sets up or fits (an estimator, a test, a filter, an identification scheme, a solver), each counted once: the names in pymetrix.__all__, the settings classes registered in the plugin registries but not exported (the diagnostic tests that test(...) runs, X-13 and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, -psets and -labbook). Not counted: what calls return (fitted results, test results, tables, figures), the methods of results (.irf, .forecast, .test), exceptions, constants, data and metadata records, session settings and plugin plumbing. Dialogs are the commands in the app's menus, the plugins' menus included (not the buttons and panels that edit a figure or a series).",
+  "count_definition": "Functions are the public API's functions and the classes a user sets up or fits (an estimator, a test, a filter, an identification scheme, a solver), each counted once: the names in pymetrix.__all__, the settings classes registered in the plugin registries but not exported (the diagnostic tests that test(...) runs, X-13 and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, -psets, -labbook, -guide, -assistant, -text, -official-stats and -fiscal). Not counted: what calls return (fitted results, test results, tables, figures), the methods of results (.irf, .forecast, .test), exceptions, constants, data and metadata records, session settings and plugin plumbing. Dialogs are the commands in the app's menus, the plugins' menus included (not the buttons and panels that edit a figure or a series).",
   "totals": {
-    "functions": 456,
-    "dialogs": 239,
-    "groups": 16,
-    "validated": 245,
-    "public_names": 733
+    "functions": 477,
+    "dialogs": 268,
+    "groups": 19,
+    "validated": 269,
+    "public_names": 799
   },
   "rows": [
     {
@@ -61,7 +61,7 @@
       "group": "Single equations & tests",
       "functions": 45,
       "dialogs": 20,
-      "validated": 21,
+      "validated": 24,
       "basic": {
         "label": "OLS with robust and clustered standard errors",
         "name": "OLS",
@@ -253,7 +253,7 @@
       "group": "Nowcasting & mixed frequency",
       "functions": 13,
       "dialogs": 17,
-      "validated": 10,
+      "validated": 11,
       "basic": {
         "label": "Bridge equations",
         "name": "Bridge",
@@ -301,7 +301,7 @@
       "group": "Large models & policy simulation",
       "functions": 19,
       "dialogs": 15,
-      "validated": 8,
+      "validated": 11,
       "basic": {
         "label": "Solve a backward-looking model (Gauss-Seidel)",
         "name": "GaussSeidel",
@@ -325,7 +325,7 @@
       "group": "Machine learning",
       "functions": 32,
       "dialogs": 10,
-      "validated": 31,
+      "validated": 32,
       "basic": {
         "label": "Lasso",
         "name": "Lasso",
@@ -349,7 +349,7 @@
       "group": "Finance (plugin)",
       "functions": 28,
       "dialogs": 28,
-      "validated": 0,
+      "validated": 6,
       "basic": {
         "label": "Value at risk with backtests",
         "name": "pymetrix_finance.value_at_risk",
@@ -367,6 +367,78 @@
         "name": "pymetrix_finance.vine_copula",
         "help_topic": null,
         "page": "../features.md#finance-plugin"
+      }
+    },
+    {
+      "group": "Fiscal (plugin)",
+      "functions": 7,
+      "dialogs": 5,
+      "validated": 2,
+      "basic": {
+        "label": "Debt dynamics: the change in the debt ratio decomposed",
+        "name": "pymetrix_fiscal.DSA",
+        "help_topic": "debt-sustainability",
+        "page": null
+      },
+      "mid": {
+        "label": "Cyclically adjusted and structural balances",
+        "name": "pymetrix_fiscal.cyclically_adjusted_balance",
+        "help_topic": "cyclically-adjusted-balance",
+        "page": null
+      },
+      "cutting_edge": {
+        "label": "Stress tests: shocks to growth, interest rates and the primary balance",
+        "name": "pymetrix_fiscal.Shock",
+        "help_topic": "debt-sustainability",
+        "page": null
+      }
+    },
+    {
+      "group": "Official statistics (plugin)",
+      "functions": 6,
+      "dialogs": 8,
+      "validated": 2,
+      "basic": {
+        "label": "Elementary price indices (Jevons, Dutot, Carli)",
+        "name": "pymetrix_official_stats.elementary_index",
+        "help_topic": "price-index-compilation",
+        "page": null
+      },
+      "mid": {
+        "label": "A consumer price index by Lowe or Young aggregation",
+        "name": "pymetrix_official_stats.price_index",
+        "help_topic": "price-index-compilation",
+        "page": null
+      },
+      "cutting_edge": {
+        "label": "Quarterly national accounts: benchmarking, chain-linking and revisions triangles",
+        "name": "pymetrix_official_stats.compile_qna",
+        "help_topic": "quarterly-national-accounts",
+        "page": null
+      }
+    },
+    {
+      "group": "Text as data (plugin)",
+      "functions": 8,
+      "dialogs": 16,
+      "validated": 6,
+      "basic": {
+        "label": "Dictionary tone of statements, as a time series",
+        "name": "pymetrix_text.tone",
+        "help_topic": "text-tone-and-dictionaries",
+        "page": null
+      },
+      "mid": {
+        "label": "Readability and jargon",
+        "name": "pymetrix_text.complexity",
+        "help_topic": "text-complexity",
+        "page": null
+      },
+      "cutting_edge": {
+        "label": "Topic models (LDA) with coherence and held-out perplexity",
+        "name": "pymetrix_text.TopicModel",
+        "help_topic": "text-topic-models",
+        "page": null
       }
     },
     {
@@ -395,13 +467,13 @@
     }
   ],
   "not_counted": {
-    "a data or metadata record": 15,
-    "a module or a constant": 29,
-    "a result": 185,
-    "an exception or warning": 14,
+    "a data or metadata record": 16,
+    "a module or a constant": 44,
+    "a result": 210,
+    "an exception or warning": 15,
     "course material (the guide plugin's case studies and How do I walkthroughs)": 11,
     "demo projects": 2,
-    "plugin plumbing": 11,
+    "plugin plumbing": 14,
     "session setting": 9,
     "the MCP server that gives agents the app's calls (an interface, not a function)": 1
   },

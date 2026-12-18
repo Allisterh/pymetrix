@@ -17,12 +17,19 @@ Each feature carries a proposed maturity tier (for the project lead's approval):
 
 Planned work not begun is marked **not started**.
 
+A class's own tier (its `maturity`, which its help page shows) is the record: a row here is never more mature than
+the least mature class or dialog it names, and tests/test_features_maturity.py fails when one is.
+
 What each feature is checked against is in [validation.md](validation.md); what is missing or rough, in
 [known-gaps.md](known-gaps.md). Help pages show the same tier under their summary.
 
 Each row names the feature, its API (or the menu path of its dialog) and its tier; the last column points to the
 detail: an in-app help topic (Help → Help contents, or F1; shown here as *Title*) or a section of the
 [user guide](guide.md). The CHANGELOG lists what changed in each release.
+
+The documentation is the README, the [user guide](guide.md), the in-app help, the How do I… task pages, the course
+packs and a [command and function reference](reference/reference.md) generated from the code, all published as a
+site at [docs.pymetrix.org](https://docs.pymetrix.org).
 
 Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single-equations) ·
 [Microeconometrics](#microeconometrics) · [Time series and macro](#time-series-and-macro) ·
@@ -74,8 +81,10 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Maximum likelihood: logit, probit, Poisson, with linear or nonlinear indexes | `ML`, `Logit`, `Probit`, `Poisson` | stable | *Maximum likelihood* |
 | Complementary log-log links for 0/1 and ordered outcomes | `CLogLog`, `OrderedCLogLog`; Estimate → Equation… | beta | *Maximum likelihood* |
 | ARMA errors by exact ML; GARCH and GJR-GARCH with normal, t, skewed-t or GED errors; both together | `errors=ARMA(...)`, `variance=GARCH(...)` | stable | *Volatility models (GARCH)* |
-| EGARCH, TARCH, FIGARCH, APARCH (arch, `[arch]`) | `EGARCH`, `TARCH`, `FIGARCH`, `APARCH` | stable | *Volatility models (GARCH)* |
-| Quantile regression and the quantile process | `method=Quantile(q=...)`, `quantile_process`; Estimate → After estimation → Quantile process… | stable | *Quantile regression* |
+| EGARCH and TARCH (arch, `[arch]`) | `EGARCH`, `TARCH` | stable | *Volatility models (GARCH)* |
+| FIGARCH and APARCH (arch, `[arch]`) | `FIGARCH`, `APARCH` | beta | *Volatility models (GARCH)* |
+| Quantile regression | `method=Quantile(q=...)` | stable | *Quantile regression* |
+| The quantile process: coefficients across quantiles, with bands | `quantile_process`; Estimate → After estimation → Quantile process… | beta | *Quantile regression* |
 | Robust regression by M-estimation (Huber, bisquare) | `method=RobustLS(...)` | beta | *Robust regression* |
 | Restricted least squares, with the test of the restrictions | `OLS(restrictions=[...])`, `IV(restrictions=...)` | beta | [guide](guide.md#robust-regression-and-restricted-least-squares) |
 | AR(1) errors, multiplicative heteroskedasticity, stochastic frontiers | Cochrane-Orcutt, Prais-Winsten, frontier | beta | [guide](guide.md#ar1-errors-multiplicative-heteroskedasticity-frontiers-and-non-nested-tests) |
@@ -167,6 +176,10 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Component bridges (GDPNow style): components' models aggregated by nominal shares or chained (Fisher) contributions, with bands, backtests and tracking by component | `ComponentBridge`, `nowcast_components`; Estimate → Mixed frequency → Component bridge (GDPNow style)… | beta | *Component bridges: GDP nowcast from its components (GDPNow style)* |
 | A mixed-frequency BVAR (Schorfheide and Song) | `MixedFrequencyBVAR`; Estimate → Mixed frequency → Mixed-frequency BVAR… | beta | *Quantile nowcasts, targeted predictors, weekly data and the mixed-frequency BVAR* |
 | A headless refresh with a store of each day's nowcasts and news | `nowcast_refresh`, `pymetrix-nowcast refresh` | beta | [guide](guide.md#real-time-data-masks-release-calendars-vintages-and-a-daily-refresh) |
+| Release calendars from a table, fixed lags, ALFRED's vintage dates, FRED's release calendar or weekday and holiday rules (US, UK, TARGET) | `ReleaseCalendar.from_fred`, `ReleaseCalendar.from_rules` | beta | *Real-time data: masks, release calendars and vintages* |
+| ALFRED's answers cached on disk, listed, cleared by age or series, with an optional size limit | `vintage_cache_info`, `clear_vintage_cache`, `configure_vintage_cache` | beta | *Real-time data: masks, release calendars and vintages* |
+| News figure by figure for every model, with an order-free (Shapley) split beside it, and revisions by series | `news(..., shapley=True)`, `nowcast_tracking` | beta | *Nowcast backtests and tracking* |
+| Nowcast bands from a backtest's past errors (split-conformal) | `density.with_past_errors`; Estimate → Mixed frequency → Nowcast with bands… | beta | *Nowcast backtests and tracking* |
 
 ## Forecasting and evaluation
 
@@ -176,7 +189,8 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Rolling-origin backtests (real-time from vintages; probability forecasts with Brier scores) | `backtest`; Forecast → Evaluate → Backtest… | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | Forecasts against outturns: one backtest's, or several in one chart with their RMSEs | `Backtest.plot`, `backtest_figure`; Forecast → Evaluate → Plot forecasts and outturns… | beta | [guide](guide.md#evaluating-forecasts) |
 | Probability backtests of a logit or probit: Murphy's decomposition of the Brier score, event forecasts (hit and false-alarm rates, Kuipers score, Pesaran and Timmermann's test), the ROC curve | `Backtest.probability_evaluation`, `brier_decomposition`, `event_forecasts`, `plot_roc`; Forecast → Evaluate → Evaluate probability forecasts… | beta | [guide](guide.md#evaluating-forecasts) |
-| Forecast comparison: Diebold-Mariano (HLN), Hansen's SPA, binary scores | Forecast → Evaluate → Superior predictive ability…, Evaluate probability forecasts… (From: series) | stable | [guide](guide.md#evaluating-forecasts) |
+| Forecast comparison: Diebold-Mariano with Harvey, Leybourne and Newbold's correction | `diebold_mariano` | stable | [guide](guide.md#evaluating-forecasts) |
+| Hansen's superior predictive ability test and binary forecast scores | `spa`, `binary_scores`; Forecast → Evaluate → Superior predictive ability…, Forecast → Evaluate → Evaluate probability forecasts… (From: series) | beta | [guide](guide.md#evaluating-forecasts) |
 | Forecasts with standard errors, static and dynamic (analytic or simulated), with `C()` and `fe()` terms | `fit.forecast(..., dynamic=True)` | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | ARMA and GARCH forecasts with intervals; variance forecasts | `fit.forecast` | stable | *Volatility models (GARCH)* |
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |
@@ -300,6 +314,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
 | Command registry, session script capture, Jupyter forms | `pymetrix.commands`, `Session.script()` | stable | [guide](guide.md#history-immediate-and-code-windows) |
+| Provenance for every result estimated from data and every test on data: a data fingerprint, the rows used and why others were not, the backend, convergence of iterative estimators; bands, decompositions and backtests carry their estimate's; results from a model alone record its equations, parameters and method | `result.provenance` | beta | [guide](guide.md#working-with-results) |
 | Desktop window: dock panels, a window per object, one theme module | PySide6 app | beta | [guide](guide.md#views-of-a-result) |
 | Generated dialogs: required fields, one Advanced section, plain-word errors | every dialog | beta | [guide](guide.md#help-in-the-dialogs) |
 | Undo and Redo of dialog steps and figure edits | Edit → Undo, `session.undo()` | beta | [guide](guide.md#undo-and-redo) |

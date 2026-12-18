@@ -6202,7 +6202,7 @@ def shortcuts_dialog(window: Any) -> Any:
     return dialog
 
 
-DATA_FILES = (".csv", ".xlsx", ".xls", ".parquet", ".dta", ".sav", ".json", ".txt")  # dropped on the window: Load data
+DATA_FILES = (".csv", ".xlsx", ".xls", ".parquet", ".dta", ".json", ".txt")  # dropped on the window: Load data
 START_SIZE = (900, 1200)  # the Start window's natural size, at most: where the workspace has room for it (the tour's
 # copy beside its preview)
 START_LEAST = (360, 260)  # and its least, unless the workspace is smaller still (its content then scrolls)

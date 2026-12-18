@@ -222,8 +222,12 @@ def test_the_kalman_filter_dialog_takes_tunes_and_an_estimated_model(simulated, 
     namespace = {"data": observed, "fit": fit}
     exec(script, namespace)  # noqa: S102 - the generated code runs as plain Python and gives the same result
     pd.testing.assert_frame_equal(namespace["tuned"].frame, s["tuned"].frame)
-    assert KalmanFilter("fit", start="2001Q1").validate(s) == ["an estimated model is filtered on its data's sample: leave Start "
-                                                               "and End empty"]
+    assert KalmanFilter("fit", data="", start="2001Q1").validate(s) == []  # an estimated model takes a sample too
+    s.run(KalmanFilter("fit", data="", start="2001Q1", end="2009Q4", name="fit_part"))
+    part = fit.filter(span=("2001Q1", "2009Q4"))
+    pd.testing.assert_frame_equal(s["fit_part"].frame, part.frame)
+    assert str(part.frame.index[0]) == "2001Q1" and str(part.frame.index[-1]) == "2009Q4"
+    assert "fit_part = fit.filter(span=('2001Q1', '2009Q4'))" in s.script()
     assert KalmanFilter("system", data="").validate(s) == ["choose the data to filter (only an estimated model has data of its own)"]
     assert KalmanFilter("system", tunes="y[2010Q1]=x").validate(s) == ["tunes: 'x' in 'y[2010Q1]=x' is not a number"]
     assert KalmanFilter("system", tunes="y[2010Q1]=1", tune_sd="y=-1").validate(s) == [

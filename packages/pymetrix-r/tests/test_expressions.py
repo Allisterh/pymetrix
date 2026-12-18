@@ -136,6 +136,7 @@ def test_values_follow_r(wages, line, r):
     ("wage ~ educ*exper*female", "* crosses every term"),
     ("wage ~ (educ + exper)*female", "brackets group terms"),
     ("wage ~ female:(educ + exper)", "brackets group terms"),
+    ("wage ~ educ + -exper", "a term taken out"),
 ])
 def test_formula_operators_are_not_read_as_arithmetic(formula, words):
     row = last(f"m <- lm({formula}, data = d)")
@@ -148,6 +149,10 @@ def test_formula_operators_are_not_read_as_arithmetic(formula, words):
     ("wage ~ educ:exper:female", "wage ~ educ*exper*female"),
     ("wage ~ educ*female", "wage ~ educ + female + educ*female"),
     ("wage ~ (educ)", "wage ~ (educ)"),
+    ("wage ~ -1 + educ", "wage ~ educ - 1"),  # a leading -1 takes the intercept out, as educ - 1 does
+    ("wage ~ -1 + educ + exper", "wage ~ educ + exper - 1"),
+    ("wage ~ educ + -1", "wage ~ educ - 1"),
+    ("wage ~ +educ", "wage ~ educ"),
 ])
 def test_formulas_translated(formula, python):
     row = last(f"m <- lm({formula}, data = d)")
@@ -163,6 +168,17 @@ def test_crossed_terms_fit_r_s_model(wages):
     f = frame.dropna(subset=["wage", "educ", "female"])
     X = np.column_stack([np.ones(len(f)), f.educ, f.female, f.educ * f.female])  # R: educ + female + educ:female
     np.testing.assert_allclose(fit.params.values, np.linalg.lstsq(X, f.wage, rcond=None)[0], rtol=1e-10)
+
+
+def test_a_leading_minus_one_fits_without_an_intercept(wages):
+    """lm(wage ~ -1 + educ): R's model through the origin, not a regressor named -1 beside a constant."""
+    frame, data = wages
+    from pymetrix import Equation
+
+    fit = Equation(_expression_of_fit("m <- lm(wage ~ -1 + educ, data = d)")).fit(data)
+    f = frame.dropna(subset=["wage", "educ"])
+    assert list(fit.params.names) == ["educ"]
+    np.testing.assert_allclose(fit.params.values, [f.educ @ f.wage / (f.educ @ f.educ)], rtol=1e-10)
 
 
 def _expression_of_fit(line: str) -> str:

@@ -18,7 +18,6 @@ from scipy.special import expit, gammaln, log_ndtr
 
 from pymetrix._lazy import stats as sps
 
-from .._planned import planned
 from ..errors import SpecificationError
 from ..forms import Widget
 from ..plugins import register
@@ -133,13 +132,16 @@ class ML:
         if isinstance(family, limited.LIMITED):
             return limited.estimate(self, eq, data, span, where, weights, missing)
         if not isinstance(family, (Logit, Probit, Poisson, CLogLog)):
-            planned(f"ML for {type(family).__name__}", 5)
+            raise SpecificationError(f"ML does not estimate the {type(family).__name__} family: it takes Logit, Probit, "
+                                     "Poisson, CLogLog and the limited dependent variable families (use OLS for a "
+                                     "Gaussian equation)")
         if self.cov == "hac":
             raise SpecificationError("ML supports cov='classic', 'white', 'opg' or Cluster(...)")
         if eq.form != "linear":
             return _ml_explicit(self, eq, data, span, where, weights, missing)
         if eq.fixed_effects:
-            raise NotImplementedError("fixed effects in nonlinear ML models are not supported (incidental parameters)")
+            raise SpecificationError("fe() terms are not taken by ML (the incidental-parameters problem): use C() dummies "
+                                     "for a few groups, or a conditional or panel logit")
         if self.optimizer not in ("newton", "bhhh"):
             raise SpecificationError("optimizer is 'newton' or 'bhhh'")
         d = linear_design(eq, data, span, where, weights, missing, cov=self.cov)
@@ -421,7 +423,7 @@ def _ml_covariance(kind: Any, X: np.ndarray, scores: np.ndarray, inv_info: np.nd
         return inv_info @ meat @ inv_info if kind == "white" else np.linalg.inv(meat)  # opg: the BHHH estimate of the information
     if isinstance(kind, Cluster):
         if len(groups) != 1:
-            raise NotImplementedError("two-way clustering for ML models")
+            raise SpecificationError("ML clusters in one dimension: Cluster('g'), not two-way")
         codes = pd.factorize(groups[0])[0]
         G = codes.max() + 1
         sums = np.zeros((G, X.shape[1]))

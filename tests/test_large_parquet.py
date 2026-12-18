@@ -333,3 +333,21 @@ def test_the_load_data_dialog_offers_columns_for_a_large_file(panel_file, monkey
     assert dialog.editors["where"].widget.isVisibleTo(dialog)
     columns = dialog.editors["columns"].widget
     assert [columns.item(i).text() for i in range(columns.count())] == ["id", "year", "x", "country", "y", "flag", "day"]
+
+
+@pytest.mark.parametrize("address", ["s3://bucket/data.parquet", "gs://bucket/folder", "https://example.org/x.parquet",
+                                     "abfs://container/x.parquet"])
+def test_object_store_addresses_are_refused_at_once(address):
+    """pyarrow would ask AWS for credentials (s3://) or wait minutes on a bucket (gs://): refused before it is asked."""
+    from pymetrix.io import selection
+
+    with pytest.raises(DataError, match="addresses are not read"):
+        selection.scan(address)
+    with pytest.raises(DataError, match="addresses are not read"):
+        selection.fingerprint(address)
+    with pytest.raises(DataError, match="addresses are not read"):
+        selection.read_selected(address, columns=["x"])
+    from pymetrix.io.parquet import read_parquet
+
+    with pytest.raises(DataError, match="addresses are not read"):
+        read_parquet(address)

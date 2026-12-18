@@ -31,10 +31,20 @@
   that the links resolve. `mkdocs.yml` adds the `mermaid` fence (pymdownx.superfences; Material renders it, no new
   dependency), lists the class pages under `not_in_nav` and sets autorefs' `resolve_closest`.
 
+- **EViews's `testadd` is translated** by pymetrix-eviews: `eq.testadd w z` after a least-squares estimation becomes
+  `omitted_variables(eq.equation, data, "w, z", method=eq.method)`, over the sample the equation was estimated on;
+  its F is EViews's omitted-variables F. After another estimator, or once the page or sample has changed since the
+  estimation, the line is left out, saying so.
+- **Start and End for an estimated model's Kalman filter.** Model → Kalman filter… took no sample for an estimated
+  model (it filtered the data in full); `FittedModel.filter(span=...)` and the dialog's Start and End now filter
+  another sample of its own data, or of the data given (pymetrix-macro).
+
 ### Changed
 
 - **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
-  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release.
+  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release. They
+  also carry this release's changes to them: the Kalman filter dialog's Start and End on an estimated model
+  (pymetrix-macro) and EViews's `testadd` (pymetrix-eviews).
 
 - **The code itself is checked in CI:** a `lint` job runs ruff's bug-finding rules over the repository and mypy over a
   first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
@@ -165,6 +175,21 @@
   plugin adds search; `register_searcher` is the plumbing of the bundled catalogues. Projects and scripts are
   unchanged: what Browse series loaded was a `Dataset.read` step.
 
+- **Refusals say what is supported.** Four refusals that said a feature was "planned for build stage" 3 or 5 (ML with
+  a family it does not know, a VAR estimated by another method, a panel VAR given `method=`, an identification a VAR
+  does not take) now raise `SpecificationError` naming what is taken. `PlannedError` stays for code that catches it.
+
+- **numba's threads follow `set_blas_threads`.** Inside the calculations that hold BLAS to `set_blas_threads`'s
+  limit, numba's parallel loops (those of heterogeneous-agent models' libraries, say) are held to it too, when numba
+  is imported, and get their own setting back afterwards.
+
+- **Limits are refused as specification errors.** Weights with ARMA errors, GARCH variances or `fe()` terms, `fe()`
+  terms in ML and limited dependent variable models, two-way clusters there, `fe()` or `C()` terms in linear GMM, a
+  diagnostic test of a weighted fit and an arch-backed forecast with regressors in the mean raised
+  `NotImplementedError`, which reads as a crash (the app showed it as one); they now raise `SpecificationError`,
+  saying what is taken instead. A translated program's `while` loop that passes its cap stops with a
+  `SpecificationError` rather than a `RuntimeError`.
+
 ### Removed
 
 - **The names deprecated in the development builds before the first public release.** The keywords and attributes
@@ -186,6 +211,11 @@
 - **Announced: the names renamed in 0.1.0a23** (one name per concept: `alpha=` as `coverage=`, `reps=` as `draws=`,
   `level`, `covariates`, `predictors`, `replications` and the others listed there), which shipped in public releases
   and still work with a DeprecationWarning, will be removed in 0.1.0b1. Saved projects with them will keep opening.
+
+- **The `jax` extra and `pymetrix.backend`.** The extra installed JAX for a switch (`set_backend("jax")`) that only
+  refused; nothing used either. `pip install "pymetrix[jax]"` now warns that the extra is unknown.
+- **`.sav` files are no longer taken when dropped on the app's window:** there is no reader for SPSS files, so Load
+  data could only fail on one.
 
 ### Fixed
 
@@ -237,6 +267,11 @@
 - **Rows where naming something the data do not have** (`year` on quarterly data, whose axis is `time`) stopped with
   pandas' `UndefinedVariableError`; it is now a `SpecificationError` that names the axes a condition can use.
 
+- **Object-store addresses are refused at once.** `pymetrix.io.scan("gs://...")` waited over 100 seconds on the
+  bucket, and an `s3://` address made pyarrow ask AWS for credentials. `scan`, `fingerprint`, `read_part` and
+  `Dataset.read` of Parquet now refuse an address with a scheme (`s3://`, `gs://`, `https://`...) with a `DataError`
+  saying that pymetrix reads files on this machine or a mounted drive.
+
 ### Reports
 
 - **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the
@@ -260,6 +295,15 @@
 - **Extension API 1.18 (additive):** `CommandRecord.agent`, `Report.ai_use`, and the `ai_use` group (`AIUseNote`), where
   a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
 
+- **pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text are ready for their first release** (0.1.0a1
+  each, tags `pymetrix-<plugin>-v0.1.0a1`): each builds, passes `twine check`, and its README and the docs say how to
+  install it from PyPI (`pip install "pymetrix[ha]"`, `[official-stats]`, `[r]`, `[text]`). None is in `[all]` until
+  it is on PyPI, and pymetrix-ha stays out of it after (numba). pymetrix-psets stays unpublished, since PSETS is
+  private; its version is now an alpha, 0.1.0a1, as every other plugin's is.
+- **pymetrix-r reads a leading `-1` in a formula as R does:** `lm(y ~ -1 + x)` and `y ~ x + -1` are fitted without an
+  intercept (`y ~ x - 1`), not with a regressor named `-1` beside the constant, which pymetrix refused as collinear.
+  A term taken out with a leading minus (`y ~ x + -z`) is left out, saying so.
+
 ### Documentation
 
 - **`!=` in a row condition:** the Samples help topic, the conditions module and known gaps now say that
@@ -281,6 +325,23 @@
 - **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
   no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
   no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
+
+- **The Analytical tools page counts pymetrix-text, pymetrix-official-stats and pymetrix-fiscal**: their 21 functions
+  and 29 dialogs, in three new rows (Fiscal, Official statistics and Text as data), each with its examples.
+
+- **The maturity column of features.md follows the classes' own tiers.** A class's `maturity` (shown on its help
+  page) is the record, and a row of features.md is never more mature than the least mature class or dialog it names
+  (`tests/test_features_maturity.py`). Three rows that claimed more were split: EGARCH and TARCH (stable) from
+  FIGARCH and APARCH (beta), quantile regression (stable) from the quantile process (beta), and Diebold-Mariano
+  (stable) from Hansen's SPA test and binary scores (beta). The DSGE-VAR and heterogeneous-agent dialogs are
+  experimental, as their features are (they said beta).
+
+- docs/known-gaps.md lists gaps only. Five stale entries are corrected: there are twenty-five How do I… pages, reports
+  have four templates, nowcast bands from past errors have a dialog (Estimate → Mixed frequency → Nowcast with
+  bands…), Data → Get data… describes vintages, and the cointegrating-regression bandwidth history is left to this
+  changelog. What nowcasting does, provenance, convergence and the documentation moved to features.md; the NUTS
+  timings, the results that look wrong but are not and the packaging checks moved to validation.md. Nine pairs of
+  entries that said the same thing are merged.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 

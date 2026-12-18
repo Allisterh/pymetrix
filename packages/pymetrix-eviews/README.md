@@ -143,7 +143,7 @@ Phase 2, estimation, tests and models:
 | `arch(1,1)`, `binary(d=l)`, `ordered`, `censored(l=0)`, `count`, `qreg(quant=.25)`, `heckit ... @ s c z`, `ardl` | `GARCH`, `Logit`/`Probit`, `OrderedProbit`, `Tobit`, `Poisson`, `Quantile`, `Heckman`, `ARDL` |
 | `var v.ls 1 4 y1 y2 @ c x`, `v.ec(c, 1) 1 4 y1 y2` | `VAR(("y1", "y2"), lags=4, exog=("x",))`, `VECM(...)` |
 | `system s`, `s.append ...`, `s.sur` (`3sls`, `fiml`, `tsls`) | `System([...]).fit(data, method=SUR())` |
-| `eq.wald c(2)=0`, `eq.testdrop x`, `eq.auto(4)`, `eq.hettest`, `eq.archtest(1)`, `eq.reset(1)`, `eq.chow 2000q1`, `eq.hist`, `eq.rls(q)` | `eq.test("wald", "x=0")`, `"breusch_godfrey"`, `"breusch_pagan"`, `"arch"`, `"reset"`, `"chow"`, `"jarque_bera"`, `eq.recursive_residuals()` |
+| `eq.wald c(2)=0`, `eq.testdrop x`, `eq.testadd w`, `eq.auto(4)`, `eq.hettest`, `eq.archtest(1)`, `eq.reset(1)`, `eq.chow 2000q1`, `eq.hist`, `eq.rls(q)` | `eq.test("wald", "x=0")`, `"breusch_godfrey"`, `"breusch_pagan"`, `"arch"`, `"reset"`, `"chow"`, `"jarque_bera"`, `omitted_variables(eq.equation, data, "w", method=eq.method)`, `eq.recursive_residuals()` |
 | `x.uroot(adf, const)`, `g.coint(c, 4)` | `data.test("adf", "x", trend="c", lags="bic")`, `data.johansen((...), lags=4)` |
 | `scalar b = eq.@coefs(2)`, `@stderrs`, `@r2`, `@aic`, `c(2)` | `float(eq.params["x"])`, ...; `@aic` per observation, as EViews |
 | `eq.forecast yf`, `eq.fit yf`, `eq.makeresids r` | `eq.forecast(data, span, dynamic=True)`, then `data.with_series(yf=...)`; `data.with_series(r=eq.resid)` |
@@ -181,7 +181,7 @@ status with its count, Copy, Copy script, and Run as steps (each step recorded a
 first step that fails and marks its row).
 
 Left out, each with its reason and pymetrix's way where there is one: `stepls`, `breakls`, `threshold`, `switchreg`,
-`glm` and `nls`, `testadd` (not yet translated to `omitted_variables`) and `censored`'s extreme-value and logistic errors (gaps), graphs, tables, spools and display, databases, add-ins,
+`glm` and `nls` and `censored`'s extreme-value and logistic errors (gaps), graphs, tables, spools and display, databases, add-ins,
 object parameters of subroutines, names with `$`, and expression functions pymetrix has no equivalent of (`@date`,
 `@trend`, `@seas` and `@elem` in data work, `@obssmpl` inside a series' formula, `@strdate`, by-group statistics
 grouped by an expression; pymetrix's known gaps lists them).

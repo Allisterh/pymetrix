@@ -16,7 +16,7 @@ import dataclasses
 from collections import ChainMap
 from typing import Any
 
-from ..errors import PyMetrixError
+from ..errors import PyMetrixError, SpecificationError
 from .ir import Cmd, Code, Def, For, If, Invoke, Jump, Step, Text, While, resolved
 
 __all__ = ["WHILE_CAP", "StepFailed", "run_steps", "step_call"]
@@ -162,8 +162,8 @@ class _Runner:
             while self.value(op.cond, scope):
                 passes += 1
                 if passes > self.while_cap:
-                    raise RuntimeError(f"the while loop made {self.while_cap:,} passes and has not ended: stopped (raise "
-                                       "while_cap if it needs more)")
+                    raise SpecificationError(f"the while loop made {self.while_cap:,} passes and has not ended: stopped "
+                                             "(raise while_cap if it needs more)")
                 try:
                     self.body(op.body, scope)
                 except _Break:

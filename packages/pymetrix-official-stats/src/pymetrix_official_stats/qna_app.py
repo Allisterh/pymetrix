@@ -27,8 +27,8 @@ REFERENCES = (
 add_help_topic("quarterly-national-accounts", "Compiling quarterly national accounts (pymetrix-official-stats)", """
     The pymetrix-official-stats plugin compiles quarterly national accounts (QNA) as a statistics office does each
     quarter: each aggregate's quarterly indicator benchmarked to its annual values, deflated, chain-linked and added
-    into its totals, seasonally adjusted, and compared with earlier releases. Install it in a clone with
-    `pip install -e packages/pymetrix-official-stats`.
+    into its totals, seasonally adjusted, and compared with earlier releases. Install it with
+    `pip install "pymetrix[official-stats]"` (in a clone, `pip install -e packages/pymetrix-official-stats`).
 
     **PyMetrix's implementation.** The steps follow the IMF *Quarterly National Accounts Manual* (2017), reimplemented
     from the document, and use pymetrix's own benchmarking (`TemporalDisaggregation`), chain-linking (`chain_link`),

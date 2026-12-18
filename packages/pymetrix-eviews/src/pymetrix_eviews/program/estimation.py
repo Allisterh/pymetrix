@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .ir import Arg, Cmd, Code, New, Op, RefTo, SampleSpec, Step, Var, quote
+from .ir import Arg, Attr, Cmd, Code, New, Op, RefTo, SampleSpec, Step, Var, quote
 
 __all__ = ["ESTIMATORS", "Estimation", "Fit", "LEFT_ESTIMATORS"]
 
@@ -771,10 +771,7 @@ class Estimation:
             raise _left(f"{st.obj}.{word} is not translated for a {fit.kind}")
         handler = getattr(self, f"_eq_{word}", None)
         if handler is None:
-            raise _left(f"{st.obj}.{word} is not translated" + (": testadd (omitted variables) is pymetrix's "
-                                                             "omitted_variables(eq, data, 'w, z') on the equation, not yet "
-                                                             "translated from a program (Test > Omitted variables)"
-                                                             if word == "testadd" else ""))
+            raise _left(f"{st.obj}.{word} is not translated")
         if fit.kind == "equation" and fit.method == "ardl" and word not in ("forecast", "fit", "makeresids"):
             raise _left(f"{st.obj}.{word} on an ARDL is not translated")
         return handler(st, fit)
@@ -829,6 +826,30 @@ class Estimation:
                if fit.classic else "EViews's redundant-variables test refits the equation; with these standard errors or "
                "this estimator the Wald statistic differs from it (verify)")
         return [self._test_step(fit, "wald", "testdrop", {}, (restriction,))], why
+
+    def _eq_testadd(self, st: Any, fit: Fit) -> tuple[list[Op], str]:
+        """``eq.testadd w z``: pymetrix's ``omitted_variables`` on the fit's equation, method and data, over the sample
+        it was estimated on (so a ``smpl`` changed since is refused rather than followed)."""
+        from .data import _error, _left
+
+        names = [w for w, _ in _split_top(st.rest, st.rest_at)]
+        if not names:
+            raise _error("testadd names the series to add: eq.testadd w z")
+        if fit.method != "ls" or not fit.coefs:
+            raise _left(f"testadd after {fit.method} is not translated: after ls it is (pymetrix's omitted_variables)")
+        page = fit.page
+        if page is not self._page() or page.sample != fit.sample:
+            raise _left(f"testadd after the page or sample changed since {st.obj} was estimated is not translated: "
+                        "test it right after the estimation")
+        added = [str(self.expression(w, st.rest_at, page)) for w in names]
+        out, _ = self._name(f"{fit.var}_testadd", f"result {fit.var}_testadd")
+        args = (Arg("eq", Attr(fit.var, "equation"), "pos"), Arg("data", RefTo(page.var), "pos"),
+                Arg("add", ", ".join(added), "pos"), Arg("method", Attr(fit.var, "method")))
+        why = ("omitted_variables refits with the series added; its F form is EViews's omitted-variables F, and the "
+               "likelihood-ratio form is in its details" if fit.classic else
+               "omitted_variables refits with the series added, with the fit's standard errors: EViews's F uses the "
+               "sums of squares, so with White or HAC errors the two differ (verify)")
+        return [Step("pymetrix:omitted_variables", None, out, "omitted_variables", args)], why
 
     def _eq_auto(self, st: Any, fit: Fit) -> tuple[list[Op], str]:
         from .data import _left
