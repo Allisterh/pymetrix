@@ -24,7 +24,7 @@ Cholesky ordering.
 ## In the app
 
 1. File → Load example data…, with Example dataset: sample_macro and Save as: data.
-2. Data → Create derived series (keeps formula)…, with Data: data, New series name: dly and Formula: `100*dlog(y)`. Again with New series
+2. Data → Calculate series…, with Data: data, New series name: dly and Formula: `100*dlog(y)`. Again with New series
    name: dli and Formula: `100*dlog(i)`.
 3. Estimate → VARs and local projections → VAR…, with Series: dly, dli (ticked in that order: the order is the
    Cholesky ordering), Lags: bic, Deterministic terms: Constant and Save as: var. Lags takes a number, or a criterion

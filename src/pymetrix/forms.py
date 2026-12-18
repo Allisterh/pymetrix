@@ -156,7 +156,7 @@ VOCABULARY = {
     "end": "last period; empty = latest available",
     "name": "name of the result in the workspace",
     "data": "the dataset holding the series; its active sample and frequency apply",
-    "variable": "the series to examine, by name: make a transformation such as log(y) a series first (Data → Calculate series (fixed values)…)",
+    "variable": "the series to examine, by name: make a transformation such as log(y) a series first (Data → Calculate series…)",
     "variables": "the series included, comma-separated, from the dataset",
     "tol": "convergence tolerance of the optimiser: smaller is more precise and slower",
     "max_iter": "maximum iterations of the optimiser before it stops",

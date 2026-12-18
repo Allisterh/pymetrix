@@ -37,10 +37,10 @@ def test_cancelling_the_recalculation_keeps_the_step(data):
     steps = len(s.history)
     with task() as t:
         t.cancel()  # the revision itself never checks; the bootstrap redone after it does
-        s.run(GenerateSeries("gy", "gy * 1.01", replace=True))
+        s.run(GenerateSeries("gy", "gy * 1.01", replace=True, keep_updated=False))
     assert s.recalculation_stopped and type(s.history[steps].command).__name__ == "GenerateSeries"  # recorded
     assert "irf" in s.stale()  # left out of date, for Recalculate
-    s.run(GenerateSeries("z", "gy + 1"))
+    s.run(GenerateSeries("z", "gy + 1", keep_updated=False))
     assert not s.recalculation_stopped and "irf" not in s.stale()  # the next step recalculates in full
 
 
@@ -103,7 +103,7 @@ def test_results_not_computed_count_in_their_stage(app, data):
     by_name = {i.cls.__name__: i.cls for i in COMMANDS.values()}
     unmade = lambda name: by_name[name].__new__(by_name[name])  # only the step's kind matters
     assert stage_of_command(unmade("MakeRound")) == "forecast" and stage_of_command(unmade("SolveModel")) == "model"
-    assert stage_of_command(GenerateSeries("z", "y")) == "explore" and stage_of_command(FitEquation("c ~ y")) == "estimate"
+    assert stage_of_command(GenerateSeries("z", "y", keep_updated=False)) == "explore" and stage_of_command(FitEquation("c ~ y")) == "estimate"
     assert stage_of_command(unmade("LoadData")) == "explore" and stage_of_command(unmade("OpenResult")) == "estimate"
     assert stage_of_command(object()) == "estimate"
 

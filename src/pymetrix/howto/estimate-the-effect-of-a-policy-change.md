@@ -24,9 +24,10 @@ forecasts carry the effect forward as it unwinds.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series (fixed values)…, with
-   Data: data, New series name: infl and Formula:
-   `2 + 0.6*step("2021Q1") + 2*temporary("2021Q1", decay=0.85) + 0.25*normrnd(seed=1)`.
+1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
+   Data: data, New series name: infl, Formula:
+   `2 + 0.6*step("2021Q1") + 2*temporary("2021Q1", decay=0.85) + 0.25*normrnd(seed=1)` and Keep up to date unticked
+   (random draws are values, not a formula to follow).
 2. Estimate → Equation…, with Formula: `infl ~ 1` and Save as: eq: inflation around a constant, the model with no
    break in it.
 3. Estimate → Model selection → Indicator saturation (outliers and breaks)…, with Equation: eq, Step indicators

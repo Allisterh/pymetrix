@@ -26,10 +26,11 @@ specification curve shows which choices move it.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series (fixed values)…, with
-   Data: data, New series name: er and Formula: `0.5*normrnd(seed=1)`. Again with New series name: ey and Formula:
-   `0.5*normrnd(seed=2)`, and with New series name: ep and Formula: `0.3*normrnd(seed=3)`.
-2. Data → Calculate series (fixed values)… three more times: New series name: gap and Formula:
+1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
+   Data: data, New series name: er, Formula: `0.5*normrnd(seed=1)` and Keep up to date unticked (random draws are
+   values, not a formula to follow). Again with New series name: ey and Formula: `0.5*normrnd(seed=2)`, and with New
+   series name: ep and Formula: `0.3*normrnd(seed=3)`.
+2. Data → Calculate series… three more times: New series name: gap and Formula:
    `ey + 0.7*ey[-1] + 0.4*ey[-2] - 0.6*er[-1] - 0.8*er[-2] - 0.5*er[-3] - 0.2*er[-4]`; New series name: infl and
    Formula: `2 + ep + 0.5*ep[-1] + 0.2*gap[-1]`; New series name: rate and Formula: `2 + 1.5*(infl - 2) + 0.5*gap + er`.
 3. Estimate → VARs and local projections → VAR…, with Series: gap, infl, rate (in that order: the Cholesky ordering),

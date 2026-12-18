@@ -120,7 +120,7 @@
   "pymetrix:forecast": 1,
   "pymetrix:forecast_model": 2,
   "pymetrix:freeze_series": 1,
-  "pymetrix:generate_series": 3,
+  "pymetrix:generate_series": 4,
   "pymetrix:hausman": 1,
   "pymetrix:import_dynare": 1,
   "pymetrix:import_iris": 1,

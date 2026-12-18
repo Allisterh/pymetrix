@@ -108,7 +108,7 @@ why: Every forecast starts from the data as they are now; their last period sets
 look: Nine series, quarterly from 1960Q1 to 2026Q3, each with its FRED code and vintage in Variables: 2026Q3 is the last period of data, so the forecast will start in 2026Q4.
 ```
 
-The VAR is in growth rates. Add GDP growth, `gy = 400*dlog(gdpc1)`, with **Data → Calculate series (fixed values)**.
+The VAR is in growth rates. Add GDP growth, `gy = 400*dlog(gdpc1)`, with **Data → Calculate series**.
 
 ```pymetrix-step
 title: GDP growth

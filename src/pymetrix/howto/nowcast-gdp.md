@@ -33,7 +33,7 @@ followed week by week through the quarter with each week's change split by indic
 
 1. File → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
    sample_monthly and Save as: monthly.
-2. Data → Create derived series (keeps formula)…, with Data: data, New series name: gy and Formula: `400*dlog(y)` (GDP growth, annualised).
+2. Data → Calculate series…, with Data: data, New series name: gy and Formula: `400*dlog(y)` (GDP growth, annualised).
    Again with Data: monthly for the indicators' growth: New series name: gr, Formula: `1200*dlog(retail)`; New series
    name: gip, Formula: `1200*dlog(ip)`; New series name: gemp, Formula: `1200*dlog(emp)`.
 3. Estimate → Mixed frequency → Data as known on a day…, with On the day: 2025-02-15, Data: monthly and Save as: feb.

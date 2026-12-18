@@ -3377,7 +3377,7 @@ add_topic("selections-and-loops", "Selections and loops", """
     scalars. Everything run in the Immediate or Code window is recorded, loops included.
     """, (), ("derived-series",))
 add_topic("generate-for-each", "Calculate series for each", """
-    Data > Calculate series (fixed values) makes one series from a formula; fill in For each and it
+    Data > Calculate series makes one series from a formula; fill in For each and it
     makes one for each of several series. For each takes names (gdp cons inv),
     wildcards (*_sa, ip_*: * any run of characters, ? one character) or both; in a
     dataset's window, pick series in the series list and press Generate for each.
@@ -3411,7 +3411,7 @@ add_topic("samples", "Samples", """
     code, samples combine with & (and), | (or) and ~ (not).
 
     To assign a series only within a sample, as EViews' smpl followed by y = ... does,
-    give the sample under Within in Data > Calculate series (fixed values) (with_series(y="...",
+    give the sample under Within in Data > Calculate series (with_series(y="...",
     within=Sample(...)) in code): the sample's rows are assigned and the others keep
     their values, missing in a new series. A formula that uses the series it assigns,
     such as y[-1]*1.02, is then computed one period at a time, each period seeing the

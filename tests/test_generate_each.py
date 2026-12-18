@@ -134,7 +134,7 @@ def test_panel_datasets_work_per_entity():
         assert np.isnan(got[0])  # no difference across firms
         np.testing.assert_allclose(got[1:], np.diff(block["invest"].to_numpy()))
     s = _session(panel)
-    s.run(GenerateSeries("d{x}", "d({x})", for_each="invest value"))
+    s.run(GenerateSeries("d{x}", "d({x})", for_each="invest value", keep_updated=False))
     pd.testing.assert_frame_equal(s["data"].frame, made.frame)
     pd.testing.assert_frame_equal(_replay(s, data=panel).frame, made.frame)
 
@@ -144,7 +144,7 @@ def test_panel_datasets_work_per_entity():
 
 def test_the_step_records_the_expansion_as_one_call_that_replays(wide):
     s = _session(wide)
-    s.run(GenerateSeries("{x}_g", "100*d(log({x}))", for_each="gdp cons inv"))
+    s.run(GenerateSeries("{x}_g", "100*d(log({x}))", for_each="gdp cons inv", keep_updated=False))
     code = "data = data.with_series(gdp_g='100*d(log(gdp))', cons_g='100*d(log(cons))', inv_g='100*d(log(inv))')"
     assert s.history[-1].code == code and code in s.script()
     explicit = wide.with_series(gdp_g="100*d(log(gdp))", cons_g="100*d(log(cons))", inv_g="100*d(log(inv))")
@@ -167,22 +167,22 @@ def test_keep_updated_records_derive_and_a_wildcard_is_matched_before_the_step(w
 
 def test_the_single_case_is_unchanged(wide):
     s = _session(wide)
-    s.run(GenerateSeries("z", "gdp * 2"))
+    s.run(GenerateSeries("z", "gdp * 2", keep_updated=False))
     assert s.history[-1].code == "data = data.with_series(z='gdp * 2')"
-    assert GenerateSeries("z", "gdp * 2").to_code() == "data = data.with_series(z='gdp * 2')"
+    assert GenerateSeries("z", "gdp * 2", keep_updated=False).to_code() == "data = data.with_series(z='gdp * 2')"
     with pytest.raises(PyMetrixError, match="not a valid series name"):
-        s.run(GenerateSeries("{x}_g", "gdp"))  # a template without For each is a name, and not a valid one
-    assert GenerateSeries("z", "y").preview_rows(s) is None  # no preview for one series
+        s.run(GenerateSeries("{x}_g", "gdp", keep_updated=False))  # a template without For each is a name, and not a valid one
+    assert GenerateSeries("z", "y", keep_updated=False).preview_rows(s) is None  # no preview for one series
 
 
 def test_validation_messages(wide):
     s = _session(wide)
-    assert GenerateSeries("{x}_g", "{x}", for_each="zz_*").validate(s) == ["no series match zz_*"]
-    assert GenerateSeries("{x}", "{x}", for_each="gdp").validate(s)[0].startswith("data already has a series gdp")
-    assert GenerateSeries("{x}", "{x}", for_each="gdp", replace=True).validate(s) == []
-    assert GenerateSeries("{x}_g", "{x}", data="nope", for_each="gdp").validate(s) == ["no dataset named 'nope'"]
+    assert GenerateSeries("{x}_g", "{x}", for_each="zz_*", keep_updated=False).validate(s) == ["no series match zz_*"]
+    assert GenerateSeries("{x}", "{x}", for_each="gdp", keep_updated=False).validate(s)[0].startswith("data already has a series gdp")
+    assert GenerateSeries("{x}", "{x}", for_each="gdp", replace=True, keep_updated=False).validate(s) == []
+    assert GenerateSeries("{x}_g", "{x}", data="nope", for_each="gdp", keep_updated=False).validate(s) == ["no dataset named 'nope'"]
     with pytest.raises(PyMetrixError, match="no series match zz_"):
-        s.run(GenerateSeries("{x}_g", "{x}", for_each="zz_*"))
+        s.run(GenerateSeries("{x}_g", "{x}", for_each="zz_*", keep_updated=False))
     assert not s.history and "zz_" not in s.script()  # refused before it runs: nothing recorded
 
 
@@ -205,7 +205,7 @@ def test_typed_with_each_is_recorded_as_the_expanded_call(wide):
 
 def test_undo_redo(wide):
     s = _session(wide)
-    s.run(GenerateSeries("{x}_g", "100*d(log({x}))", for_each="gdp cons"))
+    s.run(GenerateSeries("{x}_g", "100*d(log({x}))", for_each="gdp cons", keep_updated=False))
     after = s["data"].frame.copy()
     s.undo()
     assert s["data"].names == wide.names and not s.history
@@ -216,7 +216,7 @@ def test_undo_redo(wide):
 
 def test_project_round_trip_keeps_the_patterns_and_the_call(wide, tmp_path):
     s = _session(wide)
-    s.run(GenerateSeries("{1}_growth", "100*dlog({x})", for_each="ip_*"))
+    s.run(GenerateSeries("{1}_growth", "100*dlog({x})", for_each="ip_*", keep_updated=False))
     path = save_project(s, tmp_path / "each.pymx")
     with zipfile.ZipFile(path) as z:
         step = json.loads(z.read("commands.json"))
@@ -230,14 +230,14 @@ def test_project_round_trip_keeps_the_patterns_and_the_call(wide, tmp_path):
 
 
 def test_command_contract_schema_and_old_steps(wide):
-    assert GenerateSeries.schema_version == 3  # 3: within, start and end (test_assign_within.py); for_each came with a default
+    assert GenerateSeries.schema_version == 4  # 3: within, start and end (test_assign_within.py); 4: keep_updated on; for_each came with a default
     old = {"series": "z", "formula": "gdp*2", "data": "data", "keep_updated": False, "replace": False}  # saved before
     assert upgrade("pymetrix:generate_series", 2, dict(old))["series"] == "z"
     cmd = from_json({"kind": "command", "id": "pymetrix:generate_series", "version": 2, "fields": old})
     assert cmd.for_each == "" and cmd.to_code() == "data = data.with_series(z='gdp*2')"
     assert from_json({"kind": "command", "id": "pymetrix:generate_series", "version": 1,
                       "fields": {"series": "z", "formula": "gdp"}}).replace  # schema 1 still migrates
-    round_trip = GenerateSeries("{x}_g", "{x}", for_each="gdp cons")
+    round_trip = GenerateSeries("{x}_g", "{x}", for_each="gdp cons", keep_updated=False)
     assert from_json(json.loads(json.dumps(to_json(round_trip)))) == round_trip
     assert "target" not in {f for f in GenerateSeries.__dataclass_fields__}
 
@@ -256,7 +256,7 @@ def test_the_dialog_previews_every_row(app, wide):
     from pymetrix.ui.qt import command_dialog
 
     s = _session(wide)
-    dialog = command_dialog(GenerateSeries, s, initial=GenerateSeries("{x}_g", "100*d(log({x}))", for_each="gdp ip_*"))
+    dialog = command_dialog(GenerateSeries, s, initial=GenerateSeries("{x}_g", "100*d(log({x}))", for_each="gdp ip_*", keep_updated=False))
     dialog.refresh_rows_preview()
     table = dialog.rows_preview
     rows = [tuple(table.item(r, c).text() for c in range(3)) for r in range(table.rowCount())]
@@ -293,9 +293,9 @@ def test_the_dialog_runs_the_expansion(app, wide):
     from PySide6.QtWidgets import QDialogButtonBox
 
     dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).click()
-    assert dialog.command == GenerateSeries("{1}_growth", "100*dlog({x})", for_each="ip_*")
-    assert s.history[-1].code == "data = data.with_series(us_growth='100*dlog(ip_us)', de_growth='100*dlog(ip_de)')"
-    pd.testing.assert_frame_equal(s["data"].frame, wide.with_each("ip_*", "{1}_growth", "100*dlog({x})").frame)
+    assert dialog.command == GenerateSeries("{1}_growth", "100*dlog({x})", for_each="ip_*")  # Keep updated: on
+    assert s.history[-1].code == "data = data.derive(us_growth='100*dlog(ip_us)', de_growth='100*dlog(ip_de)')"
+    pd.testing.assert_frame_equal(s["data"].frame, wide.with_each("ip_*", "{1}_growth", "100*dlog({x})", derived=True).frame)
 
 
 def test_the_series_browser_opens_it_with_the_series_picked(app, wide, monkeypatch):

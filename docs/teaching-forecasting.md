@@ -246,7 +246,7 @@ Every step of the demo is a dialog, so the class can rebuild it. **File → New 
 the demo open and name the new objects differently). The steps:
 
 1. **Data.** **File → Load example data…** and `us_macro`, the FRED snapshot the demo reads (save it as `data`).
-   **Data → Calculate series (fixed values)…**: `pi` = `400*dlog(pcepi)` (PCE inflation, annualised) and `gap` =
+   **Data → Calculate series…**: `pi` = `400*dlog(pcepi)` (PCE inflation, annualised) and `gap` =
    `100*log(gdpc1/gdppot)` (the output gap against the CBO's potential).
 2. **Four models**, each with Start 1985Q1 and End 1999Q4 (the first origin's sample):
    - **Estimate → Equation…**: `pi ~ 1` (`mean`), `pi ~ pi[-1] + pi[-2] + pi[-3] + pi[-4]` (`ar`), and the same

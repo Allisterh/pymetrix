@@ -195,7 +195,7 @@ Before tagging (step 5 above), on a Windows laptop, in a new virtual environment
 3. **A demo end to end.** File → Open demo project… → the consumption demo. Every step runs, its windows show, and
    nothing is cut off at 150%: dialogs fit, buttons are visible, no sideways scroll bars.
 4. **Your own file.** Load a small CSV or Excel file of your own (File → Load data…), make a growth rate (Data →
-   Calculate series (fixed values)…), fit an equation (Estimate → Equation…), and forecast it. Read the numbers: they should look
+   Calculate series…), fit an equation (Estimate → Equation…), and forecast it. Read the numbers: they should look
    right to you.
 5. **Save, close, reopen.** Save the project, quit, start the app again from the shortcut and reopen it from File →
    Open recent. Everything is there, with the same numbers.

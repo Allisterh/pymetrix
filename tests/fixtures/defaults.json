@@ -1492,13 +1492,14 @@
   "shock": "",
   "size": "1"
  },
- "command pymetrix:generate_series (schema 3)": {
+ "command pymetrix:generate_series (schema 4)": {
   "data": "data",
   "end": "",
   "for_each": "",
   "formula": "<required>",
-  "keep_updated": false,
+  "keep_updated": true,
   "replace": false,
+  "selection": "",
   "series": "<required>",
   "start": "",
   "within": ""

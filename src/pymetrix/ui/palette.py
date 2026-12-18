@@ -4,7 +4,7 @@ Every menu item (commands and the app's own actions, under their full menu path)
 help pages, found by typing a few letters of any words ("seas adj", "var lag", "gdp"). Enter runs the first; the
 arrows choose another. Nothing is recorded by the palette itself: it opens what the menu would open.
 
-EViews', IRIS's and Dynare's names find their pymetrix equivalents too ("genr" offers "Calculate series (fixed values)… (EViews:
+EViews', IRIS's and Dynare's names find their pymetrix equivalents too ("genr" offers "Calculate series… (EViews:
 genr)"), from the translation tables of ``pymetrix.coming_from``; they come after the items pymetrix's own names
 match.
 """
@@ -29,13 +29,13 @@ class PaletteEntry:
     synonym: str = ""  # another package's name for it ("genr"): the entry is found by that name alone
     icon: Any = None  # a QIcon shown beside it (an object's kind: ui.icons); decoration only
     terms: tuple[str, ...] = ()  # other words it is found by, as if named so: a former label, what it is for
-    # (pymetrix.commands.menus.SEARCH_TERMS: "generate series" for Calculate series (fixed values)…)
+    # (pymetrix.commands.menus.SEARCH_TERMS: "generate series" for Calculate series…)
 
 
 def synonym_entries(entries: list[PaletteEntry], synonyms: Iterable[tuple[str, str, str, str]],
                     open_topic: Callable[[str], Any]) -> list[PaletteEntry]:
     """Entries for other packages' names: each ``(word, package, menu path, topic id)`` (``pymetrix.coming_from.
-    palette_synonyms``) as "Calculate series (fixed values)… (EViews: genr)", running the menu item of ``entries`` at that path, or
+    palette_synonyms``) as "Calculate series… (EViews: genr)", running the menu item of ``entries`` at that path, or
     opening the help topic when it has no menu path. A word the item's own name already holds adds nothing; a menu
     item not in ``entries`` (another workspace's, or not available now) is left out. Packages sharing a word for
     the same item share an entry: "(IRIS, Dynare: forecast)"."""
@@ -62,7 +62,7 @@ def synonym_entries(entries: list[PaletteEntry], synonyms: Iterable[tuple[str, s
 
 
 def _words(text: str) -> list[str]:
-    return [w for w in re.split(r"[\s→/()_.,:-]+", text.lower()) if w]
+    return [w for w in re.split(r"[\s→/()_.,:…-]+", text.lower()) if w]
 
 
 def rank(entries: list[PaletteEntry], text: str, limit: int = 60) -> list[PaletteEntry]:

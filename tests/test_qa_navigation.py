@@ -16,7 +16,9 @@ from pymetrix import VAR, Dataset  # noqa: E402
 from pymetrix.commands import Session  # noqa: E402
 from pymetrix.ui.next_steps import steps_for  # noqa: E402
 
-RENAMED = {"Generate series": "Calculate series (fixed values)…", "Derived series": "Create derived series (keeps formula)…",
+RENAMED = {"Generate series": "Calculate series…", "Derived series": "Calculate series…",
+           "Calculate series (fixed values)": "Calculate series…", "Create derived series (keeps formula)": "Calculate series…",
+           "Derived series for each selected series": "Calculate series…",
            "Set sample": "Set active sample…", "New sample": "Create named sample…"}
 
 
@@ -166,12 +168,14 @@ def test_file_export_gathers_the_exports(window):
 def test_the_renamed_items_and_their_old_names(window):
     win, _ = window
     data = win.command_menus["Data"]
-    assert {"Calculate series (fixed values)…", "Create derived series (keeps formula)…"} <= set(_texts(data))
+    assert "Calculate series…" in _texts(data)
     assert _texts(_submenu(data, "Sample"))[:2] == ["Set active sample…", "Create named sample…"]
     shown = set(_texts(data) + _texts(_submenu(data, "Sample")))
-    assert not shown & {"Generate series…", "Derived series…", "Set sample…", "New sample…"}
-    for old, new in RENAMED.items():  # the old names still find them, first
-        assert _found(win, old.lower(), 1)[0].endswith("→ " + new), old
+    assert not shown & {"Generate series…", "Derived series…", "Set sample…", "New sample…", "Calculate series (fixed values)…",
+                        "Create derived series (keeps formula)…", "Derived series for each selected series…"}
+    for old, new in RENAMED.items():  # the old names still find them, first (after the help page called Derived series)
+        found = _found(win, old.lower(), 2 if old == "Derived series" else 1)
+        assert found[-1].endswith("→ " + new), (old, found)
 
 
 def test_a_dataset_s_right_click_exports_it_and_a_chart_is_saved_from_the_menus(window, monkeypatch, tmp_path):

@@ -1273,6 +1273,8 @@ def _said(label: str, shown, text: str) -> None:
     """The page names the field as the dialog shows it: "Label: value", or "Label ticked"."""
     if shown is True:
         assert f"{label} ticked" in text or f"{label} stays ticked" in text, f"the page says {label} is ticked"
+    elif shown is False:
+        assert f"{label} unticked" in text, f"the page says {label} is unticked"
     elif (label, shown) not in DEFAULTS:
         named = Path(shown).name if shown.startswith("{folder}") else shown
         assert f"{label}: {named}" in text, f"the page names {label}: {named}"
@@ -1434,7 +1436,7 @@ def test_what_the_new_pages_say_of_the_windows(ran):
     var = next(i.cls for i in COMMANDS.values() if i.cls.__name__ == "FitVAR")
     assert {s.label: s for s in form_spec(var)}["Maximum lags"].default == 8  # "up to Maximum lags (8, ...)"
     irf = {s.label: s for s in form_spec(next(i.cls for i in COMMANDS.values() if i.cls.__name__ == "ImpulseResponse"))}
-    assert irf["Draws or replications"].default == 500 and irf["Draws or replications"].advanced and irf["Orthogonalised shocks"].advanced
+    assert irf["Draws or replications"].default is None and irf["Draws or replications"].advanced and irf["Orthogonalised shocks"].advanced
     backtest = {s.label: s for s in form_spec(next(i.cls for i in COMMANDS.values() if i.cls.__name__ == "RunBacktest"))}
     assert backtest["Vintages"].advanced and backtest["Window (0 = expanding)"].advanced
     reconcile = {s.label: s for s in form_spec(next(i.cls for i in COMMANDS.values() if i.cls.__name__ == "Reconcile"))}

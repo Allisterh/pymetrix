@@ -60,7 +60,7 @@ def test_every_change_to_the_history_is_told(session, events):
 
     s.set_mode("automatic")
     events.clear()
-    s.run(GenerateSeries("y", "y * 1.01", replace=True))  # the fit is recomputed after it
+    s.run(GenerateSeries("y", "y * 1.01", replace=True, keep_updated=False))  # the fit is recomputed after it
     assert _kinds(events) == [("step", "work"), ("step", "recalculation")]
     events.clear()
     s.undo()  # the revision and its recalculation, removed together

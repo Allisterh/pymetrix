@@ -36,14 +36,14 @@ __all__ = ["DEFAULTS", "RAW", "SKIPPED", "STEPS", "Raw", "Walkthrough", "Walkthr
 EXAMPLE = ("LoadExample", {"Example dataset": "sample_macro", "Save as": "data"}, {})
 SENSITIVITY = {"Base specification": "var", "Variable or coefficient": "gap", "Shock": "rate", "Lags to compare": "1, 2, 3, 4, bic",
                "Samples": ":; 2005Q1:; :2019Q4", "Cholesky orderings": "gap, infl, rate; rate, gap, infl"}
-GROWTH = [("DeriveSeries", {"Data": "data", "New series name": "dly", "Formula": "100*dlog(y)"}, {}),
-          ("DeriveSeries", {"Data": "data", "New series name": "dli", "Formula": "100*dlog(i)"}, {})]
+GROWTH = [("GenerateSeries", {"Data": "data", "New series name": "dly", "Formula": "100*dlog(y)"}, {}),
+          ("GenerateSeries", {"Data": "data", "New series name": "dli", "Formula": "100*dlog(i)"}, {})]
 ECM = ("FitEquation", {"Formula": "dlog(c) ~ dlog(y) + log(c)[-1] + log(y)[-1]", "Save as": "ecm"}, {})
 MVF_TUNES = "g_bar[2022Q4]=2.84, g_bar[2023Q4]=3.03, g_bar[2024Q4]=3.25"  # the annual filter's potential growth, as typed
 MVF_TUNE_SD = "g_bar[2022Q4]=0.30, g_bar[2023Q4]=0.33, g_bar[2024Q4]=0.38"  # and its standard errors
 
 # page (its file name less .md) -> its steps in the app, in order: (dialog, {label: value}, {settings label: value});
-# True for a box the page says is ticked
+# True for a box the page says is ticked, False for one it says is unticked
 STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     "estimate-and-test-an-equation": [
         EXAMPLE,
@@ -95,8 +95,8 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
         EXAMPLE,
         ("ConvertFrequency", {"Data": "data", "New frequency": "Annual", "Save as": "annual",
                               "Combine periods by": "By measure (each series' metadata)"}, {}),
-        ("DeriveSeries", {"Data": "annual", "New series name": "lc", "Formula": "log(c)"}, {}),
-        ("DeriveSeries", {"Data": "annual", "New series name": "ly", "Formula": "log(y)"}, {}),
+        ("GenerateSeries", {"Data": "annual", "New series name": "lc", "Formula": "log(c)"}, {}),
+        ("GenerateSeries", {"Data": "annual", "New series name": "ly", "Formula": "log(y)"}, {}),
         ("RunTest", {"Object to test": "annual", "Test": "adf", "Save as": "adf_ly"},
          {"Series": "ly", "Deterministic terms": "Constant and trend", "Critical values": "Simulated for this sample",
           "Maximum lags": "1"}),
@@ -113,8 +113,8 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     ],
     "bring-in-an-eviews-model": [
         EXAMPLE,
-        ("DeriveSeries", {"Data": "data", "New series name": "cons", "Formula": "c"}, {}),
-        ("DeriveSeries", {"Data": "data", "New series name": "inv", "Formula": "i"}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "cons", "Formula": "c"}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "inv", "Formula": "i"}, {}),
         ("@model_editor", {}, {}),
         ("CheckModel", {"Equations": "macro", "Data": "data", "Start": "2020Q1", "End": "2024Q4"}, {}),
         ("SolveModel", {"Equations": "macro", "Start": "2020Q1", "End": "2024Q4", "Save as": "base"}, {}),
@@ -148,10 +148,10 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     "nowcast-gdp": [
         ("LoadExample", {"Example dataset": "sample_macro", "Save as": "data"}, {}),
         ("LoadExample", {"Example dataset": "sample_monthly", "Save as": "monthly"}, {}),
-        ("DeriveSeries", {"Data": "data", "New series name": "gy", "Formula": "400*dlog(y)"}, {}),
-        ("DeriveSeries", {"Data": "monthly", "New series name": "gr", "Formula": "1200*dlog(retail)"}, {}),
-        ("DeriveSeries", {"Data": "monthly", "New series name": "gip", "Formula": "1200*dlog(ip)"}, {}),
-        ("DeriveSeries", {"Data": "monthly", "New series name": "gemp", "Formula": "1200*dlog(emp)"}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "gy", "Formula": "400*dlog(y)"}, {}),
+        ("GenerateSeries", {"Data": "monthly", "New series name": "gr", "Formula": "1200*dlog(retail)"}, {}),
+        ("GenerateSeries", {"Data": "monthly", "New series name": "gip", "Formula": "1200*dlog(ip)"}, {}),
+        ("GenerateSeries", {"Data": "monthly", "New series name": "gemp", "Formula": "1200*dlog(emp)"}, {}),
         ("DataAsOf", {"On the day": "2025-02-15", "Data": "monthly", "Save as": "feb"}, {}),
         ("FitDynamicFactor", {"Monthly series": "gr, gip, gemp, pmi", "Monthly data": "feb", "Quarterly series": "gy",
                               "Quarterly data": "data", "Save as": "dfm",
@@ -171,7 +171,8 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     "estimate-the-effect-of-a-policy-change": [
         EXAMPLE,
         ("GenerateSeries", {"Data": "data", "New series name": "infl",
-                            "Formula": '2 + 0.6*step("2021Q1") + 2*temporary("2021Q1", decay=0.85) + 0.25*normrnd(seed=1)'}, {}),
+                            "Formula": '2 + 0.6*step("2021Q1") + 2*temporary("2021Q1", decay=0.85) + 0.25*normrnd(seed=1)',
+                            "Keep up to date": False}, {}),
         ("FitEquation", {"Formula": "infl ~ 1", "Save as": "eq"}, {}),
         ("SaturateIndicators", {"Equation": "eq", "Step indicators (breaks)": True, "Target size (t-test level)": "0.01",
                                 "Save as": "sat"}, {}),
@@ -183,10 +184,10 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     "make-a-surveillance-heatmap": [
         ("LoadExample", {"Example dataset": "sample_macro", "Save as": "data"}, {}),
         ("LoadExample", {"Example dataset": "sample_monthly", "Save as": "monthly"}, {}),
-        ("DeriveSeries", {"Data": "data", "New series name": "gy", "Formula": "400*dlog(y)"}, {}),
-        ("DeriveSeries", {"Data": "monthly", "New series name": "gr", "Formula": "1200*dlog(retail)"}, {}),
-        ("DeriveSeries", {"Data": "monthly", "New series name": "gip", "Formula": "1200*dlog(ip)"}, {}),
-        ("DeriveSeries", {"Data": "monthly", "New series name": "gemp", "Formula": "1200*dlog(emp)"}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "gy", "Formula": "400*dlog(y)"}, {}),
+        ("GenerateSeries", {"Data": "monthly", "New series name": "gr", "Formula": "1200*dlog(retail)"}, {}),
+        ("GenerateSeries", {"Data": "monthly", "New series name": "gip", "Formula": "1200*dlog(ip)"}, {}),
+        ("GenerateSeries", {"Data": "monthly", "New series name": "gemp", "Formula": "1200*dlog(emp)"}, {}),
         ("ChooseKMeansClusters", {"Series": "gip, gr, gemp, pmi", "Data": "monthly", "Most clusters": "6", "Save as": "choice"}, {}),
         ("FitKMeans", {"Series": "gip, gr, gemp, pmi", "Data": "monthly", "Number of clusters": "3", "Save as": "regimes"}, {}),
         ("MakeSurveillanceHeatmap", {"Indicators": "gip, gr, gy, gemp, pmi", "Data": "monthly", "Data of another frequency": "data",
@@ -211,7 +212,7 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     "take-potential-output-into-a-qpm-round": [
         ("LoadExample", {"Example dataset": "sample_open_economy", "Save as": "data"}, {}),
         ("ConvertFrequency", {"Data": "data", "New frequency": "Annual", "Combine periods by": "Average", "Save as": "annual"}, {}),
-        ("DeriveSeries", {"Data": "annual", "New series name": "obs_pi", "Formula": "obs_l_cpi - obs_l_cpi[-1]"}, {}),
+        ("GenerateSeries", {"Data": "annual", "New series name": "obs_pi", "Formula": "obs_l_cpi - obs_l_cpi[-1]"}, {}),
         ("LoadTemplate", {"Template": "Multivariate filter (potential output, annual)", "Parameters": "unemployment=0, g_ss=3",
                           "Save as": "mvf"}, {}),
         ("EstimateModel", {"Model": "mvf", "Data": "annual", "Save as": "mvf_fit"}, {}),
@@ -237,9 +238,9 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     ],
     "check-whether-a-result-survives": [
         EXAMPLE,
-        ("GenerateSeries", {"Data": "data", "New series name": "er", "Formula": "0.5*normrnd(seed=1)"}, {}),
-        ("GenerateSeries", {"Data": "data", "New series name": "ey", "Formula": "0.5*normrnd(seed=2)"}, {}),
-        ("GenerateSeries", {"Data": "data", "New series name": "ep", "Formula": "0.3*normrnd(seed=3)"}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "er", "Formula": "0.5*normrnd(seed=1)", "Keep up to date": False}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "ey", "Formula": "0.5*normrnd(seed=2)", "Keep up to date": False}, {}),
+        ("GenerateSeries", {"Data": "data", "New series name": "ep", "Formula": "0.3*normrnd(seed=3)", "Keep up to date": False}, {}),
         ("GenerateSeries", {"Data": "data", "New series name": "gap", "Formula": "ey + 0.7*ey[-1] + 0.4*ey[-2] - 0.6*er[-1] - 0.8*er[-2] - 0.5*er[-3] - 0.2*er[-4]"}, {}),
         ("GenerateSeries", {"Data": "data", "New series name": "infl", "Formula": "2 + ep + 0.5*ep[-1] + 0.2*gap[-1]"}, {}),
         ("GenerateSeries", {"Data": "data", "New series name": "rate", "Formula": "2 + 1.5*(infl - 2) + 0.5*gap + er"}, {}),
@@ -384,10 +385,10 @@ def command_class(name: str) -> type:
 def _value(spec: Any, shown: Any) -> Any:
     """A field's value from what the dialog shows: a fixed choice by its words, a number field's number, a ticked box,
     else the text typed."""
-    if shown is True:
+    if isinstance(shown, bool):
         if spec.kind != "checkbox":
             raise StepError(f"{spec.label} is not a box to tick")
-        return True
+        return shown
     if spec.choices:
         found = [c for c in spec.choices if spec.display(c) == shown]
         if not found:
@@ -482,9 +483,10 @@ def _flat(text: str) -> str:
 
 
 def said(label: str, shown: Any) -> str:
-    """What the page writes for a field: "Label: value", or "Label ticked" ("" for a field left at its default)."""
-    if shown is True:
-        return f"{label} ticked"
+    """What the page writes for a field: "Label: value", "Label ticked" or "Label unticked" ("" for a field left at its
+    default)."""
+    if isinstance(shown, bool):
+        return f"{label} {'ticked' if shown else 'unticked'}"
     if (label, shown) in DEFAULTS:
         return ""
     return f"{label}: {Path(shown).name if str(shown).startswith('{folder}') else shown}"

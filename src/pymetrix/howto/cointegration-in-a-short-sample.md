@@ -25,7 +25,7 @@ p-value for the sample at hand instead.
 1. File → Load example data…, with Example dataset: sample_macro and Save as: data.
 2. Data → Transform → Convert frequency…, with Data: data, New frequency: Annual and Save as: annual. Combine
    periods by: By measure (each series' metadata) sums the quarters of these flows.
-3. Data → Create derived series (keeps formula)…, with Data: annual, New series name: lc and Formula: `log(c)`. Again with New series name:
+3. Data → Calculate series…, with Data: annual, New series name: lc and Formula: `log(c)`. Again with New series name:
    ly and Formula: `log(y)`.
 4. Test → Run test…, with Object to test: annual and Test: adf. Under Test settings: Series: ly, Deterministic
    terms: Constant and trend, Critical values: Simulated for this sample; under Advanced settings, Maximum lags: 1.

@@ -34,12 +34,12 @@ def test_a_new_active_sample_makes_results_out_of_date(session):
     assert session["fit"].provenance is before and before.sample == ("2000Q1", "2024Q4")  # the old result is as it was
     session.recompute()
     assert session["fit"].provenance.sample == ("2010Q1", "2024Q4") and session.stale() == {}
-    session.run(GenerateSeries("ratio", "c / y"))  # adding a series is not a change of sample
+    session.run(GenerateSeries("ratio", "c / y", keep_updated=False))  # adding a series is not a change of sample
     assert session.stale() == {}
 
 
 @pytest.mark.parametrize("make", [
-    lambda: GenerateSeries("y", "y * 2"),
+    lambda: GenerateSeries("y", "y * 2", keep_updated=False),
     lambda: DeriveSeries("y", "c + i"),
     lambda: DeriveEach("{s}", "{s} * 2", series="c, y", keep_updated=False),
 ])

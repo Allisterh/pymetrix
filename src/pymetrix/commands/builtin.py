@@ -300,7 +300,7 @@ class LoadExample(Command):
 @dataclass(frozen=True)
 class NewDataset(Command):
     """Make an empty time series dataset: every period of a frequency from a first to a last period, with no series
-    yet (EViews' wfcreate). Add series to it with Data > Calculate series (fixed values), or type them in with the spreadsheet.
+    yet (EViews' wfcreate). Add series to it with Data > Calculate series, or type them in with the spreadsheet.
 
     Use it for a scenario, a calendar of future periods, or data built from formulas. Calculate series fills a series
     over every period, or only over a sample (its Within fields), as EViews' smpl does before y = ...; the other
@@ -1190,7 +1190,7 @@ class Filter(Command):
         return self.to_call().to_code()
 
 
-@command(menu="Data/Create derived series (keeps formula)...")
+@command(menu=None)  # Data → Create derived series… until 0.1.0a30: Data → Calculate series… with Keep updated; kept so steps replay
 @dataclass(frozen=True)
 class DeriveSeries(Command):
     """Add a series defined by a formula that stays up to date, such as `dlog(y)` or `c / y * 100`.

@@ -50,7 +50,7 @@ and run a scenario against the baseline. EViews is not needed: the text is read 
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Create derived series (keeps formula)…, with
+1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
    Data: data, New series name: cons and Formula: `c`; again with New series name: inv and Formula: `i`.
 2. Model → Model editor…, Syntax: EViews (.prg / model text), Name: macro, and paste the text of `macro.txt`. The
    Problems tab lists anything that does not read, at its line and column; Symbols lists `c_1` to `c_5` (EViews's

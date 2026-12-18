@@ -130,7 +130,7 @@ def test_the_stage_bar_counts_what_needs_attention(app):
     try:
         actions = window.workspace_actions
         assert actions["estimate"].text() == "Estimate" and actions["all"].text() == "All"
-        s.run(GenerateSeries("y", "y * 1.01", replace=True))  # a revision: the fit is out of date
+        s.run(GenerateSeries("y", "y * 1.01", replace=True, keep_updated=False))  # a revision: the fit is out of date
         window.refresh()  # the window counts what each stage needs
         assert "fit" in s.stale()
         assert actions["estimate"].text() == "Estimate · 1" and actions["all"].text() == "All · 1"

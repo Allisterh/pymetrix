@@ -185,7 +185,7 @@ class FitDynamicFactor(Command):
     """A dynamic factor model of monthly indicators and quarterly series, estimated by EM with the Kalman filter, so
     series that end in different months (the ragged edge) are used as they are.
 
-    Series must be stationary: growth rates or surveys (make them with Data > Calculate series (fixed values)). The result's
+    Series must be stationary: growth rates or surveys (make them with Data > Calculate series). The result's
     nowcast("gy") gives the quarters after the last quarterly figure, and nowcast_density("gy") the same with its
     standard error and a 90% interval; update() puts newer data through the same model, and news() shows how each
     new figure moved the nowcast.

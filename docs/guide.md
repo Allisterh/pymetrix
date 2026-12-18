@@ -517,7 +517,7 @@ data = data.derive(stress="movpctrank(spread, 60)", surprise="movrzscore(dlog(ip
 silently turns a gap into a "no".
 
 **Uses:**
-- **dummies:** made with **Data → Calculate series (fixed values)**;
+- **dummies:** made with **Data → Calculate series**;
 - **regressors** written in the equation, such as `c ~ y + (gy < 0)`;
 - **switches in models**, such as `i ~ (infl > 2) * rule + (infl <= 2) * floor`;
 - **shading in charts:** `shade="recession"`.
@@ -665,8 +665,8 @@ data = data.with_series(d="1", within=Sample(where="u > 8", country=["FRA"]))  #
 Lags reach outside the sample. A formula that uses the series it assigns is computed one period at a time, each
 period seeing the values assigned before it, as in EViews: the third line compounds from the last value before
 2025Q1. A lead, or the series at the same period, sees the values before the call. Without `within` a formula is
-computed once over every row from the values before the call, as before. In the app, **Data → Calculate series (fixed values)…**
-has **Within** under Advanced: a named sample, or a first and last period. **Keep updated** (a derived series) and
+computed once over every row from the values before the call, as before. In the app, **Data → Calculate series…**
+has **Within** under Advanced, with Keep up to date unticked: a named sample, or a first and last period. **Keep up to date** (a derived series) and
 **Within** do not go together: a derived series follows its formula in every period. `with_each(..., within=...)` does
 the same for each of several series.
 
@@ -684,7 +684,7 @@ the frequency (`1990`, `1990Q1` or `1990-01` for quarters; not `1990-03`), and i
 
 `with_series` stays static (like EViews' `genr`); `derive` is dynamic. In code both add or
 replace; a replaced series keeps its label and units but not its source or vintage, which
-described the old values. The dialogs that add series (**Calculate series (fixed values)**, **Create derived series (keeps formula)**, **Add to dataset**, **Derive for each series**) refuse a name the dataset already
+described the old values. The dialogs that add series (**Calculate series**, **Add to dataset**) refuse a name the dataset already
 has unless **Replace existing series** is ticked. A series of another frequency is refused rather than
 turned into missing values: a dataset has one frequency, so convert it first (`to_freq`;
 **Data → Transform → Convert frequency…**) or keep it in a dataset of its own. A panel's entities
@@ -692,7 +692,7 @@ add up to totals with `aggregate` (**Data → Panel → Aggregate over entities�
 are saved in Parquet files and projects. Taking a subset or converting the
 frequency keeps the values but drops the recipes. Two-sided filters revise
 their history when the series changes, as with a new release. A derived
-series' vintage is that of its most recent input. In the app: **Data → Create derived series (keeps formula)…**, and **Keep up to date** in **Data → Transform → Filter (trend and cycle)…** (on by default; the
+series' vintage is that of its most recent input. In the app: **Data → Calculate series…** (Keep up to date, on by default), and **Keep up to date** in **Data → Transform → Filter (trend and cycle)…** (on by default; the
 trend and cycle are added to the dataset itself).
 
 **One formula for several series.** `with_each` makes a series for each of several, from a name
@@ -712,7 +712,7 @@ first); `{{` and `}}` are literal braces. Names the dataset has already are refu
 is recorded, and written in scripts, as the one `with_series` (or, with `derived=True`, `derive`) call it
 makes, every new series written out:
 `data = data.with_series(us_growth='100*dlog(ip_us)', de_growth='100*dlog(ip_de)')`, so the script replays
-the same whatever series are added later. In the app: **Data → Calculate series (fixed values)…** with **For each** filled
+the same whatever series are added later. In the app: **Data → Calculate series…** with **For each** filled
 in (or pick series in a dataset's series list and press **Generate for each…**); Series and Formula are then
 the templates, and a preview lists every new series, its formula and any problem (a name that is not valid,
 a formula that does not parse or uses a missing series, a name made twice, a series that exists: tick
@@ -5578,7 +5578,7 @@ for name in s:                                # or an ordinary Python loop
 
 Results are a `Results` collection (by series, dict-like) with `coefficients()`,
 `stats()`, `tests()` and `failures()` (with `errors="collect"`). The menus have
-**Data → Select series**, **Data → Derived series for each selected series**,
+**Data → Select series**, **Data → Calculate series** (For each),
 **Estimate → Equation for each selected series** and **Test → Test each
 selected series**. (`data.group(...)` still works, as an older name.)
 
@@ -5946,7 +5946,7 @@ place, "Data → Transform → Seasonal adjustment…"), the workspace's objects
 of any words ("seas adj", "var lag", "gdp") and press Enter, or choose another with the arrows. It opens what the
 menu would; nothing more is recorded.
 
-It knows EViews', IRIS's and Dynare's names too: `genr` offers **Calculate series (fixed values)… (EViews: genr)**, `smpl` **Set active sample…**, `ls` **Equation…**, `sstate` **Check model…**, `stoch_simul` **Rational expectations…** and
+It knows EViews', IRIS's and Dynare's names too: `genr` offers **Calculate series… (EViews: genr)**, `smpl` **Set active sample…**, `ls` **Equation…**, `sstate` **Check model…**, `stoch_simul` **Rational expectations…** and
 `estimated_params` **Estimate model…**. They come after whatever pymetrix's own names match, so they never push
 those down. The names come from the tables of the help pages **Coming from EViews** and **Coming from MATLAB/IRIS
 and Dynare** (`pymetrix.coming_from`), so the palette and the pages agree.
@@ -6037,7 +6037,7 @@ data = data.freeze('share')                                 # derived -> plain, 
 Shading shows pending edits, cells edited earlier (flagged `edited`, saved with
 the data), derived series (read-only) and other flagged observations. An edit
 keeps the series' vintage, because a vintage is a release date. New series
-come from a formula, fixed or kept updated (**Data → Calculate series (fixed values)…** in
+come from a formula, fixed or kept updated (**Data → Calculate series…** in
 the menus). If the dataset changes elsewhere while edits are pending, the
 editor says so and Apply puts the edits on the new version.
 

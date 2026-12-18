@@ -765,7 +765,7 @@ class Dataset:
                 drawn = sorted({n.fn for n in parse_expression(recipe).walk() if isinstance(n, Call) and n.fn in RANDOM})
                 if drawn:
                     raise DataError(f"{name}: {', '.join(f + '()' for f in drawn)} draws random numbers, which are values, not "
-                                    "a recipe to follow: make the series with with_series (Calculate series), not derive")
+                                    "a recipe to follow: make the series with with_series (Calculate series… with Keep up to date unticked), not derive")
             recipe = Formula(recipe) if isinstance(recipe, str) else recipe
             missing = sorted(set(recipe.inputs(self)) - set(self.names) - set(recipes))
             if missing:

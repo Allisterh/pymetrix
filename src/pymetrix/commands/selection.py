@@ -106,7 +106,7 @@ class SelectSeries(Command):
         return self.to_call().to_code()
 
 
-@command(menu="Data/Derived series for each selected series...")
+@command(menu=None)  # Data → Derived series for each… until 0.1.0a30: Data → Calculate series… with a Selection; kept so steps replay
 @dataclass(frozen=True)
 class DeriveEach(_Loop, Command):
     """Add a series for each selected series, from templates: `d{s}` = `dlog({s})` gives dc, di, dg.

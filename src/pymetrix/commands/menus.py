@@ -55,7 +55,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
     "Data": [
         GET_DATA, SEPARATOR,
         "PlotSeries", SPREADSHEET, SEPARATOR,
-        "SelectSeries", "GenerateSeries", "DeriveSeries", "DeriveEach", "AddToDataset", SEPARATOR,
+        "SelectSeries", "GenerateSeries", "AddToDataset", SEPARATOR,
         "CheckData", ("Sample", ["SetSample", "NewSample"]), ("Statistics", ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"]), SEPARATOR,
         ("Transform", [("Filter", "Filter (trend and cycle)..."), "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers",
                        "ApplyTransformCodes"]),
@@ -143,8 +143,11 @@ MENU_LAYOUT: dict[str, list[Any]] = {
 # for. An item found by one of its terms ranks as if it were named so (``pymetrix.ui.palette.rank``).
 SEARCH_TERMS: dict[str, tuple[str, ...]] = {
     GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets"),
-    "GenerateSeries": ("generate series", "new series", "compute a series"),  # its label until 0.1.0a25
-    "DeriveSeries": ("derived series", "derive", "keep updated"),
+    # "Generate series" its label until 0.1.0a25, "Calculate series (fixed values)" until 0.1.0a30; since 0.1.0a30 it
+    # also does what Create derived series and Derived series for each selected series did
+    "GenerateSeries": ("generate series", "new series", "compute a series", "calculate series (fixed values)",
+                       "create derived series (keeps formula)", "create derived series", "derived series", "derive",
+                       "keep updated", "derived series for each selected series", "derived series for each"),
     "SetSample": ("set sample", "smpl"),
     "ShapleyDecomposition": ("relative importance", "dominance analysis", "lmg", "shapley-owen", "r-squared decomposition"),
     "LassoStability": ("lasso bootstrap", "selection frequency", "post-lasso", "elastic net stability"),

@@ -111,7 +111,7 @@ GROUPS: dict[str, Group] = {
         "Transformations & seasonal adjustment",
         modules=("pymetrix.filters", "pymetrix.seasonal", "pymetrix_seasonal", "pymetrix.disaggregation", "pymetrix.indexnumbers",
                  "pymetrix.reconciliation", "pymetrix.nowcast_weekly", "pymetrix.tcodes", "pymetrix.real_time_study"),
-        commands=("ApplyTransformCodes", "CalendarRegressors", "ConvertFrequency", "DeriveEach", "DeriveSeries",
+        commands=("ApplyTransformCodes", "CalendarRegressors", "ConvertFrequency",
                   "GenerateSeries", "Filter", "Reconcile", "SeasonalAdjust", "Disaggregate", "WeeklyToMonthly",
                   "IndexNumbers", "RealTimeGaps"),
         examples=(Example("Hodrick-Prescott filter", "HP", "topic:trend-cycle-filters"),

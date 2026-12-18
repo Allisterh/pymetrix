@@ -46,7 +46,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Distribution functions (MATLAB/Dynare names, exact derivatives) and moving-window statistics | `normcdf`, `poissinv`, `movavg`, `cmovavg`, `cumavg`... | beta | *Distribution functions and moments* |
 | Seasonal dummies in formulas | `seasonal()`, `C(quarter)`, `C(month)` | beta | *Least squares* |
 | The reference level of a categorical term (R's `relevel`, patsy's `Treatment(reference=)`) | `C(g, base="b")` | beta | [guide](guide.md#seasonal-adjustment) |
-| Calculate series for each, from name and formula templates | `Dataset.with_each`; Data → Calculate series (fixed values)… (For each) | beta | *Calculate series for each* |
+| Calculate series for each, from name and formula templates | `Dataset.with_each`; Data → Calculate series… (For each) | beta | *Calculate series for each* |
 | Moments: descriptive statistics, correlations, co-skewness and co-kurtosis | `describe`, `corr`, `partial_corr`, `coskewness`; Data → Statistics → Descriptive statistics… | beta | [guide](guide.md#descriptive-statistics-and-correlations) |
 | Rounding (heaping) in survey answers: rates by group, period and tenure, means with and without rounders | `rounding_diagnostics`; Data → Statistics → Rounding in survey answers… | beta | *Rounding in survey answers* |
 | Example cross sections and panels (Mroz, Card, Grunfeld, ...) and simulated panels with known effects | `Dataset.example(...)` | stable | [guide](guide.md#example-cross-sections-and-panels) |

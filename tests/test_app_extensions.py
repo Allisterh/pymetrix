@@ -48,7 +48,7 @@ def demo_plugin(monkeypatch, tmp_path):
             name: str = "data"
 
             def run(self, session: Any) -> Any:
-                return session.run(GenerateSeries(f"{self.series}2", f"2 * {self.series}"))
+                return session.run(GenerateSeries(f"{self.series}2", f"2 * {self.series}", keep_updated=False))
 
             def to_code(self) -> str:
                 return f"# double {self.series}"
@@ -127,7 +127,7 @@ def test_the_app_takes_a_plugins_workspace_panel_and_marks(app, demo_plugin):
         app_interface = demo_plugin["seen"]["app"]
         assert app_interface.session is s and app_interface.selected() in (None, "data")
         before = demo_plugin["seen"]["changes"]
-        app_interface.run(GenerateSeries("z", "y + 1"))  # through the app's runner: recorded, undoable, refreshed
+        app_interface.run(GenerateSeries("z", "y + 1", keep_updated=False))  # through the app's runner: recorded, undoable, refreshed
         assert "z" in s.objects["data"].names and s.undo_label().startswith("data = data.with_series(z=")
         assert demo_plugin["seen"]["changes"] > before
         assert any(where == "plugin pymetrix-broken" and "could not load" in what for where, what in window.problem_list)

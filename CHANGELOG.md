@@ -56,6 +56,15 @@
   Python did not and a BVAR-SV's were wider. Steps saved before keep the bands they had: the three dialogs' steps rise
   to schema 2, and a step that left the fields out gets the old values.
 
+- **Data → Calculate series… is the one dialog that makes a series from a formula.** It was **Calculate series (fixed
+  values)…**; **Create derived series (keeps formula)…** and **Derived series for each selected series…** did the same
+  job and leave the menus. **Keep up to date** (a derived series, which follows its inputs) is now ticked by default:
+  untick it for values computed once, as for random draws (`normrnd`) or a formula that uses the series itself, which
+  the dialog now says before it runs. **For each** takes a **Named selection** (Data → Select series…) as well as a list
+  and wildcards. The step rises to schema 4: a step saved before that left Keep up to date out still makes fixed
+  values. The two retired dialogs stay registered, so projects and scripts that use them still run, and Find anything
+  finds Calculate series… by their names. The How do I pages that used them now use Calculate series….
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

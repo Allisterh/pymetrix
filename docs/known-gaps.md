@@ -122,7 +122,7 @@ blocking you, say so: that is how priorities get set.
   not the licence text. Search with no source finds datasets (DBnomics' own search), not series; series are searched
   within one dataset (Source: PROVIDER/DATASET). A dataset's series are listed up to the first 1000 (narrow them by a
   dimension's code in the tree, or search). DBnomics' observation-level attributes (flags, notes) are not kept.
-- **Calculate series for each** (Data → Calculate series (fixed values)… with For each; `Dataset.with_each`) matches names with
+- **Calculate series for each** (Data → Calculate series… with For each; `Dataset.with_each`) matches names with
   `*` and `?` only (no `[...]` sets or regular expressions) and does not take a named selection or metadata in the
   dialog: type the names, pick them in the series list, or pass `data.series(units=...)` to `with_each` in code. The
   preview checks names, parsing and that the series a formula uses exist; a formula that fails only when computed (a

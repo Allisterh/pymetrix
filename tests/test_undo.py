@@ -19,7 +19,7 @@ def session():
 def test_undo_puts_back_the_objects_and_the_history(session):
     s = session
     data = s.objects["data"]
-    s.run(GenerateSeries("z", "y * 2"))
+    s.run(GenerateSeries("z", "y * 2", keep_updated=False))
     s.run(FitEquation("c ~ z", name="fit"))
     assert s.undo_label() == "fit = Equation('c ~ z').fit(data, method=OLS())"
     undone = s.undo()
@@ -37,7 +37,7 @@ def test_undo_takes_back_a_replaced_result_and_its_recalculation(session):
     s.run(FitEquation("c ~ y", name="fit"))
     first = s.objects["fit"]
     s.set_mode("automatic")
-    s.run(GenerateSeries("y", "y * 1.01", replace=True))  # the fit is recomputed after it
+    s.run(GenerateSeries("y", "y * 1.01", replace=True, keep_updated=False))  # the fit is recomputed after it
     assert s.objects["fit"] is not first and len(s.history) == 3
     s.undo()  # the revision and the recalculation it caused
     assert s.objects["fit"] is first and len(s.history) == 1 and not s.stale()
@@ -58,14 +58,14 @@ def test_undo_refuses_when_objects_changed_since(session):
 
 def test_a_failed_step_is_not_undone_and_the_stack_is_bounded(session):
     s = session
-    s.run(GenerateSeries("z", "y * 2"))
+    s.run(GenerateSeries("z", "y * 2", keep_updated=False))
     with pytest.raises(Exception):
         s.run(FitEquation("c ~ nonexistent", name="bad"))
     assert type(s.history[len(s._undo[-1]["state"]["history"])].command).__name__ == "GenerateSeries"
     s.undo()  # the last successful step, with the failed record after it
     assert s.history == []
     for k in range(UNDO_STEPS + 5):
-        s.run(GenerateSeries(f"z{k}", "y"))
+        s.run(GenerateSeries(f"z{k}", "y", keep_updated=False))
     assert len(s._undo) == UNDO_STEPS
 
 
@@ -114,10 +114,10 @@ def test_undo_refuses_after_the_history_is_cleaned_up_or_a_freeze(session):
     s = session
     s.run(FitEquation("c ~ y", name="fit"))
     s.run(FitEquation("c ~ y", name="fit"))  # the first fit is now a dead end
-    s.run(GenerateSeries("z", "y * 2"))
+    s.run(GenerateSeries("z", "y * 2", keep_updated=False))
     assert s.prune()  # Clean up history: the records Undo saved no longer match
     assert "history has changed" in s.undo_blocked() and s.undo_label() == "" and s.undo_changes() == set()
-    s.run(GenerateSeries("w", "y"))
+    s.run(GenerateSeries("w", "y", keep_updated=False))
     s.freeze("fit")  # after the step: Undo would quietly drop it
     assert "frozen or unfrozen" in s.undo_blocked()
     s.unfreeze("fit")
@@ -135,7 +135,7 @@ def test_ctrl_z_belongs_to_a_field_only_while_it_can_undo(app, session, monkeypa
         read_only.setReadOnly(True)  # as the Script panel and help are
         window.follow_focus(None, read_only)
         assert window.undo_action.shortcut().toString() == "Ctrl+Z"
-        session.run(GenerateSeries("z", "y * 2"))
+        session.run(GenerateSeries("z", "y * 2", keep_updated=False))
         window.refresh()
         sheet = window.open_sheet("data")
         window.follow_focus(None, sheet.table)  # nothing typed: Ctrl+Z undoes the step
