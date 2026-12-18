@@ -1,5 +1,5 @@
-"""An SDMX provider's dataflows sorted and grouped by family (pymetrix.ext.dataflow_groups) and File → Browse series…'s
-tree of them.
+"""An SDMX provider's dataflows sorted and grouped by family (pymetrix.ext.dataflow_groups), as Data → Get data…'s tree
+shows them.
 
 The names are the IMF's, from tests/fixtures/connectors/search/imf_dataflows_long.xml (an IMF dataflow list as long and
 unsorted as the IMF gives it, written by hand since the IMF could not be reached), read by the SDMX searcher's own
@@ -9,17 +9,11 @@ checked against the standard library's own reading of them (``datetime.strptime`
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
-from test_series_browser import net  # noqa: F401 - every request answered from a fixture
+from test_connector_search import net  # noqa: F401 - every request answered from a fixture
 
-from pymetrix import Dataset
-from pymetrix import connectors as C
-from pymetrix.commands import LoadFromConnector, Session
-from pymetrix.ext import connectors as ext
 from pymetrix.ext.connector_search import SdmxSearch
 from pymetrix.ext.dataflow_groups import group_dataflows, release_date, split_family
 
@@ -147,139 +141,3 @@ def test_a_list_with_no_families_is_flat_and_sorted():
     assert group_dataflows([]) == []
     mixed = [("X/b", "beta"), ("X/A", "Alpha"), ("X/c", "Gamma (G)"), ("X/d", "alpha")]
     assert [f.title for f in group_dataflows(mixed)] == ["Alpha", "alpha", "beta", "Gamma (G)"]  # case ignored
-
-
-# -- the browser ---------------------------------------------------------------------------------------------------------
-
-
-@pytest.fixture()
-def imf(net, monkeypatch):  # noqa: F811
-    """The long IMF list, the CPI dataflow's structure and the recorded CPI data; other requests as test_series_browser."""
-    others = ext._get
-
-    def fake(url: str) -> bytes:
-        if "api.imf.org/external/sdmx/2.1/dataflow/all" in url:
-            return LONG.read_bytes()
-        if "api.imf.org/external/sdmx/2.1/dataflow/IMF.STA/CPI/latest" in url:
-            return (FIX / "search" / "imf_cpi_structure.xml").read_bytes()
-        if "api.imf.org/external/sdmx/2.1/data/" in url:
-            return (FIX / "imf_cpi.xml").read_bytes()
-        return others(url)
-
-    monkeypatch.setattr(ext, "_get", fake)
-    return net
-
-
-@pytest.fixture()
-def browser(imf):
-    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    from pymetrix.ui.series_browser_qt import series_browser
-
-    s = Session()
-    b = series_browser(s)
-    b.set_provider("sdmx")
-    b.source.setCurrentIndex(b.source.findText("IMF"))
-    yield s, b, imf  # imf: the URLs asked for
-    b.dialog.close()
-
-
-def _top(b, title):
-    return next(b.tree.topLevelItem(i) for i in range(b.tree.topLevelItemCount()) if b.tree.topLevelItem(i).text(0) == title)
-
-
-def test_the_browser_shows_the_dataflows_as_a_sorted_tree_with_tooltips(browser):
-    _s, b, _asked = browser
-    from PySide6.QtCore import Qt
-
-    expected = group_dataflows(_imf_flows())
-    tops = [b.tree.topLevelItem(i) for i in range(b.tree.topLevelItemCount())]
-    assert [t.text(0) for t in tops] == [f.title for f in expected]
-    for item, family in zip(tops, expected):
-        assert bool(item.childCount()) == family.folder
-        rows = [item.child(j) for j in range(item.childCount())] if family.folder else [item]
-        assert [r.text(0) for r in rows] == [x.label for x in family.flows]
-        assert [r.data(0, Qt.ItemDataRole.UserRole) for r in rows] == [x.code for x in family.flows]
-        for row, flow in zip(rows, family.flows):  # the full name and the dataflow's ID on every row
-            assert row.toolTip(0).splitlines()[:2] == [flow.name, f"Dataflow {flow.code.partition('/')[2]}"]
-        assert item.toolTip(0)
-        if family.folder:
-            assert item.toolTip(0) == f"{family.title}\n{len(family.flows)} dataflows"
-            assert item.data(0, Qt.ItemDataRole.UserRole) is None  # a folder is not a dataflow
-    # every dataflow the provider lists is in the tree once, at the code the flat list had
-    listed = {c.path for c in C.browse("sdmx", "IMF").categories}
-    codes = [r.data(0, Qt.ItemDataRole.UserRole) for t in tops for r in ([t.child(j) for j in range(t.childCount())] or [t])]
-    assert sorted(codes) == sorted(listed) and len(codes) == 46
-
-
-def test_the_search_words_filter_the_tree_and_open_folders_with_matches(browser):
-    _s, b, _asked = browser
-    mfs, cpi = _top(b, "Monetary and Financial Statistics (MFS)"), _top(b, "Consumer Price Index (CPI)")
-    assert not mfs.isExpanded() and not cpi.isExpanded()
-    cpi.setExpanded(True)  # opened by hand: still open after the filter is cleared
-    b.query.setText("interest rates")
-    shown = [mfs.child(j).text(0) for j in range(mfs.childCount()) if not mfs.child(j).isHidden()]
-    assert shown == ["Interest Rates", "Interest Rates 2026 April", "Interest Rates 2026 March"]
-    assert mfs.isExpanded() and not mfs.isHidden() and cpi.isHidden()
-    visible = [b.tree.topLevelItem(i).text(0) for i in range(b.tree.topLevelItemCount()) if not b.tree.topLevelItem(i).isHidden()]
-    assert visible == ["Monetary and Financial Statistics (MFS)"]
-    assert b.filter_tree("whdreo") == 1  # by code too; a row of its own
-    assert not _top(b, "Western Hemisphere Regional Economic Outlook (WHDREO)").isHidden() and mfs.isHidden()
-    assert b.filter_tree("cpi 2026") == 2 and [cpi.child(j).isHidden() for j in range(4)] == [True, False, False, True]
-    b.query.setText("")
-    assert all(not b.tree.topLevelItem(i).isHidden() for i in range(b.tree.topLevelItemCount()))
-    assert all(not mfs.child(j).isHidden() for j in range(mfs.childCount()))
-    assert not mfs.isExpanded() and cpi.isExpanded()  # the filter closes what it opened, and only that
-    b.query.setText("no such dataflow")
-    assert all(b.tree.topLevelItem(i).isHidden() for i in range(b.tree.topLevelItemCount()))
-    # the search box still lists what it finds, as before
-    found = b.search("labor statistics")
-    assert [s.code for s in found] == ["IMF/IMF.STA,LS_2026_JAN", "IMF/IMF.STA,LS", "IMF/IMF.STA,LS_2025_JUL"]  # the provider's order
-    assert b.table.rowCount() == 3 and not _top(b, "Labor Statistics (LS)").isHidden()
-
-
-def test_choosing_a_dataflow_in_a_folder_loads_what_its_address_reads(browser, monkeypatch):
-    s, b, asked = browser
-    from test_series_browser import _replay_without_the_browser, _same
-
-    cpi = _top(b, "Consumer Price Index (CPI)")
-    before = len(asked)
-    b._open_item(cpi)  # a folder: nothing is asked for
-    assert b.structure is None and len(asked) == before
-    b.tree.setCurrentItem(cpi.child(0))
-    b.tree.itemClicked.emit(cpi.child(0), 0)  # as a click does
-    assert b.structure is not None and b.structure.flow == "IMF.STA,CPI"
-    assert list(b.pickers) == ["COUNTRY", "INDEX_TYPE", "COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY"]
-    for dim, codes in (("COUNTRY", ["USA", "WSM"]), ("INDEX_TYPE", ["CPI"]), ("COICOP_1999", ["CP01"]),
-                       ("TYPE_OF_TRANSFORMATION", ["IX"]), ("FREQUENCY", ["M"])):
-        b.choose(dim, codes)
-    address = "sdmx://IMF/IMF.STA,CPI/USA+WSM.CPI.CP01.IX.M"
-    assert b.key_preview.text() == address
-    b.name.setText("cpi")
-    assert b.command() == LoadFromConnector("sdmx", address.partition("://")[2], name="cpi")
-    assert b.load() is not None
-    direct = Dataset.read(address)
-    _same(s["cpi"], direct)
-    assert f"cpi = Dataset.read({address!r}, vintage='latest')" in s.script()
-    _same(_replay_without_the_browser(s, "cpi", monkeypatch), direct)
-
-
-def test_keyboard_moves_through_folders_and_their_dataflows(browser):
-    _s, b, _asked = browser
-    from PySide6.QtCore import Qt
-    from PySide6.QtTest import QTest
-
-    cpi = _top(b, "Consumer Price Index (CPI)")
-    b.tree.setFocus()
-    b.tree.setCurrentItem(cpi)
-    QTest.keyClick(b.tree, Qt.Key.Key_Right)  # opens the folder
-    assert cpi.isExpanded()
-    QTest.keyClick(b.tree, Qt.Key.Key_Down)
-    assert b.tree.currentItem() is cpi.child(0)
-    QTest.keyClick(b.tree, Qt.Key.Key_Down)
-    assert b.tree.currentItem() is cpi.child(1) and b.tree.currentItem().isSelected()
-    QTest.keyClick(b.tree, Qt.Key.Key_Left)  # to the folder
-    QTest.keyClick(b.tree, Qt.Key.Key_Left)  # and closes it
-    assert b.tree.currentItem() is cpi and not cpi.isExpanded()
-    assert b.structure is None  # moving does not ask for structures (only a click does, as before)

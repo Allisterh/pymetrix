@@ -18,7 +18,6 @@ MENU_TOPS = ("File", "Data", "Estimate", "Test", "Model", "Forecast")  # the men
 
 SEPARATOR = None
 SPREADSHEET = "@spreadsheet"  # the app's spreadsheet editor: an action of the window, not a command
-SERIES_BROWSER = "@series-browser"  # File → Browse series…: finds codes; what it loads is a Load from connector step
 GET_DATA = "@get-data"  # Data → Get data…: browse and search catalogues; what it reads is a Load from connector step
 REFRESH_DATA = "@refresh-data"  # File → Refresh data…: reads loaded datasets again (Session.refresh), not a command
 SAVE_RESULT = "@save-result"  # File → Save result…: writes a result to a file; not a step (replaying it would write files)
@@ -31,7 +30,7 @@ EXPORT_SCRIPT_INPUTS = "@export-script-inputs"  # the script in a folder with th
 EXPORT_DATA = "@export-data"  # a dataset as Excel, CSV or Parquet
 SAVE_CHART = "@save-chart"  # the active window's chart as PNG, SVG or PDF
 
-# the lines of the app actions a layout places (the spreadsheet, the series browser and Refresh data label their own)
+# the lines of the app actions a layout places (the spreadsheet and Refresh data label their own)
 ACTION_LABELS = {GET_DATA: "Get data...", SAVE_RESULT: "Save result...", OPEN_DEMO: "Open demo project...",
                  RELOAD_DEMO: "Reload demo project", EXPORT_SCRIPT: "Script...", EXPORT_SCRIPT_INPUTS: "Script with its inputs...", EXPORT_DATA: "Data...",
                  SAVE_CHART: "Chart..."}
@@ -54,7 +53,8 @@ class Also:
 # command's label is its own (the part of its menu path after the "/"), unless given as (class name, label).
 MENU_LAYOUT: dict[str, list[Any]] = {
     # the ways data comes in together, the examples in a submenu, a saved result's Open beside its Save (0.1.0a30)
-    "File": ["LoadData", "LoadFromConnector", SERIES_BROWSER, REFRESH_DATA, "NewDataset",
+    # (Browse series… was in File until 0.1.0a30: Data → Get data… finds series in every store, countries and codes included)
+    "File": ["LoadData", "LoadFromConnector", REFRESH_DATA, "NewDataset",
              ("Examples", [OPEN_DEMO, RELOAD_DEMO, SEPARATOR, "LoadExample"]), SEPARATOR,
              "OpenResult", SAVE_RESULT, SEPARATOR,
              # every export in one submenu: as five lines of File (until 0.1.0a25) they left File more lines than letters
@@ -152,7 +152,9 @@ MENU_LAYOUT: dict[str, list[Any]] = {
 # another name for it, a former label (so a renamed item is still found by the name people know), or what it is
 # for. An item found by one of its terms ranks as if it were named so (``pymetrix.ui.palette.rank``).
 SEARCH_TERMS: dict[str, tuple[str, ...]] = {
-    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets"),
+    # Browse series…, in File until 0.1.0a30, when Get data took over its countries and its search of a dataflow's codes
+    GET_DATA: ("get data", "find series", "catalogue", "browse data", "search data", "fred", "sdmx", "psets", "browse series",
+               "series browser", "world bank countries", "find codes"),
     # "Generate series" its label until 0.1.0a25, "Calculate series (fixed values)" until 0.1.0a30; since 0.1.0a30 it
     # also does what Create derived series and Derived series for each selected series did
     "GenerateSeries": ("generate series", "new series", "compute a series", "calculate series (fixed values)",

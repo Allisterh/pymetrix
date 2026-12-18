@@ -462,7 +462,7 @@ def test_the_dialog_opens_on_the_source_chosen_last(net, qapp):
     again.dialog.reject()
 
 
-@pytest.mark.parametrize("entry", ["get_data_qt:get_data", "series_browser_qt:series_browser"])
+@pytest.mark.parametrize("entry", ["get_data_qt:get_data"])
 def test_without_qt_the_dialogs_say_what_to_install(entry, monkeypatch):
     """Opened from a script without PySide6, Get data and the Series browser say to install pymetrix[qt], as the
     desktop app does, rather than raising a bare ModuleNotFoundError."""

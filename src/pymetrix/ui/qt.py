@@ -4161,27 +4161,6 @@ def main_window(session: Session) -> Any:
             if isinstance(dialog.result_value, _Path):  # a file written: say where
                 window.statusBar().showMessage(f"Saved {dialog.result_value.resolve()}", 15000)
 
-    def open_series_browser() -> Any:
-        """File → Browse series…: find series on a data service; Load records a Load from connector step, and Add to
-        Load from connector opens that dialog with the codes filled in."""
-        from .series_browser_qt import series_browser
-
-        def loaded(name: str) -> None:
-            refresh()
-            if name in current().objects:
-                show_object(name)
-
-        def edit(cmd: Any) -> None:
-            browser.dialog.accept()
-            run_dialog(type(cmd), initial=cmd)
-
-        browser = series_browser(current(), window, on_load=loaded, on_edit=edit)
-        window.series_browser = browser  # for scripting and tests
-        browser.dialog.show()
-        return browser
-
-    window.open_series_browser = open_series_browser
-
     def open_get_data() -> Any:
         """Data → Get data…: browse and search the registered catalogues, collect series in a basket, and read them as
         recorded Dataset.read steps."""
@@ -5565,8 +5544,6 @@ def main_window(session: Session) -> Any:
                 sheet_action = menu.addAction("Spreadsheet editor…")
                 sheet_action.setShortcut(QKeySequence("Ctrl+E"))
                 sheet_action.triggered.connect(lambda: open_sheet())
-            elif entry.kind == "action" and entry.action == "series-browser":
-                menu.addAction("Browse series…").triggered.connect(lambda: open_series_browser())
             elif entry.kind == "action" and entry.action == "get-data":
                 get_action = menu.addAction("Get data…")
                 get_action.triggered.connect(lambda: open_get_data())

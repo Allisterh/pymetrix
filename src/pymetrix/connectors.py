@@ -12,7 +12,8 @@
 
 Every connector that can be searched says so in its description (``pymetrix.io.connectors()[scheme].search``) and
 answers with the same :class:`SeriesInfo` (code, title, frequency, units, first and last period, last update, notes
-where the provider gives them), so the Series browser (File → Browse series…) shows every provider the same way.
+where the provider gives them), so the bundled catalogues (``pymetrix.ext.catalogues``, which Data → Get data… shows)
+treat every provider the same way.
 
 Searches and metadata (category lists, indicator lists, dataflows, data structures) are kept in
 ``~/.pymetrix/cache/connectors`` (or under ``$PYMETRIX_HOME``) for a time to live (a day for searches, a week for
@@ -21,7 +22,10 @@ by their address with any credential (an API key) taken out, and only the provid
 written to disk. Searching is a lookup, not a step of the analysis, so it is not recorded; the data read with what
 was found are recorded as ``Dataset.read(address)``, which needs neither the browser nor the cache to replay.
 
-Plugins add a searcher for their own scheme with :func:`register_searcher`.
+Plugins add search for their own store in one way: a catalogue, ``register_catalogue`` (``pymetrix.catalogues``, also in
+``pymetrix.extension``), which Data → Get data… lists with the bundled ones. :func:`register_searcher` is the plumbing
+the bundled catalogues are built on; since Browse series… left the File menu (0.1.0a30) nothing in the app shows a searcher
+registered alone.
 """
 
 from __future__ import annotations
@@ -161,7 +165,8 @@ _KEYS: dict[str, str] = {}  # API keys given in this session (never written anyw
 
 
 def register_searcher(scheme: str, searcher: Any) -> None:
-    """Make ``scheme`` searchable: ``searcher`` has ``search(text, *, fetch, limit, source)`` and ``browse(path, *,
+    """Make ``scheme`` searchable by ``search`` and ``browse`` here (a plugin's store reaches Data → Get data… by
+    ``register_catalogue`` instead): ``searcher`` has ``search(text, *, fetch, limit, source)`` and ``browse(path, *,
     fetch)`` (and, optionally, ``structure(code, *, fetch)``, ``transport(url)`` to fetch a URL, and ``secrets``, the
     query parameters that carry credentials). Its connector's description should say ``search=True``."""
     _SEARCHERS[scheme.lower()] = searcher

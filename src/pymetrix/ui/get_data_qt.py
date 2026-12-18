@@ -759,7 +759,7 @@ class GetData:
     def find_codes(self, text: str) -> list[tuple[str, str, str]]:
         """Show in each dimension only the codes whose code, name or description holds every word of ``text`` (all of
         them when it is empty); codes chosen stay chosen and in view. The codes found, as (dimension, code, name), an
-        indicator dimension's first (File → Browse series…'s search of a dataflow's codes until 0.1.0a30)."""
+        indicator dimension's first (as Browse series…, in File until 0.1.0a30, did)."""
         from PySide6 import QtWidgets
 
         if self.code_find.text() != text:

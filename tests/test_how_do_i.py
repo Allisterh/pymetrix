@@ -341,45 +341,63 @@ def test_load_data_with_browse_series(ran):
         Dataset.read("fred://GDPC1,UNRATE")
 
 
-def test_the_browser_as_the_page_uses_it(tmp_path):
-    """File → Browse series…: the provider, the source, the search, the dataflow's dimensions and the codes chosen, the
-    Key line, Name and Load, as the page says them; what it loads is the page's address, recorded as Dataset.read."""
+def test_get_data_as_the_page_uses_it(tmp_path):
+    """Data → Get data…: the Source and its facet, the search, the dataflow's dimensions, the codes found by words and
+    chosen, the key line, the basket, Dataset and Read, as the page says them; what it reads is the page's address,
+    recorded as Dataset.read. The World Bank's countries, chosen in their list, become the address's option."""
     pytest.importorskip("PySide6.QtWidgets")
     from PySide6 import QtWidgets
 
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     from pymetrix import Dataset
-    from pymetrix.commands import Session
-    from pymetrix.ui.series_browser_qt import series_browser
+    from pymetrix.commands import LoadFromConnector, Session
+    from pymetrix import catalogues as K
+    from pymetrix.ui.get_data_qt import get_data
 
     text = _flat(PAGES["load-data-with-browse-series"].text)
     with _offline(tmp_path):
         s = Session()
-        b = series_browser(s)
-        labels = {w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QLabel)} | {  # without access keys
-            w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QPushButton)} | {w.title() for w in b.dialog.findChildren(QtWidgets.QGroupBox)}
-        assert {"Provider", "Source", "Search", "Name", "Load", "Add to Load from connector…", "Series key",
-                "FRED API key", "Countries (none: all)"} <= labels
-        assert "Ask again (skip the cache)" in {w.text().replace("&", "") for w in b.dialog.findChildren(QtWidgets.QCheckBox)}
-        provider = b.provider.itemText(b.provider.findData("sdmx"))
-        assert f"Provider: {provider}, Source: ECB" in text
-        b.set_provider("sdmx")
-        assert b.source_value() == "ECB"
-        b.search("exchange rates")
-        b.select_rows([0])
-        assert list(b.pickers) == ["FREQ", "CURRENCY", "CURRENCY_DENOM", "EXR_TYPE", "EXR_SUFFIX"]
+        g = get_data(s)
+        g.set_source("sdmx")
+        g.wait()
+        labels = {w.text().replace("&", "") for w in g.dialog.findChildren(QtWidgets.QLabel)} | {
+            w.text().replace("&", "") for w in g.dialog.findChildren(QtWidgets.QPushButton)}
+        assert {"Source", "Search", "Dataset", "Read", "Add key to basket"} <= labels
+        assert f"Source: {g.source.currentText()}" in text and "Source facet beside the search box ECB" in text
+        assert g.chosen_facets() == {"source": "ECB"}
+        g.search("exchange rates")
+        g.wait()
+        row = next(i for i, d in enumerate(g.results) if d.code == "ECB/EXR")
+        assert g.results[row].title == "Exchange Rates" and "Exchange Rates (Code: ECB/EXR)" in text
+        g.select_rows([row])
+        g.wait()
+        assert list(g.pickers) == ["FREQ", "CURRENCY", "CURRENCY_DENOM", "EXR_TYPE", "EXR_SUFFIX"]
+        assert ("CURRENCY", "GBP") in [(d, c) for d, c, _ in g.find_codes("pound")] and "(pound finds GBP)" in text
+        g.find_codes("")
         for dim, codes in (("FREQ", ["M"]), ("CURRENCY", ["USD", "GBP"]), ("CURRENCY_DENOM", ["EUR"]), ("EXR_TYPE", ["SP00"]),
                            ("EXR_SUFFIX", ["A"])):
-            b.choose(dim, codes)
+            g.choose(dim, codes)
             assert f"{dim}: {' and '.join(codes)}" in text
-        assert b.key_preview.text() == "sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A" and b.key_preview.text() in text
-        b.name.setText("fx")
-        b.load()
+        g.wait()
+        assert g.key_preview.text() == "sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A" and g.key_preview.text() in text
+        g.add_key()
+        g.wait()
+        g.name.setText("fx")
+        g.set_short_name(0, "fx_key")  # a key of several series keeps the reader's names whatever is typed
+        assert g.read() == ["fx"], g.last_error
         assert "fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')" in s.script()
         assert "fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')" in text
+        assert sorted(s["fx"].names) == ["gbp", "usd"]
         assert s["fx"].frame.sort_index(axis=1).equals(Dataset.read("sdmx://ECB/EXR/M.USD+GBP.EUR.SP00.A").frame.sort_index(axis=1))
-        b.dialog.close()
-
+        g.set_source("worldbank")
+        g.wait()
+        assert g.rows_box.title() == "Countries (none: all)" and "Countries list" in text
+        g.basket.clear()  # read: the next series in a basket of their own
+        g.add([K.Description("worldbank", "NY.GDP.MKTP.CD", title="GDP (current US$)")])
+        g.choose_rows(["WSM", "TON"])
+        g.name.setText("wb")
+        assert g.commands() == [LoadFromConnector("worldbank", "NY.GDP.MKTP.CD", name="wb", options="country=TON;WSM")]
+        g.dialog.close()
 
 def test_estimate_a_var(ran):
     """The VAR against statsmodels' on the same series: coefficients, the Cholesky factor of the residual covariance
@@ -1573,7 +1591,7 @@ def test_ctrl_k_finds_each_page(window):
     entries = window.palette_entries()
     for words, stem in (("residuals", "estimate-and-test-an-equation"), ("cointegration short", "cointegration-in-a-short-sample"),
                         ("dynare model", "bring-in-an-iris-or-dynare-model"), ("iris", "bring-in-an-iris-or-dynare-model"),
-                        ("browse series", "load-data-with-browse-series"), ("forecast round", "run-a-forecast-round"),
+                        ("get data", "load-data-with-browse-series"), ("forecast round", "run-a-forecast-round"),
                         ("backtest", "check-a-forecasts-record"), ("seasonally adjust", "seasonally-adjust-a-series"),
                         ("translate eviews program", "translate-an-eviews-program"), ("reconcile", "reconcile-components-to-a-total")):
         found = [e for e in rank(entries, words) if e.kind == "Help" and e.title == PAGES[stem].title]

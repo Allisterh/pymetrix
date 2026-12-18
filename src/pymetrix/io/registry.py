@@ -30,7 +30,7 @@ class Connector:
     ``codes`` says what goes after ``scheme://`` (with an example); ``start`` and ``end`` are the address's parameters
     for the first and last period ("" when the connector takes none); ``vintage`` is True when the reader honours
     ``Dataset.read(..., vintage=...)`` (the data as published on a day); ``search`` is True when its series can be
-    searched and browsed (``pymetrix.connectors.search``, File → Browse series…), with ``search_note`` saying what
+    searched and browsed (``pymetrix.connectors.search``, the catalogues of Data → Get data…), with ``search_note`` saying what
     that needs (an API key, say)."""
 
     label: str

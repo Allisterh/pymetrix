@@ -271,7 +271,7 @@ SKIPPED: dict[str, str] = {
     "measure-central-bank-communication": "its dialogs are the pymetrix-text plugin's own (Text → Tone…, Topic model…, "
                                           "Conceptual complexity…, Text to time series…), not core dialogs",
     "load-data-with-browse-series": "its steps read from the data services (the ECB, FRED, the World Bank) over the "
-                                    "network, and its first steps are in File → Browse series…, which is not a dialog "
+                                    "network, and its first steps are in Data → Get data…, which is not a dialog "
                                     "with fields",
     "run-a-script-in-the-app": "its steps are done in a Code window (open a script file, ▶ Run, Run selection, Save), "
                                "not in dialogs",

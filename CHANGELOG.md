@@ -91,8 +91,8 @@
   models) was Generalised impulse responses…; in Impulse responses…, Pesaran and Shin's scheme for a linear VAR reads
   **ordering-free (Pesaran-Shin)**. Steps and scripts are unchanged; Find anything finds the dialog by its old name.
 
-- **Shorter menus.** File keeps the ways data comes in together (Load data…, Load from connector…, Browse
-  series…, Refresh data…, New dataset…), puts the demo projects and example data in **File → Examples** (Open demo
+- **Shorter menus.** File keeps the ways data comes in together (Load data…, Load from connector…, Refresh
+  data…, New dataset…), puts the demo projects and example data in **File → Examples** (Open demo
   project…, Reload demo project, Load example data…), and has **Open result…** beside **Save result…**. **Autosave for
   recovery** moved from File to **Edit → Preferences…** (Recovery). The real-time data tools left Estimate → Mixed
   frequency for a new **Data → Real-time data** submenu: Vintages from ALFRED…, Import vintages…, Revision analysis…,
@@ -101,6 +101,13 @@
   **Estimate → After estimation**, and the evaluation of forecasts (Backtest… to Evaluate early-warning signals…) in
   **Forecast → Evaluate**. Help → Report a problem (alpha reviewers)… is now **Help → Report a problem…**. Every
   dialog keeps its name, so Find anything finds each as before; saved projects and scripts are unchanged.
+
+- **Get data is the one place to find series; File → Browse series… is gone.** Data → Get data… now has what only
+  Browse series had: the World Bank's countries, chosen in a Countries list (none: all) and read as
+  `country=TON;WSM`, and a box in the series key builder that finds a dataflow's codes by the words of their names and
+  descriptions. Find anything finds Get data by "browse series". A catalogue (`register_catalogue`) is the one way a
+  plugin adds search; `register_searcher` is the plumbing of the bundled catalogues. Projects and scripts are
+  unchanged: what Browse series loaded was a `Dataset.read` step.
 
 ### Fixed
 

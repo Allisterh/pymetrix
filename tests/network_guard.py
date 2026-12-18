@@ -2,7 +2,7 @@
 
 CI's runners have the network and a developer's machine usually does, so a test that fetches something for real
 passes there and fails, or skips quietly, everywhere else, and checks a provider's answer of the day rather than
-pymetrix. Tests use fakes and recorded fixtures instead (the ``net`` fixture of tests/test_series_browser.py, the
+pymetrix. Tests use fakes and recorded fixtures instead (the ``net`` fixture of tests/test_connector_search.py, the
 connectors' recorded answers, scripts/fetch_dynare_examples.py for files that may not be kept here).
 
 Importing this module puts the guard on ``socket``: a name lookup or a connection to a host that is not this machine

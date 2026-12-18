@@ -373,7 +373,7 @@ class ReadVintages(_Runs, Command):
     """Every vintage of a FRED series, as ALFRED keeps them: a table of reference periods by vintage date, with each
     period's first, second and latest release.
 
-    ALFRED needs a FRED API key (free from FRED): set FRED_API_KEY, or type it in File → Browse series… (kept for the
+    ALFRED needs a FRED API key (free from FRED): set FRED_API_KEY, or type it in Data → Get data… (kept for the
     session only, never saved; the step's code does not hold it). Give dates under Vintages for the data as they
     stood on those days only, instead of every vintage. ALFRED's answer is kept on disk (~/.pymetrix/cache/alfred,
     never the key): a day for every vintage, for good for vintages all in the past; Read ALFRED afresh (under Advanced)
@@ -407,7 +407,7 @@ class ReadVintages(_Runs, Command):
         for d in self._dates():
             errors += _day_errors(d, True)
         if not self.series.strip().lower().startswith("philly://") and not api_key("fred"):  # the Philadelphia Fed's needs none
-            errors.append("ALFRED needs a FRED API key: set FRED_API_KEY, or enter it in File → Browse series… (kept for this session only)")
+            errors.append("ALFRED needs a FRED API key: set FRED_API_KEY, or enter it in Data → Get data… (kept for this session only)")
         return errors
 
     def to_call(self) -> Any:
@@ -601,7 +601,7 @@ class ReleaseCalendarFromFred(_Runs, Command):
     day publishes the latest period ended before it, less the series' own delay (from its latest figure), and only a
     period's first day is kept (later days are revised estimates). Name each FRED series as the data name it, e.g.
     emp=PAYEMS, gdp=GDPC1 (an ID alone is named in lower case). Monthly, quarterly and annual series. FRED needs an
-    API key (free from FRED): set FRED_API_KEY, or type it in File → Browse series… (kept for the session only, never
+    API key (free from FRED): set FRED_API_KEY, or type it in Data → Get data… (kept for the session only, never
     saved; the step's code does not hold it). For releases FRED does not list, Release calendar… (Source: rules) gives the
     days by weekday and holiday rules.
     """
@@ -627,7 +627,7 @@ class ReleaseCalendarFromFred(_Runs, Command):
             if d:
                 errors += _day_errors(d, True)
         if not api_key("fred"):
-            errors.append("FRED needs an API key: set FRED_API_KEY, or enter it in File → Browse series… (kept for this session only)")
+            errors.append("FRED needs an API key: set FRED_API_KEY, or enter it in Data → Get data… (kept for this session only)")
         return errors
 
     def to_call(self) -> Any:

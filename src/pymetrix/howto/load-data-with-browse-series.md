@@ -4,48 +4,51 @@ audience: everyone, newcomers first
 order: 2
 ---
 
-# Load data with Browse series (FRED, IMF, ECB, Eurostat, World Bank)
+# Load data with Get data (FRED, IMF, ECB, Eurostat, World Bank)
 
-Find series at a data provider by searching or browsing, load them into the workspace as a dataset, and keep the
+Find series at a data provider by searching or browsing, read them into the workspace as a dataset, and keep the
 step so the script reads the same series again. The step recorded is the provider's address (`fred://GDPC1`), not
-the search, so the script runs without the browser. Data → Get data… does the same for every store at once (plugins'
+the search, so the script runs without the dialog. Data → Get data… works the same way for every store (plugins'
 too, such as PSETS), with facets, each series' metadata before it is read, and a basket of series to read together:
-see [Get data](pymetrix:topic/get-data).
+see [Get data](pymetrix:topic/get-data). (Until 0.1.0a30 these steps were in Browse series…, in the File menu.)
 
 ## Before you start
 
 - A connection to the internet. The providers' public web services are used; nothing else is installed.
-- What you are after, in the provider's terms. This page loads the ECB's monthly exchange rates of the US dollar and
+- What you are after, in the provider's terms. This page reads the ECB's monthly exchange rates of the US dollar and
   the pound sterling against the euro (dataflow `EXR`), US real GDP from FRED (`GDPC1`) and the World Bank's GDP in
   current dollars for Samoa and Tonga (`NY.GDP.MKTP.CD`).
 - For FRED, whether you will search. Reading a FRED series by its ID needs nothing; searching FRED needs a free API
-  key from the St. Louis Fed (set `FRED_API_KEY`, or type it in the browser, which keeps it for the session only).
+  key from the St. Louis Fed (set `FRED_API_KEY`, or type it in Get data's FRED API key box, which keeps it for the
+  session only unless Remember in the system keychain is ticked).
   The World Bank, the SDMX providers (the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS,
   the Bundesbank, the ILO, the UN Statistics Division) and DBnomics need no key.
 
 ## In the app
 
-1. File → Browse series…, with Provider: SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub, ABS, Bundesbank, ILO, UNSD or your own), Source: ECB. Type
-   `exchange rates` in the search box and press Search.
-2. Choose the row Exchange Rates (Code: ECB/EXR). Its dimensions appear under Series key, a box each. Choose FREQ:
-   M, CURRENCY: USD and GBP, CURRENCY_DENOM: EUR, EXR_TYPE: SP00 and EXR_SUFFIX: A. The Key line shows the address,
-   `sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A`; a dimension with nothing chosen takes any code.
-3. Name: fx, then Load. The dataset `fx` has a series per currency, `gbp` and `usd`, labelled with the ECB's titles.
-   Add to Load from connector… instead opens that dialog with the codes filled in, to give the first and last
-   periods or other options before loading.
+1. Data → Get data…, with Source: SDMX: central banks and statistics offices, and the Source facet beside the search
+   box ECB. Type `exchange rates` in the search box and press Search.
+2. Select the row Exchange Rates (Code: ECB/EXR). Its dimensions appear under Series key, a list each; the box above
+   them finds codes by words (`pound` finds GBP). Choose FREQ: M, CURRENCY: USD and GBP, CURRENCY_DENOM: EUR,
+   EXR_TYPE: SP00 and EXR_SUFFIX: A. The key line shows the address, `sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A`; a
+   dimension with nothing chosen takes any code.
+3. Add key to basket, then Dataset: fx and Read. The dataset `fx` has a series per currency, `gbp` and `usd`,
+   labelled with the ECB's titles. The box under the basket shows the step before it is read.
 4. A series whose code you know needs no browsing: File → Load from connector…, with Data service: fred, Series
    codes: GDPC1 and Save as: gdp.
 5. For the World Bank: Data service: worldbank, Series codes: NY.GDP.MKTP.CD, and under Advanced settings, Other
-   parameters: country=WSM;TON. Save as: wb. Several countries make a panel, by country and year. In Browse series…
-   the World Bank's countries are ticked in the Countries box instead.
+   parameters: country=WSM;TON. Save as: wb. Several countries make a panel, by country and year. In Get data
+   (Source: World Bank indicators) the countries are chosen in the Countries list instead; none chosen reads every
+   one.
 
-6. For Pacific data, Source: SPC (the Pacific Data Hub) lists the Pacific Community's dataflows, such as Consumer
-   Price Index (Inflation rate and Index) (`SPC/DF_CPI`) and national accounts; their keys are built the same way.
-7. DBnomics (Provider: DBnomics) gathers other providers' series. Search finds datasets; double-click one (or open it
-   in the tree, under its provider) and the Source becomes that dataset, such as `IMF/CPI`, so the next search is in its
-   series. Its dimensions in the tree (Reference Area › Fiji) narrow the series listed.
-8. Source: ABS (the Australian Bureau of Statistics), BBK (the Deutsche Bundesbank), ILO (ILOSTAT) or UNSD (the UN
-   Statistics Division: the SDG Global Database and UNdata) lists that provider's dataflows in the same way.
+6. For Pacific data, the SDMX Source facet SPC (the Pacific Data Hub) lists the Pacific Community's dataflows, such
+   as Consumer Price Index (Inflation rate and Index) (`SPC/DF_CPI`) and national accounts; their keys are built the
+   same way.
+7. DBnomics (Source: DBnomics) gathers other providers' series. Search finds datasets; double-click one (or open it
+   in the tree, under its provider) to list its series, such as those of `IMF/CPI`. Its dimensions in the tree
+   (Reference Area › Fiji) narrow the series listed.
+8. The Source facet ABS (the Australian Bureau of Statistics), BBK (the Deutsche Bundesbank), ILO (ILOSTAT) or UNSD
+   (the UN Statistics Division: the SDG Global Database and UNdata) lists that provider's dataflows in the same way.
 
 Each load is one line of View → Script, `fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')`,
 which reads the series afresh when the script runs.
@@ -103,8 +106,8 @@ au_cpi.meta.license                                                  # CC BY 4.0
 
 ## Pitfalls
 
-- **Searching FRED needs a key; reading it does not.** Without one the browser says so and the search returns
-  nothing. Type the key in the browser (FRED API key) or set `FRED_API_KEY`; it is never saved in the project.
+- **Searching FRED needs a key; reading it does not.** Without one Get data says so and the search returns
+  nothing. Type the key in Get data (FRED API key) or set `FRED_API_KEY`; it is never saved in the project.
 - **Series from one address must share a frequency.** `fred://GDPC1,UNRATE` (quarterly and monthly) is refused:
   load them as two datasets and convert one with Data → Transform → Convert frequency….
 - **The script reads the latest data; the project keeps what it read.** Run again next month, the script reads the
@@ -112,12 +115,12 @@ au_cpi.meta.license                                                  # CC BY 4.0
   Refresh data… reads the provider again when you want the revisions. To pin the script too, give FRED a Vintage (as
   published on) date: ALFRED keeps the data as published that day.
 - **Searches and lists are kept for a while.** Searches are cached for a day and lists of dataflows and codes for a
-  week; tick Ask again (skip the cache) in the browser, or pass `refresh=True`, when a provider has just added
+  week; tick Ask again (skip the cache) in Get data, or pass `refresh=True`, when a provider has just added
   something.
 - **DBnomics is not the source.** Cite the provider its series' source names (the IMF above), under the terms of use
   each keeps; DBnomics may lag the provider's own release, so check the last update against the provider's site.
 - **SDMX keys are positional.** Each dimension has its place in the key, in the dataflow's order; build it in the
-  browser or with `structure(...).address(...)` rather than by hand.
+  Get data's key builder or with `structure(...).address(...)` rather than by hand.
 
 ## See also
 

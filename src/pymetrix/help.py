@@ -1734,7 +1734,7 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     the nowcasters of the time were judged by.
 
     In the app: Masked periods under Advanced in the bridge equation, MIDAS and dynamic factor model dialogs; Data →
-    Real-time data → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in File → Browse series…:
+    Real-time data → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in Data → Get data…:
     kept for the session, never in the step's code), Revision analysis… (Next ▸ from a vintage table), Release
     calendar… (Source: a table, FRED with the same key, rules or vintages); Data → Transform → Apply transformation codes…. The Nowcast backtest by release day… and
     Track a nowcast… dialogs take the calendar (Release calendar) and weekly data (Weekly data) under Advanced, and the
@@ -2100,7 +2100,7 @@ add_topic("data-connectors", "Data connectors", """
     Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
     GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those
     plugins add. Statistics Canada and the Bank of Canada need no key; their series are
-    read by code (File → Browse series… does not search them). A series read through
+    read by code (Data → Get data… does not search them). A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…
@@ -2116,37 +2116,24 @@ add_topic("data-connectors", "Data connectors", """
     Refresh data… reads the sources again, runs again the steps that changed the data
     and recomputes the results that use it.
 
-    File → Browse series… finds the codes: choose a provider, search by words and pick
-    from the results (title, code, frequency, units, first and last period, last
-    update, with the provider's notes beside them), or browse FRED's categories, the
-    World Bank's sources, topics and countries (a long topic has a folder for each
-    indicator-code prefix, NY., SL., ...), DBnomics' providers and datasets (a dataset's
-    dimensions narrow its series; opening a dataset makes it the Source, so a search is
-    in its series), or an SDMX provider's dataflows: in the
-    provider's own category folders where it publishes useful ones, else in a folder for
-    each family such as the IMF's "Monetary and Financial Statistics (MFS)" (newest
-    releases first), else by the first part of their IDs (Eurostat's nama_, prc_); the
-    tree's header says which, and the search box's words filter it as you type. Click a
-    column's heading to sort the results (a third click returns to the provider's order,
-    FRED's relevance for a search). With
-    a dataflow chosen, the search box searches its codes' names and descriptions ("In
-    WEO's codes" beside Search; untick it to search dataflows), and double-clicking a
-    code found, or Enter, chooses it. A dimension whose codes cannot be loaded says why
-    and takes typed codes. For SDMX, a dataflow's dimensions each get a list of codes, and the series key is
-    previewed as it is built (a dimension with nothing chosen is any code). Load reads
-    the series at once, recorded as Dataset.read with the address, so the script replays
-    without the browser; Add to Load from connector… opens that dialog with the codes
-    filled in, to add periods, a vintage or options. In code:
-    pymetrix.connectors.search("worldbank", "gdp per capita"), browse(...) and
-    structure("sdmx", "ECB/EXR").key(FREQ="M", CURRENCY=["USD", "GBP"]).
+    Data → Get data… finds the codes (see Get data): choose the Source, search by words
+    or browse its tree (FRED's categories, the World Bank's sources and topics, a long
+    topic in a folder for each indicator-code prefix, NY., SL., ...; DBnomics' providers
+    and datasets; an SDMX provider's dataflows, in the provider's own category folders
+    where it publishes useful ones, else in a folder for each family such as the IMF's
+    "Monetary and Financial Statistics (MFS)", else by the first part of their IDs), and
+    see each series' metadata before reading it. For SDMX, a dataflow's dimensions each
+    get a list of codes, which a box above them narrows to the codes whose names or
+    descriptions hold its words; the series key is previewed as it is built (a dimension
+    with nothing chosen is any code). The World Bank's countries are chosen in their own
+    list (none: all). Read records Dataset.read with the address, so the script replays
+    without the dialog. In code: pymetrix.connectors.search("worldbank", "gdp per
+    capita"), browse(...) and structure("sdmx", "ECB/EXR").key(FREQ="M", CURRENCY=["USD",
+    "GBP"]).
 
-    Data → Get data… does the same for every store with a catalogue, plugins' included,
-    with facets, a page of results at a time, each series' metadata and licence before
-    it is read, and a basket of series to read together (see Get data).
-
-    FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in the
-    browser, where it is kept for the session only (or in Get data, which can keep it in
-    the system keychain). Reading FRED series by ID needs none.
+    FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in Get
+    data, where it is kept for the session (or, ticked, in the system keychain). Reading
+    FRED series by ID needs none.
     Searches are kept on disk for a day and lists of categories, indicators, dataflows
     and structures for a week (in ~/.pymetrix/cache/connectors), so browsing again is
     quick; tick "Ask again" to skip them. A key is never written there.
@@ -2170,6 +2157,11 @@ add_topic("get-data", "Get data: browse and search data stores", """
     read: title, units, frequency, first and last observation, last update, the source
     and its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX
     dataflow shows its dimensions instead: choose codes for each and Add key to basket.
+    The box above them finds codes by words (united states, current account) in their
+    names and descriptions, so a long list such as the IMF's countries need not be
+    scrolled. The World Bank's indicators are read for every country unless some are
+    chosen in its Countries list (none: all), which becomes country=TON;WSM in the
+    address. (Browse series…, in File until 0.1.0a30, did these two.)
 
     Double-click a series, or Add to basket, to collect it. Each series in the basket
     has a short name made from its code (PCPI_LOC.M becomes pcpi_loc_m); edit it

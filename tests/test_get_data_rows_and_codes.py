@@ -1,4 +1,4 @@
-"""Data → Get data… took over what File → Browse series… alone did (0.1.0a30): the World Bank's countries chosen as
+"""Data → Get data… took over what Browse series… (in File until 0.1.0a30) alone did: the World Bank's countries chosen as
 the rows to read, and a dataflow's codes found by the words of their names. Every request is answered from recorded
 responses (test_catalogues' ``net``); no network."""
 

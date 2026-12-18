@@ -76,7 +76,7 @@ def test_menus_group_by_task_and_tidy_their_separators():
     examples = next(e for e in menu_entries("File", infos) if e.kind == "submenu" and e.label == "Examples")
     assert [e.action or e.label for e in examples.entries if e.kind != "separator"] == ["open-demo", "reload-demo", "Load example data…"]
     core = [i for i in infos if i.cls.__module__.startswith("pymetrix.")]  # plugins add lines of their own
-    for top, lines in (("File", 9), ("Estimate", 17), ("Forecast", 11)):  # lines of the menu itself, a submenu one
+    for top, lines in (("File", 8), ("Estimate", 17), ("Forecast", 11)):  # lines of the menu itself, a submenu one
         assert sum(e.kind != "separator" for e in menu_entries(top, core)) == lines, top  # Estimate 21, Forecast 18 in 0.1.0a29
 
 

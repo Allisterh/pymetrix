@@ -1444,7 +1444,7 @@ one. `Theta` and `STLForecast` are simple, strong benchmarks. All three backtest
 
 ## Data from FRED, the World Bank and SDMX services
 
-Task page: [Load data with Browse series (FRED, IMF, ECB, Eurostat, World Bank)](../src/pymetrix/howto/load-data-with-browse-series.md).
+Task page: [Load data with Get data (FRED, IMF, ECB, Eurostat, World Bank)](../src/pymetrix/howto/load-data-with-browse-series.md).
 
 
 ```python
@@ -1521,39 +1521,32 @@ Dataset.read(found[0].address)
 ```
 
 Every result is a `SeriesInfo`: code, title, frequency, units, first and last period, last
-update and notes, where the provider gives them. **File → Browse series…** does the same in
-the app: choose the provider, search or browse, select one or more series (for SDMX, a
-dataflow, then codes for each dimension, with the key previewed), and **Load** them at once
-or **Add to Load from connector…** to add periods, a vintage or options. Either way the step
-recorded is `Dataset.read(address)`, so the script replays without the browser. A saved project keeps the data as
-it was read and opens with it, whatever the provider has revised since; **File → Refresh data…**
-(`session.refresh("fx")`) reads it again, runs again the steps that changed it and recomputes what uses it. An SDMX
-provider's dataflows are in the provider's own folders where it publishes them (its SDMX
-category schemes, such as the ECB's "Monetary and financial statistics › Balance sheet items";
-dataflows in none are under "Other"). Where it publishes none, or they put nearly everything in
-one folder, the dataflows are grouped by family, such as the IMF's "Monetary and Financial
-Statistics (MFS)", with dated releases newest first, else by the first part of their ID
-(Eurostat's `nama_`, `prc_`), else listed by name; the tree's header says which ("Browse · by
-category"). A row's tooltip gives its full name and dataflow ID, and the search box's words
-filter the tree as you type, opening the folders down to each match. A long World Bank topic
-or source has a folder for each indicator-code prefix (`NY.`, `SL.`, `SP.`…). DBnomics browses its providers, their
-folders and datasets, then a dataset's dimensions (a code of one narrows the series listed); opening a dataset, or
-double-clicking one a search found, makes it the Source, so the search box then searches its series. Click a column's
-heading to sort the results by it (again for the reverse, a third time for the provider's own
-order: FRED's relevance for a search).
-Once a dataflow is chosen, the search box searches its codes' names and descriptions instead
-(the "In WEO's codes" box beside Search shows this; untick it to search dataflows again), and
-a code found is chosen by double-clicking it or pressing Enter. A dimension whose codes cannot
-be loaded says why in its box and takes codes typed with `+` between them.
+update and notes, where the provider gives them. **Data → Get data…** does the same in
+the app (see [Get data](#get-data-browsing-every-store)): choose the Source, search or browse, select one or more
+series (for SDMX, a dataflow, then codes for each dimension, with the key previewed), put them in the basket and
+**Read** them. The step recorded is `Dataset.read(address)`, so the script replays without the dialog. A saved
+project keeps the data as it was read and opens with it, whatever the provider has revised since; **File → Refresh
+data…** (`session.refresh("fx")`) reads it again, runs again the steps that changed it and recomputes what uses it. An
+SDMX provider's dataflows are in the provider's own folders where it publishes them (its SDMX category schemes, such
+as the ECB's "Monetary and financial statistics › Balance sheet items"; dataflows in none are under "Other"). Where it
+publishes none, or they put nearly everything in one folder, the dataflows are grouped by family, such as the IMF's
+"Monetary and Financial Statistics (MFS)", with dated releases newest first, else by the first part of their ID
+(Eurostat's `nama_`, `prc_`), else listed by name. A long World Bank topic or source has a folder for each
+indicator-code prefix (`NY.`, `SL.`, `SP.`…), and the World Bank's countries are chosen in their own list (none: all
+of them). DBnomics browses its providers, their folders and datasets, then a dataset's dimensions (a code of one
+narrows the series listed); double-clicking a dataset lists its series. Once a dataflow is chosen, the box above its
+dimensions finds codes by the words of their names and descriptions (`united states`, `current account`), each list
+keeping only its codes that hold them and the codes chosen. A dimension whose codes cannot be loaded says why and
+takes codes typed with `+` between them. (Browse series…, in File until 0.1.0a30, did this.)
 
 FRED's search uses its web service, which needs a free API key: set `FRED_API_KEY`, or type it
-in the browser (kept for the session only, never saved). Reading FRED series by ID needs
+in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID needs
 none. A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
 the project and a result's provenance leave it out, so replaying the step (or opening the project elsewhere) uses
 `FRED_API_KEY` or `connectors.set_api_key` there. Typed code that holds a key as text is recorded with `None` in its
 place, and errors and problem reports show `***` for any key, `api_key=`/`token=` value or Authorization header. Searches are kept for a day and lists of categories, indicators, dataflows and
 structures for a week, in `~/.pymetrix/cache/connectors` (under `$PYMETRIX_HOME` if set);
-`refresh=True` (the browser's "Ask again") asks the provider afresh, `connectors.clear_cache()`
+`refresh=True` (Get data's "Ask again") asks the provider afresh, `connectors.clear_cache()`
 empties it and `connectors.configure_cache(search_ttl=..., metadata_ttl=..., enabled=...)`
 changes it. Requests are kept by their address with any key taken out. An institution's SDMX
 service becomes searchable with `register_sdmx_provider(name, url, structure_url=..., agency=...)`.
@@ -1629,7 +1622,9 @@ def register() -> None:                                          # the pymetrix.
 ```
 
 It is registered through the same `pymetrix.io` entry point as the reader, so the same trust rules apply: a plugin
-that is not enabled registers neither. File → Browse series… now asks each provider through the same catalogues.
+that is not enabled registers neither. A catalogue is the one way a plugin adds search: `register_searcher`
+(`pymetrix.connectors`) is the plumbing the bundled catalogues are built on, and nothing in the app shows a searcher
+registered alone.
 Saved requests (`DataRequest`) and snapshots of the data read are the design's second phase, not built yet
 ([plugins.md](design/plugins.md#proposal-for-decision-1-browsing-series-and-requests-kept-for-reuse)).
 
@@ -2112,7 +2107,7 @@ or, for a target derived from quarterly series with vintages (`gy = 400*dlog(gdp
 of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
-data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or File → Browse series…,
+data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
 never in the step's code), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**

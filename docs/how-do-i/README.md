@@ -15,8 +15,8 @@ New to PyMetrix? In the app, **Help → Start here** opens the Start window's to
 a demo project where there is one, and the page that takes it step by step. The same pages, by task:
 
 - Forecast: [Run a forecast round](../../src/pymetrix/howto/run-a-forecast-round.md) (demo `forecast_round`)
-- Data: [Load data with Browse series](../../src/pymetrix/howto/load-data-with-browse-series.md) (or Data → Get data…,
-  for every store at once: the help topic *Get data*)
+- Data: [Load data with Get data](../../src/pymetrix/howto/load-data-with-browse-series.md) (Data → Get data…, for
+  every store: the help topic *Get data*)
 - Estimation: [Estimate an equation and test its residuals](../../src/pymetrix/howto/estimate-and-test-an-equation.md) (demo `consumption`)
 - Nowcasting: [Nowcast GDP](../../src/pymetrix/howto/nowcast-gdp.md)
 - Models: [Bring an IRIS or Dynare model across](../../src/pymetrix/howto/bring-in-an-iris-or-dynare-model.md) (demo `policy_and_nonlinear`, the `pymetrix-macro` plugin)
@@ -27,7 +27,7 @@ a demo project where there is one, and the page that takes it step by step. The 
 The tasks most readers meet first are at the top:
 
 - [Estimate an equation and test its residuals](../../src/pymetrix/howto/estimate-and-test-an-equation.md)
-- [Load data with Browse series (FRED, IMF, ECB, Eurostat, World Bank)](../../src/pymetrix/howto/load-data-with-browse-series.md)
+- [Load data with Get data (FRED, IMF, ECB, Eurostat, World Bank)](../../src/pymetrix/howto/load-data-with-browse-series.md)
 - [Estimate a VAR, then impulse responses and a forecast](../../src/pymetrix/howto/estimate-a-var.md)
 - [Bring an IRIS or Dynare model across, then check and solve it](../../src/pymetrix/howto/bring-in-an-iris-or-dynare-model.md) (the `pymetrix-macro` plugin)
 - [Run a forecast round: baseline, judgement, scenarios, report](../../src/pymetrix/howto/run-a-forecast-round.md)
@@ -61,7 +61,7 @@ IRIS or Dynare), **code** (people who work in Python first), **forecasters** (fo
 | # | Task | Audience | Starts from | Status |
 |---|------|----------|-------------|--------|
 | 1 | Estimate an equation and test its residuals | new, EViews | Estimate → Equation… | written |
-| 2 | Load data with Browse series (FRED, IMF, ECB, Eurostat, World Bank) | new, everyone | File → Browse series… | written |
+| 2 | Load data with Get data (FRED, IMF, ECB, Eurostat, World Bank) | new, everyone | Data → Get data… | written |
 | 3 | Estimate a VAR, then impulse responses and a forecast | EViews, IRIS/Dynare | Estimate → VARs and local projections → VAR… | written |
 | 4 | Bring an IRIS or Dynare model across, then check and solve it (the `pymetrix-macro` plugin) | IRIS/Dynare | Model → Import → IRIS file… | written |
 | 5 | Run a forecast round: baseline, judgement, scenarios, report | forecasters | Forecast → Make round… | written |
