@@ -153,6 +153,9 @@
   intercept (`y ~ x - 1`), not with a regressor named `-1` beside the constant, which pymetrix refused as collinear.
   A term taken out with a leading minus (`y ~ x + -z`) is left out, saying so.
 
+- **pymetrix-macro 0.1.0a5 and pymetrix-eviews 0.1.0a6** carry this release's changes to them (the Kalman filter
+  dialog's Start and End on an estimated model; EViews's `testadd`). Both still need pymetrix 0.1.0a29 or later.
+
 ### Documentation
 
 - **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
