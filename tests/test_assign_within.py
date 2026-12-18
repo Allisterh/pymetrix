@@ -217,7 +217,7 @@ def test_generate_series_checks_and_schema(quarterly):
     s.objects["data"] = quarterly
     assert GenerateSeries("y", "1", within="pre", start="2000Q1", keep_updated=False).validate(s) == [
         "Within: choose a named sample or give periods, not both"]
-    assert "Keep updated" in GenerateSeries("y", "1", keep_updated=True, start="2000Q1").validate(s)[0]
+    assert "Keep up to date" in GenerateSeries("y", "1", keep_updated=True, start="2000Q1").validate(s)[0]
     assert GenerateSeries("y", "1", within="nope", keep_updated=False).validate(s) == ["no sample named 'nope'"]
     assert GenerateSeries("y", "1", start="2000Q1", keep_updated=False).validate(s) == []
     # schema 3: a step saved at schema 2 opens with the Within fields empty and gives the same code as before
