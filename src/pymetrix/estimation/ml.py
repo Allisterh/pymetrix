@@ -18,7 +18,6 @@ from scipy.special import expit, gammaln, log_ndtr
 
 from pymetrix._lazy import stats as sps
 
-from .._planned import planned
 from ..errors import SpecificationError
 from ..forms import Widget
 from ..plugins import register
@@ -133,7 +132,9 @@ class ML:
         if isinstance(family, limited.LIMITED):
             return limited.estimate(self, eq, data, span, where, weights, missing)
         if not isinstance(family, (Logit, Probit, Poisson, CLogLog)):
-            planned(f"ML for {type(family).__name__}", 5)
+            raise SpecificationError(f"ML does not estimate the {type(family).__name__} family: it takes Logit, Probit, "
+                                     "Poisson, CLogLog and the limited dependent variable families (use OLS for a "
+                                     "Gaussian equation)")
         if self.cov == "hac":
             raise SpecificationError("ML supports cov='classic', 'white', 'opg' or Cluster(...)")
         if eq.form != "linear":

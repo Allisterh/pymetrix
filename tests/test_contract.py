@@ -121,10 +121,7 @@ def test_errors_are_still_the_built_in_kinds(ts):
     with pytest.raises(PyMetrixError):
         templates.new_keynesian(phi_pi=0.5).solve()
     assert issubclass(SpecificationError, ValueError) and issubclass(DataError, ValueError)
-    with pytest.raises(pymetrix.PlannedError):
-        from pymetrix._planned import planned
-
-        planned("something", 9)
+    assert issubclass(pymetrix.PlannedError, NotImplementedError)
 
 
 def test_validation_finds_problems_and_passes_clean_data(ts, panel):

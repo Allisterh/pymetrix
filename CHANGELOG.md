@@ -49,6 +49,10 @@
   `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
   it; see [Releasing](docs/releasing.md).
 
+- **Refusals say what is supported.** Four refusals that said a feature was "planned for build stage" 3 or 5 (ML with
+  a family it does not know, a VAR estimated by another method, a panel VAR given `method=`, an identification a VAR
+  does not take) now raise `SpecificationError` naming what is taken. `PlannedError` stays for code that catches it.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
@@ -129,6 +133,13 @@
 - **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
   no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
   no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
+
+### Removed
+
+- **The `jax` extra and `pymetrix.backend`.** The extra installed JAX for a switch (`set_backend("jax")`) that only
+  refused; nothing used either. `pip install "pymetrix[jax]"` now warns that the extra is unknown.
+- **`.sav` files are no longer taken when dropped on the app's window:** there is no reader for SPSS files, so Load
+  data could only fail on one.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 
