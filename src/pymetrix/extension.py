@@ -156,6 +156,8 @@ from a code.
 (through the MCP server, where ``commands.events.acting`` marks it), as ``proposed_by`` names the assistant that
 proposed one; both are saved with the project and noted in the script. ``ExportReport`` writes a "Use of AI" section
 from them (``Report.ai_use``), and an ``AIUseNote`` adds a plugin's own lines to it.
+It also lists ``pymetrix.ext.connectors`` among the stable modules, so a plugin that downloads files itself caps
+them at the limit the core's connectors use (``download_limit``, ``DownloadTooLarge``: both there since 0.1.0a29).
 """
 
 from __future__ import annotations
@@ -168,7 +170,8 @@ from typing import Any
 STABLE = ("pymetrix", "pymetrix.extension", "pymetrix.errors", "pymetrix.data", "pymetrix.output", "pymetrix.figures",
           "pymetrix.estimation", "pymetrix.statespace", "pymetrix.metadata", "pymetrix.commands",
           "pymetrix.translation", "pymetrix.disclosure",  # pymetrix.translation: 1.11; pymetrix.disclosure: 1.13
-          "pymetrix.expr", "pymetrix.mcmc", "pymetrix.nuts")  # 1.16: the expression language, the samplers and NUTS
+          "pymetrix.expr", "pymetrix.mcmc", "pymetrix.nuts",  # 1.16: the expression language, the samplers and NUTS
+          "pymetrix.ext.connectors")  # 1.18: the download limit, for plugins' own downloads
 
 # what plugins need from pymetrix's inside, under public names: name -> (module, attribute), loaded on first use
 _PUBLIC = {

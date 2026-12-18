@@ -1,6 +1,7 @@
 """The assistant's part of a report's "Use of AI" (pymetrix's AIUseNote, extension API 1.18), from its record: the
 questions and the model, what was sent, the tables sent, and what became of the proposals."""
 
+import pytest
 from pymetrix_assistant import audit, register
 
 from pymetrix import plugins
@@ -43,6 +44,8 @@ def test_a_local_model_is_said_to_keep_everything_on_the_computer():
 
 
 def test_registered_its_lines_reach_the_report(tmp_path):
+    if "ai_use" not in plugins.GROUPS:  # its floor, pymetrix 0.1.0a29, has extension API 1.17: nothing to register with
+        pytest.skip("needs a pymetrix with extension API 1.18 (the report's statement of AI use)")
     saved = dict(plugins.registry("ai_use")._entries)
     try:
         register()
