@@ -157,7 +157,7 @@ experimental.
 | [pymetrix-macro](packages/pymetrix-macro/README.md) | DSGE models: rational-expectations solution, OccBin, regimes, estimation (Kalman, particle, MH, SMC, NUTS), DSGE-VAR, optimal policy, sweeps, Dynare and IRIS files (in the core until 0.1.0a25) | PyPI 0.1.0a4, in `[all]` |
 | [pymetrix-r](packages/pymetrix-r/README.md) | R scripts translated into pymetrix scripts, without R | PyPI 0.1.0a1, `[r]`; not yet in `[all]` |
 | [pymetrix-fiscal](packages/pymetrix-fiscal/README.md) | Debt sustainability analysis and cyclically adjusted balances | PyPI 0.1.0a2, in `[all]` |
-| [pymetrix-ha](packages/pymetrix-ha/README.md) | Heterogeneous-agent models (Krusell-Smith, HANK) by sequence-jacobian | PyPI 0.1.0a2, `[ha]`; not in `[all]` (numba) |
+| [pymetrix-ha](packages/pymetrix-ha/README.md) | Heterogeneous-agent models (Krusell-Smith, HANK) by sequence-jacobian | PyPI 0.1.0a1, `[ha]`; not in `[all]` (numba) |
 | [pymetrix-text](packages/pymetrix-text/README.md) | Text as data for policy communication: corpora, tf-idf and similarity, dictionary tone, readability and jargon, topic models and conceptual complexity, as dated series | PyPI 0.1.0a1, `[text]`; not yet in `[all]` |
 | [pymetrix-official-stats](packages/pymetrix-official-stats/README.md) | Official statistics production: a consumer price index and quarterly national accounts, with every step recorded | PyPI 0.1.0a1, `[official-stats]`; not yet in `[all]` |
 | [pymetrix-psets](packages/pymetrix-psets/README.md) | Series read from a PSETS database, with their vintages | from a clone, with PSETS |

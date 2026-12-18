@@ -42,7 +42,9 @@
 ### Changed
 
 - **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
-  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release.
+  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release. They
+  also carry this release's changes to them: the Kalman filter dialog's Start and End on an estimated model
+  (pymetrix-macro) and EViews's `testadd` (pymetrix-eviews).
 
 - **The code itself is checked in CI:** a `lint` job runs ruff's bug-finding rules over the repository and mypy over a
   first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
@@ -144,19 +146,14 @@
 - **Extension API 1.18 (additive):** `CommandRecord.agent`, `Report.ai_use`, and the `ai_use` group (`AIUseNote`), where
   a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
 
-- **pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text are ready for their first release** (0.1.0a2
-  for pymetrix-ha, 0.1.0a1 for the others; tags `pymetrix-<plugin>-v<version>`): each builds, passes `twine check`, and its README and the docs say how to
+- **pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text are ready for their first release** (0.1.0a1
+  each, tags `pymetrix-<plugin>-v0.1.0a1`): each builds, passes `twine check`, and its README and the docs say how to
   install it from PyPI (`pip install "pymetrix[ha]"`, `[official-stats]`, `[r]`, `[text]`). None is in `[all]` until
   it is on PyPI, and pymetrix-ha stays out of it after (numba). pymetrix-psets stays unpublished, since PSETS is
   private; its version is now an alpha, 0.1.0a1, as every other plugin's is.
 - **pymetrix-r reads a leading `-1` in a formula as R does:** `lm(y ~ -1 + x)` and `y ~ x + -1` are fitted without an
   intercept (`y ~ x - 1`), not with a regressor named `-1` beside the constant, which pymetrix refused as collinear.
   A term taken out with a leading minus (`y ~ x + -z`) is left out, saying so.
-
-- **pymetrix-macro 0.1.0a5, pymetrix-eviews 0.1.0a6 and pymetrix-ha 0.1.0a2** carry this release's changes to them
-  (the Kalman filter dialog's Start and End on an estimated model; EViews's `testadd`; the heterogeneous-agent dialog
-  marked experimental). pymetrix-ha has not been published before, so 0.1.0a2 is its first release. All three still
-  need pymetrix 0.1.0a29 or later.
 
 ### Documentation
 
