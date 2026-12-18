@@ -446,7 +446,7 @@ an audit of the nowcasting workflow against central-bank practice):
   delay changes, or one that publishes several periods at once; weekly and daily series are not read. The BEA's and
   BLS's own schedules and other countries' release calendars are not read; rules know US federal holidays, bank
   holidays in England and Wales and TARGET2's closing days (Scotland's and Northern Ireland's, other countries' and a
-  statistical office's own closures are given as `holidays=`), and the Release calendar from rules dialog offers
+  statistical office's own closures are given as `holidays=`), and Release calendar… with Source: rules offers
   each of the three or none.
 - **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key) and the Philadelphia Fed's Real-Time Data
   Set for Macroeconomists (`philly://ROUTPUT`, no key), several series in turn and with an on-disk cache (a day for

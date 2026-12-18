@@ -2184,10 +2184,19 @@
   "start": "<required>"
  },
  "command pymetrix:release_calendar_from_table (schema 1)": {
+  "first": "",
+  "first_day": "",
+  "holidays": "US federal",
+  "last": "",
+  "last_day": "",
   "linked": false,
   "name": "calendar",
-  "path": "<required>",
-  "releases": ""
+  "path": "",
+  "releases": "",
+  "rules": "",
+  "series": "",
+  "source": "a table",
+  "vintages": ""
  },
  "command pymetrix:release_calendar_from_vintages (schema 1)": {
   "name": "calendar",

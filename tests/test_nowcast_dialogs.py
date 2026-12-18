@@ -280,8 +280,7 @@ def test_menus_next_steps_and_display_names(data, alfred):
                         ("NowcastQuantiles", "Quantile nowcast and growth at risk…"), ("FitTargetedPredictors", "Targeted predictors…"),
                         ("FitMixedFrequencyBVAR", "Mixed-frequency BVAR…"), ("WeeklyToMonthly", "Weekly to monthly…"),
                         ("ReadVintages", "Vintages from ALFRED…"), ("AnalyseRevisions", "Revision analysis…"),
-                        ("ReleaseCalendarFromTable", "Release calendar from a table…"),
-                        ("ReleaseCalendarFromFred", "Release calendar from FRED…"), ("ReleaseCalendarFromRules", "Release calendar from rules…")):
+                        ("ReleaseCalendarFromTable", "Release calendar…")):
         assert paths[name] == f"Estimate → Mixed frequency → {label}"
     assert paths["ApplyTransformCodes"] == "Data → Transform → Apply transformation codes…"
     q, m = data

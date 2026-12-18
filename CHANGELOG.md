@@ -65,6 +65,12 @@
   values. The two retired dialogs stay registered, so projects and scripts that use them still run, and Find anything
   finds Calculate series… by their names. The How do I pages that used them now use Calculate series….
 
+- **One Release calendar… dialog, with a Source.** The four dialogs Release calendar from a table…, from FRED…, from
+  rules… and from vintages… are one, whose **Source** (a table, FRED, rules or vintages) shows the fields each had;
+  each source records the call its own dialog did. Steps saved with any of the four still open and run: the three
+  others stay registered out of the menus, and a step saved from a table reads its table, as before. Find anything
+  finds the dialog by the old names.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

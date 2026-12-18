@@ -287,7 +287,7 @@ change it); check that convention against your own use before reading a nowcast 
   Projects keep a copy of the file, so a revised file does not change a saved project's vintages.
 - **Fixed lags misdate releases.** Offices publish on set weekdays and move around holidays: give the actual dates
   as a `ReleaseCalendar` (`calendar=` in `as_of`, the backtest and tracking), which also groups series published
-  together so news adds up by release. Rules (`ReleaseCalendar.from_rules`, Release calendar from rules…) skip US
+  together so news adds up by release. Rules (`ReleaseCalendar.from_rules`, Release calendar… (Source: rules)) skip US
   federal holidays by default, or bank holidays in England and Wales (`holidays="UK"`) or the euro area's TARGET2
   closing days (`holidays="TARGET"`: Skip holidays in the dialog).
 - **A series made from others is out when the last of them is.** `as_of` dates a derived series (`gip =

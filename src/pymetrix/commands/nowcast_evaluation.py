@@ -73,7 +73,7 @@ def _all_names(session: Session, *datasets: str) -> list[str]:
     return [n for d in datasets if d and d in session.objects for n in getattr(session.objects[d], "names", [])]
 
 
-_CALENDAR_HELP = ("the actual release day of each figure (Release calendar from a table…); empty = each series' fixed "
+_CALENDAR_HELP = ("the actual release day of each figure (Release calendar…); empty = each series' fixed "
                   "publication lag")
 _WEEKLY_HELP = ("weekly or daily series, made monthly on each day from what was known then (complete months' means, and "
                 "the month so far as name_mtd) and put beside the monthly data; empty = none")

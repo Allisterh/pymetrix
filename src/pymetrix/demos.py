@@ -910,7 +910,7 @@ def _gdp_nowcast(s: Any, live: bool = False) -> None:
     change in real GDP's log, an annual rate. The growth rates are kept updated (derived series), so the data as known
     on a day, and each vintage, recompute them from the levels then published.
 
-    Release calendar from vintages dates each figure by the day ALFRED's vintages first hold it, its actual release
+    Release calendar… with Source: vintages dates each figure by the day ALFRED's vintages first hold it, its actual release
     day (June 2025's payrolls on 3 July, the day before the holiday). A vintage that only revised earlier figures
     dates nothing: the calendar holds first releases, and revisions stay in the vintages, where the backtests and the
     tracking read them on the day they came out. Figures published before June 2021 are all dated by the archive's

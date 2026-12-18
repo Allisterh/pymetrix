@@ -2114,8 +2114,8 @@ of their vintages; a quarter without that release is not scored.
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Estimate → Mixed
 frequency → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or File → Browse series…,
 never in the step's code), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
-**Release calendar from a table…**, **from FRED…** and **from rules…** (`ReleaseCalendar.from_table`, `from_fred`,
-`from_rules`); **Data → Transform → Apply transformation codes…**
+**Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
+`from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).
 
 `nowcast_refresh` runs the models headless from a TOML or JSON specification and appends the day's nowcasts, bands

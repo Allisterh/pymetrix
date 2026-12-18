@@ -356,7 +356,7 @@ def _day_errors(text: str, required: bool) -> list[str]:
 
 _RELEASE_LAGS_HELP = ("publication lags in days after the period ends, for series whose metadata has none or to try "
                       "others: ip=45, pmi=1; empty = each series' own (Variable.release_lag)")
-_CALENDAR_HELP = ("the actual release day of each figure (Release calendar from a table…); empty = estimated from each series' "
+_CALENDAR_HELP = ("the actual release day of each figure (Release calendar…); empty = estimated from each series' "
                   "fixed publication lag, as are figures the calendar does not list")
 
 
@@ -426,7 +426,7 @@ class DataAsOf(Command):
     the values as they were published then, "Use historical vintage": load the vintage from the provider (File →
     Load from connector…, Vintage) or give the vintages to the backtest.
 
-    A value counts as released on the day the Release calendar gives (Release calendar from a table…); without
+    A value counts as released on the day the Release calendar gives (Release calendar…); without
     one, or for a figure it does not list, on the last day of its period plus the series' publication lag (from
     its metadata, or given under Advanced), an estimate. The result records the day, the release dates used and
     that it is masked rather than a vintage: its Overview, the results made from it and their reports say so. Run

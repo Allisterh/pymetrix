@@ -475,11 +475,22 @@ def _releases(text: str) -> dict[str, list[str]] | None:
     return out or None
 
 
-@command(menu="Estimate/Release calendar from a table...")
+_SOURCES = ("a table", "FRED", "rules", "vintages")
+
+
+@command(menu="Estimate/Release calendar...")
 @dataclass(frozen=True)
 class ReleaseCalendarFromTable(_Runs, Command):
-    """The day each figure was (or will be) published, from a table: a CSV file with a series (or release) column, a
-    period (2025-01, 2025Q1) and the release date.
+    """The day each figure was (or will be) published, from the Source chosen: a table, FRED's release calendar, rules
+    (a weekday or a day of the month) or vintages.
+
+    A table is a CSV file with a series (or release) column, a period (2025-01, 2025Q1) and the release date. FRED
+    gives each series' release days, past and scheduled (it needs an API key). Rules give the days of releases no
+    table or provider lists: name: rule; name: rule, each rule one of first (second, third, fourth, last)
+    Monday...Sunday, first (2nd, 3rd... last) business day, day 28 or about the 28th, in the month after the period
+    (add ", 2 months after" for a later month), skipping weekends and the holidays chosen. Vintages give the day each
+    figure was first published: the first vintage in which it has a value. Each source works as its own dialog did
+    until 0.1.0a30 (Release calendar from a table, from FRED, from rules and from vintages), and records the same call.
 
     A row may name a release instead of a series (the Employment Situation, for payrolls, unemployment and hours):
     Releases lists each release's series, e.g. employment: payrolls, unemp; and the row stands for each of them. In
@@ -493,18 +504,59 @@ class ReleaseCalendarFromTable(_Runs, Command):
     """
 
     maturity: ClassVar[str] = "beta"
-    topics: ClassVar[tuple[str, ...]] = _REAL_TIME_TOPICS
+    topics: ClassVar[tuple[str, ...]] = (*_REAL_TIME_TOPICS, "data-connectors")
     results: ClassVar[tuple[tuple[str, str], ...]] = (("Summary", "each release, its series and the days it came out"),)
+    form_order: ClassVar[tuple[str, ...]] = ("source", "path", "series", "first_day", "last_day", "rules", "first", "last",
+                                             "holidays", "vintages", "releases", "name")
 
-    path: Annotated[str, Widget("file", source="Tables (*.csv);;All files (*)", help="a CSV file with series or release, period and date columns")]
-    releases: Annotated[str, Widget("text", help="release: series; release: series, e.g. employment: payrolls, unemp; empty = each "
-                                                 "row names a series")] = ""
+    path: Annotated[str, Widget("file", source="Tables (*.csv);;All files (*)", show_if=("source", ("a table",)), required=True,
+                                help="a CSV file with series or release, period and date columns")] = ""
+    releases: Annotated[str, Widget("text", show_if=("source", ("a table", "rules", "vintages")),
+                                    help="release: series; release: series, e.g. employment: payrolls, unemp; empty = each "
+                                         "series alone (or, from a table, each row names a series)")] = ""
     name: str = "calendar"
-    linked: Annotated[bool, Widget("checkbox", advanced=True, label="Keep linked to the file",
+    linked: Annotated[bool, Widget("checkbox", advanced=True, label="Keep linked to the file", show_if=("source", ("a table",)),
                                    help="opening the project checks the file is unchanged and refuses otherwise, rather than "
                                         "using the copy the project keeps; File > Refresh data... reads it again")] = False
+    # 0.1.0a30: the other three sources, each as its own dialog had them (steps saved before are of a table)
+    source: Annotated[Literal["a table", "FRED", "rules", "vintages"],
+                      Widget("choice", label="Source", help="where the days come from: a CSV table, FRED's release calendar, rules by weekday "
+                                            "or day of the month, or the first vintage holding each figure")] = "a table"
+    series: Annotated[str, Widget("text", show_if=("source", ("FRED",)), required=True,
+                                  help="FRED series, each as name=ID, e.g. emp=PAYEMS, gdp=GDPC1; an ID alone is named in lower case")] = ""
+    first_day: Annotated[str, Widget("text", show_if=("source", ("FRED",)),
+                                     help="the first release day read, e.g. 2015-01-01; empty = every one")] = ""
+    last_day: Annotated[str, Widget("text", show_if=("source", ("FRED",)),
+                                    help="the last release day read; empty = every scheduled one")] = ""
+    rules: Annotated[str, Widget("text", show_if=("source", ("rules",)), required=True,
+                                 help="name: rule; name: rule, e.g. pmi: first business day; emp: first Friday; cpi: about the 13th")] = ""
+    first: Annotated[str, Widget("period", show_if=("source", ("rules",)), required=True,
+                                 help="the first period, e.g. 2024-01 or 2024Q1")] = ""
+    last: Annotated[str, Widget("period", show_if=("source", ("rules",)), required=True,
+                                help="the last period, e.g. 2026-12 (the same frequency as the first)")] = ""
+    holidays: Annotated[Literal["US federal", "England and Wales", "euro area (TARGET)", "none"],
+                        Widget("choice", label="Skip holidays", show_if=("source", ("rules",)),
+                               help="a release day on one of these holidays moves to the next business day: US federal holidays, "
+                                    "bank holidays in England and Wales, the euro area's TARGET2 closing days, or none (weekends "
+                                    "only)")] = "US federal"
+    vintages: Annotated[str, Widget("object", source="VintageTable,VintageArchive", multiple=True, show_if=("source", ("vintages",)),
+                                    required=True, help="tables of vintages, one per series (Vintages from ALFRED…, or Import vintages…)")] = ""
+
+    def _other(self) -> Command | None:
+        """The source's own dialog (hidden since 0.1.0a30), which checks and builds the call; None for a table."""
+        if self.source == "FRED":
+            return ReleaseCalendarFromFred(self.series, start=self.first_day, end=self.last_day, name=self.name)
+        if self.source == "rules":
+            return ReleaseCalendarFromRules(self.rules, self.first, self.last, holidays=self.holidays, releases=self.releases,
+                                            name=self.name)
+        if self.source == "vintages":
+            return ReleaseCalendarFromVintages(self.vintages, releases=self.releases, name=self.name)
+        return None
 
     def validate(self, session: Session) -> list[str]:
+        other = self._other()
+        if other is not None:
+            return other.validate(session)
         errors = [] if self.path.strip() and session.source_exists(self.path.strip()) else [f"no file {self.path!r}" if self.path.strip() else "choose the CSV file"]
         for part in [p for p in self.releases.split(";") if p.strip()]:
             release, colon, members = (x.strip() for x in part.partition(":"))
@@ -513,11 +565,19 @@ class ReleaseCalendarFromTable(_Runs, Command):
         return errors
 
     def to_call(self) -> Any:
+        other = self._other()
+        if other is not None:
+            from dataclasses import replace
+
+            return replace(other.to_call(), source=self.command_id)  # recorded by this dialog
         return _call("pymetrix:release_calendar.from_table", output=self.name, recorded_by=self.command_id, table=self.path.strip(),
                      releases=_releases(self.releases))
 
     def run(self, session: Session) -> Any:
         from ..models.source_files import linked_files
+
+        if self.source != "a table":
+            return self.to_call().run(session)
 
         with linked_files(self.linked):  # a linked file is checked against its SHA-256 when a project is opened
             return self.to_call().run(session)
@@ -532,7 +592,7 @@ def _pairs(text: str) -> dict[str, str]:
     return out
 
 
-@command(menu="Estimate/Release calendar from FRED...")
+@command(menu=None)  # Estimate → Release calendar… (Source: FRED) until 0.1.0a30: a Source of Release calendar…
 @dataclass(frozen=True)
 class ReleaseCalendarFromFred(_Runs, Command):
     """The day each figure was published, and the days scheduled for those to come, from FRED's release calendar.
@@ -542,7 +602,7 @@ class ReleaseCalendarFromFred(_Runs, Command):
     period's first day is kept (later days are revised estimates). Name each FRED series as the data name it, e.g.
     emp=PAYEMS, gdp=GDPC1 (an ID alone is named in lower case). Monthly, quarterly and annual series. FRED needs an
     API key (free from FRED): set FRED_API_KEY, or type it in File → Browse series… (kept for the session only, never
-    saved; the step's code does not hold it). For releases FRED does not list, Release calendar from rules… gives the
+    saved; the step's code does not hold it). For releases FRED does not list, Release calendar… (Source: rules) gives the
     days by weekday and holiday rules.
     """
 
@@ -575,7 +635,7 @@ class ReleaseCalendarFromFred(_Runs, Command):
                      start=self.start.strip() or None, end=self.end.strip() or None)
 
 
-@command(menu="Estimate/Release calendar from rules...")
+@command(menu=None)  # Estimate → Release calendar… (Source: rules) until 0.1.0a30: a Source of Release calendar…
 @dataclass(frozen=True)
 class ReleaseCalendarFromRules(_Runs, Command):
     """Release days by rule, for releases no table or provider lists: a survey out on the first business day, a
@@ -646,7 +706,7 @@ class ReleaseCalendarFromRules(_Runs, Command):
                      releases=_releases(self.releases))
 
 
-@command(menu="Estimate/Release calendar from vintages...")
+@command(menu=None)  # Estimate → Release calendar… (Source: vintages) until 0.1.0a30: a Source of Release calendar…
 @dataclass(frozen=True)
 class ReleaseCalendarFromVintages(_Runs, Command):
     """The day each figure was first published, read from vintages: each period's release day is the first vintage

@@ -1710,7 +1710,7 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     federal holidays skipped, or holidays="UK" for bank holidays in England and Wales, "TARGET" for the euro area's
     TARGET2 closing days); merge() puts calendars together. as_of(...,
     calendar=), nowcast_backtest(..., calendar=) and nowcast_tracking(..., calendar=) then date each figure by its
-    actual release, and tracking adds the news up by release. From vintages (Release calendar from vintages…), each
+    actual release, and tracking adds the news up by release. From vintages (Release calendar… (Source: vintages)), each
     period's day is the first vintage that holds it, so a vintage that only revised earlier figures dates nothing:
     give the vintages to the backtest or the tracking as well (nowcast_tracking(..., vintages=), Track a nowcast →
     Vintages), and each revision counts on the day it came out.
@@ -1736,7 +1736,7 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     In the app: Masked periods under Advanced in the bridge equation, MIDAS and dynamic factor model dialogs; Estimate
     → Mixed frequency → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in File → Browse series…:
     kept for the session, never in the step's code), Revision analysis… (Next ▸ from a vintage table), Release
-    calendar from a table…, Release calendar from FRED… (the same key) and Release calendar from rules…; Data → Transform → Apply transformation codes…. The Nowcast backtest by release day… and
+    calendar… (Source: a table, FRED with the same key, rules or vintages); Data → Transform → Apply transformation codes…. The Nowcast backtest by release day… and
     Track a nowcast… dialogs take the calendar (Release calendar) and weekly data (Weekly data) under Advanced, and the
     backtest the vintage tables (Vintages) and the outturn (Score against: the latest data, the first release or a
     chosen release).
