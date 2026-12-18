@@ -410,6 +410,8 @@ def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency:
 
 
 def sdmx_providers() -> dict[str, str]:
+    """The SDMX providers ``read_sdmx`` knows, by name (``"ECB"``, ``"IMF"``, ...), each with its data URL template: the built-in
+    ones and those added with ``register_sdmx_provider``. A copy: changing it changes nothing."""
     return dict(_PROVIDERS)
 
 
