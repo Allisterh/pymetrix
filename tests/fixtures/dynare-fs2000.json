@@ -92,6 +92,10 @@
   "source": {
     "model": "Dynare examples/fs2000.mod and the data file it names",
     "tag": "6.0",
-    "changed": "mh_replic and mh_nblocks only (and mode_check dropped)"
+    "changed": "mh_replic and mh_nblocks only (and mode_check dropped)",
+    "sha256": {
+      "fs2000.mod": "4d4e289cc890ed0640dbc3a746168bb804eff6109fe1134fd3204b4f76d3d16a",
+      "fs2000_data.m": "fd3cb0013c62a9b7a219a59f2e97efab0af3f1e874e05652fc3f91fa0739ed11"
+    }
   }
 }
