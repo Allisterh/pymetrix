@@ -140,7 +140,8 @@ class ML:
         if eq.form != "linear":
             return _ml_explicit(self, eq, data, span, where, weights, missing)
         if eq.fixed_effects:
-            raise NotImplementedError("fixed effects in nonlinear ML models are not supported (incidental parameters)")
+            raise SpecificationError("fe() terms are not taken by ML (the incidental-parameters problem): use C() dummies "
+                                     "for a few groups, or a conditional or panel logit")
         if self.optimizer not in ("newton", "bhhh"):
             raise SpecificationError("optimizer is 'newton' or 'bhhh'")
         d = linear_design(eq, data, span, where, weights, missing, cov=self.cov)
@@ -422,7 +423,7 @@ def _ml_covariance(kind: Any, X: np.ndarray, scores: np.ndarray, inv_info: np.nd
         return inv_info @ meat @ inv_info if kind == "white" else np.linalg.inv(meat)  # opg: the BHHH estimate of the information
     if isinstance(kind, Cluster):
         if len(groups) != 1:
-            raise NotImplementedError("two-way clustering for ML models")
+            raise SpecificationError("ML clusters in one dimension: Cluster('g'), not two-way")
         codes = pd.factorize(groups[0])[0]
         G = codes.max() + 1
         sums = np.zeros((G, X.shape[1]))

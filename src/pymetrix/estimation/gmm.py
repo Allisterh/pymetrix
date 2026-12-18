@@ -137,7 +137,7 @@ def _moments(m: GMM, eq: Equation, data: Dataset, span: Any, where: Any, weights
     series = instrument_series(list(m.instruments), data)
     if eq.form == "linear":
         if eq.fixed_effects or eq.categoricals:
-            raise NotImplementedError("GMM with fe() or C() terms")
+            raise SpecificationError("linear GMM takes no fe() or C() terms: make the dummies series of the dataset first")
         d = linear_design(eq, data, span, where, None, missing, instruments=series)
         y, X = d.y, d.X
 

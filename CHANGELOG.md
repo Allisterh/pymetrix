@@ -65,6 +65,13 @@
   limit, numba's parallel loops (those of heterogeneous-agent models' libraries, say) are held to it too, when numba
   is imported, and get their own setting back afterwards.
 
+- **Limits are refused as specification errors.** Weights with ARMA errors, GARCH variances or `fe()` terms, `fe()`
+  terms in ML and limited dependent variable models, two-way clusters there, `fe()` or `C()` terms in linear GMM, a
+  diagnostic test of a weighted fit and an arch-backed forecast with regressors in the mean raised
+  `NotImplementedError`, which reads as a crash (the app showed it as one); they now raise `SpecificationError`,
+  saying what is taken instead. A translated program's `while` loop that passes its cap stops with a
+  `SpecificationError` rather than a `RuntimeError`.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
