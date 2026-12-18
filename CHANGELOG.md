@@ -61,6 +61,20 @@
   data**: they now use the whole of the last year (more observations in a fit, more periods in a forecast); write the
   last period (`"2002Q1"`) to keep the old sample.
 
+- **Formulas that R, Stata or statsmodels read differently say so.** A product `a*b` whose factors are not also terms
+  of their own (`y ~ a*b`) is one regressor, the product, where R and patsy add `a + b` too; a sum in parentheses
+  (`y ~ (a + b)`) is one regressor with one coefficient. Each now gives a `FormulaWarning` (`pymetrix.errors`) naming
+  what to write instead; both are still estimated as before. Other packages' syntax gets a hint in the error: EViews'
+  `x(-1)` (write `x[-1]`), Stata's `L.x`, `L2.x`, `F.x`, `D.x`, `i.g`, `c.x` and `a#b`, R's `a:b` and `I()`, and
+  `np.log(x)`. `y ~ -1 + x` now has no constant, as in R (it kept the constant and estimated a term named `-1`).
+- **Numeric levels of `C()` are in numeric order**, so the base (the level left out) of levels 2, 9 and 10 is 2, as in
+  R, Stata and statsmodels; they were ordered as text, which made 10 the base. **This changes the coefficients of
+  saved projects and scripts with `C()` of a numeric series whose levels sort differently as text** (from 10 levels
+  up, or levels of different lengths): the base, so the coefficients' names and values (levels 2, 9 and 10 gave
+  `C(g)[2]` and `C(g)[9]`, and now give `C(g)[9]` and `C(g)[10]`), and the order of the coefficients; the fitted
+  values, residuals and tests of the regression as a whole are unchanged. A later step that names a coefficient that is no longer there
+  (`C(g)[2] = 0`) fails with an error naming it: give the old base with `C(g, base=10)`. Text levels are unchanged.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
@@ -129,6 +143,11 @@
   a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
 
 ### Documentation
+
+- **Coming from R, Stata or statsmodels:** a help topic (and a page on the site, under Getting oriented): formulas as
+  R, patsy and Stata write them and as pymetrix does, and those that look the same but read differently.
+- **Coming from EViews** said `@pch` works as in EViews: pymetrix's `pch` is a percent change (×100), where EViews'
+  `@pch` is a fraction (`@pch(y)` is `pch(y)/100`).
 
 - **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
   and on PyPI, and a test that keeps the citation's version with the release's.

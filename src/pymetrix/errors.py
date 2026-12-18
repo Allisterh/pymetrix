@@ -17,7 +17,7 @@ Errors from other libraries (pandas, NumPy, SciPy, statsmodels) are not wrapped:
 
 from __future__ import annotations
 
-__all__ = ["DataError", "NotFoundError", "PlannedError", "PluginUnavailable", "ProjectChangedOnDisk", "PyMetrixError",
+__all__ = ["DataError", "FormulaWarning", "NotFoundError", "PlannedError", "PluginUnavailable", "ProjectChangedOnDisk", "PyMetrixError",
            "SpecificationError"]
 
 
@@ -63,3 +63,9 @@ class ProjectChangedOnDisk(PyMetrixError):
 class NotSupportedError(PyMetrixError, AttributeError):
     """A generic verb (``resid``, ``predict``...) that this kind of result does not have; the message says what to
     use instead. It is an ``AttributeError``, so ``hasattr`` and duck typing behave as before."""
+
+
+class FormulaWarning(UserWarning):
+    """A formula that pymetrix reads unlike R, Stata or statsmodels would: a product ``a*b`` without ``a`` and ``b``
+    as terms of their own (one regressor, the product), or a sum in parentheses ``(a + b)`` (one regressor, the sum).
+    A warning, not an error: both are sometimes what is meant."""

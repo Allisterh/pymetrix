@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from .._api import api
 from ..expr import BinOp, Call, Coef, Expr, ExpressionError, Num, parse_equation
-from ..expr.nodes import Level, add, mul
+from ..expr.nodes import Level, Neg, add, mul
 from ..metadata import Param
 from ..results import deprecated_alias
 from .families import Family, Gaussian
@@ -40,6 +40,46 @@ def _split(node: Expr, sign: int = 1) -> list[tuple[int, Expr]]:
         right_sign = sign if node.op == "+" else -sign
         return _split(node.left, sign) + _split(node.right, right_sign)
     return [(sign, node)]
+
+
+def _factors(e: Expr) -> list[Expr]:
+    """The factors of a product ``a*b*c``, in order."""
+    if isinstance(e, BinOp) and e.op == "*":
+        return _factors(e.left) + _factors(e.right)
+    return [e]
+
+
+def _shown(e: Expr) -> str:
+    """A factor as written in a formula: a sum or difference in its parentheses."""
+    return f"({e})" if isinstance(e, BinOp) and e.op not in "*/^" else str(e)
+
+
+def _formula_warnings(text: str, terms: Sequence[Term]) -> None:
+    """Warn of the two terms a linear-form equation reads unlike R's formulas (``FormulaWarning``): a product
+    ``a*b`` is that one regressor, without ``a`` and ``b`` (R's ``a*b`` adds them), and ``(a + b)`` in parentheses is
+    one regressor, their sum, with one coefficient. Neither is an error: both are sometimes what is meant."""
+    import warnings
+
+    from ..errors import FormulaWarning
+
+    labels = {t.label for t in terms}
+    for t in terms:
+        e = t.expr
+        if isinstance(e, BinOp) and e.op == "*":
+            factors = [f for f in _factors(e) if f.variables()]
+            missing = [_shown(f) for f in factors if str(f) not in labels]
+            if len(factors) > 1 and missing:
+                named = missing[0] if len(missing) == 1 else f"{', '.join(missing[:-1])} and {missing[-1]}"
+                warnings.warn(
+                    f"{t.label} in {text!r} is one regressor, the product, without {named} on "
+                    f"{'its' if len(missing) == 1 else 'their'} own (R's a*b also adds a + b): to estimate the "
+                    f"interaction with its main effects, write {' + '.join(dict.fromkeys(_shown(f) for f in factors))} "
+                    f"+ {t.label}", FormulaWarning, stacklevel=5)
+        elif isinstance(e, BinOp) and e.op in "+-" and e.grouped and not e.source and e.left.variables() \
+                and e.right.variables() and f"({t.label})".replace(" ", "") in text.replace(" ", ""):  # as written
+            warnings.warn(f"({t.label}) in {text!r} is one regressor, the {'sum' if e.op == '+' else 'difference'}, "
+                          f"with one coefficient: write {t.label} without the parentheses to give each its own",
+                          FormulaWarning, stacklevel=5)
 
 
 @dataclass(frozen=True, eq=False)
@@ -134,6 +174,9 @@ class Equation:
             if isinstance(e, Num) and e.value in (0.0, 1.0):
                 intercept = sign > 0 and e.value == 1.0
                 continue
+            if isinstance(e, Neg) and isinstance(e.operand, Num) and e.operand.value == 1.0:  # y ~ -1 + x, as in R
+                intercept = sign < 0
+                continue
             if sign < 0:
                 raise ExpressionError(
                     f"'- {e}' in a linear-form equation: only '- 1' (no intercept) may be subtracted; "
@@ -155,6 +198,7 @@ class Equation:
         labels = [t.label for t in terms]
         if len(set(labels)) != len(labels):
             raise ExpressionError(f"repeated terms in {self.text!r}")
+        _formula_warnings(self.text, terms)
         object.__setattr__(self, "terms", tuple(terms))
         object.__setattr__(self, "intercept", intercept and not fes)
         object.__setattr__(self, "fixed_effects", tuple(fes))

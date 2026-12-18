@@ -267,8 +267,15 @@ def _where(path: tuple[str, ...]) -> str:
 
 def decode(value: Any, refs: Mapping[str, Any] | Callable[[str], Any] | None = None) -> Any:
     """The object ``encode`` made ``value`` from. ``refs`` resolves ``{"$ref": name}`` (a mapping such as a session's
-    objects, or a function); without it, references decode as ``Ref(name)``."""
-    return _decode(value, refs)
+    objects, or a function); without it, references decode as ``Ref(name)``. A formula's ``FormulaWarning`` is not
+    repeated: it was given when the formula was written."""
+    import warnings
+
+    from .errors import FormulaWarning
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FormulaWarning)
+        return _decode(value, refs)
 
 
 def _decode(value: Any, refs: Any) -> Any:

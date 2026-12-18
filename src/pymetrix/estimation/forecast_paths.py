@@ -28,7 +28,7 @@ import pandas as pd
 
 from ..errors import SpecificationError
 from ..expr import Name, evaluate
-from .design import as_series
+from .design import as_series, levels_in_order
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 def _unique(values: pd.Series) -> list[Any]:
-    return sorted(values.dropna().unique(), key=None if values.attrs.get("calendar") else str)
+    return levels_in_order(values)
 
 
 def store_levels(fit: Any, data: Dataset) -> None:

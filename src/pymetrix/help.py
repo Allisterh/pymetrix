@@ -377,7 +377,9 @@ def home_markdown(open_sections: Any = None, details: bool = False) -> str:
                     "its demo and its page."]
     if "coming-from-eviews" in _TOPICS and "coming-from-iris" in _TOPICS:  # orientation for users of other packages
         out += ["", f"Used to another package? [{_TOPICS['coming-from-eviews'].title}]({link('topic', 'coming-from-eviews')}) · "
-                    f"[{_TOPICS['coming-from-iris'].title}]({link('topic', 'coming-from-iris')})"]
+                    f"[{_TOPICS['coming-from-iris'].title}]({link('topic', 'coming-from-iris')})"
+                    + (f" · [{_TOPICS['coming-from-r-stata'].title}]({link('topic', 'coming-from-r-stata')})"
+                       if "coming-from-r-stata" in _TOPICS else "")]
     if "how-do-i" in _TOPICS:  # task pages, start to finish
         out += ["", f"A task from start to finish? [{_TOPICS['how-do-i'].title}]({link('topic', 'how-do-i')})"]
     if not details:

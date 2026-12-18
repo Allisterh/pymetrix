@@ -72,7 +72,42 @@ def _suggestion(fn: str) -> str:
     close = difflib.get_close_matches(fn, _FUNCTIONS, n=1, cutoff=0.75)
     return f": did you mean {close[0]}()?" if close else ""
 
+def _whole(e: Expr) -> bool:
+    """A whole number, or minus one: the lag in EViews' ``x(-1)``."""
+    if isinstance(e, Neg):
+        e = e.operand
+    return isinstance(e, Num) and float(e.value).is_integer()
+
+
 Token = tuple[str, str, int]  # kind, text, position
+
+
+_STATA_OPERATORS = {"L": "x[-1]", "F": "x[1]", "D": "d(x)", "S": "x - x[-1]"}
+
+
+def _foreign(text: str, pos: int) -> str:
+    """A hint for a character pymetrix's formulas do not use, when it is another package's syntax: R's ``a:b``,
+    Stata's ``L.x``, ``i.g`` and ``a#b``, NumPy's ``np.log``."""
+    char = text[pos]
+    word = re.search(r"([A-Za-z_]\w*)$", text[:pos])
+    before = word.group(1) if word else ""
+    if char == ":":
+        return ("; a:b is R's interaction: write a*b, the product (with a + b for the main effects); a span of "
+                "periods is written in quotes, \"2000Q1:2019Q4\"")
+    if char == "#":
+        return "; a#b is Stata's interaction: write a*b, the product (with a + b for the main effects)"
+    if char == "." and before in ("np", "numpy", "math", "scipy", "pd"):
+        return f"; write pymetrix's functions without {before}.: log(x), exp(x), sqrt(x), abs(x)"
+    if char == "." and before in ("i", "ib"):
+        return "; i.g is Stata's factor variable: write C(g) for dummies of its levels (C(g, base=2) to choose the base)"
+    if char == "." and before == "c":
+        return "; c.x is Stata's continuous variable: write x"
+    stata = re.fullmatch(r"([LFDS])(\d*)", before)
+    if char == "." and stata:
+        kind, n = stata.group(1), stata.group(2) or "1"
+        shown = {"L": f"x[-{n}]", "F": f"x[{n}]"}.get(kind, _STATA_OPERATORS[kind])
+        return f"; {before}.x is Stata's time-series operator: write {shown}"
+    return ""
 
 
 def _tokenize(text: str) -> list[Token]:
@@ -81,7 +116,7 @@ def _tokenize(text: str) -> list[Token]:
     while pos < len(text):
         m = _TOKEN.match(text, pos)
         if m is None:
-            raise ExpressionError(f"unexpected character {text[pos]!r} at position {pos} in {text!r}")
+            raise ExpressionError(f"unexpected character {text[pos]!r} at position {pos} in {text!r}{_foreign(text, pos)}")
         kind = m.lastgroup or ""
         if kind != "ws":
             value = m.group(kind)
@@ -483,6 +518,11 @@ class _Parser:
             return Call(fn, (args[0],))
         if fn in INTERVENTIONS:
             self.error(f"{fn}() takes a date in quotes: {_INTERVENTION_SHAPES[fn]}", tok)
+        if fn == "I" and len(args) == 1:
+            self.error(f"I() is R's and patsy's 'as is', which pymetrix does not need: write {args[0]} itself", tok)
+        if fn not in _OTHER_NAMES and len(args) == 1 and _whole(args[0]):
+            lag = args[0]
+            self.error(f"{fn}({lag}) is EViews' lag or lead: write {fn}[{lag}] (square brackets)", tok)
         hint = _suggestion(fn)  # a likely name: that alone (the list of every function buried it in an error box)
         self.error(f"unknown function {fn!r}{hint}" if hint else f"unknown function {fn!r} (known: {', '.join(_FUNCTIONS)})", tok)
         raise AssertionError  # unreachable
