@@ -577,7 +577,7 @@ def test_gate8_every_way_gives_the_same_estimate(gate8):
     assert a["all"]["sample"] == ["2000Q3", "2024Q4"] and a["all"]["nobs"] == 98 and a["active"] == "None"
     np.testing.assert_allclose(a["dialog_q"]["params"], [5.132520594, -0.2422683283], rtol=RTOL)  # as they are
     np.testing.assert_allclose(a["dialog_q"]["se"], [1.095294428, 0.1575728728], rtol=RTOL)
-    np.testing.assert_allclose(a["dialog_y"]["params"], [2.180567158, -0.0662980203], rtol=RTOL)
+    np.testing.assert_allclose(a["dialog_y"]["params"], [2.647989027, -0.0741750093], rtol=RTOL)  # 2001Q1 to 2002Q4
     np.testing.assert_allclose(a["all"]["params"], [4.093702665, -0.178950268], rtol=RTOL)
 
 
@@ -594,12 +594,12 @@ def test_gate8_rows_where_naming_what_the_data_lack_says_so(gate8):
 
 
 def test_gate8_year_only_ends_on_quarterly_data(gate8):
-    """Year-only ends on quarterly data ("2001" to "2002"), recorded as they are read today: the end is taken as the
-    first quarter of its year, so the span is 2001Q1 to 2002Q1 (5 quarters), not 2001Q1 to 2002Q4 (8), every way alike.
-    An audit reported this reading; it is recorded here, not changed: change this test with the reading, on purpose."""
+    """Year-only ends on quarterly data ("2001" to "2002"): since 0.1.0a30 the end is the last quarter of its year, so
+    the span is 2001Q1 to 2002Q4 (8 quarters), every way alike; before, the end was the year's first quarter (2002Q1,
+    5 quarters)."""
     a = gate8["a"]
     for way in G8_WAYS:
-        assert a[f"{way}_y"]["sample"] == ["2001Q1", "2002Q1"] and a[f"{way}_y"]["nobs"] == 5, way
+        assert a[f"{way}_y"]["sample"] == ["2001Q1", "2002Q4"] and a[f"{way}_y"]["nobs"] == 8, way
 
 
 # == Gate 9: a project with matrix steps and typed code, opened by someone who does not trust its code ================
