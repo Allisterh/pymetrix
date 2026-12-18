@@ -93,4 +93,4 @@ def test_the_help_topic():
     for formula in ours:  # every pymetrix spelling in the table is read
         Equation(formula if "~" in formula else f"y ~ {formula}".replace("y ~ y ~", "y ~"))
     eviews = hp.topic("coming-from-eviews").text
-    assert "`@pch(y)` is `pch(y)/100`" in eviews
+    assert '@pch(y) is `"pch(y)/100"`' in eviews

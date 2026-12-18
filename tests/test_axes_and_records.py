@@ -103,8 +103,8 @@ def test_equations_keep_the_library_object_in_backend_result(data):
     iv_data = Dataset.from_frame(pd.DataFrame({"id": range(n), "y": 1 + 2 * x + u, "x": x, "z1": z1, "z2": z2}), entity="id")
     fit = Equation("y ~ x").fit(iv_data, method=pymetrix.LIML(endog=["x"], instruments=["z1", "z2"]))
     assert type(fit.backend_result).__module__.startswith("linearmodels") and "linearmodels" not in fit.extra
-    with pytest.warns(DeprecationWarning, match="use .backend_result"):
-        assert fit.extra["linearmodels"] is fit.backend_result
+    with pytest.raises(KeyError):  # extra["linearmodels"], deprecated in 0.1.0a9, was removed in 0.1.0a30
+        fit.extra["linearmodels"]
     back = pickle.loads(pickle.dumps(fit))
     assert back.backend_result is None and "first_stage_F" in back.extra
     with pytest.raises(KeyError):

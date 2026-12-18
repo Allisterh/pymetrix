@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import SARIMA, Dataset, Equation, Sample
-from pymetrix._calendar import span_end
+from pymetrix._calendar import as_period, span_end
 from pymetrix.data.conditions import condition_mask
 
 
@@ -20,9 +20,12 @@ def data():
 
 @pytest.mark.parametrize(("end", "freq", "expected"), [
     ("2002", "Q", "2002Q4"), ("2002", "M", "2002-12"), ("2002Q1", "M", "2002-03"), ("2002Q3", "Q", "2002Q3"),
-    ("2002", "Y", "2002"), ("2002", "Y-JUN", "2002"), ("2002-03-15", "M", "2002-03"), ("1Q1", "Q", "1Q1"),
+    ("2002", "Y", "2002"), ("2002", "Y-JUN", "2002"), ("2002-03-15", "M", "2002-03"), ("1Q1", "Q", None),
 ])
 def test_span_end(end, freq, expected):
+    if expected is None:  # read as as_period reads it (pandas prints year 1 as 1Q1 or 0001Q1, by version)
+        assert span_end(end, freq) == as_period(end, freq)
+        return
     assert str(span_end(end, freq)) == expected
 
 
