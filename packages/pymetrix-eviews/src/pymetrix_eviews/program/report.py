@@ -44,9 +44,9 @@ class ProgramTranslation(Translation):
     attachments: ClassVar[str] = ATTACHMENTS
 
     def step_names(self) -> dict[str, Any]:
-        from .. import dates
+        from .. import dates, loops
 
-        return {"eviews_dates": dates}  # EViews's date functions, as the script imports them
+        return {"eviews_dates": dates, "eviews_loops": loops}  # EViews's date functions and loops' check, as the script imports them
 
     def run(self, session: Any = None, attach: bool = True, *, args: Any = None, while_cap: int | None = None,
             run: Any = None) -> dict[str, Any]:

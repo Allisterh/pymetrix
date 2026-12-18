@@ -219,6 +219,8 @@ def _script(program: Program, outcomes: list[Any], functions: list[Any], flow: F
         head.append("import pymetrix_eviews  # noqa: F401 - reads the workfile's bundle (.evbundle)")
     if any("eviews_dates." in line for line in text.split("\n") if not line.lstrip().startswith("#")):
         head.append("import pymetrix_eviews.dates as eviews_dates  # EViews's date numbers (@dateval, @datestr, ...)")
+    if any("eviews_loops." in line for line in text.split("\n") if not line.lstrip().startswith("#")):
+        head.append("import pymetrix_eviews.loops as eviews_loops  # for loops' bounds, checked to be whole as the script runs")
     if given:
         kinds = ", ".join(f"{k} (a {type(v).__name__})" for k, v in given.items())
         head += ["", "# The objects the program uses but does not make (in EViews an add-in, a database or another program makes",

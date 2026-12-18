@@ -1253,7 +1253,7 @@ class Flow:
             var = tr.py[key].name
             start, end, step = bounds
 
-            def as_int(b: tuple[str, Any]) -> str:
+            def as_int(b: tuple[str, Any], what: str) -> str:
                 code, value = b
                 if re.fullmatch(r"-?\d+", code):
                     return code
@@ -1262,13 +1262,18 @@ class Flow:
                                 "counts in whole numbers")
                 if value is not _UNKNOWN and isinstance(value, (int, float)) and float(value).is_integer():
                     return f"int({code})" if not re.fullmatch(r"len\(.*\)", code) else code
-                return code if re.fullmatch(r"len\(.*\)", code) else f"int({code})"
+                if re.fullmatch(r"len\(.*\)", code):
+                    return code
+                # known only when the program runs: checked then (int() would cut 2.5 to 2)
+                if "a bound known only when the program runs is checked then: it must be a whole number" not in notes:
+                    notes.append("a bound known only when the program runs is checked then: it must be a whole number")
+                return f"eviews_loops.whole({code}, {what!r})"
 
-            s, e = as_int(start), as_int(end)
+            s, e = as_int(start, "start"), as_int(end, "end")
             if step is None:
                 stop = str(int(e) + 1) if re.fullmatch(r"-?\d+", e) else f"{e} + 1"
                 return For(var, f"range({s}, {stop})"), "; ".join(notes)
-            k = as_int(step)
+            k = as_int(step, "step")
             if re.fullmatch(r"-?\d+", k):
                 if int(k) == 0:
                     raise _error("a for loop's step is 0")

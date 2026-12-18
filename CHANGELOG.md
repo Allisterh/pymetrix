@@ -75,6 +75,58 @@
   values, residuals and tests of the regression as a whole are unchanged. A later step that names a coefficient that is no longer there
   (`C(g)[2] = 0`) fails with an error naming it: give the old base with `C(g, base=10)`. Text levels are unchanged.
 
+- **Bad arguments are refused, not read as something else.** `forecast(2)` on a fitted SARIMA, theta, STL,
+  exponential smoothing or transfer-function model gave the default 8 periods, because the first argument is the data
+  (with the regressors' future values); a number, or periods in text or a tuple, there is now a `SpecificationError`
+  saying to write `horizon=2` or `span=`. Every band and interval method checks its coverage in one place
+  (`pymetrix._api.check_coverage`): a coverage outside (0, 1) is a `SpecificationError`, which says `coverage=0.95`
+  for 95%; `FittedVAR.irf(coverage=95)` raised NumPy's bare `ValueError`, and some methods gave quantiles of nonsense
+  without an error.
+
+- **pymetrix's errors are all in `pymetrix.errors`.** `ModelError`, `CommandError`, `MigrationError` and
+  `ExpressionError` are defined there (and listed in its `__all__`, with `NotSupportedError`, which it left out); the
+  old import paths (`pymetrix.models.solvers`, `pymetrix.commands.session`, `pymetrix.commands.registry`,
+  `pymetrix.expr`) give the same classes. Matrix expressions and formulas share one `ExpressionError`, where there
+  were two of the same name (`pymetrix.matrix_expr.ExpressionError` is now that one), so catching either catches
+  both. Nine modules' own errors are now kinds of `DataError` (`VintageError`, `BootstrapError`,
+  `ReleaseCalendarError`, `MixedFrequencyBVARError`) or `SpecificationError` (`ComponentBridgeError`,
+  `TransformCodeError`, `NowcastRefreshError`, `NowcastBacktestError`, `RealTimeError`); each is still a
+  `PyMetrixError` and a `ValueError`, so no `except` clause stops catching it.
+
+- **Statistics follow the usual conventions in three more places.** A few numbers change, most in small samples:
+  - **Breusch-Godfrey on an equation without a constant** measures the auxiliary regression's R-squared uncentred
+    (1 - e'e/u'u), as Stata's `estat bgodfrey` does, so n R-squared and its p-value change (on `c ~ y - 1` with the
+    sample macro data and one lag, 87.09 where it was 86.44); with a constant in the equation, or with
+    `auxiliary_constant=True`, nothing changes.
+  - **`params.interval()` of least-squares fits uses Student's t** on the residual degrees of freedom, as their
+    summaries, p-values and `coefficients()` already did, where it used the normal: the intervals widen by
+    t/z (1.98/1.96 with 100 observations, 2.26/1.96 with 10). Coefficient plots (`coefficient_figure`) draw these
+    intervals, so they widen too.
+  - **An equation without a constant shows "R-squared (uncentred)"** in its summary: its R-squared is 1 - SSR/Σy²,
+    as before, now labelled so.
+
+### Removed
+
+- **The names deprecated in the development builds before the first public release.** The keywords and attributes
+  renamed in 0.1.0a9 and 0.1.0a14, each deprecated since with a DeprecationWarning, are gone; code that uses them gets
+  a `TypeError` (a keyword) or an `AttributeError` (an attribute). Saved projects, result files, house styles, recorded
+  calls and dialog steps with the old names still open and replay unchanged: their migrations stay.
+  - Keywords (19): `target=` of `run_test`, `available_tests`, `help_page`, `show_help`,
+    `Dataset.write`, `pymetrix.io.write`, `backtest`, `pymetrix_name`, `pymetrix.testing.check_help`, `proxy_impact`,
+    `FittedVAR.proxy_svar`, `BMA`, `MaxShare`, `Scenario`, `Call` and `StyleCall`; in the plugins, `smc(target=)` and
+    `FittedModel.smc(target=)` (pymetrix-macro), whose entry in 0.1.0a14 promised removal after one release, and
+    `optimize_portfolio(target=)` (pymetrix-finance). Write `obj=`, `topic=`, `path=`, `variable=`, `normalise_on=`,
+    `outcome=`, `hold=`, `receiver=`, `kind=`, `ess_fraction=` and `target_return=`.
+  - Attributes (23): `.target` of equations and their fits, ARDL, SARIMA, theta, STL, exponential smoothing,
+    threshold and smooth-transition autoregressions, model averaging, scikit-learn learners, growth at risk, model
+    and system equations (`.dependent`), of `ProxySVAR` (`.normalise_on`), `Call` (`.receiver`) and `StyleCall`
+    (`.kind`); `.result` and `.model` of ARDL and Markov-switching fits (`.backend_result`, `.backend_model`); and
+    `extra["arch"]` and `extra["linearmodels"]` of a fitted equation (`.backend_result`). `Equation.require_target()`
+    is gone too (`require_dependent()`).
+- **Announced: the names renamed in 0.1.0a23** (one name per concept: `alpha=` as `coverage=`, `reps=` as `draws=`,
+  `level`, `covariates`, `predictors`, `replications` and the others listed there), which shipped in public releases
+  and still work with a DeprecationWarning, will be removed in 0.1.0b1. Saved projects with them will keep opening.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
@@ -139,11 +191,20 @@
 
 ### Plugins
 
+- **pymetrix-eviews, divisions and loop bounds:** a translated line with a division now carries a note that where the
+  divisor is 0, pymetrix gives inf (or -inf, or NaN for 0/0) and EViews gives NA; the division is kept. A `for` loop's
+  bound known only when the program runs (a subroutine's argument, say) is now checked then: a bound that is not a
+  whole number stops the script with a `SpecificationError`, where it was cut to a whole number before. The script
+  imports `pymetrix_eviews.loops` for this. Translations already saved replay as before; translating again gives the
+  new script.
 - **Extension API 1.18 (additive):** `CommandRecord.agent`, `Report.ai_use`, and the `ai_use` group (`AIUseNote`), where
   a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
 
 ### Documentation
 
+- **`!=` in a row condition:** the Samples help topic, the conditions module and known gaps now say that
+  `where="x != 4"` keeps the rows where `x` is missing (as pandas does), unlike a formula's `(x != 4)`, which is
+  missing there; `x != 4 and x == x` drops them. Nothing changes now; a later release will drop those rows.
 - **Coming from R, Stata or statsmodels:** a help topic (and a page on the site, under Getting oriented): formulas as
   R, patsy and Stata write them and as pymetrix does, and those that look the same but read differently.
 - **Coming from EViews** said `@pch` works as in EViews: pymetrix's `pch` is a percent change (×100), where EViews'

@@ -77,3 +77,30 @@ def test_loops_over_numbers_that_are_not_whole_are_left_out(header):
     t = translate_program(f"!h = 5/2\n!t = 0\n{header}\n  !t = !t + 1\nnext\n")
     row = t.report.line(3)
     assert row.status == "left out" and "not whole" in row.reason
+
+
+def _counting(n):
+    return ("subroutine count(scalar n)\n  !t = 0\n  for !x = 1 to n\n    !t = !t + 1\n  next\n  !total = !t\nendsub\n"
+            f"call count({n})\n")
+
+
+def test_loop_bounds_known_only_when_the_program_runs_are_checked_then():
+    # a subroutine's argument: not known when the loop is translated, so the script checks it is whole as it runs,
+    # where int() would have cut 2.5 to 2 and counted 1, 2 (EViews: 1, 2 as well, but 0.5 to 2 would differ)
+    from pymetrix.errors import SpecificationError
+
+    t = translate_program(_counting(3))
+    assert "eviews_loops.whole(n, 'end')" in t.script and "import pymetrix_eviews.loops as eviews_loops" in t.script
+    assert t.report.line(3).status == "translated with a note" and "checked then" in t.report.line(3).reason
+    assert _values(_counting(3))["total"] == 3
+    bad = translate_program(_counting(2.5))
+    with pytest.raises(SpecificationError, match="not a whole number"):
+        exec(compile(bad.script, "<script>", "exec"), {})
+    with pytest.raises(Exception, match="not a whole number"):
+        bad.run()
+
+
+def test_a_division_says_how_zero_divisors_differ():
+    t = translate_program("wfcreate a 2001 2003\nseries x = 1\nseries y = x / (x - 1)\nseries z = x * 2\n")
+    assert "EViews gives NA" in t.report.line(3).reason and "inf" in t.report.line(3).reason
+    assert "EViews gives NA" not in t.report.line(4).reason

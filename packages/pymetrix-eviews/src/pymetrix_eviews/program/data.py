@@ -40,7 +40,7 @@ DEFAULT_SEED = 0  # before any rndseed, the k-th random draw of the program is s
 _OPENERS = {"for": "next", "while": "wend", "if": "endif", "subroutine": "endsub"}
 _CLOSERS = {"next", "wend", "endif", "endsub"}
 _HARMLESS = frozenset({*PHASE4_COMMANDS, "wfsave", "pagesave", "wfclose"})  # left out without making series
-_SCRIPT_NAMES = {"Dataset", "Matrix", "Sample", "pymetrix", "pymetrix_eviews", "eviews_dates"}
+_SCRIPT_NAMES = {"Dataset", "Matrix", "Sample", "pymetrix", "pymetrix_eviews", "eviews_dates", "eviews_loops"}
 # the core reader's refusals of what EViews reads but pymetrix's expressions do not: left out, not errors
 _NOT_TRANSLATED = ("is read with g a series' name", "inside d, dlog, @pch or a moving window", "no seed is given")
 
@@ -360,6 +360,9 @@ class Translator(Estimation, Models, ProgramValues):
             if self.runtime:
                 note += "; inside a loop or subroutine every pass draws the same numbers (the seed is in the text)"
             self.expression_notes.append(note)
+        if any(isinstance(n, EViewsBinary) and n.op == "/" for n in walk_eviews_expression(tree)):
+            self.expression_notes.append("a division: where the divisor is 0, pymetrix gives inf (or -inf, or NaN for 0/0), "
+                                         "EViews gives NA")
         stats = sorted(fns & {"@cumsum", "@sumsby", "@meansby", "@minsby", "@maxsby"})
         if stats and (page.sample is not None or self.runtime or page.var in self.sample_unknown):
             self.expression_notes.append(f"{', '.join(stats)} over all the page's rows in pymetrix, over the current sample in "

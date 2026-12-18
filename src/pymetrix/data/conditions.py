@@ -22,6 +22,9 @@ Anything else (attribute access, indexing, ``@`` references to Python variables,
 arguments, lambdas, comprehensions, arithmetic on text or lists) is refused with a ``SpecificationError`` naming what
 was found (a ``ConditionError``, a kind of ``SpecificationError``). A condition that passes is evaluated exactly as before, by ``DataFrame.eval``, with no Python variables in
 reach, so it selects the same rows.
+
+A missing value fails every comparison but ``!=``, as in pandas: ``x != 4`` keeps the rows where ``x`` is missing,
+where a formula's ``(x != 4)`` is missing there. A later release will drop those rows, as formulas do.
 """
 
 from __future__ import annotations

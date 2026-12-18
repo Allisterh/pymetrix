@@ -67,7 +67,9 @@ SKIP = {"y >", "sample", "span", ", ", "Rows where", "{where}",  # not condition
     "outlet < 20 and price > 5", "outlet == 'Shop 12'",
     # R's is.na and %in% as translated (packages/pymetrix-r/tests/test_expressions.py): missing values and one level,
     # which this frame (no missing values, few repeated values) selects all or none of
-    "((wage == wage)) and ((educ != 12) or (female == 1))", "(wage != wage)", "educ in [12]"}
+    "((wage == wage)) and ((educ != 12) or (female == 1))", "(wage != wage)", "educ in [12]",
+    # != and missing values (docs/known-gaps.md): this frame has neither a missing value nor a 4, so all rows
+    "x != 4"}
 
 
 def _panel() -> Dataset:
