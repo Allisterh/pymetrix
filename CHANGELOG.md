@@ -81,6 +81,11 @@
 - **VAR lag selection… also chooses a VECM's lags** (Model: VECM, with the deterministic case, restricted exogenous
   series and seasonal dummies), as **VECM lag selection…** did; that dialog leaves the menus and stays registered.
 
+- **The forecast-evaluation dialogs take a nowcast backtest.** Compare backtests…, Compare many forecasts…, Superior
+  predictive ability…, Combine forecasts… and Plot forecasts and outturns… offer nowcast backtests (Nowcast backtest by
+  release day…) beside backtests, so nowcasts can be compared and combined in the app. Each is used as
+  `nb.as_backtest()` (origin the day, horizon the days after the quarter's end), which the step's code writes out.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

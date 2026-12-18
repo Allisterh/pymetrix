@@ -131,3 +131,34 @@ def test_var_lag_selection_takes_a_vecm_as_vecm_lag_selection_did():
     pd.testing.assert_frame_equal(got, s["lags"].table.to_frame())
     assert VARLagOrder("y, c").model == "VAR" and "var.select_order" not in VARLagOrder("y, c").to_code()  # VAR(...).select_order
     assert from_json(to_json(merged)) == merged
+
+
+# -- the backtest tools take a nowcast backtest -------------------------------------------------------------------------
+
+
+def test_the_backtest_tools_take_nowcast_backtests():
+    from pymetrix import Bridge, Dataset, nowcast_backtest
+    from pymetrix.commands.forecast_evaluation import SuperiorPredictiveAbility
+    from pymetrix.commands.forecasting import CombineForecasts, CompareBacktests, CompareManyForecasts, PlotBacktests
+
+    quarterly = Dataset.example("sample_macro").with_series(gy="400*dlog(y)")
+    monthly = Dataset.example("sample_monthly").with_series(gr="1200*dlog(retail)", gip="1200*dlog(ip)")
+    days = dict(quarters=("2022Q1", "2024Q4"), days=(0, 2), step=1)
+    s = Session()
+    s.objects["a"] = nowcast_backtest(Bridge("gy ~ gr"), quarterly, monthly, "gy", **days)
+    s.objects["b"] = nowcast_backtest(Bridge("gy ~ gr + gip"), quarterly, monthly, "gy", **days)
+    compare = CompareBacktests("a", "b", "gy", horizon=1, name="dm")
+    assert compare.validate(s) == []
+    s.run(compare)
+    want = s["a"].as_backtest().compare(s["b"].as_backtest(), "gy", 1)
+    assert s["dm"].statistic == pytest.approx(want.statistic)
+    assert "dm = a.as_backtest().compare(b.as_backtest(), " in s.script()  # the script replays it
+    s.run(CombineForecasts("a, b", name="combo"))
+    assert "a.as_backtest()" in s.history[-1].code and len(s["combo"].errors)
+    s.run(PlotBacktests("a, b", variable="gy", horizon=1, name="chart"))
+    assert "a.as_backtest()" in s.history[-1].code
+    for cmd in (CompareManyForecasts("a, b", "gy", horizon=1, draws=100), SuperiorPredictiveAbility("a", "b", "gy", horizon=1, draws=100)):
+        assert cmd.validate(s) == [] and "as_backtest()" in cmd.to_call(s).to_code()
+    ns = {"quarterly": quarterly, "monthly": monthly, "a": s["a"], "b": s["b"]}
+    exec("from pymetrix import *\n" + "\n".join(r.code for r in s.history), ns)
+    assert ns["dm"].statistic == pytest.approx(want.statistic)

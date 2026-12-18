@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
-from .forecasting import _LINEX, _LOSS, _TAU, _backtests, _names, _outturn_problems
+from .forecasting import _LINEX, _LOSS, _NOWCAST_HORIZON, _TAU, _backtest_ref, _backtests, _names, _outturn_problems
 from .registry import Command, Widget, command, renamed_fields
 
 if TYPE_CHECKING:
@@ -56,10 +56,12 @@ class SuperiorPredictiveAbility(Command):
 
     schema_version: ClassVar[int] = 2  # 2: reps became draws
 
-    benchmark: Annotated[str, Widget("object", source="Backtest", help="the backtest to beat, e.g. a random walk or the current model")]
-    models: Annotated[str, Widget("object", source="Backtest", multiple=True, help="the competing backtests, over the same origins")]
+    benchmark: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", help="the backtest to beat, e.g. a random walk or the current model")]
+    models: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", multiple=True,
+                                  help="the competing backtests, over the same origins (nowcast backtests too)")]
     variable: Annotated[str, Widget("text", help="the variable they all forecast")]
-    horizon: Annotated[int, Widget("number", min=1, max=40, help="which horizon to compare; also the shortest default bootstrap block")] = 1
+    horizon: Annotated[int, Widget("number", min=1, max=400, help="which horizon to compare; also the shortest default bootstrap block"
+                                                                     + _NOWCAST_HORIZON)] = 1
     loss: Annotated[_LOSS, Widget("choice", help="the loss to compare; CRPS and log score need density forecasts")] = "squared"
     tau: Annotated[float, _TAU] = 0.5
     linex_a: Annotated[float, _LINEX] = 1.0
@@ -77,17 +79,17 @@ class SuperiorPredictiveAbility(Command):
             problems.append("the benchmark should not also be among the models")
         return problems + ([] if self.variable else ["name the variable to compare"]) + _outturn_problems(session, self.outturn)
 
-    def to_call(self) -> Any:
+    def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
-        return make_call("pymetrix:backtest.spa", Ref(self.benchmark), output=self.name, recorded_by=self.command_id,
-                         models={n: Ref(n) for n in _names(self.models)}, variable=self.variable, horizon=self.horizon, loss=self.loss,
+        return make_call("pymetrix:backtest.spa", _backtest_ref(session, self.benchmark), output=self.name, recorded_by=self.command_id,
+                         models={n: _backtest_ref(session, n) for n in _names(self.models)}, variable=self.variable, horizon=self.horizon, loss=self.loss,
                          tau=self.tau, a=self.linex_a, draws=self.draws, block=self.block, seed=self.seed,
                          **({"outturn": Ref(self.outturn)} if self.outturn else {}))
 
     def run(self, session: Session) -> Any:
-        return self.to_call().run(session)
+        return self.to_call(session).run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()
