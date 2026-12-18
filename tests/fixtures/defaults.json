@@ -2606,9 +2606,13 @@
  "command pymetrix:var_lag_order (schema 1)": {
   "by": "",
   "data": "data",
+  "deterministic": "unrestricted constant (case 3)",
   "exog": "",
+  "exog_coint": "",
   "max_lags": 8,
+  "model": "VAR",
   "name": "lag_order",
+  "seasons": 0,
   "trend": "c",
   "variables": "<required>"
  },

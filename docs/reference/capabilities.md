@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/make_capabilities.py from the code: edit the script's groups, then rerun it. -->
 
-456 functions in 16 groups, with 240 dialogs in the app's menus; 245 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
+456 functions in 16 groups, with 239 dialogs in the app's menus; 245 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
 
 | Group | Basic | Mid-level | Cutting edge | Functions | Dialogs |
 | --- | --- | --- | --- | ---: | ---: |
@@ -13,7 +13,7 @@
 | Panels & microeconometrics | [Probit and logit with marginal effects](pymetrix:topic/margins) (`Probit`) | [Arellano-Bond dynamic panel GMM](pymetrix:topic/dynamic-panels) (`ArellanoBond`) | [Interactive fixed effects (Bai 2009)](pymetrix:topic/interactive-fixed-effects) (`interactive_fe`) | 48 | 14 |
 | Causal inference & treatment effects | [Difference-in-differences](pymetrix:topic/treatment-effects) (`did`) | [Synthetic control](pymetrix:topic/treatment-effects) (`synthetic_control`) | [Synthetic difference-in-differences](pymetrix:topic/synthetic-did) (`synthetic_did`) | 9 | 9 |
 | Time series: ARIMA, volatility, state space, local projections | [Seasonal ARIMA](../guide.md#seasonal-arima-the-theta-method-and-stl-forecasting) (`SARIMA`) | [GARCH volatility models](pymetrix:topic/garch) (`GARCH`) | [Smooth local projections and LP-IV](pymetrix:topic/local-projections) (`LocalProjection`) | 49 | 21 |
-| VARs & structural identification | [VAR with impulse responses and variance decompositions](pymetrix:topic/var) (`VAR`) | [Johansen cointegration and VECMs](pymetrix:topic/cointegration) (`VECM`) | [Sign-restricted SVAR with narrative restrictions](pymetrix:topic/structural-var) (`SignRestrictions`) | 23 | 19 |
+| VARs & structural identification | [VAR with impulse responses and variance decompositions](pymetrix:topic/var) (`VAR`) | [Johansen cointegration and VECMs](pymetrix:topic/cointegration) (`VECM`) | [Sign-restricted SVAR with narrative restrictions](pymetrix:topic/structural-var) (`SignRestrictions`) | 23 | 18 |
 | Bayesian methods | [Bayesian regression with conjugate priors](pymetrix:topic/bayesian-equations) (`Bayes`) | [Minnesota-prior Bayesian VAR](pymetrix:topic/bayesian-var) (`Minnesota`) | [Hierarchical BVAR prior (Giannone, Lenza and Primiceri 2015)](pymetrix:topic/bayesian-var) (`GLP`) | 7 | 3 |
 | Forecasting & forecast evaluation | [Forecast accuracy (RMSE, MAE, bias)](pymetrix:topic/forecast-workflow) (`forecast_accuracy`) | [Diebold-Mariano test of equal accuracy](pymetrix:topic/forecast-workflow) (`diebold_mariano`) | [Growth at risk: quantile projections with skewed-t densities](pymetrix:topic/growth-at-risk) (`growth_at_risk`) | 19 | 18 |
 | Nowcasting & mixed frequency | [Bridge equations](pymetrix:topic/nowcasting-models) (`Bridge`) | [Dynamic factor nowcasts with news decompositions](pymetrix:topic/nowcasting) (`DynamicFactor`) | [Targeted-predictor factor nowcasts](pymetrix:topic/nowcasting-models) (`TargetedPredictors`) | 13 | 17 |
@@ -22,7 +22,7 @@
 | Machine learning | [Lasso](../features.md#machine-learning) (`Lasso`) | [Gradient boosting (XGBoost)](../features.md#machine-learning) (`XGBoost`) | [Double machine learning](pymetrix:topic/double-ml) (`double_ml`) | 32 | 10 |
 | Finance (plugin) | [Value at risk with backtests](../features.md#finance-plugin) (`pymetrix_finance.value_at_risk`) | [Multivariate GARCH (DCC)](../features.md#finance-plugin) (`pymetrix_finance.mgarch`) | [Vine copulas](../features.md#finance-plugin) (`pymetrix_finance.vine_copula`) | 28 | 28 |
 | Reporting, reproducibility & translation | [Reports to Excel, Word, HTML or Markdown](pymetrix:topic/reports) (`Report`) | [EViews programs translated to Python](pymetrix:topic/howto-translate-an-eviews-program) (`pymetrix_eviews.translate_program`) | [A hash-chained research lab book, verified by replay](../../packages/pymetrix-labbook/README.md) (`pymetrix_labbook.verify`) | 52 | 3 |
-| **Total** | | | | **456** | **240** |
+| **Total** | | | | **456** | **239** |
 
 ## What is counted
 

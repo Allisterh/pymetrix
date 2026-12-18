@@ -1860,23 +1860,44 @@ class VARLagOrder(Command):
     a few extra lags cost many parameters. Short lags may leave serial correlation in the residuals (check it with a
     portmanteau test on the fitted VAR, Test > Run test); long lags make impulse responses noisy. For
     quarterly data, four lags is a common check on whatever the criteria choose.
+
+    Model VECM compares the lags of the differences instead (0 to the maximum), in the deterministic case chosen, as
+    VECM lag selection… did until 0.1.0a30: p lags in a VAR in levels correspond to p - 1 here. Choose the lags
+    before the cointegrating rank: Johansen's tests depend on them.
     """
 
-    topics: ClassVar[tuple[str, ...]] = ('var',)
+    topics: ClassVar[tuple[str, ...]] = ('var', 'cointegration')
+    form_order: ClassVar[tuple[str, ...]] = ("model",)
 
     variables: Annotated[str, Widget("series", depends_on="data", multiple=True)]
     max_lags: Annotated[int, Widget("number", min=1, max=24,
-                                    help="longest lag compared; all lengths use the sample this allows, so it costs observations")] = 8
+                                    help="longest lag compared (of the differences, for a VECM); all lengths use the sample this "
+                                         "allows, so it costs observations")] = 8
     exog: Annotated[str, Widget("text", help="exogenous expressions (optional)", advanced=True)] = ""
-    trend: Literal["c", "ct", "n"] = "c"
+    trend: Annotated[Literal["c", "ct", "n"], Widget("", show_if=("model", ("VAR",)))] = "c"
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     name: str = "lag_order"
-    by: Annotated[str, Widget("text", advanced=True, help="a panel's entity axis, for a panel VAR (Andrews and Lu's criteria)")] = ""
+    by: Annotated[str, Widget("text", advanced=True, show_if=("model", ("VAR",)),
+                              help="a panel's entity axis, for a panel VAR (Andrews and Lu's criteria)")] = ""
+    # 0.1.0a30: a VECM's lags, as VECM lag selection… had them (steps saved before are of a VAR)
+    model: Annotated[Literal["VAR", "VECM"], Widget("choice", help="a VAR in levels, or a VECM: the lags of its differences, "
+                                                                   "chosen before the cointegrating rank")] = "VAR"
+    deterministic: Annotated[Case, Widget("", label="Deterministic case", show_if=("model", ("VECM",)))] = "unrestricted constant (case 3)"
+    exog_coint: Annotated[str, Widget("text", advanced=True, show_if=("model", ("VECM",)))] = ""
+    seasons: Annotated[int, Widget("number", min=0, max=52, advanced=True, show_if=("model", ("VECM",)))] = 0
+
+    def _vecm(self) -> VECMLagOrder:
+        return VECMLagOrder(self.variables, max_lags=self.max_lags, deterministic=self.deterministic, data=self.data,
+                            name=self.name, exog=self.exog, exog_coint=self.exog_coint, seasons=self.seasons)
 
     def to_call(self) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
+        if self.model == "VECM":
+            from dataclasses import replace
+
+            return replace(self._vecm().to_call(), source=self.command_id)  # recorded by this dialog
         spec, _ = _var_spec(self.variables, "aic", self.max_lags, self.exog, self.trend, self.by)
         return make_call("pymetrix:var.select_order", spec, output=self.name, recorded_by=self.command_id, data=Ref(self.data))
 
@@ -2715,7 +2736,7 @@ class FitVECM(Command):
         return self.to_call().to_code()
 
 
-@command(menu="Estimate/VECM lag selection...")
+@command(menu=None)  # Estimate → VECM lag selection… until 0.1.0a30: VAR lag selection…, Model: VECM
 @dataclass(frozen=True)
 class VECMLagOrder(Command):
     """Information criteria for choosing a VECM's lag length (in differences).

@@ -386,7 +386,6 @@ VARs & structural identification,ProxySVARCommand,dialog,Estimate → Proxy SVAR
 VARs & structural identification,ThresholdLinearityTest,dialog,Test → Threshold VAR linearity (Tsay)…,
 VARs & structural identification,VarianceDecomposition,dialog,Estimate → Variance decomposition…,
 VARs & structural identification,VARLagOrder,dialog,Estimate → VAR lag selection…,
-VARs & structural identification,VECMLagOrder,dialog,Estimate → VECM lag selection…,
 VARs & structural identification,VECMRestrictionTest,dialog,Test → VECM restrictions and stability…,
 Bayesian methods,Bayes,class,pymetrix,yes
 Bayesian methods,BMA,class,pymetrix,yes

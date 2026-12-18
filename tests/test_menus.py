@@ -132,4 +132,4 @@ def test_model_follows_the_workflow_and_vars_put_estimation_first():
     fits = [n for n in names if n.startswith("Fit")]
     assert names[:len(fits)] == fits  # every estimator before identification, responses and decompositions
     assert names.index("IdentifyStructuralVAR") < names.index("ImpulseResponse") < names.index("HistoricalDecomposition")
-    assert names[-2:] == ["VARLagOrder", "VECMLagOrder"]  # the lag-order searches last
+    assert names[-1:] == ["VARLagOrder"]  # the lag-order search last (a VECM's too, since 0.1.0a30)

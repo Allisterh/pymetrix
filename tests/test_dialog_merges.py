@@ -109,3 +109,25 @@ def test_choice_margins_gives_every_effect_as_clogit_effects_did():
     pd.testing.assert_frame_equal(s["me"].table("cost"), s["me_alone"].table("cost"))
     assert ChoiceMargins("fit", kind="every effect", change="cost: 0").validate(s) == ["changes: each amount is a nonzero number"]
     assert from_json(to_json(merged)) == merged
+
+
+# -- VAR lag selection…: a VECM's lags too ------------------------------------------------------------------------------
+
+
+def test_var_lag_selection_takes_a_vecm_as_vecm_lag_selection_did():
+    from pymetrix import Dataset
+    from pymetrix.commands import VARLagOrder, VECMLagOrder
+
+    assert COMMANDS["VECMLagOrder"].menu is None and "VECMLagOrder" not in _paths()
+    assert "vecm lag selection" in search_terms("VARLagOrder")
+    s = Session()
+    s.objects["data"] = Dataset.example("sample_macro")
+    merged = VARLagOrder("y, c", max_lags=4, model="VECM", deterministic="restricted constant (case 2)", name="lags")
+    alone = VECMLagOrder("y, c", max_lags=4, deterministic="restricted constant (case 2)", name="lags")
+    assert merged.to_code() == alone.to_code() and merged.to_call().source == VARLagOrder.command_id
+    s.run(merged)
+    got = s["lags"].table.to_frame()
+    s.run(alone)
+    pd.testing.assert_frame_equal(got, s["lags"].table.to_frame())
+    assert VARLagOrder("y, c").model == "VAR" and "var.select_order" not in VARLagOrder("y, c").to_code()  # VAR(...).select_order
+    assert from_json(to_json(merged)) == merged

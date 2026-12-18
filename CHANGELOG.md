@@ -78,6 +78,9 @@
   that dialog leaves the menus, and a choice logit's Next menu offers **Margins and marginal effects…**. Both retired
   dialogs stay registered, so their steps still run, and Find anything finds the survivors by their names.
 
+- **VAR lag selection… also chooses a VECM's lags** (Model: VECM, with the deterministic case, restricted exogenous
+  series and seasonal dummies), as **VECM lag selection…** did; that dialog leaves the menus and stays registered.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

@@ -189,7 +189,7 @@ GROUPS: dict[str, Group] = {
         names=("threshold_var", "EngleGranger", "PhillipsOuliaris"),
         commands=("FitFAVAR", "GeneralisedImpulseResponses", "HistoricalDecomposition", "ImpulseResponse", "FitMSVAR",
                   "FitPanelVAR", "ProxySVARCommand", "FitQuantileVAR", "IdentifyStructuralVAR", "FitThresholdVAR",
-                  "VARLagOrder", "FitVAR", "FitVARMA", "VECMLagOrder", "FitVECM", "VarianceDecomposition", "Johansen",
+                  "VARLagOrder", "FitVAR", "FitVARMA", "FitVECM", "VarianceDecomposition", "Johansen",
                   "ThresholdLinearityTest", "VECMRestrictionTest"),
         examples=(Example("VAR with impulse responses and variance decompositions", "VAR", "topic:var"),
                   Example("Johansen cointegration and VECMs", "VECM", "topic:cointegration"),

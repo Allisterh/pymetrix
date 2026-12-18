@@ -88,7 +88,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
                                         "FitLocalProjection", "FitGrowthAtRisk", SEPARATOR,
                                         "IdentifyStructuralVAR", "ProxySVARCommand", "ImpulseResponse", "GeneralisedImpulseResponses", "VarianceDecomposition",
                                         "HistoricalDecomposition", SEPARATOR,
-                                        "VARLagOrder", "VECMLagOrder"]),
+                                        "VARLagOrder"]),
         SEPARATOR,
         "CoefficientPlot", "QuantileProcessPlot", "Margins", "BootstrapIntervals", "ShapleyDecomposition",
     ],
@@ -148,6 +148,7 @@ SEARCH_TERMS: dict[str, tuple[str, ...]] = {
                        "create derived series (keeps formula)", "create derived series", "derived series", "derive",
                        "keep updated", "derived series for each selected series", "derived series for each"),
     "SetSample": ("set sample", "smpl"),
+    "VARLagOrder": ("vecm lag selection", "vecm lag order", "lag length", "lag order"),
     "ChoiceMargins": ("conditional logit marginal effects", "clogit effects", "elasticities", "odds ratios"),
     "EvaluateProbabilityForecasts": ("binary forecast scores", "brier score", "roc area", "score probability forecasts"),
     # one dialog since 0.1.0a30, with a Source; each source was a dialog of its own: their labels find it
