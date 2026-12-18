@@ -400,9 +400,9 @@ class Assembler:
             if not block:
                 continue
             if item.get("place", "top") == "app":
-                text = re.sub(r"^## In the app[ \t]*\n", lambda m: m.group(0) + "\n" + block, text, count=1, flags=re.M)
+                text = re.sub(r"^## In the app[ \t]*\n", lambda m: m.group(0) + "\n" + block, text, count=1, flags=re.M)  # noqa: B023 (re.sub calls it at once)
             else:
-                text = re.sub(r"^## ", lambda m: block + "\n" + m.group(0), text, count=1, flags=re.M)
+                text = re.sub(r"^## ", lambda m: block + "\n" + m.group(0), text, count=1, flags=re.M)  # noqa: B023 (re.sub calls it at once)
         return text
 
     def gallery_cards(self, site_path: str, home: bool = False) -> list[str]:

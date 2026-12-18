@@ -159,7 +159,7 @@ def _multinomial(y: np.ndarray, X: np.ndarray, names: list[str], family: Multino
     if base not in cats:
         raise SpecificationError(f"the base outcome {family.base!r} is not among the outcomes ({', '.join(map(_label, cats))})")
     others = [c for c in cats if c != base]
-    J, k = len(cats), X.shape[1]
+    k = X.shape[1]
     code = np.searchsorted(cats, y)
     base_index = cats.index(base)
     order = [base_index] + [cats.index(c) for c in others]  # columns of eta: the base (zeros), then the others

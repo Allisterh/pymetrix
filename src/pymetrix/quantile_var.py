@@ -208,7 +208,7 @@ class FittedQuantileVAR:
                     f"Cholesky of the quantile residuals' covariance, quantile VAR at {self.spec.quantile:g}", labels=labels_of(self))
 
     def summary(self) -> Table:
-        K, p = len(self.variables), self.spec.lags
+        p = self.spec.lags
         rows = []
         for i, v in enumerate(self.variables):
             rows.append([f"{v}: const", float(self.intercepts[i])])

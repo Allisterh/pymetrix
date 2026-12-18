@@ -208,10 +208,10 @@ def _links(pages: dict[str, Page], mc) -> None:
         def add(topic: str) -> None:
             if topic.startswith(PREFIX):
                 stem = topic[len(PREFIX):]
-                if stem not in howtos:
-                    howtos.append(stem)
-            elif topic not in topics:
-                topics.append(topic)
+                if stem not in howtos:  # noqa: B023 (called within this iteration)
+                    howtos.append(stem)  # noqa: B023 (called within this iteration)
+            elif topic not in topics:  # noqa: B023 (called within this iteration)
+                topics.append(topic)  # noqa: B023 (called within this iteration)
 
         for example in group.examples:
             if example.link.startswith("topic:"):

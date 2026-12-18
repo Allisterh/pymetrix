@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
-from .. import _api
 from .._api import percent_complement
 from .registry import Command, Widget, command, renamed_fields
 

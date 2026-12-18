@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -128,7 +128,7 @@ class Table:
         return "\n".join(out)
 
 
-from .figures import Figure  # noqa: E402  (charts live in figures.py)
+from .figures import Figure  # noqa: E402, F401  (charts live in figures.py; imported from here)
 
 
 # show(): results on screen, wherever the program runs

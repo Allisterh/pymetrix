@@ -21,6 +21,8 @@ from pathlib import Path  # noqa: E402
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "packages" / "pymetrix-macro" / "tests"))
 
+from network_guard import no_network  # noqa: E402, F401  - no test reaches the network (tests/network_guard.py)
+
 
 def pytest_addoption(parser):
     parser.addoption("--run-slow", action="store_true", default=False,

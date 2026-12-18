@@ -49,6 +49,29 @@ jobs:
           SCOPE: ${{ (github.event_name == 'workflow_dispatch' && inputs.scope) || (github.event.schedule == '0 6 * * 1' && 'release') || (github.event.schedule == '0 3 * * *' && 'slow') || 'linux' }}
         run: echo "scope=$SCOPE" >> "$GITHUB_OUTPUT" && echo "scope $SCOPE"
 
+  lint:
+    # the code itself, in a minute: ruff's bug-finding rules over the repository and mypy over the modules listed in
+    # pyproject.toml ([tool.ruff], [tool.mypy]; each waiver is explained there). In the everyday and release sets, not
+    # the slow one. The versions are pinned so that a new release's rules cannot fail a run on unchanged code.
+    name: lint
+    needs: scope
+    if: needs.scope.outputs.scope != 'slow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install ruff, mypy and the core package (mypy reads numpy's and the others' types)
+        run: python -m pip install ruff==0.17.8 mypy==2.3.1 -e .
+      - name: Ruff
+        run: ruff check --output-format=github .
+      - name: Mypy
+        if: success() || failure()  # its findings too when ruff has failed
+        run: mypy
+
   full:
     # scope "slow": this job alone, on Linux with the newest Python, running only the tests marked slow
     name: ${{ needs.scope.outputs.scope == 'slow' && 'slow tests' || 'full' }} (${{ matrix.os }}, Python ${{ matrix.python }})
@@ -95,12 +118,30 @@ jobs:
       - name: Documentation tools (Linux, Python 3.13)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
         run: python -m pip install -r docs/requirements.txt
+      # coverage measured on one job, Linux with Python 3.13 in the everyday and release sets: a summary in the log (the
+      # files not fully covered) and coverage.xml kept as an artifact. No threshold: it is a map, not a gate. Coverage
+      # 7's sys.monitoring core (Python 3.12 and later) keeps the run close to its usual time; the pymetrix packages
+      # measured are pyproject.toml's [tool.coverage.run]
+      - name: Coverage tool (Linux, Python 3.13)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && needs.scope.outputs.scope != 'slow'
+        run: python -m pip install "pytest-cov>=7" "coverage>=7.10"
       - uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/jdemetra
           key: jdemetra-${{ hashFiles('packages/pymetrix-seasonal/src/pymetrix_seasonal/jdemetra.py') }}
       - name: JDemetra+ libraries
         run: python -c "import pymetrix_seasonal.jdemetra as j; j.install(r'${{ runner.temp }}/jdemetra')"
+      # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
+      # checks pymetrix against: fetched from git.dynare.org once, at the reference's Dynare version, then kept in the
+      # cache; the tests themselves download nothing. A failed fetch (the site down on a cache miss) leaves the step
+      # marked and the comparison skipped, rather than failing the job
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/dynare-examples
+          key: dynare-fs2000-${{ hashFiles('tests/fixtures/dynare-fs2000.json', 'scripts/fetch_dynare_examples.py') }}
+      - name: Dynare's fs2000 example
+        continue-on-error: true
+        run: python scripts/fetch_dynare_examples.py "${{ runner.temp }}/dynare-examples"
       - name: Crash dumps on (Windows)
         # Windows Error Reporting writes a minidump of a python.exe that dies of a native fault (an access violation in
         # Qt, say) to the runner's temp folder; "Native stacks" below prints its C/C++ stack and the dump is kept.
@@ -129,11 +170,13 @@ jobs:
       - name: Tests
         env:
           JDPLUS_PATH: ${{ runner.temp }}/jdemetra
+          PYMETRIX_DYNARE_EXAMPLES: ${{ runner.temp }}/dynare-examples
           JAVA_TOOL_OPTIONS: -XX:ErrorFile=${{ runner.temp }}/hs_err_pid%p.log  # Java's crash report where the step below looks, whatever folder a test is in
+          COVERAGE_CORE: sysmon  # where coverage runs (Python 3.13): sys.monitoring, faster than the tracer
         # one test process per core (pytest-xdist); --dist loadfile keeps each file's tests, and the fits its
         # module fixtures share, in one process; a process that dies fails the run, naming the test it was running,
-        # rather than being replaced; scope "slow" selects the slow tests alone
-        run: python -m pytest -q -p no:cacheprovider -n auto --dist loadfile --max-worker-restart=0 ${{ needs.scope.outputs.scope == 'slow' && '-m slow' || '' }}
+        # rather than being replaced; scope "slow" selects the slow tests alone; Linux with Python 3.13 measures coverage
+        run: python -m pytest -q -p no:cacheprovider -n auto --dist loadfile --max-worker-restart=0 ${{ needs.scope.outputs.scope == 'slow' && '-m slow' || '' }} ${{ (matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && needs.scope.outputs.scope != 'slow') && '--cov --cov-report=term:skip-covered --cov-report=xml' || '' }}
       - name: Crash reports
         # a test process that went down: its last steps and exit status, and every thread's Python stack on a fatal
         # signal (tests/conftest.py, one file per worker; a worker that finished cleanly leaves none), Java's own report
@@ -145,6 +188,14 @@ jobs:
             if [ -s "$f" ]; then echo "===== $f (its end)"; tail -n 300 "$f"; fi
           done
           if [ "$RUNNER_OS" = Linux ]; then sudo dmesg | grep -iE "segfault|general protection|killed process|out of memory" || true; fi
+      - name: Keep the coverage report (Linux, Python 3.13)
+        if: (success() || failure()) && matrix.os == 'ubuntu-latest' && matrix.python == '3.13' && needs.scope.outputs.scope != 'slow'
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-full-${{ matrix.os }}-py${{ matrix.python }}
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Native stacks (Windows)
         # each crash dump's exception and faulting thread's C/C++ stack in full, then every thread summarised (counts
         # by module, each distinct stack once), then !analyze -v: separate cdb runs, so that a worker's hundreds of
@@ -263,8 +314,21 @@ jobs:
             Set-Content -Path "$site\zz-ci-crash-dumps.pth" -Encoding ascii -Value 'import ctypes; ctypes.windll.kernel32.SetErrorMode(ctypes.windll.kernel32.GetErrorMode() & ~2)'
             & $py -c "import ctypes, sys; print(sys.executable, 'starts with error mode', hex(ctypes.windll.kernel32.GetErrorMode()))"
           }
+      # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
+      # checks pymetrix against: fetched from git.dynare.org once, at the reference's Dynare version, then kept in the
+      # cache; the tests themselves download nothing. A failed fetch (the site down on a cache miss) leaves the step
+      # marked and the comparison skipped, rather than failing the job
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/dynare-examples
+          key: dynare-fs2000-${{ hashFiles('tests/fixtures/dynare-fs2000.json', 'scripts/fetch_dynare_examples.py') }}
+      - name: Dynare's fs2000 example
+        continue-on-error: true
+        run: python scripts/fetch_dynare_examples.py "${{ runner.temp }}/dynare-examples"
       - name: Tests against the installed copy
         shell: bash
+        env:
+          PYMETRIX_DYNARE_EXAMPLES: ${{ runner.temp }}/dynare-examples
         run: |
           PY=../fresh/bin/python; [ -x "$PY" ] || PY=../fresh/Scripts/python
           $PY -c "import pymetrix, sys; assert 'site-packages' in pymetrix.__file__, pymetrix.__file__; print(pymetrix.__file__)"
@@ -322,7 +386,20 @@ jobs:
         run: python -m pip install -e ".[all]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e packages/pymetrix-seasonal -e packages/pymetrix-eviews -e packages/pymetrix-fiscal -e packages/pymetrix-macro "pytest>=9.0.3" "pytest-xdist>=3.5" -c .github/oldest-supported.txt
       - name: Show what was installed
         run: python -m pip list
+      # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
+      # checks pymetrix against: fetched from git.dynare.org once, at the reference's Dynare version, then kept in the
+      # cache; the tests themselves download nothing. A failed fetch (the site down on a cache miss) leaves the step
+      # marked and the comparison skipped, rather than failing the job
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/dynare-examples
+          key: dynare-fs2000-${{ hashFiles('tests/fixtures/dynare-fs2000.json', 'scripts/fetch_dynare_examples.py') }}
+      - name: Dynare's fs2000 example
+        continue-on-error: true
+        run: python scripts/fetch_dynare_examples.py "${{ runner.temp }}/dynare-examples"
       - name: Tests
+        env:
+          PYMETRIX_DYNARE_EXAMPLES: ${{ runner.temp }}/dynare-examples
         run: python -m pytest -q -p no:cacheprovider -n auto --dist loadfile --max-worker-restart=0
       - name: Crash reports
         # a test process that went down: its last steps and exit status, and every thread's Python stack on a fatal

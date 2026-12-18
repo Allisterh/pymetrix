@@ -309,7 +309,7 @@ class Equation:
             return fit.provenance
         presample = rows.difference(used, sort=False) if rows is not None and len(used) < len(rows) else ()
         cov = getattr(getattr(fit, "method", None), "cov", None)
-        clusters = list(cov.levels) if type(cov).__name__ == "Cluster" else []  # a missing group label drops the row too
+        clusters = list(cov.levels) if type(cov).__name__ == "Cluster" else []  # type: ignore[union-attr]  # a missing group label drops the row too
         variables = [*self.variables(), *([weights] if weights else []), *clusters]
         zero = (data.frame.index[(data.frame[weights] == 0).to_numpy()] if weights and weights in data.frame.columns
                 else ())  # rows left out for a zero weight

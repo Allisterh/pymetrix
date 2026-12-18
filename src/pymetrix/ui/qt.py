@@ -16,7 +16,7 @@ from pymetrix_app import NAME
 
 from ..commands import COMMANDS, Command, FieldSpec, Session, form_spec
 from .keys import key_text
-from .messages import EMPTY_STATES, plural, titled
+from .messages import EMPTY_STATES, titled
 from . import metrics, theme
 from .icons import icon as kind_icon, object_icon, size_icons  # each object's kind, at a glance
 
@@ -6033,8 +6033,6 @@ def main_window(session: Session) -> Any:
     # autosave: a copy of a session with unsaved changes every few minutes, offered back after a crash (pymetrix.recovery)
     import time as _time
     import uuid
-
-    from PySide6.QtCore import QTimer
 
     from .. import recovery
 

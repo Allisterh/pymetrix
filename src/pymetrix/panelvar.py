@@ -61,7 +61,6 @@ def _entity_blocks(spec: VAR, data: Dataset, p: int, q: int, transform: str, spa
     if data.kind != "panel" or entity not in names:
         raise SpecificationError(f"a panel VAR needs a panel dataset with an entity axis {entity!r}; this one has {', '.join(names)}")
     time = data.time_axis.name
-    K = len(spec.variables)
     depth = max(p, q)
     cols = {v: data[v].astype(float) for v in spec.variables}
     for lag in range(1, depth + 1):

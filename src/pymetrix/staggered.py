@@ -260,7 +260,6 @@ def _sun_abraham(Y: pd.DataFrame, G: np.ndarray) -> tuple[dict[int, tuple[float,
     else:  # no never-treated: the last-treated cohort is the control, and its treated periods are dropped
         ctrl_mask, used = G == G.max(), "last"
     cohorts = sorted(np.unique(G[finite & ~ctrl_mask]).astype(int))
-    rows, cols = [], []
     keep_t = range(T) if (~finite).any() else range(int(G.max()))
     names = []
     for g in cohorts:

@@ -465,7 +465,7 @@ def fill_edge_var(data: Dataset, lags: int = 2, through: Any = None, names: Any 
 def realign(data: Dataset) -> Dataset:
     """Vertical realignment: each series shifted forward so that its last observation falls in the latest period
     any series has (a series one month behind is moved one month on)."""
-    index = _time_index(data)
+    _time_index(data)  # a period index, or a clear error
     frame = data.frame.copy()
     ends = {n: frame[n].last_valid_index() for n in data.names}
     latest = max(e for e in ends.values() if e is not None)

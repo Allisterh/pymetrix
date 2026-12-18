@@ -235,7 +235,7 @@ class RiskForecast:
                 ["Kupiec: proportion of failures", lr, p_pof, "chi-squared(1)"],
                 ["Christoffersen: independence", ch["LR_ind"], ch["p_ind"], "chi-squared(1): violations not clustered"],
                 ["Christoffersen: conditional coverage", ch["LR_cc"], ch["p_cc"], "chi-squared(2): both"],
-                [f"Engle-Manganelli: dynamic quantile", dq, p_dq, f"chi-squared({k}): hits unpredictable from 4 lags and VaR"],
+                ["Engle-Manganelli: dynamic quantile", dq, p_dq, f"chi-squared({k}): hits unpredictable from 4 lags and VaR"],
                 ["McNeil-Frey: shortfall", t, p_es, f"one-sided t on {m} violations: losses beyond VaR average ES"],
                 ["Basel zone", None, None, traffic_light(x, n, self.p)]]
         return Table(["statistic", "p-value", "note"], [r[1:] for r in rows], index=[r[0] for r in rows], index_name="backtest",

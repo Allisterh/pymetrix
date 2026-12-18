@@ -40,7 +40,7 @@ from .results import deprecated_alias
 
 if TYPE_CHECKING:
     from .data import Dataset
-    from .var import IRF, FittedVAR
+    from .var import FittedVAR
 
 
 @renamed_arguments(target="normalise_on")

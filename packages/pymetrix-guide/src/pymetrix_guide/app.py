@@ -28,7 +28,7 @@ from typing import Any
 from . import case_studies
 from .casestudy import CaseStudy, CaseStudyError, Step, build_command
 
-__all__ = ["GuidePanel", "create_panel", "intro_markdown", "stage_strip", "step_markdown"]
+__all__ = ["GuidePanel", "create_panel", "intro_markdown", "stage_strip", "step_markdown"]  # noqa: F822 (made on first use by __getattr__ below)
 
 # the app's spacing tokens (pymetrix.ui.metrics: named sizes on a 4-pixel grid), as the sizes they have at Normal text:
 # a plugin uses pymetrix's public surface only, and the app's metrics module is not part of it

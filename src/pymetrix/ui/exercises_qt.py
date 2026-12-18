@@ -19,7 +19,7 @@ from typing import Any
 
 from .. import exercises as ex
 
-__all__ = ["FOLDERS_KEY", "ExercisePane", "available_packs", "exercises_dialog", "fail_color", "pass_color", "result_text"]
+__all__ = ["FOLDERS_KEY", "ExercisePane", "available_packs", "exercises_dialog", "fail_color", "pass_color", "result_text"]  # noqa: F822 (made on first use by __getattr__ below)
 
 FOLDERS_KEY = "exercise_folders"  # the folders added with Open folder…, in the app's settings
 

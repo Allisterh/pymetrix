@@ -331,7 +331,7 @@ def _correlograms(obj: FittedEquation) -> list[Section]:
         from .stats.timeseries import correlogram_figure
 
         out.append((name, table))
-        out += [(f"{name} graph", figure) for _, figure in _figure(lambda: correlogram_figure(table))]
+        out += [(f"{name} graph", figure) for _, figure in _figure(lambda: correlogram_figure(table))]  # noqa: B023 (called in this iteration)
     return out
 
 

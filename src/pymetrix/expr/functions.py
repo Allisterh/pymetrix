@@ -502,7 +502,6 @@ def _moving_partials(node: Call) -> list[Expr | None]:
     if node.fn in EXPANDING or node.fn in STANDING:
         return [None] * len(node.args)
     fn, args = CENTRED.get(node.fn, node.fn), node.args
-    k = MOVING[fn]
     n = window_width(fn, len(args))
     xs = args[:n]
     if fn == "movavg":

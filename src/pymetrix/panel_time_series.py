@@ -156,7 +156,6 @@ def cce(data: Dataset, outcome: str, regressors: Sequence[str], pooled: bool = F
     """Pesaran's common correlated effects: each unit's regression with the cross-section averages of ``outcome`` and ``regressors``
     added; mean group (default) or pooled. The averages' coefficients are not reported."""
     regressors = [regressors] if isinstance(regressors, str) else list(regressors)
-    unit = data.entity_axes[0].name if data.entity_axes else None
     groups = _units(data, [outcome, *regressors])
     frame = data.frame[[outcome, *regressors]].astype(float)
     if frame.isna().to_numpy().any():

@@ -67,7 +67,7 @@ def steady_state_with_growth(model: Model, exogenous: Mapping[str, float] | None
             if fns is not None:
                 out.extend(fns.residuals([at(levels, growth, nm, lag, tau) for nm, lag in fns.residuals.refs], p))
             else:
-                out.extend(evaluate(r, lambda nm, lag: at(levels, growth, nm, lag, tau)) for r in residuals)
+                out.extend(evaluate(r, lambda nm, lag: at(levels, growth, nm, lag, tau)) for r in residuals)  # noqa: B023 (called in this iteration)
         return np.asarray(out, dtype=float)
 
     def J(z: np.ndarray) -> np.ndarray:

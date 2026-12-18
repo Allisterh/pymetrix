@@ -291,7 +291,7 @@ class FittedBVARSV:
                                getattr(self, "provenance", None), draws=n)
 
     def summary(self) -> Table:
-        K, p = len(self.variables), self.spec.lags
+        p = self.spec.lags
         names = ["const"] + [f"{v}[-{l}]" for l in range(1, p + 1) for v in self.variables]
         Bm, Bs = self.B.mean(axis=0), self.B.std(axis=0)
         rows = [[f"{eq}: {n}", float(Bm[i, r]), float(Bs[i, r])] for i, eq in enumerate(self.variables) for r, n in enumerate(names)]

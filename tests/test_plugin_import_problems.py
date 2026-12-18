@@ -29,7 +29,7 @@ def _fake_dist(site, name, module, *, direct_url=None, requires=(), code=None):
     source, or None for a module that is not there."""
     dist_info = site / f"{name.replace('-', '_')}-0.1.0.dev0.dist-info"
     dist_info.mkdir(parents=True)
-    meta = [f"Metadata-Version: 2.1", f"Name: {name}", "Version: 0.1.0.dev0", *(f"Requires-Dist: {r}" for r in requires)]
+    meta = ["Metadata-Version: 2.1", f"Name: {name}", "Version: 0.1.0.dev0", *(f"Requires-Dist: {r}" for r in requires)]
     (dist_info / "METADATA").write_text("\n".join(meta) + "\n", encoding="utf-8")
     (dist_info / "entry_points.txt").write_text(f"[pymetrix.methods]\nghost = {module}:register\n\n"
                                                 f"[pymetrix.plugins]\nghost = {module}:PLUGIN\n", encoding="utf-8")

@@ -54,7 +54,7 @@ def test_compiled_expressions_agree_with_the_interpreter():
               ("z", 0): np.r_[0.0, rng.uniform(0.5, 2, size=49)]}
     for e, got in zip(exprs, f([values[r] for r in f.refs], [0.5])):
         np.testing.assert_array_equal(np.broadcast_to(got, (50,)), evaluate(e, lambda n, lag: values[(n, lag)], {"b": 0.5}))
-    assert not re.search(r"[xyzb]", f.source)  # slots v[k] and parameters p[j] only: no names in the code
+    assert not re.search(r"\b[xyzb]\b", f.source)  # slots v[k] and parameters p[j] only: no names in the code
     assert not compilable(parse_expression("mean(y, country)")) and compilable(parse_expression("max(a, b)"))
 
 

@@ -53,7 +53,6 @@ from .output import Table
 
 if TYPE_CHECKING:
     from .data import Dataset
-    from .estimation import FittedEquation
 
 __all__ = ["DIAGNOSTICS", "GetsSelection", "IndicatorSaturation", "gets", "isat"]
 

@@ -24,11 +24,11 @@ Optimal simple rules choose a rule's coefficients to minimise the weighted uncon
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
-from scipy import linalg, optimize
+from scipy import optimize
 
 from pymetrix.extension import api
 from pymetrix.errors import SpecificationError

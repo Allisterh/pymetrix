@@ -372,7 +372,7 @@ class CycleDating:
         """The recessions as (first period, last period, label), the form figures shade: from the period after each
         peak through the trough (or the end of the data)."""
         flags = self._entity(entity)[2].dropna()
-        out, start = [], None
+        out, start, prev = [], None, None  # prev: the period before this one (set before any span can close)
         for p, f in flags.items():
             if f == 1 and start is None:
                 start = p

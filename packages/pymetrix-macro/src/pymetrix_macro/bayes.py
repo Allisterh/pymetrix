@@ -58,7 +58,7 @@ from pymetrix.extension import random_number_generator as make_rng, seed_sequenc
 from pymetrix import get_random_generator as _current_generator
 # the diagnostics and the random-walk chain are the core's (pymetrix.mcmc), shared with Bayesian equations and VARs;
 # imported here, so pymetrix.models.bayes.ess and the rest keep working
-from pymetrix.extension import (MCMC_TARGET as _TARGET, mcmc_adapted as _adapted,
+from pymetrix.extension import (MCMC_TARGET as _TARGET, mcmc_adapted as _adapted,  # noqa: F401 (the old names, kept)
                                 mcmc_autocovariance as _autocovariance, mcmc_chain as _chain,
                                 mcmc_proposal_factor as _proposal_factor, mcmc_sparsity as _sparsity)
 from pymetrix.mcmc import ess, ess_quantile, hpd, mcse, mcse_batch, mcse_quantile, monte_carlo_errors, rhat

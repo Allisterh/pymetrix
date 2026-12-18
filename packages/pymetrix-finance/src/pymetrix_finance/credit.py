@@ -150,8 +150,8 @@ def bootstrap_hazards(maturities: Sequence[float], spreads: Sequence[float], rec
 
     for i in range(len(m)):
         def value(x: float) -> float:
-            prem, prot = _premium_and_protection(m[:i + 1], lambda t: hazard_at(t, lam, x), rate, recovery)
-            return float(s[i] * prem[-1] - prot[-1])
+            prem, prot = _premium_and_protection(m[:i + 1], lambda t: hazard_at(t, lam, x), rate, recovery)  # noqa: B023 (called in this iteration)
+            return float(s[i] * prem[-1] - prot[-1])  # noqa: B023 (called in this iteration)
 
         lam.append(float(optimize.brentq(value, 1e-10, 10.0, xtol=1e-14)))
     return np.array(lam)

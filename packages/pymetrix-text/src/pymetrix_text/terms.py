@@ -8,7 +8,7 @@ metadata field (what a governor says and what journalists ask at the same press 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, ClassVar

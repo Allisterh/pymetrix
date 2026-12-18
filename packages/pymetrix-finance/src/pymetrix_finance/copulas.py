@@ -1041,7 +1041,7 @@ def _bb_start(family: str, tau: float) -> list[tuple[float, float]]:
     else:
         fam = ARCH["bb7"]
         for th in (1.05, 1.3, 2.0):
-            g = lambda de: fam.tau((th, de)) - tau  # noqa: E731
+            g = lambda de: fam.tau((th, de)) - tau  # noqa: E731, B023 (called in this iteration)
             de = optimize.brentq(g, 1e-3, 20.0) if g(1e-3) < 0 < g(20.0) else 0.5
             starts.append((th, de))
     return starts
