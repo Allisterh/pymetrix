@@ -223,7 +223,7 @@ with plugin_context(PLUGIN):  # the module is imported under it already (registe
         asking for responses after solving the steady state does not solve it again.
         """
 
-        maturity: ClassVar[str] = "beta"
+        maturity: ClassVar[str] = "experimental"
         topics: ClassVar[tuple[str, ...]] = ("heterogeneous-agents",)
         example: ClassVar[str] = """
             from pymetrix_ha.examples import hank_one_asset

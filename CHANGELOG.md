@@ -163,6 +163,13 @@
 - **The Analytical tools page counts pymetrix-text, pymetrix-official-stats and pymetrix-fiscal**: their 21 functions
   and 29 dialogs, in three new rows (Fiscal, Official statistics and Text as data), each with its examples.
 
+- **The maturity column of features.md follows the classes' own tiers.** A class's `maturity` (shown on its help
+  page) is the record, and a row of features.md is never more mature than the least mature class or dialog it names
+  (`tests/test_features_maturity.py`). Three rows that claimed more were split: EGARCH and TARCH (stable) from
+  FIGARCH and APARCH (beta), quantile regression (stable) from the quantile process (beta), and Diebold-Mariano
+  (stable) from Hansen's SPA test and binary scores (beta). The DSGE-VAR and heterogeneous-agent dialogs are
+  experimental, as their features are (they said beta).
+
 ### Removed
 
 - **The `jax` extra and `pymetrix.backend`.** The extra installed JAX for a switch (`set_backend("jax")`) that only

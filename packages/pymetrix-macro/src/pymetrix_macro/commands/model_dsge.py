@@ -736,7 +736,7 @@ class EstimateDSGEVAR(Command):
     variance decompositions and forecasts follow from the result.
     """
 
-    maturity: ClassVar[str] = "beta"
+    maturity: ClassVar[str] = "experimental"
     example: ClassVar[str] = """
         import pandas as pd
 

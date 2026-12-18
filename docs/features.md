@@ -17,6 +17,9 @@ Each feature carries a proposed maturity tier (for the project lead's approval):
 
 Planned work not begun is marked **not started**.
 
+A class's own tier (its `maturity`, which its help page shows) is the record: a row here is never more mature than
+the least mature class or dialog it names, and tests/test_features_maturity.py fails when one is.
+
 What each feature is checked against is in [validation.md](validation.md); what is missing or rough, in
 [known-gaps.md](known-gaps.md). Help pages show the same tier under their summary.
 
@@ -74,8 +77,10 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Maximum likelihood: logit, probit, Poisson, with linear or nonlinear indexes | `ML`, `Logit`, `Probit`, `Poisson` | stable | *Maximum likelihood* |
 | Complementary log-log links for 0/1 and ordered outcomes | `CLogLog`, `OrderedCLogLog`; Estimate → Equation… | beta | *Maximum likelihood* |
 | ARMA errors by exact ML; GARCH and GJR-GARCH with normal, t, skewed-t or GED errors; both together | `errors=ARMA(...)`, `variance=GARCH(...)` | stable | *Volatility models (GARCH)* |
-| EGARCH, TARCH, FIGARCH, APARCH (arch, `[arch]`) | `EGARCH`, `TARCH`, `FIGARCH`, `APARCH` | stable | *Volatility models (GARCH)* |
-| Quantile regression and the quantile process | `method=Quantile(q=...)`, `quantile_process`; Estimate → Quantile process… | stable | *Quantile regression* |
+| EGARCH and TARCH (arch, `[arch]`) | `EGARCH`, `TARCH` | stable | *Volatility models (GARCH)* |
+| FIGARCH and APARCH (arch, `[arch]`) | `FIGARCH`, `APARCH` | beta | *Volatility models (GARCH)* |
+| Quantile regression | `method=Quantile(q=...)` | stable | *Quantile regression* |
+| The quantile process: coefficients across quantiles, with bands | `quantile_process`; Estimate → Quantile process… | beta | *Quantile regression* |
 | Robust regression by M-estimation (Huber, bisquare) | `method=RobustLS(...)` | beta | *Robust regression* |
 | Restricted least squares, with the test of the restrictions | `OLS(restrictions=[...])`, `IV(restrictions=...)` | beta | [guide](guide.md#robust-regression-and-restricted-least-squares) |
 | AR(1) errors, multiplicative heteroskedasticity, stochastic frontiers | Cochrane-Orcutt, Prais-Winsten, frontier | beta | [guide](guide.md#ar1-errors-multiplicative-heteroskedasticity-frontiers-and-non-nested-tests) |
@@ -176,7 +181,8 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Rolling-origin backtests (real-time from vintages; probability forecasts with Brier scores) | `backtest`; Forecast → Backtest… | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | Forecasts against outturns: one backtest's, or several in one chart with their RMSEs | `Backtest.plot`, `backtest_figure`; Forecast → Plot forecasts and outturns… | beta | [guide](guide.md#evaluating-forecasts) |
 | Probability backtests of a logit or probit: Murphy's decomposition of the Brier score, event forecasts (hit and false-alarm rates, Kuipers score, Pesaran and Timmermann's test), the ROC curve | `Backtest.probability_evaluation`, `brier_decomposition`, `event_forecasts`, `plot_roc`; Forecast → Evaluate probability forecasts… | beta | [guide](guide.md#evaluating-forecasts) |
-| Forecast comparison: Diebold-Mariano (HLN), Hansen's SPA, binary scores | Forecast → Superior predictive ability…, Binary forecast scores… | stable | [guide](guide.md#evaluating-forecasts) |
+| Forecast comparison: Diebold-Mariano with Harvey, Leybourne and Newbold's correction | `diebold_mariano` | stable | [guide](guide.md#evaluating-forecasts) |
+| Hansen's superior predictive ability test and binary forecast scores | `spa`, `binary_scores`; Forecast → Superior predictive ability…, Forecast → Binary forecast scores… | beta | [guide](guide.md#evaluating-forecasts) |
 | Forecasts with standard errors, static and dynamic (analytic or simulated), with `C()` and `fe()` terms | `fit.forecast(..., dynamic=True)` | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | ARMA and GARCH forecasts with intervals; variance forecasts | `fit.forecast` | stable | *Volatility models (GARCH)* |
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |
