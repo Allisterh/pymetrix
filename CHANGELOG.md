@@ -45,6 +45,10 @@
   Dynare reads, is fetched once by `scripts/fetch_dynare_examples.py` and kept in CI's cache instead of being
   downloaded by the test.
 
+- **The data connectors are checked against the live providers once a week** (`.github/workflows/live-providers.yml`,
+  `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
+  it; see [Releasing](docs/releasing.md).
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

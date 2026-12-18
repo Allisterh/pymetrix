@@ -1,0 +1,91 @@
+name: live providers
+
+# The data connectors checked against the live providers once a week, so that a provider changing its API (an
+# address, a format, a code list) shows here before users meet it. One small request or two per provider through
+# pymetrix's public API (checks/live/providers.py says what each asserts), one job per provider group so that a
+# single provider's failure is visible on its own, then a table of every check in the run's summary.
+# What to do when it fails: docs/releasing.md ("Live provider checks").
+#
+# FRED's search, its series' metadata and ALFRED's vintages need an API key: the repository secret FRED_API_KEY.
+# Without it those checks are skipped (shown as skipped, not failed); reading FRED and one ALFRED vintage need none.
+#
+# These checks are not tests: they live in checks/live/, outside pytest's testpaths, and only this workflow runs them.
+# Their logic is tested offline in the normal suite (tests/test_live_checks.py), which also checks that the groups
+# below are those of checks/live/providers.py.
+on:
+  schedule:
+    - cron: "17 4 * * 3"  # Wednesdays, 04:17 UTC: a quiet hour, away from tests.yml's Monday and nightly runs
+  workflow_dispatch:
+
+# The token reads the repository and nothing more: no step pushes, comments or publishes.
+permissions:
+  contents: read
+
+concurrency:
+  group: live-providers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: false
+    strategy:
+      fail-fast: false  # every provider is checked, whichever fails
+      matrix:
+        # the groups of checks/live/providers.py (python checks/live/run.py list), in the same order
+        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install the core package
+        # as tests.yml's core job (no Qt, no extras): the connectors are in the core package
+        run: python -m pip install -e .
+      - name: Check ${{ matrix.group }}
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}  # empty when the secret is not set: FRED's keyed checks are skipped
+        run: python checks/live/run.py run "${{ matrix.group }}" --results "results/${{ matrix.group }}.json" --responses "responses/${{ matrix.group }}"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-results-${{ matrix.group }}
+          path: results/${{ matrix.group }}.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Keep the responses (first KB of each)
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: live-responses-${{ matrix.group }}
+          path: responses/${{ matrix.group }}
+          if-no-files-found: ignore
+          retention-days: 30
+
+  summary:
+    name: summary
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: live-results-*
+          path: results
+          merge-multiple: true
+      - name: Table of every check
+        # provider, check, ok/failed/skipped and the message, failures first, to the run's summary; a group whose job
+        # left no results is shown as failed. Reads only the results files (no pymetrix install, no network).
+        shell: bash
+        run: |
+          shopt -s nullglob
+          python checks/live/run.py summary --all-groups results/*.json
