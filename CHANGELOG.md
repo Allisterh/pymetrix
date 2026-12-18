@@ -137,6 +137,15 @@
 - **Extension API 1.18 (additive):** `CommandRecord.agent`, `Report.ai_use`, and the `ai_use` group (`AIUseNote`), where
   a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
 
+- **pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text are ready for their first release** (0.1.0a1
+  each, tags `pymetrix-<plugin>-v0.1.0a1`): each builds, passes `twine check`, and its README and the docs say how to
+  install it from PyPI (`pip install "pymetrix[ha]"`, `[official-stats]`, `[r]`, `[text]`). None is in `[all]` until
+  it is on PyPI, and pymetrix-ha stays out of it after (numba). pymetrix-psets stays unpublished, since PSETS is
+  private; its version is now an alpha, 0.1.0a1, as every other plugin's is.
+- **pymetrix-r reads a leading `-1` in a formula as R does:** `lm(y ~ -1 + x)` and `y ~ x + -1` are fitted without an
+  intercept (`y ~ x - 1`), not with a regressor named `-1` beside the constant, which pymetrix refused as collinear.
+  A term taken out with a leading minus (`y ~ x + -z`) is left out, saying so.
+
 ### Documentation
 
 - **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
@@ -150,6 +159,9 @@
 - **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
   no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
   no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
+
+- **The Analytical tools page counts pymetrix-text, pymetrix-official-stats and pymetrix-fiscal**: their 21 functions
+  and 29 dialogs, in three new rows (Fiscal, Official statistics and Text as data), each with its examples.
 
 ### Removed
 

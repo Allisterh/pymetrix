@@ -1,16 +1,18 @@
 # pymetrix-official-stats
 
 Official statistics production for [pymetrix](https://github.com/GeoffHeenan/pymetrix): compiling a consumer price
-index (CPI) and quarterly national accounts (QNA), with every step recorded. Experimental, 0.1.0a1, not yet on PyPI. In a clone of pymetrix:
+index (CPI) and quarterly national accounts (QNA), with every step recorded. Experimental, 0.1.0a1, on PyPI:
 
 ```bash
-python -m pip install -e packages/pymetrix-official-stats
+python -m pip install "pymetrix[official-stats]"
 ```
+
+It is not yet in `"pymetrix[all]"`. In a clone of pymetrix: `python -m pip install -e packages/pymetrix-official-stats`.
 
 It needs nothing beyond pymetrix's own dependencies.
 
-It covers phases 1 and 2 of the plugin's design note (docs/design/official-statistics.md in the pymetrix
-repository): the CPI compilation engine and the QNA compilation round, each as a Python API and in the app's Compile
+It covers phases 1 and 2 of the plugin's
+[design note](https://github.com/GeoffHeenan/pymetrix/blob/main/docs/design/official-statistics.md): the CPI compilation engine and the QNA compilation round, each as a Python API and in the app's Compile
 menu. Supply and use balancing and survey weighting come later.
 
 ## What it does

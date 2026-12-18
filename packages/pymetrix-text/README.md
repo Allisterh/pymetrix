@@ -4,14 +4,17 @@ Text as data for [pymetrix](https://github.com/GeoffHeenan/pymetrix): read a cor
 press-conference transcripts with their dates and metadata, measure what they say (tone, readability, jargon,
 similarity) and use the measures as time series in pymetrix's regressions, VARs and local projections, with the same
 provenance and replay as the rest of your work. Experimental, 0.1.0a1, phases 1 and 2 of
-[the design note](https://github.com/GeoffHeenan/pymetrix/blob/main/docs/design/text-plugin.md). Not yet on PyPI,
-and not in `pymetrix[all]`; install it separately, in a clone of pymetrix:
+[the design note](https://github.com/GeoffHeenan/pymetrix/blob/main/docs/design/text-plugin.md). On PyPI, and not
+yet in `"pymetrix[all]"`; install it on its own:
 
 ```bash
-python -m pip install -e packages/pymetrix-text
-python -m pip install -e "packages/pymetrix-text[readability]"   # with pyphen's syllable counts as well
-python -m pip install -e "packages/pymetrix-text[gibbs]"         # with tomotopy, for LDA by Gibbs sampling
+python -m pip install "pymetrix[text]"
+python -m pip install "pymetrix-text[readability]"   # with pyphen's syllable counts as well
+python -m pip install "pymetrix-text[gibbs]"         # with tomotopy, for LDA by Gibbs sampling
 ```
+
+In a clone of pymetrix: `python -m pip install -e packages/pymetrix-text` (and `-e "packages/pymetrix-text[gibbs]"`,
+say, for an extra).
 
 It needs scikit-learn (BSD-3-Clause) and nothing else beyond pymetrix's own dependencies. Sentence splitting,
 words, syllables and dictionary matching are the plugin's own rules, in pure Python. The extras are optional:

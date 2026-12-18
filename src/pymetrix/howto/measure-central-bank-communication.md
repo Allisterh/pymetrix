@@ -15,7 +15,8 @@ yield and a local projection, with the same provenance and replay as the rest of
 
 ## Before you start
 
-- The plugin, `pymetrix-text`: in a clone of pymetrix, `pip install -e packages/pymetrix-text`. Restart the app and,
+- The plugin, `pymetrix-text`: `pip install "pymetrix[text]"` (in a clone of pymetrix, `pip install -e
+  packages/pymetrix-text`). Restart the app and,
   when it asks about the new plugin, choose Enable. The plugin adds the Text menu and a Text workspace.
 - The texts, with a date for each. This page uses the plugin's example corpus, `fictional_mpc`: the statements and
   press conferences of the Bank of Meridia, a fictional central bank, 2015 to 2026, written for the plugin, and its
