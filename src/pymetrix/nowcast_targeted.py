@@ -248,6 +248,9 @@ class FittedTargetedPredictors:
     @api("pymetrix:fitted_targeted_predictors.nowcast_density", version=2)
     def nowcast_density(self, low: Dataset, high: Dataset, through: Any = None, coverage: float = 0.9) -> Any:
         """The nowcast with its standard error and a ``coverage`` interval (the model's own ``nowcast_density``)."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         if self.spec.model == "factor":
             return self.model.update(low, high).nowcast_density(self.spec.variable, through=through, coverage=coverage)
         return self.model.nowcast_density(low, high, through=through, coverage=coverage)

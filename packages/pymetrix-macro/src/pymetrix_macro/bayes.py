@@ -49,7 +49,7 @@ from typing import Any
 import numpy as np
 
 from pymetrix.extension import records_forecast
-from pymetrix.extension import api, renamed_arguments
+from pymetrix.extension import api
 from pymetrix.errors import SpecificationError
 from pymetrix.metadata import labels_of
 from pymetrix.output import Table
@@ -650,13 +650,12 @@ def _mutate(logpost: Callable[[np.ndarray], float], priors: Sequence[Any], lows:
     return X, LL, LP, moved
 
 
-@renamed_arguments(target="ess_fraction")
 def smc(fit: Any, particles: int = 2000, steps: int = 2, ess_fraction: float = 0.5, seed: int | None = 0,
         progress: Callable[[float], Any] | None = None, max_stages: int = 1000, workers: int | str | None = "auto") -> Posterior:
     """The posterior by sequential Monte Carlo (Herbst and Schorfheide 2014), as Dynare 6's: ``particles`` drawn from
     the prior move to the posterior through the likelihood raised to powers 0 < phi(1) < ... < 1, each step chosen so
     that the particles' weights keep a conditional effective sample size of ``ess_fraction`` (a share of the particles,
-    between 0 and 1: higher means more, smaller tempering steps; ``target`` is its old name, deprecated);
+    between 0 and 1: higher means more, smaller tempering steps; called ``target`` before 0.1.0a14);
     particles are resampled when their effective sample size falls below half, and moved by ``steps`` random-walk
     Metropolis-Hastings steps a stage, the proposal the particles' own covariance scaled towards an acceptance of 0.25.
     The log marginal data density is the sum of the logs of the mean incremental weights, plus the log of the share of

@@ -95,6 +95,9 @@ class Solution(Dataset):
     def bands(self, coverages: Sequence[float] = (0.3, 0.6, 0.9), variables: Sequence[str] | None = None) -> pd.DataFrame:
         """The median of the draws and central bands holding each share of them: ``{variable}``, ``{variable}_lo90``,
         ``{variable}_hi90``, ..., as forecast rounds and fan charts take them."""
+        from .._api import check_coverages
+
+        check_coverages(coverages)
         sims = self._simulations()
         out = {}
         for v in (list(variables) if variables else list(sims.names)):
@@ -108,6 +111,9 @@ class Solution(Dataset):
 
     def fan(self, variables: Sequence[str] | None = None, coverages: Sequence[float] = (0.3, 0.6, 0.9), history: int = 16) -> Any:
         """Fan charts of the draws: the median and bands at each coverage, after the recent history in the data."""
+        from .._api import check_coverages
+
+        check_coverages(coverages)
         from ..forecasting import fan_figure
 
         sims = self._simulations()

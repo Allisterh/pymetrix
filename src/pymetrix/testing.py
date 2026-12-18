@@ -26,7 +26,6 @@ from typing import Annotated, Any, Literal, get_args, get_origin, get_type_hints
 
 import numpy as np
 
-from ._api import renamed_arguments
 from ._serial import to_jsonable
 from .forms import build, form_spec, option_string
 from .plugins import Entry, PluginInfo, installed, registry
@@ -125,7 +124,6 @@ def check_form(cls: type, *, help_required: bool = True) -> None:
 # -- help ----------------------------------------------------------------------
 
 
-@renamed_arguments(target="obj")
 def check_help(obj: Any, *, background_required: bool = False) -> None:
     """Help at three levels: usage (docstring and settings help), reference (``wraps``
     resolves when the library is installed) and background (``topics`` exist; with

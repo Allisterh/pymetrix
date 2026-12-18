@@ -39,7 +39,7 @@ from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
 from .plugins import register
-from .results import BackendResult, deprecated_alias
+from .results import BackendResult
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -96,12 +96,29 @@ def dynamic_only(dynamic: bool, what: str) -> None:
                                  "before): there are no static one-step forecasts to give; leave dynamic=True")
 
 
+def forecast_data(data: Any, what: str) -> None:
+    """Refuse a first argument to ``forecast`` that is not data: ``forecast(2)`` would otherwise be read as
+    ``forecast(data=2)`` and give the default horizon. The number of periods is ``horizon=``, the periods ``span=``."""
+    import numbers
+
+    if data is None or hasattr(data, "frame") or isinstance(data, (pd.DataFrame, pd.Series)):
+        return
+    if isinstance(data, numbers.Number):
+        raise SpecificationError(f"{what} forecast: the first argument is the data, "
+                                 f"not a number; for {data} periods write forecast(horizon={data})")
+    if isinstance(data, (str, tuple, list, pd.Period)):
+        raise SpecificationError(f"{what} forecast: the first argument is the data, "
+                                 f"not periods; write forecast(span={data!r})")
+    raise SpecificationError(f"{what} forecast: the first argument is the data, a Dataset, not {type(data).__name__}")
+
+
 def _forecast_periods(last: pd.Period, span: Any, horizon: int | None, what: str) -> tuple[pd.Period, pd.Period]:
     if span is not None:
         from .data.sample import as_span
 
         span = as_span(span)  # '1990Q1:2019Q4' or a pair
-        start, end = pd.Period(str(span[0]), freq=last.freq), pd.Period(str(span[1]), freq=last.freq)
+        from ._calendar import span_end
+        start, end = pd.Period(str(span[0]), freq=last.freq), span_end(span[1], last.freq)
     else:
         start, end = last + 1, last + int(horizon or 8)
     if start <= last:
@@ -273,7 +290,6 @@ class FittedSARIMA(BackendResult):
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def params(self) -> Any:
@@ -331,6 +347,7 @@ class FittedSARIMA(BackendResult):
         ``data``."""
         alpha = complement(coverage)
         last = self.data.index[-1]
+        forecast_data(data, "ARIMA")
         dynamic_only(dynamic, "ARIMA")
         start, end = _forecast_periods(last, span, horizon, "ARIMA")
         steps = (end - last).n
@@ -439,7 +456,6 @@ class FittedTheta(BackendResult):
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def params(self) -> Any:
@@ -476,6 +492,7 @@ class FittedTheta(BackendResult):
         """Forecasts after the end of the sample, with intervals from the exponential smoothing's variance."""
         alpha = complement(coverage)
         last = self.data.index[-1]
+        forecast_data(data, "Theta")
         dynamic_only(dynamic, "Theta")
         start, end = _forecast_periods(last, span, horizon, "theta")
         steps = (end - last).n
@@ -580,7 +597,6 @@ class FittedSTLForecast(BackendResult):
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def components(self) -> pd.DataFrame:
@@ -623,6 +639,7 @@ class FittedSTLForecast(BackendResult):
         taken as known)."""
         alpha = complement(coverage)
         last = self.data.index[-1]
+        forecast_data(data, "STL")
         dynamic_only(dynamic, "STL")
         start, end = _forecast_periods(last, span, horizon, "STL")
         steps = (end - last).n

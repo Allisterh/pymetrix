@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..errors import NotFoundError, PyMetrixError, SpecificationError
+from ..errors import NotFoundError, SpecificationError
 from .registry import Command, FieldSpec
 
 __all__ = ["CommandError", "CommandRecord", "Session"]
@@ -20,8 +20,7 @@ SAVED_COPY = "Using the saved copy"  # how a reopened project's notice of a chan
 USES_FROZEN = ", whose inputs have changed"  # how a caution on a result made from a frozen one ends (Session.cautions)
 
 
-class CommandError(PyMetrixError, ValueError):
-    """A dialog step whose fields do not validate."""
+from ..errors import CommandError  # noqa: E402,F401 (defined in pymetrix.errors; imported from here too)
 
 
 _MISSING = object()

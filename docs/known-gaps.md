@@ -25,6 +25,9 @@ blocking you, say so: that is how priorities get set.
 
 ## Data and connectors
 
+- **`!=` in a row condition keeps missing values:** `where="x != 4"` keeps the rows where `x` is missing, as pandas
+  does, while a formula's `(x != 4)` is missing there. Write `x != 4 and x == x` to drop them. A later release will
+  drop those rows, as formulas do.
 - **A time axis from a first period** (`Dataset.from_frame(df, start=..., freq=...)`) dates every row of a frame or
   a CSV or Excel file one period apart: a time series only (no panels: give `time=` and `entity=` columns), with
   frequencies Y, Q, M, W and D as `Dataset.empty` (R's `frequency = 52`, 7 or 24 has no counterpart). There is no

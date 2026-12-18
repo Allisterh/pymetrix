@@ -196,6 +196,9 @@ def rhat(chains: np.ndarray) -> float:
 
 def hpd(draws: np.ndarray, coverage: float = 0.9) -> tuple[float, float]:
     """The shortest interval holding ``coverage`` of the draws."""
+    from ._api import check_coverage
+
+    check_coverage(coverage)
     x = np.sort(np.asarray(draws, dtype=float).ravel())
     k = int(np.ceil(coverage * len(x)))
     if k >= len(x):

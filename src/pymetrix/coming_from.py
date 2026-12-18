@@ -230,7 +230,8 @@ def _eviews_text() -> str:
       the results, and rebuilds them when opened. A **page** is a Dataset: one per frequency or panel structure,
       as many as needed in a project.
     - **Series**: a column of a Dataset; `data["y"]` is a pandas Series indexed by period. Lags are written
-      `y[-1]`, not y(-1); functions such as `d`, `dlog`, `log` and `@pch` (written `pch`) work as in EViews.
+      `y[-1]`, not y(-1); functions such as `d`, `dlog` and `log` work as in EViews. `pch` is a percent change
+      (`"pch(y)"` is 100 times y/y[-1] - 1), where EViews' @pch is a fraction: @pch(y) is `"pch(y)/100"`.
     - **Group**: a selection of series (Data → Select series…, `data.series("c", "i")`).
     - **Sample**: the dataset's active sample (Data → Sample → Set active sample…); a named sample is a Sample.
     - **Equation object**: an Equation is the specification; estimating it gives a FittedEquation, whose window
@@ -350,16 +351,65 @@ def _iris_text() -> str:
     """, "IRIS", "Dynare")
 
 
+def _r_stata_text() -> str:
+    from .help import link
+
+    return f"""
+    A pymetrix formula, `Equation("y ~ x + z")`, reads like R's, statsmodels' (patsy's) or Stata's, with a constant
+    unless `- 1` is written. A few things are written differently, and a few that look the same mean something else;
+    pymetrix says so when it meets them (a `FormulaWarning`, or a hint in the error).
+
+    ## Written differently
+
+    | R, patsy or Stata | pymetrix | |
+    |---|---|---|
+    | `lag(x)`, `L.x`, `x.shift(1)` | `x[-1]` | lags and leads in square brackets: `x[-2]`, `x[1]`; EViews' `x(-1)` too |
+    | `L2.x`, `F.x`, `D.x` | `x[-2]`, `x[1]`, `d(x)` | Stata's time-series operators |
+    | `factor(g)`, `C(g)`, `i.g` | `C(g)` | dummies for the levels of g, the first left out; `C(g, base=2)` chooses it |
+    | `ib2.g` | `C(g, base=2)` | |
+    | `a:b`, `c.a#c.b` | `a*b` | the product, one regressor |
+    | `a*b` (R, patsy), `c.a##c.b` | `a + b + a*b` | the main effects and the product |
+    | `I(x^2)`, `I(x**2)` | `x^2` | arithmetic needs no `I()`; `**` is read as `^` |
+    | `np.log(x)`, `ln(x)` | `log(x)` | pymetrix's own functions, without `np.` |
+    | `y ~ 0 + x`, `y ~ -1 + x`, `noconstant` | `y ~ x - 1` | no constant (`y ~ -1 + x` is read too) |
+    | `absorb(g)`, `xtreg, fe` | `fe(g)` | fixed effects, absorbed |
+
+    ## Read differently
+
+    - **`a*b` is the product alone.** R and patsy expand `a*b` to `a + b + a:b`; pymetrix reads it as one
+      regressor, the product, as in Stata's `c.a#c.b`. Write `a + b + a*b` for the interaction with its main
+      effects. A product whose factors are not also terms on their own gives a `FormulaWarning`.
+    - **`(a + b)` in parentheses is one regressor, their sum,** with one coefficient, as `I(a + b)` is in R.
+      Without the parentheses, `a + b` is two regressors. A sum in parentheses gives a `FormulaWarning`.
+    - **Levels of `C(g)` in order:** numbers by value (2, 9, 10, so 2 is the base), anything else by its text, as
+      R's `factor` and patsy order them.
+    - **A year as the end of a span** on quarterly or monthly data is that year's last period: `span=("2001",
+      "2002")` is 2001Q1 to 2002Q4.
+    - **Missing values:** a row with a missing value in any series of the formula is left out, as in R, Stata and
+      statsmodels.
+
+    ## Estimates and statistics
+
+    Robust standard errors are chosen with `OLS(cov="white")` (HC1, Stata's `robust`), `"hc0"` to `"hc5"`, `"hac"`
+    (Newey-West) or `OLS(cov=Cluster("g"))`. Test statistics, intervals and small-sample corrections follow the
+    conventions set out in [Defaults, and other packages' defaults]({link("topic", "defaults")}), with each
+    difference from R, Stata and statsmodels named there.
+    """
+
+
 def _with_table(text: str, *packages: str) -> str:
     """``text`` (indented, as written in the source) without its indent, its ``{table}`` the packages' table."""
     return textwrap.dedent(text).strip().replace("{table}", translation_table(*packages))
 
 
 def add_topics() -> None:
-    """The help topics "Coming from EViews" and "Coming from MATLAB/IRIS and Dynare"."""
+    """The help topics "Coming from EViews", "Coming from MATLAB/IRIS and Dynare" and "Coming from R, Stata or
+    statsmodels"."""
     from .help import add_topic
 
     add_topic("coming-from-eviews", "Coming from EViews", _eviews_text(), (),
               ("defaults", "samples", "derived-series", "model-solution", "reports", "terms"))
     add_topic("coming-from-iris", "Coming from MATLAB/IRIS and Dynare", _iris_text(), (),
               ("defaults", "forward-looking-models", "state-space", "model-solution", "terms"))
+    add_topic("coming-from-r-stata", "Coming from R, Stata or statsmodels", _r_stata_text(), (),
+              ("defaults", "samples", "terms"))

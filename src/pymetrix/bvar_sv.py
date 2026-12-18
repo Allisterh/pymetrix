@@ -28,7 +28,7 @@ import pandas as pd
 
 from pymetrix._lazy import stats as sps
 
-from ._api import api
+from ._api import api, check_coverage
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .metadata import labels_of
@@ -204,6 +204,7 @@ class FittedBVARSV:
 
     def volatilities(self, coverage: float = 0.68) -> pd.DataFrame:
         """Each shock's standard deviation by period: the posterior median and band."""
+        check_coverage(coverage)
         sd = np.exp(self.h)
         lo, med, hi = np.quantile(sd, [(1 - coverage) / 2, 0.5, (1 + coverage) / 2], axis=0)
         cols = {}
@@ -215,6 +216,7 @@ class FittedBVARSV:
     def irf(self, periods: int = 20, period: Any = None, coverage: float = 0.68) -> Any:
         """Recursively identified responses with that period's volatilities (default: the last), median and bands
         across the draws."""
+        check_coverage(coverage)
         from .var import IRF, _ma
 
         t = self._period(period)
@@ -251,8 +253,7 @@ class FittedBVARSV:
         from .var import FEVD, _ma
         from .var_decompositions import fevd_shares
 
-        if not 0 < coverage < 1:
-            raise SpecificationError(f"coverage is between 0 and 1, e.g. 0.68; got {coverage}")
+        check_coverage(coverage)
         t = self._period(period)
         lagm = self._lag_matrices()
         shares = np.stack([fevd_shares(_ma(lagm[d], periods - 1) @ (np.linalg.inv(self.A[d]) * np.exp(self.h[d, t])))
@@ -272,8 +273,7 @@ class FittedBVARSV:
         the volatility (it scales the shock and its impact in opposite directions); the standardised shocks do."""
         from .var_decompositions import decomposition, tv_contributions
 
-        if not 0 < coverage < 1:
-            raise SpecificationError(f"coverage is between 0 and 1, e.g. 0.68; got {coverage}")
+        check_coverage(coverage)
         n = len(self.B) if not draws else min(int(draws), len(self.B))
         K, p = len(self.variables), self.spec.lags
         T = len(self.Y)

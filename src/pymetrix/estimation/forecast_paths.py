@@ -28,7 +28,7 @@ import pandas as pd
 
 from ..errors import SpecificationError
 from ..expr import Name, evaluate
-from .design import as_series
+from .design import as_series, levels_in_order
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -36,7 +36,7 @@ if TYPE_CHECKING:
 
 
 def _unique(values: pd.Series) -> list[Any]:
-    return sorted(values.dropna().unique(), key=None if values.attrs.get("calendar") else str)
+    return levels_in_order(values)
 
 
 def store_levels(fit: Any, data: Dataset) -> None:
@@ -172,7 +172,8 @@ def _covering(data: Dataset, span: Any) -> Dataset:
     if data.kind != "time_series" or not isinstance(span, tuple) or span[0] is None or span[1] is None:
         return data
     idx = data.frame.index
-    start, end = pd.Period(str(span[0]), freq=idx.freq), pd.Period(str(span[1]), freq=idx.freq)
+    from .._calendar import span_end
+    start, end = pd.Period(str(span[0]), freq=idx.freq), span_end(span[1], idx.freq)
     if start >= idx.min() and end <= idx.max():
         return data
     full = pd.period_range(min(idx.min(), start), max(idx.max(), end), freq=idx.freq, name=idx.name)

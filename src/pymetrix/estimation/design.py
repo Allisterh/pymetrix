@@ -137,7 +137,7 @@ def dummies(values: pd.Series, name: str, drop_first: bool, base: Any = None) ->
         prefix = "Q" if values.name == "seasonal(Q)" else "M"
         label = lambda c: f"seasonal[{prefix}{int(c)}]"  # noqa: E731
     else:
-        cats = sorted(values.dropna().unique(), key=None if values.attrs.get("calendar") else str)
+        cats = levels_in_order(values)
         label = lambda c: f"C({name})[{c}]"  # noqa: E731
     if drop_first and base is not None:
         at = reference_index(cats, base)
@@ -148,6 +148,18 @@ def dummies(values: pd.Series, name: str, drop_first: bool, base: Any = None) ->
     elif drop_first:
         cats = cats[1:]
     return {label(c): (values == c).astype(float).where(values.notna()) for c in cats}
+
+
+def levels_in_order(values: pd.Series) -> list[Any]:
+    """A categorical's levels in the order its dummies take, the first the reference level: numbers by value (2, 9, 10),
+    anything else by its text; a calendar's levels (``month()``, ``quarter()``) in calendar order."""
+    levels = list(values.dropna().unique())
+    if values.attrs.get("calendar"):
+        return sorted(levels)
+    if levels and all(isinstance(v, (int, float, np.integer, np.floating)) and not isinstance(v, (bool, np.bool_))
+                      for v in levels):
+        return sorted(levels, key=float)
+    return sorted(levels, key=str)
 
 
 def reference_index(levels: Sequence[Any], base: Any) -> int | None:

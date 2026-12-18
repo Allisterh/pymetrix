@@ -63,7 +63,8 @@ def _periods(span: tuple[Any, Any], freq: Any = None) -> pd.PeriodIndex:
     from ..data.sample import as_span
     span = as_span(span)  # '1990Q1:2019Q4' or a pair
     start = pd.Period(str(span[0]), freq=freq) if freq is not None else pd.Period(str(span[0]))
-    end = pd.Period(str(span[1]), freq=start.freq)
+    from .._calendar import span_end
+    end = span_end(span[1], start.freq)
     if end < start:
         raise ModelError(f"the span ends ({end}) before it starts ({start})")
     return pd.period_range(start, end, freq=start.freq, name="time")

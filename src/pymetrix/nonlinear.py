@@ -31,7 +31,6 @@ from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
 from .plugins import register
-from .results import deprecated_alias
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -178,7 +177,6 @@ class FittedThresholdAR:
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def variables(self) -> list[str]:
@@ -238,7 +236,8 @@ class FittedThresholdAR:
         freq = self.data.index.freq
         from .data.sample import as_span
         span = as_span(span)  # '1990Q1:2019Q4' or a pair
-        start, end = pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq)
+        from ._calendar import span_end
+        start, end = pd.Period(str(span[0]), freq=freq), span_end(span[1], freq)
         periods = pd.period_range(start, end, freq=freq, name=self.data.index.name or "time")
         p, d = self.spec.lags, self.delay
         m = max(p, d)

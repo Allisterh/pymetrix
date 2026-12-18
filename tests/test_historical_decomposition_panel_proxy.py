@@ -152,9 +152,9 @@ def test_proxy_bands_from_the_block_bootstrap():
         lo, med, up, pt = (x[v].to_numpy() for x in (hd.lower, hd.median, hd.upper, hd.contributions))
         assert np.all(lo <= med + 1e-12) and np.all(med <= up + 1e-12)
         assert np.mean((pt >= lo - 1e-12) & (pt <= up + 1e-12)) > 0.9
-    with pytest.raises(SpecificationError, match="coverage is between 0 and 1"):
+    with pytest.raises(SpecificationError, match="coverage is a probability between 0 and 1"):
         ps.historical_decomposition(draws=5, alpha=2)
-    with pytest.raises(SpecificationError, match="coverage is between 0 and 1"):
+    with pytest.raises(SpecificationError, match="coverage is a probability between 0 and 1"):
         ps.historical_decomposition(draws=5, coverage=1.5)
 
 

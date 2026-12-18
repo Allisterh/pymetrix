@@ -39,7 +39,7 @@ import pandas as pd
 from scipy import optimize
 
 from pymetrix.extension import records_forecast
-from pymetrix.extension import api, call_migration, renamed_arguments
+from pymetrix.extension import api, call_migration
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table, bounds_text
 from pymetrix import ModelError
@@ -250,7 +250,6 @@ class FittedModel:
         return occbin_solution(self.model, self.solution, self.measurement, self.shock_sd, smoothed, span, scenario, draws, seed,
                                self.data if data is None else data, regimes, self._corr)
 
-    @renamed_arguments(target="ess_fraction")
     @api("pymetrix:fitted_model.smc", version=2)  # 2: target became ess_fraction
     def smc(self, particles: int = 2000, steps: int = 2, ess_fraction: float = 0.5, seed: int | None = 0,
             progress: Any = None, workers: int | str | None = "auto") -> Any:
@@ -259,7 +258,7 @@ class FittedModel:
         the log marginal data density from the same run. More robust than Metropolis-Hastings where the posterior has
         several modes or ridges; every estimated parameter needs a prior. ``ess_fraction``: the share of the particles
         the weights' conditional effective sample size is kept at in each tempering step (higher: more, smaller
-        steps); ``target`` is its old name, deprecated. See ``pymetrix.models.bayes.smc``."""
+        steps; called ``target`` before 0.1.0a14). See ``pymetrix.models.bayes.smc``."""
         from .bayes import smc
 
         return smc(self, particles, steps, ess_fraction, seed, progress, workers=workers)

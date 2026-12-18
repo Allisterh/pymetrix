@@ -40,6 +40,7 @@ Options:
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
@@ -50,7 +51,7 @@ import pandas as pd
 from pymetrix._lazy import stats
 
 from ._api import api, complement, renamed_arguments, renamed_call
-from .errors import NotFoundError, SpecificationError
+from .errors import FormulaWarning, NotFoundError, SpecificationError
 from .estimation import IV, OLS, Cluster, Equation
 from .expr import BinOp, parse_expression
 from .forms import Widget
@@ -62,6 +63,14 @@ if TYPE_CHECKING:
     from .selection import Results
 
 __all__ = ["FittedLocalProjection", "LocalProjection"]
+
+
+def _equation(text: str) -> Equation:
+    """The equation of a projection, without ``FormulaWarning``: a state-dependent projection's products ``x*z[-1]``
+    stand without ``x``, and the shock may be a sum in parentheses, as meant."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FormulaWarning)
+        return Equation(text)
 
 
 def _term(text: str, lag: int = 0) -> str:
@@ -159,12 +168,12 @@ class LocalProjection:
             raise SpecificationError("local projections need a time axis")
         entity = data.entity_axes[0].name if data.kind == "panel" else None
         fits = {}
-        shock = Equation(f"__lp__ ~ {_term(self.shock)} - 1").terms[0].label  # the shock's term label, for IV's endog
+        shock = _equation(f"__lp__ ~ {_term(self.shock)} - 1").terms[0].label  # the shock's term label, for IV's endog
         for h in range(self.horizons + 1):
             cov: Any = Cluster(entity) if entity else ("hac" if self.cov == "hac" else "white")
             lags = {"hac_lags": h + 1} if cov == "hac" else {}
             method = IV(endog=[shock], instruments=list(self.instruments), cov=cov, **lags) if self.instruments else OLS(cov=cov, **lags)
-            fits[f"h={h}"] = Equation(self.formula(h, entity)).fit(data, span=span, method=method)
+            fits[f"h={h}"] = _equation(self.formula(h, entity)).fit(data, span=span, method=method)
         results = Results(fits, title=f"response of {self.response} to {self.shock}")
         irf = _irf(self, fits, alpha)
         report = None
@@ -251,7 +260,7 @@ def _ranges(values: list[int]) -> str:
 
 def _label(fit: Any, term: str) -> str:
     """The coefficient name of a term as the equation labels it (``dlog(g)`` is labelled ``log(g) - log(g[-1])``)."""
-    target = Equation(f"__lp__ ~ {term} - 1").terms[0].label  # parsed as the fitted equation parses its terms
+    target = _equation(f"__lp__ ~ {term} - 1").terms[0].label  # parsed as the fitted equation parses its terms
     if target in fit.params.names:
         return target
     raise NotFoundError(f"no coefficient for {term!r} among {list(fit.params.names)}")

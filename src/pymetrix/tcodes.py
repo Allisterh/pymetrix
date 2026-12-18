@@ -33,7 +33,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import PyMetrixError, SpecificationError
+from .errors import SpecificationError
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -51,7 +51,7 @@ TCODES: dict[int, str] = {
 }
 
 
-class TransformCodeError(PyMetrixError, ValueError):
+class TransformCodeError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
     """A transformation code that is not 1 to 7, or one given for a series the data do not have."""
 
 

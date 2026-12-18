@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from .._api import renamed_arguments
 from .base import Adapter, AdapterSpec, Option
 
 ADAPTER = Adapter("statsmodels")
@@ -220,7 +219,6 @@ def original_endog(model: Any) -> Any:
         raise PyMetrixError("this version of statsmodels no longer provides model.data.orig_endog; report it to pymetrix") from None
 
 
-@renamed_arguments(target="variable")
 def pymetrix_name(name: str, variable: str = "") -> str:
     """statsmodels' lag names in pymetrix's expression syntax: ``y.L1`` → ``y[-1]``, ``x.L0`` → ``x``,
     ``D.y.L1`` → ``d(y)[-1]``, ``ar.L2`` → ``<variable>[-2]``; a regime suffix (``[0]``) is kept."""

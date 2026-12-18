@@ -71,7 +71,7 @@ __all__ = ["GROUP", "RealTimeError", "RealTimeEstimates", "RealTimeMethod", "Rea
 GROUP = "real_time"
 
 
-class RealTimeError(PyMetrixError, ValueError):
+class RealTimeError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
     """A real-time study that cannot be run as asked (no end periods, a method that gives no gap at the end)."""
 
 

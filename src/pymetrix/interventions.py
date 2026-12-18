@@ -531,8 +531,9 @@ class FittedTransferFunction(BackendResult):
         """Forecasts after the sample with standard errors and a (``coverage``) interval; the interventions' effects
         carry on as they unwind (``effect`` column), and ``counterfactual`` is the forecast without them."""
         alpha = complement(coverage)
-        from .arima import _forecast_dataset, _forecast_periods
+        from .arima import _forecast_dataset, _forecast_periods, forecast_data
 
+        forecast_data(data, "Transfer-function")
         last = self.data.index[-1]
         start, end = _forecast_periods(last, span, horizon, "transfer-function")
         steps = (end - last).n

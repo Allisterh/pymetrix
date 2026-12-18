@@ -85,8 +85,8 @@ def test_r_squared_is_centred(data):
 
     growth = data.with_series(gc="dlog(c)", gy="dlog(y)")  # growth rates: centred and uncentred R-squared differ
     fit = ARDL("gc ~ gy", lags=1, order=1).fit(growth)
-    X = np.asarray(fit.model._x, float)  # the ARDL regressors, constant included
-    y = np.asarray(fit.model._y, float)
+    X = np.asarray(fit.backend_model._x, float)  # the ARDL regressors, constant included
+    y = np.asarray(fit.backend_model._y, float)
     ols = sm.OLS(y, X).fit()
     uncentred = 1 - ols.ssr / (y @ y)
     shown = float(re.search(r"R-squared: ([0-9.]+)", str(fit.summary())).group(1))

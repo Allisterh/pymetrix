@@ -155,10 +155,33 @@ class _BothNames(SpecificationError, TypeError):
     """An argument given by both its old and its new name: a SpecificationError, and still the TypeError it was."""
 
 
+def check_coverage(x: Any, what: str = "coverage") -> float:
+    """``x`` as a probability strictly between 0 and 1, the coverage of a band or interval (or a test's size), or a
+    ``SpecificationError`` saying so: every band method checks its coverage here."""
+    from .errors import SpecificationError
+
+    try:
+        value = float(x)
+    except (TypeError, ValueError):
+        raise SpecificationError(f"{what} is a probability between 0 and 1, e.g. 0.95 for 95%; got {x!r}") from None
+    if not 0 < value < 1:
+        hint = f" (for {value:g}%, write {value / 100:g})" if what == "coverage" and 1 < value < 100 else ""
+        raise SpecificationError(f"{what} is a probability between 0 and 1, e.g. 0.95 for 95%; got {x!r}{hint}")
+    return value
+
+
+def check_coverages(xs: Any, what: str = "coverage") -> None:
+    """Each of a sequence of coverages (a fan's bands), checked by ``check_coverage``; None passes."""
+    if xs is not None:
+        for x in xs:
+            check_coverage(x, what)
+
+
 def complement(x: Any) -> Any:
     """``1 - x``, rounded to 12 places so that ``alpha=0.05`` is ``coverage=0.95`` exactly (and back): the conversion
-    between a band's coverage and a test's size. ``None`` stays ``None``."""
-    return None if x is None else round(1 - float(x), 12)
+    between a band's coverage and a test's size, each checked to be strictly between 0 and 1 (``check_coverage``).
+    ``None`` stays ``None``."""
+    return None if x is None else round(1 - check_coverage(x), 12)
 
 
 complement.formula = "1 - {old}"  # type: ignore[attr-defined]

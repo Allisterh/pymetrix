@@ -68,7 +68,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import PyMetrixError, SpecificationError
+from .errors import DataError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ _LIMIT: dict[str, float | None] = {"max_mb": None}  # the cache's size limit for
 PAUSE = 0.5  # seconds between requests to FRED when reading several series (its limit: 120 a minute)
 
 
-class VintageError(PyMetrixError, ValueError):
+class VintageError(DataError):  # so a PyMetrixError and a ValueError, as before
     """Vintages that cannot be read or used as asked (no API key, no vintage before a day, a table of another series)."""
 
 
@@ -565,7 +565,8 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
     frame = pd.DataFrame(values, index=periods, columns=table.columns)
     if start is not None or end is not None:
         lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
-        hi = pd.Period(str(end), freq=periods.freq) if end is not None else periods[-1]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
         frame = frame.loc[(frame.index >= lo) & (frame.index <= hi)]
     note = f"ALFRED, Federal Reserve Bank of St. Louis: {sid}" + (f", vintages of {', '.join(str(c.date()) for c in chosen)}" if chosen else ", every vintage")
     return VintageTable(_ident(sid), frame, note, fetched, cached), asked
@@ -639,7 +640,8 @@ def _read_philly(source: str, vintages: Sequence[Any] | None, start: Any, end: A
     if start is not None or end is not None:
         periods = values.index
         lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
-        hi = pd.Period(str(end), freq=periods.freq) if end is not None else periods[-1]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
         values = values.loc[(values.index >= lo) & (values.index <= hi)]
     kind = "monthly" if by == "M" else "quarterly"
     which = (f"vintages in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
@@ -734,7 +736,8 @@ def revision_analysis(vintages: VintageTable, releases: int = 4, final: Any = "l
     if periods is not None:
         freq = vintages.periods.freq
         lo = pd.Period(str(periods[0]), freq=freq) if periods[0] is not None else tri.index[0]
-        hi = pd.Period(str(periods[1]), freq=freq) if periods[1] is not None else tri.index[-1]
+        from ._calendar import span_end
+        hi = span_end(periods[1], freq) if periods[1] is not None else tri.index[-1]
         keep = (tri.index >= lo) & (tri.index <= hi)
     rows = {}
     targets = [(f"release {k}", tri[k]) for k in range(2, int(releases) + 1) if k in tri.columns] + [(f"final ({final})", last)]

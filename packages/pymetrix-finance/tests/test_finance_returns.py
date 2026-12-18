@@ -181,9 +181,8 @@ def test_target_return_was_target():
     d = Dataset.from_frame(_monthly())
     names = ["a", "b", "c"]
     new = optimize_portfolio(d, names, objective="target_return", target_return=0.006, bounds=[(-10.0, 10.0)] * 3)
-    with pytest.warns(DeprecationWarning, match="'target' of optimize_portfolio\\(\\) is now called 'target_return'"):
-        old = optimize_portfolio(d, names, objective="target_return", target=0.006, bounds=[(-10.0, 10.0)] * 3)
-    assert old.weights == pytest.approx(new.weights, rel=1e-12)
+    with pytest.raises(TypeError, match="target"):  # the keyword alias of 0.1.0a14 was removed in 0.1.0a30
+        optimize_portfolio(d, names, objective="target_return", target=0.006, bounds=[(-10.0, 10.0)] * 3)
 
     s = Session()
     s.objects["data"] = d

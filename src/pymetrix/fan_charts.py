@@ -235,9 +235,10 @@ class TwoPieceNormal:
     def band(self, coverage: Any, bands: str = "highest-density") -> tuple[np.ndarray, np.ndarray]:
         """The interval holding ``coverage`` of the probability: the narrowest, around the mode (``"highest-density"``),
         or between the (1 - coverage) / 2 and (1 + coverage) / 2 quantiles (``"equal-tailed"``)."""
+        from ._api import check_coverages
+
+        check_coverages(np.atleast_1d(np.asarray(coverage, float)).ravel())
         c = np.asarray(coverage, float)
-        if np.any((c <= 0) | (c >= 1)):
-            raise SpecificationError("a band's coverage is between 0 and 1, e.g. 0.9 for 90%")
         if bands == "highest-density":
             k = ndtri((1 + c) / 2)
             mode = np.asarray(self.mode, float)
@@ -298,6 +299,9 @@ class FanChart:
 
     def band_edges(self, coverages: Sequence[float] | None = None) -> pd.DataFrame:
         """Each band's lower and upper edge by period (``lo90``, ``hi90``, ...), as the chart draws them."""
+        from ._api import check_coverages
+
+        check_coverages(coverages)
         d = self.distribution
         out = {}
         for c in sorted(coverages or self.coverages, reverse=True):

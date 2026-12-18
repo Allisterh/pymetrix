@@ -326,8 +326,9 @@ def christoffersen(hits: Any, coverage: float = 0.9) -> TestResult:
     Conditional coverage (chi-squared, 2 degrees of freedom) is the sum of unconditional coverage (Kupiec: the
     share of misses is 1 - coverage) and independence (a miss today does not make a miss tomorrow more likely,
     a first-order Markov chain); both parts are in ``details``. Independence is for one-step forecasts."""
-    if not 0 < coverage < 1:
-        raise SpecificationError("coverage must be between 0 and 1")
+    from .._api import check_coverage
+
+    check_coverage(coverage)
     (h,) = _aligned(hits)
     h = h.astype(int)
     if not set(np.unique(h)) <= {0, 1}:

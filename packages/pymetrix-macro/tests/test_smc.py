@@ -122,27 +122,22 @@ def test_the_dialog(ar1):
 
 
 def test_ess_fraction_was_target(ar1):
-    """``ess_fraction`` is the new name of ``target``: the same draws for the same seed; the old keyword warns, both
-    at once are refused; a higher share takes more, smaller tempering steps."""
+    """``ess_fraction`` was called ``target`` before 0.1.0a14 (the old keyword was removed in 0.1.0a30); a higher share
+    takes more, smaller tempering steps."""
     import warnings
 
     from pymetrix_macro.bayes import smc
 
     fit, _ = ar1
     new = fit.smc(particles=200, seed=5, ess_fraction=0.8, workers=1)
-    with pytest.warns(DeprecationWarning, match=r"'target' of FittedModel\.smc\(\) is now called 'ess_fraction'"):
-        old = fit.smc(particles=200, seed=5, target=0.8, workers=1)
-    np.testing.assert_array_equal(new.draws, old.draws)
-    assert new.smc["phi"] == old.smc["phi"] and new.marginal_likelihood() == old.marginal_likelihood()
-    with pytest.warns(DeprecationWarning, match=r"'target' of smc\(\) is now called 'ess_fraction'"):
-        np.testing.assert_array_equal(smc(fit, 200, seed=5, target=0.8, workers=1).draws, new.draws)
+    np.testing.assert_array_equal(smc(fit, 200, seed=5, ess_fraction=0.8, workers=1).draws, new.draws)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         np.testing.assert_array_equal(fit.smc(200, 2, 0.8, 5, workers=1).draws, new.draws)  # by position, as before
-    with pytest.raises(SpecificationError, match="both 'target' and 'ess_fraction'"):
-        fit.smc(particles=200, target=0.5, ess_fraction=0.5)
-    with pytest.raises(SpecificationError, match="both 'target' and 'ess_fraction'"):
-        smc(fit, 200, target=0.5, ess_fraction=0.5)
+    with pytest.raises(TypeError, match="target"):
+        fit.smc(particles=200, target=0.5)
+    with pytest.raises(TypeError, match="target"):
+        smc(fit, 200, target=0.5)
     with pytest.raises(SpecificationError, match="ess_fraction a share between 0 and 1"):
         fit.smc(particles=200, ess_fraction=1.5)
     fine = fit.smc(particles=200, seed=5, ess_fraction=0.95, workers=1)

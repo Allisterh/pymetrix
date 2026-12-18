@@ -76,7 +76,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import PyMetrixError, SpecificationError
+from .errors import SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -90,7 +90,7 @@ GROWTH_FORMS = ("log", "percent")
 COMPONENT_COLUMN = "component: "  # columns of a component bridge's nowcasts in a backtest: "component: gc"
 
 
-class ComponentBridgeError(PyMetrixError, ValueError):
+class ComponentBridgeError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
     """A component bridge that cannot be fitted or aggregated as asked (a component without data, no levels)."""
 
 
@@ -635,6 +635,9 @@ class FittedComponentBridge:
     def nowcast_components(self, low: Dataset, high: Dataset, through: Any = None, coverage: float = 0.9) -> ComponentNowcast:
         """Each component's nowcast with its standard error, share and contribution, and the aggregate with its
         standard error and a ``coverage`` interval (see the module's docstring for how they are combined)."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         low, high, note = self._historical(low, high, through)
         end = self._through(high, through)
         points, ses = {}, {}
@@ -664,6 +667,9 @@ class FittedComponentBridge:
     @api("pymetrix:fitted_component_bridge.nowcast_density")
     def nowcast_density(self, low: Dataset, high: Dataset, through: Any = None, coverage: float = 0.9) -> Any:
         """The aggregate nowcast with its standard error and a ``coverage`` interval (a ``NowcastDensity``)."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         return self.nowcast_components(low, high, through, coverage).density()
 
     def table(self) -> pd.DataFrame:
@@ -730,6 +736,10 @@ class ComponentNowcast:
 
     def interval(self, coverage: float | None = None) -> pd.DataFrame:
         """The aggregate's central interval with probability ``coverage`` (default the nowcast's): lower and upper."""
+        from ._api import check_coverage
+
+        if coverage is not None:
+            check_coverage(coverage)
         return self.density().interval(coverage)
 
     @property

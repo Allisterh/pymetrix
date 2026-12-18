@@ -36,7 +36,7 @@ from typing import Any, ClassVar
 import numpy as np
 import pandas as pd
 
-from ._api import api, renamed_arguments
+from ._api import api
 from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
@@ -66,7 +66,6 @@ class MaxShare:
         return [f"max share: {self.variable}"] + [f"unidentified {i}" for i in range(1, len(variables))]
 
 
-MaxShare.__init__ = renamed_arguments(target="variable")(MaxShare.__init__)  # type: ignore[method-assign]
 
 
 def _ma(A: np.ndarray, horizons: int) -> np.ndarray:

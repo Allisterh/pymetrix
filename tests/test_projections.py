@@ -40,6 +40,7 @@ def test_each_horizon_is_an_ols_regression():
 
 
 
+@pytest.mark.filterwarnings("ignore::pymetrix.errors.FormulaWarning")  # the manual fits write the products alone
 def test_function_call_shock_with_and_without_state():
     """A shock written as a call (dlog) is labelled by its expansion in the regressions; the irf finds it."""
     data = Dataset.example()

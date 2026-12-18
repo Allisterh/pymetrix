@@ -1483,8 +1483,8 @@ def test_coefficient_plots_show_each_estimate_and_interval(data):
     fig = coefficient_figure({"short": short, "long": long}, alpha=0.1)
     layers = fig.panels[0].layers
     assert [type(l).__name__ + ":" + l.label for l in layers] == ["Estimates:short", "Estimates:long"]
-    se = np.sqrt(np.diag(short.params.cov))  # an independent check: estimate ± z(0.95) × standard error
-    z = stats.norm.ppf(0.95)
+    se = np.sqrt(np.diag(short.params.cov))  # an independent check: estimate ± t(0.95, df) × standard error, as the summary
+    z = stats.t.ppf(0.95, short.stats["df_resid"])
     assert np.allclose(layers[0].upper.to_numpy(), short.params.values + z * se)
     assert np.allclose(layers[0].lower.to_numpy(), short.params.values - z * se)
     ax = _drawn(fig).axes[0]
@@ -1500,7 +1500,7 @@ def test_coefficient_plots_show_each_estimate_and_interval(data):
     assert list(picked.panels[0].layers[0].estimate.index) == ["dlog(i)", "dlog(y)"]
     with pytest.raises(SpecificationError, match="none of x among"):
         coefficient_figure(long, terms=["x"])
-    with pytest.raises(SpecificationError, match="alpha is between 0 and 1"):
+    with pytest.raises(SpecificationError, match="alpha is a probability between 0 and 1"):
         coefficient_figure(long, alpha=95)
     with pytest.raises(SpecificationError, match="has no estimates with intervals"):
         coefficient_figure(data)

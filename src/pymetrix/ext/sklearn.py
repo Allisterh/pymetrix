@@ -47,7 +47,7 @@ from ..errors import SpecificationError
 from ..forms import Widget
 from ..output import Table
 from ..plugins import PluginInfo, register
-from ..results import BackendResult, deprecated_alias
+from ..results import BackendResult
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -422,7 +422,6 @@ class FittedLearner(BackendResult):
     def dependent(self) -> str:
         return self.equation.require_dependent()
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def fitted(self) -> pd.Series:

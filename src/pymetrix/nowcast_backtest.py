@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import PyMetrixError, SpecificationError
+from .errors import SpecificationError
 from .nowcast_components import COMPONENT_COLUMN
 from .output import Table
 
@@ -54,7 +54,7 @@ __all__ = ["NowcastBacktest", "NowcastBacktestError", "nowcast_backtest"]
 _REESTIMATE = ("each", "quarter", "year", "once")
 
 
-class NowcastBacktestError(PyMetrixError, ValueError):
+class NowcastBacktestError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
     """A nowcast backtest that cannot be run as asked (no days to evaluate, a model that gives no nowcast)."""
 
 

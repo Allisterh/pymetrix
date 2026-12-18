@@ -91,8 +91,7 @@ def test_ardl_and_markov_are_their_own_record(data):
     with pytest.raises(PyMetrixError, match="estimate it again"):
         back.bounds_test(case=2)
     assert markov.stats.keys() >= {"nobs", "loglike", "aic"}
-    with pytest.warns(DeprecationWarning, match="use .backend_result"):
-        assert markov.result is markov.backend_result
+    assert not hasattr(markov, "result") and not hasattr(ardl, "model")  # the old names, removed in 0.1.0a30
 
 
 def test_equations_keep_the_library_object_in_backend_result(data):

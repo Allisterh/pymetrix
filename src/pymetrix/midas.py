@@ -276,6 +276,9 @@ class FittedMIDAS:
         s^2 (1 + z'(Z'Z)^-1 z); for the parametric weights by the delta method (the gradient of the prediction in the
         slope, the weights' parameters and the constant). With ``ar``, a period whose earlier target values are
         themselves nowcasts also carries their errors, through the autoregressive coefficients."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         from .nowcast import NowcastDensity
 
         target = self.spec._parts()[0]

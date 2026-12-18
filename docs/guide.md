@@ -5388,7 +5388,7 @@ sizes suggest the chains have converged; compare models by their log marginal da
 Sequential Monte Carlo (Herbst and Schorfheide, as Dynare 6's) starts from particles drawn from the
 prior and moves them to the posterior through the likelihood raised to rising powers: each step keeps
 the weights' effective sample size near `ess_fraction` of the particles (half by default; a higher share
-means more, smaller steps; `target=` is its old, deprecated name), resamples when it
+means more, smaller steps; called `target=` before 0.1.0a14), resamples when it
 falls below half, and moves the particles by `steps` Metropolis-Hastings steps. It needs no mode to
 start from and finds posteriors with several modes or long ridges, and its marginal data density
 comes from the same run. Its effective sample size is the particles', at the end; there is one

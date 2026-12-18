@@ -44,7 +44,7 @@ from pymetrix._lazy import stats
 from ._api import api, renamed_arguments, renamed_call
 from ._random import generator as make_rng
 from .bvar import Minnesota, _niw, _prior, _Setup
-from .errors import PyMetrixError, SpecificationError
+from .errors import DataError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -55,7 +55,7 @@ __all__ = ["FittedMixedFrequencyBVAR", "MixedFrequencyBVAR", "MixedFrequencyBVAR
 _WEIGHTS = {"mean": np.array([1.0, 1.0, 1.0]) / 3, "growth": np.array([1.0, 2.0, 3.0, 2.0, 1.0]) / 9}  # lag 0 first
 
 
-class MixedFrequencyBVARError(PyMetrixError, ValueError):
+class MixedFrequencyBVARError(DataError):  # so a PyMetrixError and a ValueError, as before
     """A mixed-frequency BVAR that cannot be estimated as asked (no common sample, a variable in neither dataset)."""
 
 
@@ -388,6 +388,9 @@ class FittedMixedFrequencyBVAR:
     def monthly(self, variable: str | None = None, coverage: float = 0.9) -> pd.DataFrame:
         """A variable's monthly path: the posterior mean and the central ``coverage`` band of the draws, by month (for a
         quarterly variable, the monthly series the model infers)."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         k = self.names.index(self._variable(variable))
         x = self.draws_z[:, :, k]
         lo, hi = np.quantile(x, [(1 - coverage) / 2, (1 + coverage) / 2], axis=0)
@@ -443,6 +446,9 @@ class FittedMixedFrequencyBVAR:
                         variable: str | None = None) -> Any:
         """The nowcast with the posterior predictive standard deviation, as a ``NowcastDensity`` (its interval normal;
         ``predictive_draws`` has the draws for quantiles and sample-based scores)."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         from .nowcast import NowcastDensity
 
         draws = self.predictive_draws(variable, low, high, through)

@@ -21,7 +21,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ._api import renamed_arguments
 from .errors import NotFoundError
 from .forms import form_spec
 from .plugins import Entry, registry
@@ -243,7 +242,6 @@ def _split_doc(cls: type) -> tuple[str, str]:
     return " ".join(summary.split()), rest.strip()
 
 
-@renamed_arguments(target="obj")
 def help_page(obj: Any) -> HelpPage:
     """The help page for a registered extension, a class, or an instance."""
     entry = obj if isinstance(obj, Entry) else None
@@ -377,7 +375,9 @@ def home_markdown(open_sections: Any = None, details: bool = False) -> str:
                     "its demo and its page."]
     if "coming-from-eviews" in _TOPICS and "coming-from-iris" in _TOPICS:  # orientation for users of other packages
         out += ["", f"Used to another package? [{_TOPICS['coming-from-eviews'].title}]({link('topic', 'coming-from-eviews')}) · "
-                    f"[{_TOPICS['coming-from-iris'].title}]({link('topic', 'coming-from-iris')})"]
+                    f"[{_TOPICS['coming-from-iris'].title}]({link('topic', 'coming-from-iris')})"
+                    + (f" · [{_TOPICS['coming-from-r-stata'].title}]({link('topic', 'coming-from-r-stata')})"
+                       if "coming-from-r-stata" in _TOPICS else "")]
     if "how-do-i" in _TOPICS:  # task pages, start to finish
         out += ["", f"A task from start to finish? [{_TOPICS['how-do-i'].title}]({link('topic', 'how-do-i')})"]
     if not details:
@@ -3428,6 +3428,10 @@ add_topic("samples", "Samples", """
     functions abs, sqrt, exp, log, log10, log1p, expm1, floor, ceil, the trigonometric ones
     and arctan2. Anything else (@ references, attribute access with a dot, other functions)
     is refused before it runs, so a condition in someone else's project cannot run code.
+
+    A missing value fails every comparison but !=: x != 4 keeps the rows where x is
+    missing, as pandas does, where a formula's (x != 4) is missing there. Write
+    x != 4 and x == x to drop them. A later release will drop those rows, as formulas do.
     """, (), ("selections-and-loops",))
 add_topic("state-space", "State space and the Kalman filter", """
     A state-space model links observed series to unobserved states, such as potential

@@ -16,7 +16,6 @@ from __future__ import annotations
 import html
 from typing import Any
 
-from .._api import renamed_arguments
 from ..commands import COMMANDS, Command, FieldSpec, Session, form_spec, option_string
 from .render import to_html
 
@@ -232,7 +231,6 @@ def _notebook_links(markdown: str) -> str:
     return re.sub(r"\[([^\]]*)\]\(pymetrix:[^)]*\)", r"**\1**", markdown)
 
 
-@renamed_arguments(target="topic")
 def show_help(topic: Any = "home") -> Any:
     """Help in a notebook: ``show_help(OLS)``, ``show_help("garch")`` (a topic), ``show_help("pymetrix:methods/linearmodels:liml")``
     or ``show_help()`` for the contents."""

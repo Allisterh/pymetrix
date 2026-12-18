@@ -270,7 +270,9 @@ def span_expression(column: str, kind: pa.DataType, span: tuple[Any, Any], freq:
         if periods is not None:
             if not (pa.types.is_string(kind) or pa.types.is_large_string(kind)):
                 return None
-            value: Any = str(guesses[0])
+            from .._calendar import span_end
+
+            value: Any = str(guesses[0] if first else span_end(bound, periods))
             parts.append(field >= value if first else field <= value)
         elif pa.types.is_integer(kind):  # years; a fiscal year's name may be either calendar year: one more each side
             years = [g.year for g in guesses]
