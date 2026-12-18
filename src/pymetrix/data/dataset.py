@@ -1151,12 +1151,12 @@ class Dataset:
                 raise DataError("span= needs a time axis; use where= to select a cross-section")
             periods = self.frame.index.get_level_values(t.name)
             start, end = span
-            from .._calendar import as_period
+            from .._calendar import as_period, span_end
 
             if start is not None:
                 mask &= np.asarray(periods >= as_period(start, periods.freq))
-            if end is not None:
-                mask &= np.asarray(periods <= as_period(end, periods.freq))
+            if end is not None:  # "2002" on quarterly data ends with 2002Q4
+                mask &= np.asarray(periods <= span_end(end, periods.freq))
         if where is not None:
             from .conditions import condition_mask
 

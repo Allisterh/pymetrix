@@ -475,7 +475,8 @@ def simulate_with_surprises(model: Model, data: Dataset, span: tuple[Any, Any], 
     freq = data.frame.index.freq
     from ..data.sample import as_span
     span = as_span(span)  # '1990Q1:2019Q4' or a pair
-    periods = pd.period_range(pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq), freq=freq)
+    from .._calendar import span_end
+    periods = pd.period_range(pd.Period(str(span[0]), freq=freq), span_end(span[1], freq), freq=freq)
     surprises = list(sc.unanticipated)
     news = {0}
     for u in surprises:

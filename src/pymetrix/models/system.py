@@ -456,7 +456,8 @@ def check_model(model: Any, data: Any = None, span: Any = None, shocks: Sequence
             freq = data.frame.index.freq
             from ..data.sample import as_span
             span = as_span(span)  # '1990Q1:2019Q4' or a pair
-            first_period, last_period = pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq)
+            from .._calendar import span_end
+            first_period, last_period = pd.Period(str(span[0]), freq=freq), span_end(span[1], freq)
             starts, paths = [], []
             for v, lags in system.incidence.items():
                 if v in shock_names or v not in data.names or not lags:

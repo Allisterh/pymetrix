@@ -1486,7 +1486,8 @@ class FittedStateSpace:
         freq = self.index.freq
         from .data.sample import as_span
         span = as_span(span)  # '1990Q1:2019Q4' or a pair
-        start, end = pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq)
+        from ._calendar import span_end
+        start, end = pd.Period(str(span[0]), freq=freq), span_end(span[1], freq)
         first = self.index[0]
         periods = pd.period_range(first, end, freq=freq, name=self.index.name)
         model = self.model

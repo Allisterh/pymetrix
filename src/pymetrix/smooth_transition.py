@@ -215,7 +215,8 @@ class FittedSmoothTransitionAR:
 
         freq = self.data.index.freq
         span = as_span(span)
-        start, end = pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq)
+        from ._calendar import span_end
+        start, end = pd.Period(str(span[0]), freq=freq), span_end(span[1], freq)
         periods = pd.period_range(start, end, freq=freq, name=self.data.index.name or "time")
         p, d = self.spec.lags, self.delay
         m = max(p, d)

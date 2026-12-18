@@ -49,6 +49,18 @@
   `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
   it; see [Releasing](docs/releasing.md).
 
+- **A year as the end of a span means that year's last period** on quarterly, monthly or other data more frequent
+  than yearly: `span=("2001", "2002")` on quarterly data is 2001Q1 to 2002Q4 (8 quarters), where it was 2001Q1 to
+  2002Q1 (5); on monthly data it ends with 2002-12, and `"2002Q1"` as an end on monthly data is 2002-03. This holds
+  for `fit(span=)`, `with_sample`, `Sample`, `select(span=)`, `with_series(within=)`, the forecast spans of every
+  model, the spans of real-time data and vintages, and row conditions on the time axis: `time <= '2001'` keeps
+  2001Q4, and `time > '2001'` starts with 2002Q1 (a date that opens a range, as in `time >= '2001'` or
+  `time < '2002'`, was its first period already). Starts, ends written at the data's frequency (`"2002Q1"` on
+  quarterly data) and annual data are unchanged, as are heat maps' reference periods and rebasing, which read ends
+  this way already. **This changes the results of projects and scripts that wrote a year-only end on sub-annual
+  data**: they now use the whole of the last year (more observations in a fit, more periods in a forecast); write the
+  last period (`"2002Q1"`) to keep the old sample.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

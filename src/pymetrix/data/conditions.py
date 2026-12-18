@@ -201,6 +201,80 @@ class _Check:
                 raise self.refuse("arithmetic on text")
 
 
+def _period_ends(text: str, tree: ast.Expression, rows: Any) -> str:
+    """``text`` with each date that closes a range of periods written as the last period it covers: on quarterly data
+    ``time <= '2001'`` keeps 2001Q4 and ``time > '2001'`` starts with 2002Q1, as a span ending ``"2001"`` does. A date
+    that opens a range (``time >= '2001'``, ``time < '2002'``) is its first period already, so it is left as it is."""
+    import pandas as pd
+
+    from .._calendar import span_end
+
+    quoted = _BACKTICKS.findall(text)
+    counter = iter(range(len(quoted)))
+    cleaned = _BACKTICKS.sub(lambda m: f" _bt{next(counter)} ", text).strip()  # as check_condition parses it
+    columns = {}
+    for name in rows.columns:
+        if isinstance(getattr(rows[name], "dtype", None), pd.PeriodDtype):
+            columns[str(name)] = rows[name].dtype.freq
+
+    def freq_of(node: ast.AST) -> Any:
+        if not isinstance(node, ast.Name):
+            return None
+        match = re.fullmatch(r"_bt(\d+)", node.id)
+        name = quoted[int(match.group(1))] if match and int(match.group(1)) < len(quoted) else node.id
+        return columns.get(name)
+
+    if not columns:
+        return text
+    ends: dict[int, tuple[ast.Constant, Any]] = {}
+    starts: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Compare):
+            continue
+        sides = [node.left, *node.comparators]
+        for left, op, right in zip(sides, node.ops, sides[1:]):
+            for column, value, closes in ((left, right, (ast.LtE, ast.Gt)), (right, left, (ast.GtE, ast.Lt))):
+                freq = freq_of(column)
+                if freq is None or not (isinstance(value, ast.Constant) and isinstance(value.value, str)):
+                    continue
+                if isinstance(op, closes):
+                    ends[id(value)] = (value, freq)
+                else:
+                    starts.add(id(value))
+    lines = cleaned.split("\n")
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line) + 1)
+    edits = []
+    for key, (node, freq) in ends.items():
+        if key in starts or node.lineno != node.end_lineno:
+            continue
+        try:
+            last = str(span_end(node.value, freq))
+        except (ValueError, TypeError):
+            continue
+        if last != str(node.value):
+            at = offsets[node.lineno - 1]
+            edits.append((at + node.col_offset, at + node.end_col_offset, repr(last)))
+    if not edits:
+        return text
+    out = cleaned
+    for a, b, new in sorted(edits, reverse=True):
+        out = out[:a] + new + out[b:]
+    names = {f"_bt{i}": f"`{q}`" for i, q in enumerate(quoted)}
+    return ast.unparse(_Restore(names).visit(ast.parse(out, mode="eval"))) if names else out
+
+
+class _Restore(ast.NodeTransformer):
+    """Backtick names put back for ``DataFrame.eval``: each ``_btN`` placeholder as a name that unparses as written."""
+
+    def __init__(self, names: dict[str, str]):
+        self.names = names
+
+    def visit_Name(self, node: ast.Name) -> ast.Name:
+        return ast.Name(id=self.names.get(node.id, node.id), ctx=node.ctx)
+
+
 def condition_names(text: str) -> set[str]:
     """The names a row condition reads (columns, or axes such as ``year``), backtick names as written; checked first
     (``check_condition``), so a condition that is refused raises."""
@@ -219,8 +293,9 @@ def condition_mask(frame: Any, where: str) -> np.ndarray:
     """The rows of ``frame`` (a Dataset's frame, its axes as index levels) where ``where`` holds: checked first
     (``check_condition``), then evaluated by ``DataFrame.eval`` on the frame with its index as columns, with no Python
     variables in reach."""
-    check_condition(where)
+    tree = check_condition(where)
     rows = frame.reset_index()
+    where = _period_ends(where, tree, rows)
     try:
         return np.asarray(rows.eval(where, local_dict={}, global_dict={}), dtype=bool)
     except NameError as exc:  # pandas' UndefinedVariableError: a name that is neither a series nor an axis

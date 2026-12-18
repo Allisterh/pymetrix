@@ -301,3 +301,24 @@ def as_period(value: Any, freq: Any = None) -> pd.Period:
         year, kind, n = int(short.group(1)), short.group(2).upper(), int(short.group(3))
         text = f"{year:04d}Q{n}" if kind == "Q" else f"{year:04d}-{n:02d}"
     return pd.Period(text, freq=freq)
+
+
+def span_end(value: Any, freq: Any) -> pd.Period:
+    """The last period of ``freq`` that ``value``, the end of a span, covers. An end written coarser than ``freq`` is
+    its last period: ``"2002"`` on quarterly data is 2002Q4, on monthly data 2002-12; ``"2002Q1"`` on monthly data is
+    2002-03. An end written at ``freq`` or finer, or a Period, is read as ``as_period`` reads it (a Period in its last
+    period of ``freq``, as ``Period.asfreq`` gives it)."""
+    if isinstance(value, pd.Period) or freq is None:
+        return as_period(value, freq)
+    text = str(value).strip()
+    try:
+        own = pd.Period(text)
+    except (ValueError, TypeError):
+        return as_period(value, freq)
+    try:
+        step = pd.Period(own.start_time, freq=freq)
+    except (ValueError, TypeError):
+        return as_period(value, freq)
+    if (step.end_time - step.start_time) < (own.end_time - own.start_time):  # the data's periods are shorter
+        return own.asfreq(freq, how="end")
+    return as_period(value, freq)

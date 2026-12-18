@@ -282,5 +282,6 @@ def _between(data: Any, start: Any, end: Any) -> np.ndarray:
     if start is not None:
         mask &= np.asarray(periods >= pd.Period(str(start), freq=periods.freq))
     if end is not None:
-        mask &= np.asarray(periods <= pd.Period(str(end), freq=periods.freq))
+        from .._calendar import span_end
+        mask &= np.asarray(periods <= span_end(end, periods.freq))
     return mask

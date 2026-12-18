@@ -1135,9 +1135,9 @@ def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, l
     idx = data.frame.index
     from ..data.sample import as_span
     span = as_span(span)  # '1990Q1:2019Q4' or a pair
-    from .._calendar import as_period
+    from .._calendar import as_period, span_end
 
-    start, end = as_period(span[0], idx.freq), as_period(span[1], idx.freq)  # "1Q1", Dynare's first year, read too
+    start, end = as_period(span[0], idx.freq), span_end(span[1], idx.freq)  # "1Q1", Dynare's first year, read too
     full = pd.period_range(min(idx.min(), start), max(idx.max(), end), freq=idx.freq, name=t.name)
     frame = data.frame.reindex(full)
     endo, exo = model.endogenous, model.exogenous

@@ -822,7 +822,8 @@ class FittedVECM(BackendResult):
         freq = self.index.freq
         from .data.sample import as_span
         span = as_span(span)  # '1990Q1:2019Q4' or a pair
-        start, end = pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq)
+        from ._calendar import span_end
+        start, end = pd.Period(str(span[0]), freq=freq), span_end(span[1], freq)
         if start != self.index[-1] + 1:
             raise SpecificationError(f"VECM forecasts start right after the estimation sample: use a span starting {self.index[-1] + 1}")
         periods = pd.period_range(start, end, freq=freq, name=data.time_axis.name)  # type: ignore[union-attr]

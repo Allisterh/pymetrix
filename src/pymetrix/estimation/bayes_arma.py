@@ -542,7 +542,8 @@ class FittedBayesARMA(FittedBayesEquation):
                                      "model the dynamics with the AR terms of the errors (an ARMA model is Equation('y ~ 1', errors=ARMA(p, q)))")
         freq = data.frame.index.freq
         lo_span = as_span(span)
-        start, end = pd.Period(str(lo_span[0]), freq=freq), pd.Period(str(lo_span[1]), freq=freq)
+        from .._calendar import span_end
+        start, end = pd.Period(str(lo_span[0]), freq=freq), span_end(lo_span[1], freq)
         first = pd.Period(self.provenance.sample[0], freq=freq)  # type: ignore[union-attr]
         if start <= first:
             raise SpecificationError(f"the forecast span must start after the first estimation period, {first}")

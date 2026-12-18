@@ -101,7 +101,8 @@ def _forecast_periods(last: pd.Period, span: Any, horizon: int | None, what: str
         from .data.sample import as_span
 
         span = as_span(span)  # '1990Q1:2019Q4' or a pair
-        start, end = pd.Period(str(span[0]), freq=last.freq), pd.Period(str(span[1]), freq=last.freq)
+        from ._calendar import span_end
+        start, end = pd.Period(str(span[0]), freq=last.freq), span_end(span[1], last.freq)
     else:
         start, end = last + 1, last + int(horizon or 8)
     if start <= last:
