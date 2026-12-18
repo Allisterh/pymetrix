@@ -817,7 +817,7 @@ real-time (in **Forecast → Backtest…**, the **Vintages** field: `2015Q1=v201
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
 (a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Compare backtests,
-Compare many forecasts, Superior predictive ability and Binary forecast scores.
+Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
 In the app the data follow the work from one step to the next. **Next → Forecast…** on a
 fit (and **Forecast → Forecast…** once a model is chosen) fills **Data** in with the
@@ -931,7 +931,7 @@ for the direction of change:
 from pymetrix.stats import binary_scores, pesaran_timmermann, roc_curve
 
 binary_scores(probabilities, outcomes)     # Brier (against the base rate's), log score, ROC area, Kuipers
-binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast → Binary forecast scores…)
+binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast → Evaluate probability forecasts…, From: series)
 roc_curve(probabilities, outcomes)         # false and true positive rates by threshold
 pesaran_timmermann(actual, forecast)       # are the signs right more often than chance?
 ```

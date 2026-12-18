@@ -331,6 +331,6 @@ def test_menus_and_next_steps():
     assert places["QuantileProcessPlot"] == "Estimate → Quantile process…"
     forecast = [n for n, p in places.items() if p.startswith("Forecast →")]
     assert forecast.index("SuperiorPredictiveAbility") == forecast.index("CompareManyForecasts") + 1
-    assert forecast.index("BinaryForecastScores") == forecast.index("CompareManyForecasts") + 2
+    assert forecast.index("EvaluateProbabilityForecasts") == forecast.index("CompareManyForecasts") + 2
     s = _forecast_session()
     assert "SuperiorPredictiveAbility" in [c.__name__ for _, c, _, _ in steps_for(s["bt_a"])]

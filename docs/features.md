@@ -176,7 +176,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Rolling-origin backtests (real-time from vintages; probability forecasts with Brier scores) | `backtest`; Forecast → Backtest… | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | Forecasts against outturns: one backtest's, or several in one chart with their RMSEs | `Backtest.plot`, `backtest_figure`; Forecast → Plot forecasts and outturns… | beta | [guide](guide.md#evaluating-forecasts) |
 | Probability backtests of a logit or probit: Murphy's decomposition of the Brier score, event forecasts (hit and false-alarm rates, Kuipers score, Pesaran and Timmermann's test), the ROC curve | `Backtest.probability_evaluation`, `brier_decomposition`, `event_forecasts`, `plot_roc`; Forecast → Evaluate probability forecasts… | beta | [guide](guide.md#evaluating-forecasts) |
-| Forecast comparison: Diebold-Mariano (HLN), Hansen's SPA, binary scores | Forecast → Superior predictive ability…, Binary forecast scores… | stable | [guide](guide.md#evaluating-forecasts) |
+| Forecast comparison: Diebold-Mariano (HLN), Hansen's SPA, binary scores | Forecast → Superior predictive ability…, Evaluate probability forecasts… (From: series) | stable | [guide](guide.md#evaluating-forecasts) |
 | Forecasts with standard errors, static and dynamic (analytic or simulated), with `C()` and `fe()` terms | `fit.forecast(..., dynamic=True)` | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | ARMA and GARCH forecasts with intervals; variance forecasts | `fit.forecast` | stable | *Volatility models (GARCH)* |
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |

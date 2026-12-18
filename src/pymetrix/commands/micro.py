@@ -533,7 +533,7 @@ class FitChoiceLogit(_Call):
         return out
 
 
-@command(menu="Estimate/Conditional logit marginal effects...")
+@command(menu=None)  # Estimate → Conditional logit marginal effects… until 0.1.0a30: Choice model margins…, Margins of: every effect
 @dataclass(frozen=True)
 class ClogitMarginalEffects(Command):
     """Marginal effects and elasticities after a conditional logit: how the choice probabilities move with each variable.
@@ -647,6 +647,12 @@ class ChoiceMargins(Command):
     (each value plus 1); or, with Predictions, the probabilities themselves. The other variables stay as observed and
     the margins are averaged over the cases (or at their means, not for the mixed logit). Contrast adds each profile
     less the first. The mixed logit's probabilities are simulated with the fit's draws. Delta-method standard errors.
+
+    Margins of every effect, after a conditional logit, gives every marginal effect and elasticity, as Conditional
+    logit marginal effects… did until 0.1.0a30: the derivative of each alternative's probability in each attribute of
+    each alternative (own and cross effects) and in each characteristic of the decision maker, averaged over the cases
+    or at the means, with discrete changes for 0/1 variables and those under Changes. After Chamberlain's panel logit
+    it gives odds ratios, and the effects at a value of the fixed effect if one is given (0 is Stata's pu0).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -675,16 +681,33 @@ class ChoiceMargins(Command):
 
     fit: Annotated[str, Widget("object", source="FittedConditionalLogit, FittedNestedLogit, FittedMixedLogit",
                                help="a choice logit, nested logit or mixed logit")]
-    kind: Annotated[Literal["effects", "predictions"], Widget("choice", label="Margins of",
-                                                              help="effects: marginal effects; predictions: each alternative's probability")] = "effects"
-    values: Annotated[str, Widget("text", label="At values", help="variables at chosen values, e.g. cost: 2 4, income: 3 (one profile per combination)")] = ""
-    alternative: Annotated[str, Widget("text", help="set and change the attributes of this alternative only; empty: of every alternative")] = ""
-    dydx: Annotated[str, Widget("text", label="Effects of", help="the variables to give effects of, e.g. cost, income; empty: all")] = ""
+    kind: Annotated[Literal["effects", "predictions", "every effect"],
+                    Widget("choice", label="Margins of",
+                           help="effects: marginal effects at the values chosen; predictions: each alternative's probability; "
+                                "every effect: every marginal effect and elasticity of a conditional logit (odds ratios "
+                                "after a panel logit)")] = "effects"
+    values: Annotated[str, Widget("text", label="At values", show_if=("kind", ("effects", "predictions")),
+                                  help="variables at chosen values, e.g. cost: 2 4, income: 3 (one profile per combination)")] = ""
+    alternative: Annotated[str, Widget("text", show_if=("kind", ("effects", "predictions")),
+                                       help="set and change the attributes of this alternative only; empty: of every alternative")] = ""
+    dydx: Annotated[str, Widget("text", label="Effects of", show_if=("kind", ("effects",)),
+                                help="the variables to give effects of, e.g. cost, income; empty: all")] = ""
     change: Annotated[str, Widget("text", label="Changes", help="discrete changes, e.g. cost: 2 4 (from 2 to 4), income: 1 (each value plus 1)")] = ""
-    contrast: Annotated[bool, Widget("checkbox", help="add each profile's margins less the first profile's")] = False
+    contrast: Annotated[bool, Widget("checkbox", show_if=("kind", ("effects", "predictions")),
+                                     help="add each profile's margins less the first profile's")] = False
     atmeans: Annotated[bool, Widget("checkbox", advanced=True, label="Other variables at their means",
                                     help="the other variables at their means rather than as observed (not for the mixed logit)")] = False
     name: str = "cmargins"
+    # 0.1.0a30: Margins of every effect, as Conditional logit marginal effects… had them
+    dummy: Annotated[bool, Widget("checkbox", label="0/1 variables", show_if=("kind", ("every effect",)),
+                                  help="discrete changes from 0 to 1 for every variable whose values are all 0 or 1")] = False
+    fixed_effect: Annotated[str, Widget("text", advanced=True, show_if=("kind", ("every effect",)),
+                                        help="panel logit only: a value of the fixed effect to show effects at (e.g. 0); empty: odds "
+                                             "ratios only")] = ""
+
+    def _every(self) -> ClogitMarginalEffects:
+        return ClogitMarginalEffects(self.fit, at="mean" if self.atmeans else "average", fixed_effect=self.fixed_effect,
+                                     dummy=self.dummy, changes=self.change, name=self.name)
 
     def _values(self) -> dict[str, Any]:
         out: dict[str, Any] = {}
@@ -708,6 +731,11 @@ class ChoiceMargins(Command):
         return out
 
     def validate(self, session: Session) -> list[str]:
+        if self.kind == "every effect":
+            fit = session.objects.get(self.fit)
+            if fit is not None and type(fit).__name__ != "FittedConditionalLogit":
+                return ["every effect is for a conditional or choice logit: choose effects or predictions for a nested or mixed logit"]
+            return self._every().validate(session)
         try:
             values = self._values()
             changes = self._changes()
@@ -741,6 +769,10 @@ class ChoiceMargins(Command):
             extra["contrast"] = True
         if self.atmeans:
             extra["atmeans"] = True
+        if self.kind == "every effect":
+            from dataclasses import replace
+
+            return replace(self._every().to_call(), source=self.command_id)  # recorded by this dialog
         return make_call("pymetrix:choice_margins", output=self.name, recorded_by=self.command_id, fit=Ref(self.fit), **extra)
 
     def run(self, session: Session) -> Any:

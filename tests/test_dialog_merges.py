@@ -49,3 +49,63 @@ def test_release_calendar_has_one_dialog_with_a_source(tmp_path):
     assert step.source == "a table" and step.validate(s) == []
     s.run(step)
     assert "calendar" in s.objects
+
+
+# -- Evaluate probability forecasts…: a backtest's, or two series of a dataset ----------------------------------------
+
+
+def test_probability_forecasts_from_series_as_binary_forecast_scores_did():
+    import numpy as np
+
+    from pymetrix import Dataset
+    from pymetrix.commands.forecast_evaluation import BinaryForecastScores, EvaluateProbabilityForecasts
+
+    assert COMMANDS["BinaryForecastScores"].menu is None and "BinaryForecastScores" not in _paths()
+    assert "binary forecast scores" in search_terms("EvaluateProbabilityForecasts")
+    rng = np.random.default_rng(0)
+    p = rng.uniform(size=60)
+    frame = pd.DataFrame({"p": p, "event": (rng.uniform(size=60) < p).astype(float)},
+                         index=pd.period_range("2005Q1", periods=60, freq="Q"))
+    s = Session()
+    s.objects["data"] = Dataset.from_frame(frame)
+    merged = EvaluateProbabilityForecasts(source="series", probabilities="p", outcomes="event", threshold=0.4, name="scores")
+    alone = BinaryForecastScores("p", "event", threshold=0.4, name="scores")
+    assert merged.validate(s) == [] and merged.to_code() == alone.to_code()
+    s.run(merged)
+    got = s["scores"].to_frame()
+    s.run(alone)
+    pd.testing.assert_frame_equal(got, s["scores"].to_frame())
+    assert EvaluateProbabilityForecasts(source="series", probabilities="nope", outcomes="event").validate(s) == [
+        "data has no series 'nope'"]
+    assert EvaluateProbabilityForecasts("").source == "a backtest"  # steps saved before score a backtest
+    assert from_json(to_json(merged)) == merged
+
+
+# -- Choice model margins…: every effect and elasticity of a conditional logit ----------------------------------------
+
+
+def test_choice_margins_gives_every_effect_as_clogit_effects_did():
+    import numpy as np
+
+    from pymetrix import Dataset, choice_logit
+    from pymetrix.commands.micro import ChoiceMargins, ClogitMarginalEffects
+
+    assert COMMANDS["ClogitMarginalEffects"].menu is None and "ClogitMarginalEffects" not in _paths()
+    assert "conditional logit marginal effects" in search_terms("ChoiceMargins")
+    rng = np.random.default_rng(0)
+    cost = rng.normal(5, 2, (200, 3))
+    utility = -0.5 * cost + [0.0, -1.0, 0.2] + rng.gumbel(size=(200, 3))
+    trips = Dataset.from_frame(pd.DataFrame({
+        "trip": np.repeat(range(200), 3), "mode": ["bus", "car", "train"] * 200, "cost": cost.ravel(),
+        "chosen": (utility == utility.max(1, keepdims=True)).ravel() * 1.0}), entity=["trip", "mode"])
+    s = Session()
+    s.objects["fit"] = choice_logit(trips, "chosen", ["cost"], alternative_constants=True)
+    merged = ChoiceMargins("fit", kind="every effect", atmeans=True, change="cost: 1", name="me")
+    alone = ClogitMarginalEffects("fit", at="mean", changes="cost: 1", name="me")
+    assert merged.validate(s) == [] and merged.to_code() == alone.to_code()
+    assert merged.to_call().source == ChoiceMargins.command_id
+    s.run(merged)
+    s.run(ClogitMarginalEffects("fit", at="mean", changes="cost: 1", name="me_alone"))
+    pd.testing.assert_frame_equal(s["me"].table("cost"), s["me_alone"].table("cost"))
+    assert ChoiceMargins("fit", kind="every effect", change="cost: 0").validate(s) == ["changes: each amount is a nonzero number"]
+    assert from_json(to_json(merged)) == merged

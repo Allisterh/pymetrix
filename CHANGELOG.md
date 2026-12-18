@@ -71,6 +71,13 @@
   others stay registered out of the menus, and a step saved from a table reads its table, as before. Find anything
   finds the dialog by the old names.
 
+- **Evaluate probability forecasts… also scores two series** (From: series): the forecast probabilities and what
+  happened, both in a dataset, as **Binary forecast scores…** did; that dialog leaves the menus.
+- **Choice model margins… gives every effect and elasticity of a conditional logit** (Margins of: every effect, with
+  0/1 variables, Changes, the means and a panel logit's fixed effect), as **Conditional logit marginal effects…** did;
+  that dialog leaves the menus, and a choice logit's Next menu offers **Margins and marginal effects…**. Both retired
+  dialogs stay registered, so their steps still run, and Find anything finds the survivors by their names.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

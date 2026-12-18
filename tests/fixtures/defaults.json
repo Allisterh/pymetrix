@@ -208,8 +208,10 @@
   "atmeans": false,
   "change": "",
   "contrast": false,
+  "dummy": false,
   "dydx": "",
   "fit": "<required>",
+  "fixed_effect": "",
   "kind": "effects",
   "name": "cmargins",
   "values": ""
@@ -599,10 +601,14 @@
   "window": 40
  },
  "command pymetrix:evaluate_probability_forecasts (schema 1)": {
-  "backtest": "<required>",
+  "backtest": "",
   "bins": 10,
+  "data": "data",
   "horizon": 1,
   "name": "probability_scores",
+  "outcomes": "",
+  "probabilities": "",
+  "source": "a backtest",
   "threshold": 0.5,
   "variable": ""
  },

@@ -2796,7 +2796,7 @@ add_topic("conditional-logit", "Conditional logit", """
     alternatives' attributes: with exactly one choice per case it is the same likelihood, each case a group. Its
     probabilities assume the independence of irrelevant alternatives.
 
-    Marginal effects (Next, Marginal effects, or clogit_effects): after the choice model, how each alternative's
+    Marginal effects (Next, Margins and marginal effects, with Margins of: every effect; or clogit_effects): after the choice model, how each alternative's
     probability moves with each attribute of each alternative (own effects negative for a cost, cross effects
     positive, each column summing to zero) and with each characteristic of the decision maker, as derivatives and
     elasticities, averaged over the cases or at the means, with delta-method standard errors. The fixed-effects
@@ -2805,7 +2805,7 @@ add_topic("conditional-logit", "Conditional logit", """
     tick 0/1 variables for discrete changes (the change in the probabilities when the variable goes from 0 to 1), and
     list others under Changes (e.g. cost: 1) for the change when a variable rises by that amount.
 
-    Margins at chosen values (Next, Margins at chosen values, or choice_margins): the same effects, discrete changes
+    Margins at chosen values (Next, Margins and marginal effects, or choice_margins): the same effects, discrete changes
     or the probabilities themselves with variables set to chosen values, e.g. cost: 2 4 for the effects with every
     alternative's cost 2 and then 4 (or only one alternative's, naming it), the other variables as observed and
     averaged over the cases; Contrast adds the difference between profiles. They work after the nested and mixed

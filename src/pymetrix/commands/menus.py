@@ -77,7 +77,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         ("Clusters", ["FitKMeans", "ChooseKMeansClusters"]),
         ("Treatment effects", ["DifferenceInDifferences", "FitEventStudy", "FitStaggeredDiD", "BaconDecompose",
                                "RegressionDiscontinuity", "PropensityWeighting", "FitSyntheticControl", "FitSyntheticDiD"]),
-        ("Microeconometrics", ["DoubleMachineLearning", "DoubleMLSensitivityAnalysis", "FitCausalForest", "ShiftShareIV", "FitInteractiveFE", "FitConditionalLogit", "FitChoiceLogit", "ClogitMarginalEffects", "ChoiceMargins", "IIATest",
+        ("Microeconometrics", ["DoubleMachineLearning", "DoubleMLSensitivityAnalysis", "FitCausalForest", "ShiftShareIV", "FitInteractiveFE", "FitConditionalLogit", "FitChoiceLogit", "ChoiceMargins", "IIATest",
                                "FitNestedLogit", "FitMixedLogit", SEPARATOR, "FitKaplanMeier", "FitCoxPH", "CoxCurves", "FitDurationModel", "FitCumulativeIncidence"]),
         ("Machine learning", ["TuneLearner", "ExplainLearner", "ConformalForecast"]),  # after a learner from Estimate → Equation…
         # estimation first (reduced-form VARs, then cointegrated systems, then local projections), then identification
@@ -121,7 +121,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
     "Forecast": [  # a forecast from an estimated model first, then forecast rounds, then the evaluation of forecasts
         "Forecast", "ConditionalForecast", SEPARATOR,
         "MakeRound", "AdjustRound", "MakeFanChart", "SaveRound", "CompareRounds", "RoundRevisions", "ScoreRound", SEPARATOR,
-        "RunBacktest", "PlotBacktests", "CombineForecasts", "CompareBacktests", "CompareManyForecasts", "SuperiorPredictiveAbility", "BinaryForecastScores",
+        "RunBacktest", "PlotBacktests", "CombineForecasts", "CompareBacktests", "CompareManyForecasts", "SuperiorPredictiveAbility",
         "EvaluateProbabilityForecasts", "EvaluateEarlyWarning", SEPARATOR,
         # where a nowcast starts: three dialogs of Estimate → Mixed frequency (which keeps all of them, in its order)
         ("Nowcasting", [Also("DataAsOf", "Prepare as-of data...", ("as of", "as-of", "snapshot", "vintage", "data as known")),
@@ -148,6 +148,8 @@ SEARCH_TERMS: dict[str, tuple[str, ...]] = {
                        "create derived series (keeps formula)", "create derived series", "derived series", "derive",
                        "keep updated", "derived series for each selected series", "derived series for each"),
     "SetSample": ("set sample", "smpl"),
+    "ChoiceMargins": ("conditional logit marginal effects", "clogit effects", "elasticities", "odds ratios"),
+    "EvaluateProbabilityForecasts": ("binary forecast scores", "brier score", "roc area", "score probability forecasts"),
     # one dialog since 0.1.0a30, with a Source; each source was a dialog of its own: their labels find it
     "ReleaseCalendarFromTable": ("release calendar from a table", "release calendar from fred", "release calendar from rules",
                                  "release calendar from vintages", "release days", "publication dates"),

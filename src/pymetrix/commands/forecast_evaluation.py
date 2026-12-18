@@ -96,7 +96,7 @@ class SuperiorPredictiveAbility(Command):
 renamed_fields("pymetrix:superior_predictive_ability", 1, reps="draws")
 
 
-@command(menu="Forecast/Binary forecast scores...")
+@command(menu=None)  # Forecast → Binary forecast scores… until 0.1.0a30: Evaluate probability forecasts…, From: series
 @dataclass(frozen=True)
 class BinaryForecastScores(Command):
     """Scores of probability forecasts of a 0/1 event (a recession, a default): the Brier score and the base rate's,
@@ -162,8 +162,13 @@ class BinaryForecastScores(Command):
 @command(menu="Forecast/Evaluate probability forecasts...")
 @dataclass(frozen=True)
 class EvaluateProbabilityForecasts(Command):
-    """Score a logit or probit backtest's probability forecasts of a 0/1 event (a recession within a year, a default) at
-    one horizon, as they would have been made at each origin.
+    """Score probability forecasts of a 0/1 event (a recession within a year, a default): a logit or probit backtest's
+    at one horizon, as they would have been made at each origin, or two series of a dataset (From: series).
+
+    From series takes the forecast probabilities (between 0 and 1) and what happened (0 or 1), both in one dataset,
+    over its active sample (periods missing either are dropped), and gives the Brier score and the base rate's, the log
+    score, the ROC area, and the hit rate, false-alarm rate and Kuipers score at the Threshold, as Binary forecast
+    scores… did until 0.1.0a30.
 
     Run Forecast > Backtest on a logit or probit equation first: it is re-estimated at each origin and forecasts the
     probability of the event in each period ahead, from its regressors (lag them by at least the horizon, so that
@@ -204,15 +209,35 @@ class EvaluateProbabilityForecasts(Command):
     )
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
-    backtest: Annotated[str, Widget("object", source="Backtest", help="a backtest of a logit or probit equation (Forecast > Backtest)")]
-    variable: Annotated[str, Widget("text", help="the 0/1 variable forecast; empty = the backtest's own")] = ""
-    horizon: Annotated[int, Widget("number", min=1, max=40, help="how far ahead: the forecasts made this many periods before the period they forecast")] = 1
+    form_order: ClassVar[tuple[str, ...]] = ("source", "backtest", "data", "probabilities", "outcomes")
+
+    backtest: Annotated[str, Widget("object", source="Backtest", show_if=("source", ("a backtest",)), required=True,
+                                    help="a backtest of a logit or probit equation (Forecast > Backtest)")] = ""
+    variable: Annotated[str, Widget("text", show_if=("source", ("a backtest",)), help="the 0/1 variable forecast; empty = the backtest's own")] = ""
+    horizon: Annotated[int, Widget("number", min=1, max=40, show_if=("source", ("a backtest",)),
+                                   help="how far ahead: the forecasts made this many periods before the period they forecast")] = 1
     threshold: Annotated[float, Widget("number", min=0.01, max=0.99, step=0.05,
                                        help="forecast the event when its probability is at least this (hit and false-alarm rates, Kuipers, Pesaran-Timmermann)")] = 0.5
-    bins: Annotated[int, Widget("number", min=2, max=50, advanced=True, help="equal-width bins of probability for Murphy's decomposition")] = 10
+    bins: Annotated[int, Widget("number", min=2, max=50, advanced=True, show_if=("source", ("a backtest",)),
+                                help="equal-width bins of probability for Murphy's decomposition")] = 10
     name: str = "probability_scores"
+    # 0.1.0a30: two series of a dataset, as Binary forecast scores… had them (steps saved before score a backtest)
+    source: Annotated[Literal["a backtest", "series"], Widget("choice", label="From",
+                                                              help="a logit or probit backtest's forecasts, or two series of a "
+                                                                   "dataset: the probabilities and what happened")] = "a backtest"
+    probabilities: Annotated[str, Widget("series", depends_on="data", show_if=("source", ("series",)), required=True,
+                                         help="the forecast probabilities of the event, between 0 and 1")] = ""
+    outcomes: Annotated[str, Widget("series", depends_on="data", show_if=("source", ("series",)), required=True,
+                                    help="what happened: 1 for the event, 0 otherwise")] = ""
+    data: Annotated[str, Widget("object", source="Dataset", show_if=("source", ("series",)),
+                                help="the dataset holding both series; its active sample applies")] = "data"
+
+    def _series(self) -> BinaryForecastScores:
+        return BinaryForecastScores(self.probabilities, self.outcomes, data=self.data, threshold=self.threshold, name=self.name)
 
     def validate(self, session: Session) -> list[str]:
+        if self.source == "series":
+            return self._series().validate(session)
         problems = _backtests(session, self.backtest, least=1)
         if problems:
             return problems
@@ -226,6 +251,10 @@ class EvaluateProbabilityForecasts(Command):
         from ..calls import make_call
         from ..codec import Ref
 
+        if self.source == "series":
+            from dataclasses import replace
+
+            return replace(self._series().to_call(), source=self.command_id)  # recorded by this dialog
         return make_call("pymetrix:backtest.probability_evaluation", Ref(self.backtest), output=self.name, recorded_by=self.command_id,
                          variable=self.variable or None, horizon=self.horizon, threshold=self.threshold, bins=self.bins)
 
