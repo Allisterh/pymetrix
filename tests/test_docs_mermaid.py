@@ -30,3 +30,16 @@ def test_mermaid_is_served_from_the_site():
     assert len(sources) == 1 and (ROOT / sources[0]).stat().st_size > 1_000_000
     version = re.search(r"mermaid-(\d+\.\d+\.\d+)\.min\.js$", sources[0]).group(1)
     assert f"**Mermaid** {version}" in (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+
+
+def test_mathjax_is_served_from_the_site():
+    """The formulas' MathJax is the site's own copy too (its SVG build, which needs no font files from elsewhere),
+    loaded after its settings, and named in THIRD-PARTY-NOTICES.md."""
+    config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    scripts = re.findall(r"  - (\S+)", re.search(r"^extra_javascript:\n((?:  - .*\n)+)", config, re.M).group(1))
+    assert scripts.index("assets/mathjax.js") < scripts.index("assets/javascripts/mathjax.js")
+    sources = [repo for repo, site in _assets().items() if site == "assets/javascripts/mathjax.js"]
+    assert len(sources) == 1 and (ROOT / sources[0]).stat().st_size > 1_000_000
+    version = re.search(r"mathjax-(\d+\.\d+\.\d+)-tex-svg\.js$", sources[0]).group(1)
+    assert f"**MathJax** {version}" in (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    assert "pymdownx.arithmatex" in config

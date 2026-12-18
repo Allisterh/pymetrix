@@ -71,10 +71,22 @@ ASSETS = {
     "docs/assets/extra.css": "assets/extra.css",
     # Mermaid, for the class diagrams, served from the site rather than a CDN (THIRD-PARTY-NOTICES.md: MIT)
     "docs/assets/javascripts/mermaid-11.17.2.min.js": "assets/javascripts/mermaid.min.js",
+    "docs/assets/mathjax.js": "assets/mathjax.js",
+    # MathJax, for the formulas, served from the site rather than a CDN (THIRD-PARTY-NOTICES.md: Apache-2.0)
+    "docs/assets/javascripts/mathjax-3.2.2-tex-svg.js": "assets/javascripts/mathjax.js",
 }
 
 # help topics published elsewhere on the site: topic id -> site path
 TOPIC_PAGES = {"defaults": "defaults.md", "how-do-i": "how-do-i/index.md"}
+# the course material, published as pages under Teaching: repository folder -> (site folder, navigation title). Each
+# notebook becomes a page of its text and code (they are saved without outputs: run them to see the results), with a
+# link to download it; a folder's README is its index page; a lecture's notes (a .md beside its notebook) a page of
+# their own. examples/solutions, the instructor's answers, stays on GitHub only.
+COURSES = {
+    "examples/course": ("teaching/course", "Example course"),
+    "examples/forecasting": ("teaching/forecasting", "Forecasting course"),
+}
+COURSE_SKIP = ("00_start_here.ipynb",)  # the forecasting pack's README as a notebook: the README is its page already
 HOWTO_PREFIX = "howto-"
 
 # the help topics' groups in the navigation, in order; a topic in none of them goes under "Other topics"
@@ -176,6 +188,51 @@ def page_map() -> dict[str, str]:
         out[f"docs/{rel}"] = "how-do-i/index.md" if rel == "how-do-i/README.md" else rel
     for page in _howto_pages():
         out[page.path.relative_to(ROOT).as_posix()] = f"how-do-i/{page.path.name}"
+    for repo_dir, (site_dir, _) in COURSES.items():
+        for path in sorted((ROOT / repo_dir).iterdir()):
+            if path.name in COURSE_SKIP or path.suffix not in (".ipynb", ".md"):
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if path.name == "README.md":
+                out[rel] = f"{site_dir}/index.md"
+            elif path.suffix == ".md":
+                out[rel] = f"{site_dir}/{path.stem}-notes.md"
+            else:
+                out[rel] = f"{site_dir}/{path.stem}.md"
+    return out
+
+
+def _notebook_title(path: Path) -> str:
+    """A notebook's title: its first Markdown heading."""
+    for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]:
+        if cell["cell_type"] == "markdown":
+            for line in "".join(cell["source"]).splitlines():
+                if line.startswith("# "):
+                    return line[2:].strip()
+    return path.stem
+
+
+def course_nav(pages: dict[str, str]) -> dict[str, list]:
+    """The Teaching section's generated parts: each course's pages, its README first, then its notes and notebooks
+    in the order of their file names (01, 02, ...; F1, F2, ...)."""
+    from pymetrix.help import _front_matter
+
+    out: dict[str, list] = {}
+    for repo_dir, (_, title) in COURSES.items():
+        items = []
+        # a lecture's notes before its notebook (01_consumption.md, then 01_consumption.ipynb)
+        for repo, site in sorted(pages.items(), key=lambda kv: (Path(kv[0]).stem, Path(kv[0]).suffix != ".md")):
+            if not repo.startswith(repo_dir + "/"):
+                continue
+            path = ROOT / repo
+            if path.name == "README.md":
+                items.insert(0, {"Overview": site})
+            elif path.suffix == ".md":
+                meta, _ = _front_matter(path.read_text(encoding="utf-8"))
+                items.append({f"{meta.get('title') or path.stem} (notes)": site})
+            else:
+                items.append({_notebook_title(path): site})
+        out[title] = items
     return out
 
 
@@ -323,6 +380,34 @@ class Assembler:
             head.append("hide:\n" + "".join(f"  - {h}\n" for h in hide).rstrip("\n"))
         front = "---\n" + "\n".join(head) + "\n---\n\n" if head else ""
         self.write(site_path, front + text.lstrip("\n"))
+
+    def notebook_page(self, repo_path: str, site_path: str) -> None:
+        """A notebook as a page: its Markdown cells as they are and its code cells as Python blocks, after a note that
+        says how to get and run it. The notebooks are saved without outputs, so the page shows none."""
+        path = ROOT / repo_path
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        blob, raw = f"{GITHUB}/blob/main/{repo_path}", f"{GITHUB}/raw/main/{repo_path}"
+        parts = []
+        for cell in cells:
+            source = "".join(cell["source"]).strip("\n")
+            if not source:
+                continue
+            if cell["cell_type"] == "markdown":
+                parts.append(source)
+            elif cell["cell_type"] == "code":
+                parts.append(f"```python\n{source}\n```")
+        if parts and parts[0].startswith("# "):  # the title first, then the note
+            title, _, rest = parts[0].partition("\n")
+            parts[0] = rest.strip("\n")
+        else:
+            title = f"# {path.stem}"
+        note = (f'!!! note "A notebook: run it to see the results"\n\n'
+                f"    This page is the notebook [`{path.name}`]({blob}) as text: its explanations and its code, without "
+                f"the results, which appear when it runs. [Download it]({raw}), then open it with `jupyter lab "
+                f"{path.name}` in an environment with pymetrix installed ([Install](../../docs/install.md)), or open the "
+                f"repository in GitHub Codespaces, where it runs with nothing to install.")
+        text = "\n\n".join([title, note, *[p for p in parts if p]]) + "\n"
+        self.write(site_path, self.rewrite_links(text, repo_path, site_path))
 
     # images ----------------------------------------------------------------------------------------------------
 
@@ -540,7 +625,10 @@ class Assembler:
         groups = self.help_topics()  # first: topic links in the pages need to know which topics exist
         self.api_pages()  # then the API pages, whose anchors the API reference links to
         for repo_path, site_path in self.pages.items():
-            self.markdown_page(repo_path, site_path)
+            if repo_path.endswith(".ipynb"):
+                self.notebook_page(repo_path, site_path)
+            else:
+                self.markdown_page(repo_path, site_path)
         self.gallery_page()
         self.copy_images()
         for repo_path, site_path in self.assets.items():
@@ -551,6 +639,7 @@ class Assembler:
             "how_do_i": [{p.title: f"how-do-i/{p.path.name}"} for p in _howto_pages()],
             "help": [{title: [{name: path} for name, path in members]} for title, members in groups],
             "api": self.api_nav,
+            "teaching": course_nav(self.pages),
             "classes": self.class_nav,
         }
         self.nav_file.write_text(json.dumps(nav, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -654,8 +743,8 @@ def assemble(staging: Path = STAGING, nav_file: Path = NAV_FILE, verbose: bool =
 # the MkDocs hook (mkdocs.yml: hooks) ---------------------------------------------------------------------------
 
 def on_config(config, **kwargs):
-    """Fill the "How do I" and "Help topics" sections of the navigation, and "API by area" and "API by object" under
-    Reference, from build/docs-nav.json."""
+    """Fill the "How do I" and "Help topics" sections of the navigation, "API by area" and "API by object" under
+    Reference, and each course under Teaching, from build/docs-nav.json."""
     if not NAV_FILE.exists():
         raise SystemExit("build/docs-nav.json is missing: run python scripts/build_docs_site.py first")
     nav = json.loads(NAV_FILE.read_text(encoding="utf-8"))
@@ -664,6 +753,10 @@ def on_config(config, **kwargs):
             item["How do I"] = [{"Overview": "how-do-i/index.md"}, *nav["how_do_i"]]
         if isinstance(item, dict) and "Help topics" in item:
             item["Help topics"] = [{"Overview": "help/index.md"}, *nav["help"]]
+        if isinstance(item, dict) and "Teaching" in item:
+            courses = nav.get("teaching", {})
+            item["Teaching"] = [{next(iter(x)): courses[next(iter(x))]}
+                                if isinstance(x, dict) and next(iter(x)) in courses else x for x in item["Teaching"]]
         if isinstance(item, dict) and "Reference" in item:
             item["Reference"] = [{API_NAV: nav["api"]} if isinstance(x, dict) and API_NAV in x else
                                  {CLASS_NAV: nav["classes"]} if isinstance(x, dict) and CLASS_NAV in x else x

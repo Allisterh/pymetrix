@@ -466,3 +466,24 @@ def test_make_docs_images_draws_the_result_cards(tmp_path):
     assert 'src="pmx-image:app/equation-diagnostics.png"' in surfaces and "fit-report.html" in surfaces
     assert "Appendix: where the numbers come from" in surfaces and "In [3]:" in surfaces
     assert (tmp_path / "fit-report.html").stat().st_size > 1000
+
+
+def test_the_course_material_is_published_under_teaching(site):
+    """Each course notebook is a page of its text and code with a note on getting and running it; a course's README is
+    its index and a lecture's notes a page of their own; the navigation lists them under Teaching, notes before the
+    notebook; the instructor solutions stay off the site."""
+    module, _, staging, nav_file = site
+    lab = (staging / "teaching" / "forecasting" / "F2_comparing_forecasts.md").read_text(encoding="utf-8")
+    assert lab.startswith("# Lab F2. Comparing forecasts\n")
+    assert '!!! note "A notebook: run it to see the results"' in lab
+    assert "https://github.com/GeoffHeenan/pymetrix/raw/main/examples/forecasting/F2_comparing_forecasts.ipynb" in lab
+    assert "```python\n" in lab and "](../../install.md)" in lab
+    index = (staging / "teaching" / "forecasting" / "index.md").read_text(encoding="utf-8")
+    assert "](F1_loss_and_efficiency.md)" in index  # the README's links to the notebooks now go to their pages
+    assert (staging / "teaching" / "course" / "01_consumption-notes.md").is_file()
+    assert not (staging / "teaching" / "forecasting" / "00_start_here.md").exists()
+    assert not any("solution" in p.name for p in (staging / "teaching").rglob("*.md"))
+    courses = json.loads(nav_file.read_text(encoding="utf-8"))["teaching"]
+    course = [next(iter(i.values())) for i in courses["Example course"]]
+    assert course.index("teaching/course/01_consumption-notes.md") + 1 == course.index("teaching/course/01_consumption.md")
+    assert next(iter(courses["Forecasting course"][0].values())) == "teaching/forecasting/index.md"
