@@ -231,7 +231,7 @@ def _eviews_text() -> str:
       as many as needed in a project.
     - **Series**: a column of a Dataset; `data["y"]` is a pandas Series indexed by period. Lags are written
       `y[-1]`, not y(-1); functions such as `d`, `dlog` and `log` work as in EViews. `pch` is a percent change
-      (`pch(y)` is 100 times y/y[-1] - 1), where EViews' `@pch` is a fraction: `@pch(y)` is `pch(y)/100`.
+      (`"pch(y)"` is 100 times y/y[-1] - 1), where EViews' @pch is a fraction: @pch(y) is `"pch(y)/100"`.
     - **Group**: a selection of series (Data → Select series…, `data.series("c", "i")`).
     - **Sample**: the dataset's active sample (Data → Sample → Set active sample…); a named sample is a Sample.
     - **Equation object**: an Equation is the specification; estimating it gives a FittedEquation, whose window
