@@ -33,6 +33,9 @@ EXPECTED = read("cpi_manual_2020_ch8_elementary_indices.csv")
 
 
 @pytest.mark.parametrize("row", EXPECTED.to_dict("records"), ids=lambda r: f"{r['table']}-{r['formula']}-{r['method']}")
+@pytest.mark.reference("pymetrix_official_stats.elementary_index", ref="published (ILO et al. CPI Manual 2020, Tables 8.1-8.5B, pp. 178, "
+                       "184-185)", what="Carli, Dutot, Jevons and the others, direct and chained, with missing and "
+                       "imputed prices", tol="the digits printed")
 def test_elementary_indices_match_the_printed_tables(prices, row):
     data = prices if row["missing"] == "none" else _with_missing(prices)
     imputation = "class-mean" if row["missing"] == "imputed" else "exclude"
@@ -73,6 +76,8 @@ def test_the_counts_say_what_was_imputed_without_prices(prices):
     assert counts[["replaced", "quality_adjusted", "replacement_due"]].to_numpy().sum() == 0
 
 
+@pytest.mark.reference("pymetrix_official_stats.elementary_index", ref="published (ILO et al. CPI Manual 2020, Table 8.9, p. 189)",
+                       what="weighted elementary indices (Laspeyres, geometric Laspeyres)", tol="the digits printed")
 def test_table_8_9_a_weighted_elementary_index():
     """Table 8.9 (p. 189): weighted arithmetic mean of the price relatives 112.64, weighted geometric mean 105.95."""
     t = read("cpi_manual_2020_table_8_9.csv").set_index("variety")
@@ -99,6 +104,8 @@ def test_table_8_10_month_to_month_indices_chain_to_the_levels():
 
 
 @pytest.mark.parametrize("aggregation", ["arithmetic", "geometric"])
+@pytest.mark.reference("pymetrix_official_stats.price_index", ref="published (ILO et al. CPI Manual 2020, Table 8.10, p. 197)",
+                       what="aggregation of elementary indices, arithmetic and geometric", tol="0.01 (the inputs printed to two decimals)")
 def test_table_8_10_aggregation(aggregation):
     """Table 8.10 (p. 197), arithmetic and geometric aggregation with b = 0 (paragraphs 8.137-8.138): G, H and the
     total, to the two decimals printed, from the five elementary indices and their weights."""

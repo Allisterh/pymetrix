@@ -49,6 +49,10 @@ TABLES = {
 
 
 @pytest.mark.parametrize("table", list(TABLES))
+@pytest.mark.reference("pymetrix_fiscal.cyclically_adjusted_balance", ref="published (Fedelino, Ivanova and Horton 2009, "
+                       "IMF Technical Notes and Manuals, Tables 1-5, pp. 7-11)", what="the change in the balance split into "
+                       "automatic stabilisers, interest and discretion, scaled by actual and by potential GDP",
+                       tol="the decimals printed")
 def test_the_technical_notes_worked_examples(table):
     frame, method1, method2, decimals = TABLES[table]
     for scaling, printed in (("actual", method1), ("potential", method2)):

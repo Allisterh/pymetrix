@@ -96,7 +96,7 @@ def test_partially_linear():
     assert np.corrcoef(cv.g, np.sin(2 * z))[0, 1] > 0.9
 
 
-@pytest.mark.reference("nonparametric_autoregression", ref="hand kernel regression on the lags",
+@pytest.mark.reference("nonparametric_autoregression", ref="statsmodels KernelReg (local linear) on the lags",
                        what="fitted values", tol="1e-12")
 def test_nonparametric_autoregression():
     rng = np.random.default_rng(3)

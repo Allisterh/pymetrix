@@ -17,7 +17,9 @@ of squares is kept. A cluster left empty in a round takes the observation farthe
 drawn from the generator ``pymetrix.set_random_generator`` chose, seeded with ``seed``: the same seed gives the same clusters.
 
 ``by="observations"`` clusters the dates: each date a point whose coordinates are the series (standardised to mean 0
-and standard deviation 1 with ``standardize=True``, the default, so each series counts equally whatever its units).
+and standard deviation 1 with ``standardize=True``, the default, so each series counts equally whatever its units; the
+sample standard deviation, with n - 1, where scikit-learn's ``StandardScaler`` divides by n, so its within-cluster sums
+of squares are n / (n - 1) times these for the same clusters).
 ``by="series"`` clusters the series: each a point whose coordinates are its standardised values on every date. Dates
 with a missing value are dropped (``missing="drop"``, said in the notes) or refused (``missing="refuse"``).
 

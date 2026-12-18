@@ -88,7 +88,7 @@ fit = Equation("c ~ y + c[-1]").fit(data)
 fit.params.values, fit.params.se, fit.params.cov   # arrays, in fit.params.names order
 fit.params["y"]                                    # one coefficient
 fit.params.to_frame()                              # coefficients and standard errors (DataFrame)
-fit.params.interval(0.05)                          # 95% intervals
+fit.params.interval(0.05)                          # 95% intervals (normal critical values)
 fit.summary().to_frame()                           # the summary table as a DataFrame
 fit.stats["r2"], fit.stats["aic"]                  # statistics: see fit.stats.keys()
 fit.resid, fit.fitted                              # Series indexed by period (and entity)

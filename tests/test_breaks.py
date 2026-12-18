@@ -1,6 +1,6 @@
 """Structural breaks at unknown dates, checked independently: Quandt-Andrews' simulated critical values against
 Andrews' (1993) published ones; its statistic against a Chow test at every date; Bai-Perron's dynamic programming
-against a brute-force search over every partition; and known breaks recovered from simulated data."""
+against a brute-force search over every partition and ruptures' dynamic programme (recorded); and known breaks recovered from simulated data."""
 
 import itertools
 
@@ -101,6 +101,28 @@ def test_bai_perron_recovers_two_breaks_and_chooses_their_number():
     assert list(found.by_count.index) == [0, 1, 2, 3, 4] and found.summary().notes[0].startswith("Chosen by BIC: 2")
     with pytest.raises(SpecificationError, match="trim"):
         bai_perron(Equation("y ~ x").fit(data), trim=0.6)
+
+
+# ruptures 1.1.10, Dynp(model="linear", min_size=floor(0.15 n), jump=1).fit(column_stack([y, 1, x])).predict(n_bkps=m)
+# on _data(**case): the global least-squares partition (each regime's first observation, as positions) and its SSR,
+# algo.cost.sum_of_costs(...), for m = 1, 2, 3 breaks
+_RUPTURES = {(120, (40, 80), (0.0, 2.0, 1.0), 3): {1: ([40], 144.37309585356937), 2: ([40, 81], 94.61917199755679),
+                                                 3: ([40, 62, 81], 91.22421717025084)},
+             (90, (30, 60), (0.0, 0.6, 0.2), 8): {1: ([27], 85.95112911444922), 2: ([27, 77], 81.6072434048348),
+                                                3: ([20, 33, 77], 77.7116384572872)}}
+
+
+@pytest.mark.reference("bai_perron", ref="ruptures 1.1.10 Dynp (linear-regression cost, the same minimum segment), recorded",
+                       what="break dates and the sum of squared residuals for each number of breaks", tol="1e-10")
+def test_bai_perrons_partitions_are_ruptures_dynamic_programme():
+    for (n, breaks, levels, seed), expected in _RUPTURES.items():
+        data = _data(n=n, breaks=breaks, levels=levels, seed=seed)
+        found = bai_perron(Equation("y ~ x").fit(data), max_breaks=3, trim=0.15)
+        index = data.frame.index
+        for m, (positions, ssr) in expected.items():
+            dates = found.by_count.loc[m, "dates"].split(", ")
+            assert [index.get_loc(pd.Period(d, "Q")) for d in dates] == positions
+            assert found.by_count.loc[m, "SSR"] == pytest.approx(ssr, rel=1e-10)
 
 
 def test_the_dialog_records_the_call():

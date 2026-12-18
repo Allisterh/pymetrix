@@ -20,3 +20,10 @@ _CORE_TESTS = _Path(__file__).resolve().parents[3] / "tests"
 if _CORE_TESTS.is_dir() and str(_CORE_TESTS) not in _sys.path:
     _sys.path.insert(0, str(_CORE_TESTS))
 from network_guard import no_network  # noqa: E402, F401
+
+
+def pytest_configure(config):
+    """The validation-register marker, declared here too for runs outside the checkout (scripts/check_plugin_floors.py),
+    where the repository's pyproject.toml is not read."""
+    config.addinivalue_line("markers", "reference(*estimators, ref, what, tol): a check against an outside reference "
+                                       "(scripts/make_validation_register.py)")

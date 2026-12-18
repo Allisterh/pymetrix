@@ -132,6 +132,9 @@ def test_refusals_and_the_dialog():
     assert plugin_of_command(COMMANDS["ValueAtRisk"].cls).name == "pymetrix-finance"
 
 
+@pytest.mark.reference("pymetrix_finance.value_at_risk", ref="arch arch_model (GARCH(1, 1), normal errors)",
+                       what="method='garch': the next period's volatility and the GARCH parameters", tol="2% (volatility); "
+                       "0.02 and 0.03 (alpha, beta): two optimisers")
 def test_the_garch_forecast_matches_arch():
     arch = pytest.importorskip("arch")
     rng = np.random.default_rng(11)

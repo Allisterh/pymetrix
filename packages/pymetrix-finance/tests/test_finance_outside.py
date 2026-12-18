@@ -18,6 +18,9 @@ EQUILIBRIUM = [3.9, 6.9, 8.4, 9.0, 4.3, 6.8, 7.6]  # percent, as published (one 
 WITH_VIEW = [4.3, 7.6, 9.3, 11.0, 4.5, 7.0, 8.1]  # Germany outperforms France and the UK (cap-weighted) by 5%
 
 
+@pytest.mark.reference("pymetrix_finance.black_litterman", ref="published (He and Litterman 1999, Table 1 and the first view: "
+                       "seven countries' equity markets)", what="equilibrium returns and returns with the view",
+                       tol="0.05 (one decimal, in percent)")
 def test_black_litterman_against_he_and_litterman():
     S = CORR * np.outer(SD, SD)
     pi, _ = black_litterman(S, WEIGHTS, delta=2.5)
@@ -44,6 +47,8 @@ def test_the_cds_bootstrap_against_quantlib():
         assert ours.survival([dc.yearFraction(today, d)])[0] == pytest.approx(curve.survivalProbability(d), abs=5e-4)
 
 
+@pytest.mark.reference("pymetrix_finance.copula", ref="statsmodels ClaytonCopula, GumbelCopula, StudentTCopula, GaussianCopula",
+                       what="the log densities the fits maximise", tol="1e-12")
 def test_copula_densities_against_statsmodels():
     sm = pytest.importorskip("statsmodels.distributions.copula.api")
     import importlib
