@@ -71,7 +71,7 @@ IRIS or Dynare), **code** (people who work in Python first), **forecasters** (fo
 | 9 | Bring an EViews model across, then check and solve it | EViews | Model → Model editor… | written |
 | 10 | Run a script in the app | code, EViews (programs) | File → Open script… | written |
 | 11 | Make a report | everyone | View → Report | written |
-| 12 | Check a forecast's record (backtest) | forecasters | Forecast → Backtest… | written |
+| 12 | Check a forecast's record (backtest) | forecasters | Forecast → Evaluate → Backtest… | written |
 | 13 | Solve a large backward-looking model | forecasters, EViews | Model → Solution → Solve model… | written |
 | 14 | Reconcile national accounts components to a total | forecasters | Data → Transform → Reconcile components… | written |
 | 15 | Translate an EViews program (the `pymetrix-eviews` plugin) | EViews | File → Translate EViews program… | written |
@@ -79,7 +79,7 @@ IRIS or Dynare), **code** (people who work in Python first), **forecasters** (fo
 | 17 | Estimate the effect of a policy change like a VAT increase | forecasters, policy analysts | Estimate → Model selection → Indicator saturation (outliers and breaks)… | written |
 | 18 | Check whether a result survives other specifications | applied macroeconomists, policy analysts | Estimate → Model selection → Specification sensitivity… | written |
 | 19 | Make a surveillance heatmap | forecasters, policy analysts | Data → Statistics → Surveillance heatmap… | written |
-| 20 | Evaluate early-warning signals of crises | financial stability analysts, forecasters | Forecast → Evaluate early-warning signals… | written |
+| 20 | Evaluate early-warning signals of crises | financial stability analysts, forecasters | Forecast → Evaluate → Evaluate early-warning signals… | written |
 | 21 | Assess debt sustainability (the `pymetrix-fiscal` plugin) | fiscal and debt analysts | Fiscal → Debt profile… | written |
 | 22 | Build a QPM forecast for a small open economy (the `pymetrix-macro` plugin) | forecasters, IRIS/Dynare | Model → Template model… | written |
 | 23 | Estimate a policy effect with treated and comparison groups | policy analysts, applied economists | Estimate → Treatment effects → Difference-in-differences… | written |
@@ -181,7 +181,7 @@ file a page's code reads is shown in a fenced block whose info string is `text <
   it names exists and that its steps open one of the type's next dialogs or the dialog that makes such a result.
 - **Dialog help.** A dialog's help page has a "How do I…" section listing the task pages whose In the app steps open
   it, found from the menu paths each page writes (`howto.dialogs`), so the list follows the pages with nothing to
-  keep in step. File → Load example data… is left out: most pages open it only to have data.
+  keep in step. File → Examples → Load example data… is left out: most pages open it only to have data.
 
 ### One source: Markdown files in the package
 

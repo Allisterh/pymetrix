@@ -26,7 +26,7 @@ with the regimes k-means finds in the data drawn as a band above the dates.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
    sample_monthly and Save as: monthly.
 2. Data → Calculate series…, with Data: data, New series name: gy and Formula: `400*dlog(y)` (GDP growth, annualised).
    Again with Data: monthly: New series name: gr, Formula: `1200*dlog(retail)`; New series name: gip, Formula:

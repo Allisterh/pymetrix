@@ -103,7 +103,7 @@ def test_the_immediate_window_follows_a_dark_palette(app):
 
 
 def test_the_demo_picker_lists_short_lines(app, monkeypatch):
-    """File → Open demo project…: a list of the demos (not a dropdown of cut lines), each with its description, and
+    """File → Examples → Open demo project…: a list of the demos (not a dropdown of cut lines), each with its description, and
     the dialog no wider than a laptop's screen leaves room for."""
     from PySide6 import QtWidgets
 

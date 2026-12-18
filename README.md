@@ -100,7 +100,7 @@ print(((more_g["y"] - base["y"]) / 5).loc["2020Q1":"2020Q4"])   # the spending m
 The desktop app is `pymetrix-gui`: start with **Load example data** (or your own file), then the
 **Estimate**, **Test**, **Model** and **Forecast** menus. **File → Export → Script** shows what you did
 as Python. `pymetrix-gui project.pymx` opens a project, and `pymetrix-gui --demo forecast_round`
-a demo (also **File → Open demo project…**); `--maximized` fills the screen.
+a demo (also **File → Examples → Open demo project…**); `--maximized` fills the screen.
 
 ## Try the demos
 

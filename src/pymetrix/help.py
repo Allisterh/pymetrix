@@ -949,7 +949,7 @@ add_topic("quantile-regression", "Quantile regression", """
     Plotting each coefficient across quantiles, with OLS for comparison, shows where in
     the distribution an effect lies. Standard errors use a kernel estimate of the error
     density at the quantile (robust), or assume identically distributed errors (iid).
-    Estimate → Quantile process draws that plot for a fitted equation.
+    Estimate → After estimation → Quantile process draws that plot for a fitted equation.
     """, ("Koenker, R. and Bassett, G. (1978). Regression quantiles. Econometrica 46(1), 33-50. doi:10.2307/1913643",
           "Koenker, R. (2005). Quantile Regression. Cambridge University Press. doi:10.1017/cbo9780511754098",
           "Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923"),
@@ -1241,8 +1241,8 @@ add_topic("reports", "Reports", """
     series was released), the sample, the method and the version of pymetrix. A reader
     can then tell whether two reports used the same data, and reproduce either.
     """, (), ("forecast-workflow",))
-add_topic("report-a-problem", "Report a problem (alpha reviewers)", """
-    For reviewers of this alpha: **Help → Report a problem (alpha reviewers)…** makes a
+add_topic("report-a-problem", "Report a problem", """
+    **Help → Report a problem…** makes a
     report file (a zip) for the maintainers, to email to feedback@pymetrix.org. It goes
     only by an email you send yourself: nothing is sent by pymetrix. The dialog saves
     the file, opens your email program with the address, subject and description filled
@@ -1564,7 +1564,7 @@ add_topic("nowcasting", "Nowcasting and the ragged edge", """
     A nowcast estimates the current quarter (or the one just ended) before its official
     figure, from monthly indicators that come out sooner. Each indicator is published
     with its own delay, so on any day they end in different months: the ragged edge.
-    Estimate → Mixed frequency → Ragged edge… shows it; Data as known on a day… rebuilds
+    Data → Real-time data → Ragged edge… shows it; Data as known on a day… rebuilds
     it for any past day from each series' publication lag (Variable.release_lag) or a
     release calendar, so a model can be evaluated with only the data that were known
     when its nowcast would have been made.
@@ -1726,15 +1726,15 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
     evaluation, whose errors are usually larger than a pseudo-real-time one's. Vintages kept in your own archive (a
-    central bank's or statistics office's) are read from a CSV or Excel file by read_vintage_file, or Data → Import
-    vintages (real-time archive)…, into the same tables: see Import vintages.
+    central bank's or statistics office's) are read from a CSV or Excel file by read_vintage_file, or Data → Real-time
+    data → Import vintages (real-time archive)…, into the same tables: see Import vintages.
 
     Scoring. A real-time backtest is scored against the latest data by default; outturn="first" (or a release number)
     scores it against each quarter's first (or k-th) release instead, from the vintages: the earlier figures are what
     the nowcasters of the time were judged by.
 
-    In the app: Masked periods under Advanced in the bridge equation, MIDAS and dynamic factor model dialogs; Estimate
-    → Mixed frequency → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in File → Browse series…:
+    In the app: Masked periods under Advanced in the bridge equation, MIDAS and dynamic factor model dialogs; Data →
+    Real-time data → Vintages from ALFRED… (the FRED API key from FRED_API_KEY, or typed in File → Browse series…:
     kept for the session, never in the step's code), Revision analysis… (Next ▸ from a vintage table), Release
     calendar… (Source: a table, FRED with the same key, rules or vintages); Data → Transform → Apply transformation codes…. The Nowcast backtest by release day… and
     Track a nowcast… dialogs take the calendar (Release calendar) and weekly data (Weekly data) under Advanced, and the
@@ -1754,7 +1754,7 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
           ("nowcasting", "nowcast-evaluation", "data-connectors", "vintage-archives"))
 add_topic("vintage-archives", "Import vintages: your own real-time archive of releases", """
     ALFRED keeps the vintages of FRED's series, but central banks, ministries and statistics offices keep their own
-    real-time archives: each figure as it was published on each release date. Data → Import vintages (real-time
+    real-time archives: each figure as it was published on each release date. Data → Real-time data → Import vintages (real-time
     archive)… reads such an archive from a CSV or Excel file, with no API key, into the same vintage tables ALFRED
     gives, so everything that takes vintages takes it.
 
@@ -1975,7 +1975,7 @@ add_topic("k-means-clusters", "K-means cluster analysis", """
           ("surveillance-heatmaps", "factor-analysis"))
 add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
     An early-warning indicator is judged by how well it signals events before they
-    happen: banking or currency crises, recessions, debt distress, defaults. Forecast →
+    happen: banking or currency crises, recessions, debt distress, defaults. Forecast → Evaluate →
     Evaluate early-warning signals… (early_warning(data, indicators, events) in code)
     ranks many candidates at once; the pieces are functions of their own.
 
@@ -2862,7 +2862,7 @@ add_topic("nested-and-mixed-logit", "Nested and mixed logit", """
           ("conditional-logit", "maximum-likelihood"))
 add_topic("margins", "Marginal effects and margins", """
     In a logit, probit, count, Tobit, ordered or multinomial model the coefficients are effects on an index, not on
-    the probability or the expected outcome; marginal effects translate them (Estimate > Margins, or
+    the probability or the expected outcome; marginal effects translate them (Estimate > After estimation > Margins, or
     marginal_effects(fit)). The average marginal effect averages each observation's effect over the sample; the
     effect at the means evaluates it once, at the average person, who may not exist (the mean of a 0/1 variable is
     a share). A 0/1 variable's effect is the change from 0 to 1. Standard errors are by the delta method.

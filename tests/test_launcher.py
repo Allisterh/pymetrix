@@ -83,7 +83,7 @@ def test_menus_end_dialogs_with_an_ellipsis():
 
 
 def test_a_demo_named_on_the_command_line_opens_on_its_headline_windows(app, monkeypatch):
-    """``pymetrix-gui --demo NAME`` opens the demo as File → Open demo project does: its headline results in windows,
+    """``pymetrix-gui --demo NAME`` opens the demo as File → Examples → Open demo project does: its headline results in windows,
     the last on top, and the status bar's note, not only the session with every window closed."""
     from PySide6.QtWidgets import QMdiArea
 

@@ -720,7 +720,7 @@ def model_command(pack: Pack, name: str) -> Any:
 
 def data_commands(exercise: Exercise) -> list[Any]:
     """The steps that load an exercise's data into a session, each dataset under its own name: File → Load data… for
-    a file of the pack, File → Load example data… for an example dataset. Run them with ``session.run``: they are
+    a file of the pack, File → Examples → Load example data… for an example dataset. Run them with ``session.run``: they are
     recorded, and replay, as any step."""
     from ..commands.builtin import LoadData, LoadExample
 

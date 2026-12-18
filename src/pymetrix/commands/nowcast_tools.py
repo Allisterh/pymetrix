@@ -141,7 +141,7 @@ class NowcastQuantiles(_Runs, Command):
     """This quarter's quantiles from a quantile bridge equation, the skewed t matched to them, growth at risk and the
     expected shortfall.
 
-    Give the data as known on the day (Estimate → Mixed frequency → Data as known on a day…): the quarters after the
+    Give the data as known on the day (Data → Real-time data → Data as known on a day…): the quarters after the
     quarterly series' last figure, through the indicators' latest quarter (or Through), are nowcast. Growth at risk
     is the skewed t's 5% quantile, the expected shortfall its mean below it; the window draws the latest quarter's
     density. Where the fitted quantiles cross they are put in order.
@@ -367,7 +367,7 @@ class WeeklyToMonthly(_Runs, Command):
 # -- real-time data: vintages, revisions, release calendars ---------------------------------------------------------
 
 
-@command(menu="Estimate/Vintages from ALFRED...")
+@command(menu="Data/Vintages from ALFRED...")
 @dataclass(frozen=True)
 class ReadVintages(_Runs, Command):
     """Every vintage of a FRED series, as ALFRED keeps them: a table of reference periods by vintage date, with each
@@ -416,7 +416,7 @@ class ReadVintages(_Runs, Command):
                      refresh=bool(self.refresh))
 
 
-@command(menu="Estimate/Revision analysis...")
+@command(menu="Data/Revision analysis...")
 @dataclass(frozen=True)
 class AnalyseRevisions(_Runs, Command):
     """Describe a series' revisions from its vintages, and test whether they are news or noise.
@@ -478,7 +478,7 @@ def _releases(text: str) -> dict[str, list[str]] | None:
 _SOURCES = ("a table", "FRED", "rules", "vintages")
 
 
-@command(menu="Estimate/Release calendar...")
+@command(menu="Data/Release calendar...")
 @dataclass(frozen=True)
 class ReleaseCalendarFromTable(_Runs, Command):
     """The day each figure was (or will be) published, from the Source chosen: a table, FRED's release calendar, rules
@@ -592,7 +592,7 @@ def _pairs(text: str) -> dict[str, str]:
     return out
 
 
-@command(menu=None)  # Estimate → Release calendar… (Source: FRED) until 0.1.0a30: a Source of Release calendar…
+@command(menu=None)  # Data → Real-time data → Release calendar… (Source: FRED) until 0.1.0a30: a Source of Release calendar…
 @dataclass(frozen=True)
 class ReleaseCalendarFromFred(_Runs, Command):
     """The day each figure was published, and the days scheduled for those to come, from FRED's release calendar.
@@ -635,7 +635,7 @@ class ReleaseCalendarFromFred(_Runs, Command):
                      start=self.start.strip() or None, end=self.end.strip() or None)
 
 
-@command(menu=None)  # Estimate → Release calendar… (Source: rules) until 0.1.0a30: a Source of Release calendar…
+@command(menu=None)  # Data → Real-time data → Release calendar… (Source: rules) until 0.1.0a30: a Source of Release calendar…
 @dataclass(frozen=True)
 class ReleaseCalendarFromRules(_Runs, Command):
     """Release days by rule, for releases no table or provider lists: a survey out on the first business day, a
@@ -706,7 +706,7 @@ class ReleaseCalendarFromRules(_Runs, Command):
                      releases=_releases(self.releases))
 
 
-@command(menu=None)  # Estimate → Release calendar… (Source: vintages) until 0.1.0a30: a Source of Release calendar…
+@command(menu=None)  # Data → Real-time data → Release calendar… (Source: vintages) until 0.1.0a30: a Source of Release calendar…
 @dataclass(frozen=True)
 class ReleaseCalendarFromVintages(_Runs, Command):
     """The day each figure was first published, read from vintages: each period's release day is the first vintage
@@ -754,7 +754,7 @@ _HOLIDAYS = {"US federal": "US", "England and Wales": "UK", "euro area (TARGET)"
 renamed_fields(ReleaseCalendarFromRules.command_id, 1, us_holidays=("holidays", lambda on: "US federal" if on else "none"))
 
 
-# -- your own vintage archive (Data → Import vintages) ----------------------------------------------------------------
+# -- your own vintage archive (Data → Real-time data → Import vintages) ----------------------------------------------------------------
 
 
 _VINTAGE_FILES = "Tables (*.csv *.xlsx *.xls);;All files (*)"

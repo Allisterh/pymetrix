@@ -41,7 +41,7 @@ def app(monkeypatch, tmp_path):
 
     from pymetrix.ui import demo_chooser
 
-    monkeypatch.setattr(demo_chooser, "choose_demo", lambda parent=None: state["item"])  # File → Open demo project: the demo
+    monkeypatch.setattr(demo_chooser, "choose_demo", lambda parent=None: state["item"])  # File → Examples → Open demo project: the demo
 
     def driven_exec(dialog):
         """A dialog as a presenter fills it: the pending step's values, then OK."""
@@ -134,7 +134,7 @@ def test_the_demo_script_runs_through_the_app(app):
 
         # 0:07 models and Bayesian estimation: a New Keynesian model on US data, opened on phi_pi's posterior
         app["item"] = "nk_estimation"
-        _menu(window, "File/Open demo project")
+        _menu(window, "File/Examples/Open demo project")
         session = window.state["session"]
         assert session.demo == "nk_estimation" and {"posterior", "fed_response", "identification"} <= set(session.objects)
         assert session["data"].meta.extra["vintage"] == "2026-12-11"  # the FRED snapshot, not simulated data
@@ -142,14 +142,14 @@ def test_the_demo_script_runs_through_the_app(app):
         notes = " ".join(session["posterior"].summary().notes)
         assert "Acceptance rate" in notes and "Log marginal data density" in notes and "3000 draws" in notes
         app["item"] = "policy_and_nonlinear"
-        _menu(window, "File/Open demo project")
+        _menu(window, "File/Examples/Open demo project")
         for name in ("zlb_episode", "commitment", "discretion"):
             window.show_object(name)
         area = window.mdi.viewport().rect()
         assert all(area.contains(sub.geometry()) for sub in window.mdi.subWindowList())  # every window in view
 
         # if something goes wrong
-        _menu(window, "File/Reload demo project")
+        _menu(window, "File/Examples/Reload demo project")
         assert window.state["session"].demo == "policy_and_nonlinear"
         assert not app["errors"], app["errors"]
     finally:

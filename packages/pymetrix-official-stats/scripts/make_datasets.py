@@ -133,7 +133,7 @@ def main() -> None:
     table.to_csv(OUT / "cpi_classification_example.csv", index=False)
     weights = pd.DataFrame({"code": list(WEIGHTS), "weight": list(WEIGHTS.values())})
     weights.to_csv(OUT / "cpi_weights_example.csv", index=False)
-    # the same two tables as example datasets, for File -> Load example data... and the Compile dialogs
+    # the same two tables as example datasets, for File -> Examples -> Load example data... and the Compile dialogs
     Dataset.from_frame(table, entity="code", variables={"label": Variable(name="label", label="Label")},
                        meta=DatasetMeta(title="Example CPI classification (fictional country)", license=LICENSE,
                                         description=CLASSIFICATION_DESCRIPTION)).write(str(OUT / "cpi_classification_example.parquet"))

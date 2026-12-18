@@ -567,7 +567,7 @@ def gate2(tmp_path_factory):
         session.run(step)
     out["session"] = session
     out["a"], out["a report"] = gate2_summary(session.objects), read_report()
-    with pytest.raises(SpecificationError) as refused:  # Forecast > Compare backtests on the two outturns
+    with pytest.raises(SpecificationError) as refused:  # Forecast > Evaluate > Compare backtests on the two outturns
         session.run(CompareBacktests("b_first", "b_latest", "gdp", horizon=32))
     out["a refusal"] = str(refused.value)
 

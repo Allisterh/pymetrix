@@ -208,7 +208,7 @@ file = "backtest-dialog"
 dialog = "RunBacktest"
 place = "app"
 alt = "The Backtest dialog: estimated model var, from 2015Q1 to 2022Q4, longest horizon 4, saved as bt_var."
-caption = "Forecast → Backtest…, as in step 3."
+caption = "Forecast → Evaluate → Backtest…, as in step 3."
 
 [[app]]
 page = "check-a-forecasts-record"

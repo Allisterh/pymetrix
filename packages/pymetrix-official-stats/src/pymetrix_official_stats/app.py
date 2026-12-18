@@ -44,7 +44,7 @@ add_help_topic("price-index-compilation", "Compiling a consumer price index (pym
     HICP rule set, Eurostat's *HICP Methodological Manual* (2024), reimplemented from the documents. Results say so;
     none is an ILO, IMF or Eurostat product.
 
-    **The inputs**, each a dataset in the session (File → Load data…, or File → Load example data… for the
+    **The inputs**, each a dataset in the session (File → Load data…, or File → Examples → Load example data… for the
     `cpi_classification_example`, `cpi_weights_example` and `cpi_quotes_example` of a fictional country):
     - a *classification*: a table with a `code` column, and optionally `label` and `parent`. Without a parent
       column, a code's parent is the longest other code it starts with (`01.1` is under `01`). Keep codes as text

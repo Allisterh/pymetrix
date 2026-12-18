@@ -54,8 +54,8 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Series browser for FRED, the World Bank, SDMX providers and DBnomics | `pymetrix.connectors.search`, `browse`, `structure`; File → Browse series… | beta | [guide](guide.md#finding-series) |
 | Get data: browse, search with facets and describe every store's series (SDMX, FRED and ALFRED, World Bank, DBnomics, the Philadelphia Fed's RTDSM, PSETS and plugins' stores), then read a basket of them | `pymetrix.catalogues` (`catalogue`, `register_catalogue`, `read_calls`); Data → Get data… | beta | [guide](guide.md#get-data-browsing-every-store) |
 | Large Parquet data: footers scanned, columns and rows read with conditions pushed down | `pymetrix.io.scan`, `Dataset.read(path, columns=, where=, span=)` | beta | *Large Parquet data* |
-| Release calendars, ALFRED and Philadelphia Fed (RTDSM) vintages and revision analysis | `ReleaseCalendar`, `read_vintages` (`"philly://ROUTPUT"`), `revision_analysis`; Estimate → Mixed frequency → Vintages from ALFRED… | beta | *Real-time data: masks, release calendars and vintages* |
-| Your own vintage archive from CSV or Excel (long or a real-time triangle), checked row by row, with the data as of a day | `read_vintage_file`, `VintageArchive.as_of`; Data → Import vintages (real-time archive)… | beta | *Import vintages: your own real-time archive of releases* |
+| Release calendars, ALFRED and Philadelphia Fed (RTDSM) vintages and revision analysis | `ReleaseCalendar`, `read_vintages` (`"philly://ROUTPUT"`), `revision_analysis`; Data → Real-time data → Vintages from ALFRED… | beta | *Real-time data: masks, release calendars and vintages* |
+| Your own vintage archive from CSV or Excel (long or a real-time triangle), checked row by row, with the data as of a day | `read_vintage_file`, `VintageArchive.as_of`; Data → Real-time data → Import vintages (real-time archive)… | beta | *Import vintages: your own real-time archive of releases* |
 | FRED-MD transformation codes | `apply_tcodes`, `read_tcodes`; Data → Transform → Apply transformation codes… | beta | *Real-time data: masks, release calendars and vintages* |
 | Matrices with names: products that check names, decompositions, matrix equations | `Matrix`, `design`, `from_dataset`; Model > Matrix | beta | [guide](guide.md#matrices-with-names) |
 
@@ -75,7 +75,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Complementary log-log links for 0/1 and ordered outcomes | `CLogLog`, `OrderedCLogLog`; Estimate → Equation… | beta | *Maximum likelihood* |
 | ARMA errors by exact ML; GARCH and GJR-GARCH with normal, t, skewed-t or GED errors; both together | `errors=ARMA(...)`, `variance=GARCH(...)` | stable | *Volatility models (GARCH)* |
 | EGARCH, TARCH, FIGARCH, APARCH (arch, `[arch]`) | `EGARCH`, `TARCH`, `FIGARCH`, `APARCH` | stable | *Volatility models (GARCH)* |
-| Quantile regression and the quantile process | `method=Quantile(q=...)`, `quantile_process`; Estimate → Quantile process… | stable | *Quantile regression* |
+| Quantile regression and the quantile process | `method=Quantile(q=...)`, `quantile_process`; Estimate → After estimation → Quantile process… | stable | *Quantile regression* |
 | Robust regression by M-estimation (Huber, bisquare) | `method=RobustLS(...)` | beta | *Robust regression* |
 | Restricted least squares, with the test of the restrictions | `OLS(restrictions=[...])`, `IV(restrictions=...)` | beta | [guide](guide.md#robust-regression-and-restricted-least-squares) |
 | AR(1) errors, multiplicative heteroskedasticity, stochastic frontiers | Cochrane-Orcutt, Prais-Winsten, frontier | beta | [guide](guide.md#ar1-errors-multiplicative-heteroskedasticity-frontiers-and-non-nested-tests) |
@@ -93,7 +93,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Dynamic panel GMM: Arellano-Bond and Blundell-Bond | `method=ArellanoBond(...)` | experimental | *Dynamic panels: Arellano-Bond and system GMM* |
 | Interactive fixed effects (Bai 2009) | `interactive_fe` | experimental | *Interactive fixed effects* |
 | Limited dependent variables: negative binomial, ZIP, ordered, multinomial, Tobit, Heckman | `ML` families | stable | *Maximum likelihood* |
-| Margins, as Stata's `margins`: effects and predictions at chosen values, contrasts, through every term | `marginal_effects`, `predictive_margins`; Estimate → Margins… | beta | *Marginal effects and margins* |
+| Margins, as Stata's `margins`: effects and predictions at chosen values, contrasts, through every term | `marginal_effects`, `predictive_margins`; Estimate → After estimation → Margins… | beta | *Marginal effects and margins* |
 | Treatment effects: DiD and event studies, RD, IPW and AIPW, synthetic control | `did`, `rdd`, `synthetic_control` | beta | *Treatment effects and policy evaluation* |
 | Staggered DiD: Callaway-Sant'Anna, Sun-Abraham, Goodman-Bacon | `staggered_did(method="callaway_santanna" \| "sun_abraham")` | beta | *Staggered difference-in-differences* |
 | Synthetic difference-in-differences; diffusions by exact ML | `synthetic_did` | beta | *Synthetic difference-in-differences* |
@@ -154,7 +154,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Publication lags, the ragged edge, data as known on a day, AR filling and realignment | `as_of`, `ragged_edge`; Estimate → Mixed frequency | beta | *Nowcasting and the ragged edge* |
+| Publication lags, the ragged edge, data as known on a day, AR filling and realignment | `as_of`, `ragged_edge`; Data → Real-time data | beta | *Nowcasting and the ragged edge* |
 | Bridge equations, combination of nowcasts | `Bridge` | beta | *Nowcasting and the ragged edge* |
 | MIDAS regressions (Almon, Beta, U-MIDAS), with nowcasts and bands | `MIDAS`, `nowcast_density` | beta | *MIDAS: mixed-frequency regression* |
 | Mixed-frequency dynamic factor model: blocks, the full sample, news, nowcast bands | `DynamicFactor`, `nowcast_density` | beta | *Nowcasting and the ragged edge* |
@@ -173,10 +173,10 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
 | Forecast rounds with logged judgement, a store of rounds, fan charts | `ForecastRound`; Forecast → Forecast… | stable | *The forecast workflow* |
-| Rolling-origin backtests (real-time from vintages; probability forecasts with Brier scores) | `backtest`; Forecast → Backtest… | stable | [guide](guide.md#forecast-rounds-and-backtests) |
-| Forecasts against outturns: one backtest's, or several in one chart with their RMSEs | `Backtest.plot`, `backtest_figure`; Forecast → Plot forecasts and outturns… | beta | [guide](guide.md#evaluating-forecasts) |
-| Probability backtests of a logit or probit: Murphy's decomposition of the Brier score, event forecasts (hit and false-alarm rates, Kuipers score, Pesaran and Timmermann's test), the ROC curve | `Backtest.probability_evaluation`, `brier_decomposition`, `event_forecasts`, `plot_roc`; Forecast → Evaluate probability forecasts… | beta | [guide](guide.md#evaluating-forecasts) |
-| Forecast comparison: Diebold-Mariano (HLN), Hansen's SPA, binary scores | Forecast → Superior predictive ability…, Evaluate probability forecasts… (From: series) | stable | [guide](guide.md#evaluating-forecasts) |
+| Rolling-origin backtests (real-time from vintages; probability forecasts with Brier scores) | `backtest`; Forecast → Evaluate → Backtest… | stable | [guide](guide.md#forecast-rounds-and-backtests) |
+| Forecasts against outturns: one backtest's, or several in one chart with their RMSEs | `Backtest.plot`, `backtest_figure`; Forecast → Evaluate → Plot forecasts and outturns… | beta | [guide](guide.md#evaluating-forecasts) |
+| Probability backtests of a logit or probit: Murphy's decomposition of the Brier score, event forecasts (hit and false-alarm rates, Kuipers score, Pesaran and Timmermann's test), the ROC curve | `Backtest.probability_evaluation`, `brier_decomposition`, `event_forecasts`, `plot_roc`; Forecast → Evaluate → Evaluate probability forecasts… | beta | [guide](guide.md#evaluating-forecasts) |
+| Forecast comparison: Diebold-Mariano (HLN), Hansen's SPA, binary scores | Forecast → Evaluate → Superior predictive ability…, Evaluate probability forecasts… (From: series) | stable | [guide](guide.md#evaluating-forecasts) |
 | Forecasts with standard errors, static and dynamic (analytic or simulated), with `C()` and `fe()` terms | `fit.forecast(..., dynamic=True)` | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | ARMA and GARCH forecasts with intervals; variance forecasts | `fit.forecast` | stable | *Volatility models (GARCH)* |
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |
@@ -192,7 +192,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Structural breaks at unknown dates: Quandt-Andrews, Bai-Perron | `fit.test("quandt_andrews")`, `bai_perron` | beta | [guide](guide.md#structural-breaks-at-unknown-dates) |
 | General-to-specific selection and indicator saturation | `gets`, `isat`; Estimate → Model selection | experimental | *General-to-specific selection and indicator saturation* |
 | Specification sensitivity and the specification curve | `specification_grid`; Estimate → Model selection → Specification sensitivity… | experimental | *Specification sensitivity and the specification curve* |
-| Shapley (LMG) decomposition of R-squared among regressors or groups | `shapley_r2`; Estimate → Shapley R-squared… | beta | *Shapley decomposition of R-squared* |
+| Shapley (LMG) decomposition of R-squared among regressors or groups | `shapley_r2`; Estimate → After estimation → Shapley R-squared… | beta | *Shapley decomposition of R-squared* |
 | Bootstrap selection stability of the lasso and elastic net, with post-lasso adjusted R-squared | `selection_stability`; Estimate → Model selection → Selection stability… | beta | *Selection stability of the lasso* |
 | Estimation by simulation: indirect inference, SMM, EMM | `indirect_inference`, `simulated_moments`, `efficient_method_of_moments` | experimental | *Estimation by simulation* |
 
@@ -201,7 +201,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
 | Bootstrap bands for VARs and VECMs: residual, wild, block, parametric, pairs; bias correction, Hall | `Bootstrap`, `bootstrap=` on `irf`, `girf`, `fevd`, `historical_decomposition` | experimental | *Bootstrap bands and intervals* |
-| Bootstrap for local projections and single equations: percentile, Hall and bootstrap-t intervals | `LocalProjection.fit(bootstrap=)`, `fit.bootstrap(...)`; Estimate → Bootstrap intervals… | experimental | *Bootstrap bands and intervals* |
+| Bootstrap for local projections and single equations: percentile, Hall and bootstrap-t intervals | `LocalProjection.fit(bootstrap=)`, `fit.bootstrap(...)`; Estimate → After estimation → Bootstrap intervals… | experimental | *Bootstrap bands and intervals* |
 | Monte Carlo experiments, the same with any number of workers | `MonteCarlo` | beta | [guide](guide.md#monte-carlo-experiments) |
 | One random number generator for every seeded draw, recorded | `set_random_generator`; Calculate → Random generator | beta | [guide](guide.md#the-random-number-generator) |
 
@@ -291,7 +291,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | Styling and annotation in matplotlib's terms, recorded and replayable; any Axes method as data | `fig.line`, `fig.set`, `fig.call`, Edit… → Style | beta | *How charts look* |
 | One house look, dark charts under a dark palette, house styles and style sheets as themes | `pymetrix.figure_style`, `set_house_style`, `Theme.from_mplstyle` | beta | *How charts look* |
 | More kinds: ECDFs, 2-D histograms, violins, hexbins, 3-D surfaces and lines, contours, heatmaps | `kind="ecdf"`, `surface_figure`, `heatmap_figure` | beta | [guide](guide.md#figures) |
-| Coefficient plots, contributions, fan and vintages charts | `coefficient_figure`, `contributions_figure`; Estimate → Coefficient plot… | beta | [guide](guide.md#figures) |
+| Coefficient plots, contributions, fan and vintages charts | `coefficient_figure`, `contributions_figure`; Estimate → After estimation → Coefficient plot… | beta | [guide](guide.md#figures) |
 | Saving for publication; matplotlib code for any figure | `save(size=...)`, `fig.matplotlib_code()` | beta | [guide](guide.md#figures) |
 | Editing figures in the app: notes, arrows, change markers, dragged and edited as recorded steps | Edit… on every figure | beta | [guide](guide.md#figures) |
 

@@ -24,7 +24,7 @@ forecasts carry the effect forward as it unwinds.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
    Data: data, New series name: infl, Formula:
    `2 + 0.6*step("2021Q1") + 2*temporary("2021Q1", decay=0.85) + 0.25*normrnd(seed=1)` and Keep up to date unticked
    (random draws are values, not a formula to follow).

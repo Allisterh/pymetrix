@@ -14,6 +14,9 @@ keeps its own; it is not part of any project.
 Updates: **Check for a newer version on opening** (key ``updates/check_on_opening``, on by default): once a day, when the
 app opens, ask pypi.org whether a newer PyMetrix is out (``pymetrix.ui.updates_qt``). ``PYMETRIX_NO_UPDATE_CHECK=1``
 switches it off whatever this says.
+
+Recovery: **Autosave for recovery** (key ``autosave_minutes``: 2 when on, the default, and 0 when off; in File until
+0.1.0a30): every 2 minutes, a copy of unsaved work in ~/.pymetrix/recovery, offered back after a crash.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from __future__ import annotations
 import contextlib
 from typing import Any
 
-__all__ = ["GAPS_KEY", "MOTION_KEY", "apply_at_start", "preferences_dialog", "reduce_motion", "save_gaps",
+__all__ = ["AUTOSAVE_KEY", "GAPS_KEY", "MOTION_KEY", "apply_at_start", "autosave_on", "save_autosave", "preferences_dialog", "reduce_motion", "save_gaps",
            "save_reduce_motion", "saved_gaps"]
 
 GAPS_KEY = "charts/gaps"  # in QSettings("pymetrix", "desktop")
@@ -30,6 +33,8 @@ GAPS_CHOICES = (("break", "Break the line (a gap where periods are missing)"),
 
 
 MOTION_KEY = "appearance/reduce_motion"
+AUTOSAVE_KEY = "autosave_minutes"  # minutes between copies of unsaved work; 0 is off
+AUTOSAVE_MINUTES = 2
 
 
 def _settings() -> Any:
@@ -79,6 +84,22 @@ def save_reduce_motion(on: bool) -> None:
         settings.sync()
 
 
+def autosave_on() -> bool:
+    """Whether Autosave for recovery is on (on when unset or unreadable)."""
+    try:
+        return float(_settings().value(AUTOSAVE_KEY, AUTOSAVE_MINUTES)) > 0
+    except Exception:  # noqa: BLE001 - a preference that cannot be read is the default
+        return True
+
+
+def save_autosave(on: bool) -> None:
+    """Keep Autosave for recovery on or off (a setting that cannot be written is let go)."""
+    with contextlib.suppress(Exception):
+        settings = _settings()
+        settings.setValue(AUTOSAVE_KEY, AUTOSAVE_MINUTES if on else 0)
+        settings.sync()
+
+
 def apply_at_start(session: Any) -> bool:
     """Set the kept chart defaults in a new ``session`` as a recorded step, where they differ from the built-in ones
     (and from the session's own, set already); returns whether a step was recorded."""
@@ -93,7 +114,8 @@ def apply_at_start(session: Any) -> bool:
 
 
 def preferences_dialog(parent: Any, run_step: Any) -> Any:
-    """The Preferences dialog: a Charts group with how new charts draw missing periods. OK keeps the choice for the next
+    """The Preferences dialog: a Charts group with how new charts draw missing periods; Appearance, Updates and
+    Recovery (Autosave for recovery). OK keeps the choice for the next
     start and, if it changes the session's default, records ``set_figure_defaults`` with ``run_step`` (the app's way
     of running a command as a step)."""
     from PySide6 import QtWidgets
@@ -143,6 +165,15 @@ def preferences_dialog(parent: Any, run_step: Any) -> Any:
         column.addWidget(off)
     layout.addWidget(updates_box)
     dialog.check_updates = check
+    recovery_box = QtWidgets.QGroupBox("Recovery", dialog)
+    rows = QtWidgets.QVBoxLayout(recovery_box)
+    autosave = QtWidgets.QCheckBox("Autosave for recovery", recovery_box)
+    autosave.setChecked(autosave_on())
+    autosave.setToolTip("every 2 minutes, a copy of unsaved work in ~/.pymetrix/recovery, offered back after a crash; "
+                        "never written over the project itself")
+    rows.addWidget(autosave)
+    layout.addWidget(recovery_box)
+    dialog.autosave = autosave
     buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok | QtWidgets.QDialogButtonBox.StandardButton.Cancel,
                                          dialog)
     layout.addWidget(buttons)
@@ -153,6 +184,7 @@ def preferences_dialog(parent: Any, run_step: Any) -> Any:
         save_gaps(chosen)
         save_reduce_motion(motion.isChecked())
         updates_qt.save_check_on_opening(check.isChecked())
+        save_autosave(autosave.isChecked())
         if chosen != figure_defaults()["gaps"] and not run_step(FigureDefaults(gaps=chosen)):
             return
         dialog.accept()

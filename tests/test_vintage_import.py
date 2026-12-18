@@ -1,4 +1,4 @@
-"""Vintages from your own archive (pymetrix.vintage_files.read_vintage_file; Data → Import vintages (real-time
+"""Vintages from your own archive (pymetrix.vintage_files.read_vintage_file; Data → Real-time data → Import vintages (real-time
 archive)…): long and wide files, CSV and Excel, read into the VintageTables ALFRED gives; every problem named with its
 row; the data as of a day, a historical vintage; the archive where vintages are taken (backtests, the nowcast as-of
 path, revision analysis); and the dialog: its checks and preview, its code replayed, and the project that keeps a copy
@@ -372,7 +372,7 @@ def test_the_dialog_is_in_the_data_menu_with_help_and_next_steps(gdp_file):
     from pymetrix.ui.next_steps import steps_for
 
     paths = {info.cls.__name__: path for info, path in menu_order(list(COMMANDS.values()))}
-    assert paths["ImportVintages"] == "Data → Import vintages (real-time archive)…"
+    assert paths["ImportVintages"] == "Data → Real-time data → Import vintages (real-time archive)…"
     words = paths["ImportVintages"].lower() + " " + topic("vintage-archives").title.lower()
     for word in ("vintage", "real-time", "release", "archive", "import vintages"):
         assert word in words, word

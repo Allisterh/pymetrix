@@ -1,6 +1,6 @@
 """Demo projects: a session built step by step from the app's own commands, ready to explore.
 
-    s = pymetrix.demo("forecast_round")      # File > Open demo project in the app
+    s = pymetrix.demo("forecast_round")      # File > Examples > Open demo project in the app
     s.script()                               # every step as Python
     demos()                                  # the names
 
@@ -794,7 +794,7 @@ def _treasury_curve(s: Any, live: bool = False) -> None:
 
     The data. Constant-maturity Treasury yields at ten maturities, 3 months to 30 years, monthly averages, 1982-01 to
     2026-09: the Federal Reserve Board's H.15 release, public domain, via FRED. Offline, the snapshot treasury_yields
-    the plugin ships (File > Load example data; packages/pymetrix-finance/scripts/make_datasets.py); live, the same ten
+    the plugin ships (File > Examples > Load example data; packages/pymetrix-finance/scripts/make_datasets.py); live, the same ten
     FRED series (GS3M to GS30) for the same months, read again (no key; H.15's yields are not revised), renamed as
     the snapshot's. The 20-year is missing from 1987 to 1993 and the 30-year from 2002 to 2006, when the Treasury
     did not issue them; each month's curve is fitted on the maturities it has, and the Kalman filter takes the gaps.
@@ -1674,16 +1674,16 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     disinflation): mean, the prevailing mean (pi on a constant); ar, an AR(4); pc, the AR(4) with the output gap of the
     quarter before, a backward-looking Phillips curve (Stock and Watson 1999); ets, simple exponential smoothing, a
     local level (Stock and Watson 2007). mean is nested in ar, and ar in pc; ets nests neither. (2) A backtest of each
-    (Forecast > Backtest): re-estimated at every origin from 1999Q4 to 2019Q3 on all the data from 1985Q1 (an expanding
+    (Forecast > Evaluate > Backtest): re-estimated at every origin from 1999Q4 to 2019Q3 on all the data from 1985Q1 (an expanding
     window), and forecast one quarter ahead: 80 forecasts of 2000Q1-2019Q4, before the pandemic, scored against the
     vintage's data. Each forecast's density is a normal with the forecast's standard error, so each backtest has
     density scores, PIT histograms and tests (Mincer-Zarnowitz efficiency, Berkowitz's test of the PITs, Christoffersen's
-    of the 90% intervals) besides its RMSE. (3) Comparisons (Forecast > Compare backtests), at horizon 1 on squared
+    of the 90% intervals) besides its RMSE. (3) Comparisons (Forecast > Evaluate > Compare backtests), at horizon 1 on squared
     errors: mean against ar by Diebold and Mariano (1995, with Harvey, Leybourne and Newbold's correction) and by Clark
     and West (2007), the test for nested models; ar against pc by Clark-West (does the gap help?); ets against ar by
-    Diebold-Mariano (not nested). (4) The four combined with equal weights (Forecast > Combine forecasts; the density a
+    Diebold-Mariano (not nested). (4) The four combined with equal weights (Forecast > Evaluate > Combine forecasts; the density a
     linear pool of the four), and the combination against ar by Diebold-Mariano. (5) The forecasts and the outturns
-    (Forecast > Plot forecasts and outturns): mean's, ar's and the combination's forecasts of each quarter beside the
+    (Forecast > Evaluate > Plot forecasts and outturns): mean's, ar's and the combination's forecasts of each quarter beside the
     inflation that followed, with their RMSEs in the footnote. The demo opens on that chart, with Clark-West's test of
     mean against ar and Diebold-Mariano's of the same pair behind; each backtest's Forecasts and outturns view is the
     same chart for one model, and its Density scores, PIT and Tests views are the density check.

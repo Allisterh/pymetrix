@@ -106,10 +106,11 @@ def test_forecast_nowcasting_opens_the_three_starting_dialogs(window, monkeypatc
         action.trigger()
     assert [c.__name__ for c in opened] == ["DataAsOf", "FitDynamicFactor", "TrackNowcast", "BacktestNowcasts", "CombineNowcasts",
                                             "NowcastBands"]
-    # Estimate → Mixed frequency is as it was
+    # each keeps its own place: the data's in Data → Real-time data (since 0.1.0a30), the nowcasts' in Estimate →
+    # Mixed frequency
     mixed = _submenu(win.command_menus["Estimate"], "Mixed frequency")
-    assert {"Data as known on a day…", "Dynamic factor model (nowcasting)…", "Track a nowcast…",
-            "Nowcast backtest by release day…"} <= set(_texts(mixed))
+    assert {"Dynamic factor model (nowcasting)…", "Track a nowcast…", "Nowcast backtest by release day…"} <= set(_texts(mixed))
+    assert "Data as known on a day…" in _texts(_submenu(win.command_menus["Data"], "Real-time data"))
 
 
 def test_lists_of_the_commands_give_each_its_own_place_once():
@@ -118,7 +119,7 @@ def test_lists_of_the_commands_give_each_its_own_place_once():
 
     places = [(info.cls.__name__, path) for info, path in menu_order([i for i in COMMANDS.values() if i.menu])]
     assert len({name for name, _ in places}) == len(places)
-    assert dict(places)["DataAsOf"] == "Estimate → Mixed frequency → Data as known on a day…"
+    assert dict(places)["DataAsOf"] == "Data → Real-time data → Data as known on a day…"
     from pymetrix.commands.menus import MENU_LAYOUT, Also
 
     def also(entries):
@@ -144,9 +145,9 @@ def test_find_anything_finds_nowcasting_saving_and_exporting(window):
     assert _found(win, "nowcast", 1) == ["Forecast → Nowcasting → Estimate a nowcast…"]
     for words in ("as of", "as-of", "snapshot"):
         found = _found(win, words)
-        assert "Estimate → Mixed frequency → Data as known on a day…" in found, words
+        assert "Data → Real-time data → Data as known on a day…" in found, words
         assert "Forecast → Nowcasting → Prepare as-of data…" in found, words
-    assert "Estimate → Mixed frequency → Data as known on a day…" in _found(win, "vintage", 5)
+    assert "Data → Real-time data → Data as known on a day…" in _found(win, "vintage", 5)
     for words in ("export chart", "save chart", "png"):
         assert _found(win, words, 1) == ["File → Export → Chart…"], words
     for words in ("export data", "excel"):

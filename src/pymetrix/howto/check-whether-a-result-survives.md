@@ -26,7 +26,7 @@ specification curve shows which choices move it.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data. Data → Calculate series…, with
    Data: data, New series name: er, Formula: `0.5*normrnd(seed=1)` and Keep up to date unticked (random draws are
    values, not a formula to follow). Again with New series name: ey and Formula: `0.5*normrnd(seed=2)`, and with New
    series name: ep and Formula: `0.3*normrnd(seed=3)`.

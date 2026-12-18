@@ -188,7 +188,7 @@ def test_the_live_version_reads_alfred_with_the_same_results(alfred, built):
 
 
 def test_opening_it_in_the_app_shows_its_headline_windows():
-    """File -> Open demo project...: the three windows open, the forecasts and outturns on top and selected in Objects."""
+    """File -> Examples -> Open demo project...: the three windows open, the forecasts and outturns on top and selected in Objects."""
     import os
 
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")

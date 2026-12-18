@@ -7,7 +7,7 @@
     # ~/Downloads/pymetrix-report-20261205-143012.zip: attach it to an email to feedback@pymetrix.org
 
 Nothing is sent: the bundle is written to a folder, and the reviewer sends it, if they choose, by an email of their
-own. In the app, **Help → Report a problem (alpha reviewers)…** shows what will go in, file by file, before saving,
+own. In the app, **Help → Report a problem…** shows what will go in, file by file, before saving,
 and opens the reviewer's email program with the message filled in (``mailto_url``); the file itself is attached by
 hand, since an email link cannot attach one.
 

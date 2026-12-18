@@ -19,7 +19,7 @@ make its standard errors robust to the failure.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data.
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data.
 2. Estimate → Equation…, with Formula: `dlog(c) ~ dlog(y) + dlog(c)[-1]`, Method: OLS and Save as: fit.
 3. In the result's window, choose Diagnostics in the list of views on the left. It has Breusch-Godfrey (serial
    correlation, 4 lags), Breusch-Pagan (heteroskedasticity), Jarque-Bera (normality) and RESET (omitted

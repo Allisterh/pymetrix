@@ -29,7 +29,7 @@ install, and it is PyMetrix's implementation of the published guidance, not an I
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: dsa_example and Save as: data.
+1. File → Examples → Load example data…, with Example dataset: dsa_example and Save as: data.
 2. Fiscal → Debt profile…, with Debt: debt, Growth: growth, Inflation: inflation, Primary balance: primary_balance,
    Interest rate, local-currency debt: interest_domestic, Interest rate, foreign-currency debt: interest_foreign,
    Foreign-currency share: fx_share, Exchange rate, end of year: exchange_rate, Exchange rate, average:

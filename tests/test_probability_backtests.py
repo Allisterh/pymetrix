@@ -1,7 +1,7 @@
 """Probability backtests: a logit or probit backtest's forecasts of a 0/1 event scored by the Brier score and Murphy's
 decomposition, the log score, the ROC curve and its area, the Kuipers score and Pesaran and Timmermann's test, each
 against a small case computed by hand; the probabilities against the events and the ROC curve drawn offscreen;
-Forecast > Evaluate probability forecasts... recorded, replayed and reopened in its dialog; and the guide's worked
+Forecast > Evaluate > Evaluate probability forecasts... recorded, replayed and reopened in its dialog; and the guide's worked
 example (recession probabilities from the Treasury spread) with the numbers it states."""
 
 import os

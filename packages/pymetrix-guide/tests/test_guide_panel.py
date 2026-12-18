@@ -268,7 +268,7 @@ def test_without_the_apps_open_demo_it_says_where_to_find_it(app, course):
     panel = _panel(Session())  # an interface without a way to open demos: open_demo raises NotSupportedError
     panel.choose("Consumption, guided")
     panel.demo_button.click()
-    assert panel.messages[-1] == "Guide: open the demo with File → Open demo project… (consumption)"
+    assert panel.messages[-1] == "Guide: open the demo with File → Examples → Open demo project… (consumption)"
 
 
 def test_an_app_before_extension_api_1_6_gets_the_menu_hint(app, course):
@@ -288,7 +288,7 @@ def test_an_app_before_extension_api_1_6_gets_the_menu_hint(app, course):
     panel.choose("Consumption, guided")
     assert not panel.start_bar.isVisibleTo(panel)  # the demo is open already
     panel.restart_button.click()
-    assert panel.index == 0 and messages[-1] == "Guide: open the demo with File → Reload demo project (consumption)"
+    assert panel.index == 0 and messages[-1] == "Guide: open the demo with File → Examples → Reload demo project (consumption)"
 
 
 def test_a_demo_the_app_cannot_open_is_said_not_raised(app, course):
@@ -304,7 +304,7 @@ def test_a_demo_the_app_cannot_open_is_said_not_raised(app, course):
 
 
 def test_the_guide_in_the_app_opens_its_demo_and_start_over_reloads_it(app, course, monkeypatch):
-    """Through the real app: the Guide panel's offer and Start over open the demo with File → Open demo project's
+    """Through the real app: the Guide panel's offer and Start over open the demo with File → Examples → Open demo project's
     code, which asks to save unsaved work first."""
     from pymetrix.ui.qt import main_window
 

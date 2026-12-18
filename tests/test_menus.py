@@ -50,9 +50,12 @@ def test_menus_group_by_task_and_tidy_their_separators():
     assert shown[:3] == ["@get-data", "Plot series…", "@spreadsheet"]  # Get data… first, then a separator
     submenus = {e.label: [c.info.cls.__name__ for c in _flat(e.entries)] for e in data if e.kind == "submenu"}
     assert submenus == {"Sample": ["SetSample", "NewSample"], "Statistics": ["DescriptiveStatistics", "Correlations", "RoundingCheck", "DateBusinessCycles", "RealTimeGaps", "MakeSurveillanceHeatmap"], "Transform": ["Filter", "SeasonalAdjust", "CalendarRegressors", "ConvertFrequency", "Disaggregate", "Reconcile", "IndexNumbers", "ApplyTransformCodes"],
-                        "Panel": ["PanelStatistics", "BalancePanel", "Slice", "ToWide", "ToLong", "PivotTable", "AggregateEntities", "AddSeriesFrom"]}
+                        "Panel": ["PanelStatistics", "BalancePanel", "Slice", "ToWide", "ToLong", "PivotTable", "AggregateEntities", "AddSeriesFrom"],
+                        "Real-time data": ["ReadVintages", "ImportVintages", "AnalyseRevisions", "ReleaseCalendarFromTable",
+                                           "DataAsOf", "RaggedEdge", "FillEdge", "RealignEdge"]}
     assert sum(e.kind != "separator" for e in data) == 12  # 21 lines before; Import vintages added after the Panel submenu, Get data… first;
-    # 0.1.0a30: Calculate series… does what Create derived series… and Derived series for each… did
+    # 0.1.0a30: Calculate series… does what Create derived series… and Derived series for each… did, and Real-time data
+    # (from Estimate → Mixed frequency, with Import vintages) took Import vintages' line
     for top in ("Data", "Estimate", "Test", "Model", "File", "Forecast"):
         entries = menu_entries(top, infos)
         assert entries[0].kind != "separator" and entries[-1].kind != "separator"
@@ -62,6 +65,19 @@ def test_menus_group_by_task_and_tidy_their_separators():
     assert paths["ImportDynare"] == "Model → Import → Dynare file…" and paths["Correlogram"] == "Test → Correlogram…"
     assert paths["DescriptiveStatistics"] == "Data → Statistics → Descriptive statistics…" and paths["CrossCorrelogram"] == "Test → Cross-correlogram…"
     assert list(paths)[0] == "LoadData"  # the menu bar's order: File first
+    # 0.1.0a30's shorter menus: the examples in a submenu of File, what follows an estimate in one of Estimate, the
+    # evaluation of forecasts in one of Forecast, and the real-time data in one of Data
+    assert paths["LoadExample"] == "File → Examples → Load example data…"
+    assert paths["Margins"] == "Estimate → After estimation → Margins…"
+    assert paths["CompareBacktests"] == "Forecast → Evaluate → Compare backtests…"
+    assert paths["DataAsOf"] == "Data → Real-time data → Data as known on a day…"
+    file_lines = [e.label if e.kind != "action" else "@" + e.action for e in menu_entries("File", infos) if e.kind != "separator"]
+    assert file_lines.index("Open result…") + 1 == file_lines.index("@save-result")  # Open beside Save
+    examples = next(e for e in menu_entries("File", infos) if e.kind == "submenu" and e.label == "Examples")
+    assert [e.action or e.label for e in examples.entries if e.kind != "separator"] == ["open-demo", "reload-demo", "Load example data…"]
+    core = [i for i in infos if i.cls.__module__.startswith("pymetrix.")]  # plugins add lines of their own
+    for top, lines in (("File", 9), ("Estimate", 17), ("Forecast", 11)):  # lines of the menu itself, a submenu one
+        assert sum(e.kind != "separator" for e in menu_entries(top, core)) == lines, top  # Estimate 21, Forecast 18 in 0.1.0a29
 
 
 def test_a_command_the_layout_does_not_list_goes_at_the_end_of_its_menu():

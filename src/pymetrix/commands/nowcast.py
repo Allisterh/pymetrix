@@ -371,7 +371,7 @@ def _calendar_errors(session: Session, name: str) -> list[str]:
     return [] if isinstance(session.objects[name], ReleaseCalendar) else [f"{name} is not a release calendar"]
 
 
-@command(menu="Estimate/Ragged edge...")
+@command(menu="Data/Ragged edge...")
 @dataclass(frozen=True)
 class RaggedEdge(Command):
     """Show where each series ends: its last observation, its publication lag and the day that value came out.
@@ -415,7 +415,7 @@ class RaggedEdge(Command):
         return self.to_call().to_code()
 
 
-@command(menu="Estimate/Data as known on a day...")
+@command(menu="Data/Data as known on a day...")
 @dataclass(frozen=True)
 class DataAsOf(Command):
     """The data as they were known on a day: every value published later removed, so a nowcast can be made (or
@@ -470,7 +470,7 @@ class DataAsOf(Command):
         return self.to_call().to_code()
 
 
-@command(menu="Estimate/Fill the ragged edge...")
+@command(menu="Data/Fill the ragged edge...")
 @dataclass(frozen=True)
 class FillEdge(Command):
     """Fill the missing values at the end of each series with forecasts from an autoregression of the series.
@@ -518,7 +518,7 @@ class FillEdge(Command):
         return self.to_call().to_code()
 
 
-@command(menu="Estimate/Realign the ragged edge...")
+@command(menu="Data/Realign the ragged edge...")
 @dataclass(frozen=True)
 class RealignEdge(Command):
     """Vertical realignment: shift each series on so that its last value falls in the latest period any series has.
@@ -563,7 +563,7 @@ class CombineNowcasts(Command):
     """Average the nowcasts of several models: bridge equations and dynamic factor models.
 
     Each model makes its nowcast as its own window does: a bridge equation from the quarterly and monthly data
-    given here (as known on the day, Estimate → Mixed frequency → Data as known on a day…), a dynamic factor model
+    given here (as known on the day, Data → Real-time data → Data as known on a day…), a dynamic factor model
     for the series named, from the data it was fitted to. The combination is a weighted average, period by
     period (equal weights unless given; they are scaled to add up to one); a period is left out unless every
     model nowcasts it. Inverse mean squared errors from a backtest are a common choice of weights.

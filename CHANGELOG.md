@@ -91,6 +91,17 @@
   models) was Generalised impulse responses…; in Impulse responses…, Pesaran and Shin's scheme for a linear VAR reads
   **ordering-free (Pesaran-Shin)**. Steps and scripts are unchanged; Find anything finds the dialog by its old name.
 
+- **Shorter menus.** File keeps the ways data comes in together (Load data…, Load from connector…, Browse
+  series…, Refresh data…, New dataset…), puts the demo projects and example data in **File → Examples** (Open demo
+  project…, Reload demo project, Load example data…), and has **Open result…** beside **Save result…**. **Autosave for
+  recovery** moved from File to **Edit → Preferences…** (Recovery). The real-time data tools left Estimate → Mixed
+  frequency for a new **Data → Real-time data** submenu: Vintages from ALFRED…, Import vintages…, Revision analysis…,
+  Release calendar…, Data as known on a day…, Ragged edge…, Fill the ragged edge… and Realign the ragged edge…. What
+  follows an estimate (Coefficient plot…, Quantile process…, Margins…, Bootstrap intervals…, Shapley R-squared…) is in
+  **Estimate → After estimation**, and the evaluation of forecasts (Backtest… to Evaluate early-warning signals…) in
+  **Forecast → Evaluate**. Help → Report a problem (alpha reviewers)… is now **Help → Report a problem…**. Every
+  dialog keeps its name, so Find anything finds each as before; saved projects and scripts are unchanged.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

@@ -48,5 +48,5 @@ compared = hp_rt.compare(mvf_rt)
 
 The root mean square revision is 0.62 for HP and 0.36 for the filter, and the correlation of real-time and final
 gaps 0.67 and 0.88. These data were simulated from the filter's own model, so it is the right model here: on a real
-country's data it need not be. Try `reestimate=True`, and with vintages (`vintages=`, Data → Import vintages) the
+country's data it need not be. Try `reestimate=True`, and with vintages (`vintages=`, Data → Real-time data → Import vintages) the
 data's own revisions join the filter's.

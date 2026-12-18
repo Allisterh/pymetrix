@@ -328,7 +328,7 @@ def test_menus_and_next_steps():
     assert places["NonNestedTest"] == "Test → Non-nested tests (J, Cox)…"
     assert places["GregoryHansenTest"] == "Test → Gregory-Hansen cointegration test…"  # beside Johansen
     assert places["FitPanelMeanGroup"] == "Estimate → VARs and local projections → Panel mean group and CCE…"
-    assert places["QuantileProcessPlot"] == "Estimate → Quantile process…"
+    assert places["QuantileProcessPlot"] == "Estimate → After estimation → Quantile process…"
     forecast = [n for n, p in places.items() if p.startswith("Forecast →")]
     assert forecast.index("SuperiorPredictiveAbility") == forecast.index("CompareManyForecasts") + 1
     assert forecast.index("EvaluateProbabilityForecasts") == forecast.index("CompareManyForecasts") + 2

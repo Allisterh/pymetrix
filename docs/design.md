@@ -1159,7 +1159,7 @@ NumPy, pandas and SciPy are in the session namespace as `np`, `pd` and `sp`; scr
   - `Session.choices` now puts a blank first for an optional single choice whose default is empty.
   - Results made through the dialog before the fix should be re-estimated; their scripts show `weights=`.
 - **Added:**
-  - **File → Load example data** (`LoadExample`, id `pymetrix:load_example`; field kind `dataset`).
+  - **File → Examples → Load example data** (`LoadExample`, id `pymetrix:load_example`; field kind `dataset`).
   - A Scenario section in **Model → Solve**, with Shift and Set to fields and code `scenario=Scenario(...)`. These are optional new fields, so there is no schema bump.
   - A save-file widget kind (`savefile`) for report paths, and a status-bar message with the full path of any file written.
   - A Start page for an empty workspace.
@@ -2965,7 +2965,7 @@ ChatGPT's demo-polish spec was checked against the code. Much already existed:
 - **Spacing tokens** (6 November 2026): `ui/metrics.py` holds the app's margins and spacing as named sizes on a 4-pixel grid (`hairline` 2, `tight` 4, `normal` 8, `section` 12, `indent` 12, `dialog_margin` 12), scaled with the text size and re-applied when it changes. Dialogs take `dialog_margin`; a section heading, a fold toggle (Advanced settings, Show the code) and a group box take `section` above; a page in the workspace (the Start window) `normal`. Qt's own spacing between a layout's widgets is left to the style. `tests/test_ui_spacing.py` finds any other bare number in a margin or spacing call in `pymetrix.ui`; the deliberate ones (the figure buttons' 3 pixels, a list entry's padding) are listed there.
 - **Objects filter box:** matches name, type or status.
 - **Data dictionary:** the Variables tab adds observations, first, last and gaps (missing values between first and last). `views.dataset_status(data)` gives the Data tab's line: series, frequency, sample, rows, kept up to date, missing values.
-- **Demo projects:** `pymetrix.demo("forecast_round" | "consumption")` and File → Open demo project build a session by running the course's own commands, so its history, script and project replay are real.
+- **Demo projects:** `pymetrix.demo("forecast_round" | "consumption")` and File → Examples → Open demo project build a session by running the course's own commands, so its history, script and project replay are real.
 
 **Declined, with reasons:**
 

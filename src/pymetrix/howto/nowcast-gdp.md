@@ -24,29 +24,29 @@ followed week by week through the quarter with each week's change split by indic
   the data as they are now and removes each value not yet released on the day, by a release calendar or the
   publication lags: later revisions of the figures that were out stay in. **Use historical vintage** when the values
   as published then matter (`read_vintages`, File → Load from connector… with a Vintage, `vintages=` in the
-  backtest, or your own archive: `read_vintage_file`, Data → Import vintages (real-time archive)…). The day, the release dates used and which of the two it is are recorded with the data and shown with
+  backtest, or your own archive: `read_vintage_file`, Data → Real-time data → Import vintages (real-time archive)…). The day, the release dates used and which of the two it is are recorded with the data and shown with
   every result made from them, in its window and in reports.
 - The blocks: which series load on which factors. Here a global factor on every series, a real factor on the hard
   data and GDP, and a soft factor on the survey alone, after the New York Fed's model.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data; again with Example dataset:
    sample_monthly and Save as: monthly.
 2. Data → Calculate series…, with Data: data, New series name: gy and Formula: `400*dlog(y)` (GDP growth, annualised).
    Again with Data: monthly for the indicators' growth: New series name: gr, Formula: `1200*dlog(retail)`; New series
    name: gip, Formula: `1200*dlog(ip)`; New series name: gemp, Formula: `1200*dlog(emp)`.
-3. Estimate → Mixed frequency → Data as known on a day…, with On the day: 2025-02-15, Data: monthly and Save as: feb.
+3. Data → Real-time data → Data as known on a day…, with On the day: 2025-02-15, Data: monthly and Save as: feb.
    Each value published after that day (its month's end plus its publication lag, or the day a Release calendar
    gives) is removed: unpublished observations masked, not a historical vintage. The dataset's Overview says so.
-   Estimate → Mixed frequency → Ragged edge… shows where each series ends and when that value came out, labelled an
+   Data → Real-time data → Ragged edge… shows where each series ends and when that value came out, labelled an
    estimate where no calendar gives the day.
 4. Estimate → Mixed frequency → Dynamic factor model (nowcasting)…, with Monthly series: gr, gip, gemp, pmi, Monthly
    data: feb, Quarterly series: gy, Quarterly data: data, Factor blocks: Global: gr, gip, gemp, pmi, gy; Real: gr,
    gip, gemp, gy; Soft: pmi and Save as: dfm. Each block is a factor that loads on the series listed after it.
 5. In the model's window: Summary (the loadings, blank where a series is not in a block), Factors, and Nowcast: GDP
    growth for 2025Q1, its standard error and a 90% interval.
-6. Estimate → Mixed frequency → Data as known on a day…, with On the day: 2025-04-15, Data: monthly and Save as: apr:
+6. Data → Real-time data → Data as known on a day…, with On the day: 2025-04-15, Data: monthly and Save as: apr:
    two more months of figures.
 7. In View → Immediate, type `april = dfm.update(data, apr)` and press Enter: the same model, its parameters
    unchanged, on the April data. Then type `news = april.news(dfm, "gy")`: the news window lists each new figure,
@@ -56,7 +56,7 @@ followed week by week through the quarter with each week's change split by indic
    week from 6 January until GDP for 2025Q1 is out. In its window, News flow draws the nowcast as steps over bars of
    each week's change by indicator, Waterfall steps from the first nowcast to the last with each indicator's total,
    and Contributions table gives the numbers, with the indicator that moved the nowcast most each week.
-9. Data → Import vintages (real-time archive)…, with Vintage file: gdp_vintages.csv (the simulated archive under Use
+9. Data → Real-time data → Import vintages (real-time archive)…, with Vintage file: gdp_vintages.csv (the simulated archive under Use
    your own vintage archive, below), Preview as of: 2024-08-15, Save the as-of data as: aug and Save as: archive.
    The four columns are filled in from the file's headers, and the preview lists any problem by its
    row and shows GDP as published by that day, a historical vintage: 2024Q1 at its second estimate, 2024Q3 missing.
@@ -169,7 +169,7 @@ track.by_group()                                  # consumption +1.89, investmen
 ### Use your own vintage archive
 
 ALFRED is not the only archive of vintages: central banks, ministries and statistics offices keep their own, each
-figure as it was published on each release date. Data → Import vintages (real-time archive)… reads one from a CSV or
+figure as it was published on each release date. Data → Real-time data → Import vintages (real-time archive)… reads one from a CSV or
 Excel file, with no API key: choose the file, check the four columns it found (series, period, release date,
 value), read the problems and warnings it names by row, and give a day under Preview as of to see the data as they
 stood then; Save the as-of data as keeps that dataset. The file below is simulated (GDP of the sample economy, each

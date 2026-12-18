@@ -22,7 +22,7 @@ p-value for the sample at hand instead.
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_macro and Save as: data.
+1. File → Examples → Load example data…, with Example dataset: sample_macro and Save as: data.
 2. Data → Transform → Convert frequency…, with Data: data, New frequency: Annual and Save as: annual. Combine
    periods by: By measure (each series' metadata) sums the quarters of these flows.
 3. Data → Calculate series…, with Data: annual, New series name: lc and Formula: `log(c)`. Again with New series name:

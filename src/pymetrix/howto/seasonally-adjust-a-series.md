@@ -95,8 +95,8 @@ left.test("wald", "seasonal[Q2] = 0, seasonal[Q3] = 0, seasonal[Q4] = 0").p_valu
   data change the latest adjusted values. That is why Keep up to date recomputes the adjustment when the series
   changes; untick it to keep the adjustment as first made.
 - **Apply the as-of date to the raw data before adjusting.** An adjusted value depends on the data after it, so
-  adjusting the full series and then hiding the later months leaks them into the earlier factors. Estimate → Mixed
-  frequency → Data as known on a day… recomputes a kept-up-to-date adjustment from the values known on the day; a frozen one
+  adjusting the full series and then hiding the later months leaks them into the earlier factors. Data → Real-time
+  data → Data as known on a day… recomputes a kept-up-to-date adjustment from the values known on the day; a frozen one
   cannot be recomputed, so adjust the data as known on the day, or use the adjusted series as it was published (a
   historical vintage).
 - **Every month (quarter) is needed.** A missing value, or a month with no row at all, inside the sample is

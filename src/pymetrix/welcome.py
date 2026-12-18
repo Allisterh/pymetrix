@@ -186,5 +186,5 @@ def start_here_markdown() -> str:
         demo = [a.target for a in (s.primary, s.secondary) if a is not None and a.kind == "demo"]
         line = f"- **{s.label}**: {s.title} {s.copy} Read: {where}."
         lines.append(line + (f" Demo project: `{demo[0]}`." if demo else "") + (f" {s.note}" if s.note else ""))
-    lines += ["", "Every demo project is also under **File → Open demo project…**."]
+    lines += ["", "Every demo project is also under **File → Examples → Open demo project…**."]
     return "\n".join(lines)

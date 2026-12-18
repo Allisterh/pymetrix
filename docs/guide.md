@@ -813,7 +813,7 @@ bt.accuracy(); bt.compare(bvar_bt, "gdp", horizon=4)               # Diebold-Mar
 ```
 
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
-real-time (in **Forecast → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
+real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
 (a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Compare backtests,
@@ -873,7 +873,7 @@ the target's lags (`c ~ c[-1] + y`), simulated otherwise (`dlog(c) ~ dlog(c)[-1]
 ```python
 bt.plot("gdp", horizon=4)                  # the forecasts four periods ahead against the outturns
 bt.plot_accuracy()                         # the RMSE by horizon
-backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Plot forecasts and outturns…)
+backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Evaluate → Plot forecasts and outturns…)
 bt.density_accuracy()                      # log score, CRPS, coverage of the 50% and 90% intervals
 bt.evaluation()                            # p-values: efficiency, PIT calibration, interval coverage
 bt.efficiency("gdp", 4)                    # Mincer-Zarnowitz: outcome = a + b forecast, a = 0, b = 1
@@ -888,9 +888,9 @@ combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, metho
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
-ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Superior predictive ability…)
+ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)
 model_confidence_set({n: b.losses("gdp", 1, "crps") for n, b in backtests.items()})
-forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Compare many forecasts…)
+forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Evaluate → Compare many forecasts…)
 bt.estimation_samples()                    # each origin's refit: first and last period, rows used
 ```
 
@@ -931,7 +931,7 @@ for the direction of change:
 from pymetrix.stats import binary_scores, pesaran_timmermann, roc_curve
 
 binary_scores(probabilities, outcomes)     # Brier (against the base rate's), log score, ROC area, Kuipers
-binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast → Evaluate probability forecasts…, From: series)
+binary_scores("p_rec", "rec", data=data)   # two series of a dataset (Forecast → Evaluate → Evaluate probability forecasts…, From: series)
 roc_curve(probabilities, outcomes)         # false and true positive rates by threshold
 pesaran_timmermann(actual, forecast)       # are the signs right more often than chance?
 ```
@@ -941,7 +941,7 @@ the event in each period ahead, from the model re-estimated on the data to then,
 window, or `window=` for a rolling one). Lag the regressors by at least the horizon, so that each forecast uses only
 what was known at its origin. The backtest scores each forecast (`log score`, and the squared error, the Brier score)
 and its window adds the probabilities against the events, the scores, the ROC curve and the reliability diagram.
-**Forecast → Evaluate probability forecasts…** scores one horizon in a table.
+**Forecast → Evaluate → Evaluate probability forecasts…** scores one horizon in a table.
 
 The worked example: the probability of a US recession a year ahead from the 10-year less 3-month Treasury spread, as
 in Estrella and Mishkin (1998). The yields are the snapshot `treasury_yields` of the finance plugin (the Federal
@@ -987,7 +987,7 @@ Task page: [Evaluate early-warning signals of crises](../src/pymetrix/howto/eval
 
 How well an indicator, or a model's probability, signals an event before it happens (a banking crisis, a recession,
 debt distress): its power to signal the event (hit rate, sensitivity) against its false alarms (1 - specificity).
-**Forecast → Evaluate early-warning signals…** ranks many candidates at once.
+**Forecast → Evaluate → Evaluate early-warning signals…** ranks many candidates at once.
 
 ```python
 from pymetrix import (choose_threshold, classification_table, early_warning, event_windows, roc_analysis, roc_test)
@@ -2111,8 +2111,8 @@ a release number k) scores them against each quarter's first (or k-th) release: 
 or, for a target derived from quarterly series with vintages (`gy = 400*dlog(gdpc1)`), the target recomputed in each
 of their vintages; a quarter without that release is not scored.
 
-In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Estimate → Mixed
-frequency → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or File → Browse series…,
+In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
+data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or File → Browse series…,
 never in the step's code), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
@@ -2298,11 +2298,11 @@ components as `gc: c_bridge; gi: i_bridge`), Next ▸ **Component nowcast…**, 
 
 Known gaps: [Nowcasting](known-gaps.md#nowcasting).
 **Estimate → Mixed frequency → Bridge equation…** and **Estimate → Mixed frequency → Dynamic factor model (nowcasting)…** in the app,
-and in the same menu the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
-(`known.fill_edge(lags=2)`), **Realign the ragged edge…** (`known.realign()`), **Combine nowcasts…**
+and in **Data → Real-time data** the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
+(`known.fill_edge(lags=2)`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
 (`nowcast.combine(...)` of bridge and dynamic factor models' nowcasts), **Nowcast backtest by release day…** and **Track a nowcast…**.
-**Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as
-Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic
+**Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as its own place
+in Data → Real-time data or Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic
 factor model) and **Update and evaluate** (Track a nowcast, with the news by indicator; Backtest nowcasts by release
 day; Combine nowcasts). Find anything finds them by "nowcast", "as of" or "snapshot".
 
@@ -2693,7 +2693,7 @@ heatmap_figure(posterior, view="Summary", scale="auto")             # each colum
   `center`); others a single-hue one. Each value is written in its cell, in white where the colour is dark.
   `cmap`, `center`, `vmin`, `vmax`, `annotate` and `fmt` change that. Correlations always run from −1 to 1.
 
-In the app: **Estimate → Coefficient plot…** (tick the equations; the coefficients and the level are optional),
+In the app: **Estimate → After estimation → Coefficient plot…** (tick the equations; the coefficients and the level are optional),
 and **correlation** among Plot series' kinds.
 
 **Distributions.**
@@ -3283,7 +3283,7 @@ from one draw of the periods:
 The 68% and wide bands come from the draws; `se` stays the analytic standard error and `bootstrap se` is the draws'. Not
 for panels or LP-IV. An equation's `bootstrap(kind, draws=999, seed=0, alpha=0.05)` is for linear OLS: pairs (rows,
 or blocks of rows with `block_length`), residual, wild or block; each draw is re-estimated with the fit's own standard
-errors, which the bootstrap-t uses. In the app: the local-projection dialog's Bootstrap group, and **Estimate →
+errors, which the bootstrap-t uses. In the app: the local-projection dialog's Bootstrap group, and **Estimate → After estimation →
 Bootstrap intervals…** (or Next ▸ Bootstrap intervals… after an equation). `forecast(..., errors="bootstrap")` still
 resamples the residuals in a dynamic forecast's simulation, as before (the residual kind, for the shocks only; it has
 no `bootstrap=`, for the reasons in the bootstrap design note's section 10). A panel VAR's `irf(..., bootstrap="pairs")`
@@ -3409,7 +3409,7 @@ selection_stability(lasso_fit, bootstrap=Bootstrap("pairs", block_length=8), cv=
 `shapley_r2` averages each group's gain in R-squared over every order of adding the groups, exactly up to 15 groups
 (`draws=` samples orderings beyond). `selection_stability` refits a lasso or elastic net on 500 bootstrap draws,
 choosing the penalty by 10-fold cross-validation in each, as Byrne, Goodhead, McMahon and Parle (2023);
-`scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → Shapley R-squared…** and **Estimate →
+`scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → After estimation → Shapley R-squared…** and **Estimate →
 Model selection → Selection stability…**, also in a fitted equation's Next menu.
 
 ## Robust regression and restricted least squares
@@ -4018,7 +4018,7 @@ in each regressor (0 to 1 for a dummy), averaged over the sample or at the means
 errors; logit, probit and Poisson fits have them too, and the result window shows them. In the app: the family
 choice under ML in **Estimate → Equation…**, and Heckman among the methods.
 
-Margins, as Stata's `margins` (**Estimate → Margins…**, also for linear equations):
+Margins, as Stata's `margins` (**Estimate → After estimation → Margins…**, also for linear equations):
 
 ```python
 fit = Equation("inlf ~ educ + exper + exper^2 + age*educ + log(faminc)", family=Logit()).fit(mroz, method=ML())
@@ -5749,14 +5749,14 @@ Putting the outline together is not recorded; the outline is saved with the proj
 While a session has unsaved changes, the app writes a copy of it every 2 minutes to `recovery` in `~/.pymetrix`, as
 an ordinary project file; the session itself is not saved, renamed or marked as saved. If pymetrix stops without
 closing (a crash, a power cut), the next start offers the copy back: it opens with its original file name, marked
-unsaved, until you save it. Saving, closing normally or opening another project deletes the copy. **File →
-Autosave for recovery** turns it off and on. A copy is never written over the project itself, and it remembers which
+unsaved, until you save it. Saving, closing normally or opening another project deletes the copy. **Autosave for
+recovery** in **Edit → Preferences…** turns it off and on. A copy is never written over the project itself, and it remembers which
 revision of the project the session had: recovered work saves over the project only if nobody has saved it since;
 otherwise Save says the workfile changed on disk and offers to save a copy (see [Projects](#projects)).
 
-## Report a problem (alpha reviewers)
+## Report a problem
 
-For reviewers of the alpha, **Help → Report a problem (alpha reviewers)…** makes a report file for the maintainers,
+**Help → Report a problem…** makes a report file for the maintainers,
 to email to **feedback@pymetrix.org**. pymetrix sends nothing: the dialog saves a zip
 (`pymetrix-report-YYYYMMDD-HHMMSS.zip`, in Downloads unless you choose another folder), opens your email program on a
 message to that address with the subject (`[pymetrix report] <version> <title>`), your description and the versions
@@ -6114,7 +6114,7 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   keep their own sizes whatever the text size, so a report looks the same on every
   machine. The text size has no keyboard shortcut (the zoom has Ctrl+=, Ctrl+- and
   Ctrl+0).
-- **File → Open demo project…** lists the demos, each with what it shows and the windows it opens (Up and Down
+- **File → Examples → Open demo project…** lists the demos, each with what it shows and the windows it opens (Up and Down
   move, Enter or a click opens one), and opens a session with the demo's steps already
   run (`forecast_round`, Lab 3; `consumption`, Lecture 1; `forecast_comparison`, rival forecasts of US inflation
   backtested and compared (Diebold-Mariano, Clark-West, a combination, density tests), the forecasting course pack in
@@ -6135,7 +6135,7 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   the Treasury spread, the nowcast's backtest),
   as the status bar says. A plugin's demo says when the plugin is missing
   ("Requires the fiscal plugin.", "Requires the finance plugin.") and how to install it. In code:
-  `pymetrix.demo("forecast_round")`. The window title names the demo; **File →
+  `pymetrix.demo("forecast_round")`. The window title names the demo; **File → Examples →
   Reload demo project** opens it again as it first was, after trying things in
   it; its steps are in Script, and **File → Export → Script…** saves them as a
   Python file. Each demo's script is tested in a fresh Python process with no
@@ -6484,7 +6484,7 @@ A panel's `create(app)` gets an `AppInterface`:
 - `app.run(command)` (as a dialog runs it: recorded, in the background with Cancel, undoable)
 - `app.on_history_changed(callback)`
 - `app.status(text)`
-- (API 1.7) `app.open_demo(name)`, which opens a demo project (`pymetrix.demos()`) as File → Open demo project does:
+- (API 1.7) `app.open_demo(name)`, which opens a demo project (`pymetrix.demos()`) as File → Examples → Open demo project does:
   the app asks to save unsaved work first, and an unknown name raises `NotFoundError` with the demos there are
 
 An interface made without the app (in a plugin's own

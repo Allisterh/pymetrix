@@ -24,7 +24,7 @@ published as packages, and the courses saved with the open project. For the chos
 - **Back** and **Next**, through the introduction and then the steps, and **Start over**: the introduction's first
   page, and the case study's demo project again;
 - for a case study that starts from a demo project (`demo:`), an offer to open it while another project is open.
-  The demo opens as with **File → Open demo project…**: the app asks to save unsaved work first.
+  The demo opens as with **File → Examples → Open demo project…**: the app asks to save unsaved work first.
 
 The steps are ordinary steps of the session: the History, **File → Export → Script**, the saved project and the
 lab book (`pymetrix-labbook`) all record them. The guide keeps no record of its own.
@@ -162,7 +162,7 @@ check against the grammar. `pymetrix.testing.check_course(folder)` checks the fo
 
 - The panel opens a case study's demo through the app's interface (`AppInterface.open_demo`, extension API 1.7):
   the app asks to save unsaved work first, and the trainee can cancel. With an older pymetrix (API 1.6 or earlier) the
-  panel says where to find the demo instead (**File → Open demo project…**, **File → Reload demo project**).
+  panel says where to find the demo instead (**File → Examples → Open demo project…**, **File → Examples → Reload demo project**).
 - Checks look at the workspace and the history, not at values: "the coefficient is about 0.9" is not a check.
 - A step that writes files (Save round, Export report) writes them where the app's working folder is.
 

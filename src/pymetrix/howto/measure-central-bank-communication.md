@@ -40,7 +40,7 @@ yield and a local projection, with the same provenance and replay as the rest of
 7. Text → Topic shares…, with Topic model: topics and Save as: topic_shares.
 8. Text → Conceptual complexity…, with Text corpus: statements and Save as: conceptual. Its Graph shows the planted
    jargon of 2022.
-9. File → Load example data…, with Example dataset: fictional_mpc_macro and Save as: macro.
+9. File → Examples → Load example data…, with Example dataset: fictional_mpc_macro and Save as: macro.
 10. Text → Text to time series…, with Text measures: tone_index, Add to dataset: macro and Save as: data. Then again
     with Text measures: topic_shares, Carry the last value ticked, Add to dataset: data, and, under Advanced, Columns:
     topic_0 and Before each series name: lda_. Save as: data.

@@ -28,7 +28,7 @@ exchange-rate gaps and the trends behind the data, forecasts from there, and sho
 
 ## In the app
 
-1. File → Load example data…, with Example dataset: sample_open_economy and Save as: data.
+1. File → Examples → Load example data…, with Example dataset: sample_open_economy and Save as: data.
 2. Model → Template model…, with Template: Quarterly projection model (open economy) and Save as: qpm. Its window
    shows Equations, Parameters (each described, with BKL's values), Measurement and Shocks.
 3. Model → Analysis → State-space form…, with Model: qpm and Save as: system. Leave Measurement equations empty: the

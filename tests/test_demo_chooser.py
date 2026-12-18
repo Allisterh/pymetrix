@@ -1,4 +1,4 @@
-"""File → Open demo project…: a dialog listing the demos (the Start window's list, not a dropdown), each with what it
+"""File → Examples → Open demo project…: a dialog listing the demos (the Start window's list, not a dropdown), each with what it
 shows and the windows it opens; Up and Down move, Enter or a click opens, Open opens the demo with the focus, Esc
 cancels. pymetrix-gui --demo NAME and Reload demo open a demo without it."""
 

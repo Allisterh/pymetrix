@@ -40,7 +40,7 @@ class SuperiorPredictiveAbility(Command):
         from pymetrix import Dataset, Equation, backtest
 
         data = Dataset.example("sample_macro")
-        origins = ("2017Q1", "2022Q4")      # the same origins for every backtest (Forecast > Backtest)
+        origins = ("2017Q1", "2022Q4")      # the same origins for every backtest (Forecast > Evaluate > Backtest)
         ar = backtest(Equation("c ~ c[-1]").fit(data), data, origins, horizon=1)                 # the benchmark
         with_y = backtest(Equation("c ~ c[-1] + y[-1]").fit(data), data, origins, horizon=1)
         with_i = backtest(Equation("c ~ c[-1] + i[-1]").fit(data), data, origins, horizon=1)
@@ -172,7 +172,7 @@ class EvaluateProbabilityForecasts(Command):
     score, the ROC area, and the hit rate, false-alarm rate and Kuipers score at the Threshold, as Binary forecast
     scores… did until 0.1.0a30.
 
-    Run Forecast > Backtest on a logit or probit equation first: it is re-estimated at each origin and forecasts the
+    Run Forecast > Evaluate > Backtest on a logit or probit equation first: it is re-estimated at each origin and forecasts the
     probability of the event in each period ahead, from its regressors (lag them by at least the horizon, so that
     they are known at the origin). This scores those forecasts against what happened. The Brier score is the mean
     squared gap between probability and outcome; a useful forecast beats the base rate's (always forecasting the share
@@ -200,7 +200,7 @@ class EvaluateProbabilityForecasts(Command):
         data = Dataset.from_frame(pd.DataFrame({"event": (rng.uniform(size=200) < p).astype(float), "x": x},
                                                index=pd.period_range("1970Q1", periods=200, freq="Q")))
         fit = Equation("event ~ x[-1]", family=Probit()).fit(data, span=("1970Q2", "2005Q4"), method=ML())
-        bt = backtest(fit, data, ("2006Q1", "2019Q3"), horizon=1)  # re-estimated at each origin (Forecast > Backtest)
+        bt = backtest(fit, data, ("2006Q1", "2019Q3"), horizon=1)  # re-estimated at each origin (Forecast > Evaluate > Backtest)
         bt.probability_evaluation("event", horizon=1, threshold=0.5)  # Brier and its decomposition, ROC area, Kuipers, PT
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
@@ -214,7 +214,7 @@ class EvaluateProbabilityForecasts(Command):
     form_order: ClassVar[tuple[str, ...]] = ("source", "backtest", "data", "probabilities", "outcomes")
 
     backtest: Annotated[str, Widget("object", source="Backtest", show_if=("source", ("a backtest",)), required=True,
-                                    help="a backtest of a logit or probit equation (Forecast > Backtest)")] = ""
+                                    help="a backtest of a logit or probit equation (Forecast > Evaluate > Backtest)")] = ""
     variable: Annotated[str, Widget("text", show_if=("source", ("a backtest",)), help="the 0/1 variable forecast; empty = the backtest's own")] = ""
     horizon: Annotated[int, Widget("number", min=1, max=40, show_if=("source", ("a backtest",)),
                                    help="how far ahead: the forecasts made this many periods before the period they forecast")] = 1

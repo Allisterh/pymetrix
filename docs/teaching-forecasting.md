@@ -12,7 +12,7 @@ The session has three parts:
   efficient forecast leaves nothing predictable in its errors.
 - **Lab F2**, comparing forecasts: Diebold-Mariano, and why nested models need Clark-West.
 - **The same on real data**, in the desktop app: four rival forecasts of US inflation, the demo
-  `forecast_comparison` (**File → Open demo project…**, then **Comparing forecasts**), which the class can rebuild from the
+  `forecast_comparison` (**File → Examples → Open demo project…**, then **Comparing forecasts**), which the class can rebuild from the
   **Forecast** menu.
 
 Each lab simulates its data from a model it states, so every answer is known in advance; the demo then shows the
@@ -51,7 +51,7 @@ What each part is for:
 | Part | Needed for |
 |---|---|
 | `pymetrix` | every lab; it brings NumPy, pandas, SciPy, statsmodels and matplotlib |
-| `[arch]` | lab F2's SPA, model confidence set and StepM, and **Forecast → Compare many forecasts** in the app |
+| `[arch]` | lab F2's SPA, model confidence set and StepM, and **Forecast → Evaluate → Compare many forecasts** in the app |
 | `[ml]` | lab F5's ridge and lasso (scikit-learn); not this session, but the rest of the pack |
 | `[qt]` | the desktop app (PySide6, about half the download) |
 | `jupyterlab` | a notebook program to open the labs in (pymetrix does not install one) |
@@ -118,7 +118,7 @@ app open on the demo. Run the cells named below yourself, on a projector, and le
 
 ### 0:00 Opening (10 minutes)
 
-Open the demo (**File → Open demo project…**, then **Comparing forecasts**). It opens on `forecasts`, a chart of the
+Open the demo (**File → Examples → Open demo project…**, then **Comparing forecasts**). It opens on `forecasts`, a chart of the
 forecasts and the outturns: each quarter's inflation from 2000Q1 to 2019Q4, and beside it the forecasts the mean, the
 AR(4) and the combination made of it a quarter before. Show **History**: every step is a dialog, and **Script**
 shows them as Python. Say what the four rivals are (the average of inflation so far, an AR(4), the AR(4) with the
@@ -226,10 +226,10 @@ numbers.
   which no normal density allows. The mean's forecasts fail too (p 0.00006) and are biased (mean error -0.61); the
   combination's pooled density fails least badly (p 0.027) and has the best log score (-1.95). Lab F4 takes
   densities further.
-- **If `arch` is installed:** **Forecast → Compare many forecasts** on all five backtests, variable `pi`, horizon 1:
+- **If `arch` is installed:** **Forecast → Evaluate → Compare many forecasts** on all five backtests, variable `pi`, horizon 1:
   the model confidence set keeps all five (each MCS p-value above 0.4, with the default seed). Eighty quarters
   cannot rank forecasts this close.
-- **Extension:** run the backtests to 2026Q2 (End 2026Q2 in **Forecast → Backtest**): over the 107 quarters the AR(4)
+- **Extension:** run the backtests to 2026Q2 (End 2026Q2 in **Forecast → Evaluate → Backtest**): over the 107 quarters the AR(4)
   edges past the combination (RMSE 1.64 against 1.65) and the mean falls behind (1.85). Ask what the pandemic's
   quarters do to squared-error comparisons.
 
@@ -245,33 +245,33 @@ and lab F4 (densities) for the following week.
 Every step of the demo is a dialog, so the class can rebuild it. **File → New session** starts afresh (or keep
 the demo open and name the new objects differently). The steps:
 
-1. **Data.** **File → Load example data…** and `us_macro`, the FRED snapshot the demo reads (save it as `data`).
+1. **Data.** **File → Examples → Load example data…** and `us_macro`, the FRED snapshot the demo reads (save it as `data`).
    **Data → Calculate series…**: `pi` = `400*dlog(pcepi)` (PCE inflation, annualised) and `gap` =
    `100*log(gdpc1/gdppot)` (the output gap against the CBO's potential).
 2. **Four models**, each with Start 1985Q1 and End 1999Q4 (the first origin's sample):
    - **Estimate → Equation…**: `pi ~ 1` (`mean`), `pi ~ pi[-1] + pi[-2] + pi[-3] + pi[-4]` (`ar`), and the same
      with `+ gap[-1]` (`pc`);
    - **Estimate → Time series → Exponential smoothing…**: series `pi`, no trend, no season (`ets`).
-3. **Forecast → Backtest…** for each: Start 1999Q4, End 2019Q3, Longest horizon 1 (`bt_mean`, `bt_ar`, `bt_pc`,
+3. **Forecast → Evaluate → Backtest…** for each: Start 1999Q4, End 2019Q3, Longest horizon 1 (`bt_mean`, `bt_ar`, `bt_pc`,
    `bt_ets`). Each origin's model is re-estimated on all the data from 1985Q1 (Advanced: Window 0, an expanding
    window). The
    result's views are **Accuracy** (RMSE, MAE, mean error), **Forecasts and outturns** (the forecasts against what
    happened), **Graph** (the RMSE by horizon), **Density scores** (log score, CRPS, coverage), **PIT**, **Tests**
    (Mincer-Zarnowitz, Berkowitz, Christoffersen) and **Forecasts** (every forecast and error).
-4. **Forecast → Compare backtests…**, variable `pi`, horizon 1, squared loss: `bt_mean` against `bt_ar` with
+4. **Forecast → Evaluate → Compare backtests…**, variable `pi`, horizon 1, squared loss: `bt_mean` against `bt_ar` with
    Diebold-Mariano and again with Clark-West (the first backtest is the smaller, nested model); `bt_ar` against
    `bt_pc` with Clark-West; `bt_ets` against `bt_ar` with Diebold-Mariano. For Diebold-Mariano a negative
    statistic favours the first backtest.
-5. **Forecast → Combine forecasts…**: the four backtests, method equal (`combination`). Inverse MSE and regression
+5. **Forecast → Evaluate → Combine forecasts…**: the four backtests, method equal (`combination`). Inverse MSE and regression
    weights are the other methods, estimated in real time; lab F3 compares them. Then **Compare backtests** of
    `combination` against `bt_ar`.
-6. **Forecast → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, variable `pi`, horizon 1
+6. **Forecast → Evaluate → Plot forecasts and outturns…**: `bt_mean`, `bt_ar` and `combination`, variable `pi`, horizon 1
    (`forecasts`): one chart with each backtest's forecasts beside the outturn, their RMSEs in the footnote.
-7. **Forecast → Compare many forecasts…** (needs `arch`): the model confidence set over any backtests chosen from
+7. **Forecast → Evaluate → Compare many forecasts…** (needs `arch`): the model confidence set over any backtests chosen from
    the list.
 
 **History** lists the steps and **Script** shows them as Python; **File → Export → Script…** saves them, so a
-student's work can be rerun and marked. Opening the demo again (**File → Reload demo project**) puts back the
+student's work can be rerun and marked. Opening the demo again (**File → Examples → Reload demo project**) puts back the
 demo as it first was.
 
 ## 4. Common problems

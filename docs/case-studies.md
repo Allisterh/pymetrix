@@ -149,7 +149,7 @@ there. Undo takes the tick back, and Redo gives it again.
 
 With `demo: consumption` in the front matter, the case study starts from that demo project
 (`pymetrix.demos()` lists them). The panel offers to open it, and **Start over** opens it again as it first was.
-Either asks to save unsaved work first, as File → Open demo project does. (With a pymetrix before extension API
+Either asks to save unsaved work first, as File → Examples → Open demo project does. (With a pymetrix before extension API
 1.7 the panel cannot open a demo itself, and says where to find it in the File menu.)
 Choose a demo that does not already hold the results your steps make, or their ticks will show at once: the
 consumption demo, US data from FRED with its series c, y, w and r, already holds static, dynamic, ecm, rolling and
