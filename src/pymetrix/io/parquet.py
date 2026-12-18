@@ -60,6 +60,9 @@ def read_parquet(path: Any, columns: Any = None, where: str | None = None, span:
     whole, as it always was."""
     from pathlib import Path
 
+    from .selection import refuse_url
+
+    refuse_url(path)
     if columns is not None or where is not None or span is not None or (isinstance(path, (str, Path)) and Path(path).is_dir()):
         from .selection import read_selected
 

@@ -103,6 +103,11 @@
 - **Rows where naming something the data do not have** (`year` on quarterly data, whose axis is `time`) stopped with
   pandas' `UndefinedVariableError`; it is now a `SpecificationError` that names the axes a condition can use.
 
+- **Object-store addresses are refused at once.** `pymetrix.io.scan("gs://...")` waited over 100 seconds on the
+  bucket, and an `s3://` address made pyarrow ask AWS for credentials. `scan`, `fingerprint`, `read_part` and
+  `Dataset.read` of Parquet now refuse an address with a scheme (`s3://`, `gs://`, `https://`...) with a `DataError`
+  saying that pymetrix reads files on this machine or a mounted drive.
+
 ### Reports
 
 - **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the
