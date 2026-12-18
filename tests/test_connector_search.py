@@ -65,6 +65,9 @@ ROUTES = [  # (a pattern in the URL, the fixture): the first that matches answer
 @pytest.fixture()
 def net(monkeypatch, tmp_path):
     """Every request answered from a fixture (and counted); a fresh PYMETRIX_HOME, so a fresh cache; no FRED key."""
+    from pymetrix import catalogues
+
+    catalogues._forget()  # the catalogues' answers remembered in this process by an earlier test (clear_cache counts them)
     monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("FRED_API_KEY", raising=False)
     C.set_api_key("fred", None)
