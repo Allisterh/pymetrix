@@ -770,6 +770,7 @@ def test_gate5_demo_three_ways(name, tmp_path, tmp_path_factory, monkeypatch):
     project = save_project(session, tmp_path / f"{name}.pymx")
     opened, warned = _reopen(project)
     assert not warned, warned
+    opened.compute()  # a step that took 2 s or more (EXPENSIVE) is deferred on opening in Manual mode: the app's Compute
     _agree(a, gate5_summary(opened.objects), "c")
     monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path_factory.mktemp("another_user")))
     stranger = load_project(project)  # no code typed in a demo: every step runs, the saved results are not trusted
