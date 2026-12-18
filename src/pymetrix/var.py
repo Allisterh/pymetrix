@@ -21,7 +21,7 @@ from pymetrix._lazy import stats as sps
 
 from ._lineage import SHOCKS_AND_PARAMETERS, SHOCKS_ONLY, records_forecast
 from ._lineage import intervals as _intervals
-from ._api import api, call_migration, complement, renamed_arguments, renamed_call
+from ._api import api, call_migration, check_coverage, complement, renamed_arguments, renamed_call
 from ._capture import (
     _sample_fields,
     data_fingerprint,
@@ -882,15 +882,15 @@ class FittedVAR:
 
         return heteroskedasticity_svar(self, breaks)
 
-    @renamed_arguments(target="normalise_on", alpha=("coverage", complement))
+    @renamed_arguments(alpha=("coverage", complement))
     @api(version=3)
     def proxy_svar(self, data: Dataset, instrument: str, normalise_on: str | None = None, periods: int = 20,
                    scale: Literal["sd", "unit"] = "sd", draws: int = 500, block: int | None = None, coverage: float = 0.95,
                    seed: int = 0) -> Any:
         """The shock of ``normalise_on`` (default: the VAR's first variable) identified by the external ``instrument``:
         its impact, responses with moving-block bootstrap bands, and the first stage (see ``pymetrix.proxy``). With
-        ``scale="unit"`` the shock moves ``normalise_on`` by one on impact. (``normalise_on`` was called ``target``; the
-        old name still works, with a DeprecationWarning.)"""
+        ``scale="unit"`` the shock moves ``normalise_on`` by one on impact. (``normalise_on`` was called ``target``
+        before 0.1.0a14; projects saved with that name replay.)"""
         from .proxy import proxy_svar
 
         return proxy_svar(self, data, instrument, normalise_on, periods, scale, draws, block, coverage, seed)
@@ -1349,8 +1349,7 @@ class FittedVAR:
         result = _historical(A, P, U, a.Y, baseline, a.index, self.variables, self.shocks, _scheme_label(self.identification))
         if not draws and bootstrap is None:
             return with_provenance(result, self.provenance, identification=_scheme_label(self.identification))
-        if not 0 < alpha < 1:
-            raise SpecificationError(f"coverage is between 0 and 1, e.g. 0.95; got {complement(alpha):g}")
+        check_coverage(complement(alpha))
         report, how = None, "percentile"
         own = type(self)._hd_draws is FittedVAR._hd_draws  # a Bayesian VAR's bands come from its posterior draws
         if bootstrap is not None:

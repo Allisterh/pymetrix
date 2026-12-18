@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import numpy as np
 import pandas as pd
 
-from .._api import api, renamed_arguments
+from .._api import api
 from .._calendar import calendar_grid
 from ..errors import DataError, NotFoundError
 from ..expr import ExpressionError, evaluate, parse_expression
@@ -511,7 +511,6 @@ class Dataset:
         out = Dataset(data.frame, data.axes, data.variables, data.flags, replace(data.meta, vintage=request))
         return _renamed_on_reading(out, names) if names else out
 
-    @renamed_arguments(target="path")
     def write(self, path: str, **kw: Any) -> None:
         from ..io import write
 

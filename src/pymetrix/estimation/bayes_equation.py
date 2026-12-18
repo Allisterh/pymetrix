@@ -48,6 +48,9 @@ class FittedBayesEquation(FittedEquation):
     def posterior(self, coverage: float = 0.9) -> pd.DataFrame:
         """Mean, standard deviation, median, highest-posterior-density interval, R-hat, effective sample size and the
         Monte Carlo standard error of the mean (MCSE: s.d. / sqrt(ESS)) of each parameter."""
+        from .._api import check_coverage
+
+        check_coverage(coverage)
         from ..mcmc import hpd, rhat
 
         d = self.draws

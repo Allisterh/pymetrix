@@ -25,7 +25,7 @@ __all__ = ["BackendResult", "attach_verbs", "coefficients", "deprecated_alias", 
 class deprecated_alias:
     """A class attribute that reads another attribute, warning that the old name is deprecated::
 
-        result = deprecated_alias("backend_result", "result")
+        replications = deprecated_alias("draws", "replications", since="0.1.0a23", why="replications is its old name")
     """
 
     def __init__(self, new: str, old: str, since: str = "0.1.0a9",

@@ -234,11 +234,12 @@ class BreuschGodfrey(Test):
     as Durbin-Watson: statsmodels' ``acorr_breusch_godfrey`` on OLS of sqrt(w) y on sqrt(w) X.
 
     Convention: the auxiliary regression has exactly the equation's regressors (Breusch 1978, Godfrey 1978; Greene,
-    Econometric Analysis, 8th ed., chapter 20), all n observations with the missing initial lags of the residuals set to zero,
-    and R-squared is measured about the residuals' mean. With a constant in the equation statsmodels gives the same
-    number. Without one, statsmodels' ``acorr_breusch_godfrey`` adds a constant to the auxiliary regression, which
-    changes the statistic; ``auxiliary_constant=True`` does the same (it changes nothing when the equation has a
-    constant).
+    Econometric Analysis, 8th ed., chapter 20), all n observations with the missing initial lags of the residuals set to zero.
+    With a constant in the auxiliary regression, R-squared is measured about the residuals' mean, and statsmodels
+    gives the same number. Without one (an equation without a constant), it is the uncentred R-squared, 1 - e'e/u'u,
+    as Stata's ``estat bgodfrey`` computes it (before 0.1.0a30 it was measured about the residuals' mean here too).
+    statsmodels' ``acorr_breusch_godfrey`` instead adds a constant to the auxiliary regression, which changes the
+    statistic; ``auxiliary_constant=True`` does the same (it changes nothing when the equation has a constant).
 
     The details give the F form, as statsmodels' ``acorr_breusch_godfrey`` and EViews: the F test that the lags'
     coefficients in the auxiliary regression are zero, on ``lags`` and n - (regressors + lags) degrees of freedom; it
@@ -304,7 +305,8 @@ class BreuschGodfrey(Test):
         Z = np.column_stack([X, lagged])
         e = u - Z @ np.linalg.lstsq(Z, u, rcond=None)[0]
         ssr = float(e @ e)
-        r2 = 1 - ssr / np.sum((u - u.mean()) ** 2)
+        total = np.sum((u - u.mean()) ** 2) if _has_constant(Z) else float(u @ u)  # uncentred without a constant, as Stata
+        r2 = 1 - ssr / total
         stat = float(n * r2)
         df_f = n - int(np.linalg.matrix_rank(Z))
         F = ((_ssr(u, X) - ssr) / p) / (ssr / df_f)

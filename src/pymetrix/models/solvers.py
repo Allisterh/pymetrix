@@ -12,13 +12,11 @@ from typing import Annotated, Any, ClassVar, Literal, Protocol
 
 import numpy as np
 
-from ..errors import PyMetrixError
 from ..forms import Widget
 from ..plugins import register
 
 
-class ModelError(PyMetrixError, ValueError):
-    """A model could not be built or solved."""
+from ..errors import ModelError  # noqa: E402,F401 (defined in pymetrix.errors; imported from here too)
 
 
 class PeriodSystem(Protocol):

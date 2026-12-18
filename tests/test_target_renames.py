@@ -1,5 +1,6 @@
-"""No API argument or dialog field is named ``target``: each was renamed, and the old name still works (with a
-DeprecationWarning for keywords, silently for saved settings, calls and dialog steps)."""
+"""No API argument or dialog field is named ``target``: each was renamed in 0.1.0a9 or 0.1.0a14. The old keywords and
+attributes, deprecated since, were removed in 0.1.0a30 (before then they worked with a DeprecationWarning); saved
+settings, calls, dialog steps and results with the old names still open and replay, silently."""
 
 import warnings
 
@@ -20,15 +21,15 @@ def _data(T=120, seed=0):
                                            index=pd.period_range("1990Q1", periods=T, freq="Q", name="time")))
 
 
-def _old(match):
-    return pytest.warns(DeprecationWarning, match=f"'target' of {match} is now called")
+def _removed():
+    return pytest.raises(TypeError)  # an unexpected keyword, or the argument it named missing
 
 
-def test_settings_take_the_old_keyword_and_read_old_saved_fields():
-    with _old(r"BMA\(\)"):
-        assert BMA(target="y", candidates=("x",)).outcome == "y"
-    with _old(r"MaxShare\(\)"):
-        assert MaxShare(target="tfp").variable == "tfp"
+def test_settings_refuse_the_old_keyword_and_read_old_saved_fields():
+    with _removed():
+        BMA(target="y", candidates=("x",))
+    with _removed():
+        MaxShare(target="tfp")
     for value, new in ((BMA("y", ("x", "z")), "outcome"), (MaxShare("tfp", horizon=12), "variable")):
         saved = encode(value)
         saved["target"] = saved.pop(new)  # as a project saved before the rename has it
@@ -37,7 +38,7 @@ def test_settings_take_the_old_keyword_and_read_old_saved_fields():
             assert decode(saved) == value
 
 
-def test_functions_take_the_old_keyword():
+def test_functions_refuse_the_old_keyword():
     from pymetrix.adapters.statsmodels import pymetrix_name
     from pymetrix.help import help_page
     from pymetrix.proxy import proxy_impact
@@ -45,28 +46,27 @@ def test_functions_take_the_old_keyword():
 
     data = _data()
     fit = Equation("y ~ x").fit(data)
-    with _old(r"run_test\(\)"):
-        old = run_test(target=fit, test="jarque_bera")
-    assert old.statistic == run_test(fit, "jarque_bera").statistic
-    with _old(r"available_tests\(\)"):
-        assert available_tests(target=fit) == available_tests(fit)
-    with _old(r"help_page\(\)"):
-        assert help_page(target=Equation).title == help_page(Equation).title
-    with _old(r"pymetrix_name\(\)"):
-        assert pymetrix_name("ar.L2", target="y") == "y[-2]" == pymetrix_name("ar.L2", "y")
+    with _removed():
+        run_test(target=fit, test="jarque_bera")
+    with _removed():
+        available_tests(target=fit)
+    with _removed():
+        help_page(target=Equation)
+    with _removed():
+        pymetrix_name("ar.L2", target="y")
+    assert pymetrix_name("ar.L2", "y") == "y[-2]"
     rng = np.random.default_rng(1)
     U, z = rng.normal(size=(200, 2)), rng.normal(size=200)
-    with _old(r"proxy_impact\(\)"):
-        old = proxy_impact(U, z, target=0, sigma=np.eye(2))
-    assert old == pytest.approx(proxy_impact(U, z, 0, np.eye(2)))
+    with _removed():
+        proxy_impact(U, z, target=0, sigma=np.eye(2))
 
 
 def test_writing_a_dataset_takes_path(tmp_path):
     data = _data(T=8)
     data.write(str(tmp_path / "new.csv"))
-    with _old(r"Dataset\.write\(\)"):
+    assert (tmp_path / "new.csv").exists()
+    with _removed():
         data.write(target=str(tmp_path / "old.csv"))
-    assert (tmp_path / "new.csv").read_text() == (tmp_path / "old.csv").read_text()
 
 
 def test_backtest_takes_variable_and_replays_old_calls():
@@ -76,9 +76,8 @@ def test_backtest_takes_variable_and_replays_old_calls():
     data = _data()
     fit = Equation("y ~ x").fit(data)
     new = backtest(fit, data, ("2010Q1", "2012Q4"), horizon=2, variable="out")
-    with _old(r"backtest\(\)"):
-        old = backtest(fit, data, ("2010Q1", "2012Q4"), horizon=2, target="out")
-    pd.testing.assert_frame_equal(old.errors, new.errors)
+    with _removed():
+        backtest(fit, data, ("2010Q1", "2012Q4"), horizon=2, target="out")
     assert set(new.errors["variable"]) == {"out"}
 
     s = Session()
@@ -118,7 +117,7 @@ def test_the_dialogs_run_under_their_new_field_names():
     assert "data.correlogram('y', lags=4)" in s.history[-3].code and "fit.test('jarque_bera')" in s.history[-2].code
 
 
-def test_results_name_their_dependent_variable_and_keep_target_as_an_old_name():
+def test_results_name_their_dependent_variable_and_read_target_when_saved_with_it():
     import pickle
 
     from pymetrix.ardl import FittedARDL
@@ -127,15 +126,11 @@ def test_results_name_their_dependent_variable_and_keep_target_as_an_old_name():
     data = _data()
     fit = Equation("y ~ x").fit(data)
     assert fit.dependent == "y" == Equation("y ~ x").dependent
-    with pytest.warns(DeprecationWarning, match=r"FittedEquation\.target is deprecated .* use \.dependent"):
-        assert fit.target == "y"
-    with pytest.warns(DeprecationWarning, match=r"Equation\.target is deprecated"):
-        assert Equation("y ~ x").target == "y"
+    assert not hasattr(fit, "target") and not hasattr(Equation("y ~ x"), "target")  # removed in 0.1.0a30
 
     psvar = VAR(["y", "x"], lags=1).fit(data).proxy_svar(data, "z", draws=0)
     assert psvar.normalise_on == "y"
-    with pytest.warns(DeprecationWarning, match=r"ProxySVAR\.target is deprecated .* use \.normalise_on"):
-        assert psvar.target == "y"
+    assert not hasattr(psvar, "target")
     # a result pickled (as projects cache slow steps) before the rename has its old field name
     for obj, new in ((psvar, "normalise_on"), (object.__new__(FittedARDL), "dependent")):
         state = dict(obj.__dict__)
@@ -159,13 +154,11 @@ def test_records_rename_target_and_read_what_was_saved_with_it():
                                  "arguments": {"data": {"$ref": "data"}}, "output": "fit"}})
     from pymetrix.codec import Ref
 
-    assert step.receiver == Ref("eq")
-    with pytest.warns(DeprecationWarning, match=r"Call\.target is deprecated .* use \.receiver"):
-        assert step.target == Ref("eq")
+    assert step.receiver == Ref("eq") and not hasattr(step, "target")
     nested = {"function": "pymetrix:equation.fit", "version": 1, "target": {"$ref": "eq"}, "arguments": {}}
     assert _inner_call(nested).receiver == {"$ref": "eq"}
-    with _old(r"Call\(\)"):
-        assert Call("pymetrix:equation.fit", 1, target={"$ref": "eq"}).receiver == {"$ref": "eq"}
+    with _removed():
+        Call("pymetrix:equation.fit", 1, target={"$ref": "eq"})
 
     # a style call: its kind, from a dict saved before the rename (a result file, a house style)
     old = {"target": "set", "where": [0, "left"], "props": {"ylabel": "%"}}
@@ -173,22 +166,18 @@ def test_records_rename_target_and_read_what_was_saved_with_it():
         warnings.simplefilter("error")
         figure = replace(_data(T=8).plot("y"), style=(old,))
     assert figure.style[0] == StyleCall("set", (0, "left"), {"ylabel": "%"}) and figure.style[0].to_dict()["kind"] == "set"
-    with pytest.warns(DeprecationWarning, match=r"StyleCall\.target is deprecated .* use \.kind"):
-        assert figure.style[0].target == "set"
+    assert not hasattr(figure.style[0], "target")
 
     # a model's equations: the variable each determines
     first = templates.new_keynesian().model.model_equations[0]
-    assert first.dependent == "y"
-    with pytest.warns(DeprecationWarning, match=r"ModelEquation\.target is deprecated .* use \.dependent"):
-        assert first.target == "y"
+    assert first.dependent == "y" and not hasattr(first, "target")
 
 
 def test_require_dependent_was_require_target():
     from pymetrix.expr import ExpressionError
 
     assert Equation("y ~ x").require_dependent() == "y"
-    with pytest.warns(DeprecationWarning, match=r"require_target\(\) is deprecated .* use \.require_dependent\(\)"):
-        assert Equation("y ~ x").require_target() == "y"
+    assert not hasattr(Equation("y ~ x"), "require_target")  # removed in 0.1.0a30
     with pytest.raises(ExpressionError, match="exactly one current-period variable"):
         Equation("y + z ~ x").require_dependent()
 
@@ -204,7 +193,7 @@ def _named_target(fn):
 
 def test_no_public_function_or_dialog_field_is_named_target():
     """The standing rule: no recorded call, public function or method, or dialog field takes an argument named
-    ``target`` (the old names live on only as deprecated aliases, outside the signatures)."""
+    ``target`` (the old names live on only in the migrations of saved settings, calls and steps)."""
     import dataclasses
     import inspect
 
@@ -229,4 +218,4 @@ def test_no_public_function_or_dialog_field_is_named_target():
                 found += [f"{module.__name__}.{name}.{m}" for m, f in vars(obj).items()
                           if not m.startswith("_") and callable(f) and _named_target(f)]
     assert len(API_CALLS) > 200 and len(COMMANDS) > 150
-    assert not found, f"arguments named target (rename them, keeping the old name with renamed_arguments): {found}"
+    assert not found, f"arguments named target (rename them, migrating saved calls and steps): {found}"

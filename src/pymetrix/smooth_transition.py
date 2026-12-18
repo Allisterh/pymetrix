@@ -32,7 +32,6 @@ from ._api import api, complement, renamed_arguments, renamed_call
 from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
-from .results import deprecated_alias
 from ._random import generator as make_rng
 
 if TYPE_CHECKING:
@@ -174,7 +173,6 @@ class FittedSmoothTransitionAR:
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def variables(self) -> list[str]:

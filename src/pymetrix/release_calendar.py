@@ -42,7 +42,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import PyMetrixError, SpecificationError
+from .errors import DataError, PyMetrixError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -53,7 +53,7 @@ __all__ = ["ReleaseCalendar", "ReleaseCalendarError"]
 COLUMNS = ("series", "period", "date", "release")
 
 
-class ReleaseCalendarError(PyMetrixError, ValueError):
+class ReleaseCalendarError(DataError):  # so a PyMetrixError and a ValueError, as before
     """A release calendar that cannot be built or read as asked (a table without the columns it needs)."""
 
 

@@ -79,7 +79,7 @@ IN_ORDER = "as released"  # the store's news order when the news is figure by fi
 ALL_AT_ONCE = "all at once (a factor model's Kalman filter)"  # a factor model's news, which has no order
 
 
-class NowcastRefreshError(PyMetrixError, ValueError):
+class NowcastRefreshError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
     """A refresh that cannot run as specified (an unreadable specification, a model of an unknown type)."""
 
 

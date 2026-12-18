@@ -508,6 +508,9 @@ class ForecastRound:
         forecast recorded are its own quantiles; any other is normal, from the standard error, which is exact for a
         normal forecast and an approximation otherwise (said so), and is cut at a range the forecast was conditioned on
         (said so) in periods judgement left alone."""
+        from ._api import check_coverages
+
+        check_coverages(coverages)
         from scipy import stats
 
         frame = self.paths.copy()
@@ -2041,6 +2044,9 @@ class Backtest:
     def interval_test(self, variable: str, horizon: int = 1, coverage: float = 0.9) -> TestResult:
         """Christoffersen test of the central ``coverage`` predictive intervals: the right share of outcomes falls
         outside them, and the misses do not cluster."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         from .stats.evaluation import christoffersen
 
         u = self.pit(variable, horizon)
@@ -2055,6 +2061,9 @@ class Backtest:
     def evaluation(self, variables: Sequence[str] | None = None, coverage: float = 0.9) -> Table:
         """The tests of each variable and horizon at a glance (p-values): Mincer-Zarnowitz efficiency, and for
         density forecasts the Berkowitz test of the PITs and the Christoffersen test of the ``coverage`` intervals."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         e = self.errors.dropna(subset=["error"])
         names = list(variables) if variables else list(dict.fromkeys(e["variable"]))
         dens = self._has_density()
@@ -2153,7 +2162,6 @@ class Backtest:
         return f"<Backtest {self.label}: {origins} origins, horizons 1-{self.errors['horizon'].max() if len(self.errors) else 0}>"
 
 
-@renamed_arguments(target="variable")
 @api("pymetrix:backtest", version=2)
 def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int = 8, vintages: Mapping[Any, Dataset] | None = None,
              variable: str | None = None, label: str = "", window: int | None = None) -> Backtest:

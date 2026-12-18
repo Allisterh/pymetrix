@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from dataclasses import replace, dataclass, field
 from typing import Any, ClassVar
 
-from .._api import renamed_arguments
 from ..errors import NotFoundError, SpecificationError
 from ..output import Table
 
@@ -87,7 +86,6 @@ def all_tests() -> list[str]:
     return sorted(registry("tests").labels(available_only=False))
 
 
-@renamed_arguments(target="obj")
 def available_tests(obj: Any) -> list[str]:
     """The names of the tests that apply to a result, as `run_test` takes them."""
     from ..plugins import registry
@@ -110,7 +108,6 @@ def _missing_settings(cls: type, args: tuple[Any, ...], opts: Mapping[str, Any])
     return [p.name for p in params if p.default is p.empty and p.kind is not p.VAR_KEYWORD and p.name not in given]
 
 
-@renamed_arguments(target="obj")
 def run_test(obj: Any, test: str | Test, *args: Any, **opts: Any) -> TestResult:
     """Run a test on a result, by name with its options or as a test object."""
     if isinstance(test, str):

@@ -21,7 +21,6 @@ from ..errors import SpecificationError
 from ..estimation import Equation, FittedEquation
 from ..expr import Expr, Name, Num, diff, evaluate
 from ..metadata import Param, Provenance, Role
-from ..results import deprecated_alias
 from .scenario import Scenario
 from .solution import Solution
 from ._layer import layer
@@ -42,7 +41,6 @@ class ModelEquation:
             state["dependent"] = state.pop("target")
         self.__dict__.update(state)
 
-    target = deprecated_alias("dependent", "target", why="the variable the equation determines; target is its old name")
 
 
 @dataclass(frozen=True)

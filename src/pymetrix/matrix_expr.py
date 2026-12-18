@@ -37,7 +37,6 @@ from typing import Any
 import numpy as np
 
 from ._api import api
-from .errors import SpecificationError
 from .matrix import LU, QR, QZ, SVD, Eig, Matrix, Schur
 
 __all__ = ["ALLOWED_BUILTINS", "ExpressionError", "ExpressionPreview", "MATRIX_ATTRIBUTES", "MATRIX_EXPRESSION", "NotAllowed",
@@ -117,9 +116,7 @@ _NUMERIC = (bool, int, float, complex, str, type(None), range, slice, Matrix)
 _ATTRIBUTE = "__pymetrix_attribute__"  # the name the guarded attribute access runs under (no expression can write it)
 
 
-class ExpressionError(SpecificationError):
-    """A matrix expression that cannot be run: not an expression, a name that is not there, or a construct that is
-    not allowed."""
+from .errors import ExpressionError  # noqa: E402,F401 (one class for formulas and matrix expressions, in pymetrix.errors)
 
 
 def _parse(text: str) -> ast.Expression:

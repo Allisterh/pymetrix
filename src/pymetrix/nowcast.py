@@ -566,8 +566,9 @@ class NowcastDensity:
         self.__dict__.update(state)
 
     def __post_init__(self) -> None:
-        if not 0 < self.coverage < 1:
-            raise SpecificationError(f"coverage is a probability between 0 and 1, e.g. 0.9 for 90%; got {self.coverage}")
+        from ._api import check_coverage
+
+        check_coverage(self.coverage)
         if self.bands not in BANDS:
             raise SpecificationError(f"bands is {' or '.join(map(repr, BANDS))}, not {self.bands!r}")
         if self.bands == PAST_ERRORS:
@@ -581,6 +582,10 @@ class NowcastDensity:
     def interval(self, coverage: float | None = None) -> pd.DataFrame:
         """The central interval with probability ``coverage`` (default the density's own): columns lower and upper.
         Normal (forecast plus and minus the normal quantile times ``se``), or from past errors (``with_past_errors``)."""
+        from ._api import check_coverage
+
+        if coverage is not None:
+            check_coverage(coverage)
         c = self.coverage if coverage is None else float(coverage)
         if self.bands == PAST_ERRORS:
             bounds = [error_band(self.past_errors[str(p)], c) for p in self.forecast.index]
@@ -976,6 +981,9 @@ class FittedBridge:
         indicator's AR model, carried through the aggregation and the equation by the delta method (exact when the
         equation is linear in the indicators). The AR forecast errors are correlated across horizons through the AR's
         moving-average weights and across indicators as their residuals are; the AR coefficients are taken as known."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         import re
 
         from .data import Dataset
@@ -1415,6 +1423,9 @@ class FittedDynamicFactor(BackendResult):
         the smoothed prediction (``get_prediction(...).var_pred_mean``), the uncertainty of the factors and the
         idiosyncratic terms given all the data. The parameters are taken as known (their estimation error is not in
         it), so the bands are narrower than the nowcast's error out of sample: check them with a backtest."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         end = self._end_month(through)
         pred = self.result.get_prediction(end=end, information_set="smoothed")
         mean = pred.predicted_mean

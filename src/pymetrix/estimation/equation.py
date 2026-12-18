@@ -21,7 +21,6 @@ from .._api import api
 from ..expr import BinOp, Call, Coef, Expr, ExpressionError, Num, parse_equation
 from ..expr.nodes import Level, Neg, add, mul
 from ..metadata import Param
-from ..results import deprecated_alias
 from .families import Family, Gaussian
 
 if TYPE_CHECKING:
@@ -220,7 +219,6 @@ class Equation:
         current = {n.id for n in self.lhs.refs() if n.lag == 0}
         return next(iter(current)) if len(current) == 1 else None
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     def require_dependent(self) -> str:
         """The dependent variable, or an error when the left-hand side has none or several."""
@@ -230,14 +228,6 @@ class Equation:
                 f"the left-hand side of {self.text!r} must contain exactly one current-period variable"
             )
         return dependent
-
-    def require_target(self) -> str:
-        """Deprecated: the old name of ``require_dependent``."""
-        import warnings
-
-        warnings.warn("Equation.require_target() is deprecated since pymetrix 0.1.0a9; use .require_dependent()",
-                      DeprecationWarning, stacklevel=2)
-        return self.require_dependent()
 
     @property
     def label(self) -> str:

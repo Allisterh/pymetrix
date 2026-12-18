@@ -11,11 +11,9 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 
-from ..errors import SpecificationError
 
 
-class ExpressionError(SpecificationError):
-    """An expression or equation could not be parsed, evaluated or used."""
+from ..errors import ExpressionError  # noqa: E402,F401 (one class for formulas and matrix expressions, in pymetrix.errors)
 
 
 PRIMITIVES = frozenset({"log", "exp", "sqrt", "abs", "sign", "step", "not",  # step(x): 1 where x >= 0, else 0; not(x): 1 where x is 0

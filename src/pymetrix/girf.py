@@ -397,8 +397,10 @@ def generalised_irf(sim: _Simulator, shock: Any = None, size: Any = 1.0, history
         raise SpecificationError(sim.evolve_ok)
     if int(periods) < 0 or int(draws) < 2:
         raise SpecificationError("periods must be 0 or more and draws at least 2")
-    if bands and not 0 < coverage < 1:
-        raise SpecificationError("coverage is between 0 and 1")
+    if bands:
+        from ._api import check_coverage
+
+        check_coverage(coverage)
     if bands and sim.draws is None:
         raise SpecificationError(f"{sim.label} has no parameter draws for bands")
     K = len(sim.variables)

@@ -31,7 +31,6 @@ from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
 from .plugins import register
-from .results import deprecated_alias
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -178,7 +177,6 @@ class FittedThresholdAR:
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def variables(self) -> list[str]:

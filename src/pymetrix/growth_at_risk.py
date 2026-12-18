@@ -197,7 +197,6 @@ class GrowthAtRisk:
             state["dependent"] = state.pop("target")
         self.__dict__.update(state)
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
 
 GrowthAtRisk.__init__ = renamed_arguments(predictors="regressors")(GrowthAtRisk.__init__)  # type: ignore[method-assign]

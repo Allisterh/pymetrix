@@ -26,7 +26,6 @@ from ..errors import NotFoundError, SpecificationError
 from ..expr import BinOp, Coef, Expr, Name, Num, diff
 from ..metadata import Param, Role
 from ..output import Table, bounds_text
-from ..results import deprecated_alias
 
 if TYPE_CHECKING:
     from ..estimation import Equation
@@ -162,7 +161,6 @@ class SystemEquation:
             state["dependent"] = state.pop("target")
         self.__dict__.update(state)
 
-    target = deprecated_alias("dependent", "target", why="the variable the equation determines; target is its old name")
 
 
 @dataclass(frozen=True, eq=False)

@@ -176,8 +176,9 @@ def quantile_bands(values: np.ndarray, coverage: float) -> tuple[np.ndarray, np.
 
 
 def check_coverage(coverage: float) -> None:
-    if not 0 < coverage < 1:
-        raise SpecificationError(f"coverage is between 0 and 1, e.g. 0.68; got {coverage}")
+    from ._api import check_coverage as check
+
+    check(coverage)
 
 
 def band_source(fit: FittedMSVAR, draws: int) -> str:

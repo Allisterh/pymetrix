@@ -80,15 +80,11 @@ def test_the_dialog_with_a_variable_to_normalise_on():  # the call builder once 
     assert s.objects["proxy"].normalise_on == "x"
 
 
-def test_the_old_name_target_still_works():
+def test_the_old_keyword_target_was_removed():
     data = _data(T=300, seed=5)
     var = VAR(["r", "x", "p"], lags=1).fit(data)
-    new = var.proxy_svar(data, "z", normalise_on="x", scale="unit", draws=0)
-    with pytest.warns(DeprecationWarning, match="'target' .* is now called 'normalise_on'"):
-        old = var.proxy_svar(data, "z", target="x", scale="unit", draws=0)
-    assert old.impact.to_numpy() == pytest.approx(new.impact.to_numpy(), rel=1e-12) and old.normalise_on == "x"
-    with pytest.raises(TypeError, match="both"):
-        var.proxy_svar(data, "z", target="x", normalise_on="x")
+    with pytest.raises(TypeError, match="target"):  # deprecated in 0.1.0a14, removed in 0.1.0a30
+        var.proxy_svar(data, "z", target="x", scale="unit", draws=0)
 
 
 def test_old_scripts_calls_and_dialog_steps_replay():
@@ -103,9 +99,9 @@ def test_old_scripts_calls_and_dialog_steps_replay():
     s = Session()
     s.objects["data"] = data
     s.objects["var"] = VAR(["r", "x", "p"], lags=1).fit(data)
-    with warnings.catch_warnings():  # a recorded script typed with the old keyword: recorded under the new name
-        warnings.simplefilter("ignore", DeprecationWarning)
-        s.run_code('ps = var.proxy_svar(data, "z", target="x", draws=0)')
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", DeprecationWarning)
+        s.run_code('ps = var.proxy_svar(data, "z", normalise_on="x", draws=0)')
     arguments = s.history[-1].command.arguments
     assert arguments["normalise_on"] == "x" and "target" not in arguments and s.history[-1].command.version == 3
     assert "normalise_on='x'" in s.history[-1].code

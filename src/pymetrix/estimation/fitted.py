@@ -17,7 +17,7 @@ from ..errors import SpecificationError
 from ..expr import Coef, Expr, diff, evaluate
 from ..metadata import Provenance
 from ..output import Table
-from ..results import BackendResult, deprecated_alias
+from ..results import BackendResult
 from .params import Params
 from .weak_iv import MONTIEL_OLEA_PFLUEGER, STAIGER_STOCK  # the cut-offs, importable from here as before
 from .weak_iv import stock_yogo_notes as _stock_yogo_notes
@@ -30,8 +30,9 @@ if TYPE_CHECKING:
 
 
 class _Extra(dict):
-    """``extra``, where the library's result object used to be kept (``extra["arch"]``, ``extra["linearmodels"]``):
-    those keys still work, with a warning, and read ``backend_result``."""
+    """``extra``: a missing key raises ``NotFoundError``. The library's result object was kept here before 0.1.0a9
+    (``extra["arch"]``, ``extra["linearmodels"]``); a result saved then has it moved to ``backend_result`` as it
+    loads, and those keys are no longer read (use ``backend_result``)."""
 
     _LEGACY = ("arch", "linearmodels")
 
@@ -40,12 +41,6 @@ class _Extra(dict):
         self._owner = owner
 
     def __missing__(self, key: str) -> Any:
-        if key in self._LEGACY and getattr(self._owner, "backend_result", None) is not None:
-            import warnings
-
-            warnings.warn(f'extra["{key}"] is deprecated since pymetrix 0.1.0a9; use .backend_result (the library\'s own object, '
-                          "which is not saved with projects)", DeprecationWarning, stacklevel=2)
-            return self._owner.backend_result
         from ..errors import NotFoundError
 
         raise NotFoundError(key)
@@ -76,10 +71,20 @@ class FittedEquation(BackendResult):
         for k in legacy:
             extra.pop(k)
         object.__setattr__(self, "extra", _Extra(extra, self))
+        self._interval_df()
 
     def __setstate__(self, state: dict[str, Any]) -> None:
         super().__setstate__(state)
         object.__setattr__(self, "extra", _Extra(dict(self.extra or {}), self))
+        self._interval_df()
+
+    def _interval_df(self) -> None:
+        """``params.interval`` with t critical values on the residual degrees of freedom, as the summary's p-values."""
+        from .params import PointEstimate
+
+        df = (self.stats or {}).get("df_resid")
+        if isinstance(self.params, PointEstimate) and df:
+            self.params.with_df(df)
 
     @property
     def name(self) -> str:
@@ -89,7 +94,6 @@ class FittedEquation(BackendResult):
     def dependent(self) -> str | None:
         return self.equation.dependent
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     def residual_expression(self) -> Expr:
         return self.equation.residual_expression(self.params.as_dict())
@@ -156,7 +160,10 @@ class FittedEquation(BackendResult):
         from .ml import NOT_WITH_SAMPLING_WEIGHTS
 
         invalid = NOT_WITH_SAMPLING_WEIGHTS if len(weighting) > 1 else ()  # NaN with sampling weights: said in the caution
-        notes += [f"{STAT_LABELS.get(k, k)}: {self.stats[k]:.4f}" for k in shown if k in self.stats
+        eq = self.equation
+        uncentred = eq.form == "linear" and not eq.intercept and not eq.fixed_effects  # 1 - SSR/Σy², as Stata labels it
+        labels = {**STAT_LABELS, "r2": "R-squared (uncentred)"} if uncentred else STAT_LABELS
+        notes += [f"{labels.get(k, k)}: {self.stats[k]:.4f}" for k in shown if k in self.stats
                   and not (k in invalid and self.stats[k] != self.stats[k])]
         notes += weighting[1:]
         stat = "t" if df else "z"

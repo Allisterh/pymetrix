@@ -21,7 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, Any, ClassVar
 
-from ..errors import PyMetrixError, SpecificationError
+from ..errors import SpecificationError
 from ..forms import FieldSpec, Widget, advanced, form_spec, option_string
 
 if TYPE_CHECKING:
@@ -141,8 +141,7 @@ Migration = Callable[[dict[str, Any]], dict[str, Any]]
 MIGRATIONS: dict[tuple[str, int], Migration] = {}
 
 
-class MigrationError(PyMetrixError, ValueError):
-    """A saved step cannot be brought up to the installed command's schema."""
+from ..errors import MigrationError  # noqa: E402,F401 (defined in pymetrix.errors; imported from here too)
 
 
 def migration(command_id: str, from_version: int):

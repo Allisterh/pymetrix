@@ -68,7 +68,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import PyMetrixError, SpecificationError
+from .errors import DataError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ _LIMIT: dict[str, float | None] = {"max_mb": None}  # the cache's size limit for
 PAUSE = 0.5  # seconds between requests to FRED when reading several series (its limit: 120 a minute)
 
 
-class VintageError(PyMetrixError, ValueError):
+class VintageError(DataError):  # so a PyMetrixError and a ValueError, as before
     """Vintages that cannot be read or used as asked (no API key, no vintage before a day, a table of another series)."""
 
 

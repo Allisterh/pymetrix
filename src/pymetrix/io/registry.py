@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .._api import renamed_arguments
 from ..errors import DataError
 from .. import plugins
 
@@ -280,7 +279,6 @@ def _with_load(data: Dataset, source: str, options: dict[str, Any]) -> Dataset:
     return type(data)(data.frame, data.axes, data.variables, data.flags, meta)
 
 
-@renamed_arguments(target="path")
 def write(dataset: Dataset, path: str | Path, **kw: Any) -> None:
     path = str(path)
     _lookup(_WRITERS, path, "writer")(dataset, path, **kw)

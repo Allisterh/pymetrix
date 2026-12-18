@@ -29,7 +29,7 @@ from .adapters import statsmodels as statsmodels_adapter
 from .adapters.base import AdapterSpec, BackendOptions, check_backend_options, with_backend
 from .forms import Widget
 from .output import Table
-from .results import BackendResult, deprecated_alias
+from .results import BackendResult
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -145,8 +145,6 @@ class FittedMarkovSwitching(BackendResult):
     backend_model: Any = field(default=None, repr=False, compare=False)
 
     _backend_fields: ClassVar[tuple[str, ...]] = ("backend_result", "backend_model")
-    result = deprecated_alias("backend_result", "result")
-    model = deprecated_alias("backend_model", "model")
 
     @classmethod
     def from_statsmodels(cls, spec: MarkovSwitching, model: Any, result: Any, freq: str, regressors: tuple[str, ...]) -> FittedMarkovSwitching:

@@ -36,15 +36,15 @@ def simulated():
 
 def _high(fit):
     """The regime with the larger intercept."""
-    return int(np.argmax([fit.result.params[f"const[{i}]"] for i in range(fit.spec.regimes)]))
+    return int(np.argmax([fit.backend_result.params[f"const[{i}]"] for i in range(fit.spec.regimes)]))
 
 
 def test_recovers_the_regimes(simulated):
     data, s = simulated
     fit = MarkovSwitching("g ~ 1").fit(data)
     hi = _high(fit)
-    assert fit.result.params[f"const[{hi}]"] == pytest.approx(1, abs=0.15)
-    assert fit.result.params[f"const[{1 - hi}]"] == pytest.approx(-1, abs=0.15)
+    assert fit.backend_result.params[f"const[{hi}]"] == pytest.approx(1, abs=0.15)
+    assert fit.backend_result.params[f"const[{1 - hi}]"] == pytest.approx(-1, abs=0.15)
     assert fit.transition.iloc[hi, hi] == pytest.approx(0.95, abs=0.05)
     assert np.allclose(fit.transition.sum(axis=1), 1) and np.allclose(fit.durations, 1 / (1 - np.diag(fit.transition)))
     p = fit.probabilities()
@@ -63,7 +63,7 @@ def test_matches_statsmodels(simulated):
     fit = MarkovSwitching("gx ~ x", switching_variance=True).fit(data)
     f = data.frame.set_axis(data.frame.index.to_timestamp())
     ref = MarkovRegression(f["gx"], 2, exog=f[["x"]], switching_variance=True).fit(search_reps=20, rng=0, disp=False)
-    assert fit.result.llf == pytest.approx(ref.llf, rel=1e-6)
+    assert fit.backend_result.llf == pytest.approx(ref.llf, rel=1e-6)
     ours = dict(zip(fit.params.names, fit.params.values))
     # which regime is called 0 is arbitrary (it differs across statsmodels versions): compare up to relabelling
     swapped = {"p[0->0]": 1 - ours["p[1->0]"], "p[1->0]": 1 - ours["p[0->0]"],
@@ -74,7 +74,7 @@ def test_matches_statsmodels(simulated):
     assert "x[0]" in fit.params.names and "x[0]" in str(fit.summary())
     slopes = {fit.params[f"x[{i}]"] for i in range(2)}
     assert min(slopes) == pytest.approx(0.5, abs=0.2) and max(slopes) == pytest.approx(2, abs=0.2)
-    assert fit.result.params[f"const[{hi}]"] > 0
+    assert fit.backend_result.params[f"const[{hi}]"] > 0
 
 
 def test_switching_autoregression_and_seeding(simulated):

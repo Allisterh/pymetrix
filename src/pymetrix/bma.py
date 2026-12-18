@@ -37,7 +37,6 @@ from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
 from .plugins import register
-from .results import deprecated_alias
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -166,7 +165,6 @@ class FittedBMA:
     def dependent(self) -> str:
         return self.spec.outcome
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     def summary(self) -> Table:
         """Posterior inclusion probabilities and the model-averaged coefficients (means and sds), most probable first."""
@@ -271,7 +269,6 @@ class FittedBMA:
         return f"<FittedBMA {self.dependent}: {len(self.spec.candidates)} candidates, {len(self.models):,} models, {self.nobs} observations>"
 
 
-BMA.__init__ = renamed_arguments(target="outcome")(BMA.__init__)  # type: ignore[method-assign]
 register("models", BMA)
 
 

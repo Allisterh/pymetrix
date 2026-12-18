@@ -43,7 +43,7 @@ from typing import Any, ClassVar, Literal
 import numpy as np
 
 from ._random import generator as make_rng
-from .errors import PyMetrixError, SpecificationError
+from .errors import DataError, SpecificationError
 
 __all__ = ["Bootstrap", "BootstrapError", "BootstrapReport", "CoefficientBootstrap", "Regression", "block_indices",
            "bootstrap_equation", "default_block_length", "interval", "kilian_bias", "recursive_var", "regression_bands",
@@ -55,7 +55,7 @@ INTERVALS = ("percentile", "hall", "studentized")  # studentized (bootstrap-t): 
 _EXPLOSIVE_TOL = 1e-9  # a root of modulus 1 + this or more is explosive (a VECM's unit roots are exactly 1)
 
 
-class BootstrapError(PyMetrixError, ValueError):
+class BootstrapError(DataError):  # so a PyMetrixError and a ValueError, as before
     """No bootstrap draw could be used: every re-estimation failed."""
 
 

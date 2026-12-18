@@ -36,11 +36,10 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
-from ._api import _MIGRATIONS, API_CALLS, CallSpec, Recorder, _quiet, api, call_migration, recording, renamed_arguments
+from ._api import _MIGRATIONS, API_CALLS, CallSpec, Recorder, _quiet, api, call_migration, recording
 from .codec import _CODECS, CODE_OF, TYPE_ALIASES, Ref, SerialisationError, decode, encode
 from .commands.registry import Command, MigrationError, Widget, command, migration
 from .errors import SpecificationError
-from .results import deprecated_alias
 
 if TYPE_CHECKING:
     from .commands.session import Session
@@ -329,10 +328,8 @@ class Call(Command):
         self.__dict__.update(state)
         self.__post_init__()
 
-    target = deprecated_alias("receiver", "target", why="the object a method is called on; target is its old name")
 
 
-Call.__init__ = renamed_arguments(target="receiver")(Call.__init__)  # type: ignore[method-assign]
 
 
 @migration("pymetrix:call", 1)

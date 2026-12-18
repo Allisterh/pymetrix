@@ -32,6 +32,12 @@ class PointEstimate:
     def __len__(self) -> int:
         return len(self.names)
 
+    def with_df(self, df: float | None) -> PointEstimate:
+        """The same estimate, its intervals from Student's t on ``df`` degrees of freedom (None: the normal's). Kept
+        outside the fields, so saved estimates are as before."""
+        object.__setattr__(self, "_df", float(df) if df else None)
+        return self
+
     def as_dict(self) -> dict[str, float]:
         return {n: float(v) for n, v in zip(self.names, self.values)}
 
@@ -42,7 +48,11 @@ class PointEstimate:
         return np.sqrt(np.diag(self.cov))
 
     def interval(self, alpha: float = 0.05) -> pd.DataFrame:
-        z = stats.norm.ppf(1 - alpha / 2)
+        """The ``1 - alpha`` interval of each parameter: estimate ± critical value × standard error. The critical
+        value is Student's t on the residual degrees of freedom where the estimate has them (least squares, as its
+        summary's p-values; since 0.1.0a30), else the normal's."""
+        df = getattr(self, "_df", None)
+        z = stats.t.ppf(1 - alpha / 2, df) if df else stats.norm.ppf(1 - alpha / 2)
         return pd.DataFrame(
             {"lower": self.values - z * self.se, "upper": self.values + z * self.se},
             index=list(self.names),

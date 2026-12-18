@@ -11,7 +11,8 @@ from pymetrix.stats.equation_tests import BreuschGodfrey
 
 def _hand(fit, lags, constant):
     """The LM statistic by hand: residuals on the regressors (and a constant if asked) and their own lags, the lags
-    before the first observation set to zero; n times R-squared about the residuals' mean."""
+    before the first observation set to zero; n times R-squared, about the residuals' mean with a constant and
+    uncentred (u'u) without one, as Stata's estat bgodfrey."""
     u = fit.resid.to_numpy(float)
     X = fit.design.to_numpy(float)
     n = len(u)
@@ -23,7 +24,7 @@ def _hand(fit, lags, constant):
     Z = np.hstack([np.ones((n, 1)), X, lagged] if constant else [X, lagged])
     b = np.linalg.solve(Z.T @ Z, Z.T @ u)
     e = u - Z @ b
-    mean = sum(u) / n
+    mean = sum(u) / n if constant else 0.0
     return n * (1 - float(e @ e) / float(sum((v - mean) ** 2 for v in u)))
 
 
@@ -60,12 +61,13 @@ def test_the_option_matches_statsmodels_without_a_constant(data):
 
 
 def test_existing_results_are_unchanged(data):
-    """The default is the convention pymetrix always used (values recorded before the option existed); with a constant
-    in the equation the option changes nothing."""
+    """With a constant the default is the convention pymetrix always used (values recorded before the option existed),
+    and the option changes nothing; without one, the statistic uses the uncentred R-squared since 0.1.0a30 (it was
+    86.44168548728283, about the residuals' mean)."""
     with_constant = Equation("c ~ y").fit(data)
     assert with_constant.test("breusch_godfrey", lags=4).statistic == pytest.approx(10.41778896289749, rel=1e-10)
     assert with_constant.test("breusch_godfrey", lags=4, auxiliary_constant=True).statistic == pytest.approx(10.41778896289749, rel=1e-10)
-    assert Equation("c ~ y - 1").fit(data).test("breusch_godfrey", lags=1).statistic == pytest.approx(86.44168548728283, rel=1e-10)
+    assert Equation("c ~ y - 1").fit(data).test("breusch_godfrey", lags=1).statistic == pytest.approx(87.09223038941218, rel=1e-10)
     assert BreuschGodfrey().auxiliary_constant is False
 
 

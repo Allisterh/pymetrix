@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .._api import renamed_arguments
 
 Path = pd.Series | float
 
@@ -51,4 +50,3 @@ class Scenario:
         return bool(self.hold_lower or self.hold_upper)
 
 
-Scenario.__init__ = renamed_arguments(target="hold")(Scenario.__init__)  # type: ignore[method-assign]

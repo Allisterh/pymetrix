@@ -232,6 +232,9 @@ class FittedTVPVAR:
 
     def volatilities(self, coverage: float = 0.68) -> pd.DataFrame:
         """Each shock's standard deviation over time: posterior median and bands."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         s = np.exp(self.h)
         lo, med, hi = np.quantile(s, [(1 - coverage) / 2, 0.5, (1 + coverage) / 2], axis=0)
         cols = {}
@@ -241,6 +244,9 @@ class FittedTVPVAR:
 
     def coefficient_paths(self, coverage: float = 0.68) -> pd.DataFrame:
         """Each coefficient's posterior median over time (columns: equation, regressor)."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         names = ["const"] + [f"{v}[-{l}]" for l in range(1, self.spec.lags + 1) for v in self.variables]
         med = np.median(self.beta, axis=0)
         cols = pd.MultiIndex.from_tuples([(eq, r) for eq in self.variables for r in names], names=["equation", "regressor"])
@@ -257,6 +263,9 @@ class FittedTVPVAR:
     def irf(self, period: Any = None, periods: int = 20, coverage: float = 0.68) -> Any:
         """Responses to one-standard-deviation recursive shocks at ``period`` (default: the last), from every draw's
         coefficients and covariance at that date: the posterior median, with bands."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
         from .var import IRF, _lag_matrices, _ma
 
         t = self._at(period)

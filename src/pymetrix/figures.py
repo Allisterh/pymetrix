@@ -30,7 +30,6 @@ import pandas as pd
 
 from ._api import api, complement, renamed_arguments, renamed_call
 from .errors import SpecificationError
-from .results import deprecated_alias
 from .themes import OKABE_ITO, Theme, get_theme
 
 if TYPE_CHECKING:
@@ -447,6 +446,9 @@ class Fan:
     @classmethod
     def normal(cls, center: pd.Series, se: pd.Series, coverages: Sequence[float] = (0.3, 0.6, 0.9), **options: Any) -> Fan:
         """Normal bands: the centre plus and minus the normal quantile for each coverage, times ``se``."""
+        from ._api import check_coverages
+
+        check_coverages(coverages)
         from scipy import stats
 
         cov = tuple(sorted((float(c) for c in coverages), reverse=True))
@@ -458,6 +460,9 @@ class Fan:
         """The fan of column ``name``: bands from ``{name}_lo{pct}`` and ``{name}_hi{pct}`` columns (those of
         ``coverages``, or every one present), else normal bands from ``{name}_se`` (coverages 30%, 60% and 90% by
         default)."""
+        from ._api import check_coverages
+
+        check_coverages(coverages)
         import re
 
         if name not in frame:
@@ -585,10 +590,8 @@ class StyleCall:
             parts = [*(kw(self.props) if self.kind in _ADDED else []), *parts, *([] if self.kind in _ADDED else kw(self.props))]
         return f"{self.kind}({', '.join(parts)})"
 
-    target = deprecated_alias("kind", "target", why="the name of the matplotlib call; target is its old name")
 
 
-StyleCall.__init__ = renamed_arguments(target="kind")(StyleCall.__init__)  # type: ignore[method-assign]
 
 
 def _style_call(c: StyleCall | Mapping[str, Any]) -> StyleCall:
@@ -3375,6 +3378,9 @@ def coefficient_figure(results: Any, terms: Sequence[str] | None = None, alpha: 
     """A coefficient plot: each estimate with its ``1 - alpha`` interval, from one result or several (a mapping of names
     to results, or a sequence), side by side for each coefficient. Any result whose ``params`` give ``interval``
     works (equations, and draws for Bayesian ones). ``terms`` picks and orders the coefficients."""
+    from ._api import check_coverage
+
+    check_coverage(alpha, "alpha")
     level = complement(alpha)
     if not 0 < level < 1:
         raise SpecificationError(f"alpha is between 0 and 1, e.g. 0.05; got {alpha}")

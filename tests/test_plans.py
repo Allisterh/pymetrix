@@ -254,11 +254,8 @@ def test_a_surprise_at_the_lower_bound():
 def test_scenario_target_is_now_hold():
     from pymetrix.codec import decode, encode
 
-    with pytest.warns(DeprecationWarning, match="'target' of Scenario\\(\\) is now called 'hold'"):
-        old = Scenario(target={"i": 0.5}, free=["ei"])
-    assert old.hold == {"i": 0.5} and not hasattr(old, "target")
-    with pytest.raises(TypeError, match="both"):
-        Scenario(target={"i": 0.5}, hold={"i": 0.5})
+    with pytest.raises(TypeError, match="target"):  # the keyword alias of 0.1.0a14 was removed in 0.1.0a30
+        Scenario(target={"i": 0.5}, free=["ei"])
     saved = encode(Scenario(hold={"i": 0.5}, free=["ei"]))  # a project saved before the rename has target
     saved["target"] = saved.pop("hold")
     import warnings

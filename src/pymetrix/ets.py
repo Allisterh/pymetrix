@@ -37,7 +37,7 @@ from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
 from .plugins import register
-from .results import BackendResult, deprecated_alias
+from .results import BackendResult
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -149,7 +149,6 @@ class FittedExponentialSmoothing(BackendResult):
     def dependent(self) -> str:
         return self.spec.series
 
-    target = deprecated_alias("dependent", "target", why="the dependent variable; target is its old name")
 
     @property
     def fitted(self) -> pd.Series:
@@ -215,6 +214,9 @@ class FittedExponentialSmoothing(BackendResult):
         from .arima import dynamic_only
         from .metadata import DatasetMeta
 
+        from .arima import forecast_data
+
+        forecast_data(data, "Exponential smoothing")
         dynamic_only(dynamic, "Exponential smoothing")
         last = self.data.index[-1]
         if span is not None:

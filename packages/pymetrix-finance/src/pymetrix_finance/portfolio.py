@@ -27,7 +27,7 @@ import pandas as pd
 from scipy import optimize
 from ._lazy import stats as sps
 
-from pymetrix.extension import api, call_migration, renamed_arguments
+from pymetrix.extension import api, call_migration
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table
 from pymetrix.extension import plugin_context
@@ -264,14 +264,13 @@ with plugin_context(PLUGIN):
                                      "test": "GRS (Gibbons, Ross and Shanken 1989)"}, wraps="pymetrix_finance.factor_model")
         return FactorModel(tuple(assets), tuple(factors), fits, excess, f_values, grs(alpha, resid, f_values.to_numpy(float)), prov)
 
-    @renamed_arguments(target="target_return")
     @api("finance:optimize_portfolio", version=2)
     def optimize_portfolio(data: Dataset, assets: Sequence[str], objective: Literal["min_variance", "max_sharpe", "target_return"] = "min_variance",
                            rf: float = 0.0, target_return: float | None = None, long_only: bool = True,
                            bounds: Sequence[tuple[float, float]] | None = None, cov: Any = None, mu: Any = None) -> Portfolio:
         """Portfolio weights that minimise variance, maximise the Sharpe ratio over ``rf`` or reach the mean return
-        ``target_return`` with the least variance (``target_return`` was called ``target``, which still works, with a
-        DeprecationWarning). ``bounds`` per asset (default: 0 to 1 when ``long_only``, else -1 to 2); ``cov``: a
+        ``target_return`` with the least variance (``target_return`` was called ``target`` before 0.1.0a14; projects
+        saved with that name replay). ``bounds`` per asset (default: 0 to 1 when ``long_only``, else -1 to 2); ``cov``: a
         covariance matrix, or a fitted multivariate GARCH (its next-period forecast); ``mu``: mean returns to use
         instead of the sample's (Black-Litterman's posterior, say)."""
         assets = [assets] if isinstance(assets, str) else list(assets)

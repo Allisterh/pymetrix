@@ -36,14 +36,12 @@ from ._random import generator as make_rng
 from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
-from .results import deprecated_alias
 
 if TYPE_CHECKING:
     from .data import Dataset
     from .var import FittedVAR
 
 
-@renamed_arguments(target="normalise_on")
 def proxy_impact(U: np.ndarray, z: np.ndarray, normalise_on: int, sigma: np.ndarray, scale: str = "sd") -> np.ndarray:
     """The impact column identified by the proxy z from residuals U (T, K)."""
     zc = z - z.mean()
@@ -167,7 +165,6 @@ class ProxySVAR:
             state["normalise_on"] = state.pop("target")
         self.__dict__.update(state)
 
-    target = deprecated_alias("normalise_on", "target", why="the variable the shock moves by one; target is its old name")
 
 
 @renamed_arguments(alpha=("coverage", complement))
