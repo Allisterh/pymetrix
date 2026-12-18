@@ -314,6 +314,13 @@
 - **Coming from EViews** said `@pch` works as in EViews: pymetrix's `pch` is a percent change (×100), where EViews'
   `@pch` is a fraction (`@pch(y)` is `pch(y)/100`).
 
+- **Teaching on the documentation site:** a new Teaching section with an overview for lecturers (the material, how
+  students get it, what the app adds, how to write your own), and the course material as pages: the example course's
+  lecture notes and Labs 1 to 4, and the forecasting course's overview and six labs. Each notebook is a page of its
+  explanations and code, with a link to download it and how to run it; the instructor solutions stay on GitHub. The
+  forecasting session, case studies and exercise packs pages move under Teaching.
+- **Formulas on the documentation site:** `$...$` and `$$...$$` are typeset by MathJax 3.2.2, served from the site
+  itself like Mermaid (THIRD-PARTY-NOTICES.md), so the labs' formulas read as mathematics.
 - **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
   and on PyPI, and a test that keeps the citation's version with the release's.
 - **Stability and versions:** a new page under Get started: what is kept stable already (saved projects keep
