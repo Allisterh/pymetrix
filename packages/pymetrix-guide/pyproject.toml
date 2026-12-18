@@ -11,7 +11,7 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
-dependencies = ["pymetrix>=0.1.0a29"]  # with the extension API 1.13 (only public names) and the app's How do I walkthroughs
+dependencies = ["pymetrix>=0.1.0a30"]  # with the extension API 1.13 (only public names) and the app's How do I walkthroughs
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

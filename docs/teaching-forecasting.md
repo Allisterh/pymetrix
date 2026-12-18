@@ -16,7 +16,7 @@ The session has three parts:
   **Forecast** menu.
 
 Each lab simulates its data from a model it states, so every answer is known in advance; the demo then shows the
-same tests on data where nothing is known. Every number on this page was produced by pymetrix 0.1.0a29 from the
+same tests on data where nothing is known. Every number on this page was produced by pymetrix 0.1.0a30 from the
 labs and the demo as they are in the repository; the tests check the demo's numbers
 (`tests/test_demo_forecast_comparison.py`) and the labs' conclusions (`tests/test_forecasting_course.py`).
 
@@ -35,7 +35,7 @@ Windows (PowerShell):
 ```powershell
 py -3.13 -m venv pymetrix-env
 pymetrix-env\Scripts\Activate.ps1
-python -m pip install "pymetrix[arch,ml,qt]==0.1.0a29" jupyterlab
+python -m pip install "pymetrix[arch,ml,qt]==0.1.0a30" jupyterlab
 ```
 
 macOS and Linux:
@@ -43,7 +43,7 @@ macOS and Linux:
 ```bash
 python3 -m venv pymetrix-env
 source pymetrix-env/bin/activate
-python -m pip install "pymetrix[arch,ml,qt]==0.1.0a29" jupyterlab
+python -m pip install "pymetrix[arch,ml,qt]==0.1.0a30" jupyterlab
 ```
 
 What each part is for:
@@ -56,7 +56,7 @@ What each part is for:
 | `[qt]` | the desktop app (PySide6, about half the download) |
 | `jupyterlab` | a notebook program to open the labs in (pymetrix does not install one) |
 
-`"pymetrix[all]==0.1.0a29"` instead of `[arch,ml,qt]` installs all of these and the first-party plugins (about
+`"pymetrix[all]==0.1.0a30"` instead of `[arch,ml,qt]` installs all of these and the first-party plugins (about
 1.3 GB). Without `arch` or scikit-learn the labs still run: the cells that need them print "skipped" and say why.
 
 ### Get the labs
@@ -65,10 +65,10 @@ The labs are notebooks in the repository's `examples/forecasting` folder; they a
 They read no data files (each simulates its own), so the folder is all a student needs.
 
 - **Download:** the repository at the release's tag as a ZIP file,
-  `https://github.com/GeoffHeenan/pymetrix/archive/refs/tags/v0.1.0a29.zip`, and unzip it. The labs are in
-  `pymetrix-0.1.0a29/examples/forecasting`.
+  `https://github.com/GeoffHeenan/pymetrix/archive/refs/tags/v0.1.0a30.zip`, and unzip it. The labs are in
+  `pymetrix-0.1.0a30/examples/forecasting`.
 - **Or clone it** (git must be installed):
-  `git clone --branch v0.1.0a29 https://github.com/GeoffHeenan/pymetrix.git`.
+  `git clone --branch v0.1.0a30 https://github.com/GeoffHeenan/pymetrix.git`.
 
 Either way, keep the labs at the same version as the package. `00_start_here.ipynb` is the pack's README as a
 notebook: the list of labs, what each needs and the chapter map.
@@ -91,7 +91,7 @@ python -c "import pymetrix; print(pymetrix.demo('forecast_comparison')['cw_mean_
 pymetrix-gui --demo forecast_comparison
 ```
 
-The first line prints `0.1.0a29`. The next two run labs F1 and F2 from start to finish and write copies with their
+The first line prints `0.1.0a30`. The next two run labs F1 and F2 from start to finish and write copies with their
 outputs (about 10 and 20 seconds, starting the kernel included); an error in any cell stops the command and names
 the cell. Open `F2_check.ipynb`: if the cell of section 5 prints "skipped: ...", `arch` is missing. The fourth line
 builds the demo without the app (about ten seconds) and prints its Clark-West test, with a p-value of 0.0225. The
@@ -277,7 +277,7 @@ demo as it first was.
 ## 4. Common problems
 
 - **pip says there is no matching version, or installs another:** pymetrix is a pre-release, so name the version
-  (`==0.1.0a29`) or add `--pre`. Check that Python is 3.11 or later and 64-bit: `python --version`.
+  (`==0.1.0a30`) or add `--pre`. Check that Python is 3.11 or later and 64-bit: `python --version`.
 - **Windows refuses to run `Activate.ps1`:** PowerShell's execution policy blocks scripts. Run
   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use the Command Prompt and
   `pymetrix-env\Scripts\activate.bat`.
@@ -285,7 +285,7 @@ demo as it first was.
   Python. Start JupyterLab from the activated environment (`python -m jupyterlab`) and choose that environment's
   kernel.
 - **A cell prints "skipped: ..." in lab F2 (or F5):** `arch` (or scikit-learn) is not installed:
-  `python -m pip install "pymetrix[arch,ml]==0.1.0a29"` in the same environment, then restart the kernel.
+  `python -m pip install "pymetrix[arch,ml]==0.1.0a30"` in the same environment, then restart the kernel.
 - **`pymetrix-gui` is not found:** the environment is not active; activate it, or run `python -m pymetrix.ui.qt`.
 - **The app does not start on Linux:** PySide6 needs the system's OpenGL and XCB libraries
   (`sudo apt install libegl1 libxkbcommon-x11-0 libxcb-cursor0` on Ubuntu).

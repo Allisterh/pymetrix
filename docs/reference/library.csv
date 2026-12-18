@@ -94,7 +94,7 @@ scipy,scipy.stats.rankdata,and 1 internal helper,stats.evaluation.roc_auc
 scipy,scipy.stats.skew,JarqueBera (tests) (run),
 scipy,scipy.stats.t,and 1 internal helper,results.coefficients
 scipy,scipy.stats.t.cdf,FisherADF (tests) (run),
-scipy,scipy.stats.t.ppf,FittedEquation.forecast; and 2 internal helpers,estimation.timeseries.std_ppf; models.stochastic._errors
+scipy,scipy.stats.t.ppf,FittedEquation.forecast; PointEstimate (interval); and 2 internal helpers,estimation.timeseries.std_ppf; models.stochastic._errors
 scipy,scipy.stats.t.sf,FittedDisaggregation (summary); FittedEquation (summary); FittedMIDAS (summary); GetsSelection (summary); j_test; roc_test; and 3 internal helpers,gets._indicator_table; stats.evaluation.encompassing; stats.evaluation.mean_differential_test
 sklearn,sklearn.ensemble.ExtraTreesClassifier,ExtraTreesClassifier (estimation methods),
 sklearn,sklearn.ensemble.ExtraTreesRegressor,ExtraTrees (estimation methods),

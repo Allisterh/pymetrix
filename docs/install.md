@@ -1,11 +1,12 @@
 # Installing pymetrix
 
 pymetrix needs Python 3.11 or later (3.13 is the main test platform) on Windows, macOS or Linux. It
-is on PyPI as a pre-release (0.1.0a29: `pip install --pre pymetrix`, or `"pymetrix[all]"`), and the same builds are
+is on PyPI as a pre-release (0.1.0a30: `pip install --pre pymetrix`, or `"pymetrix[all]"`), and the same builds are
 attached to releases of the GitHub repository. The plugins pymetrix-eviews, pymetrix-seasonal, pymetrix-finance,
-pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-macro are on PyPI too (0.1.0a5 for
-pymetrix-finance and pymetrix-eviews, 0.1.0a4 for pymetrix-macro, 0.1.0a3 for pymetrix-guide and pymetrix-labbook,
-0.1.0a2 for pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal: `pip install --pre pymetrix-finance`, say).
+pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-macro are on PyPI too (0.1.0a6 for
+pymetrix-finance, 0.1.0a5 for pymetrix-eviews, 0.1.0a4 for pymetrix-macro and pymetrix-guide, 0.1.0a3 for
+pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal: `pip install --pre pymetrix-finance`,
+say), and so are pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text (0.1.0a1, not in `[all]`).
 Install into a virtual environment of its own, so nothing else on your machine changes.
 
 ## System requirements
@@ -54,23 +55,23 @@ python -m pip install --pre "pymetrix[all]"
 installs the newest pre-release, which may be newer than the course was written for). For example:
 
 ```bash
-python -m pip install "pymetrix[all]==0.1.0a29"
+python -m pip install "pymetrix[all]==0.1.0a30"
 python -c "import pymetrix; print(pymetrix.__version__)"
 ```
 
 The second line is the first check: it should print the version your instructor named.
 
-**Or from the release's wheel.** Download `pymetrix-0.1.0a29-py3-none-any.whl` from the release page,
+**Or from the release's wheel.** Download `pymetrix-0.1.0a30-py3-none-any.whl` from the release page,
 then, in the folder where it is:
 
 ```bash
-python -m pip install "pymetrix-0.1.0a29-py3-none-any.whl[all]"
+python -m pip install "pymetrix-0.1.0a30-py3-none-any.whl[all]"
 ```
 
 **Or straight from the repository** (git must be installed):
 
 ```bash
-python -m pip install "pymetrix[all] @ git+https://github.com/GeoffHeenan/pymetrix@v0.1.0a29"
+python -m pip install "pymetrix[all] @ git+https://github.com/GeoffHeenan/pymetrix@v0.1.0a30"
 ```
 
 `[all]` adds the desktop app (PySide6), linearmodels, arch, scikit-learn, Jupyter forms and the report
@@ -116,14 +117,14 @@ package of its own, `pymetrix-finance`, in `[all]`: `python -m pip install --pre
 in a clone, `python -m pip install -e packages/pymetrix-finance`.
 
 **EViews workfiles and programs** come in through the EViews plugin, `pymetrix-eviews`, a package of its own (in `[all]`):
-`python -m pip install --pre pymetrix-eviews` (0.1.0a5, which needs pymetrix 0.1.0a29), or, in a clone,
+`python -m pip install --pre pymetrix-eviews` (0.1.0a5, which needs pymetrix 0.1.0a30), or, in a clone,
 `python -m pip install -e packages/pymetrix-eviews`.
 Its export program, run in EViews, writes a bundle that File → Import EViews workfile… reads. The program is experimental (it
 has not been run in EViews); saving the workfile from EViews as CSV or Excel needs no plugin and is the supported way.
 
 **DSGE models** (rational-expectations solution, OccBin, known-date regimes, model estimation, DSGE-VAR, optimal
 policy, sweeps, Dynare and IRIS model files, the templates) are in the plugin `pymetrix-macro`, a package of its own
-(0.1.0a3, which needs pymetrix 0.1.0a28); they were part of pymetrix until 0.1.0a25. `pip install "pymetrix[macro]"`
+(0.1.0a4, which needs pymetrix 0.1.0a30); they were part of pymetrix until 0.1.0a25. `pip install "pymetrix[macro]"`
 installs it, and so does `"pymetrix[all]"`; in a clone, `python -m pip install -e packages/pymetrix-macro`.
 The core keeps semi-structural models (Model → Solution → Solve model…, scenarios, stochastic simulation). Scripts and projects
 written before the move work unchanged with the plugin installed; without it, a DSGE name or step says how to install

@@ -10,27 +10,28 @@ openness without assembling their work from notebooks, spreadsheets, GUI package
 scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is open source
 (BSD-3-Clause).
 
-> **Status: development build (0.1.0a29, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause).
+> **Status: development build (0.1.0a30, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause).
 > Reviews, bug reports, validation cases and course material are welcome now; broad code contributions wait until the
 > contribution terms are settled ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
 > works and is tested on Windows and Linux; see [known gaps](docs/known-gaps.md) for what is missing or rough, and
 > the [changelog](CHANGELOG.md).
 
-**New in 0.1.0a29:**
+**New in 0.1.0a30**, a release of checks and consolidation:
 
-- Data → Get data…: one dialog to browse, search and read the series of every store with a catalogue, which plugins
-  can add; API keys kept in the system keychain
-- connectors for four more SDMX providers (the ABS, the Bundesbank, the ILO and the UN Statistics Division) and the
-  Philadelphia Fed's real-time vintages (`philly://`)
-- forecasts against outturns in one chart, and probability backtests scored by the Brier decomposition, event
-  forecasts with Pesaran and Timmermann's test and the ROC curve
-- demos: comparing forecasts of US inflation, with a [walkthrough for teaching a forecasting session](docs/teaching-forecasting.md),
-  and the Treasury yield curve's inversion (with pymetrix-finance)
-- safer downloads: a size limit on every connector, redirects only to the web, and provider XML with no document type
-  declaration
-- the Berkowitz test keeps forecasts missed far in the tails
-- pymetrix-finance 0.1.0a5 and pymetrix-seasonal 0.1.0a2 read their downloads within the same limit (200 MB, or
-  `PYMETRIX_MAX_DOWNLOAD_MB`)
+- matrix expressions are evaluated from an allowlist of operations (a security fix: upgrade before opening projects
+  from others)
+- results checked against statsmodels, scikit-learn, R and other references, and the journeys users take most often
+  run end to end three ways before each release
+- sixteen consolidation decisions: one dialog per job and shorter menus, a year as a span's end means its last period,
+  numeric levels of `C()` in numeric order, formulas that R or Stata read differently say so, wrong arguments refused,
+  errors in one module, and the names deprecated before the first public release removed
+- the desktop app says when a newer version is out and can install it
+- the documentation site's API by object: a page per public class, with what returns and accepts it
+- in CI: lint, coverage, tests kept off the network, and weekly checks of the data connectors against the live
+  providers
+- pymetrix-eviews 0.1.0a5, pymetrix-macro 0.1.0a4, pymetrix-finance 0.1.0a6, pymetrix-seasonal 0.1.0a3,
+  pymetrix-guide 0.1.0a4, pymetrix-assistant 0.1.0a3 (its part of a report's statement of AI use) and pymetrix-fiscal
+  0.1.0a3; the first releases of pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text
 
 The [changelog](CHANGELOG.md) has every detail.
 
@@ -148,15 +149,15 @@ experimental.
 
 | Plugin | What it adds | Install |
 | --- | --- | --- |
-| [pymetrix-finance](packages/pymetrix-finance/README.md) | Financial econometrics: value at risk, multivariate GARCH, copulas, portfolios, options, yield curves, credit risk | PyPI 0.1.0a5, in `[all]` |
+| [pymetrix-finance](packages/pymetrix-finance/README.md) | Financial econometrics: value at risk, multivariate GARCH, copulas, portfolios, options, yield curves, credit risk | PyPI 0.1.0a6, in `[all]` |
 | [pymetrix-eviews](packages/pymetrix-eviews/README.md) | EViews workfiles (through a bundle) and EViews programs translated into pymetrix scripts | PyPI 0.1.0a5, in `[all]` |
-| [pymetrix-seasonal](packages/pymetrix-seasonal/README.md) | X-13ARIMA-SEATS and TRAMO-SEATS (needs `x13as`, or Java for TRAMO-SEATS) | PyPI 0.1.0a2, in `[all]`; `[jdemetra]` for TRAMO-SEATS |
-| [pymetrix-guide](packages/pymetrix-guide/README.md) | Guided case studies and How do I walkthroughs in the app's Guide panel | PyPI 0.1.0a3, in `[all]` |
+| [pymetrix-seasonal](packages/pymetrix-seasonal/README.md) | X-13ARIMA-SEATS and TRAMO-SEATS (needs `x13as`, or Java for TRAMO-SEATS) | PyPI 0.1.0a3, in `[all]`; `[jdemetra]` for TRAMO-SEATS |
+| [pymetrix-guide](packages/pymetrix-guide/README.md) | Guided case studies and How do I walkthroughs in the app's Guide panel | PyPI 0.1.0a4, in `[all]` |
 | [pymetrix-labbook](packages/pymetrix-labbook/README.md) | A research lab book: an append-only record of the work, kept in the project | PyPI 0.1.0a3, in `[all]` |
-| [pymetrix-assistant](packages/pymetrix-assistant/README.md) | An AI assistant panel in the app, or the open session served to your own assistant | PyPI 0.1.0a2, in `[all]` |
+| [pymetrix-assistant](packages/pymetrix-assistant/README.md) | An AI assistant panel in the app, or the open session served to your own assistant | PyPI 0.1.0a3, in `[all]` |
 | [pymetrix-macro](packages/pymetrix-macro/README.md) | DSGE models: rational-expectations solution, OccBin, regimes, estimation (Kalman, particle, MH, SMC, NUTS), DSGE-VAR, optimal policy, sweeps, Dynare and IRIS files (in the core until 0.1.0a25) | PyPI 0.1.0a4, in `[all]` |
 | [pymetrix-r](packages/pymetrix-r/README.md) | R scripts translated into pymetrix scripts, without R | PyPI 0.1.0a1, `[r]`; not yet in `[all]` |
-| [pymetrix-fiscal](packages/pymetrix-fiscal/README.md) | Debt sustainability analysis and cyclically adjusted balances | PyPI 0.1.0a2, in `[all]` |
+| [pymetrix-fiscal](packages/pymetrix-fiscal/README.md) | Debt sustainability analysis and cyclically adjusted balances | PyPI 0.1.0a3, in `[all]` |
 | [pymetrix-ha](packages/pymetrix-ha/README.md) | Heterogeneous-agent models (Krusell-Smith, HANK) by sequence-jacobian | PyPI 0.1.0a1, `[ha]`; not in `[all]` (numba) |
 | [pymetrix-text](packages/pymetrix-text/README.md) | Text as data for policy communication: corpora, tf-idf and similarity, dictionary tone, readability and jargon, topic models and conceptual complexity, as dated series | PyPI 0.1.0a1, `[text]`; not yet in `[all]` |
 | [pymetrix-official-stats](packages/pymetrix-official-stats/README.md) | Official statistics production: a consumer price index and quarterly national accounts, with every step recorded | PyPI 0.1.0a1, `[official-stats]`; not yet in `[all]` |
@@ -213,7 +214,7 @@ Background notes:
 If you use pymetrix in published work, please cite the version you used. [CITATION.cff](CITATION.cff) has the
 details, and GitHub's **Cite this repository** button gives them as APA or BibTeX:
 
-> Heenan, G. (2026). *pymetrix: applied macroeconometrics in Python, from data to forecast report* (Version 0.1.0a29)
+> Heenan, G. (2026). *pymetrix: applied macroeconometrics in Python, from data to forecast report* (Version 0.1.0a30)
 > [Computer software]. https://github.com/GeoffHeenan/pymetrix
 
 A project records the pymetrix version behind each result (its provenance), so the version to cite is in the work

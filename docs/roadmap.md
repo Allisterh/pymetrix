@@ -4,10 +4,11 @@ Draft roadmap for discussion, October 2026.
 
 This roadmap is founder-led until the project has active maintainers beyond the project lead. It is intended to make early review more concrete, not to lock the project into a fixed public plan.
 
-> **Where things stand (16 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
-> the development build 0.1.0a29 is on PyPI as a pre-release (`pip install --pre pymetrix`), with eight first-party
-> plugins (pymetrix-finance and pymetrix-eviews 0.1.0a5; pymetrix-macro 0.1.0a4; pymetrix-guide and
-> pymetrix-labbook 0.1.0a3; pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal 0.1.0a2). The first demos have not been scheduled yet.** The three demos, built from a wheel into
+> **Where things stand (18 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
+> the development build 0.1.0a30 is on PyPI as a pre-release (`pip install --pre pymetrix`), with twelve first-party
+> plugins (pymetrix-finance 0.1.0a6; pymetrix-eviews 0.1.0a5; pymetrix-macro and pymetrix-guide 0.1.0a4;
+> pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal 0.1.0a3; pymetrix-ha,
+> pymetrix-official-stats, pymetrix-r and pymetrix-text 0.1.0a1). The first demos have not been scheduled yet.** The three demos, built from a wheel into
 > a clean environment, run end to end as notebooks and in the app, and the modelling side is checked against Dynare
 > 6.0 (fs2000, Smets-Wouters). The documentation is published as a site, [docs.pymetrix.org](https://docs.pymetrix.org),
 > with a [design principles](principles.md) page, How do I walkthroughs, API pages by area and a validation register.
@@ -36,6 +37,11 @@ This roadmap is founder-led until the project has active maintainers beyond the 
 >   probability backtests, a forecast comparison demo with a walkthrough for teaching a forecasting session and a
 >   Treasury yield curve demo; and capped downloads, kept redirects to the web and refused XML with a document type
 >   declaration.
+> - **0.1.0a30** is mainly checks and consolidation: matrix expressions evaluated from an allowlist of operations,
+>   results checked against outside references and the most common journeys run end to end before each release,
+>   checks of the live data providers, lint, coverage and tests kept off the network in CI, sixteen consolidation
+>   decisions (one dialog per job, shorter menus, a year as a span's end meaning its last period, the old development
+>   names removed), an update check in the app and a page per public class on the documentation site.
 >
 > The [changelog](../CHANGELOG.md) has the detail. Decisions already taken are recorded in
 > [GOVERNANCE.md](../GOVERNANCE.md#decided); this page marks them below.

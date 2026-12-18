@@ -1,6 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
+
+A release of checks and consolidation. The main changes, each detailed in its section below:
+
+- **Security:** matrix expressions are evaluated from an allowlist of operations. Upgrade before opening projects from
+  others.
+- **Validation and release gates:** more results checked against outside references (statsmodels, scikit-learn,
+  linearmodels, lifelines, rdrobust, R's csdid and drdid, ruptures), and the journeys users take most often run end
+  to end three ways (the app's commands, the script, the reopened project) before each release.
+- **Checks in CI:** lint (ruff and mypy), test coverage, tests kept off the network, and the data connectors checked
+  against the live providers once a week.
+- **Consolidation:** sixteen decisions from an audit of the existing features: one dialog per job (Calculate series,
+  Release calendar, Get data, and four other merges), shorter menus, a year as a span's end meaning its last period,
+  numeric levels of `C()` in numeric order, formulas that R or Stata read differently said so, bad arguments refused,
+  pymetrix's errors in one module, statistics on the usual conventions, the band dialogs on each model's defaults,
+  and the names deprecated before the first public release removed.
+- **A newer version, in the app:** the desktop app says when a newer pymetrix or plugin is out, and installs it.
+- **API by object:** a page on the documentation site for each public class, with what returns and accepts it.
+- **Plugins:** pymetrix-eviews 0.1.0a5, pymetrix-macro 0.1.0a4, pymetrix-finance 0.1.0a6, pymetrix-seasonal 0.1.0a3,
+  pymetrix-guide 0.1.0a4, pymetrix-assistant 0.1.0a3 and pymetrix-fiscal 0.1.0a3; the first releases of pymetrix-ha,
+  pymetrix-official-stats, pymetrix-r and pymetrix-text (0.1.0a1).
+
+**Results that change:** a year written as a span's end on sub-annual data now takes the whole of that year (8
+quarters for `("2001", "2002")`, where it was 5); numeric levels of `C()` are ordered as numbers, which can change the
+base and so the coefficients' names and values; `y ~ -1 + x` has no constant; Breusch-Godfrey on an equation without a
+constant uses the uncentred R-squared; least-squares `params.interval()` uses Student's t; the band dialogs (Impulse
+responses, Variance and Historical decomposition) follow each model's own defaults; Calculate series keeps a series up
+to date by default; the spatial robust LM tests with a constant alone are missing; pymetrix-r fits `lm(y ~ -1 + x)`
+without an intercept. See Changed and Fixed.
 
 ### Added
 
@@ -15,7 +43,6 @@
   environment or a folder you cannot write to, nothing is run and the command is shown to copy. **Help → Check for
   updates…** asks at once and says what it found, or why PyPI could not be reached. Switched off with **Check for a
   newer version on opening** in **Edit → Preferences…** or `PYMETRIX_NO_UPDATE_CHECK=1`; the first check says so.
-
 - **API by object on the documentation site** (Reference → API by object, `classes/` on the site): the same API as
   API by area, by class. A page per public class (704 today: pymetrix's, the extension API's and the first-party
   plugins'), with its signature, docstring, methods and properties, a link to its area page, what it inherits from
@@ -30,34 +57,34 @@
   a small package of its own, that every public class has one page, that the diagrams name only public classes and
   that the links resolve. `mkdocs.yml` adds the `mermaid` fence (pymdownx.superfences; Material renders it, no new
   dependency), lists the class pages under `not_in_nav` and sets autorefs' `resolve_closest`.
-
-- **EViews's `testadd` is translated** by pymetrix-eviews: `eq.testadd w z` after a least-squares estimation becomes
-  `omitted_variables(eq.equation, data, "w, z", method=eq.method)`, over the sample the equation was estimated on;
-  its F is EViews's omitted-variables F. After another estimator, or once the page or sample has changed since the
-  estimation, the line is left out, saying so.
-- **Start and End for an estimated model's Kalman filter.** Model → Kalman filter… took no sample for an estimated
-  model (it filtered the data in full); `FittedModel.filter(span=...)` and the dialog's Start and End now filter
-  another sample of its own data, or of the data given (pymetrix-macro).
+- **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the
+  session's record shows any: the steps an AI assistant proposed and a person ran, and the steps an AI agent took
+  through the MCP server, each with its code; and, from the assistant plugin, the questions asked, the model, what
+  was sent and what became of each proposal. No AI in the record, no section. The statement is recorded with the
+  step, so the script (`report.ai_use([...])`) and a reopened project write the same; `ai_use=False` (or Use of AI,
+  under Advanced) leaves it out. `pymetrix.commands.report.ai_use_statement(session)` gives the sentences.
+- **Steps an AI agent took are marked.** `CommandRecord.agent` names the agent that took a step through the MCP
+  server, as `proposed_by` names the assistant that proposed one: saved with the project, shown in History ("by an
+  agent") and noted in the script.
+- **Coming from R, Stata or statsmodels:** a help topic (and a page on the site, under Getting oriented): formulas as
+  R, patsy and Stata write them and as pymetrix does, and those that look the same but read differently.
+- **Stability and versions:** a new page under Get started: what is kept stable already (saved projects keep
+  opening, renamed names keep working with a warning, stable command identifiers, guarded defaults), what may still
+  change before 0.1, and how to pin a version for a course or a project.
+- **Coming from another package:** a new page under Get started that gathers the EViews and MATLAB/IRIS/Dynare
+  guides, the modelling quickstart and the defaults that differ, and says what exists for Stata and R users.
+- **Teaching on the documentation site:** a new Teaching section with an overview for lecturers (the material, how
+  students get it, what the app adds, how to write your own), and the course material as pages: the example course's
+  lecture notes and Labs 1 to 4, and the forecasting course's overview and six labs. Each notebook is a page of its
+  explanations and code, with a link to download it and how to run it; the instructor solutions stay on GitHub. The
+  forecasting session, case studies and exercise packs pages move under Teaching.
+- **Formulas on the documentation site:** `$...$` and `$$...$$` are typeset by MathJax 3.2.2, served from the site
+  itself like Mermaid (THIRD-PARTY-NOTICES.md), so the labs' formulas read as mathematics.
+- **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
+  and on PyPI, and a test that keeps the citation's version with the release's.
+- **PyPI:** the core and every plugin link the documentation site; PyPI's page lists the plugins.
 
 ### Changed
-
-- **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
-  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release. They
-  also carry this release's changes to them: the Kalman filter dialog's Start and End on an estimated model
-  (pymetrix-macro) and EViews's `testadd` (pymetrix-eviews).
-
-- **The code itself is checked in CI:** a `lint` job runs ruff's bug-finding rules over the repository and mypy over a
-  first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
-  Python 3.13 measures test coverage, keeping `coverage.xml` as an artifact.
-- **The tests stay off the network:** a test that looks up or connects to any host but this machine fails, naming the
-  host, even when the code under test caught the error (`tests/network_guard.py`, for the core's and every plugin's
-  tests; requests through a proxy are judged by the host asked for). Dynare's fs2000 example, which the comparison with
-  Dynare reads, is fetched once by `scripts/fetch_dynare_examples.py` and kept in CI's cache instead of being
-  downloaded by the test.
-
-- **The data connectors are checked against the live providers once a week** (`.github/workflows/live-providers.yml`,
-  `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
-  it; see [Releasing](docs/releasing.md).
 
 - **A year as the end of a span means that year's last period** on quarterly, monthly or other data more frequent
   than yearly: `span=("2001", "2002")` on quarterly data is 2001Q1 to 2002Q4 (8 quarters), where it was 2001Q1 to
@@ -70,7 +97,6 @@
   this way already. **This changes the results of projects and scripts that wrote a year-only end on sub-annual
   data**: they now use the whole of the last year (more observations in a fit, more periods in a forecast); write the
   last period (`"2002Q1"`) to keep the old sample.
-
 - **Formulas that R, Stata or statsmodels read differently say so.** A product `a*b` whose factors are not also terms
   of their own (`y ~ a*b`) is one regressor, the product, where R and patsy add `a + b` too; a sum in parentheses
   (`y ~ (a + b)`) is one regressor with one coefficient. Each now gives a `FormulaWarning` (`pymetrix.errors`) naming
@@ -84,7 +110,6 @@
   `C(g)[2]` and `C(g)[9]`, and now give `C(g)[9]` and `C(g)[10]`), and the order of the coefficients; the fitted
   values, residuals and tests of the regression as a whole are unchanged. A later step that names a coefficient that is no longer there
   (`C(g)[2] = 0`) fails with an error naming it: give the old base with `C(g, base=10)`. Text levels are unchanged.
-
 - **Bad arguments are refused, not read as something else.** `forecast(2)` on a fitted SARIMA, theta, STL,
   exponential smoothing or transfer-function model gave the default 8 periods, because the first argument is the data
   (with the regressors' future values); a number, or periods in text or a tuple, there is now a `SpecificationError`
@@ -92,7 +117,6 @@
   (`pymetrix._api.check_coverage`): a coverage outside (0, 1) is a `SpecificationError`, which says `coverage=0.95`
   for 95%; `FittedVAR.irf(coverage=95)` raised NumPy's bare `ValueError`, and some methods gave quantiles of nonsense
   without an error.
-
 - **pymetrix's errors are all in `pymetrix.errors`.** `ModelError`, `CommandError`, `MigrationError` and
   `ExpressionError` are defined there (and listed in its `__all__`, with `NotSupportedError`, which it left out); the
   old import paths (`pymetrix.models.solvers`, `pymetrix.commands.session`, `pymetrix.commands.registry`,
@@ -102,7 +126,6 @@
   `ReleaseCalendarError`, `MixedFrequencyBVARError`) or `SpecificationError` (`ComponentBridgeError`,
   `TransformCodeError`, `NowcastRefreshError`, `NowcastBacktestError`, `RealTimeError`); each is still a
   `PyMetrixError` and a `ValueError`, so no `except` clause stops catching it.
-
 - **Statistics follow the usual conventions in three more places.** A few numbers change, most in small samples:
   - **Breusch-Godfrey on an equation without a constant** measures the auxiliary regression's R-squared uncentred
     (1 - e'e/u'u), as Stata's `estat bgodfrey` does, so n R-squared and its p-value change (on `c ~ y - 1` with the
@@ -114,14 +137,12 @@
     intervals, so they widen too.
   - **An equation without a constant shows "R-squared (uncentred)"** in its summary: its R-squared is 1 - SSR/Σy²,
     as before, now labelled so.
-
 - **Impulse responses, Variance decomposition and Historical decomposition follow each model's own band defaults.**
   Draws and Coverage start empty, which means what the same call from Python means: 500 draws and 0.95 bands for a VAR
   or panel VAR, no bands for a VECM or a Markov-switching VAR, 0.68 bands for a BVAR with stochastic volatility. The
   dialogs gave every model 500 draws and 0.95 bands (Variance decomposition 0.68), so an MS-VAR's responses drew bands
   Python did not and a BVAR-SV's were wider. Steps saved before keep the bands they had: the three dialogs' steps rise
   to schema 2, and a step that left the fields out gets the old values.
-
 - **Data → Calculate series… is the one dialog that makes a series from a formula.** It was **Calculate series (fixed
   values)…**; **Create derived series (keeps formula)…** and **Derived series for each selected series…** did the same
   job and leave the menus. **Keep up to date** (a derived series, which follows its inputs) is now ticked by default:
@@ -130,33 +151,27 @@
   and wildcards. The step rises to schema 4: a step saved before that left Keep up to date out still makes fixed
   values. The two retired dialogs stay registered, so projects and scripts that use them still run, and Find anything
   finds Calculate series… by their names. The How do I pages that used them now use Calculate series….
-
 - **One Release calendar… dialog, with a Source.** The four dialogs Release calendar from a table…, from FRED…, from
   rules… and from vintages… are one, whose **Source** (a table, FRED, rules or vintages) shows the fields each had;
   each source records the call its own dialog did. Steps saved with any of the four still open and run: the three
   others stay registered out of the menus, and a step saved from a table reads its table, as before. Find anything
   finds the dialog by the old names.
-
 - **Evaluate probability forecasts… also scores two series** (From: series): the forecast probabilities and what
   happened, both in a dataset, as **Binary forecast scores…** did; that dialog leaves the menus.
 - **Choice model margins… gives every effect and elasticity of a conditional logit** (Margins of: every effect, with
   0/1 variables, Changes, the means and a panel logit's fixed effect), as **Conditional logit marginal effects…** did;
   that dialog leaves the menus, and a choice logit's Next menu offers **Margins and marginal effects…**. Both retired
   dialogs stay registered, so their steps still run, and Find anything finds the survivors by their names.
-
 - **VAR lag selection… also chooses a VECM's lags** (Model: VECM, with the deterministic case, restricted exogenous
   series and seasonal dummies), as **VECM lag selection…** did; that dialog leaves the menus and stays registered.
-
 - **The forecast-evaluation dialogs take a nowcast backtest.** Compare backtests…, Compare many forecasts…, Superior
   predictive ability…, Combine forecasts… and Plot forecasts and outturns… offer nowcast backtests (Nowcast backtest by
   release day…) beside backtests, so nowcasts can be compared and combined in the app. Each is used as
   `nb.as_backtest()` (origin the day, horizon the days after the quarter's end), which the step's code writes out.
-
 - **The two generalised impulse responses have names of their own.** Estimate → VARs and local projections →
   **Nonlinear impulse responses…** (Koop, Pesaran and Potter's, of threshold, smooth-transition and Markov-switching
   models) was Generalised impulse responses…; in Impulse responses…, Pesaran and Shin's scheme for a linear VAR reads
   **ordering-free (Pesaran-Shin)**. Steps and scripts are unchanged; Find anything finds the dialog by its old name.
-
 - **Shorter menus.** File keeps the ways data comes in together (Load data…, Load from connector…, Refresh
   data…, New dataset…), puts the demo projects and example data in **File → Examples** (Open demo
   project…, Reload demo project, Load example data…), and has **Open result…** beside **Save result…**. **Autosave for
@@ -167,31 +182,24 @@
   **Estimate → After estimation**, and the evaluation of forecasts (Backtest… to Evaluate early-warning signals…) in
   **Forecast → Evaluate**. Help → Report a problem (alpha reviewers)… is now **Help → Report a problem…**. Every
   dialog keeps its name, so Find anything finds each as before; saved projects and scripts are unchanged.
-
 - **Get data is the one place to find series; File → Browse series… is gone.** Data → Get data… now has what only
   Browse series had: the World Bank's countries, chosen in a Countries list (none: all) and read as
   `country=TON;WSM`, and a box in the series key builder that finds a dataflow's codes by the words of their names and
   descriptions. Find anything finds Get data by "browse series". A catalogue (`register_catalogue`) is the one way a
   plugin adds search; `register_searcher` is the plumbing of the bundled catalogues. Projects and scripts are
   unchanged: what Browse series loaded was a `Dataset.read` step.
-
 - **Refusals say what is supported.** Four refusals that said a feature was "planned for build stage" 3 or 5 (ML with
   a family it does not know, a VAR estimated by another method, a panel VAR given `method=`, an identification a VAR
   does not take) now raise `SpecificationError` naming what is taken. `PlannedError` stays for code that catches it.
-
 - **numba's threads follow `set_blas_threads`.** Inside the calculations that hold BLAS to `set_blas_threads`'s
   limit, numba's parallel loops (those of heterogeneous-agent models' libraries, say) are held to it too, when numba
   is imported, and get their own setting back afterwards.
-
 - **Limits are refused as specification errors.** Weights with ARMA errors, GARCH variances or `fe()` terms, `fe()`
   terms in ML and limited dependent variable models, two-way clusters there, `fe()` or `C()` terms in linear GMM, a
   diagnostic test of a weighted fit and an arch-backed forecast with regressors in the mean raised
   `NotImplementedError`, which reads as a crash (the app showed it as one); they now raise `SpecificationError`,
   saying what is taken instead. A translated program's `while` loop that passes its cap stops with a
   `SpecificationError` rather than a `RuntimeError`.
-
-### Removed
-
 - **The names deprecated in the development builds before the first public release.** The keywords and attributes
   renamed in 0.1.0a9 and 0.1.0a14, each deprecated since with a DeprecationWarning, are gone; code that uses them gets
   a `TypeError` (a keyword) or an `AttributeError` (an attribute). Saved projects, result files, house styles, recorded
@@ -211,29 +219,29 @@
 - **Announced: the names renamed in 0.1.0a23** (one name per concept: `alpha=` as `coverage=`, `reps=` as `draws=`,
   `level`, `covariates`, `predictors`, `replications` and the others listed there), which shipped in public releases
   and still work with a DeprecationWarning, will be removed in 0.1.0b1. Saved projects with them will keep opening.
-
 - **The `jax` extra and `pymetrix.backend`.** The extra installed JAX for a switch (`set_backend("jax")`) that only
   refused; nothing used either. `pip install "pymetrix[jax]"` now warns that the extra is unknown.
 - **`.sav` files are no longer taken when dropped on the app's window:** there is no reader for SPSS files, so Load
   data could only fail on one.
+- **`!=` in a row condition:** the Samples help topic, the conditions module and known gaps now say that
+  `where="x != 4"` keeps the rows where `x` is missing (as pandas does), unlike a formula's `(x != 4)`, which is
+  missing there; `x != 4 and x == x` drops them. Nothing changes now; a later release will drop those rows.
+- **The Analytical tools page counts pymetrix-text, pymetrix-official-stats and pymetrix-fiscal**: their 21 functions
+  and 29 dialogs, in three new rows (Fiscal, Official statistics and Text as data), each with its examples.
+- **The maturity column of features.md follows the classes' own tiers.** A class's `maturity` (shown on its help
+  page) is the record, and a row of features.md is never more mature than the least mature class or dialog it names
+  (`tests/test_features_maturity.py`). Three rows that claimed more were split: EGARCH and TARCH (stable) from
+  FIGARCH and APARCH (beta), quantile regression (stable) from the quantile process (beta), and Diebold-Mariano
+  (stable) from Hansen's SPA test and binary scores (beta). The DSGE-VAR and heterogeneous-agent dialogs are
+  experimental, as their features are (they said beta).
+- docs/known-gaps.md lists gaps only. Five stale entries are corrected: there are twenty-five How do I… pages, reports
+  have four templates, nowcast bands from past errors have a dialog (Estimate → Mixed frequency → Nowcast with
+  bands…), Data → Get data… describes vintages, and the cointegrating-regression bandwidth history is left to this
+  changelog. What nowcasting does, provenance, convergence and the documentation moved to features.md; the NUTS
+  timings, the results that look wrong but are not and the packaging checks moved to validation.md. Nine pairs of
+  entries that said the same thing are merged.
 
 ### Fixed
-
-- **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
-  id, which nbformat 4.5 requires: nbformat warned that they would be refused. `pymetrix.testing.write_api_reference`
-  gives the reference cell an id and keeps it when it rewrites the cell.
-- **Install commands with extras are quoted** (`pip install "pymetrix[qt]"`) in the messages, the help, the docs and
-  the READMEs: zsh, macOS's shell, read `pip install pymetrix[qt]` as a file pattern and refused it.
-- **pymetrix-finance and pymetrix-seasonal follow `set_download_limit`.** The French data library's files and
-  JDemetra+'s libraries were capped only by `PYMETRIX_MAX_DOWNLOAD_MB`; they now read the limit the core's connectors
-  use (`pymetrix.ext.connectors.download_limit`), so a limit set for the session holds there too, and a download
-  over it raises `DownloadTooLarge`, as the connectors do.
-- **Catalogues' answers remembered for the session expire** after as long as the disk cache keeps a search (24 hours,
-  or `configure_cache(search_ttl=...)`): they were kept until the app closed, so a Get data or Series browser left
-  open for days showed what the provider listed when it first asked.
-- **`philly://` workbooks with cell comments read.** Their comment boxes are VML, which Excel writes as XML that is
-  not well formed, and the workbook check refused them as "not well-formed XML". A VML part is now refused only if it
-  declares a DOCTYPE or entities (openpyxl never parses it); every other part is checked as before.
 
 - **Matrix expressions are held to numerical work** (security). A matrix step reruns when a project opens, even when
   the project's typed code is not trusted, and its expression could reach beyond NumPy's numerical functions, so a
@@ -241,9 +249,80 @@
   functions and the numerical methods of matrices, their factors and NumPy arrays, named in an allowlist; anything else
   is refused, and a project step whose expression is refused is kept, not run, when the project opens. Upgrade before
   opening projects from others.
+- **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an
+  id, which nbformat 4.5 requires: nbformat warned that they would be refused. `pymetrix.testing.write_api_reference`
+  gives the reference cell an id and keeps it when it rewrites the cell.
+- **Install commands with extras are quoted** (`pip install "pymetrix[qt]"`) in the messages, the help, the docs and
+  the READMEs: zsh, macOS's shell, read `pip install pymetrix[qt]` as a file pattern and refused it.
+- **Catalogues' answers remembered for the session expire** after as long as the disk cache keeps a search (24 hours,
+  or `configure_cache(search_ttl=...)`): they were kept until the app closed, so a Get data or Series browser left
+  open for days showed what the provider listed when it first asked.
+- **`philly://` workbooks with cell comments read.** Their comment boxes are VML, which Excel writes as XML that is
+  not well formed, and the workbook check refused them as "not well-formed XML". A VML part is now refused only if it
+  declares a DOCTYPE or entities (openpyxl never parses it); every other part is checked as before.
 - **Spatial diagnostics with a constant alone** (`spatial_diagnostics(data, "y", [], W)`) gave the robust LM tests,
   which are 0/0 there, as rounding noise: a statistic such as -5e-16 with a p-value of 1. They are now missing values,
   as for a test that is not defined.
+- **Annual data read with `freq="A"`** (`Dataset.read(path, time="year", freq="A")`, `Dataset.from_frame(...,
+  time=...)`) was refused under pandas 3 with a message blaming the data ("holds 2001 ... not a date or period at
+  frequency A"), though `start=` read "A" as "Y" already; a time column now reads "A" as "Y" too.
+- **Forecast… with Dynamic unticked for periods after the data's end** gave an empty result and no message (a static
+  forecast uses each period's actual lags and regressors, which are not there). The step now stops and says why, with
+  the data's last period, and that Dynamic forecasts past it.
+- **Rows where naming something the data do not have** (`year` on quarterly data, whose axis is `time`) stopped with
+  pandas' `UndefinedVariableError`; it is now a `SpecificationError` that names the axes a condition can use.
+- **Object-store addresses are refused at once.** `pymetrix.io.scan("gs://...")` waited over 100 seconds on the
+  bucket, and an `s3://` address made pyarrow ask AWS for credentials. `scan`, `fingerprint`, `read_part` and
+  `Dataset.read` of Parquet now refuse an address with a scheme (`s3://`, `gs://`, `https://`...) with a `DataError`
+  saying that pymetrix reads files on this machine or a mounted drive.
+- **Coming from EViews** said `@pch` works as in EViews: pymetrix's `pch` is a percent change (×100), where EViews'
+  `@pch` is a fraction (`@pch(y)` is `pch(y)/100`).
+- **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
+  no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
+  no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
+
+### Plugins
+
+- **pymetrix-eviews 0.1.0a5 and pymetrix-macro 0.1.0a4.** Both have needed pymetrix 0.1.0a29 since its release, but
+  kept the version numbers of their releases on PyPI, which need 0.1.0a28; each is raised by one pre-release. They
+  also carry this release's changes to them, below: the Kalman filter dialog's Start and End on an estimated model
+  (pymetrix-macro), and EViews's `testadd`, the notes on divisions, the checked loop bounds and the loops over numbers
+  that are not whole (pymetrix-eviews).
+- **pymetrix-finance 0.1.0a6, pymetrix-seasonal 0.1.0a3, pymetrix-assistant 0.1.0a3, pymetrix-fiscal 0.1.0a3 and
+  pymetrix-guide 0.1.0a4**, each changed since its last release: pymetrix-finance and pymetrix-seasonal follow
+  `set_download_limit` (below), and pymetrix-finance drops `optimize_portfolio(target=)` (under Changed);
+  pymetrix-assistant adds its part of a report's statement of AI use; pymetrix-fiscal's help and pymetrix-guide's case
+  study and messages name the menus as they now are (File → Examples). pymetrix-labbook has only its floor changed
+  and stays 0.1.0a3. Every plugin's floor is pymetrix 0.1.0a30.
+- **EViews's `testadd` is translated** by pymetrix-eviews: `eq.testadd w z` after a least-squares estimation becomes
+  `omitted_variables(eq.equation, data, "w, z", method=eq.method)`, over the sample the equation was estimated on;
+  its F is EViews's omitted-variables F. After another estimator, or once the page or sample has changed since the
+  estimation, the line is left out, saying so.
+- **pymetrix-eviews, divisions and loop bounds:** a translated line with a division now carries a note that where the
+  divisor is 0, pymetrix gives inf (or -inf, or NaN for 0/0) and EViews gives NA; the division is kept. A `for` loop's
+  bound known only when the program runs (a subroutine's argument, say) is now checked then: a bound that is not a
+  whole number stops the script with a `SpecificationError`, where it was cut to a whole number before. The script
+  imports `pymetrix_eviews.loops` for this. Translations already saved replay as before; translating again gives the
+  new script.
+- **EViews programs (`pymetrix-eviews`): `for` loops over numbers that are not whole, and `@right(s, 0)`.** A loop
+  such as `for !x = 0.5 to 2` was translated with `int()` around its bounds, so it ran 0, 1, 2 where EViews runs 0.5,
+  1.5, and one with `step 0.25` stopped the script with a Python error; such loops are now left out with their reason
+  (Python's `range` counts whole numbers). `@right(s, 0)` gave the whole string, where EViews gives an empty one.
+- **Start and End for an estimated model's Kalman filter.** Model → Kalman filter… took no sample for an estimated
+  model (it filtered the data in full); `FittedModel.filter(span=...)` and the dialog's Start and End now filter
+  another sample of its own data, or of the data given (pymetrix-macro).
+- **pymetrix-finance and pymetrix-seasonal follow `set_download_limit`.** The French data library's files and
+  JDemetra+'s libraries were capped only by `PYMETRIX_MAX_DOWNLOAD_MB`; they now read the limit the core's connectors
+  use (`pymetrix.ext.connectors.download_limit`), so a limit set for the session holds there too, and a download
+  over it raises `DownloadTooLarge`, as the connectors do.
+- **pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text are ready for their first release** (0.1.0a1
+  each, tags `pymetrix-<plugin>-v0.1.0a1`): each builds, passes `twine check`, and its README and the docs say how to
+  install it from PyPI (`pip install "pymetrix[ha]"`, `[official-stats]`, `[r]`, `[text]`). None is in `[all]` until
+  it is on PyPI, and pymetrix-ha stays out of it after (numba). pymetrix-psets stays unpublished, since PSETS is
+  private; its version is now an alpha, 0.1.0a1, as every other plugin's is.
+- **pymetrix-r reads a leading `-1` in a formula as R does:** `lm(y ~ -1 + x)` and `y ~ x + -1` are fitted without an
+  intercept (`y ~ x - 1`), not with a regressor named `-1` beside the constant, which pymetrix refused as collinear.
+  A term taken out with a leading minus (`y ~ x + -z`) is left out, saying so.
 - **R scripts (`pymetrix-r`): `scale()` and `cumsum()` after `group_by`.** In a grouped `mutate`, `scale(x)` was
   translated as the standardisation over every row, where R standardises within each group; it is now
   `(x - mean(x, by=g))/sd(x, by=g)`. A grouped `cumsum(x)`, which R sums within each group, was translated as one
@@ -253,102 +332,28 @@
   `a + b + a:b` and `x^2` is `x`, `a/b` is `a + a:b`, and `a*b*c` or `(a + b)*c` cross every term; these were
   translated as one regressor, a power, a ratio or a product, a different model with no note. They are now left out
   with the reason (write the terms out, or `I(x^2)` for arithmetic, which translates as before).
-- **EViews programs (`pymetrix-eviews`): `for` loops over numbers that are not whole, and `@right(s, 0)`.** A loop
-  such as `for !x = 0.5 to 2` was translated with `int()` around its bounds, so it ran 0, 1, 2 where EViews runs 0.5,
-  1.5, and one with `step 0.25` stopped the script with a Python error; such loops are now left out with their reason
-  (Python's `range` counts whole numbers). `@right(s, 0)` gave the whole string, where EViews gives an empty one.
-- **Annual data read with `freq="A"`** (`Dataset.read(path, time="year", freq="A")`, `Dataset.from_frame(...,
-  time=...)`) was refused under pandas 3 with a message blaming the data ("holds 2001 ... not a date or period at
-  frequency A"), though `start=` read "A" as "Y" already; a time column now reads "A" as "Y" too.
-
-- **Forecast… with Dynamic unticked for periods after the data's end** gave an empty result and no message (a static
-  forecast uses each period's actual lags and regressors, which are not there). The step now stops and says why, with
-  the data's last period, and that Dynamic forecasts past it.
-- **Rows where naming something the data do not have** (`year` on quarterly data, whose axis is `time`) stopped with
-  pandas' `UndefinedVariableError`; it is now a `SpecificationError` that names the axes a condition can use.
-
-- **Object-store addresses are refused at once.** `pymetrix.io.scan("gs://...")` waited over 100 seconds on the
-  bucket, and an `s3://` address made pyarrow ask AWS for credentials. `scan`, `fingerprint`, `read_part` and
-  `Dataset.read` of Parquet now refuse an address with a scheme (`s3://`, `gs://`, `https://`...) with a `DataError`
-  saying that pymetrix reads files on this machine or a mounted drive.
-
-### Reports
-
-- **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the
-  session's record shows any: the steps an AI assistant proposed and a person ran, and the steps an AI agent took
-  through the MCP server, each with its code; and, from the assistant plugin, the questions asked, the model, what
-  was sent and what became of each proposal. No AI in the record, no section. The statement is recorded with the
-  step, so the script (`report.ai_use([...])`) and a reopened project write the same; `ai_use=False` (or Use of AI,
-  under Advanced) leaves it out. `pymetrix.commands.report.ai_use_statement(session)` gives the sentences.
-- **Steps an AI agent took are marked.** `CommandRecord.agent` names the agent that took a step through the MCP
-  server, as `proposed_by` names the assistant that proposed one: saved with the project, shown in History ("by an
-  agent") and noted in the script.
-
-### Plugins
-
-- **pymetrix-eviews, divisions and loop bounds:** a translated line with a division now carries a note that where the
-  divisor is 0, pymetrix gives inf (or -inf, or NaN for 0/0) and EViews gives NA; the division is kept. A `for` loop's
-  bound known only when the program runs (a subroutine's argument, say) is now checked then: a bound that is not a
-  whole number stops the script with a `SpecificationError`, where it was cut to a whole number before. The script
-  imports `pymetrix_eviews.loops` for this. Translations already saved replay as before; translating again gives the
-  new script.
 - **Extension API 1.18 (additive):** `CommandRecord.agent`, `Report.ai_use`, and the `ai_use` group (`AIUseNote`), where
   a plugin adds its sentences to the statement. The assistant plugin adds its own when the installed pymetrix has it.
 
-- **pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text are ready for their first release** (0.1.0a1
-  each, tags `pymetrix-<plugin>-v0.1.0a1`): each builds, passes `twine check`, and its README and the docs say how to
-  install it from PyPI (`pip install "pymetrix[ha]"`, `[official-stats]`, `[r]`, `[text]`). None is in `[all]` until
-  it is on PyPI, and pymetrix-ha stays out of it after (numba). pymetrix-psets stays unpublished, since PSETS is
-  private; its version is now an alpha, 0.1.0a1, as every other plugin's is.
-- **pymetrix-r reads a leading `-1` in a formula as R does:** `lm(y ~ -1 + x)` and `y ~ x + -1` are fitted without an
-  intercept (`y ~ x - 1`), not with a regressor named `-1` beside the constant, which pymetrix refused as collinear.
-  A term taken out with a leading minus (`y ~ x + -z`) is left out, saying so.
+### Development
 
-### Documentation
-
-- **`!=` in a row condition:** the Samples help topic, the conditions module and known gaps now say that
-  `where="x != 4"` keeps the rows where `x` is missing (as pandas does), unlike a formula's `(x != 4)`, which is
-  missing there; `x != 4 and x == x` drops them. Nothing changes now; a later release will drop those rows.
-- **Coming from R, Stata or statsmodels:** a help topic (and a page on the site, under Getting oriented): formulas as
-  R, patsy and Stata write them and as pymetrix does, and those that look the same but read differently.
-- **Coming from EViews** said `@pch` works as in EViews: pymetrix's `pch` is a percent change (×100), where EViews'
-  `@pch` is a fraction (`@pch(y)` is `pch(y)/100`).
-
-- **Teaching on the documentation site:** a new Teaching section with an overview for lecturers (the material, how
-  students get it, what the app adds, how to write your own), and the course material as pages: the example course's
-  lecture notes and Labs 1 to 4, and the forecasting course's overview and six labs. Each notebook is a page of its
-  explanations and code, with a link to download it and how to run it; the instructor solutions stay on GitHub. The
-  forecasting session, case studies and exercise packs pages move under Teaching.
-- **Formulas on the documentation site:** `$...$` and `$$...$$` are typeset by MathJax 3.2.2, served from the site
-  itself like Mermaid (THIRD-PARTY-NOTICES.md), so the labs' formulas read as mathematics.
-- **Citing pymetrix:** a `CITATION.cff` (GitHub's "Cite this repository"), a "Citing pymetrix" section in the README
-  and on PyPI, and a test that keeps the citation's version with the release's.
-- **Stability and versions:** a new page under Get started: what is kept stable already (saved projects keep
-  opening, renamed names keep working with a warning, stable command identifiers, guarded defaults), what may still
-  change before 0.1, and how to pin a version for a course or a project.
-- **Coming from another package:** a new page under Get started that gathers the EViews and MATLAB/IRIS/Dynare
-  guides, the modelling quickstart and the defaults that differ, and says what exists for Stata and R users.
-- **PyPI:** the core and every plugin link the documentation site; PyPI's page lists the plugins.
-- **Brought up to date:** the README's contribution wording matches CONTRIBUTING.md; GOVERNANCE.md and the roadmap
-  no longer say pymetrix is not on PyPI; the install page no longer suggests the repository needs access; the pitch
-  no longer names an old version; the How do I pages no longer say the walkthroughs come after 0.1.0a1.
-
-- **The Analytical tools page counts pymetrix-text, pymetrix-official-stats and pymetrix-fiscal**: their 21 functions
-  and 29 dialogs, in three new rows (Fiscal, Official statistics and Text as data), each with its examples.
-
-- **The maturity column of features.md follows the classes' own tiers.** A class's `maturity` (shown on its help
-  page) is the record, and a row of features.md is never more mature than the least mature class or dialog it names
-  (`tests/test_features_maturity.py`). Three rows that claimed more were split: EGARCH and TARCH (stable) from
-  FIGARCH and APARCH (beta), quantile regression (stable) from the quantile process (beta), and Diebold-Mariano
-  (stable) from Hansen's SPA test and binary scores (beta). The DSGE-VAR and heterogeneous-agent dialogs are
-  experimental, as their features are (they said beta).
-
-- docs/known-gaps.md lists gaps only. Five stale entries are corrected: there are twenty-five How do I… pages, reports
-  have four templates, nowcast bands from past errors have a dialog (Estimate → Mixed frequency → Nowcast with
-  bands…), Data → Get data… describes vintages, and the cointegrating-regression bandwidth history is left to this
-  changelog. What nowcasting does, provenance, convergence and the documentation moved to features.md; the NUTS
-  timings, the results that look wrong but are not and the packaging checks moved to validation.md. Nine pairs of
-  entries that said the same thing are merged.
+- **The code itself is checked in CI:** a `lint` job runs ruff's bug-finding rules over the repository and mypy over a
+  first set of modules (both configured in `pyproject.toml`, each waiver explained there), and the full Linux job on
+  Python 3.13 measures test coverage, keeping `coverage.xml` as an artifact.
+- **The tests stay off the network:** a test that looks up or connects to any host but this machine fails, naming the
+  host, even when the code under test caught the error (`tests/network_guard.py`, for the core's and every plugin's
+  tests; requests through a proxy are judged by the host asked for). Dynare's fs2000 example, which the comparison with
+  Dynare reads, is fetched once by `scripts/fetch_dynare_examples.py` and kept in CI's cache instead of being
+  downloaded by the test.
+- **The data connectors are checked against the live providers once a week** (`.github/workflows/live-providers.yml`,
+  `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
+  it; see [Releasing](docs/releasing.md).
+- **More outside references and the journeys users take most often.** Results are checked against statsmodels,
+  scikit-learn, linearmodels, lifelines, rdrobust, R's csdid and drdid and ruptures (`tests/test_outside_references.py`
+  and others; docs/validation.md lists them). Release gates 3 to 9 (`tests/test_release_gates_journeys.py`: a CSV to a
+  report, a VAR, every bundled demo, forecast evaluation, a nowcast and its news, samples set every way, an untrusted
+  project) each run three ways, through the app's commands, as the session's script and as the saved project
+  reopened, and must agree; docs/releasing.md adds ten minutes of checks by hand on Windows before each tag.
 
 ## 0.1.0a29: Get data, more data sources, probability backtests and a session for teaching forecasting (17 December 2026)
 

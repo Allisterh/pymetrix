@@ -9,7 +9,7 @@ An AI assistant in the PyMetrix desktop app, as a plugin, with two tabs in **Vie
 See pymetrix's `docs/design/assistant-plugin.md`.
 
 ```bash
-pip install --pre "pymetrix[assistant]"           # from PyPI (0.1.0a2; also in pymetrix[all])
+pip install --pre "pymetrix[assistant]"           # from PyPI (0.1.0a3; also in pymetrix[all])
 pip install -e packages/pymetrix-assistant        # or from a clone of the pymetrix repository
 ```
 
