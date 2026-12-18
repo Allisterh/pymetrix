@@ -3048,7 +3048,11 @@ class Forecast(Command):
                            data=Ref(self.data), span=(self.start, self.end), **self._options())
 
     def run(self, session: Session) -> Any:
-        return _with_data_caution(session, self.name, self.fit, self.data, self.to_call(session).run(session))
+        result = _with_data_caution(session, self.name, self.fit, self.data, self.to_call(session).run(session))
+        frame = getattr(result, "frame", None)
+        if getattr(frame, "empty", False) is True:  # nothing forecast: say why rather than show an empty result
+            raise SpecificationError(_no_forecast(self, session))
+        return result
 
     def series_read(self, session: Session) -> frozenset[str] | None:
         """The series of the data the forecast reads, as its fit's kind says (``forecast_series``); None: any."""
@@ -3098,6 +3102,18 @@ def _fit_data_notes(session: Session, values: Mapping[str, Any], allow_empty: bo
         task = "backtest on" if what == "Backtest" else "forecast from"
         notes["data"] = (f"Choose the data to {task}: the data {fit} was estimated on is not recorded{which}.", "hold")
     return notes
+
+
+def _no_forecast(cmd: Forecast, session: Session) -> str:
+    """Why a forecast holds no period: most often a static forecast asked for periods after the data's end, where the
+    actual values of its lags and regressors it uses are not there."""
+    data = session.objects.get(cmd.data)
+    index = getattr(getattr(data, "frame", None), "index", None)
+    last = f"; its data ({cmd.data}) end in {index[-1]}" if index is not None and len(index) else ""
+    why = (": a static forecast uses each period's actual lags and regressors, so it covers only periods in the data. "
+           "Tick Dynamic to forecast past the data's end from the model's own forecasts (its regressors other than the "
+           "lags must have values there)") if not cmd.dynamic else ""
+    return f"no forecast for {cmd.start} to {cmd.end}{last}{why}"
 
 
 def _with_data_caution(session: Session, name: str, fit: str, data: str, result: Any) -> Any:

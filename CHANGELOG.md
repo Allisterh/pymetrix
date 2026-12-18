@@ -89,6 +89,12 @@
   time=...)`) was refused under pandas 3 with a message blaming the data ("holds 2001 ... not a date or period at
   frequency A"), though `start=` read "A" as "Y" already; a time column now reads "A" as "Y" too.
 
+- **Forecast… with Dynamic unticked for periods after the data's end** gave an empty result and no message (a static
+  forecast uses each period's actual lags and regressors, which are not there). The step now stops and says why, with
+  the data's last period, and that Dynamic forecasts past it.
+- **Rows where naming something the data do not have** (`year` on quarterly data, whose axis is `time`) stopped with
+  pandas' `UndefinedVariableError`; it is now a `SpecificationError` that names the axes a condition can use.
+
 ### Reports
 
 - **Use of AI.** An exported report ends, before its appendix, with a statement of how AI was used, when the
