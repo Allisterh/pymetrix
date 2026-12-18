@@ -1522,13 +1522,13 @@
   "name": "hausman",
   "sigma": "efficient"
  },
- "command pymetrix:historical_decomposition (schema 1)": {
+ "command pymetrix:historical_decomposition (schema 2)": {
   "band_type": "percentile",
   "bias_correct": false,
   "block_length": 0,
   "bootstrap_design": "recursive",
   "bootstrap_kind": "model default",
-  "coverage": 0.95,
+  "coverage": null,
   "draws": 0,
   "entity": "",
   "long_run_zeros": "",
@@ -1600,16 +1600,16 @@
   "vintage_month": 2,
   "when": ""
  },
- "command pymetrix:impulse_response (schema 1)": {
+ "command pymetrix:impulse_response (schema 2)": {
   "band_type": "percentile",
   "bias_correct": false,
   "block_length": 0,
   "bootstrap_design": "recursive",
   "bootstrap_kind": "model default",
   "breaks": "",
-  "coverage": 0.95,
+  "coverage": null,
   "cumulative": false,
-  "draws": 500,
+  "draws": null,
   "long_run_zeros": "",
   "max_tries": 200000,
   "name": "irf",
@@ -2596,14 +2596,14 @@
   "trend": "c",
   "variables": "<required>"
  },
- "command pymetrix:variance_decomposition (schema 1)": {
+ "command pymetrix:variance_decomposition (schema 2)": {
   "band_type": "percentile",
   "bias_correct": false,
   "block_length": 0,
   "bootstrap_design": "recursive",
   "bootstrap_kind": "model default",
   "breaks": "",
-  "coverage": 0.68,
+  "coverage": null,
   "draws": 0,
   "generalised": false,
   "long_run_zeros": "",

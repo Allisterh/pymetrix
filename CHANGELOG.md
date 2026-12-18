@@ -49,6 +49,13 @@
   `checks/live/`): one or two small requests per provider, so that a provider changing its API shows before users meet
   it; see [Releasing](docs/releasing.md).
 
+- **Impulse responses, Variance decomposition and Historical decomposition follow each model's own band defaults.**
+  Draws and Coverage start empty, which means what the same call from Python means: 500 draws and 0.95 bands for a VAR
+  or panel VAR, no bands for a VECM or a Markov-switching VAR, 0.68 bands for a BVAR with stochastic volatility. The
+  dialogs gave every model 500 draws and 0.95 bands (Variance decomposition 0.68), so an MS-VAR's responses drew bands
+  Python did not and a BVAR-SV's were wider. Steps saved before keep the bands they had: the three dialogs' steps rise
+  to schema 2, and a step that left the fields out gets the old values.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

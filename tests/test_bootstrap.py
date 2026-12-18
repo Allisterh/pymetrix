@@ -292,7 +292,7 @@ def test_the_dialogs_record_the_bootstrap_and_replay(macro):
     s.run(ImpulseResponse("var", periods=6, draws=30, name="plain"))
     script = s.script()
     assert "bootstrap=Bootstrap('wild', wild_dist='mammen')" in script
-    assert "fevd(periods=6, bootstrap=Bootstrap(draws=30), coverage=0.68)" in script  # the dialog's coverage, 0.68
+    assert "fevd(periods=6, bootstrap=Bootstrap(draws=30))" in script  # Coverage empty: the VAR's own 0.95
     assert "plain = var.irf(periods=6, draws=30)\n" in script  # the defaults record nothing new
     ref = s["var"].irf(6, draws=30, bootstrap=Bootstrap("wild", wild_dist="mammen"))
     assert np.array_equal(s["irf"].lower, ref.lower) and s["irf"].bootstrap.wild_dist == "mammen"

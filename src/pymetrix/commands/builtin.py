@@ -2020,14 +2020,20 @@ def _scheme_problems(cmd: Any, session: Session, decomposition: str = "") -> lis
     return problems
 
 
+_MODEL_DEFAULT = "Model default"
+_COVERAGE_HELP = ("probability the bands cover; empty = the model's own default: 0.68 for a BVAR with stochastic volatility "
+                  "or a Markov-switching VAR, 0.95 for the others")
+
+
 def _own_arguments(cmd: Any, kind: str, method: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """The arguments of a BVAR-SV's, MS-VAR's or quantile VAR's own irf, fevd or historical_decomposition: Period and
     the bands' coverage (BVAR-SV), Regime (MS-VAR); a BVAR-SV's historical decomposition uses every period's
     volatilities and the first Draws posterior draws (0: all), an MS-VAR's the most likely regime path. An MS-VAR's
     bands take Draws (0: none), Coverage and Seed: draws of its parameters from the estimates' asymptotic normal."""
     own = {"periods": arguments["periods"]} if "periods" in arguments else {}
+    coverage = {"coverage": cmd.coverage} if getattr(cmd, "coverage", None) is not None else {}  # empty: the model's own
     if kind == "FittedBVARSV":
-        own["coverage"] = cmd.coverage
+        own.update(coverage)
         if method == "historical_decomposition":
             own.update({"draws": cmd.draws} if cmd.draws else {})
         elif cmd.period.strip():
@@ -2037,8 +2043,8 @@ def _own_arguments(cmd: Any, kind: str, method: str, arguments: dict[str, Any]) 
     elif kind == "FittedMSVAR":
         if method != "historical_decomposition":
             own["regime"] = cmd.regime
-        if getattr(cmd, "draws", 0):  # bands from draws of the parameters (asymptotic normal of the estimates)
-            own.update(draws=cmd.draws, coverage=cmd.coverage, **({"seed": cmd.seed} if cmd.seed else {}))
+        if getattr(cmd, "draws", 0):  # bands from draws of the parameters (asymptotic normal of the estimates); empty: none
+            own.update(draws=cmd.draws, **coverage, **({"seed": cmd.seed} if cmd.seed else {}))
     return own
 
 
@@ -2082,6 +2088,9 @@ class ImpulseResponse(Command):
     stochastic volatility, Markov-switching and quantile VARs give their own recursive responses (Cholesky, in their
     order): at Period's volatilities, in Regime, or at the quantile fitted (a Markov-switching VAR's bands: Draws draws
     of its parameters from the estimates' asymptotic normal distribution). Tick Cumulative for variables in differences.
+    Draws and Coverage left empty follow the model's own defaults, as from Python: 500 draws and 0.95 bands for a VAR
+    or panel VAR, no bands for a VECM or Markov-switching VAR, 0.68 bands over the posterior for a BVAR with
+    stochastic volatility.
 
     Cholesky responses depend on the ordering: the first variable responds on impact to its own shock only, the last
     to all of them. Try other plausible orderings; conclusions that change with it rest on the ordering, not the
@@ -2099,13 +2108,14 @@ class ImpulseResponse(Command):
     result's Bootstrap tab gives the procedure, the draws used and any failures.
     """
 
+    schema_version: ClassVar[int] = 2  # 2: Draws and Coverage empty = the model's own default (were 500 and 0.95)
     maturity: ClassVar[str] = "stable"
     example: ClassVar[str] = """
         from pymetrix import VAR, Cholesky, Dataset
 
         data = Dataset.example("sample_macro").derive(dy="400*dlog(y)", dc="400*dlog(c)", di="400*dlog(i)")
         var = VAR(["dy", "dc", "di"], lags=2).fit(data)
-        irf = var.irf(12, draws=200)   # Cholesky in the VAR's order; bands from 200 bootstrap draws (dialog: 500)
+        irf = var.irf(12, draws=200)   # Cholesky in the VAR's order; bands from 200 bootstrap draws (dialog: as the model, 500)
         irf.to_frame()                 # a column "response <- shock" for each pair, with its lower and upper band
         # another ordering, and responses summed over horizons (for variables in differences)
         var.identify(Cholesky(["di", "dy", "dc"])).irf(12, cumulative=True, draws=200)
@@ -2146,11 +2156,14 @@ class ImpulseResponse(Command):
     breaks: Annotated[str, Widget("text", show_if=("scheme", ("Heteroskedasticity",)),
                                   help="the first period of each new variance regime, e.g. 1984Q1 (two dates: three regimes)")] = ""
     cumulative: bool = False
-    draws: Annotated[int, Widget("number", advanced=True, help="bootstrap replications (or posterior draws for a Bayesian VAR) for bands; 0 = none", min=0, max=10000, step=100)] = 500
+    draws: Annotated[int | None, Widget("number", advanced=True, min=0, max=10000, step=100, empty=_MODEL_DEFAULT,
+                                        help="bootstrap replications (or posterior draws for a Bayesian VAR, parameter draws "
+                                             "of a Markov-switching VAR) for bands; 0 = none; empty = the model's own "
+                                             "default (500 for a VAR or panel VAR, none for a VECM or Markov-switching VAR)")] = None
     name: str = "irf"
     orthogonal: Annotated[bool, Widget("checkbox", advanced=True, help="untick for responses to unit reduced-form shocks")] = True
-    coverage: Annotated[float, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True,
-                                      help="probability the bands cover; 0.68 (one standard error) is also common for responses")] = 0.95
+    coverage: Annotated[float | None, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True, empty=_MODEL_DEFAULT,
+                                             help=_COVERAGE_HELP)] = None
     seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True,
                                 help="seed of the bootstrap or posterior draws; bands that move with it need more draws")] = 0
     rotations: Annotated[int, Widget("number", min=10, max=100_000, step=100, advanced=True, show_if=("scheme", ("SignRestrictions",)),
@@ -2190,13 +2203,14 @@ class ImpulseResponse(Command):
             options["cumulative"] = True
         if not self.orthogonal:
             options["orthogonal"] = False
-        if self.draws != 500 or (vecm and self.draws):  # a VECM's irf draws none unless asked
+        if self.draws is not None:  # empty: the model's own default (a VAR's 500, a VECM's none)
             options["draws"] = self.draws
-        if self.draws and self.coverage != 0.95:
+        bands = self.draws if self.draws is not None else not vecm
+        if bands and self.coverage is not None:
             options["coverage"] = self.coverage
-        if self.draws and self.seed:
+        if bands and self.seed:
             options["seed"] = self.seed
-        setting = _bootstrap_setting(self, vecm) if self.draws else None
+        setting = _bootstrap_setting(self, vecm) if bands else None
         if setting is not None:
             options["bootstrap"] = setting
         return options
@@ -2210,7 +2224,7 @@ class ImpulseResponse(Command):
         vecm = isinstance(session[self.var], FittedVECM)
         options = self._options(vecm=vecm)
         if vecm and not self.draws:
-            options.pop("draws", None)  # its default
+            options.pop("draws", None)  # its default: none
         if self.scheme == "Generalised":
             options.pop("orthogonal", None)
             return _structural_call(session, self, "girf", periods=self.periods, **options)
@@ -2297,7 +2311,7 @@ def _panel_bootstrap_problems(cmd: Any, obj: Any) -> list[str]:
     problems = []
     if cmd.bias_correct or cmd.block_length or cmd.bootstrap_design != "recursive":
         problems.append("a panel VAR's pairs bootstrap resamples entities: it takes no bias correction, blocks or design")
-    if not cmd.draws:
+    if cmd.draws == 0:  # empty: the panel VAR's own 500
         problems.append("bootstrap bands need draws: give Draws above 0")
     if getattr(obj, "levels", None) is None:
         problems.append("this panel VAR was fitted before it kept its data: fit it again to bootstrap it")
@@ -2343,8 +2357,11 @@ class VarianceDecomposition(Command):
 
     A point-identified VAR's shares get Coverage bands from a bootstrap when the Bootstrap group (Advanced) names a
     kind: residual, wild, block, parametric or pairs, with Draws draws (0: 500) and Seed.
+    Coverage left empty follows the model's own default: 0.68 for a BVAR with stochastic volatility or a
+    Markov-switching VAR, 0.95 for a VAR.
     """
 
+    schema_version: ClassVar[int] = 2  # 2: Coverage empty = the model's own default (was 0.68)
     maturity: ClassVar[str] = "stable"
     example: ClassVar[str] = """
         from pymetrix import VAR, Cholesky, Dataset
@@ -2399,8 +2416,8 @@ class VarianceDecomposition(Command):
                                            help="narrative restrictions: the variable the shock moved most, e.g. monetary: 1979M10 ff")] = ""
     period: Annotated[str, Widget("period", advanced=True, group="BVAR-SV and MS-VAR",
                                   help="BVAR with stochastic volatility: the period whose volatilities size the shocks (empty: the last)")] = ""
-    coverage: Annotated[float, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True, group="BVAR-SV and MS-VAR",
-                                      help="BVAR with stochastic volatility or Markov-switching VAR: probability the bands cover")] = 0.68
+    coverage: Annotated[float | None, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True, group="BVAR-SV and MS-VAR",
+                                             empty=_MODEL_DEFAULT, help=_COVERAGE_HELP)] = None
     regime: Annotated[int, Widget("number", min=0, max=9, advanced=True, group="BVAR-SV and MS-VAR",
                                   help="Markov-switching VAR: the regime held fixed over the horizon (0: the first)")] = 0
     draws: Annotated[int, Widget("number", min=0, max=10000, step=100, advanced=True, group="BVAR-SV and MS-VAR",
@@ -2435,7 +2452,7 @@ class VarianceDecomposition(Command):
         from dataclasses import replace as _replace
 
         setting = _replace(setting, draws=self.draws or None, seed=self.seed or None)
-        return {"bootstrap": setting, "coverage": self.coverage}
+        return {"bootstrap": setting, **({"coverage": self.coverage} if self.coverage is not None else {})}
 
     def validate(self, session: Session) -> list[str]:
         problems = _scheme_problems(self, session, "variance decomposition")
@@ -2490,6 +2507,7 @@ class HistoricalDecomposition(Command):
     Draws gives Coverage bands over draws of its parameters from the estimates' asymptotic normal distribution, the
     regime path held fixed (the bands leave out the uncertainty about the regimes).
     Both are recursive in the VAR's order (Cholesky, Ordering empty), and their parts add up to the data exactly.
+    Coverage left empty follows the model's own default: 0.68 for these two, 0.95 for the others.
 
     The Bootstrap group (Advanced) replaces a point-identified VAR's parametric bootstrap by a residual, wild, block or
     pairs bootstrap, with Kilian's bias correction, the fixed design or Hall's bands as options; and a panel VAR's
@@ -2497,6 +2515,7 @@ class HistoricalDecomposition(Command):
     on each draw), with percentile or Hall's bands.
     """
 
+    schema_version: ClassVar[int] = 2  # 2: Coverage empty = the model's own default (was 0.95)
     topics: ClassVar[tuple[str, ...]] = ('var', 'structural-var', 'large-and-switching-vars', 'bootstrap-bands')
 
     var: Annotated[str, Widget("object", source="FittedVAR,FittedVECM,FittedPanelVAR,ProxySVAR,FittedBVARSV,FittedMSVAR")]
@@ -2523,8 +2542,8 @@ class HistoricalDecomposition(Command):
                                       "coefficient draws, a proxy SVAR's block bootstrap or parameter draws of a "
                                       "Markov-switching VAR; 0 = none")] = 0
     entity: Annotated[str, Widget("text", help="panel VARs: the entity the window shows; empty = the first")] = ""
-    coverage: Annotated[float, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True,
-                                      help="probability the bands cover; 0.68 is also common")] = 0.95
+    coverage: Annotated[float | None, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True, empty=_MODEL_DEFAULT,
+                                             help=_COVERAGE_HELP)] = None
     seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True,
                                 help="seed of the rotations drawn for the bands")] = 0
     rotations: Annotated[int, Widget("number", min=10, max=100_000, step=100, advanced=True, show_if=("scheme", ("SignRestrictions",)),
@@ -2559,7 +2578,7 @@ class HistoricalDecomposition(Command):
         if not self.draws:
             return options
         options = {"draws": self.draws, **options}
-        if self.coverage != 0.95:
+        if self.coverage is not None:
             options["coverage"] = self.coverage
         if self.seed:
             options["seed"] = self.seed
@@ -4100,6 +4119,21 @@ def _hac_lags_zero_was_automatic(fields: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
+def _saved_bands(**before: Any) -> Any:
+    """Steps saved before the band settings followed each model's own default keep the bands they had: the dialog's
+    old values (an impulse response's 500 draws and 0.95 coverage) wherever the step left them out."""
+
+    def migrate(fields: dict[str, Any]) -> dict[str, Any]:
+        for name, value in before.items():
+            fields.setdefault(name, value)
+        return fields
+
+    return migrate
+
+
+migration("pymetrix:impulse_response", 1)(_saved_bands(draws=500, coverage=0.95))
+migration("pymetrix:variance_decomposition", 1)(_saved_bands(coverage=0.68))
+migration("pymetrix:historical_decomposition", 1)(_saved_bands(coverage=0.95))
 migration("pymetrix:fit_equation", 1)(_hac_lags_zero_was_automatic)
 migration("pymetrix:fit_rolling", 1)(_hac_lags_zero_was_automatic)
 
