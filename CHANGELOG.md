@@ -86,6 +86,11 @@
   release day…) beside backtests, so nowcasts can be compared and combined in the app. Each is used as
   `nb.as_backtest()` (origin the day, horizon the days after the quarter's end), which the step's code writes out.
 
+- **The two generalised impulse responses have names of their own.** Estimate → VARs and local projections →
+  **Nonlinear impulse responses…** (Koop, Pesaran and Potter's, of threshold, smooth-transition and Markov-switching
+  models) was Generalised impulse responses…; in Impulse responses…, Pesaran and Shin's scheme for a linear VAR reads
+  **ordering-free (Pesaran-Shin)**. Steps and scripts are unchanged; Find anything finds the dialog by its old name.
+
 ### Fixed
 
 - **Example notebooks** (the course, the forecasting labs, the chart gallery, the finance tutorial) give every cell an

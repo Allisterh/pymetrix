@@ -54,14 +54,14 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
                      ("Variance decomposition…", "VarianceDecomposition", "var", "estimate"),
                      ("Historical decomposition…", "HistoricalDecomposition", "var", "estimate")),
     "FittedMSVAR": (("Impulse responses…", "ImpulseResponse", "var", "estimate"),
-                    ("Generalised impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"),
+                    ("Nonlinear impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"),
                     ("Variance decomposition…", "VarianceDecomposition", "var", "estimate"),
                     ("Historical decomposition…", "HistoricalDecomposition", "var", "estimate")),
-    "FittedThresholdAR": (("Generalised impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"),),
+    "FittedThresholdAR": (("Nonlinear impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"),),
     "FittedQuantileVAR": (("Impulse responses…", "ImpulseResponse", "var", "estimate"),
                           ("Variance decomposition…", "VarianceDecomposition", "var", "estimate")),
     "FittedThresholdVAR": (("Threshold VAR linearity (Tsay)…", "ThresholdLinearityTest", "tvar", "estimate"),
-                           ("Generalised impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate")),
+                           ("Nonlinear impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate")),
     "Equation": (("Check…", "CheckModel", "equations", "model"), ("Solve…", "SolveModel", "equations", "model"),
                  ("Rational expectations…", "SolveRationalExpectations", "equations", "model")),
     "Template": (("Estimate model…", "EstimateModel", "source", "model"), ("State-space form…", "StateSpaceForm", "source", "model"),
@@ -108,7 +108,7 @@ NEXT_STEPS["Backtest"] = (("Plot forecasts and outturns…", "PlotBacktests", "b
                           ("Superior predictive ability…", "SuperiorPredictiveAbility", "benchmark", "forecast"),
                           ("Compare backtests…", "CompareBacktests", "first", "forecast"))
 NEXT_STEPS["FittedSmoothTransitionAR"] = (("Forecast…", "Forecast", "fit", "forecast"),
-                                          ("Generalised impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"))
+                                          ("Nonlinear impulse responses…", "GeneralisedImpulseResponses", "fit", "estimate"))
 # a forecast (pymetrix.forecasting.Forecast, or data with forecast intervals): the round and fan chart it is made
 # for first, then what any data offers
 NEXT_STEPS["Forecast"] = (("Make forecast round…", "MakeRound", "forecast", "forecast"),

@@ -162,3 +162,18 @@ def test_the_backtest_tools_take_nowcast_backtests():
     ns = {"quarterly": quarterly, "monthly": monthly, "a": s["a"], "b": s["b"]}
     exec("from pymetrix import *\n" + "\n".join(r.code for r in s.history), ns)
     assert ns["dm"].statistic == pytest.approx(want.statistic)
+
+
+# -- the two generalised impulse responses no longer share a name -----------------------------------------------------
+
+
+def test_the_two_generalised_impulse_responses_have_their_own_names():
+    from pymetrix.commands import ImpulseResponse
+    from pymetrix.forms import form_spec
+
+    paths = _paths()
+    assert paths["GeneralisedImpulseResponses"].endswith("→ Nonlinear impulse responses…")
+    assert "generalised impulse responses" in search_terms("GeneralisedImpulseResponses")
+    scheme = next(s for s in form_spec(ImpulseResponse) if s.name == "scheme")
+    assert scheme.display("Generalised").lower() == "ordering-free (pesaran-shin)"
+    assert not [p for p in paths.values() if "generalised impulse" in p.lower()]

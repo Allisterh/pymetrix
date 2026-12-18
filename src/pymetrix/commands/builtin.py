@@ -2158,7 +2158,8 @@ class ImpulseResponse(Command):
     periods: Annotated[int, Widget("number", min=1, max=400,
                                    help="periods after the shock to trace; several years of the data's frequency to see responses die out")] = 20
     scheme: Annotated[Literal["Cholesky", "LongRun", "SignRestrictions", "MaxShare", "News", "Heteroskedasticity", "Generalised"],
-                      Widget("", help=_SCHEME_HELP + "; or Generalised (Pesaran-Shin, ordering-free)")] = "Cholesky"
+                      Widget("", help=_SCHEME_HELP + "; or ordering-free (Pesaran and Shin's generalised responses of a linear VAR; for "
+                                                         "a nonlinear model's, Nonlinear impulse responses…)")] = "Cholesky"
     ordering: Annotated[str, Widget("text", help="Cholesky order, most exogenous first; empty = VAR order", show_if=("scheme", ("Cholesky",)))] = ""
     signs: Annotated[str, Widget("text", help="each shock and the signs of its responses: supply: gy+, pi-; demand: gy+, pi+",
                                  show_if=("scheme", ("SignRestrictions",)))] = ""

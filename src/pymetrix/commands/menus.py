@@ -148,6 +148,8 @@ SEARCH_TERMS: dict[str, tuple[str, ...]] = {
                        "create derived series (keeps formula)", "create derived series", "derived series", "derive",
                        "keep updated", "derived series for each selected series", "derived series for each"),
     "SetSample": ("set sample", "smpl"),
+    # Generalised impulse responses… until 0.1.0a30, when Impulse responses' Generalised scheme had the same name
+    "GeneralisedImpulseResponses": ("generalised impulse responses", "girf", "koop pesaran potter", "threshold responses"),
     "VARLagOrder": ("vecm lag selection", "vecm lag order", "lag length", "lag order"),
     "ChoiceMargins": ("conditional logit marginal effects", "clogit effects", "elasticities", "odds ratios"),
     "EvaluateProbabilityForecasts": ("binary forecast scores", "brier score", "roc area", "score probability forecasts"),

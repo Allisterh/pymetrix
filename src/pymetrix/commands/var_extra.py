@@ -302,7 +302,7 @@ def _sizes(text: str) -> Any:
     return values[0] if len(values) == 1 else tuple(values)
 
 
-@command(menu="Estimate/Generalised impulse responses...")
+@command(menu="Estimate/Nonlinear impulse responses...")  # "Generalised impulse responses…" until 0.1.0a30
 @dataclass(frozen=True)
 class GeneralisedImpulseResponses(Command):
     """Generalised impulse responses of a nonlinear model (Koop, Pesaran and Potter 1996): threshold and

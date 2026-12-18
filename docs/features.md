@@ -120,7 +120,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Markov-switching regressions | `MarkovSwitching`; Estimate → Nonlinear → Markov switching | beta | *Markov-switching models* |
 | Smooth-transition autoregressions (LSTAR, ESTAR) | `SmoothTransitionAR` | beta | *Smooth-transition autoregressions* |
 | Threshold VARs, bilinear models, VARMA | Estimate → Nonlinear → Threshold VAR…, Estimate → VARs and local projections → VARMA… | beta | [guide](guide.md#threshold-vars-bilinear-models-and-varma) |
-| Generalised impulse responses of nonlinear models (Koop, Pesaran and Potter) | `girf`; Estimate → VARs and local projections → Generalised impulse responses… | beta | *Generalised impulse responses of nonlinear models* |
+| Generalised impulse responses of nonlinear models (Koop, Pesaran and Potter) | `girf`; Estimate → VARs and local projections → Nonlinear impulse responses… | beta | *Generalised impulse responses of nonlinear models* |
 | Counts and durations over time: INAR(1), Poisson autoregression, ACD, ACH; GARCH-in-mean | count and duration models | beta | *Counts and durations over time* |
 | Spectra and long memory (GPH, local Whittle, ARFIMA) | Test → Spectrum…, Estimate → Time series → Long memory… | beta | *Spectra and long memory* |
 | Unit-root tests: ADF, KPSS, Phillips-Perron, DF-GLS, Zivot-Andrews, variance ratio; Engle-Granger and Johansen | `data.test("adf", ...)`, `data.test("kpss", ...)` | stable | *Unit roots and stationarity* |

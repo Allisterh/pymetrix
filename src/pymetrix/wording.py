@@ -1129,7 +1129,7 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
     "scale": {"sd": "one standard deviation", "unit": "one unit"},
     "differences": {"first": "first differences", "seasonal": "seasonal differences (lag 4 or 12)"},
     "scheme": {"LongRun": "long run (Blanchard-Quah)", "SignRestrictions": "sign restrictions", "MaxShare": "maximum share",
-               "News": "news shock", "Heteroskedasticity": "heteroskedasticity", "Generalised": "generalised (Pesaran-Shin)"},
+               "News": "news shock", "Heteroskedasticity": "heteroskedasticity", "Generalised": "ordering-free (Pesaran-Shin)"},
     "sigma": {"efficient": "the efficient fit", "separate": "each fit's own"},
     "errors": {"normal": "normal", "bootstrap": "bootstrap", "sample": "the data's residuals"},
     "initial": {"default": "(the model's default)", "auto": "automatic"},

@@ -3569,8 +3569,8 @@ history, both with the same future shocks (and regimes), in mirrored pairs, so a
 responses exactly. `history` groups the histories by the regime the shock arrives in (the default), or takes `"all"`,
 a regime (number or label), a period, or a list. `regime="evolve"` lets the regime change after the shock;
 `"fixed"` holds it, giving that regime's linear responses. `SmoothTransitionAR` and `MSVAR` fits (an MS-AR with one
-variable) have the same method. In the app: **Estimate → VARs and local projections → Generalised impulse
-responses…**, or Next ▸ from the fit.
+variable) have the same method. In the app: **Estimate → VARs and local projections → Nonlinear impulse
+responses…** (Generalised impulse responses… until 0.1.0a30), or Next ▸ from the fit.
 
 ## Monte Carlo experiments
 

@@ -377,7 +377,7 @@ VARs & structural identification,FitThresholdVAR,dialog,Estimate → Threshold V
 VARs & structural identification,FitVAR,dialog,Estimate → VAR…,
 VARs & structural identification,FitVARMA,dialog,Estimate → VARMA…,
 VARs & structural identification,FitVECM,dialog,Estimate → VECM…,
-VARs & structural identification,GeneralisedImpulseResponses,dialog,Estimate → Generalised impulse responses…,
+VARs & structural identification,GeneralisedImpulseResponses,dialog,Estimate → Nonlinear impulse responses…,
 VARs & structural identification,HistoricalDecomposition,dialog,Estimate → Historical decomposition…,
 VARs & structural identification,IdentifyStructuralVAR,dialog,Estimate → Structural VAR (A-B)…,
 VARs & structural identification,ImpulseResponse,dialog,Estimate → Impulse responses…,
