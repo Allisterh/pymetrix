@@ -561,7 +561,9 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Shrinkage and machine learning** need scikit-learn (`[ml]`); learners give no standard errors beyond one step
   ahead for dynamic forecasts that feed on themselves (LightGBM and XGBoost included: no early stopping, no
   categorical features). The settings search (`tune_learner`) is a full grid (no random or Bayesian search, no
-  nested cross-validation to correct the chosen error's optimism).
+  nested cross-validation to correct the chosen error's optimism); its block bootstrap (`cv="block_bootstrap"`) is
+  for regression learners only, uses a fixed block length (no automatic choice such as Politis and White's), and
+  scores periods next to the training blocks, so it is optimistic with persistent errors.
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
   with `vintages` one learner at a time), ranks at one horizon. Its near-tie rule treats the squared errors as independent; and learners' settings are those given (no tuning inside the race).
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold

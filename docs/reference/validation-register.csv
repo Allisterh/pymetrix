@@ -463,6 +463,7 @@ ThresholdAR,statsmodels OLS over every threshold and delay,"threshold, delay, co
 Tobit,"published (Wooldridge, MROZ hours equation)",coefficients and standard errors as printed,0.01,tests/test_limited.py::test_tobit_matches_wooldridge,
 TransferFunction,statsmodels SARIMAX with the step as a regressor,coefficients and log likelihood,1e-8,tests/test_gets_interventions.py::test_a_step_with_arima_errors_is_sarimax_with_that_column,
 treatment_effect,closed form (subclassification),IPW estimate,1e-8,tests/test_treatment.py::test_ipw_is_subclassification_with_one_binary_covariate,
+tune_learner,scikit-learn estimators fitted on the same circular block bootstrap samples,"block bootstrap cross-validation: each combination's mean out-of-bag RMSE, its standard error and R-squared",1e-12,tests/test_block_bootstrap_cv.py::test_each_combination_is_scored_by_hand_on_the_same_samples,ml
 tune_learner,each combination fitted directly (the learner against scikit-learn above),"cross-validated RMSE and log loss of every combination, the choice and its refit",exact,tests/test_ml_trees_svm_classify.py::test_the_settings_search_is_each_combination_fitted_directly,ml
 TVPVAR,least squares VAR (simulation),posterior mean coefficients,0.25,tests/test_tvpvar.py::test_coefficients_centre_on_least_squares_and_the_dialog,
 TwoPieceNormal,"R fanplot 4.0.1 (dsplitnorm, psplitnorm, qsplitnorm)","density, cdf, quantiles; gamma",1e-12,tests/test_fan_charts.py::test_against_fanplot,

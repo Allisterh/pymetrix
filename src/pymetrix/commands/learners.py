@@ -191,7 +191,10 @@ class TuneLearner(_Call):
     settings as set below: the same expanding windows (Folds), each trained on the periods before it and scored on
     its own later periods, and the same seed. A regression learner is ranked by its cross-validated RMSE; a
     classifier by its cross-validated log loss, Brier score or ROC area. The best combination is then fitted on the
-    whole sample. The chosen error is the smallest of several noisy estimates and so flatters the chosen settings,
+    whole sample. With Cross-validation block_bootstrap, every combination is judged instead on the same bootstrap
+    samples of the periods (Draws), each made of circular blocks of consecutive periods (Block) and scored on the
+    periods it left out, as IMFNow does; it scores every period, but neighbouring periods leak into training, so it
+    flatters flexible learners. The chosen error is the smallest of several noisy estimates and so flatters the chosen settings,
     the more so the larger the grid: judge the tuned learner on periods the search did not see, with a backtest or a
     sample held back.
     """
@@ -229,6 +232,15 @@ class TuneLearner(_Call):
     start: Annotated[str, Widget("period", help="the first period of the sample; empty: the first with data")] = ""
     end: Annotated[str, Widget("period", help="the last period of the sample; empty: the last")] = ""
     where: Annotated[str, Widget("text", advanced=True, help="a condition on the rows, e.g. year >= 1990; empty = all rows")] = ""
+    cv: Annotated[Literal["expanding", "block_bootstrap"], Widget(
+        "choice", label="Cross-validation", help="expanding: the learner's own windows, each scored on later periods; block_bootstrap: "
+                                                 "circular blocks drawn with replacement, scored on the periods left out (regression learners)")] = "expanding"
+    draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("cv", ("block_bootstrap",)),
+                                 help="the bootstrap samples every combination is judged on")] = 50
+    block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("cv", ("block_bootstrap",)), empty="Automatic",
+                                 help="periods in each block; 0: about the cube root of the sample size")] = 0
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, show_if=("cv", ("block_bootstrap",)),
+                                help="seed of the bootstrap draws")] = 0
     name: str = "tuning"
 
     def validate(self, session: Session) -> list[str]:
@@ -240,6 +252,8 @@ class TuneLearner(_Call):
             return errors + [f"unknown method {self.method!r}"]
         if not entry.available:
             errors.append(f"{self.method}: {entry.problem}")
+        if self.cv == "block_bootstrap" and self.method.endswith("Classifier"):
+            errors.append("the block bootstrap is for regression learners: a classifier is judged on expanding windows")
         if not self.formula.strip():
             errors.append("give the equation")
         try:
@@ -271,4 +285,7 @@ class TuneLearner(_Call):
             out["where"] = self.where.strip()
         if self.score != "auto":
             out["score"] = self.score
+        if self.cv != "expanding":
+            out["cv"] = self.cv
+            out.update({k: getattr(self, k) for k, default in (("draws", 50), ("block", 0), ("seed", 0)) if getattr(self, k) != default})
         return out

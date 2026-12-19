@@ -1,5 +1,5 @@
 """A settings search for a machine-learning method: every combination of a grid of settings judged by the same
-expanding-window cross-validation, the best one refitted on the whole sample.
+cross-validation (expanding windows, or a circular block bootstrap), the best one refitted on the whole sample.
 
     tuned = tune_learner("dlog(c) ~ dlog(y) + dlog(c)[-1]", data, RandomForest(seed=1), {"min_leaf": [2, 5, 10], "max_features": [0.3, 0.6]})
     tuned.summary()        # each combination's cross-validated error, best first
@@ -10,6 +10,14 @@ Every candidate is fitted exactly as ``Equation(formula).fit(data, method=candid
 ``folds`` expanding windows (each trained on the periods before it and scored on its own later periods), the same
 seed, so the cross-validated error in the table is the one that candidate's own summary gives. Regression learners
 are ranked by the cross-validated RMSE; classifiers by the log loss (default), the Brier score or the ROC area.
+
+With ``cv="block_bootstrap"`` every candidate is instead judged on the same ``draws`` bootstrap samples of the
+periods (``block_bootstrap_splits``): each draws circular blocks of ``block`` consecutive periods with replacement
+until it has as many periods as the sample, trains on them, and is scored on the periods it did not draw (out of
+bag); the score is the mean over the draws, with its standard error. This is the resampling of IMFNow, the IMF's
+nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026). It uses every period for scoring and gives a
+spread, but the out-of-bag periods sit between training blocks, so with persistent errors it scores interpolation
+rather than forecasting and flatters flexible learners more than the expanding windows do.
 
 The chosen error is optimistic: it is the smallest of several noisy estimates, so it understates the error of the
 chosen settings on new periods, the more so the larger the grid. Judge a tuned learner on periods the search did
@@ -32,7 +40,7 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
 
-__all__ = ["LearnerTuning", "tune_learner"]
+__all__ = ["LearnerTuning", "block_bootstrap_splits", "tune_learner"]
 
 MAX_CANDIDATES = 500
 _SCORES = {"rmse": ("cross-validated RMSE", "min"), "log_loss": ("cross-validated log loss", "min"),
@@ -51,6 +59,8 @@ class LearnerTuning:
     grid: dict[str, list[Any]] = field(default_factory=dict)
     title: str = ""
     provenance: Any = field(default=None, repr=False)
+    cv: str = "expanding"
+    resampling: dict[str, Any] = field(default_factory=dict)  # block_bootstrap: draws, block, seed, the draws used
 
     stage = "estimate"
 
@@ -72,6 +82,14 @@ class LearnerTuning:
         how = "smallest" if _SCORES[self.score][1] == "min" else "largest"
         folds = getattr(self.method, "folds", None)
         seed = getattr(self.method, "seed", None)
+        if self.cv == "block_bootstrap":
+            r = self.resampling
+            judged = (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {r['used']} circular block "
+                      f"bootstrap samples (blocks of {r['block']} periods, seed {r['seed']}), scored on the periods each left out; "
+                      f"ranked by the {how} mean {self.column} over the samples.")
+            caveat = ("Out-of-bag periods sit between training blocks: with persistent errors the score flatters flexible "
+                      "learners; check the choice with a backtest.")
+            return (judged, f"Chosen: {chosen}, refitted on every period of the sample (the fit).", caveat)
         return (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {folds} expanding windows"
                 + (f" with seed {seed}" if seed is not None else "") + f"; ranked by the {how} {self.column}.",
                 f"Chosen: {chosen}, refitted on every period of the sample (the fit).",
@@ -117,14 +135,57 @@ def _candidates(method: Any, grid: dict[str, Any]) -> list[dict[str, Any]]:
     return combos
 
 
+def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, seed: int = 0) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Circular block bootstrap samples of ``n`` ordered periods, as (train, out-of-bag) index arrays: each draw picks
+    ceil(n / block) starting periods uniformly (``np.random.default_rng(seed)``, one draw after another), takes the
+    ``block`` periods from each start, wrapping past the last period to the first, and keeps the first ``n``; the
+    out-of-bag periods are those never drawn, in order. ``block`` defaults to round(n^(1/3)), at least 1. A draw that
+    leaves fewer than two periods out is skipped, so fewer than ``draws`` samples can come back."""
+    n = int(n)
+    if isinstance(draws, bool) or int(draws) != draws or int(draws) < 2:
+        raise SpecificationError(f"draws is a whole number, at least 2; not {draws!r}")
+    block = max(1, round(n ** (1 / 3))) if block is None else block
+    if isinstance(block, bool) or int(block) != block or not 1 <= int(block) < n:
+        raise SpecificationError(f"the block is a whole number of periods from 1 to {n - 1}; not {block!r}")
+    block = int(block)
+    rng = np.random.default_rng(seed)
+    k = -(-n // block)
+    out = []
+    for _ in range(int(draws)):
+        starts = rng.integers(0, n, size=k)
+        train = ((starts[:, None] + np.arange(block)[None, :]) % n).ravel()[:n]
+        oob = np.setdiff1d(np.arange(n), train)
+        if len(oob) >= 2:
+            out.append((train, oob))
+    return out
+
+
+def _bootstrap_scores(fit: Any, method: Any, splits: list[tuple[np.ndarray, np.ndarray]]) -> dict[str, float]:
+    """A candidate's block bootstrap scores: the mean over the samples of each one's out-of-bag RMSE (and its standard
+    error) and R-squared."""
+    from .ext.sklearn import refit_errors
+
+    X, y = fit.X.to_numpy(float), fit.y.to_numpy(float)
+    errors = refit_errors(method, X, y, splits)
+    rmse = np.array([np.sqrt(np.mean(e**2)) for e in errors])
+    r2 = np.array([1 - e @ e / np.sum((y[test] - y[test].mean()) ** 2) for e, (_, test) in zip(errors, splits)])
+    return {"cross-validated RMSE": float(rmse.mean()), "cross-validated RMSE se": float(rmse.std(ddof=1) / np.sqrt(len(rmse))),
+            "cross-validated R-squared": float(np.mean(r2)), "in-sample RMSE": fit.stats["rmse"]}
+
+
 @api("pymetrix:tune_learner")
 def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None = None,
-                 where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto") -> LearnerTuning:
+                 where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto",
+                 cv: Literal["expanding", "block_bootstrap"] = "expanding", draws: int = 50, block: int | None = None,
+                 seed: int = 0) -> LearnerTuning:
     """Fit ``method`` with every combination of the settings in ``grid`` (each setting's values to try), judge each by
     its expanding-window cross-validation (the method's ``folds`` and ``seed``, the same for every combination), and
     refit the best on the whole sample. ``formula`` is the equation (text or an ``Equation``); ``span`` and ``where``
     choose the sample as for ``Equation.fit``. ``score``: ``"rmse"`` for a regression learner (``"auto"``), and for a
-    classifier ``"log_loss"`` (``"auto"``), ``"brier"`` or ``"auc"`` (largest best). Returns a ``LearnerTuning``."""
+    classifier ``"log_loss"`` (``"auto"``), ``"brier"`` or ``"auc"`` (largest best). ``cv="block_bootstrap"`` judges a
+    regression learner instead on ``draws`` circular block bootstrap samples (blocks of ``block`` periods, by default
+    round(n^(1/3)); ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). Returns a
+    ``LearnerTuning``."""
     from .estimation.equation import Equation
     from .ext.classifiers import FittedClassifier
 
@@ -138,8 +199,14 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
     if score not in _SCORES or (score == "rmse") == classify:
         allowed = "'log_loss', 'brier' or 'auc'" if classify else "'rmse'"
         raise SpecificationError(f"a {'classifier' if classify else 'regression learner'} is ranked by {allowed}, not {score!r}")
+    if cv not in ("expanding", "block_bootstrap"):
+        raise SpecificationError(f"cv is 'expanding' or 'block_bootstrap', not {cv!r}")
+    if cv == "block_bootstrap" and classify:
+        raise SpecificationError("the block bootstrap is for regression learners: a classifier is judged on expanding windows")
     combos = _candidates(method, grid)
     rows, fits = [], []
+    splits: list[tuple[np.ndarray, np.ndarray]] | None = None
+    resampling: dict[str, Any] = {}
     for combo in combos:
         candidate = replace(method, **combo)
         fit = eq.fit(data, span=span, where=where, method=candidate)
@@ -148,6 +215,15 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
             s = fit.scores_of("cv")
             values = {"cross-validated log loss": s["log_loss"], "cross-validated Brier score": s["brier"],
                       "cross-validated ROC area": s["auc"], "cross-validated accuracy": s["accuracy"], "in-sample log loss": fit.scores_of("in-sample")["log_loss"]}
+        elif cv == "block_bootstrap":
+            if splits is None:  # the same samples for every candidate: the sample's periods do not depend on the settings
+                n = len(fit.y)
+                b = max(1, round(n ** (1 / 3))) if block is None else block
+                splits = block_bootstrap_splits(n, draws, b, seed)
+                if len(splits) < 2:
+                    raise SpecificationError(f"{n} periods in blocks of {b}: the bootstrap samples leave too few periods out to score")
+                resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits)}
+            values = _bootstrap_scores(fit, candidate, splits)
         else:
             st = fit.stats
             values = {"cross-validated RMSE": st["cv_rmse"], "cross-validated R-squared": st["cv_r2"], "in-sample RMSE": st["rmse"]}
@@ -169,10 +245,12 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
     chosen = fits[best_at]
     title = f"{eq.text}, {getattr(method, 'label', type(method).__name__)}"
     return LearnerTuning(results, best, chosen.method, chosen, score, {k: list(v) if isinstance(v, (list, tuple, range, np.ndarray)) else [v]
-                                                                       for k, v in grid.items()}, title, _provenance(chosen, grid, score, len(combos), best))
+                                                                       for k, v in grid.items()}, title,
+                        _provenance(chosen, grid, score, len(combos), best, cv, resampling), cv, resampling)
 
 
-def _provenance(fit: Any, grid: dict[str, Any], score: str, n: int, best: dict[str, Any]) -> Any:
+def _provenance(fit: Any, grid: dict[str, Any], score: str, n: int, best: dict[str, Any], cv: str = "expanding",
+                resampling: dict[str, Any] | None = None) -> Any:
     """The chosen fit's provenance, with the search (grid, score, combinations, the choice) under its method."""
     from ._capture import derived_provenance
 
@@ -181,4 +259,5 @@ def _provenance(fit: Any, grid: dict[str, Any], score: str, n: int, best: dict[s
 
     return derived_provenance(getattr(fit, "provenance", None), tuning={
         "grid": {k: [plain(x) for x in (v if isinstance(v, (list, tuple, range, np.ndarray)) else [v])] for k, v in grid.items()},
-        "score": score, "combinations": n, "chosen": {k: plain(v) for k, v in best.items()}})
+        "score": score, "combinations": n, "chosen": {k: plain(v) for k, v in best.items()},
+        **({"cv": cv, "resampling": dict(resampling or {})} if cv != "expanding" else {})})

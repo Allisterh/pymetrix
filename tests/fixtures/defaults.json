@@ -2622,7 +2622,10 @@
   "weekly": ""
  },
  "command pymetrix:tune_learner (schema 1)": {
+  "block": 0,
+  "cv": "expanding",
   "data": "data",
+  "draws": 50,
   "end": "",
   "formula": "<required>",
   "grid": "<required>",
@@ -2630,6 +2633,7 @@
   "method_settings": "",
   "name": "tuning",
   "score": "auto",
+  "seed": 0,
   "start": "",
   "where": ""
  },

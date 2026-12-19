@@ -644,6 +644,20 @@ def _learn(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, weig
                          pd.DataFrame(X, index=d.index, columns=names), float(np.sqrt(np.mean(cv_resid.to_numpy() ** 2))), cv_resid, prov)
 
 
+def refit_errors(method: Any, X: np.ndarray, y: np.ndarray, splits: Any) -> list[np.ndarray]:
+    """The out-of-sample errors of ``method`` refitted on each ``(train, test)`` split of the rows of ``X`` and ``y``:
+    y[test] less the predictions of a fresh estimator trained on X[train] (rows may repeat, as in a bootstrap), with
+    the same library and settings as the method's own fits."""
+    adapter = getattr(method, "backend_adapter", specs.ADAPTER)
+    out = []
+    with adapter.run(method.adapter_spec, method) as run:
+        for train, test in splits:
+            model = method._model(run)
+            model.fit(X[train], y[train])
+            out.append(y[test] - model.predict(X[test]))
+    return out
+
+
 def _changed(method: Any, settings: dict[str, tuple[str, Any]]) -> dict[str, Any]:
     """The library arguments of the settings that differ from the library's defaults: field -> (argument, default).
     Defaults stay out of the call, so the call and its record are as before for fits that leave them alone."""

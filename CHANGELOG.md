@@ -40,6 +40,14 @@
   `race.predict(data, span)` gives each learner's predictions and the pooled one with the latest weights, and
   `race.shap()` the SHAP values of the leading machine-learning fits. A learner that fails is reported and left out.
   After IMFNow's horse race, scored here by real-time forecast errors rather than block-bootstrap cross-validation.
+- **Block bootstrap cross-validation in the settings search.** `tune_learner(..., cv="block_bootstrap", draws=50,
+  block=None, seed=0)` (and **Cross-validation** in Estimate → Settings search…) judges every combination of a
+  regression learner's settings on the same circular block bootstrap samples of the periods: each draws blocks of
+  consecutive periods with replacement (by default about n^(1/3) long), trains on them and is scored on the periods
+  it left out; the table gives the mean out-of-bag RMSE over the samples, its standard error, and the mean R-squared.
+  `block_bootstrap_splits(n, draws, block, seed)` gives the samples themselves. The resampling of IMFNow; the
+  expanding windows stay the default, since out-of-bag periods sit between training blocks and so flatter flexible
+  learners when errors are persistent.
 
 ### Fixed
 
