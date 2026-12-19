@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
+by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
+methods are refused unless rho is fixed.
+
+### Fixed
+
+- **Minimum-RSS temporal disaggregation used the wrong criterion.** `chow-lin-minrss` and `litterman-minrss` chose rho
+  by minimising the low-frequency residuals' plain sum of squares, u'u, a criterion no published method uses; on
+  typical data it pushes rho to the bottom of its range (the help said "which often drives it to zero"). They now
+  minimise the GLS-weighted sum of squares u'V^-1 u, as R's tempdisagg does: for Chow-Lin with V from the AR(1)
+  correlation matrix (tempdisagg's `chow-lin-minrss-ecotrim`), for Litterman with its own covariance. Found by the
+  new check against tempdisagg (below): on its test data the old criterion gave rho 0.000002 where tempdisagg's is
+  0.7558. With soft constraints the scale of the residuals cannot be concentrated out, so there is no weighted RSS to
+  minimise: `soft=` with a min-RSS method now needs a fixed `rho` (the dialog hides *soft* for these methods).
+
+### Validation
+
+- **Temporal disaggregation against R's tempdisagg 1.2.0.** `tests/test_disaggregation_tempdisagg.py` compares
+  Chow-Lin (maximum likelihood with one and two indicators, minimum RSS and fixed rho; sums, averages, first and last
+  values; annual to quarterly and quarterly to monthly), Fernández, Litterman (maximum likelihood, minimum RSS, fixed
+  rho) and Denton-Cholette (additive and proportional) with tempdisagg's recorded output: the series (extrapolated
+  quarters included), coefficients, standard errors and rho agree to 1e-7 of the series' level and 1e-5 relative.
+  The data are synthetic and made by `tests/fixtures/reference/tempdisagg_reference.R`, which records only
+  tempdisagg's numbers (GPL-3; nothing is imported or copied). Two of tempdisagg's methods have no counterpart, and
+  the tests say so: `chow-lin-minrss-quilis` (V from the covariance matrix) and the original `denton` (pymetrix's
+  Denton is the Cholette variant).
+
+### Plugins
+
+- **pymetrix-official-stats: Cholette-Dagum benchmarking in the QNA round.** `QNAAggregate(method="cholette-dagum")`
+  (and `cholette-dagum` in Compile → QNA round…) benchmarks an aggregate's indicator with core's proportional
+  Cholette-Dagum method: an AR(1) error with the IMF QNA Manual's parameter 0.84 for quarterly data, fixed rather than
+  estimated, and the historical BI ratio as the bias. The round's provenance records rho, that it is fixed, and the
+  bias. Checked through `compile_qna` against the Manual's Example 6.3 (p. 101) to the decimals printed: the sixteen
+  benchmarked quarters (2013 extrapolated), the quarterly BI ratios, the annual sums and the historical BI ratio. The
+  method was left out while the plugin supported pymetrix releases before 0.1.0a26.
+
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
 A release of checks and consolidation. The main changes, each detailed in its section below:

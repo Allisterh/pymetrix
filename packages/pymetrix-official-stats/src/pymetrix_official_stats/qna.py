@@ -59,9 +59,10 @@ from pymetrix.extension import api
 
 LABEL = "PyMetrix's implementation of the IMF QNA Manual's (2017) methods; not an IMF product"
 
-# TemporalDisaggregation's methods (pymetrix 0.1.0a25 on), and "none": the indicator taken as the quarterly value
-BENCHMARKING = ("denton", "denton-additive", "chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss",
-                "none")
+# TemporalDisaggregation's methods (cholette-dagum since pymetrix 0.1.0a26; the plugin needs 0.1.0a30), and "none":
+# the indicator taken as the quarterly value
+BENCHMARKING = ("denton", "denton-additive", "cholette-dagum", "chow-lin", "chow-lin-minrss", "fernandez", "litterman",
+                "litterman-minrss", "none")
 CHAIN_LINKING = ("annual-overlap", "one-quarter-overlap")
 DEFLATOR_BASES = ("index", "previous-year")
 TOTALS_ADJUSTMENT = ("both", "direct", "indirect")
@@ -86,7 +87,7 @@ class QNAAggregate:
 
     ``name``: the aggregate. ``indicator``, ``annual``, ``deflator``: its columns in the indicators, the annual data and
     the deflators (each its ``name`` when empty). ``method``: the benchmarking (``BENCHMARKING``: proportional Denton by
-    default). ``kind``: ``value`` (the indicator moves like the current-price value) or ``volume`` (it moves like the
+    default, Example 6.2; ``cholette-dagum``, Example 6.3, proportional with an AR(1) error, rho 0.84 quarterly). ``kind``: ``value`` (the indicator moves like the current-price value) or ``volume`` (it moves like the
     volume: it is multiplied by the deflator before benchmarking). ``seasonal``: a seasonal-adjustment method (``stl``,
     ``classical``; ``x13`` and ``tramoseats`` with pymetrix-seasonal), or empty for none. ``aggregation``: the totals it
     adds into. ``sign``: 1, or -1 for an aggregate that is subtracted (imports)."""
@@ -370,7 +371,11 @@ def _benchmark(agg: QNAAggregate, x: pd.Series, annual: pd.Series) -> tuple[pd.S
     series = pd.Series(np.asarray(fit.series, dtype=float), index=pd.PeriodIndex(fit.series.index).asfreq("Q"), name=agg.name)
     info = {"method": agg.method, "annual years": [int(years.index[0]), int(years.index[-1])],
             "largest gap to the annual values": float(fit.check)}
-    if np.isfinite(getattr(fit, "rho", np.nan)) and agg.method not in ("denton", "denton-additive"):
+    if agg.method == "cholette-dagum":  # the Manual's defaults: proportional, the historical BI ratio as the bias
+        info["rho"] = float(fit.rho)
+        info["rho is"] = "fixed (the Manual's 0.84 for quarterly data), not estimated"
+        info["bias (historical BI ratio)"] = float(fit.info["bias_value"])
+    elif np.isfinite(getattr(fit, "rho", np.nan)) and agg.method not in ("denton", "denton-additive"):
         info["rho"] = float(fit.rho)
     return series.reindex(x.index), info
 

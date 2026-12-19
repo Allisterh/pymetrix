@@ -370,8 +370,12 @@ blocking you, say so: that is how priorities get set.
   libraries); no JDemetra+ X-13, revision analysis or diagnostics tables beyond what each method records. TRAMO-SEATS
   takes interventions and user regressors (holidays as series of the dataset), but not JDemetra+'s national holiday
   calendars or fixed ARIMA coefficients.
-- **Temporal disaggregation and reconciliation** are checked against formulas written in the tests, not yet against
-  R's tempdisagg or another package's numbers. Soft constraints take one standard deviation per low-frequency value
+- **Temporal disaggregation and reconciliation:** Chow-Lin, Fernández, Litterman and Denton-Cholette are checked
+  against R's tempdisagg 1.2.0 (recorded output); Cholette-Dagum against the IMF QNA Manual's Example 6.3; soft
+  constraints, seasonal-difference Denton and reconciliation against formulas written in the tests, not another
+  package. Minimum-RSS rho is tempdisagg's Ecotrim variant (the correlation matrix); its Quilis variant (the covariance
+  matrix) and the original Denton (fixed first period) are not offered, and minimum RSS needs exact constraints
+  unless rho is fixed. Soft constraints take one standard deviation per low-frequency value
   (no correlated errors) in the data's units; for Denton it is a penalty against the Denton criterion, whose scale for
   proportional Denton is that of ratios, so the same `soft` is tighter there than for the regression methods. With
   soft constraints the regression methods' coefficient covariance is the maximum-likelihood one, without the

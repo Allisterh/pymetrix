@@ -1373,8 +1373,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     Chow and Lin regress the low-frequency series on the indicators, aggregated, by
     generalised least squares, assuming the high-frequency residual follows an AR(1);
     the low-frequency residuals are then spread over the high-frequency periods in the
-    way that AR(1) implies. Rho is chosen by maximum likelihood (or by minimising the
-    residual sum of squares, which often drives it to zero). Fernández assumes a random
+    way that AR(1) implies. Rho is chosen by maximum likelihood, or by minimising the
+    GLS-weighted residual sum of squares of the low-frequency regression (chow-lin-minrss,
+    R tempdisagg's chow-lin-minrss-ecotrim; litterman-minrss likewise); both are checked
+    against tempdisagg's output, and minimum RSS needs exact constraints (no soft=) unless
+    rho is fixed. Fernández assumes a random
     walk residual, which suits indicators that are not cointegrated with the target.
     Litterman's residual is a random walk whose steps follow an AR(1); with rho at zero it
     is Fernández. Rho, for Chow-Lin and Litterman, is searched between 0 and 0.999 (as in
