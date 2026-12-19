@@ -71,6 +71,15 @@ methods are refused unless rho is fixed.
 
 ### Plugins
 
+- **pymetrix-official-stats: reconciliation in the QNA round.** `QNARound(reconcile="two-step")` or `"denton"`, with
+  `compile_qna(..., controls=)` (independent quarterly current-price estimates of totals, a column named after each),
+  makes a total's components add up to its control every quarter while keeping their annual benchmarks, at current
+  prices before deflation: two-step benchmarks each aggregate by its own method then balances by relative least
+  squares (the IMF QNA Manual's Examples 6.7 and 6.8); denton benchmarks and reconciles in one step by multivariate
+  proportional Denton (Example 6.6; the indicators must be on the scale of the values, and the provenance says when
+  one is not). Both reproduce the Manual's examples through `compile_qna`. The round dialog has a *Reconcile with
+  control totals* choice, the compilation dialog *Control totals*, and the result a *Reconciliation* view.
+
 - **pymetrix-official-stats: Cholette-Dagum benchmarking in the QNA round.** `QNAAggregate(method="cholette-dagum")`
   (and `cholette-dagum` in Compile → QNA round…) benchmarks an aggregate's indicator with core's proportional
   Cholette-Dagum method: an AR(1) error with the IMF QNA Manual's parameter 0.84 for quarterly data, fixed rather than

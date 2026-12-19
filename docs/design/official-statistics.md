@@ -48,9 +48,20 @@
 > volumes and discrepancies, quarterly and annual) and Examples 12.1 and 12.2 (pp. 260-261: the triangle and MR, MAR,
 > STDR and RR); the fixtures are in the plugin's `tests/fixtures`. Seasonal adjustment goes through `Dataset.
 > seasonal_adjust` (a stable module) on pymetrix 0.1.0a25 and through the 1.14 names (`seasonal_method`) where they
-> exist. Not yet built: reconciliation of components with a separately benchmarked total, contributions for the
-> one-quarter overlap, Fisher volumes (Example 8.8), flash estimates from the nowcasting tools, and the recorded-output
-> checks against R's tempdisagg. (Cholette-Dagum benchmarking in the workflow: built, see below.)
+> exist. Not yet built: contributions for the one-quarter overlap, Fisher volumes (Example 8.8), flash estimates
+> from the nowcasting tools, and reconciling components that add into two totals with controls at once. (Cholette-Dagum
+> benchmarking, reconciliation and the checks against R's tempdisagg: built, see below and `docs/validation.md`.)
+>
+> Reconciliation (19 December 2026): `QNARound(reconcile="two-step" | "denton")` and `compile_qna(..., controls=)`,
+> independent quarterly current-price estimates of totals, a column named after each. Two-step (Examples 6.7 and
+> 6.8): each aggregate benchmarked by its own method, then core's `reconcile(method="relative")`, min sum ((R - B) /
+> B)^2, the Manual's equation 22, added to core for this. Denton (Example 6.6): the indicators benchmarked and
+> reconciled in one step by `reconcile(method="denton")`; its aggregates must use Denton benchmarking, and since the
+> criterion weighs components by their indicators' levels (checked: scaling the indicators to the benchmarks first
+> no longer reproduces Example 6.9's ratios), an indicator whose annual values are more than twice or less than half
+> its own is reported in the provenance. Reconciliation runs at current prices after benchmarking and before
+> deflation. Both reproduce Examples 6.6 and 6.8 through `compile_qna` (within a printed digit: the printed inputs are
+> rounded). A component in two reconciled totals is refused.
 >
 > Cholette-Dagum (7 December 2026): core now has `TemporalDisaggregation(method="cholette-dagum")` (proportional or
 > additive, AR(1) error, multiplicative, additive or no bias), checked against Example 6.3 (p. 101) to the decimals
@@ -246,7 +257,7 @@ and the higher-level formulas come with `feature/index-ops`.
 | Step | QNA Manual 2017 | In pymetrix now |
 | --- | --- | --- |
 | Benchmarking quarterly indicators to annual totals | ch. 6, "Benchmarking and Reconciliation" (verified); Example 6.2, the proportional Denton method, p. 96 | `TemporalDisaggregation`: Chow-Lin (ML and min-RSS), Fernández, Litterman, Denton-Cholette proportional and additive, in first or seasonal differences; Cholette-Dagum with AR(1) error (Example 6.3, p. 101; after 0.1.0a25); exact or soft constraints; any aggregation matrix (calendar and fiscal years); extrapolation past the last year (`src/pymetrix/disaggregation.py`); Data → Temporal disaggregation... |
-| Reconciling components with a total | ch. 6 | `reconcile`: multivariate Denton (Di Fonzo and Marini 2011), least-squares balancing (Stone, Champernowne and Meade 1942), weighted; fixed components; contradictions reported (`reconciliation.py`); Data → Reconcile components... |
+| Reconciling components with a total | ch. 6 | `reconcile`: multivariate Denton (Di Fonzo and Marini 2011; Example 6.6), least-squares balancing (Stone, Champernowne and Meade 1942), relative least squares (equation 22; Examples 6.7 and 6.8), weighted; fixed components; contradictions reported (`reconciliation.py`); Data → Reconcile components... |
 | Seasonal adjustment | ch. 7, "Seasonal Adjustment" (verified); direct against indirect adjustment discussed, with no worked example | classical and STL in core (`seasonal.py`); X-13ARIMA-SEATS and TRAMO-SEATS (JDemetra+) in `pymetrix-seasonal`; calendar regressors (trading days, Easter, leap year). **No direct-against-indirect adjustment of aggregates**, and no check of residual seasonality in an indirectly adjusted total |
 | Price and volume measures, chain-linking | ch. 8, "Price and Volume Measures" (verified): Examples 8.2 to 8.4 (Laspeyres-type and Fisher volume measures), 8.6 (annual overlap, pp. 187–188), 8.7 (one-quarter overlap), 8.8 (chain-linking and benchmarking quarterly Fisher indices), 8.9 (contributions to percent change) | coming with `feature/index-ops` |
 | Early (flash) estimates | ch. 10, "Early Estimates of Quarterly GDP" (verified) | the nowcasting tools (bridge equations, dynamic factor models, MIDAS, `nowcast_*`), built for central-bank use; not organised as a flash-estimate production step |
