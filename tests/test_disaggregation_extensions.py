@@ -609,3 +609,14 @@ def test_stata_lag_operator_points_to_the_bracket_form():
     low, high = _seasonal_data()
     with pytest.raises(ExpressionError, match=r"write x\[-1\]"):
         TemporalDisaggregation("y ~ x + L.x").fit(low, high)
+
+
+def test_second_differences_are_for_denton_without_a_level_penalty():
+    with pytest.raises(SpecificationError, match="second differences are for Denton"):
+        TemporalDisaggregation("y ~ x", method="chow-lin", differences="second")
+    with pytest.raises(SpecificationError, match="level_penalty is for seasonal differences"):
+        TemporalDisaggregation("y ~ x", method="denton", differences="second", level_penalty=0.01)
+    low, high = _seasonal_data()
+    fit = TemporalDisaggregation("y ~ x", method="denton", differences="second").fit(low, high)
+    assert fit.check < 1e-8 and "Denton in second differences" in fit.summary().notes
+    assert fit.provenance.spec["differences"] == "second"

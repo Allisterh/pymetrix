@@ -15,8 +15,9 @@ Litterman's a random walk whose increments are AR(1) (``litterman``, ``litterman
 weighted residual sum of squares as tempdisagg's does; rho = 0 is Fernández). Checked against tempdisagg 1.2.0's output
 (tests/test_disaggregation_tempdisagg.py).
 Denton-Cholette moves a preliminary series (the indicator, or a constant) as little as possible, in proportional
-(``denton``) or additive (``denton-additive``) first differences, or in seasonal differences
-(``differences="seasonal"``), to meet the totals. Cholette-Dagum (``cholette-dagum``; Dagum and Cholette 2006, the
+(``denton``) or additive (``denton-additive``) first differences, in second differences (``differences="second"``,
+which keeps the indicator's growth rather than its level), or in seasonal differences (``differences="seasonal"``),
+to meet the totals. Cholette-Dagum (``cholette-dagum``; Dagum and Cholette 2006, the
 IMF Quarterly National Accounts Manual 2017, chapter 6 and Annex 6.1) is regression-based benchmarking: the
 indicator, corrected for its bias (``bias``), measures the target with an AR(1) error (``rho``) whose standard
 deviation is proportional to the indicator to the power ``lambda_`` (1: proportional, 0: additive); the benchmarked
@@ -52,7 +53,7 @@ __all__ = ["FittedDisaggregation", "TemporalDisaggregation", "aggregation_matrix
 Method = Literal["chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive",
                  "cholette-dagum"]
 Bias = Literal["auto", "none", "additive", "multiplicative"]
-Differences = Literal["first", "seasonal"]
+Differences = Literal["first", "second", "seasonal"]
 METHODS = ("chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive",
            "cholette-dagum")
 BIASES = ("auto", "none", "additive", "multiplicative")
@@ -185,16 +186,21 @@ def _difference(n: int, lag: int) -> np.ndarray:
 
 
 def _denton(y_low: np.ndarray, x: np.ndarray, C: np.ndarray, proportional: bool, seasonal: int = 0,
-            level_penalty: float = 0.0, sd: np.ndarray | None = None) -> np.ndarray:
+            level_penalty: float = 0.0, sd: np.ndarray | None = None, order: int = 1) -> np.ndarray:
     """Denton-Cholette: the series closest to ``x`` in (proportional) first differences that meets C y = y_low.
 
     ``seasonal`` (s, e.g. 4 or 12): differences at lag s instead, plus ``level_penalty`` times the first-difference
-    criterion, which pins the within-year pattern seasonal differences leave free. ``sd``: soft constraints, where
+    criterion, which pins the within-year pattern seasonal differences leave free. ``order`` 2: second differences
+    (tempdisagg's ``h = 2``), as Cholette's form, with no condition on the first two periods. ``sd``: soft constraints, where
     ((C y - y_low) / sd)^2 is added to the criterion (sd = 0: that constraint holds exactly)."""
     n = len(x)
     if seasonal and n <= seasonal:
         raise SpecificationError(f"seasonal differences need more than {seasonal} high-frequency periods")
+    if order == 2 and n < 3:
+        raise SpecificationError("second differences need three or more high-frequency periods")
     D = (np.eye(n) - np.eye(n, k=-1))[1:] if not seasonal else _difference(n, seasonal)  # no condition on the first periods (Cholette)
+    if order == 2:
+        D = _difference(n - 1, 1) @ D
     if proportional:
         if np.any(x == 0):
             raise SpecificationError("proportional Denton needs an indicator without zeros; use denton-additive")
@@ -330,8 +336,9 @@ class TemporalDisaggregation:
     ``soft``: soft constraints: the standard deviation of the error on the low-frequency values (in their units), one
     for all, or ``{period: sd}`` (periods not named stay exact; 0 = exact). Regression methods treat it as measurement
     error on the aggregates (GLS); Denton adds ((C y - Y) / sd)^2 to its criterion. ``None`` (the default): exact.
-    ``differences``: Denton: ``first`` (the default) or ``seasonal`` (lag 4 for quarterly, 12 for monthly data), which
-    keeps the indicator's seasonal pattern; ``level_penalty``: with seasonal differences, the weight on first
+    ``differences``: Denton: ``first`` (the default), ``second`` (second differences, tempdisagg's ``h = 2``: the
+    adjustment's growth changes as little as possible, so it follows a trend rather than a level) or ``seasonal`` (lag
+    4 for quarterly, 12 for monthly data), which keeps the indicator's seasonal pattern; ``level_penalty``: with seasonal differences, the weight on first
     differences that pins the pattern seasonal differences leave free (None: 0.001; 0: none, the minimum-norm solution).
     ``lambda_``: Cholette-Dagum: the error's standard deviation is proportional to the indicator to this power: 1
     (the default) proportional, 0 additive, 0.5 in between. ``bias``: Cholette-Dagum: the indicator's bias, removed
@@ -347,7 +354,7 @@ class TemporalDisaggregation:
     rho: float | None = None  # Chow-Lin and Litterman: fix rho instead of estimating it
     rho_bounds: tuple[float, float] = (0.0, 0.999)  # tempdisagg's default keeps rho non-negative
     soft: float | tuple[tuple[str, float], ...] | None = None  # exact constraints unless given
-    differences: Differences = "first"  # Denton: first or seasonal differences
+    differences: Differences = "first"  # Denton: first, second or seasonal differences
     level_penalty: float | None = None  # seasonal Denton: weight on first differences (None: 0.001)
     lambda_: float = 1.0  # Cholette-Dagum: the error's sd proportional to |indicator| ** lambda_ (1 proportional, 0 additive)
     bias: Bias = "auto"  # Cholette-Dagum: the indicator's bias (auto: multiplicative, or additive when lambda_ is 0)
@@ -355,10 +362,12 @@ class TemporalDisaggregation:
     def __post_init__(self) -> None:
         if self.method not in METHODS:
             raise SpecificationError(f"unknown method {self.method!r}; one of {', '.join(METHODS)}")
-        if self.differences not in ("first", "seasonal"):
-            raise SpecificationError("differences is 'first' or 'seasonal'")
-        if self.differences == "seasonal" and not self.method.startswith("denton"):
-            raise SpecificationError("seasonal differences are for Denton; the regression methods model the residual instead")
+        if self.differences not in ("first", "second", "seasonal"):
+            raise SpecificationError("differences is 'first', 'second' or 'seasonal'")
+        if self.differences != "first" and not self.method.startswith("denton"):
+            raise SpecificationError(f"{self.differences} differences are for Denton; the regression methods model the residual instead")
+        if self.differences == "second" and self.level_penalty is not None:
+            raise SpecificationError("level_penalty is for seasonal differences")
         if self.level_penalty is not None and (not np.isfinite(self.level_penalty) or self.level_penalty < 0):
             raise SpecificationError("level_penalty is zero or positive")
         object.__setattr__(self, "soft", _normalise_soft(self.soft))
@@ -495,9 +504,13 @@ class TemporalDisaggregation:
         elif self.method.startswith("denton"):
             seasonal = _season_length(hi) if self.differences == "seasonal" else 0
             penalty = (DEFAULT_LEVEL_PENALTY if self.level_penalty is None else self.level_penalty) if seasonal else 0.0
+            order = 2 if self.differences == "second" else 1
             if seasonal:
                 info["differences"] = f"seasonal differences (lag {seasonal}), first-difference weight {penalty:g}"
-            y = _denton(y_low, preliminary, C, proportional=self.method == "denton", seasonal=seasonal, level_penalty=penalty, sd=sd)
+            elif order == 2:
+                info["differences"] = "second differences"
+            y = _denton(y_low, preliminary, C, proportional=self.method == "denton", seasonal=seasonal, level_penalty=penalty, sd=sd,
+                        order=order)
             params, cov, rho = np.zeros(0), np.zeros((0, 0)), np.nan
             names = []
         else:

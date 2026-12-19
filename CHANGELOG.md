@@ -8,6 +8,9 @@
   deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
   two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
   refused. (`least-squares` stays Stone's variance proportional to the value.)
+- **Denton in second differences:** `TemporalDisaggregation(method="denton" or "denton-additive",
+  differences="second")`, tempdisagg's `h = 2`: the adjustment's growth, rather than its level, moves as little as
+  possible. Matched to tempdisagg's recorded output, additive and proportional. Also a choice of the dialog.
 - **`pymetrix.aggregation`:** the aggregation operators (`conversion_matrix`, `aggregation_matrix`, and `CONVERSIONS`)
   in a module of their own, for disaggregation, reconciliation and plugins' constraints alike. They are still
   importable from `pymetrix.disaggregation`, and `conversion_matrix` from `pymetrix.extension`, as before.

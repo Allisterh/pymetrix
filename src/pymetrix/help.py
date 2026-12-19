@@ -1385,7 +1385,8 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     at an end of the range is noted in the summary: often a sign that the data say little
     about rho. Denton (in Cholette's form) moves a preliminary series, the indicator or a
     constant, as little as possible in first differences (proportional or additive) to meet
-    the totals: no regression, just benchmarking. In seasonal differences (lag 4 or 12) it
+    the totals: no regression, just benchmarking. In second differences it keeps the
+    adjustment's growth steady rather than its level. In seasonal differences (lag 4 or 12) it
     keeps the indicator's seasonal pattern, with a light weight on first differences to pin
     what seasonal differences leave free. Where the indicators continue past the last year,
     the regression methods extrapolate, giving early estimates for the current year.

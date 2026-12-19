@@ -1883,6 +1883,7 @@ fit = TemporalDisaggregation("gdp ~ ip").fit(low, quarterly, aggregation=C)   # 
 TemporalDisaggregation("gdp ~ ip", soft=50).fit(annual, quarterly)            # may miss each total (sd 50)
 TemporalDisaggregation("gdp ~ ip", soft={"2023": 50}).fit(annual, quarterly)  # only 2023's, the rest exact
 TemporalDisaggregation("gdp ~ ip", method="denton", differences="seasonal").fit(annual, quarterly)
+TemporalDisaggregation("gdp ~ ip", method="denton", differences="second").fit(annual, quarterly)  # tempdisagg's h = 2
 ```
 
 An aggregation matrix has a row per low-frequency value (named as the low-frequency data's rows: here a

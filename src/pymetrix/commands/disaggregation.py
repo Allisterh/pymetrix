@@ -23,7 +23,7 @@ class Disaggregate(Command):
 
     Write the low-frequency series on its high-frequency indicators (gdp ~ ip + emp), or on 1 for none. Chow-Lin,
     Fernandez and Litterman estimate the relation and spread the rest; Denton moves the indicator (or a constant) as
-    little as possible, in first or seasonal differences; Cholette-Dagum corrects the indicator's bias and spreads the
+    little as possible, in first, second or seasonal differences; Cholette-Dagum corrects the indicator's bias and spreads the
     differences from the totals as an AR(1) error (rho), proportional to the indicator or additive (lambda), which past
     the last total dies away at the rate rho. The result adds up to the low-frequency data (sums for
     flows, averages for rates, first or last values for stocks, or the weighted sums of an aggregation matrix, such
@@ -61,8 +61,9 @@ class Disaggregate(Command):
     rho_bounds: Annotated[str, Widget("text", advanced=True, show_if=("method", _RHO_METHODS),
                                       help="Chow-Lin and Litterman: the range rho is estimated in, low, high; the default 0, 0.999 keeps it "
                                            "non-negative, -0.999, 0.999 allows negative rho")] = "0, 0.999"
-    differences: Annotated[Literal["first", "seasonal"], Widget("choice", show_if=("method", ("denton", "denton-additive")),
-                                                                help="Denton: seasonal differences (lag 4 or 12) keep the indicator's seasonal pattern")] = "first"
+    differences: Annotated[Literal["first", "second", "seasonal"], Widget("choice", show_if=("method", ("denton", "denton-additive")),
+                                                                          help="Denton: second differences keep the indicator's growth; "
+                                                                               "seasonal differences (lag 4 or 12) its seasonal pattern")] = "first"
     level_penalty: Annotated[float | None, Widget("number", min=0, step=0.001, advanced=True, show_if=("differences", ("seasonal",)),
                                                   help="seasonal Denton: the weight on first differences that pins the pattern; empty = 0.001")] = None
     lambda_: Annotated[float, Widget("number", min=0, max=2, step=0.5, show_if=("method", ("cholette-dagum",)),
