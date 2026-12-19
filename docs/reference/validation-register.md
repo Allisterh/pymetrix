@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-478 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+479 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -373,6 +373,7 @@ Each row is one test that checks an estimator or function against something outs
 | `rebase` | hand calculation (x / its average over the base x 100) | rebased values | 1e-12 | `tests/test_indexnumbers.py::test_rebase_by_hand` |  |
 | `reconcile` | hand calculation (pro rata) | balanced values | 1e-12 | `tests/test_disaggregation_extensions.py::test_least_squares_balancing_without_totals_is_pro_rata` |  |
 | `reconcile` | published (IMF QNA Manual 2017, Examples 6.5, 6.6 and 6.9: multivariate proportional Denton reconciliation) | 3 components x 8 reconciled quarters and their reconciled-to-indicator ratios; the annual and quarterly constraints | a whole printed digit (0.1), two for the ratios (0.002): the printed inputs are rounded | `tests/test_qna_manual_examples.py::test_multivariate_denton_reproduces_examples_6_6_and_6_9` |  |
+| `reconcile` | published (IMF QNA Manual 2017, Examples 6.7, 6.8 and 6.9: two-step reconciliation, univariate proportional Denton then relative least-squares balancing, equation 22) | 3 components x 8 benchmarked and reconciled quarters, the BI, reconciled-to-benchmark and reconciled-to-indicator ratios; the annual and quarterly constraints | a whole printed digit (0.1), two for the ratios (0.002): the printed inputs are rounded | `tests/test_qna_manual_examples.py::test_two_step_reconciliation_reproduces_examples_6_7_to_6_9` |  |
 | `regime_filter` | statsmodels KalmanFilter (time-varying matrices) | filtered states and log likelihood | 1e-8 | `packages/pymetrix-macro/tests/test_regimes.py::test_the_regime_filter_is_statsmodels_kalman_filter_with_the_time_varying_matrices` |  |
 | `ReleaseCalendar` | gov.uk bank holidays; ECB TARGET2 closing days | from_rules' UK and TARGET holidays, year by year, moved and one-off days included | exact | `tests/test_nowcast_calendars.py::test_uk_and_target_holidays_are_the_published_lists` |  |
 | `report_problem` | none | writes a problem report for the maintainers, not an estimator: nothing to compare |  |  |  |

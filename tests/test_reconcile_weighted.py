@@ -190,3 +190,38 @@ def test_the_dialog_offers_weighted_and_its_script_replays(accounts, tmp_path):
     reopened = load_project(save_project(s, tmp_path / "weighted.pymx"))
     pd.testing.assert_frame_equal(reopened["reconciliation"].series, rec.series)
     assert choice_label("Reconcile", "method", "weighted") == "weighted least squares (in proportion to the weights)"
+
+
+# --- relative least squares (the IMF QNA Manual's balancing step; its worked examples in test_qna_manual_examples) ---
+
+
+def test_relative_least_squares_is_the_kkt_solution_with_variances_proportional_to_squared_values():
+    q = pd.period_range("2020Q1", periods=4, freq="Q", name="time")
+    P = np.array([[10.0, 100.0], [12.0, 90.0], [11.0, 95.0], [9.0, 105.0]])
+    z = P.sum(axis=1) + np.array([2.0, -1.0, 3.0, 0.5])
+    data = Dataset.from_frame(pd.DataFrame({"a": P[:, 0], "b": P[:, 1], "t": z}, index=q))
+    rec = reconcile(data, ["a", "b"], "t", method="relative")
+    # by hand: each period's gap d split as e_j = d p_j^2 / sum p^2, so each value moves by d p_j / sum p^2 of itself
+    gap = z - P.sum(axis=1)
+    expected = P + gap[:, None] * P**2 / (P**2).sum(axis=1, keepdims=True)
+    np.testing.assert_allclose(np.column_stack([rec.series["a"], rec.series["b"]]), expected, rtol=1e-12)
+    assert rec.provenance.spec["method"] == "relative"
+
+
+def test_relative_least_squares_refuses_zeros():
+    q = pd.period_range("2020Q1", periods=4, freq="Q", name="time")
+    data = Dataset.from_frame(pd.DataFrame({"a": [1.0, 0.0, 2.0, 3.0], "b": [5.0, 6.0, 7.0, 8.0], "t": [7.0, 7.0, 10.0, 12.0]}, index=q))
+    with pytest.raises(SpecificationError, match="relative least squares needs components without zeros"):
+        reconcile(data, ["a", "b"], "t", method="relative")
+
+
+def test_denton_benchmarks_to_a_single_year_and_regression_methods_still_need_three():
+    from pymetrix import TemporalDisaggregation
+
+    q = pd.period_range("2020Q1", periods=8, freq="Q", name="time")
+    x = Dataset.from_frame(pd.DataFrame({"x": [10.0, 11.0, 12.0, 13.0, 14.0, 13.0, 15.0, 16.0]}, index=q))
+    one = Dataset.from_frame(pd.DataFrame({"y": [50.0]}, index=pd.period_range("2020", periods=1, freq="Y", name="time")))
+    fit = TemporalDisaggregation("y ~ x", method="denton").fit(one, x)
+    assert abs(float(np.asarray(fit.series)[:4].sum()) - 50.0) < 1e-9
+    with pytest.raises(SpecificationError, match="fewer than three"):
+        TemporalDisaggregation("y ~ x", method="chow-lin").fit(one, x)

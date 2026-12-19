@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- **`reconcile(method="relative")`:** relative least squares, min sum ((y - p) / p)^2 / w, each adjustment's standard
+  deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
+  two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
+  refused. (`least-squares` stays Stone's variance proportional to the value.)
+- **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
+  `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
+  methods still need three.
+
 **Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
 by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
 methods are refused unless rho is fixed.
@@ -54,10 +64,10 @@ methods are refused unless rho is fixed.
   tempdisagg's numbers (GPL-3; nothing is imported or copied). Two of tempdisagg's methods have no counterpart, and
   the tests say so: `chow-lin-minrss-quilis` (V from the covariance matrix) and the original `denton` (pymetrix's
   Denton is the Cholette variant).
-- **Multivariate Denton reconciliation against the IMF QNA Manual.** `reconcile(method="denton")` reproduces
-  Examples 6.6 and 6.9 (three components, their annual benchmarks and an independent quarterly total; the inputs
-  transcribed in `tests/fixtures/reference/imf_qna_2017.json`). The Manual's two-step procedure (Examples 6.7 and
-  6.8) balances by a criterion `reconcile` does not offer; it is transcribed, not tested.
+- **Reconciliation against the IMF QNA Manual.** `reconcile(method="denton")` reproduces Examples 6.6 and 6.9
+  (three components, their annual benchmarks and an independent quarterly total; the inputs transcribed in
+  `tests/fixtures/reference/imf_qna_2017.json`), and the two-step procedure, univariate Denton then
+  `reconcile(method="relative")`, Examples 6.7 to 6.9.
 
 ### Plugins
 

@@ -172,7 +172,8 @@ class Reconcile(Command):
     component with a series of the same name in the low-frequency data still adds up to it; fixed components are not
     moved. Denton moves the components' first differences as little as possible, in proportion to their size or in
     their units (Di Fonzo and Marini's multivariate Denton); least squares spreads each period's gap in proportion
-    to the values; weighted spreads it in proportion to the components' weights, whatever their levels and signs.
+    to the values; relative moves every value by about the same percentage (the IMF QNA Manual's balancing step,
+    after benchmarking each component by Denton); weighted spreads it in proportion to the components' weights, whatever their levels and signs.
     The summary lists the size of each component's adjustment and the gaps before and after.
     """
 
@@ -184,9 +185,9 @@ class Reconcile(Command):
     low: Annotated[str, Widget("object", source="Dataset", empty="none: only the total",
                                help="low-frequency data with a series for each component whose totals must hold")] = ""
     fixed: Annotated[str, Widget("series", depends_on="data", multiple=True, help="components left as they are")] = ""
-    method: Annotated[Literal["denton", "denton-additive", "least-squares", "weighted"],
+    method: Annotated[Literal["denton", "denton-additive", "least-squares", "relative", "weighted"],
                       Widget("choice", help="Denton: smooth adjustments (proportional or additive); least squares: in proportion to the values; "
-                                            "weighted: in proportion to the weights")] = "denton"
+                                            "relative: by about the same percentage each; weighted: in proportion to the weights")] = "denton"
     conversion: Annotated[Literal["sum", "average", "first", "last"], Widget("choice", help="how the low-frequency values add up")] = "sum"
     weights: Annotated[str, Widget("text", advanced=True, help="how much each component moves, e.g. cons=1, inv=4 (larger moves more; "
                                                                "empty = equally)")] = ""

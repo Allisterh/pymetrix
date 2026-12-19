@@ -566,8 +566,9 @@ class TemporalDisaggregation:
         dropped = 0
         if aggregation is None:
             covered = [p for p in y_low_all.dropna().index if p.start_time >= hi[0].start_time and p.end_time <= hi[-1].end_time]
-            if len(covered) < 3:
-                raise SpecificationError("fewer than three low-frequency periods are covered by the indicators")
+            if len(covered) < (1 if self.method in ("denton", "denton-additive") else 3):  # Denton estimates nothing
+                raise SpecificationError("no low-frequency period is covered by the indicators" if self.method in ("denton", "denton-additive")
+                                         else "fewer than three low-frequency periods are covered by the indicators")
             lo = pd.PeriodIndex(covered)
             used_rows: Any = lo
             y_low = y_low_all.loc[lo].to_numpy(float)
