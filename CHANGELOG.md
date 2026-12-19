@@ -28,6 +28,10 @@ methods are refused unless rho is fixed.
   tempdisagg's numbers (GPL-3; nothing is imported or copied). Two of tempdisagg's methods have no counterpart, and
   the tests say so: `chow-lin-minrss-quilis` (V from the covariance matrix) and the original `denton` (pymetrix's
   Denton is the Cholette variant).
+- **Multivariate Denton reconciliation against the IMF QNA Manual.** `reconcile(method="denton")` reproduces
+  Examples 6.6 and 6.9 (three components, their annual benchmarks and an independent quarterly total; the inputs
+  transcribed in `tests/fixtures/reference/imf_qna_2017.json`). The Manual's two-step procedure (Examples 6.7 and
+  6.8) balances by a criterion `reconcile` does not offer; it is transcribed, not tested.
 
 ### Plugins
 
