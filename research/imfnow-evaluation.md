@@ -5,12 +5,13 @@ Research note, December 2026. This is an evaluation only: nothing in pymetrix's 
 ## 1. The paper and its releases
 
 **Citation (best match; see the caveats).** Abdel-Latif, Hany, Samuele Centorrino and Max-Sebastian Dovi (2026),
-*IMFNow: The IMF Nowcasting Framework in R*, IMF Working Paper WP/26/240, International Monetary Fund, Washington,
-DC. DOI 10.5089/9798229065092.001. Companion code: <https://github.com/HanomicsIMF/IMFNow>.
+*IMFNow: The IMF Nowcasting Framework in R*, IMF Working Paper WP/26/240 (November 2026), International Monetary Fund,
+Washington, DC. DOI 10.5089/9798229065092.001. Companion code: <https://github.com/HanomicsIMF/IMFNow>.
 
 Caveats on the citation:
 
-- I found only one candidate: no other IMF paper uses the name IMFNow. The title, the authors and the abstract
+- I found only one candidate, and it is the November 2026 paper the project owner expected: no other IMF paper,
+  older or newer, uses the name IMFNow. The title, the authors and the abstract
   (sixteen learners, circular block-bootstrap cross-validation, conformal intervals, the functions `macroNowcast`
   and `outputNowcast`, applications to Uganda and Tunisia) agree across three sources: a listing on imf.org's
   low-income-countries topic page, as summarised by a search engine; a third-party index (ScholarBro), which dates
