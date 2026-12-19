@@ -1849,7 +1849,10 @@ quarterly = quarterly.with_series(gdp=fit.series)   # adds up to the annual data
 TemporalDisaggregation("gdp ~ 1", method="denton").fit(annual, quarterly)   # smooth, no indicator
 ```
 
-`conversion="average"` for rates and indices, `"first"` or `"last"` for stocks.
+The conversion (how the high-frequency periods make the low-frequency value) comes from the low-frequency series'
+measure, as in `to_freq`: flows and counts sum, stocks are the last value, rates, indices and ratios the average. A
+series with no measure is summed, and `fit.provenance.resolved["conversion"]` says why. `conversion="average"`,
+`"first"` or `"last"` sets it outright.
 **Data → Transform → Temporal disaggregation…** in the app.
 
 Methods:

@@ -1404,6 +1404,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     Rho 0.84 (the default for quarterly data) leaves half of the last quarter's error
     after a year; the Manual suggests 0.71 to 0.93. Near 1 the result approaches Denton's.
 
+    The conversion follows the annual series' measure unless it is given: flows and counts
+    add up, stocks are the last value, rates, indices and ratios the average. A series with
+    no measure is summed, and the result's provenance records which rule applied. The
+    dialog writes its choice (sum by default) into the script.
+
     An aggregation matrix replaces the conversion when the totals are not all of one kind:
     calendar-year and fiscal-year totals together, overlapping or not, or quarters for the
     latest year. Each row says which high-frequency periods a low-frequency value adds up

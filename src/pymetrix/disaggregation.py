@@ -69,17 +69,25 @@ def _ar1_cov(n: int, rho: float) -> np.ndarray:
 
 
 def _rw_cov(n: int) -> np.ndarray:
-    """Fernández: (D'D)^-1 with D the first-difference matrix whose first row is the first value."""
-    D = np.eye(n) - np.eye(n, k=-1)
-    return np.linalg.inv(D.T @ D)
+    """Fernández: (D'D)^-1 with D the first-difference matrix whose first row is the first value: D^-1 is the
+    lower-triangular matrix of ones, so the (i, j) element is min(i, j) + 1 (counting from 0), with no inverse."""
+    i = np.arange(n)
+    return (np.minimum(i[:, None], i[None, :]) + 1).astype(float)
+
+
+def _litterman_factor(n: int, rho: float) -> np.ndarray:
+    """M with M M' = (D'H'HD)^-1, Litterman's covariance: M = (HD)^-1 = D^-1 H^-1, where H^-1 is lower-triangular with
+    rho^(i - j) and D^-1 sums down the rows (a cumulative sum), so nothing is inverted."""
+    i = np.arange(n)
+    lag = i[:, None] - i[None, :]
+    H_inv = np.where(lag >= 0, rho ** np.maximum(lag, 0), 0.0)
+    return np.cumsum(H_inv, axis=0)
 
 
 def _litterman_cov(n: int, rho: float) -> np.ndarray:
     """Litterman: (D'H'HD)^-1, a random walk whose increments are AR(1) (H = I - rho L), as tempdisagg's CalcQ_Lit."""
-    D = np.eye(n) - np.eye(n, k=-1)
-    H = np.eye(n) - rho * np.eye(n, k=-1)
-    HD = H @ D
-    return np.linalg.inv(HD.T @ HD)
+    M = _litterman_factor(n, rho)
+    return M @ M.T
 
 
 def _samples(low: Dataset, high: Dataset, span: Any) -> tuple[Dataset, Dataset, str, dict[str, Any] | None]:
@@ -125,9 +133,10 @@ class _GLS:
     wrss: float = float("nan")  # u'V^-1 u with V = C Sigma C' as passed: the GLS-weighted sum of squares (min-RSS's criterion)
 
 
-def _gls(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray, rho: float) -> _GLS:
+def _gls(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, SC: np.ndarray, rho: float) -> _GLS:
+    """GLS on the aggregated data; ``SC`` is Sigma C' (the covariance is used only so, and through C Sigma C')."""
     Xl = C @ X
-    V = C @ Sigma @ C.T
+    V = C @ SC
     cV = linalg.cho_factor(V)
     Vi_Xl = linalg.cho_solve(cV, Xl)
     A = Xl.T @ Vi_Xl
@@ -139,19 +148,20 @@ def _gls(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray, rho
     sigma2 = rss / n
     logdet = 2 * np.sum(np.log(np.diag(cV[0])))
     loglike = -n / 2 * (np.log(2 * np.pi * sigma2) + 1) - logdet / 2
-    y = X @ beta + Sigma @ C.T @ Vi_u
+    y = X @ beta + SC @ Vi_u
     k = X.shape[1]
     cov_beta = rss / max(n - k, 1) * np.linalg.inv(A)
     return _GLS(beta, cov_beta, y, rho, float(loglike), float(u @ u), sigma2, rss)
 
 
-def _gls_soft(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray, rho: float, var: np.ndarray) -> _GLS:
+def _gls_soft(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, SC: np.ndarray, rho: float, var: np.ndarray) -> _GLS:
     """GLS with measurement error on the low-frequency values: Y = C X b + C u + e, u ~ (0, s2 Sigma), e ~ (0, diag(var)).
 
     ``var`` is in the data's units, so s2 cannot be concentrated out: it is chosen by maximum likelihood (a grid in
     log s2 around the exact-constraint estimate, then a bounded search). The series is X b + s2 Sigma C' V^-1 u; where
-    var is zero the constraint still holds exactly. The coefficients' covariance is (X'C'V^-1 C X)^-1."""
-    Xl, M, n = C @ X, C @ Sigma @ C.T, len(y_low)
+    var is zero the constraint still holds exactly. The coefficients' covariance is (X'C'V^-1 C X)^-1. ``SC`` is
+    Sigma C'."""
+    Xl, M, n = C @ X, C @ SC, len(y_low)
 
     def at(log_s2: float) -> tuple[float, Any]:
         s2 = float(np.exp(log_s2))
@@ -169,7 +179,7 @@ def _gls_soft(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray
         ll = -0.5 * (n * np.log(2 * np.pi) + logdet + float(u @ Vi_u))
         return float(ll), (s2, beta, u, Vi_u, A)
 
-    center = float(np.log(max(_gls(y_low, X, C, Sigma, rho).sigma2, 1e-300)))
+    center = float(np.log(max(_gls(y_low, X, C, SC, rho).sigma2, 1e-300)))
     grid = center + np.linspace(-25.0, 5.0, 31)
     best = float(grid[int(np.argmax([at(g)[0] for g in grid]))])
     found = optimize.minimize_scalar(lambda g: -at(g)[0], bounds=(best - 1.0, best + 1.0), method="bounded", options={"xatol": 1e-8})
@@ -177,7 +187,7 @@ def _gls_soft(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray
     if parts is None or ll < at(best)[0]:
         ll, parts = at(best)
     s2, beta, u, Vi_u, A = parts
-    y = X @ beta + s2 * (Sigma @ C.T @ Vi_u)
+    y = X @ beta + s2 * (SC @ Vi_u)
     return _GLS(beta, np.linalg.inv(A), y, rho, ll, float(u @ u), s2)
 
 
@@ -316,6 +326,22 @@ def _normalise_soft(soft: Any) -> Any:
     return soft
 
 
+_CONVERSION_OF = {"flow": "sum", "count": "sum", "stock": "last", "rate": "average", "index": "average", "ratio": "average"}
+
+
+def _conversion_for(conversion: str | None, low: Dataset, target: str) -> tuple[str, str | None]:
+    """The conversion to use, and why when it was not given: the target's measure (as ``Dataset.to_freq``
+    aggregates), or a sum when it has none."""
+    if conversion is not None:
+        return conversion, None
+    variable = low.variables.get(target)
+    measure = getattr(variable, "measure", None)
+    if measure is None:
+        return "sum", f"the default: {target} has no measure"
+    name = getattr(measure, "value", str(measure))
+    return _CONVERSION_OF[name], f"{target}'s measure is {name}"
+
+
 @dataclass(frozen=True)
 class TemporalDisaggregation:
     """``formula``: the low-frequency series on high-frequency indicators (``gdp ~ ip + emp``; ``gdp ~ 1`` for none).
@@ -325,8 +351,10 @@ class TemporalDisaggregation:
     ``fernandez`` (random walk), ``litterman`` and ``litterman-minrss`` (random walk with AR(1)
     increments, Litterman 1983), ``denton`` (proportional), ``denton-additive`` or ``cholette-dagum`` (regression-based
     benchmarking with an AR(1) error, Dagum and Cholette 2006).
-    ``conversion``: how the low-frequency data aggregate the high-frequency series (sum, average, first, last);
-    ``fit(..., aggregation=C)`` gives any aggregation matrix instead.
+    ``conversion``: how the low-frequency data aggregate the high-frequency series (sum, average, first, last). None
+    (the default): from the target's ``Variable.measure``, as ``Dataset.to_freq`` aggregates (flows and counts summed,
+    stocks the last value, rates, indices and ratios averaged), or a sum when it has no measure; the summary and
+    ``provenance.resolved`` say which. ``fit(..., aggregation=C)`` gives any aggregation matrix instead.
     ``rho``: Chow-Lin and Litterman: fix rho instead of estimating it. Cholette-Dagum: the AR(1) parameter of the
     error, between -1 and 1 (not estimated; None: 0.84 for quarterly data, the IMF QNA Manual's value, which leaves
     half the last quarter's error after a year, and 0.84 ** (1/3) for monthly). Near 1, Cholette-Dagum approaches
@@ -350,7 +378,7 @@ class TemporalDisaggregation:
 
     formula: str
     method: Method = "chow-lin"
-    conversion: Conversion = "sum"
+    conversion: Conversion | None = None  # None: from the target's measure (a sum when it has none)
     rho: float | None = None  # Chow-Lin and Litterman: fix rho instead of estimating it
     rho_bounds: tuple[float, float] = (0.0, 0.999)  # tempdisagg's default keeps rho non-negative
     soft: float | tuple[tuple[str, float], ...] | None = None  # exact constraints unless given
@@ -444,8 +472,11 @@ class TemporalDisaggregation:
             raise SpecificationError("temporal disaggregation needs two time series datasets")
         if aggregation is None and (low.time_axis is None or low.kind != "time_series"):
             raise SpecificationError("temporal disaggregation needs two time series datasets (or an aggregation matrix)")
-        if aggregation is not None and self.conversion != "sum":
+        if aggregation is not None and self.conversion not in (None, "sum"):
             raise SpecificationError("an aggregation matrix replaces conversion: put the averages' weights in the matrix")
+        conversion, conversion_reason = None, None
+        if aggregation is None:
+            conversion, conversion_reason = _conversion_for(self.conversion, low, target)
         original_low, original_high = low, high
         low, high, sample_source, sample_definition = _samples(low, high, span)
         hi_index = high.frame.index
@@ -477,7 +508,7 @@ class TemporalDisaggregation:
             lo = pd.PeriodIndex(covered)
             used_rows: Any = lo
             y_low = y_low_all.loc[lo].to_numpy(float)
-            C = conversion_matrix(lo, hi, self.conversion)
+            C = conversion_matrix(lo, hi, conversion)
             labels = [str(p) for p in lo]
             every = [str(p) for p in y_low_all.index]
         else:
@@ -536,6 +567,9 @@ class TemporalDisaggregation:
             info["covered"] = covered
         if target in low.variables:
             info["target_variable"] = low.variables[target]
+        info["conversion"] = conversion
+        if conversion_reason:
+            info["conversion_reason"] = conversion_reason
         from ._capture import data_fingerprint
         from ._version import __version__
         from .metadata import Provenance
@@ -556,6 +590,7 @@ class TemporalDisaggregation:
             data_fingerprint=f"{data_fingerprint(original_low, [target], used_rows)}:{data_fingerprint(original_high, indicators, hi)}",
             messages=(info["rho_note"],) if "rho_note" in info else (), sample_source=sample_source,
             warnings=tuple(f"DisaggregationWarning: {info[k]}" for k in ("rho_note", "small_sample") if k in info),
+            resolved={"conversion": f"{conversion} ({conversion_reason})"} if conversion_reason else None,
             sample_definition=sample_definition)
         return FittedDisaggregation(self, series, names, params, cov, rho, lo, y_low, C, info, prov)
 
@@ -596,12 +631,19 @@ class TemporalDisaggregation:
         return C, pd.Index(kept), pd.Index(used), values[keep], kept, [*low_labels, *labels], int((~keep).sum())
 
     def _regression(self, y_low: np.ndarray, X: np.ndarray, C: np.ndarray, n: int, sd: np.ndarray | None, info: dict[str, Any]) -> _GLS:
-        def fit_at(Sigma: np.ndarray, r: float) -> _GLS:
-            return _gls(y_low, X, C, Sigma, r) if sd is None else _gls_soft(y_low, X, C, Sigma, r, sd**2)
+        def fit_at(SC: np.ndarray, r: float) -> _GLS:
+            return _gls(y_low, X, C, SC, r) if sd is None else _gls_soft(y_low, X, C, SC, r, sd**2)
+
+        def litterman_sc(n: int, r: float) -> np.ndarray:  # Sigma C' = M (M' C'): n^2 m, no n-by-n product or inverse
+            M = _litterman_factor(n, r)
+            return M @ (M.T @ C.T)
+
+        def ar1_sc(n: int, r: float) -> np.ndarray:
+            return _ar1_cov(n, r) @ C.T
 
         if self.method == "fernandez":
-            return fit_at(_rw_cov(n), 1.0)
-        cov_of = _ar1_cov if self.method.startswith("chow-lin") else _litterman_cov
+            return fit_at(_rw_cov(n) @ C.T, 1.0)
+        cov_of = ar1_sc if self.method.startswith("chow-lin") else litterman_sc
         if self.rho is not None:
             return fit_at(cov_of(n, self.rho), self.rho)
         ml = not self.method.endswith("minrss")
@@ -613,7 +655,7 @@ class TemporalDisaggregation:
             # minimum RSS: the GLS-weighted sum of squares u'V^-1 u, as tempdisagg computes it. Chow-Lin's V is from the
             # AR(1) correlation matrix (tempdisagg's "ecotrim" variant); _ar1_cov is the covariance, (1 - r^2) times
             # larger, so the weighted sum of squares is divided by (1 - r^2). Litterman's covariance is used as it is.
-            return res.wrss / (1 - r * r) if cov_of is _ar1_cov else res.wrss
+            return res.wrss / (1 - r * r) if cov_of is ar1_sc else res.wrss
 
         lo_b, hi_b = self.rho_bounds
         grid = np.linspace(lo_b, hi_b, 41)
@@ -648,6 +690,12 @@ class FittedDisaggregation:
     def check(self) -> float:
         """Largest gap between the low-frequency data and the disaggregated series aggregated (zero, unless soft)."""
         return float(np.max(np.abs(self.C @ self.series.to_numpy()[: self.C.shape[1]] - self.low_values)))
+
+    @property
+    def conversion(self) -> str | None:
+        """How the low-frequency data aggregate the series (sum, average, first, last): as given, or resolved from
+        the target's measure; None when an aggregation matrix was given instead."""
+        return self.info.get("conversion", self.spec.conversion)
 
     @property
     def status(self) -> pd.Series:
@@ -755,7 +803,11 @@ class FittedDisaggregation:
         rows = [[b, s, b / s, 2 * sps.t.sf(abs(b / s), max(len(self.low_values) - len(self.params), 1))]
                 for b, s in zip(self.params, se)]
         s = self.spec
-        conversion = self.info.get("aggregation", f"conversion: {s.conversion}")
+        if "aggregation" in self.info:
+            conversion = self.info["aggregation"]
+        else:
+            reason = self.info.get("conversion_reason")
+            conversion = f"conversion: {self.conversion}" + (f" ({reason})" if reason else "")
         notes = [f"Method: {s.method}; {conversion}; {len(self.low_values)} low-frequency periods "
                  f"({self.low_index[0]} to {self.low_index[-1]}), {len(self.series)} high-frequency ({self.series.index[0]} to {self.series.index[-1]})"]
         if "differences" in self.info:
@@ -786,9 +838,9 @@ class FittedDisaggregation:
         from .figures import Figure, Line, Panel
 
         layers = [Line(self.series, "disaggregated")]
-        if self.spec.conversion in ("sum", "average") and "aggregation" not in self.info:
+        if self.conversion in ("sum", "average") and "aggregation" not in self.info:
             per_period = self.C.astype(bool).sum(axis=1)
-            level = self.low_values / per_period if self.spec.conversion == "sum" else self.low_values
+            level = self.low_values / per_period if self.conversion == "sum" else self.low_values
             even = pd.Series(np.nan, index=self.series.index)
             for i, row in enumerate(self.C.astype(bool)):
                 even.iloc[np.flatnonzero(row)] = level[i]

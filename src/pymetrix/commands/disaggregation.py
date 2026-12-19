@@ -112,7 +112,10 @@ class Disaggregate(Command):
             raise SpecificationError("give the aggregation matrix as a workspace object or a file, not both")
         if (self.aggregation or self.aggregation_file) and self.conversion != "sum":
             raise SpecificationError("an aggregation matrix replaces the conversion: leave conversion at sum and put the weights in the matrix")
-        return TemporalDisaggregation(self.formula, self.method, self.conversion, **extra)
+        # the dialog's conversion is always written (sum by default, as before December 2026, when the library's default
+        # became the series' measure); an aggregation matrix replaces it
+        conversion = None if (self.aggregation or self.aggregation_file) else self.conversion
+        return TemporalDisaggregation(self.formula, self.method, conversion, **extra)
 
     def _span(self) -> tuple[str | None, str | None] | None:
         """The explicit estimation span (Estimation start and end), or None: the data's active samples."""

@@ -26,7 +26,21 @@
   `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
   methods still need three.
 
-**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
+- **`benchmarks/disaggregation_speed.py`:** time and peak memory of every disaggregation method for 20 years over 80
+  quarters and 30 years over 360 months.
+
+### Changed
+
+- **Fernández and Litterman build their covariance in closed form**, without inverting a matrix: the same results
+  (still matched to tempdisagg), with Litterman over 360 months about twice as fast and half the memory.
+
+**Results that change:** `TemporalDisaggregation(conversion=)` now defaults to `None`, the conversion from the
+low-frequency series' `Variable.measure`: a stock is disaggregated so its last month (or quarter) equals the value,
+a rate, index or ratio so its average does, where before every series was summed unless told otherwise. A series with
+no measure (and flows and counts) is still summed, so most calls are unchanged; `provenance.resolved["conversion"]`
+says which rule applied. Scripts written by the dialog keep `conversion='sum'` explicitly. (The design note proposed
+refusing a series with no measure; that would have broken nearly every call, so it is summed, with the reason
+recorded.) `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
 by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
 methods are refused unless rho is fixed.
 
