@@ -2068,6 +2068,8 @@ first = nowcast_backtest(Bridge("gy ~ gr + pmi"), quarterly, monthly, "gy", quar
                          vintages={"gdpc1": gdp}, outturn="first")  # scored against each quarter's first release
 
 panel = apply_tcodes(panel, read_tcodes("fred-md.csv"))   # FRED-MD transformation codes 1-7
+st = stationarity_table(raw, log=True)                     # or choose them: ADF and KPSS by series and differences (Test → Stationarity table…)
+st.codes(); panel = st.apply(raw)                          # keep the codes in the script, so later runs transform the same way
 ```
 
 A factor model's `mask` sets chosen periods to missing before EM (a range for every series, a list of periods, or a

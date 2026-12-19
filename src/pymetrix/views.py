@@ -1917,6 +1917,14 @@ def _register_realtime() -> None:
         return [("Summary", obj.summary()), *_figure(obj.plot), ("News or noise", obj.tests_table()),
                 ("Revisions", _frame_table(obj.revisions, "First release, final value and revision by period")), *_provenance(obj)]
 
+    from .stationarity import StationarityTable
+
+    @register_view(StationarityTable)
+    def _(obj: StationarityTable) -> list[Section]:
+        return [("Summary", obj.summary()), ("Tests", obj.tests_table()),
+                ("Statistics", _frame_table(obj.frame, "Each series: the tests' statistics and p-values by differences, d and code")),
+                *_provenance(obj)]
+
     from .nowcast_refresh import NowcastRefresh
 
     @register_view(NowcastRefresh)

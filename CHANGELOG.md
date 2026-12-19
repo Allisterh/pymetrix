@@ -26,6 +26,12 @@
 - **Calibration periods left out.** `conformal(..., exclude=("2020Q1", "2021Q2"))` (a span, or a list of spans; in the
   dialog, the advanced **Exclude** periods) drops those periods' errors from the calibration, for every method; the
   summary and provenance say which.
+- **A stationarity table for a panel.** `stationarity_table(data)` (Test → Stationarity table…) runs ADF and KPSS on
+  each series at its level and at up to two differences, chooses the order of integration by a stated rule (`"kpss"`,
+  KPSS does not reject, the rule of R's `ndiffs` and of IMFNow; `"adf"`; or `"both"`), and gives FRED-MD's
+  transformation code for each series (logged first where asked). `table.codes()` is a plain dict to keep in a script
+  and `table.apply(data)` applies it with `apply_tcodes`, so a later run transforms the same way rather than choosing
+  again.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

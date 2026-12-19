@@ -435,7 +435,10 @@ an audit of the nowcasting workflow against central-bank practice):
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).
-- **Building large panels.** No table of stationarity tests for a panel (the transformation codes are there).
+- **Building large panels.** `stationarity_table` tests each series on its own (no panel unit-root tests such as
+  Im-Pesaran-Shin or CIPS), up to two differences, with ADF's lags by AIC and KPSS's automatic Bartlett lags (other
+  settings through `data.test` one series at a time); no seasonal unit roots; and no multiple-testing correction
+  across series.
 - **The bands.** The factor model's band leaves out the parameters' estimation error (it is the Kalman smoother's
   variance given the estimates); the bridge's leaves out the error in the AR coefficients that fill the missing
   months; all three are normal, unless made from past errors instead (`density.with_past_errors(backtest,

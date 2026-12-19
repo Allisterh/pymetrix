@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-476 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+477 checks of 276 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -416,6 +416,7 @@ Each row is one test that checks an estimator or function against something outs
 | `staggered_did` | csdid 0.4.5 and drdid 1.1.7 (Python ports of R's did and DRDID), recorded | post-adoption ATT(g, t) with never- and not-yet-treated controls, with a covariate by doubly robust, outcome regression and IPW; overall, cohort and event-time aggregates | 1e-10 (1e-8 with a covariate) | `tests/test_outside_references.py::test_staggered_did_is_csdid` |  |
 | `staggered_did` | hand calculation and recovery from simulation | group-time effects | 1e-12 | `tests/test_staggered.py::test_att_by_hand_and_the_effects_recovered` |  |
 | `StateSpace` | statsmodels SARIMAX | log likelihood and estimates | 1e-8 | `packages/pymetrix-macro/tests/test_diffuse_loglike_convention.py::test_arima_with_a_diffuse_start_matches_sarimax` |  |
+| `stationarity_table` | statsmodels adfuller and kpss | ADF and KPSS statistics and p-values by differences | 1e-12 | `tests/test_stationarity_table.py::test_each_p_value_is_statsmodels_on_the_transformed_series` |  |
 | `STL` | statsmodels STL, seasonal_decompose | components under every setting | 1e-12 | `tests/test_seasonal.py::test_every_stl_and_classical_setting_reaches_statsmodels` |  |
 | `STLForecast` | statsmodels STL and ARIMA | forecasts | 1e-10 | `tests/test_arima.py::test_stl_forecasts_are_the_adjusted_forecast_plus_last_years_season` |  |
 | `StochasticFrontier` | the half-normal frontier likelihood maximised with scipy, and recovery | coefficients and variance parameters | 1e-5 | `tests/test_regression_extras.py::test_the_stochastic_frontier` |  |
