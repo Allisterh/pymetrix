@@ -292,7 +292,9 @@ def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float
 
     target = eq.require_dependent()
     n = int(draws or 1000)
-    solution = Model([fit]).solve(data, span=span, draws=n, seed=seed, errors=errors, coefficients=coefficients)
+    # coefficients are drawn only where the fit has their covariance: a penalised fit (Ridge, Lasso, ElasticNet) or a
+    # learner has none, and its paths carry the shocks alone, as its analytic standard errors do
+    solution = Model([fit]).solve(data, span=span, draws=n, seed=seed, errors=errors, coefficients=uses_cov)
     point = solution[target][solution.sample_mask(span)]
     paths = solution.simulation[target]
     paths.index = point.index if len(paths.index) == len(point.index) else paths.index

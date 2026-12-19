@@ -903,8 +903,7 @@ class RaceLearners(Command):
     Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
     them. A learner that fails to fit or to backtest is reported and left out.
 
-    The scores are pseudo-real-time forecast errors on the data as they are now. A transformed outcome (dlog(c) ~ ...)
-    cannot yet be backtested with Ridge, Lasso or ElasticNet: derive the series first (Data → Generate series…).
+    The scores are pseudo-real-time forecast errors on the data as they are now.
     """
 
     maturity: ClassVar[str] = "beta"

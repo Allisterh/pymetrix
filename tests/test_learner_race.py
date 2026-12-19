@@ -182,3 +182,12 @@ def test_the_dialog_refuses_bad_learners(data):
                                          "the loss guard is at least 1 (or 0 for none)"]
     bad = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: RandomForest, nonsense=1")
     assert any(e.startswith("settings:") for e in bad.validate(session))
+
+
+def test_a_penalised_learner_races_on_a_transformed_left_hand_side():
+    from pymetrix.ext.sklearn import Lasso
+
+    data = Dataset.example("sample_macro")
+    race = learner_race("dlog(c) ~ dlog(c)[-1] + dlog(y)[-1]", data, ORIGINS, learners={"ols": None, "lasso": Lasso()}, mcs=False)
+    assert race.failed == {} and set(race.table.index) == {"ols", "lasso", "combination"}
+    assert race.variable == "c" and race.table["RMSE"].notna().all()

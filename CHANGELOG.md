@@ -41,6 +41,14 @@
   `race.shap()` the SHAP values of the leading machine-learning fits. A learner that fails is reported and left out.
   After IMFNow's horse race, scored here by real-time forecast errors rather than block-bootstrap cross-validation.
 
+### Fixed
+
+- **Dynamic forecasts and backtests of penalised fits with a transformed left-hand side.** A `Ridge`, `Lasso` or
+  `ElasticNet` fit of `dlog(c) ~ ...` (any left-hand side the forecast must simulate) raised "no coefficient
+  covariance to draw from" in `forecast(dynamic=True)`, and so in `backtest` and the learner race. Such fits have no
+  coefficient covariance, so their simulated paths now draw the shocks only, as their analytic standard errors
+  already did, and the forecast's `meta.extra` says so ("shock uncertainty only").
+
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
 A release of checks and consolidation. The main changes, each detailed in its section below:
