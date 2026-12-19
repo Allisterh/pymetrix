@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
+  `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
+  coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and
+  `backtest` raised "has no coefficient covariance to draw from". The simulated paths now carry the shocks alone: the
+  standard deviation, interval and densities reflect the residual variance only, as with `coefficients=False`, and the
+  forecast's `meta.extra["coefficients"]` says that parameter uncertainty is left out (also on the analytic route, as
+  for `gc ~ gc[-1]`, where it was already left out). No result that was computed before changes.
+
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
 A release of checks and consolidation. The main changes, each detailed in its section below:
