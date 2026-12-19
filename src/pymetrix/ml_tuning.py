@@ -137,8 +137,9 @@ def _candidates(method: Any, grid: dict[str, Any]) -> list[dict[str, Any]]:
 
 def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, seed: int = 0) -> list[tuple[np.ndarray, np.ndarray]]:
     """Circular block bootstrap samples of ``n`` ordered periods, as (train, out-of-bag) index arrays: each draw picks
-    ceil(n / block) starting periods uniformly (``np.random.default_rng(seed)``, one draw after another), takes the
-    ``block`` periods from each start, wrapping past the last period to the first, and keeps the first ``n``; the
+    ceil(n / block) starting periods uniformly (from the random generator of ``seed``, of the kind chosen by
+    ``set_random_generator``: NumPy's PCG64 unless changed; one draw after another), takes the ``block`` periods from
+    each start, wrapping past the last period to the first, and keeps the first ``n``; the
     out-of-bag periods are those never drawn, in order. ``block`` defaults to round(n^(1/3)), at least 1. A draw that
     leaves fewer than two periods out is skipped, so fewer than ``draws`` samples can come back."""
     n = int(n)
@@ -148,7 +149,9 @@ def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, se
     if isinstance(block, bool) or int(block) != block or not 1 <= int(block) < n:
         raise SpecificationError(f"the block is a whole number of periods from 1 to {n - 1}; not {block!r}")
     block = int(block)
-    rng = np.random.default_rng(seed)
+    from ._random import generator
+
+    rng = generator(seed)
     k = -(-n // block)
     out = []
     for _ in range(int(draws)):
