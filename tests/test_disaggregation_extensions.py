@@ -528,3 +528,84 @@ def test_the_reconciliation_dialog_records_its_call(accounts):
     assert call.function == "pymetrix:reconcile" and call.output == "rec"
     assert call.to_code() == step.to_code()
     pd.testing.assert_frame_equal(call.run(s).series, s.run(step).series)
+
+
+# --- what a fit reports in its provenance's warnings: rho at a bound, a small sample -------------------------------------
+
+
+def _short(years: int, seed: int = 3):
+    rng = np.random.default_rng(seed)
+    q = pd.period_range("2000Q1", periods=4 * years, freq="Q", name="time")
+    x = 50 + np.cumsum(rng.normal(0.5, 1, len(q)))
+    y = 2 * x + np.cumsum(rng.normal(0, 0.3, len(q)))
+    yrs = pd.period_range("2000", periods=years, freq="Y", name="time")
+    return (Dataset.from_frame(pd.DataFrame({"y": y.reshape(-1, 4).sum(axis=1)}, index=yrs)),
+            Dataset.from_frame(pd.DataFrame({"x": x}, index=q)))
+
+
+def test_a_small_sample_and_a_rho_at_its_bound_are_in_the_provenance_warnings():
+    low, high = _short(6)
+    fit = TemporalDisaggregation("y ~ x", method="chow-lin").fit(low, high)
+    warned = [w for w in fit.provenance.warnings if w.startswith("DisaggregationWarning: only 6 low-frequency values")]
+    assert warned and "2 coefficient(s) and rho" in warned[0]
+    assert any("only 6 low-frequency values" in n for n in fit.summary().notes)
+    # the residual is a random walk, so rho runs to the top of a narrow range: in the messages, warnings and summary
+    capped = TemporalDisaggregation("y ~ x", method="chow-lin", rho_bounds=(0.1, 0.3)).fit(*_short(20))
+    note = "rho is at the upper end of its search range [0.1, 0.3]"
+    assert capped.info["rho_note"] == note and note in capped.provenance.messages
+    assert f"DisaggregationWarning: {note}" in capped.provenance.warnings
+    assert not any("low-frequency values" in w for w in capped.provenance.warnings)  # 20 years: not small
+    big = TemporalDisaggregation("y ~ x", method="chow-lin", rho=0.5).fit(*_short(20))
+    assert not any("low-frequency values" in w for w in big.provenance.warnings)
+    denton = TemporalDisaggregation("y ~ x", method="denton").fit(low, high)  # estimates nothing: no small-sample note
+    assert not denton.provenance.warnings
+
+
+# --- formulas: lags, differences and interventions are indicators; markers are refused ------------------------------------
+
+
+def _seasonal_data():
+    rng = np.random.default_rng(1)
+    q = pd.period_range("2000Q1", periods=80, freq="Q", name="time")
+    x = 50 + np.cumsum(rng.normal(0.5, 1, 80))
+    y = 2 * x + np.tile([3.0, -1.0, -4.0, 2.0], 20) + np.where(q >= pd.Period("2010Q1", "Q"), 5.0, 0.0) \
+        + np.cumsum(rng.normal(0, 0.3, 80))
+    years = pd.period_range("2000", periods=20, freq="Y", name="time")
+    return (Dataset.from_frame(pd.DataFrame({"y": y.reshape(-1, 4).sum(axis=1)}, index=years)),
+            Dataset.from_frame(pd.DataFrame({"x": x}, index=q)))
+
+
+@pytest.mark.parametrize("term, column", [
+    ("x[-1]", lambda f: f["x"].shift(1)),
+    ("d(x)", lambda f: f["x"].diff()),
+    ('step("2010Q1")', lambda f: pd.Series((f.index >= pd.Period("2010Q1", "Q")).astype(float), index=f.index)),
+])
+def test_a_formula_term_is_the_indicator_it_computes(term, column):
+    low, high = _seasonal_data()
+    built = high.frame.assign(z=column(high.frame))
+    by_formula = TemporalDisaggregation(f"y ~ x + {term}").fit(low, high)
+    by_hand = TemporalDisaggregation("y ~ x + z").fit(low, Dataset.from_frame(built))
+    pd.testing.assert_series_equal(by_formula.series, by_hand.series, rtol=1e-10, check_names=False)
+    np.testing.assert_allclose(by_formula.params, by_hand.params, rtol=1e-8)
+    assert by_formula.names[-1] == term
+    if term in ("x[-1]", "d(x)"):  # the first quarter has no lag: the sample starts a quarter later, 2000 is not used
+        assert str(by_formula.series.index[0]) == "2000Q2" and str(by_formula.low_index[0]) == "2001"
+
+
+@pytest.mark.parametrize("formula, message", [
+    ("y ~ x + seasonal()", "seasonal\\(\\) dummies cannot be estimated from low-frequency data"),
+    ("y ~ x + C(g)", "C\\(\\) and fe\\(\\) are not available"),
+    ("y ~ x + fe(g)", "C\\(\\) and fe\\(\\) are not available"),
+])
+def test_markers_are_refused_not_dropped(formula, message):
+    low, high = _seasonal_data()
+    with pytest.raises(SpecificationError, match=message):
+        TemporalDisaggregation(formula).fit(low, high)
+
+
+def test_stata_lag_operator_points_to_the_bracket_form():
+    from pymetrix.expr import ExpressionError
+
+    low, high = _seasonal_data()
+    with pytest.raises(ExpressionError, match=r"write x\[-1\]"):
+        TemporalDisaggregation("y ~ x + L.x").fit(low, high)

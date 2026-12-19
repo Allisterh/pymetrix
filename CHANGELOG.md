@@ -30,6 +30,16 @@ methods are refused unless rho is fixed.
   0.7558. With soft constraints the scale of the residuals cannot be concentrated out, so there is no weighted RSS to
   minimise: `soft=` with a min-RSS method now needs a fixed `rho` (the dialog hides *soft* for these methods).
 
+- **`seasonal()`, `C()` and `fe()` in a disaggregation formula were dropped without a word.** `TemporalDisaggregation("y ~ x
+  + seasonal()")` fitted `y ~ x`, and `fe(g)` also dropped the constant. They are now refused, with the reason:
+  seasonal dummies aggregate to the constant (every year has each season once), so the seasonal pattern must come
+  from the indicators or from Denton in seasonal differences; other dummies can be given as indicators (`step()`,
+  `pulse()`). Lags (`x[-1]`), differences (`d(x)`) and interventions are tested to equal the same indicators built
+  by hand.
+- **A disaggregation's rho at the end of its search range, and a small sample, are in `provenance.warnings`.** The
+  rho note was only in `provenance.messages` and the summary; a regression method fitted to fewer than 10
+  low-frequency values now says the estimates are imprecise, in the warnings and the summary's notes.
+
 ### Validation
 
 - **Temporal disaggregation against R's tempdisagg 1.2.0.** `tests/test_disaggregation_tempdisagg.py` compares

@@ -59,6 +59,7 @@ BIASES = ("auto", "none", "additive", "multiplicative")
 CHOLETTE_DAGUM_RHO = 0.84  # IMF QNA Manual 2017, ch. 6, para. 59: half the last quarter's error is left after a year
 DEFAULT_LEVEL_PENALTY = 1e-3  # seasonal-difference Denton: the weight on first differences when level_penalty=None
 _AT_BOUND = 1e-4  # an estimated rho this close to an end of its search range is reported as at the bound
+SMALL_SAMPLE = 10  # regression methods: fewer low-frequency values than this are reported as a small sample
 
 
 def _ar1_cov(n: int, rho: float) -> np.ndarray:
@@ -418,6 +419,15 @@ class TemporalDisaggregation:
         from .expr import evaluate
 
         eq = Equation(self.formula)
+        if "seasonal()" in eq.categoricals:
+            raise SpecificationError("seasonal() dummies cannot be estimated from low-frequency data: every year has each "
+                                     "season once, so they aggregate to the constant. The seasonal pattern comes from the "
+                                     "indicators (or Denton in seasonal differences, differences='seasonal')")
+        if eq.categoricals or eq.fixed_effects:
+            raise SpecificationError("C() and fe() are not available in a disaggregation formula: give dummies as "
+                                     "indicator series (a step or a pulse: step(\"2010Q1\"), pulse(\"2010Q1\"))")
+        if eq.form != "linear" or eq.params:
+            raise SpecificationError("a disaggregation formula is linear in its indicators (gdp ~ ip + emp)")
         target = eq.require_dependent()
         if target not in low.names:
             raise NotFoundError(f"no series {target!r} in the low-frequency data")
@@ -494,6 +504,10 @@ class TemporalDisaggregation:
             g = self._regression(y_low, X, C, len(hi), sd, info)
             y, params, cov, rho = g.y, g.beta, g.cov_beta, g.rho
             info.update(loglike=g.loglike, sigma2=g.sigma2)
+            if len(y_low) < SMALL_SAMPLE:
+                info["small_sample"] = (f"only {len(y_low)} low-frequency values for {len(names)} coefficient(s)"
+                                        + (" and rho" if self.method != "fernandez" and self.rho is None else "")
+                                        + ": the estimates are imprecise; read their standard errors, or fix rho")
         series = pd.Series(y, index=hi, name=target)
         from ._capture import data_fingerprint
         from ._version import __version__
@@ -514,6 +528,7 @@ class TemporalDisaggregation:
             sample=(str(hi[0]), str(hi[-1])), nobs=len(lo), dropped=dropped, package_version=__version__,
             data_fingerprint=f"{data_fingerprint(original_low, [target], used_rows)}:{data_fingerprint(original_high, indicators, hi)}",
             messages=(info["rho_note"],) if "rho_note" in info else (), sample_source=sample_source,
+            warnings=tuple(f"DisaggregationWarning: {info[k]}" for k in ("rho_note", "small_sample") if k in info),
             sample_definition=sample_definition)
         return FittedDisaggregation(self, series, names, params, cov, rho, lo, y_low, C, info, prov)
 
@@ -634,6 +649,8 @@ class FittedDisaggregation:
             notes.append(f"rho = {self.rho:.4f}" + (f" ({self.info['rho_criterion']})" if "rho_criterion" in self.info else ""))
         if "rho_note" in self.info:
             notes.append(f"Note: {self.info['rho_note']}")
+        if "small_sample" in self.info:
+            notes.append(f"Note: {self.info['small_sample']}")
         if "soft" in self.info:
             sd = self.info["soft"]
             z = np.abs(self.gaps.to_numpy()[sd > 0] / sd[sd > 0])
