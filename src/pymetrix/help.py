@@ -1437,7 +1437,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     soft (met to about a standard deviation), and reconcile(..., covariance=) uses the series'
     error covariance instead of a criterion: the conditional mean given the constraints, with
     its conditional covariance. Chain-linked volumes do not add up, so an identity adding them
-    is refused.
+    is refused. Given the components' fits as the covariance (covariance=fits), each
+    component is reconciled with what its own disaggregation knows: the most uncertain
+    quarters move most, and the annual values hold without being imposed again.
     """, ("Chow, G. C. and Lin, A.-L. (1971). Best linear unbiased interpolation, distribution, and extrapolation of time series by related series. Review of Economics and Statistics 53(4), 372-375. doi:10.2307/1928739",
           "Fernández, R. B. (1981). A methodological note on the estimation of time series. Review of Economics and Statistics 63(3), 471-476. doi:10.2307/1924371",
           "Denton, F. T. (1971). Adjustment of monthly or quarterly series to annual totals: an approach based on quadratic minimization. Journal of the American Statistical Association 66(333), 99-102. doi:10.1080/01621459.1971.10482227",

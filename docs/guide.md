@@ -1976,6 +1976,25 @@ covariance. The covariance may be singular (a series with none does not move), s
 fit can be used. Large systems (from 300 values) are solved sparsely: ten components over 360 months take well
 under a second.
 
+**Sequential multivariate disaggregation.** Disaggregate each component on its own, then reconcile them with what
+each fit knows, its error covariance given its own annual values:
+
+```python
+fits = {c: TemporalDisaggregation(f"{c} ~ {i}", rho=0.75).fit(annual, quarterly) for c, i in indicators.items()}
+q = quarterly.with_series(**{c: f.series for c, f in fits.items()})
+c = Constraints.from_identities(q, "gdp = consumption + government + investment + exports - imports")
+rec = reconcile(q, constraints=c, fixed="gdp", covariance=fits)
+```
+
+The components with the most uncertain quarters take most of each gap, and their annual values hold without being
+imposed again: the fits' covariances have no variance in those directions (so the annual values must already add up
+to GDP's; if they do not, the step is refused, saying so). This equals conditioning all the components on all the
+constraints at once (the joint answer) when two things hold: the step-one covariances are carried over, as here,
+rather than heuristic weights (Denton's are not covariances, so a Denton reconciliation is a sensible weighting, not
+this model); and the coefficients are taken as known, with no covariance between components. With the coefficients'
+error included (`{c: f.covariance(parameters=True)}`), or coefficients estimated jointly with the total (Di Fonzo
+1990), the answers differ. Tests check the equality, and the differences, on simulated data.
+
 **Data → Transform → Reconcile components…** in the app.
 
 ## MIDAS and nowcasts

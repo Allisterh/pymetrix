@@ -30,6 +30,12 @@
 - **`Paths`:** draws of one or more series, each meeting its hard constraints: `frame()`, `mean()`, `quantiles()`,
   `check()`, `to_dataset(high, draw=)` (flagged estimated), `summary()`, `plot()`, with the seed in the provenance.
   `Reconciliation.draws(draws, seed=0)` draws them from a reconciliation made with `covariance=`.
+- **Sequential multivariate disaggregation.** `reconcile(..., covariance={component: fit})` takes each component's
+  `FittedDisaggregation` (its error covariance given its own annual values), a covariance labelled by period (taken
+  at the reconciled quarters), or a `Reconciliation.covariance()`. The most uncertain quarters move most, and the
+  annual values hold without being imposed again. Equal to conditioning all the components on all the constraints at
+  once when the coefficients are taken as known (tested, as are the cases where it differs: Denton weights, the
+  coefficients' error included); the guide states the conditions.
 - **Large reconciliations are solved sparsely.** From 300 values, `reconcile` and `solve_balancing` solve the sparse
   KKT system rather than a dense null space (falling back to it when the rows contradict each other): ten components
   over 100 quarters take about 100 ms rather than 450, and twenty over 360 months about 0.6 s. The results agree to
@@ -116,6 +122,12 @@ methods are refused unless rho is fixed.
   `reconcile(method="relative")`, Examples 6.7 to 6.9.
 
 ### Plugins
+
+- **pymetrix-official-stats: the expenditure side of GDP, quarter by quarter.** A worked example and test on the
+  package's simulated QNA data: each expenditure component disaggregated from its indicator, reconciled with an
+  independent quarterly GDP at current prices through `Constraints` (imports with a minus sign) and the fits'
+  covariances, keeping every annual value; then chain-linked, where the components no longer add up and the identity
+  is refused. See the package README.
 
 - **pymetrix-official-stats: reconciliation in the QNA round.** `QNARound(reconcile="two-step")` or `"denton"`, with
   `compile_qna(..., controls=)` (independent quarterly current-price estimates of totals, a column named after each),

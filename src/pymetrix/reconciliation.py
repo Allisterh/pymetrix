@@ -67,9 +67,13 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
     (minimises sum_c sum_t e_ct^2 / w_c: each component's adjustments have a constant variance w_c, whatever its level
     and sign, so with equal weights it is the minimum-norm adjustment).
     ``covariance``: instead of a method's criterion, the covariance of the series' errors (the series stacked one after
-    another, each over the reconciled periods: a matrix, or ``{series: matrix}`` for series uncorrelated with each
-    other). The result is then the conditional mean given the constraints (generalised least squares), with its
-    conditional covariance (``covariance()``); the covariance may be singular, such as one from an exact fit.
+    another, each over the reconciled periods: a matrix, or ``{series: ...}`` for series uncorrelated with each other,
+    each a matrix, a variance, a DataFrame labelled by period, or the series' ``FittedDisaggregation`` itself, whose
+    error covariance given its own low-frequency values is used). The result is then the conditional mean given the
+    constraints (generalised least squares), with its conditional covariance (``covariance()``); the covariance may be
+    singular, such as one from an exact fit. With fits, this is sequential multivariate disaggregation: each
+    component disaggregated on its own, then reconciled with what its fit knows; their annual totals then hold
+    without being imposed again (the fits' covariances have no variance there).
     ``conversion``: how the low-frequency values aggregate (sum, average, first, last). ``weights``:
     {series: relative weight}, larger moving more (default 1 each; positive: hold a series with ``fixed``).
 
@@ -233,8 +237,34 @@ def _criterion(method: str, x: np.ndarray, w: float, scale: float, name: str) ->
     return np.diag(1.0 / (w * np.maximum(np.abs(x), 1e-12 * scale)))
 
 
+def _block(value: Any, name: str, index: pd.PeriodIndex) -> np.ndarray:
+    """One series' covariance over ``index``: a fit (``FittedDisaggregation``: its error covariance given its own
+    low-frequency data), a DataFrame labelled by period (taken at ``index``'s periods), a matrix, or a variance."""
+    if hasattr(value, "covariance") and hasattr(value, "series") and callable(value.covariance):
+        value = value.covariance()
+    m = len(index)
+    if isinstance(value, pd.DataFrame):
+        labels = [str(p) for p in index]
+        frame = value.copy()
+        frame.index = [str(i) for i in frame.index]
+        frame.columns = [str(c) for c in frame.columns]
+        missing = [lab for lab in labels if lab not in frame.index or lab not in frame.columns]
+        if missing:
+            raise DataError(f"{name!r}'s covariance has no row for {missing[0]}: it must cover the reconciled periods "
+                            f"({labels[0]} to {labels[-1]})")
+        return frame.loc[labels, labels].to_numpy(dtype=float)
+    block = np.atleast_2d(np.asarray(value, dtype=float))
+    if block.shape == (1, 1):
+        return block[0, 0] * np.eye(m)
+    if block.shape != (m, m):
+        raise SpecificationError(f"{name!r}'s covariance is {m} by {m} (its periods), not {block.shape}")
+    return block
+
+
 def _covariance(covariance: Any, c: Constraints, held: Sequence[str]) -> np.ndarray:
-    """The stacked series' covariance: a matrix, or {series: matrix} (block diagonal; a fixed series may be left out)."""
+    """The stacked series' covariance: a matrix (or a DataFrame labelled by series and period, as
+    ``Reconciliation.covariance()`` gives), or {series: a fit, a matrix, a period-labelled DataFrame or a variance}
+    (block diagonal; a fixed series may be left out)."""
     N = c.size
     if isinstance(covariance, Mapping):
         S = np.zeros((N, N))
@@ -243,17 +273,20 @@ def _covariance(covariance: Any, c: Constraints, held: Sequence[str]) -> np.ndar
                 raise NotFoundError(f"covariance names {k!r}, which is not one of the series")
         for name in c.names:
             at = c.positions(name)
-            m = at.stop - at.start
             if name not in covariance:
                 if name in held:
                     continue
                 raise SpecificationError(f"covariance has no matrix for {name!r}; give one for each series that moves")
-            block = np.atleast_2d(np.asarray(covariance[name], dtype=float))
-            if block.shape == (1, 1):
-                block = block[0, 0] * np.eye(m)
-            if block.shape != (m, m):
-                raise SpecificationError(f"{name!r}'s covariance is {m} by {m} (its periods), not {block.shape}")
-            S[at, at] = block
+            S[at, at] = _block(covariance[name], name, c.index)
+    elif isinstance(covariance, pd.DataFrame) and isinstance(covariance.index, pd.MultiIndex):
+        keys = [(n, str(p)) for n in c.names for p in c.index]
+        frame = covariance.copy()
+        frame.index = pd.MultiIndex.from_tuples([(str(a), str(b)) for a, b in frame.index])
+        frame.columns = pd.MultiIndex.from_tuples([(str(a), str(b)) for a, b in frame.columns])
+        missing = [k for k in keys if k not in frame.index]
+        if missing:
+            raise DataError(f"the covariance has no row for {missing[0][0]} in {missing[0][1]}")
+        S = frame.loc[keys, keys].to_numpy(dtype=float)
     else:
         S = np.asarray(covariance.to_numpy() if isinstance(covariance, pd.DataFrame) else covariance, dtype=float)
         if S.shape != (N, N):
@@ -289,7 +322,8 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         result = condition(p, S, A, b, H, d, R)
         if result.miss > 1e-8 * scale:
             raise SpecificationError(f"the constraints cannot be met (by up to {result.miss:.4g}): {why}, or they need a value "
-                                     "the covariance gives no variance to move")
+                                     "the covariance gives no variance to move (fits' covariances have none in their own "
+                                     "low-frequency totals, so those must already add up)")
         y = result.mean
         y[fixed_at] = p[fixed_at]
         return y, result.cov

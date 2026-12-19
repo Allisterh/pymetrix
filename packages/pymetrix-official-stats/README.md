@@ -103,6 +103,25 @@ qna.direct_indirect("GDP")      # GDP adjusted directly and indirectly
 
 In the app: Compile → QNA round…, QNA compilation… and QNA revisions…, with a QNA release report template.
 
+**The expenditure side, reconciled with GDP.** Components estimated one by one rarely add up to an independent
+quarterly GDP (from the production side). Reconcile them at current prices, each with its own fit's uncertainty, and
+chain-link afterwards: chain-linked volumes do not add up, and pymetrix refuses an identity that adds them.
+
+```python
+from pymetrix import Constraints, TemporalDisaggregation, reconcile, with_chain_linked
+
+fits = {c: TemporalDisaggregation(f"{c} ~ {i}", rho=0.75).fit(annual, quarterly)
+        for c, i in {"consumption": "retail_sales", "government": "public_employment", "investment": "construction",
+                     "exports": "customs_exports", "imports": "customs_imports"}.items()}
+q = quarterly.with_series(**{c: f.series for c, f in fits.items()}, gdp=production_side_gdp)
+c = Constraints.from_identities(q, "gdp = consumption + government + investment + exports - imports")
+rec = reconcile(q, constraints=c, fixed="gdp", covariance=fits)   # annual values kept; most uncertain quarters move most
+rec.draws(500, seed=1)                                              # histories that all add up
+```
+
+`tests/test_officialstats_expenditure_gdp.py` runs it on the simulated example (components move by under 3% a
+quarter, every annual value holds), then chain-links the result and shows the discrepancy.
+
 ## Validation
 
 The tests check the numbers against the worked examples of the ILO/IMF *Consumer Price Index Manual: Concepts and
