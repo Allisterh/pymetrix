@@ -1,7 +1,7 @@
 """Filling the ragged edge from the other series published in the same period (pymetrix.nowcast.fill_edge_cross,
-IMFNow's imputation): each regression cell against statsmodels' OLS on the same rows and predictors; the clip to the
-series' range; the last published value where no predictor is published or the rows are too few; fills never used as
-predictors; and the dialog."""
+IMFNow's imputation): each regression cell against statsmodels' OLS on the same rows and regressors; the clip to the
+series' range; the last published value where no regressor is published or the rows are too few; fills never used as
+regressors; and the dialog."""
 
 import numpy as np
 import pandas as pd
@@ -37,14 +37,14 @@ def test_each_fill_is_an_ols_prediction_from_the_published_series(panel):
     regression = fills[fills["how"] == "regression"]
     assert len(regression) == 3
     for row in regression.itertuples(index=False):
-        used = row.predictors.split(", ")
+        used = row.regressors.split(", ")
         last = df[row.series].last_valid_index()
         block = df.loc[:last, [row.series, *used]].dropna()
         ols = sm.OLS(block[row.series], sm.add_constant(block[used])).fit()
         expected = ols.params["const"] + df.loc[row.period, used].to_numpy(float) @ ols.params[used].to_numpy()
         assert row.value == pytest.approx(expected, abs=1e-10) and row.rows == len(block)
         assert all(pd.notna(df.loc[row.period, p]) for p in used)  # published figures only
-    assert set(fills.loc[fills["series"] == "b", "predictors"].iloc[:2]) == {"a, c, d", "c, d"}  # a's 2024-11 fill is not a predictor
+    assert set(fills.loc[fills["series"] == "b", "regressors"].iloc[:2]) == {"a, c, d", "c, d"}  # a's 2024-11 fill is not a predictor
     filled = fill_edge_cross(panel, clip=False)
     for row in fills.itertuples(index=False):
         assert filled.frame.loc[row.period, row.series] == row.value
@@ -59,7 +59,7 @@ def test_fills_are_clipped_to_the_range_of_the_regression_rows(panel):
     free = cross_edge_fills(panel, clip=False)
     for c, f in zip(clipped.itertuples(index=False), free.itertuples(index=False)):
         if c.how == "regression, clipped":
-            y = df.loc[:df[c.series].last_valid_index(), [c.series, *c.predictors.split(", ")]].dropna()[c.series]
+            y = df.loc[:df[c.series].last_valid_index(), [c.series, *c.regressors.split(", ")]].dropna()[c.series]
             assert c.value == pytest.approx(np.clip(f.value, y.min(), y.max())) and not y.min() <= f.value <= y.max()
         else:
             assert c.value == f.value
@@ -75,8 +75,8 @@ def test_the_last_published_value_where_no_fit_can_be_made(panel):
         assert fills.loc[(name, last), "value"] == df[name].dropna().iloc[-1]
     few = cross_edge_fills(panel, names=["a"], min_df=200)
     assert set(few["how"]) == {"last value"} and (few["rows"] == 0).all()
-    only = cross_edge_fills(panel, names=["b"], predictors=["d"])
-    assert set(only.loc[only["how"] != "last value", "predictors"]) == {"d"}
+    only = cross_edge_fills(panel, names=["b"], regressors=["d"])
+    assert set(only.loc[only["how"] != "last value", "regressors"]) == {"d"}
 
 
 def test_settings_are_refused(panel):
@@ -98,14 +98,14 @@ def test_the_dialog_records_a_call_that_replays(panel):
 
     session = Session()
     session.objects["data"] = panel
-    dialog = FillEdge(method="cross", predictors="c, d", clip=False, name="crossed")
+    dialog = FillEdge(method="cross", regressors="c, d", clip=False, name="crossed")
     assert dialog.validate(session) == []
     session.run(dialog)
     code = session.history[-1].code
-    assert code == "crossed = data.fill_edge_cross(predictors=['c', 'd'], clip=False)"
+    assert code == "crossed = data.fill_edge_cross(regressors=['c', 'd'], clip=False)"
     namespace = dict(session.namespace) | {"data": panel}
     exec(code, namespace)
     pd.testing.assert_frame_equal(namespace["crossed"].frame, session["crossed"].frame)
-    assert FillEdge(method="cross", predictors="z").validate(session) == ["no series 'z' in data"]
+    assert FillEdge(method="cross", regressors="z").validate(session) == ["no series 'z' in data"]
     session.run(FillEdge(name="ar"))
     assert session.history[-1].code == "ar = data.fill_edge()"  # the autoregression as before

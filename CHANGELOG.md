@@ -50,9 +50,9 @@
   learners when errors are persistent.
 - **Filling the ragged edge from the other series.** `data.fill_edge_cross()` (and **Method: cross** in Data → Fill
   the ragged edge…) fills each missing value at the end of a series with the fit of a regression of the series on the
-  other series published in that period (`predictors=`), estimated on the earlier periods where all have values and
+  other series published in that period (`regressors=`), estimated on the earlier periods where all have values and
   clipped to the series' range there (`clip=True`); with nothing published, or too few periods, the last published
-  value is carried forward. Fills are never predictors. `pymetrix.nowcast.cross_edge_fills(data)` says how each
+  value is carried forward. Fills are never regressors. `pymetrix.nowcast.cross_edge_fills(data)` says how each
   cell was filled. IMFNow's imputation of the nowcast row, beside the autoregressive and VAR fills.
 
 ### Fixed

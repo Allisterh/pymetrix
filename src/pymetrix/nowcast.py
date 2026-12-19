@@ -462,25 +462,25 @@ def fill_edge_var(data: Dataset, lags: int = 2, through: Any = None, names: Any 
     return fill_edge(filled, lags, through=end, names=others) if others else filled
 
 
-def cross_edge_fills(data: Dataset, through: Any = None, names: Any = None, predictors: Any = None, clip: bool = True,
+def cross_edge_fills(data: Dataset, through: Any = None, names: Any = None, regressors: Any = None, clip: bool = True,
                      min_df: int = 5) -> pd.DataFrame:
     """How ``fill_edge_cross`` fills each missing value at the end of ``names`` (default: every series), period by
     period up to ``through`` (default: the last period of any series): one row per cell, with the value, how it was
-    made (``"regression"``, ``"regression, clipped"`` or ``"last value"``), the predictors used and the rows of the
+    made (``"regression"``, ``"regression, clipped"`` or ``"last value"``), the regressors used and the rows of the
     regression.
 
     In each period after a series' last observation, the series is regressed (least squares, with a constant) on the
-    ``predictors`` (default: every other series) that have a published value in that period, over the earlier periods
+    ``regressors`` (default: every other series) that have a published value in that period, over the earlier periods
     where it and all of them have values; the fit at that period's published values is the fill. Only published
-    figures are predictors, never another series' fill. With ``clip``, the fill is kept within the range of the
-    series in those rows. With no predictor published in the period, or fewer rows than predictors + 1 + ``min_df``,
+    figures are regressors, never another series' fill. With ``clip``, the fill is kept within the range of the
+    series in those rows. With no regressor published in the period, or fewer rows than regressors + 1 + ``min_df``,
     the series' last published value is carried forward (not an earlier fill). This is IMFNow's imputation of the nowcast row (Abdel-Latif,
     Centorrino and Dovi 2026), at any frequency."""
     index = _time_index(data)
     end = pd.Period(str(through), freq=index.freq) if through is not None else index[-1]
     frame = data.frame.reindex(pd.period_range(index[0], max(end, index[-1]), freq=index.freq, name=index.name))
     names = list(names) if names is not None else list(data.names)
-    pool = list(predictors) if predictors is not None else list(data.names)
+    pool = list(regressors) if regressors is not None else list(data.names)
     unknown = [n for n in [*names, *pool] if n not in data.names]
     if unknown:
         raise SpecificationError(f"no series {', '.join(map(repr, dict.fromkeys(unknown)))} in the data")
@@ -510,19 +510,19 @@ def cross_edge_fills(data: Dataset, through: Any = None, names: Any = None, pred
                 else:
                     n = 0
             rows.append({"series": name, "period": period, "value": value, "how": how,
-                         "predictors": ", ".join(used) if how != "last value" else "", "rows": n})
-    return pd.DataFrame(rows, columns=["series", "period", "value", "how", "predictors", "rows"])
+                         "regressors": ", ".join(used) if how != "last value" else "", "rows": n})
+    return pd.DataFrame(rows, columns=["series", "period", "value", "how", "regressors", "rows"])
 
 
-def fill_edge_cross(data: Dataset, through: Any = None, names: Any = None, predictors: Any = None, clip: bool = True,
+def fill_edge_cross(data: Dataset, through: Any = None, names: Any = None, regressors: Any = None, clip: bool = True,
                     min_df: int = 5) -> Dataset:
     """Missing values at the end of ``names`` (default: every series) filled from the other series published in the
-    same period, up to ``through``: each a least-squares fit on the ``predictors`` published then, clipped to the
+    same period, up to ``through``: each a least-squares fit on the ``regressors`` published then, clipped to the
     series' range, or the last value where no fit can be made. ``cross_edge_fills`` says how each cell was filled."""
     index = _time_index(data)
     end = pd.Period(str(through), freq=index.freq) if through is not None else index[-1]
     frame = data.frame.reindex(pd.period_range(index[0], max(end, index[-1]), freq=index.freq, name=index.name))
-    for row in cross_edge_fills(data, through, names, predictors, clip, min_df).itertuples(index=False):
+    for row in cross_edge_fills(data, through, names, regressors, clip, min_df).itertuples(index=False):
         frame.loc[row.period, row.series] = row.value
     from .data import Dataset
 

@@ -480,7 +480,7 @@ class FillEdge(Command):
     complete the current quarter's months. The forecasts carry little information beyond the series' own momentum,
     so the more months are filled, the less the nowcast says.
 
-    With Method cross, each missing value is the fit of a regression of the series on the Predictors (by default
+    With Method cross, each missing value is the fit of a regression of the series on the Regressors (by default
     every other series) that are published in that period, estimated on the earlier periods where all of them have
     values, and kept within the series' range there (Clip); with no predictor published, or too few periods, the last
     value is carried forward. Only published figures are used, never another series' fill. This is IMFNow's
@@ -499,7 +499,7 @@ class FillEdge(Command):
     name: str = "filled"
     method: Annotated[Literal["ar", "cross"], Widget("choice", help="ar: each series' own autoregression; cross: a regression on the "
                                                                     "other series published in the same period (IMFNow)")] = "ar"
-    predictors: Annotated[str, Widget("series", depends_on="data", multiple=True, show_if=("method", ("cross",)),
+    regressors: Annotated[str, Widget("series", depends_on="data", multiple=True, show_if=("method", ("cross",)),
                                       help="the series the fills are regressed on, where published; empty = every other series")] = ""
     clip: Annotated[bool, Widget("checkbox", show_if=("method", ("cross",)),
                                  help="keep each fill within the series' range in the regression's periods")] = True
@@ -510,7 +510,7 @@ class FillEdge(Command):
         data, errors = _time_series(session, self.data)
         if errors:
             return errors
-        errors = [f"no series {n!r} in {self.data}" for n in _names(self.series) + _names(self.predictors) if n not in data.names]
+        errors = [f"no series {n!r} in {self.data}" for n in _names(self.series) + _names(self.regressors) if n not in data.names]
         if self.through.strip():
             try:
                 pd.Period(self.through.strip(), freq=data.frame.index.freq)
@@ -525,7 +525,7 @@ class FillEdge(Command):
         names = _names(self.series)
         if self.method == "cross":
             more: dict[str, Any] = {"through": self.through.strip() or None, "names": names or None,
-                                    "predictors": _names(self.predictors) or None}
+                                    "regressors": _names(self.regressors) or None}
             if not self.clip:
                 more["clip"] = False
             return make_call("pymetrix:dataset.fill_edge_cross", Ref(self.data), output=self.name, recorded_by=self.command_id,

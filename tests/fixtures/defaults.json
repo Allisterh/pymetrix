@@ -691,7 +691,7 @@
   "lags": 2,
   "method": "ar",
   "name": "filled",
-  "predictors": "",
+  "regressors": "",
   "series": "",
   "through": ""
  },
