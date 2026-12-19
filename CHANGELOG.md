@@ -32,7 +32,7 @@
   transformation code for each series (logged first where asked). `table.codes()` is a plain dict to keep in a script
   and `table.apply(data)` applies it with `apply_tcodes`, so a later run transforms the same way rather than choosing
   again.
-- **A horse race of learners.** `learner_race(formula, data, origins)` fits each learner (by default least squares,
+- **A horse race of learners.** `learner_race(formula, data, origins)` (Forecast → Learner race…) fits each learner (by default least squares,
   the elastic net, a random forest, boosted trees and nearest neighbours; `learners=` any mapping of names to methods)
   to one equation, backtests each over the same origins, and ranks them by RMSE on the targets all of them forecast,
   with MAE, RMSE relative to a benchmark, near ties (within one standard error of the best) and, with arch, the model

@@ -816,7 +816,7 @@ bt.accuracy(); bt.compare(bvar_bt, "gdp", horizon=4)               # Diebold-Mar
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
 (a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
-Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Compare backtests,
+Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
 In the app the data follow the work from one step to the next. **Next → Forecast…** on a
@@ -888,6 +888,8 @@ combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, metho
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
 anchored = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ar": ar_bt}, anchor="ar")   # shrunk towards the AR by the weight that did best so far
 guarded = combine_forecasts(many_bts, guard_loss=3, guard_spread=3)    # a member far worse so far, or far off at a date, is left out
+race = learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"))   # OLS, elastic net, forest, boosted trees, k-NN: backtested, ranked, pooled (Forecast → Learner race…)
+race.summary(); race.best; race.combination; race.predict(data, ("2025Q1", "2025Q4"))
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
 ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)

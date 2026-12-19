@@ -884,6 +884,145 @@ class CombineForecasts(Command):
         return self.to_call().to_code()
 
 
+_RACE_METHODS = ("OLS", "Ridge", "Lasso", "ElasticNet", "RandomForest", "ExtraTrees", "DecisionTree", "GradientBoosting", "LightGBM",
+                 "XGBoost", "NeuralNetwork", "NearestNeighbours", "SupportVectorMachine")
+_RACE_DEFAULT = ("ols: OLS; elastic net: ElasticNet; random forest: RandomForest; boosted trees: GradientBoosting; "
+                 "nearest neighbours: NearestNeighbours")
+
+
+@command(menu="Forecast/Learner race...", id="pymetrix:learner_race")
+@dataclass(frozen=True)
+class RaceLearners(Command):
+    """Race several learners on one equation: fit each, backtest each over the same origins, rank them, and pool them.
+
+    Each row of Learners names a learner, its method and, optionally, its settings (e.g. trees=200, seed=1); least
+    squares (OLS) with no settings is the plain fit. Every learner is re-estimated at each origin from First origin to
+    Last origin and forecasts up to Horizon periods ahead; they are ranked by RMSE at Horizon on the targets all of
+    them forecast, beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
+    best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
+    Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
+    them. A learner that fails to fit or to backtest is reported and left out.
+
+    The scores are pseudo-real-time forecast errors on the data as they are now. A transformed outcome (dlog(c) ~ ...)
+    cannot yet be backtested with Ridge, Lasso or ElasticNet: derive the series first (Data → Generate series…).
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = """
+        from pymetrix import Dataset, RandomForest, learner_race
+
+        data = Dataset.example("sample_macro").derive(gc="400*dlog(c)", gy="400*dlog(y)", gi="400*dlog(i)")
+        race = learner_race("gc ~ gc[-1] + gy[-1] + gi[-1]", data, ("2016Q1", "2022Q4"),
+                            learners={"ols": None, "forest": RandomForest(trees=200, seed=1)})
+        print(race.summary())               # RMSE, MAE, relative RMSE, rank, near ties, the confidence set
+        race.best; race.combination         # the best learner; the pooled backtest
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("Summary", "each learner's and the pool's RMSE, MAE, relative RMSE, rank, near tie and confidence-set p-value"),
+        ("Graph", "the best learner's, the benchmark's and the pool's forecasts against the outturns"),
+        ("Backtest", "each learner's forecasts and errors by origin"),
+        ("Weights", "the pool's weights by origin"),
+    )
+    topics: ClassVar[tuple[str, ...]] = (*_TOPICS, "learner-tuning")
+
+    formula: Annotated[str, Widget("formula", help="the equation, as for Estimate → Equation…: the outcome ~ the regressors")]
+    start: Annotated[str, Widget("period", help="the first origin: each learner is re-estimated on the data up to it", required=True)] = ""
+    end: Annotated[str, Widget("period", help="the last origin", required=True)] = ""
+    data: Annotated[str, Widget("object", source="Dataset")] = "data"
+    learners: Annotated[str, Widget("table", columns=(("learner", "text"), ("method", _RACE_METHODS), ("settings", "text")),
+                                    help="one row per learner: its name, its method and its settings (e.g. trees=200, seed=1; "
+                                         "empty: the method's defaults)")] = _RACE_DEFAULT
+    horizon: Annotated[int, Widget("number", min=1, max=40, help="periods ahead forecast; the ranking is at this horizon")] = 1
+    benchmark: Annotated[str, Widget("text", help="the learner the RMSE is relative to; empty: ols if there is one, else the first")] = ""
+    combine: Annotated[Literal["inverse_mse", "equal", "regression"], Widget("choice", help="the pool's weights, as in Combine forecasts")] = "inverse_mse"
+    anchor: Annotated[str, Widget("text", help="a learner to shrink the pool towards (typically ols); empty: none")] = ""
+    window: Annotated[int, Widget("number", min=0, max=1000, advanced=True, help="a rolling estimation window of this many periods; 0: expanding")] = 0
+    min_history: Annotated[int, Widget("number", min=1, max=200, advanced=True, help="equal weights until this many outcomes are known")] = 4
+    guard_loss: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                        help="leave out of the pool a learner whose MSE so far is more than this many times the median (0: none; at least 1)")] = 0.0
+    guard_spread: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                          help="leave out a forecast more than this many times the range of past outcomes from the median forecast (0: none)")] = 0.0
+    alpha: Annotated[float, Widget("number", min=0.01, max=0.5, step=0.01, advanced=True, help="the model confidence set's level")] = 0.1
+    mcs: Annotated[bool, Widget("checkbox", advanced=True, help="run the model confidence set (needs the arch package)")] = True
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, help="the seed of the confidence set's bootstrap")] = 0
+    name: str = "race"
+
+    def _rows(self) -> list[tuple[str, str, str]]:
+        from ..forms import table_rows
+
+        rows = []
+        for cells in table_rows(self.learners, 50):  # settings may hold commas: the cells after the method are one text
+            settings = ", ".join(c for c in cells[2:] if c)
+            rows.append((cells[0], cells[1], settings))
+        return rows
+
+    def _learners(self) -> dict[str, Any]:
+        from ..forms import build
+        from ..plugins import registry
+
+        out: dict[str, Any] = {}
+        for label, method, settings in self._rows():
+            out[label] = None if method == "OLS" and not settings else build(registry("methods").get(method), settings)
+        return out
+
+    def validate(self, session: Session) -> list[str]:
+        from ..plugins import registry
+
+        errors = [] if self.data in session.objects else [f"no dataset named {self.data!r}"]
+        if not self.formula.strip():
+            errors.append("give the equation")
+        rows = self._rows()
+        labels = [r[0] for r in rows]
+        if len(rows) < 2:
+            errors.append("give at least two learners")
+        if len(set(labels)) < len(labels) or "" in labels or "combination" in labels:
+            errors.append("give each learner its own name (not 'combination')")
+        for label, method, _ in rows:
+            entry = registry("methods").find(method) if method else None
+            if entry is None:
+                errors.append(f"{label}: unknown method {method!r}")
+            elif not entry.available:
+                errors.append(f"{label}: {entry.problem}")
+        if not errors:
+            try:
+                self._learners()
+            except Exception as exc:  # noqa: BLE001 - shown in the dialog
+                errors.append(f"settings: {exc}")
+        for field_name in ("benchmark", "anchor"):
+            value = getattr(self, field_name).strip()
+            if value and value not in labels:
+                errors.append(f"the {field_name} {value} is not one of the learners")
+        if 0 < self.guard_loss < 1:
+            errors.append("the loss guard is at least 1 (or 0 for none)")
+        return errors
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        more: dict[str, Any] = {}
+        for key, default in (("horizon", 1), ("combine", "inverse_mse"), ("min_history", 4), ("alpha", 0.1), ("mcs", True), ("seed", 0)):
+            if getattr(self, key) != default:
+                more[key] = getattr(self, key)
+        for key in ("benchmark", "anchor"):
+            if getattr(self, key).strip():
+                more[key] = getattr(self, key).strip()
+        if self.window:
+            more["window"] = self.window
+        if self.guard_loss:
+            more["guard_loss"] = self.guard_loss
+        if self.guard_spread:
+            more["guard_spread"] = self.guard_spread
+        return make_call("pymetrix:learner_race", output=self.name, recorded_by=self.command_id, formula=self.formula.strip(),
+                         data=Ref(self.data), origins=(self.start, self.end), learners=self._learners(), **more)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
 @command(menu="Forecast/Compare backtests...")
 @dataclass(frozen=True)
 class CompareBacktests(Command):

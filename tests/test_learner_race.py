@@ -144,3 +144,41 @@ def test_the_view_has_the_summary_each_backtest_and_the_weights(race):
 
     titles = [t for t, _ in view_sections(race)]
     assert titles[0] == "Summary" and "Weights" in titles and "Backtest: forest" in titles and "Provenance" in titles
+
+
+def test_the_dialog_records_a_call_that_replays(data, race):
+    from pymetrix.commands import Session
+    from pymetrix.commands.forecasting import RaceLearners
+
+    session = Session()
+    session.objects["data"] = data
+    dialog = RaceLearners(formula=FORMULA, start=ORIGINS[0], end=ORIGINS[1], horizon=2,
+                          learners="ols: OLS; forest: RandomForest, trees=40, seed=3; neighbours: NearestNeighbours, k=5")
+    assert dialog.validate(session) == []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        session.run(dialog)
+        code = session.history[-1].code
+        assert code == ("race = learner_race('gc ~ gc[-1] + gy[-1] + gi[-1]', data, ('2017Q1', '2022Q4'), learners={'ols': None, "
+                        "'forest': RandomForest(trees=40, seed=3), 'neighbours': NearestNeighbours(k=5)}, horizon=2)")
+        namespace = dict(session.namespace) | {"data": data}
+        exec(code, namespace)
+    pd.testing.assert_frame_equal(namespace["race"].table, race.table)
+    pd.testing.assert_frame_equal(session["race"].table, race.table)
+
+
+def test_the_dialog_refuses_bad_learners(data):
+    from pymetrix.commands import Session
+    from pymetrix.commands.forecasting import RaceLearners
+
+    session = Session()
+    session.objects["data"] = data
+    one = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="ols: OLS")
+    assert "give at least two learners" in one.validate(session)
+    twice = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; a: RandomForest")
+    assert "give each learner its own name (not 'combination')" in twice.validate(session)
+    unknown = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: Nonsense", anchor="c", guard_loss=0.5)
+    assert unknown.validate(session) == ["b: unknown method 'Nonsense'", "the anchor c is not one of the learners",
+                                         "the loss guard is at least 1 (or 0 for none)"]
+    bad = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: RandomForest, nonsense=1")
+    assert any(e.startswith("settings:") for e in bad.validate(session))
