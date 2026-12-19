@@ -4,6 +4,8 @@ regression, and adaptive conformal inference for series whose errors change over
     ci = conformal(fit, data, ("2023Q1", "2024Q4"), alpha=0.1)            # split conformal, 90% intervals
     ci = conformal(fit, data, span, method="cqr")                         # quantile learners' band, calibrated
     ci = conformal(fit, data, span, method="aci", gamma=0.005)            # the level adapts to recent misses
+    ci = conformal(fit, data, span, method="expanding")                   # each calibration error from a fit on the periods before it
+    ci = conformal(fit, data, span, exclude=("2020Q1", "2021Q2"))         # those periods' errors left out of the calibration
     ci.summary(); ci.frame                                                # forecast, lower, upper, actual, covered
 
 **Split conformal** (Vovk, Gammerman and Shafer 2005; Lei et al. 2018). The fit's sample is split in time: the
@@ -13,6 +15,22 @@ is the prediction plus or minus the k-th smallest score (infinite when k > n: al
 calibration periods). If the calibration periods and the new one are exchangeable, the interval covers the outcome
 with probability at least 1 - alpha (and at most 1 - alpha + 1 / (n + 1) when the scores have no ties), whatever the
 model and however wrong it is. The width is the same in every period.
+
+**Expanding-window conformal** (leave-future-out; the intervals of IMFNow, the IMF's nowcasting framework in R,
+Abdel-Latif, Centorrino and Dovi 2026). Each calibration period's score is the absolute error of the model estimated
+again on every period of the sample before it, as a forecaster re-estimating each period would have made it; the
+intervals are then the fit's own predictions (estimated on the whole sample) plus or minus the k-th smallest of those
+scores. Split conformal's errors all come from one fit on the first part of the sample, older than the model in use
+by the whole calibration stretch; these come from fits one period old, so the width reflects the model as it is used.
+The guarantee is split conformal's if the scores and the new error are exchangeable, which with refits of different
+sizes they are only approximately. Settings the method chooses itself in estimation (a shrinkage penalty left to
+cross-validation) are chosen again in each refit, on its own periods; settings fixed in the method (a learner's
+depth, or settings chosen by ``tune_learner`` on the whole sample) are kept, and so carry what that choice saw of the
+calibration periods. It costs one estimation per calibration period.
+
+**Leaving periods out of the calibration** (``exclude``: a span, or a list of spans): their scores are dropped, for
+any method, so that a pandemic quarter's error does not set the width of every later interval. Coverage is then
+claimed only for periods like the ones kept: say so when reporting the intervals.
 
 **Conformalised quantile regression** (Romano, Patterson and Candès 2019): the same split, with two quantile
 learners (the alpha/2 and 1 - alpha/2 quantiles: boosted trees, LightGBM or XGBoost with loss quantile) in place of
@@ -70,7 +88,7 @@ class ConformalIntervals:
     """Conformal prediction intervals over a span: the prediction, its interval, and the outcome where known."""
 
     frame: pd.DataFrame  # forecast, lower, upper, actual, covered (and alpha_t for the adaptive method)
-    method: str  # "split", "cqr" or "aci"
+    method: str  # "split", "cqr", "aci" or "expanding"
     alpha: float
     quantile: float  # the k-th smallest calibration score (the last one used, for aci)
     rank: int  # k
@@ -82,6 +100,7 @@ class ConformalIntervals:
     window: int | None = None
     overlap: int = 0  # periods of the span inside the fit's sample (no guarantee there)
     provenance: Any = field(default=None, repr=False)  # the fit's, with the intervals' method, training and calibration periods (pymetrix.metadata.Provenance)
+    excluded: tuple[str, ...] = ()  # calibration periods whose scores were left out (``exclude``)
 
     stage = "forecast"
 
@@ -92,10 +111,12 @@ class ConformalIntervals:
         return float(c.mean()) if len(c) else float("nan")
 
     def summary(self) -> Table:
-        label = {"split": "Split conformal", "cqr": "Conformalised quantile regression", "aci": "Adaptive conformal inference"}[self.method]
+        label = {"split": "Split conformal", "cqr": "Conformalised quantile regression", "aci": "Adaptive conformal inference",
+                 "expanding": "Expanding-window conformal"}[self.method]
         known = int(self.frame["covered"].notna().sum())
         width = (self.frame["upper"] - self.frame["lower"]).replace([np.inf, -np.inf], np.nan)
-        rows: list[list[Any]] = [["nominal coverage", 1 - self.alpha], ["training periods", f"{self.training[0]} to {self.training[1]}"],
+        first = "first refit's periods" if self.method == "expanding" else "training periods"
+        rows: list[list[Any]] = [["nominal coverage", 1 - self.alpha], [first, f"{self.training[0]} to {self.training[1]}"],
                                  ["calibration periods", len(self.scores)], ["rank k of the score used", self.rank],
                                  [("last score quantile" if self.method == "aci" else "score quantile"), self.quantile],
                                  ["periods with an outcome", known], ["empirical coverage", self.coverage],
@@ -104,9 +125,18 @@ class ConformalIntervals:
             rows.insert(1, ["gamma (step of the level)", self.gamma])
             rows.insert(2, ["score window", self.window])
             rows.append(["last level alpha_t", float(self.frame["alpha_t"].iloc[-1])])
-        notes = [f"{label}: {self.dependent}, {self.title}." if self.title else f"{label}: {self.dependent}.",
-                 "The model is estimated again on the training periods with the same method and settings (row condition and weights too); its errors on the "
-                 "calibration periods (the last part of the sample) set the width."]
+        if self.excluded:
+            rows.insert(3, ["calibration periods left out", len(self.excluded)])
+        notes = [f"{label}: {self.dependent}, {self.title}." if self.title else f"{label}: {self.dependent}."]
+        if self.method == "expanding":
+            notes.append("Each calibration period's error is that of the model estimated again, with the same method and settings (row condition and "
+                         "weights too), on every period before it; the intervals are around the fit's own predictions. Settings the method chose on the "
+                         "whole sample, rather than in each estimation, have seen the calibration periods.")
+        else:
+            notes.append("The model is estimated again on the training periods with the same method and settings (row condition and weights too); its "
+                         "errors on the calibration periods (the last part of the sample) set the width.")
+        if self.excluded:
+            notes.append(f"Left out of the calibration: {_periods_text(self.excluded)}; coverage is claimed for periods like the ones kept.")
         if self.method == "aci":
             notes.append("The level moves after each period with an outcome: alpha_t+1 = alpha_t + gamma (alpha - miss). Over T periods the "
                          "share of misses is within (max(alpha, 1 - alpha) + gamma) / (gamma T) of alpha, whatever the data.")
@@ -141,6 +171,26 @@ class ConformalIntervals:
 
     def __repr__(self) -> str:
         return f"<ConformalIntervals {self.method} {1 - self.alpha:.0%}: {len(self.frame)} periods, coverage {self.coverage:.3g}>"
+
+
+def _periods_text(periods: tuple[str, ...]) -> str:
+    """Periods, as runs: "2020Q1 to 2020Q4, 2021Q2"."""
+    return ", ".join(periods) if len(periods) <= 3 else f"{periods[0]} to {periods[-1]} ({len(periods)} periods)"
+
+
+def _excluded(data: Dataset, exclude: Any, periods: pd.Index) -> np.ndarray:
+    """Which of ``periods`` (the calibration periods) ``exclude`` leaves out: a span (start, end), or a list of spans."""
+    if exclude is None:
+        return np.zeros(len(periods), bool)
+    spans = [exclude] if isinstance(exclude, tuple) or isinstance(exclude, str) else list(exclude)
+    out = np.zeros(len(periods), bool)
+    for span in spans:
+        span = (span, span) if isinstance(span, str) else tuple(span)
+        if len(span) != 2:
+            raise SpecificationError(f"exclude is a span (start, end), or a list of spans; not {exclude!r}")
+        chosen = data.frame.index[np.asarray(data.sample_mask(span))]
+        out |= periods.isin(chosen)
+    return out
 
 
 def _sample(fit: Any) -> pd.Index:
@@ -180,19 +230,21 @@ def _lhs(fit: Any, data: Dataset, periods: pd.Index) -> np.ndarray:
 
 
 @api("pymetrix:conformal")
-def conformal(fit: Any, data: Dataset, span: tuple[Any, Any], alpha: float = 0.1, method: Literal["split", "cqr", "aci"] = "split",
-              calibration: float = 0.25, gamma: float = 0.005, window: int = 0) -> ConformalIntervals:
+def conformal(fit: Any, data: Dataset, span: tuple[Any, Any], alpha: float = 0.1, method: Literal["split", "cqr", "aci", "expanding"] = "split",
+              calibration: float = 0.25, gamma: float = 0.005, window: int = 0, exclude: Any = None) -> ConformalIntervals:
     """Conformal (1 - alpha) prediction intervals over ``span`` for an estimated equation (a learner, shrinkage or least
     squares): ``method`` ``"split"`` (absolute errors), ``"cqr"`` (conformalised quantile regression, for boosted
     trees, LightGBM and XGBoost) or ``"aci"`` (adaptive conformal inference, for series that are not exchangeable,
-    with step ``gamma`` and the latest ``window`` scores, 0: as many as the calibration periods). The last
-    ``calibration`` share of the fit's sample calibrates a model estimated again on the periods before it."""
+    with step ``gamma`` and the latest ``window`` scores, 0: as many as the calibration periods) or ``"expanding"``
+    (each calibration error from the model estimated again on all the periods before it; the intervals around the fit's
+    own predictions). The last ``calibration`` share of the fit's sample calibrates a model estimated again on the
+    periods before it. ``exclude`` (a span, or a list of spans) leaves those calibration periods' scores out."""
     from .ext.sklearn import FittedLearner
 
     if not hasattr(fit, "equation") or not hasattr(fit, "predict"):
         raise SpecificationError("conformal intervals are for estimated equations (Equation(...).fit(...))")
-    if method not in ("split", "cqr", "aci"):
-        raise SpecificationError(f"method is 'split', 'cqr' or 'aci', not {method!r}")
+    if method not in ("split", "cqr", "aci", "expanding"):
+        raise SpecificationError(f"method is 'split', 'cqr', 'aci' or 'expanding', not {method!r}")
     if not 0 < alpha < 1:
         raise SpecificationError("alpha is between 0 and 1")
     if not 0 < calibration < 1:
@@ -213,25 +265,33 @@ def conformal(fit: Any, data: Dataset, span: tuple[Any, Any], alpha: float = 0.1
     periods = data.frame.index[mask]
     if len(periods) == 0:
         raise SpecificationError("the span has no periods")
-    point = _refit(fit, data, train)
+    dropped = _excluded(data, exclude, cal)
+    if dropped.all():
+        raise SpecificationError("exclude leaves out every calibration period: there are no scores left")
     y_cal, y_new = _lhs(fit, data, cal), _lhs(fit, data, periods)
-    yhat_cal, yhat = _predict(point, data, cal), _predict(point, data, periods)
+    if method == "expanding":  # each period's error from a fit on every period before it; the intervals around the fit itself
+        yhat_cal = np.array([np.nan if dropped[j] else _predict(_refit(fit, data, sample[: n - n_cal + j]), data, cal[j:j + 1])[0]
+                             for j in range(n_cal)])
+        yhat = _predict(fit, data, periods)
+    else:
+        point = _refit(fit, data, train)
+        yhat_cal, yhat = _predict(point, data, cal), _predict(point, data, periods)
     frame = pd.DataFrame({"forecast": yhat, "lower": np.nan, "upper": np.nan, "actual": y_new, "covered": np.nan}, index=periods)
     extra: dict[str, Any] = {}
     if method == "cqr":
         lo_fit = _refit(fit, data, train, replace(fit.method, loss="quantile", quantile=alpha / 2))
         hi_fit = _refit(fit, data, train, replace(fit.method, loss="quantile", quantile=1 - alpha / 2))
         lo_cal, hi_cal = _predict(lo_fit, data, cal), _predict(hi_fit, data, cal)
-        scores = np.maximum(lo_cal - y_cal, y_cal - hi_cal)
+        scores = np.maximum(lo_cal - y_cal, y_cal - hi_cal)[~dropped]
         q, k = conformal_quantile(scores, alpha)
         frame["lower"], frame["upper"] = _predict(lo_fit, data, periods) - q, _predict(hi_fit, data, periods) + q
     else:
-        scores = np.abs(y_cal - yhat_cal)
+        scores = np.abs(y_cal - yhat_cal)[~dropped]
         q, k = conformal_quantile(scores, alpha)
-        if method == "split":
+        if method in ("split", "expanding"):
             frame["lower"], frame["upper"] = yhat - q, yhat + q
         else:
-            size = int(window) or n_cal
+            size = int(window) or len(scores)
             pool, level, levels, used = list(scores), alpha, [], []
             for i in range(len(periods)):
                 q, k = conformal_quantile(pool[-size:], level)
@@ -252,10 +312,14 @@ def conformal(fit: Any, data: Dataset, span: tuple[Any, Any], alpha: float = 0.1
     overlap = int(periods.isin(sample).sum())
     from ._capture import derived_provenance
 
+    excluded = tuple(str(p) for p in cal[dropped])
     prov = derived_provenance(getattr(fit, "provenance", None), intervals={
-        "type": {"split": "split conformal", "cqr": "conformalised quantile regression", "aci": "adaptive conformal inference"}[method],
+        "type": {"split": "split conformal", "cqr": "conformalised quantile regression", "aci": "adaptive conformal inference",
+                 "expanding": "expanding-window conformal"}[method],
         "alpha": float(alpha), "training": [str(train[0]), str(train[-1])], "calibration": [str(cal[0]), str(cal[-1])],
-        "span": [str(periods[0]), str(periods[-1])], **extra})
-    return ConformalIntervals(frame, method, float(alpha), float(q), int(k), pd.Series(scores, index=cal, name="score"),
+        "span": [str(periods[0]), str(periods[-1])], **extra,
+        **({"refits": f"one per calibration period, on every period before it ({int((~dropped).sum())})"} if method == "expanding" else {}),
+        **({"excluded": list(excluded)} if excluded else {})})
+    return ConformalIntervals(frame, method, float(alpha), float(q), int(k), pd.Series(scores, index=cal[~dropped], name="score"),
                               (str(train[0]), str(train[-1])), fit.equation.require_dependent(), f"{fit.equation.text}, {fit.method.label}",
-                              overlap=overlap, **extra, provenance=prov)
+                              overlap=overlap, **extra, provenance=prov, excluded=excluded)

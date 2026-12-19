@@ -340,6 +340,8 @@
   "calibration": 0.25,
   "data": "data",
   "end": "<required>",
+  "exclude_end": "",
+  "exclude_start": "",
   "fit": "<required>",
   "gamma": 0.005,
   "method": "split",

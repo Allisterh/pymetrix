@@ -18,6 +18,14 @@
   the members' median forecast. Each acts only among three or more members, only on a minority of them, and once
   `min_history` outcomes are known; the anchor is never guarded. The weights table says in `guarded` which guard left
   a member out. After IMFNow's guards of its ensemble. Off by default.
+- **Expanding-window conformal intervals.** `conformal(..., method="expanding")` (and **expanding** in Estimate →
+  Conformal intervals…) takes each calibration period's error from the equation estimated again on every period
+  before it, and puts the interval around the fit's own predictions, so the width reflects the model as it is used
+  rather than one estimated on the first three quarters of the sample. A penalty left to cross-validation is chosen
+  again in each estimation. One estimation per calibration period. After IMFNow's intervals.
+- **Calibration periods left out.** `conformal(..., exclude=("2020Q1", "2021Q2"))` (a span, or a list of spans; in the
+  dialog, the advanced **Exclude** periods) drops those periods' errors from the calibration, for every method; the
+  summary and provenance say which.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

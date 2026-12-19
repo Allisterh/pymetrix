@@ -564,7 +564,10 @@ an audit of the nowcasting workflow against central-bank practice):
   a classifier yet; probabilities are not recalibrated after the fit (the support vector classifier's Platt curve
   aside); and a cross-validation window whose training periods hold one class is skipped rather than scored.
 - **Conformal intervals** are for static (one-step) predictions: none for dynamic multi-step forecasts, whose errors
-  compound; the calibration periods are the end of the sample (no cross-conformal, jackknife+ or CV+); split
+  compound; the calibration periods are the end of the sample (no cross-conformal, jackknife+ or CV+;
+  `method="expanding"` refits once per calibration period on the periods before it, but keeps settings fixed in the
+  method, such as those `tune_learner` chose on the whole sample, and its pool of scores does not grow as the span's
+  outcomes arrive); split
   conformal's guarantee needs exchangeability, which time series rarely have, and adaptive conformal inference
   (`method="aci"`) guarantees coverage only on average over time, with the model fixed after the training periods
   (not refitted as outcomes arrive); a fit made with `where=` is estimated again on its span alone.

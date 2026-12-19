@@ -115,6 +115,11 @@ class ConformalForecast(_Call):
     after each outcome, widens the next interval if it missed and narrows it if it covered; over T periods the share
     of misses is within (max(alpha, 1 - alpha) + gamma) / (gamma T) of alpha whatever the data, though not in each
     period. The intervals are for static predictions: each period's regressors as observed (one step ahead).
+
+    Expanding window (method expanding) estimates the equation again for each held-back period on every period
+    before it, so each error is one a forecaster re-estimating every period would have made, and puts the interval
+    around the equation's own predictions; it costs one estimation per held-back period. Exclude leaves the errors of
+    some held-back periods (a pandemic) out of the calibration, for any method.
     """
 
     maturity: ClassVar[str] = "beta"
@@ -141,19 +146,24 @@ class ConformalForecast(_Call):
     end: Annotated[str, Widget("period", help="the last period with an interval")]
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     alpha: Annotated[float, Widget("number", min=0.001, max=0.5, step=0.01, help="1 - alpha is the coverage: 0.1 gives 90% intervals")] = 0.1
-    method: Annotated[Literal["split", "cqr", "aci"], Widget(
+    method: Annotated[Literal["split", "cqr", "aci", "expanding"], Widget(
         "choice", help="split: absolute errors; cqr: quantile learners calibrated (boosted trees, LightGBM, XGBoost); "
-                       "aci: adaptive, for series that are not exchangeable")] = "split"
+                       "aci: adaptive, for series that are not exchangeable; expanding: each error from an estimation on every period before it")] = "split"
     calibration: Annotated[float, Widget("number", min=0.05, max=0.9, step=0.05, help="the share of the sample, at its end, held back to calibrate")] = 0.25
     gamma: Annotated[float, Widget("number", min=0.0001, max=0.5, step=0.001, advanced=True, show_if=("method", ("aci",)),
                                    help="aci: how far the level moves after each period")] = 0.005
     window: Annotated[int, Widget("number", min=0, max=100_000, advanced=True, show_if=("method", ("aci",)),
                                   help="aci: the latest scores used; 0: as many as the calibration periods")] = 0
+    exclude_start: Annotated[str, Widget("period", advanced=True,
+                                         help="the first held-back period whose error is left out of the calibration (a pandemic); empty = none")] = ""
+    exclude_end: Annotated[str, Widget("period", advanced=True,
+                                       help="the last held-back period left out; empty = the same as the first")] = ""
     name: str = "intervals"
 
     def validate(self, session: Session) -> list[str]:
         missing = [n for n in (self.fit, self.data) if n not in session.objects]
-        return [f"no object named {n!r}" for n in missing] + ([] if self.start and self.end else ["give the first and last periods"])
+        return ([f"no object named {n!r}" for n in missing] + ([] if self.start and self.end else ["give the first and last periods"])
+                + (["give the first period to leave out, or neither"] if self.exclude_end and not self.exclude_start else []))
 
     def _arguments(self) -> dict[str, Any]:
         from ..codec import Ref
@@ -166,6 +176,8 @@ class ConformalForecast(_Call):
             for key, default in (("gamma", 0.005), ("window", 0)):
                 if getattr(self, key) != default:
                     out[key] = getattr(self, key)
+        if self.exclude_start:
+            out["exclude"] = (self.exclude_start, self.exclude_end or self.exclude_start)
         return out
 
 

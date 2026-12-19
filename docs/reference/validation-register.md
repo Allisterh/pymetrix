@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-475 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+476 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -88,6 +88,7 @@ Each row is one test that checks an estimator or function against something outs
 | `conditional_lr_set` | linearmodels IVLIML (kappa and the estimate) | the Anderson-Rubin F's minimum and where it is; the CLR set holds LIML | 1e-6 | `tests/test_weak_iv_robust.py::test_the_anderson_rubin_minimum_is_liml` | panel |
 | `conditional_lr_set` | hand calculation (S and T from the reduced form; Moreira's LR) | LR, T'T and the set's ends | 1e-8 | `tests/test_weak_iv_robust.py::test_the_clr_statistic_and_set_by_hand` |  |
 | `conformal` | MAPIE | intervals | 1e-10 | `tests/test_conformal.py::test_against_mapie` | ml; test only: mapie |
+| `conformal` | hand calculation | expanding-window intervals: refits, scores, rank and bounds | 1e-10 | `tests/test_conformal.py::test_expanding_window_conformal_by_hand` |  |
 | `conformal` | hand calculation | intervals | 1e-12 | `tests/test_conformal.py::test_split_conformal_by_hand` |  |
 | `contributions_to_growth` | hand calculation of the IMF QNA Manual 2017 (ch. 6 and 8) steps on a synthetic round through compile_qna, whose indicators move as the values | benchmarked values, annual-overlap chain volumes of the total, discrepancy, deflators, contributions | 1e-9 relative | `packages/pymetrix-official-stats/tests/test_officialstats_qna.py::test_a_synthetic_round_end_to_end` | official-stats |
 | `contributions_to_growth` | hand calculation (BEA Fisher contributions, Reinsdorf, Diewert and Ehemann 2002; IMF QNA Manual 2017 annual-overlap contributions) | contributions adding up to the growth | 1e-12 | `tests/test_indexnumbers.py::test_contributions_by_hand` |  |
