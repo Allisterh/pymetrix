@@ -824,6 +824,10 @@ class CombineForecasts(Command):
     Equal weights (the simple average, hard to beat), weights in proportion to 1 / MSE, or regression weights that
     sum to one. Weights are estimated in real time: at each origin only from the outcomes known by then.
 
+    With an Anchor (one of the backtests, typically a simple autoregression), the other backtests are combined and
+    the combination is shrunk towards the anchor by the weight, on a grid from 0 to 1, that did best on the outcomes
+    known by then (none until enough are known).
+
     The backtests must score each target against the same outturn; if they were scored against different releases,
     choose an Outturn dataset to rescore every member against it before combining.
     """
@@ -838,9 +842,17 @@ class CombineForecasts(Command):
     name: str = "combination"
     outturn: Annotated[str, Widget("object", source="Dataset", advanced=True, empty="each backtest's own outturns (they must agree)",
                                    help="a dataset of the outturns to score every member against, when the backtests were scored against different releases")] = ""
+    anchor: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", empty="no anchor",
+                                  help="one of the backtests (typically an AR model's) to shrink the combination of the others towards, "
+                                       "by the weight that did best on the outcomes known at each origin")] = ""
+    anchor_history: Annotated[int, Widget("number", min=1, max=200, advanced=True,
+                                          help="no shrinkage towards the anchor until this many outcomes of the combination are known")] = 8
 
     def validate(self, session: Session) -> list[str]:
-        return _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
+        problems = _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
+        if self.anchor and self.anchor not in _names(self.backtests):
+            problems.append(f"the anchor {self.anchor} is not one of the backtests combined")
+        return problems
 
     def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
@@ -848,7 +860,8 @@ class CombineForecasts(Command):
 
         return make_call("pymetrix:combine_forecasts", output=self.name, recorded_by=self.command_id,
                          backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, method=self.method,
-                         min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}))
+                         min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}),
+                         **({"anchor": self.anchor, "anchor_history": self.anchor_history} if self.anchor else {}))
 
     def run(self, session: Session) -> Any:
         return self.to_call(session).run(session)

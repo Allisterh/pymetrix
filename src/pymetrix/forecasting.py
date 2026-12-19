@@ -2501,7 +2501,8 @@ _COMBINATIONS = ("equal", "inverse_mse", "regression")
 
 @api("pymetrix:combine_forecasts")
 def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], method: str = "equal", min_history: int = 4,
-                      label: str = "", outturn: Any = None) -> Backtest:
+                      label: str = "", outturn: Any = None, anchor: str | None = None, anchor_history: int = 8,
+                      anchor_step: float = 0.1) -> Backtest:
     """Combine the forecasts of several backtests into one, and evaluate it as a backtest of its own.
 
     ``method``: ``"equal"`` (the simple average, hard to beat in practice), ``"inverse_mse"`` (weights in
@@ -2518,7 +2519,18 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     The members must score each common target against the same outturn: members scored against different releases
     are refused, naming the first period that differs and both values, unless ``outturn`` (a dataset, a series by
     period, or a mapping of variable to series) gives the common outturn, on which every member is rescored
-    (``Backtest.with_outturn``) before the weights are estimated; the combination's provenance records it."""
+    (``Backtest.with_outturn``) before the weights are estimated; the combination's provenance records it.
+
+    **Anchored combination** (``anchor``, the name of one member, typically a simple autoregression's backtest): the
+    other members are combined by ``method``, and that combination c is then shrunk towards the anchor a,
+    w a + (1 - w) c. The anchor weight w is chosen in real time, at each origin, from the grid 0, ``anchor_step``,
+    ..., 1 as the one with the smallest mean squared error over the earlier combinations whose outcomes were known by
+    then (each made with its own origin's weights); ties go to the smaller w, and w is 0 until ``anchor_history`` such
+    outcomes exist. It guards a combination of flexible models against short, noisy samples by falling back on the
+    benchmark when the benchmark has done as well (the AR-anchored ensemble of Abdel-Latif, Centorrino and Dovi's
+    IMFNow, chosen there from pseudo-out-of-sample errors). ``weights`` then holds each member's overall weight (the
+    anchor's w, the others' 1 - w times their weight in c) and the anchor weight in ``anchor weight``. With two
+    members the combination c is the other member alone."""
     from functools import reduce
 
     from ._version import __version__
@@ -2531,6 +2543,7 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     if len(members) < 2:
         raise SpecificationError("give at least two backtests to combine")
     members = _with_common_outturn(members, outturn)
+    grid = _anchor_grid(anchor, members, anchor_history, anchor_step)
     keys = ["origin", "target", "horizon", "variable"]
     frames = []
     for i, bt in enumerate(members.values()):
@@ -2549,9 +2562,20 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
         S = g[[f"s{i}" for i in range(k)]].to_numpy(float)
         A = g["a0"].to_numpy(float)
         targets, origins = list(g["target"]), list(g["_o"])
+        inner = [i for i in range(k) if names[i] != anchor]
+        combined, anchor_used = np.full(len(g), np.nan), np.zeros(len(g), int)
         for r in range(len(g)):
             known = np.array([t <= origins[r] for t in targets]) & np.isfinite(A) & np.all(np.isfinite(F), axis=1)
-            w, used = _combination_weights(method, F[known], A[known], min_history)
+            v, used = _combination_weights(method, F[known][:, inner], A[known], min_history)
+            w = np.zeros(k)
+            w[inner] = v
+            if anchor is not None:
+                combined[r] = float(F[r, inner] @ v)
+                a = names.index(anchor)
+                past = known & np.isfinite(combined)  # every earlier row's combination is already made (rows run by origin)
+                lam, anchor_used[r] = _anchor_weight(F[past, a], combined[past], A[past], grid, anchor_history)
+                w = (1 - lam) * w
+                w[a] = lam
             mean, actual = float(F[r] @ w), float(A[r])
             row = {"origin": str(g["origin"].iloc[r]), "target": targets[r], "horizon": int(horizon), "variable": variable,
                    "forecast": mean, "actual": actual, "error": actual - mean, "sd": np.nan, "density": "",
@@ -2564,30 +2588,65 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                                 "pit": pit_mixture(actual, w, F[r], S[r])})
             rows.append(row)
             weight_rows += [{"origin": row["origin"], "variable": variable, "horizon": int(horizon), "member": names[i],
-                             "weight": float(w[i]), "history": used} for i in range(k)]
+                             "weight": float(w[i]), "history": used,
+                             **({"anchor weight": float(w[names.index(anchor)]), "anchor history": int(anchor_used[r])}
+                                if anchor is not None else {})} for i in range(k)]
     errors = pd.DataFrame(rows)
     order = [t - h for t, h in zip(errors["target"], errors["horizon"])]
     errors = errors.assign(_o=order).sort_values(["_o", "variable", "horizon"], kind="stable").drop(columns="_o").reset_index(drop=True)
     first = next(iter(members.values())).provenance
     prov = Provenance(data_vintages=dict(getattr(first, "data_vintages", None) or {}),
                       spec={"what": "forecast combination", "members": names, "method": method, "min history": min_history,
+                            **({"anchor": anchor, "anchor history": int(anchor_history), "anchor step": float(anchor_step)}
+                               if anchor is not None else {}),
                             "re-estimates": {"over": "origins", "note": f"{len(names)} backtests combined"},
                             **({"outturn": _outturn_text(outturn)} if outturn is not None else
                                {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {})},
-                      method={"type": "forecast combination", "weights": method, "estimated": "in real time, from the outcomes known at each origin"},
+                      method={"type": "forecast combination", "weights": method, "estimated": "in real time, from the outcomes known at each origin",
+                              **({"anchored on": anchor} if anchor is not None else {})},
                       sample=(str(errors["origin"].iloc[0]), str(errors["origin"].iloc[-1])), nobs=len(errors), dropped=0,
                       package_version=__version__, data_fingerprint=getattr(first, "data_fingerprint", None),
                       backend=_by_member(members, "backend"), options=_by_member(members, "options"),
                       warnings=tuple(f"{name}: {w}" for name, bt in members.items() for w in (getattr(bt.provenance, "warnings", ()) or ())),
                       messages=tuple(f"{name}: {m}" for name, bt in members.items() for m in (getattr(bt.provenance, "messages", ()) or ())),
                       vintage_request=getattr(first, "vintage_request", None))
-    return Backtest(errors, label or f"{method.replace('_', ' ')} combination", prov, weights=pd.DataFrame(weight_rows))
+    default = f"{method.replace('_', ' ')} combination" + (f" anchored on {anchor}" if anchor is not None else "")
+    return Backtest(errors, label or default, prov, weights=pd.DataFrame(weight_rows))
 
 
 def _by_member(members: Mapping[str, Backtest], field: str) -> dict[str, Any] | None:
     """A combination's members' ``backend`` or ``options``, by member (None when no member says)."""
     found = {name: getattr(bt.provenance, field, None) for name, bt in members.items()}
     return {"by member": found} if any(found.values()) else None
+
+
+def _anchor_grid(anchor: str | None, members: Mapping[str, Backtest], history: int, step: float) -> np.ndarray:
+    """The anchor weights tried (0, step, ..., 1), after checking the anchor's settings."""
+    if anchor is None:
+        return np.zeros(1)
+    if anchor not in members:
+        raise SpecificationError(f"the anchor must be one of the backtests combined ({', '.join(members)}); not {anchor!r}")
+    if isinstance(history, bool) or int(history) != history or int(history) < 1:
+        raise SpecificationError(f"anchor_history must be a whole number of at least 1; not {history!r}")
+    step = float(step)
+    n = round(1 / step) if 0 < step <= 1 else 0
+    if n < 1 or abs(n * step - 1) > 1e-9:
+        raise SpecificationError(f"anchor_step must divide 1 into equal steps (0.1, 0.05, 0.25, 1...); not {step!r}")
+    return np.linspace(0.0, 1.0, n + 1)
+
+
+def _anchor_weight(anchor: np.ndarray, combined: np.ndarray, actual: np.ndarray, grid: np.ndarray, history: int) -> tuple[float, int]:
+    """The anchor weight on ``grid`` with the smallest mean squared error of w anchor + (1 - w) combined over past
+    outcomes (the smaller w on ties, compared to a relative 1e-12), and how many outcomes it used; 0 with fewer than
+    ``history``."""
+    ok = np.isfinite(anchor) & np.isfinite(combined) & np.isfinite(actual)
+    n = int(ok.sum())
+    if n < int(history):
+        return 0.0, n
+    a, c, y = anchor[ok], combined[ok], actual[ok]
+    mse = np.array([np.mean((y - (w * a + (1 - w) * c)) ** 2) for w in grid])
+    best = mse.min()
+    return float(grid[np.flatnonzero(mse <= best + 1e-12 * max(abs(best), 1.0))[0]]), n
 
 
 def _combination_weights(method: str, F: np.ndarray, a: np.ndarray, min_history: int) -> tuple[np.ndarray, int]:

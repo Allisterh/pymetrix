@@ -245,6 +245,8 @@
   "title": ""
  },
  "command pymetrix:combine_forecasts (schema 1)": {
+  "anchor": "",
+  "anchor_history": 8,
   "backtests": "<required>",
   "method": "equal",
   "min_history": 4,

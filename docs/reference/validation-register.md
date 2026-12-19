@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-474 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+475 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -76,6 +76,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Cluster` | statsmodels OLS (cluster covariance) | clustered standard errors | default | `tests/test_estimation.py::test_cluster_matches_statsmodels` |  |
 | `CochraneOrcutt` | statsmodels GLSAR | coefficients, rho, standard errors | 1e-10 (s.e. 1e-9) | `tests/test_regression_extras.py::test_cochrane_orcutt_against_glsar` |  |
 | `cointegrating_regression` | arch DynamicOLS, FullyModifiedOLS, CanonicalCointegratingReg | coefficients and standard errors | 1e-10 | `tests/test_cointegrating_regression.py::test_against_arch` | arch |
+| `combine_forecasts` | hand calculation | anchored combination: anchor weights by grid search, forecasts | 1e-9 | `tests/test_forecast_evaluation.py::test_anchored_combination_by_hand` |  |
 | `combine_forecasts` | hand calculation | combination weights and forecasts | 1e-9 | `tests/test_forecast_evaluation.py::test_combination_weights_by_hand` |  |
 | `compare` | statsmodels compare_lr_test | likelihood-ratio statistic, df and p-value | 1e-10 (p 1e-8) | `tests/test_crosschecks.py::test_likelihood_ratio_test` |  |
 | `compare_solutions` | closed form (the three-equation New Keynesian model by undetermined coefficients) | a scenario's paths less the baseline's: the response to a unit demand shock | 1e-10 | `packages/pymetrix-macro/tests/test_sweeps.py::test_a_scenario_less_the_baseline_is_the_closed_form_response` |  |

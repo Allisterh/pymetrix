@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Anchored forecast combination.** `combine_forecasts(..., anchor="ar")` (and **Anchor** in Forecast → Combine
+  forecasts…) combines the other backtests by the method chosen, then shrinks that combination towards the anchor
+  backtest (typically a simple autoregression's): w × anchor + (1 − w) × combination, with w chosen at each origin
+  from the grid 0, 0.1, ..., 1 (`anchor_step`) as the one with the smallest squared error over the outcomes known
+  by then, the smaller w on ties, and 0 until `anchor_history` (8) outcomes are known. The weights table gains
+  `anchor weight` and `anchor history`. After the AR-anchored ensemble of IMFNow, the IMF's nowcasting framework in
+  R (Abdel-Latif, Centorrino and Dovi 2026), there chosen from pseudo-out-of-sample errors, here in real time.
+  Nothing changes without `anchor`.
+
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
 A release of checks and consolidation. The main changes, each detailed in its section below:
