@@ -2,12 +2,12 @@
 
 <!-- Written by scripts/make_capabilities.py from the code: edit the script's groups, then rerun it. -->
 
-477 functions in 19 groups, with 268 dialogs in the app's menus; 269 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
+478 functions in 19 groups, with 268 dialogs in the app's menus; 269 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
 
 | Group | Basic | Mid-level | Cutting edge | Functions | Dialogs |
 | --- | --- | --- | --- | ---: | ---: |
 | Data & connectors | [Load CSV, Excel, Parquet, FRED, World Bank or SDMX data](pymetrix:topic/data-connectors) (`Dataset`) | [Real-time vintages from ALFRED](pymetrix:topic/real-time-data) (`read_vintages`) | [Pseudo-real-time data: the dataset as known on a day](pymetrix:topic/real-time-data) (`Dataset.as_of`) | 30 | 30 |
-| Transformations & seasonal adjustment | [Hodrick-Prescott filter](pymetrix:topic/trend-cycle-filters) (`HP`) | [X-13ARIMA-SEATS seasonal adjustment](pymetrix:topic/seasonal-adjustment) (`X13`) | [Hamilton (2018) regression filter](pymetrix:topic/trend-cycle-filters) (`Hamilton`) | 32 | 11 |
+| Transformations & seasonal adjustment | [Hodrick-Prescott filter](pymetrix:topic/trend-cycle-filters) (`HP`) | [X-13ARIMA-SEATS seasonal adjustment](pymetrix:topic/seasonal-adjustment) (`X13`) | [Hamilton (2018) regression filter](pymetrix:topic/trend-cycle-filters) (`Hamilton`) | 33 | 11 |
 | Single equations & tests | [OLS with robust and clustered standard errors](pymetrix:topic/least-squares) (`OLS`) | [Multiple structural breaks (Bai-Perron)](pymetrix:topic/diagnostic-tests) (`bai_perron`) | [Indicator saturation for outliers and breaks](pymetrix:topic/general-to-specific) (`isat`) | 45 | 20 |
 | Systems, IV & GMM | [Two-stage least squares](pymetrix:topic/instrumental-variables) (`IV`) | [Efficient two-step GMM](pymetrix:topic/instrumental-variables) (`GMM`) | [Weak-instrument-robust Anderson-Rubin confidence sets](pymetrix:topic/instrumental-variables) (`anderson_rubin_set`) | 27 | 2 |
 | Panels & microeconometrics | [Probit and logit with marginal effects](pymetrix:topic/margins) (`Probit`) | [Arellano-Bond dynamic panel GMM](pymetrix:topic/dynamic-panels) (`ArellanoBond`) | [Interactive fixed effects (Bai 2009)](pymetrix:topic/interactive-fixed-effects) (`interactive_fe`) | 48 | 14 |
@@ -25,7 +25,7 @@
 | Official statistics (plugin) | [Elementary price indices (Jevons, Dutot, Carli)](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.elementary_index`) | [A consumer price index by Lowe or Young aggregation](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.price_index`) | [Quarterly national accounts: benchmarking, chain-linking and revisions triangles](pymetrix:topic/quarterly-national-accounts) (`pymetrix_official_stats.compile_qna`) | 6 | 8 |
 | Text as data (plugin) | [Dictionary tone of statements, as a time series](pymetrix:topic/text-tone-and-dictionaries) (`pymetrix_text.tone`) | [Readability and jargon](pymetrix:topic/text-complexity) (`pymetrix_text.complexity`) | [Topic models (LDA) with coherence and held-out perplexity](pymetrix:topic/text-topic-models) (`pymetrix_text.TopicModel`) | 8 | 16 |
 | Reporting, reproducibility & translation | [Reports to Excel, Word, HTML or Markdown](pymetrix:topic/reports) (`Report`) | [EViews programs translated to Python](pymetrix:topic/howto-translate-an-eviews-program) (`pymetrix_eviews.translate_program`) | [A hash-chained research lab book, verified by replay](../../packages/pymetrix-labbook/README.md) (`pymetrix_labbook.verify`) | 52 | 3 |
-| **Total** | | | | **477** | **268** |
+| **Total** | | | | **478** | **268** |
 
 ## What is counted
 

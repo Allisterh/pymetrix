@@ -72,6 +72,7 @@ Transformations & seasonal adjustment,HP,class,pymetrix,yes
 Transformations & seasonal adjustment,implicit_deflator,function,pymetrix,yes
 Transformations & seasonal adjustment,link_factor,function,pymetrix,yes
 Transformations & seasonal adjustment,MovingAverage,class,pymetrix,yes
+Transformations & seasonal adjustment,Paths,class,pymetrix,
 Transformations & seasonal adjustment,price_index,function,pymetrix,yes
 Transformations & seasonal adjustment,price_update_weights,function,pymetrix,yes
 Transformations & seasonal adjustment,pymetrix_seasonal.run_x13,function,pymetrix-seasonal,
@@ -744,4 +745,3 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",ExportReport,dialog,File → Export report…,
 "Reporting, reproducibility & translation",OpenResult,dialog,File → Open result…,
 "Reporting, reproducibility & translation",TranslateEViewsProgram,dialog,File → Translate EViews program…,
-(none),Paths,class,pymetrix,
