@@ -20,6 +20,16 @@ numerical work is pymetrix's own (``TemporalDisaggregation``, ``chain_link``, ``
    aggregate's ``method`` (proportional Denton by default, Example 6.2); quarters after the last annual value are
    extrapolated by the method (Denton carries the last quarter's benchmark-to-indicator ratio forward). ``"none"``
    takes the indicator as the quarterly current-price value as it is.
+   **Reconciliation** (chapter 6, paragraphs 6.88-6.102), when the round says (``reconcile``) and ``compile_qna`` is
+   given ``controls``, independent quarterly current-price estimates of totals (a column named after each total): the
+   components of each such total are made to add up to it every quarter while keeping their annual benchmarks.
+   ``"two-step"`` (Examples 6.7 and 6.8): each component benchmarked by its own method, then the benchmarked values
+   balanced by relative least squares, min sum ((R - B) / B)^2 (equation 22; core's ``reconcile(method="relative")``),
+   so every value moves by about the same percentage. ``"denton"`` (Example 6.6): the components' indicators
+   benchmarked and reconciled in one step by the multivariate proportional Denton method (equations 17-19; core's
+   ``reconcile(method="denton")``); its indicators must be on the scale of the current-price values (preliminary
+   estimates, as in the example), since the criterion weighs each component by its indicator's level. Reconciliation
+   runs at current prices, before deflation: volumes, totals and seasonal adjustment follow from the reconciled values.
 2. **Deflation** (chapter 8): the deflator is a price index. With ``deflators="index"`` it is any continuous price
    index (only its changes matter); with ``deflators="previous-year"`` each year's quarters are given with the
    previous year's average = 100, as the Manual's Example 8.2 (column 2) gives them, and the plugin chains them into
@@ -66,6 +76,7 @@ BENCHMARKING = ("denton", "denton-additive", "cholette-dagum", "chow-lin", "chow
 CHAIN_LINKING = ("annual-overlap", "one-quarter-overlap")
 DEFLATOR_BASES = ("index", "previous-year")
 TOTALS_ADJUSTMENT = ("both", "direct", "indirect")
+RECONCILIATION = ("none", "two-step", "denton")
 _CORE_CHAIN = {"annual-overlap": "annual-overlap", "one-quarter-overlap": "one-period-overlap"}
 _NAME = re.compile(r"^[^\s:;=,]+$")
 
@@ -142,7 +153,10 @@ class QNARound:
     by default), what the deflators are (``deflators``: ``index``, a continuous price index; or ``previous-year``, each
     year's quarters on the previous year's average = 100), and how totals are seasonally adjusted when aggregates are
     (``totals``: ``both``, ``direct`` or ``indirect``; a direct adjustment uses ``total_seasonal``, by default the first
-    adjusted aggregate's method). ``aggregation`` is the total for aggregates that name none."""
+    adjusted aggregate's method). ``aggregation`` is the total for aggregates that name none. ``reconcile``: whether
+    the components of a total are made to add up to an independent quarterly estimate of it (``compile_qna``'s
+    ``controls``): ``none`` (the default), ``two-step`` (benchmark, then relative least-squares balancing; QNA Manual
+    2017, Examples 6.7 and 6.8) or ``denton`` (multivariate proportional Denton, Example 6.6)."""
 
     aggregates: tuple[QNAAggregate, ...]
     chain: Literal["annual-overlap", "one-quarter-overlap"] = "annual-overlap"
@@ -151,10 +165,11 @@ class QNARound:
     totals: Literal["both", "direct", "indirect"] = "both"
     total_seasonal: str = ""
     name: str = ""
+    reconcile: Literal["none", "two-step", "denton"] = "none"
 
     def __init__(self, aggregates: Sequence[QNAAggregate], chain: str = "annual-overlap", reference: Any = None,
                  deflators: str = "index", totals: str = "both", total_seasonal: str = "", name: str = "",
-                 aggregation: str | Sequence[str] | None = None) -> None:
+                 aggregation: str | Sequence[str] | None = None, reconcile: str = "none") -> None:
         items = tuple(aggregates)
         if not items or not all(isinstance(a, QNAAggregate) for a in items):
             raise SpecificationError("a QNA round has one or more aggregates (QNAAggregate)")
@@ -176,6 +191,9 @@ class QNARound:
                                      f"previous year's average = 100), not {deflators!r}")
         if totals not in TOTALS_ADJUSTMENT:
             raise SpecificationError(f"totals are adjusted {', '.join(TOTALS_ADJUSTMENT)}, not {totals!r}")
+        reconcile = (reconcile or "none").strip()
+        if reconcile not in RECONCILIATION:
+            raise SpecificationError(f"reconciliation is {', '.join(RECONCILIATION)}, not {reconcile!r}")
         if deflators == "previous-year" and any(a.kind == "volume" for a in items):
             raise SpecificationError("a volume indicator is multiplied by its deflator, which needs a continuous price "
                                      "index: give the deflators as an index (deflators='index')")
@@ -191,6 +209,7 @@ class QNARound:
         object.__setattr__(self, "totals", totals)
         object.__setattr__(self, "total_seasonal", (total_seasonal or "").strip())
         object.__setattr__(self, "name", name)
+        object.__setattr__(self, "reconcile", reconcile)
 
     @property
     def names(self) -> list[str]:
@@ -220,7 +239,8 @@ class QNARound:
         return {"name": self.name or None, "aggregates": [a.describe() for a in self.aggregates], "chain": self.chain,
                 "reference": self.reference, "deflators": self.deflators,
                 "totals_adjusted": self.totals if self.adjusted else None,
-                "total_seasonal": self.total_seasonal or None}
+                "total_seasonal": self.total_seasonal or None,
+                **({"reconcile": self.reconcile} if self.reconcile != "none" else {})}
 
     def table(self) -> pd.DataFrame:
         """The aggregates, a row each: indicator, annual column, deflator, benchmarking, kind, seasonal adjustment,
@@ -244,7 +264,12 @@ class QNARound:
                                "previous-year": "each year's quarters on the previous year's average = 100"}[self.deflators]],
                 ["chain-linking", {"annual-overlap": "annual overlap (QNA Manual 2017, Example 8.6)",
                                    "one-quarter-overlap": "one-quarter overlap (QNA Manual 2017, Example 8.7)"}[self.chain]],
-                ["reference year", str(self.reference) if self.reference is not None else "the first complete year"]]
+                ["reference year", str(self.reference) if self.reference is not None else "the first complete year"],
+                ["reconciliation", {"none": "none",
+                                    "two-step": "two-step: benchmarked, then balanced to the control totals by relative "
+                                                "least squares (QNA Manual 2017, Examples 6.7 and 6.8)",
+                                    "denton": "multivariate proportional Denton to the control totals and the annual "
+                                              "benchmarks (QNA Manual 2017, Example 6.6)"}[self.reconcile]]]
         if self.adjusted:
             rows.append(["seasonal adjustment", "; ".join(f"{a.name}: {a.seasonal}" for a in self.aggregates if a.seasonal)])
             rows.append(["totals adjusted", self.totals + (f" ({self.total_seasonal})" if self.total_seasonal else "")])
@@ -463,7 +488,9 @@ def residual_seasonality(series: pd.Series) -> dict[str, float]:
 class QNAResult:
     """A compiled QNA round: quarterly ``current`` prices, chain-linked ``volume`` and implicit ``deflator`` of every
     aggregate and total (a column each), the chain ``discrepancy`` of each total, the benchmarking (``benchmarks``,
-    ``bi_ratios``), the seasonally adjusted series when the round adjusts (``adjusted``), the round, its ``release``
+    ``bi_ratios``), the reconciliation of each total to its control (``reconciliation``: core ``Reconciliation``
+    objects by total, empty when the round does not reconcile), the seasonally adjusted series when the round adjusts
+    (``adjusted``), the round, its ``release``
     and ``stage`` (``regular`` or ``flash``), and ``provenance``. Verbs: ``growth``, ``contributions``, ``annual``,
     ``series``, ``direct_indirect``, ``residual_seasonality``, ``summary``, ``to_frame``, ``plot``."""
 
@@ -473,7 +500,7 @@ class QNAResult:
                  discrepancy: pd.DataFrame, benchmarks: pd.DataFrame, bi_ratios: pd.DataFrame, values: pd.DataFrame,
                  prices: pd.DataFrame, adjusted: dict[str, pd.DataFrame], provenance: Any, release: str = "",
                  stage: str = "regular", flash_filled: dict[str, int] | None = None, name: str = "",
-                 reference: Any = None) -> None:
+                 reference: Any = None, reconciliation: dict[str, Any] | None = None) -> None:
         self.round = round
         self.current = current
         self.volume = volume
@@ -490,6 +517,7 @@ class QNAResult:
         self.flash_filled = dict(flash_filled or {})
         self.name = name
         self.reference = reference  # the reference year of the chain-linked volumes
+        self.reconciliation = dict(reconciliation or {})
 
     # -- reading ------------------------------------------------------------------------------------------------------
 
@@ -686,6 +714,9 @@ class QNAResult:
                                                 for k, v in self._benchmark_years().items())],
                 ["deflators", {"index": "continuous price indices", "previous-year": "previous year's average = 100"}[r.deflators]],
                 ["chain-linking", f"{r.chain}, reference year {self.reference}"]]
+        for t, rec in self.reconciliation.items():
+            gap = rec.total - rec.preliminary.sum(axis=1)
+            rows.append([f"{t}, reconciled ({r.reconcile})", f"largest gap to the control before: {gap.abs().max():,.2f}"])
         if self.flash_filled:
             rows.append(["indicators extrapolated (flash)", "; ".join(f"{k}: {v} quarter(s)" for k, v in self.flash_filled.items())])
         for t in self.totals:
@@ -725,7 +756,7 @@ class QNAResult:
 
 @api("officialstats:compile_qna")
 def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = None, *, release: str = "",
-                flash: bool = False, name: str = "") -> QNAResult:
+                flash: bool = False, name: str = "", controls: Any = None) -> QNAResult:
     """Compile a quarterly national accounts round: benchmark each aggregate's indicator to its ``annual`` values,
     deflate, chain-link and aggregate, and seasonally adjust where the ``round`` says (see the module docstring).
 
@@ -733,7 +764,9 @@ def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = 
     ``annual`` column). ``indicators``: quarterly indicators, a column each. ``deflators``: quarterly price indices, a
     column each (by default the indicators' dataset holds them too). ``release``: the release's date (e.g. 2026-03-15),
     which ``qna_revisions`` orders rounds by. ``flash``: a flash estimate, whose indicators may stop before its last
-    quarter (they are extrapolated). Returns a ``QNAResult``."""
+    quarter (they are extrapolated). ``controls``: when the round reconciles, quarterly current-price values of the
+    totals its components must add up to, a column named after each total (a total without a column is not
+    reconciled), covering the round's quarters. Returns a ``QNAResult``."""
     from pymetrix.metadata import Provenance
 
     if not isinstance(round, QNARound):
@@ -743,8 +776,11 @@ def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = 
     D = _quarterly(deflators, "deflators") if deflators is not None else Q
     last = max(Q[a.indicator_column].last_valid_index() for a in round.aggregates if a.indicator_column in Q.columns) \
         if any(a.indicator_column in Q.columns for a in round.aggregates) else None
+    C, reconciled = _controls(round, controls)
+    joint = {a.name: t for t in reconciled for a in round.components(t)} if round.reconcile == "denton" else {}
     cps, prices, ratios, info, filled = {}, {}, {}, {}, {}
     rows = {}
+    xs, ys = {}, {}
     for agg in round.aggregates:
         x = _column(Q, agg.indicator_column, "indicators", agg.name).rename(agg.name)
         p = _column(D, agg.deflator_column, "deflators", agg.name).rename(agg.name)
@@ -762,13 +798,15 @@ def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = 
                 raise DataError(f"{agg.name}: the deflator is missing in {px.index[px.isna()][0]}, where the volume indicator is given")
             x = x * px / 100.0
         y = _column(A, agg.annual_column, "annual data", agg.name)
-        cp, info[agg.name] = _benchmark(agg, x, y)
-        cps[agg.name] = cp
-        ratios[agg.name] = cp / x
-        sums = cp.groupby(cp.index.year).sum(min_count=4)
-        rows[(agg.name, "annual")] = y
-        rows[(agg.name, "quarterly sum")] = sums
-        rows[(agg.name, "benchmark-indicator ratio")] = y / x.groupby(x.index.year).sum(min_count=4)
+        if agg.name in joint:  # benchmarked with the total's other components, below
+            if agg.method != "denton":
+                raise SpecificationError(f"{agg.name}: reconcile='denton' benchmarks {joint[agg.name]}'s components together by "
+                                         f"multivariate proportional Denton, so their benchmarking is denton, not {agg.method!r}; "
+                                         "use reconcile='two-step' to keep each aggregate's own method")
+            cps[agg.name] = x.rename(agg.name)
+        else:
+            cps[agg.name], info[agg.name] = _benchmark(agg, x, y)
+        xs[agg.name], ys[agg.name] = x, y
         prices[agg.name] = p
     current = pd.DataFrame(cps)
     if current.isna().any().any():
@@ -778,6 +816,18 @@ def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = 
     quarters = pd.PeriodIndex(current.index)
     if quarters[0].quarter != 1:
         raise DataError(f"the quarters start in {quarters[0]}: chain-linking needs whole years, from a first quarter")
+    recs: dict[str, Any] = {}
+    reconciliation: dict[str, Any] = {}
+    if reconciled:
+        current, recs, reconciliation = _reconcile(round, current, ys, xs, C, reconciled)
+        for name, t in joint.items():
+            info[name] = {"method": f"multivariate proportional Denton with {t}'s other components and its control (reconcile='denton')"}
+    for agg in round.aggregates:
+        cp, x, y = current[agg.name], xs[agg.name], ys[agg.name]
+        ratios[agg.name] = cp / x
+        rows[(agg.name, "annual")] = y
+        rows[(agg.name, "quarterly sum")] = cp.groupby(cp.index.year).sum(min_count=4)
+        rows[(agg.name, "benchmark-indicator ratio")] = y / x.groupby(x.index.year).sum(min_count=4)
     P = pd.DataFrame({k: v.reindex(quarters) for k, v in prices.items()})
     if round.deflators == "previous-year":
         P = pd.DataFrame({k: _chained_prices(current[k], P[k], k) for k in P.columns})
@@ -800,8 +850,12 @@ def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = 
                 "benchmarking": info, "release": release or None, "stage": "flash" if flash else "regular"}
     if filled:
         resolved["flash_extrapolated"] = filled
+    if reconciliation:
+        resolved["reconciliation"] = reconciliation
     method = {"type": "quarterly national accounts", "plugin": f"pymetrix-official-stats {_version()}", "label": LABEL,
-              "steps": "benchmarking (TemporalDisaggregation), deflation, chain-linking (chain_link), aggregation"
+              "steps": "benchmarking (TemporalDisaggregation), "
+                       + (f"reconciliation ({round.reconcile}; reconcile), " if reconciled else "")
+                       + "deflation, chain-linking (chain_link), aggregation"
                        + (", seasonal adjustment (Dataset.seasonal_adjust)" if round.adjusted else ""),
               "chain": round.chain, "deflators": round.deflators}
     given = [x for x in (annual, indicators, deflators) if x is not None and hasattr(x, "frame")]
@@ -809,7 +863,91 @@ def compile_qna(round: QNARound, annual: Any, indicators: Any, deflators: Any = 
                                   inputs=given)  # inputs= (pymetrix 0.1.0a26): a confidential input marks the result
     return QNAResult(round, current, volume, deflator, discrepancy, benchmarks, pd.DataFrame(ratios), values, P,
                      adjusted, prov, release=str(release or ""), stage="flash" if flash else "regular",
-                     flash_filled=filled, name=name, reference=reference)
+                     flash_filled=filled, name=name, reference=reference, reconciliation=recs)
+
+
+def _controls(round: QNARound, controls: Any) -> tuple[pd.DataFrame | None, list[str]]:
+    """The control totals and the totals they reconcile, checked against the round."""
+    if round.reconcile == "none":
+        if controls is not None:
+            raise SpecificationError("controls are given but the round does not reconcile: define it with "
+                                     "reconcile='two-step' or 'denton'")
+        return None, []
+    if controls is None:
+        raise SpecificationError(f"the round reconciles ({round.reconcile}): give controls, quarterly current-price values of "
+                                 f"the totals to meet, a column named after each (e.g. {round.total_names[0]})")
+    C = _quarterly(controls, "controls")
+    totals = [t for t in round.total_names if t in C.columns]
+    if not totals:
+        raise NotFoundError(f"the controls have no column named after a total of the round ({', '.join(round.total_names)})")
+    seen: dict[str, str] = {}
+    for t in totals:
+        comps = round.components(t)
+        if len(comps) < 2:
+            raise SpecificationError(f"{t} has one component ({comps[0].name}): nothing to reconcile; drop its control column")
+        for a in comps:
+            if a.name in seen:
+                raise SpecificationError(f"{a.name} adds into both {seen[a.name]} and {t}, and both have controls: reconciling "
+                                         "one would undo the other; give a control for one of them")
+            seen[a.name] = t
+    return C, totals
+
+
+def _reconcile(round: QNARound, current: pd.DataFrame, annual: dict[str, pd.Series], indicators: dict[str, pd.Series],
+               controls: pd.DataFrame, totals: list[str]) -> tuple[pd.DataFrame, dict[str, Any], dict[str, Any]]:
+    """Step 1b: each total's components (signed) reconciled with its control and their annual benchmarks (core's
+    ``reconcile``): relative least squares on the benchmarked values (two-step) or multivariate proportional Denton on
+    the indicators (denton)."""
+    from pymetrix import Dataset, reconcile
+
+    method = "denton" if round.reconcile == "denton" else "relative"
+    quarters = pd.PeriodIndex(current.index)
+    years = [y for y in sorted(set(quarters.year)) if int((quarters.year == y).sum()) == 4]
+    out, recs, info = current.copy(), {}, {}
+    for t in totals:
+        comps = round.components(t)
+        names = [a.name for a in comps]
+        control = controls[t].reindex(quarters)
+        if control.isna().any():
+            raise DataError(f"{t}: the control is missing in {control.index[control.isna()][0]}; it must cover the round's "
+                            f"quarters ({quarters[0]} to {quarters[-1]})")
+        signed = pd.DataFrame({a.name: out[a.name] * a.sign for a in comps}, index=quarters)
+        signed[t] = control.to_numpy(dtype=float)
+        signed.index.name = "time"
+        low = pd.DataFrame({a.name: annual[a.name].reindex(years) * a.sign for a in comps})
+        low.index = pd.PeriodIndex([pd.Period(str(y), freq="Y") for y in years], name="time")
+        notes: list[str] = []
+        if method == "denton":  # the criterion weighs each component by its indicator's level
+            for a in comps:
+                x, y = indicators[a.name], annual[a.name].reindex(years).dropna()
+                inside = x[[q.year in set(y.index) for q in x.index]]
+                ratio = float(y.sum() / inside.sum()) if len(inside) and inside.sum() else float("nan")
+                if np.isfinite(ratio) and not 0.5 <= abs(ratio) <= 2:
+                    notes.append(f"{a.name}'s annual values are {ratio:.3g} times its indicator's: multivariate Denton weighs "
+                                 "components by their indicators' levels, so put the indicators on the scale of the "
+                                 "current-price values, or use reconcile='two-step'")
+        try:
+            rec = reconcile(Dataset.from_frame(signed), names, t, Dataset.from_frame(low), method=method)
+        except SpecificationError as exc:
+            if str(exc).startswith("method is one of"):  # a core without the relative criterion (0.1.0a30 and before)
+                raise SpecificationError("reconcile='two-step' needs a pymetrix newer than 0.1.0a30 (reconcile's relative "
+                                         "criterion)") from exc
+            raise SpecificationError(f"{t}: {exc}") from exc
+        for a in comps:
+            out[a.name] = np.asarray(rec.series[a.name], dtype=float) * a.sign
+        gap = control - signed[names].sum(axis=1)
+        entry: dict[str, Any] = {"method": {"relative": "two-step: relative least squares on the benchmarked values "
+                                                         "(QNA Manual 2017, equation 22)",
+                                            "denton": "multivariate proportional Denton (QNA Manual 2017, equations 17-19)"}[method],
+                                 "components": names, "control": t,
+                                 "largest gap before (the control less the components)": float(gap.abs().max())}
+        if method == "relative":
+            entry["largest change to a benchmarked value (%)"] = float(100 * (out[names] / current[names] - 1).abs().to_numpy().max())
+        if notes:
+            entry["warnings"] = notes
+        info[t] = entry
+        recs[t] = rec
+    return out, recs, info
 
 
 def _chain_totals(round: QNARound, values: pd.DataFrame, prices: pd.DataFrame,
