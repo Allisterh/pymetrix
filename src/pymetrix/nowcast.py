@@ -39,8 +39,8 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
 
-__all__ = ["Bridge", "DynamicFactor", "FittedBridge", "FittedDynamicFactor", "News", "NowcastDensity", "as_of", "combine", "fill_edge",
-           "ragged_edge", "realign"]
+__all__ = ["Bridge", "DynamicFactor", "FittedBridge", "FittedDynamicFactor", "News", "NowcastDensity", "as_of", "combine", "cross_edge_fills",
+           "fill_edge", "fill_edge_cross", "ragged_edge", "realign"]
 
 
 MASK_COLUMN = "masked_period"  # the indicator a bridge equation's mask adds to its quarterly data (where: masked_period == 0)
@@ -460,6 +460,73 @@ def fill_edge_var(data: Dataset, lags: int = 2, through: Any = None, names: Any 
     filled = Dataset(frame, data.axes, data.variables, None, data.meta)
     others = [n for n in data.names if n not in names]
     return fill_edge(filled, lags, through=end, names=others) if others else filled
+
+
+def cross_edge_fills(data: Dataset, through: Any = None, names: Any = None, predictors: Any = None, clip: bool = True,
+                     min_df: int = 5) -> pd.DataFrame:
+    """How ``fill_edge_cross`` fills each missing value at the end of ``names`` (default: every series), period by
+    period up to ``through`` (default: the last period of any series): one row per cell, with the value, how it was
+    made (``"regression"``, ``"regression, clipped"`` or ``"last value"``), the predictors used and the rows of the
+    regression.
+
+    In each period after a series' last observation, the series is regressed (least squares, with a constant) on the
+    ``predictors`` (default: every other series) that have a published value in that period, over the earlier periods
+    where it and all of them have values; the fit at that period's published values is the fill. Only published
+    figures are predictors, never another series' fill. With ``clip``, the fill is kept within the range of the
+    series in those rows. With no predictor published in the period, or fewer rows than predictors + 1 + ``min_df``,
+    the series' last published value is carried forward (not an earlier fill). This is IMFNow's imputation of the nowcast row (Abdel-Latif,
+    Centorrino and Dovi 2026), at any frequency."""
+    index = _time_index(data)
+    end = pd.Period(str(through), freq=index.freq) if through is not None else index[-1]
+    frame = data.frame.reindex(pd.period_range(index[0], max(end, index[-1]), freq=index.freq, name=index.name))
+    names = list(names) if names is not None else list(data.names)
+    pool = list(predictors) if predictors is not None else list(data.names)
+    unknown = [n for n in [*names, *pool] if n not in data.names]
+    if unknown:
+        raise SpecificationError(f"no series {', '.join(map(repr, dict.fromkeys(unknown)))} in the data")
+    if isinstance(min_df, bool) or int(min_df) != min_df or int(min_df) < 1:
+        raise SpecificationError(f"min_df is a whole number, at least 1; not {min_df!r}")
+    published = frame.notna()
+    rows = []
+    for name in names:
+        last = frame[name].last_valid_index()
+        if last is None or last >= end:
+            continue
+        y_all = frame[name]
+        for period in pd.period_range(last + 1, end, freq=index.freq):
+            used = [p for p in pool if p != name and published.at[period, p]]
+            value, how, n = float(y_all.loc[last]), "last value", 0
+            if used:
+                block = frame.loc[:last, [name, *used]].dropna()
+                n = len(block)
+                if n >= len(used) + 1 + int(min_df):
+                    X = np.column_stack([np.ones(n), block[used].to_numpy(float)])
+                    y = block[name].to_numpy(float)
+                    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+                    value = float(beta[0] + frame.loc[period, used].to_numpy(float) @ beta[1:])
+                    how = "regression"
+                    if clip and not y.min() <= value <= y.max():
+                        value, how = float(np.clip(value, y.min(), y.max())), "regression, clipped"
+                else:
+                    n = 0
+            rows.append({"series": name, "period": period, "value": value, "how": how,
+                         "predictors": ", ".join(used) if how != "last value" else "", "rows": n})
+    return pd.DataFrame(rows, columns=["series", "period", "value", "how", "predictors", "rows"])
+
+
+def fill_edge_cross(data: Dataset, through: Any = None, names: Any = None, predictors: Any = None, clip: bool = True,
+                    min_df: int = 5) -> Dataset:
+    """Missing values at the end of ``names`` (default: every series) filled from the other series published in the
+    same period, up to ``through``: each a least-squares fit on the ``predictors`` published then, clipped to the
+    series' range, or the last value where no fit can be made. ``cross_edge_fills`` says how each cell was filled."""
+    index = _time_index(data)
+    end = pd.Period(str(through), freq=index.freq) if through is not None else index[-1]
+    frame = data.frame.reindex(pd.period_range(index[0], max(end, index[-1]), freq=index.freq, name=index.name))
+    for row in cross_edge_fills(data, through, names, predictors, clip, min_df).itertuples(index=False):
+        frame.loc[row.period, row.series] = row.value
+    from .data import Dataset
+
+    return Dataset(frame, data.axes, data.variables, None, data.meta)
 
 
 def realign(data: Dataset) -> Dataset:

@@ -1932,11 +1932,13 @@ MIDAS("gdp ~ ip", lags=12, high_lag=2)                 # as if only each quarter
 ### Nowcasting tools
 
 ```python
-from pymetrix.nowcast import combine, fill_edge, realign
+from pymetrix.nowcast import combine, cross_edge_fills, fill_edge, realign
 
 monthly.ragged_edge()                    # each series' last observation, release lag and publication day
 known = monthly.as_of("2025-02-15")      # what was known that day (from each series' release_lag)
 fill_edge(known, lags=2)                 # missing months forecast by AR(2), as bridge equations do
+known.fill_edge_cross()                  # or each from the series published that month, clipped to its range (IMFNow)
+cross_edge_fills(known)                  # how each cell was filled: regression, clipped, or the last published value
 realign(known)                           # each series moved so its last value is in the latest month
 
 bridge = Bridge("gy ~ gr + pmi").fit(quarterly, monthly)          # indicators averaged within quarters
@@ -2300,7 +2302,7 @@ components as `gc: c_bridge; gi: i_bridge`), Next ▸ **Component nowcast…**, 
 Known gaps: [Nowcasting](known-gaps.md#nowcasting).
 **Estimate → Mixed frequency → Bridge equation…** and **Estimate → Mixed frequency → Dynamic factor model (nowcasting)…** in the app,
 and in **Data → Real-time data** the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
-(`known.fill_edge(lags=2)`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
+(`known.fill_edge(lags=2)`, or with Method cross `known.fill_edge_cross()`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
 (`nowcast.combine(...)` of bridge and dynamic factor models' nowcasts), **Nowcast backtest by release day…** and **Track a nowcast…**.
 **Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as its own place
 in Data → Real-time data or Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-479 checks of 277 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+480 checks of 278 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -168,6 +168,7 @@ Each row is one test that checks an estimator or function against something outs
 | `favar` | hand calculation (principal components and a VAR by least squares) | factors, loadings and responses | 1e-10 | `tests/test_favar.py::test_factors_loadings_and_responses` |  |
 | `FIGARCH` | arch arch_model (wrapped) | parameters and standard errors | default | `tests/test_arch.py::test_arch_backed_models_match_arch` | arch |
 | `figure_defaults` | none | a settings read-out (the app-wide chart defaults), not an estimator: nothing to compare |  |  |  |
+| `fill_edge_cross` | statsmodels OLS | each fill: the regression on the series published in that period, fitted on the earlier complete rows | 1e-10 | `tests/test_fill_edge_cross.py::test_each_fill_is_an_ols_prediction_from_the_published_series` |  |
 | `FIML` | closed form (exactly identified FIML is 2SLS) | coefficients | 1e-6 | `tests/test_fiml.py::test_exactly_identified_equations_give_2sls` |  |
 | `FIML` | linearmodels IVLIML (FIML of one structural equation is LIML) | coefficients | 1e-6 | `tests/test_fiml.py::test_one_structural_equation_and_the_reduced_form_give_liml` | panel |
 | `FirstDifference` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |

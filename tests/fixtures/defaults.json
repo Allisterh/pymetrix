@@ -686,9 +686,12 @@
   "title": ""
  },
  "command pymetrix:fill_edge (schema 1)": {
+  "clip": true,
   "data": "data",
   "lags": 2,
+  "method": "ar",
   "name": "filled",
+  "predictors": "",
   "series": "",
   "through": ""
  },

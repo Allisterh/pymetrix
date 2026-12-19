@@ -48,6 +48,12 @@
   `block_bootstrap_splits(n, draws, block, seed)` gives the samples themselves. The resampling of IMFNow; the
   expanding windows stay the default, since out-of-bag periods sit between training blocks and so flatter flexible
   learners when errors are persistent.
+- **Filling the ragged edge from the other series.** `data.fill_edge_cross()` (and **Method: cross** in Data → Fill
+  the ragged edge…) fills each missing value at the end of a series with the fit of a regression of the series on the
+  other series published in that period (`predictors=`), estimated on the earlier periods where all have values and
+  clipped to the series' range there (`clip=True`); with nothing published, or too few periods, the last published
+  value is carried forward. Fills are never predictors. `pymetrix.nowcast.cross_edge_fills(data)` says how each
+  cell was filled. IMFNow's imputation of the nowcast row, beside the autoregressive and VAR fills.
 
 ### Fixed
 

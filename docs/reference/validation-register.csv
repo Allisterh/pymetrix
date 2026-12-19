@@ -159,6 +159,7 @@ fan_chart,hand computation,"uncertainty as the backtest's RMSE by horizon, mode 
 favar,hand calculation (principal components and a VAR by least squares),"factors, loadings and responses",1e-10,tests/test_favar.py::test_factors_loadings_and_responses,
 FIGARCH,arch arch_model (wrapped),parameters and standard errors,default,tests/test_arch.py::test_arch_backed_models_match_arch,arch
 figure_defaults,none,"a settings read-out (the app-wide chart defaults), not an estimator: nothing to compare",,,
+fill_edge_cross,statsmodels OLS,"each fill: the regression on the series published in that period, fitted on the earlier complete rows",1e-10,tests/test_fill_edge_cross.py::test_each_fill_is_an_ols_prediction_from_the_published_series,
 FIML,closed form (exactly identified FIML is 2SLS),coefficients,1e-6,tests/test_fiml.py::test_exactly_identified_equations_give_2sls,
 FIML,linearmodels IVLIML (FIML of one structural equation is LIML),coefficients,1e-6,tests/test_fiml.py::test_one_structural_equation_and_the_reduced_form_give_liml,panel
 FirstDifference,"linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped)",coefficients and standard errors,default,tests/test_linearmodels.py::test_panel_estimators_match_linearmodels,panel

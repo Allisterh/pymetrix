@@ -462,6 +462,10 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Weekly and daily data** enter as monthly means and a month-to-date series (`weekly_to_monthly`), not in their own
   frequency: no weekly factor model (statsmodels' model is monthly and quarterly only, and pymetrix has none of its
   own). One `high_lag` for all of a MIDAS model's indicators.
+- **Filling the edge from other series** (`fill_edge_cross`) is a point fill: no uncertainty for its cells (the
+  AR and VAR fills give one to the bridge's band), no bridge `fill="cross"` yet, and no helper comparing a nowcast
+  under the different fills (run it with each by hand). It regresses levels on levels as given, so trending series
+  should be transformed first.
 - **Model breadth.** No machine-learning MIDAS (sparse-group lasso).
 - **Component bridges** aggregate the components given, not the BEA's detailed series (a Fisher index of a few
   components differs from the published one at second order); inventories and net exports enter as growth rates
