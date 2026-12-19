@@ -1,0 +1,285 @@
+# IMFNow: what pymetrix should take from it
+
+Research note, December 2026. This is an evaluation only: nothing in pymetrix's code was changed.
+
+## 1. The paper and its releases
+
+**Citation (best match; see the caveats).** Abdel-Latif, Hany, Samuele Centorrino and Max-Sebastian Dovi (2026),
+*IMFNow: The IMF Nowcasting Framework in R*, IMF Working Paper WP/26/240, International Monetary Fund, Washington,
+DC. DOI 10.5089/9798229065092.001. Companion code: <https://github.com/HanomicsIMF/IMFNow>.
+
+Caveats on the citation:
+
+- I found only one candidate: no other IMF paper uses the name IMFNow. The title, the authors and the abstract
+  (sixteen learners, circular block-bootstrap cross-validation, conformal intervals, the functions `macroNowcast`
+  and `outputNowcast`, applications to Uganda and Tunisia) agree across three sources: a listing on imf.org's
+  low-income-countries topic page, as summarised by a search engine; a third-party index (ScholarBro), which dates
+  the paper November 2026; and the package's own repository.
+- The WP number (2026/240) and the DOI come from secondary indexes reached through a search engine (a RePEc series
+  listing and ScholarBro). **I could not confirm them on imf.org or elibrary.imf.org.** The imf.org landing page and
+  PDF did not turn up, the guessed `wpiea2026240` PDF addresses returned 404, and elibrary.imf.org, doi.org and
+  ideas.repec.org are not reachable from this environment. Check the number and add the landing-page URL before
+  citing it.
+- **I did not read the paper's PDF.** The method summary below therefore comes from the abstract and from reading
+  the released package (version 0.0.9.9, packaged 16 December 2026): its R code, its three vignettes and its NEWS
+  file. It does not report the paper's Uganda and Tunisia results. The package itself bundles Uganda and Brazil
+  data, not Tunisia's.
+
+**Code and data released.**
+
+| Item | Where | Licence |
+|---|---|---|
+| R package `IMFNow` 0.0.9.9 | github.com/HanomicsIMF/IMFNow | `GPL (>= 3)` in DESCRIPTION; **the repository has no LICENSE file** |
+| Dependency `rangerts` (block-bootstrap random forest) | github.com/hyanworkspace/rangerts (not on CRAN) | not checked |
+| `data_example`: quarterly panels for Uganda (2013Q1–2026Q2) and Brazil (2013Q1–2026Q3), snapshot of 23 Oct 2026 | in the package (`data/`) | no statement. It redistributes third-party series: UBOS, Bank of Uganda, World Uncertainty Index, FRED/OECD/IMF IFS, and satellite aggregates the authors computed from FAO/NOAA, Sentinel-5P/OMI and VIIRS |
+
+What this means for pymetrix, which is BSD-3-Clause: **no IMFNow code should be copied or ported into pymetrix.**
+Ideas, algorithms and published methods can be re-implemented from their descriptions and original references.
+pymetrix should not vendor `data_example` either. Its Brazil series can be read from FRED directly (§5).
+
+## 2. The method, summarised
+
+IMFNow is built for economies with short, noisy quarterly samples, such as low-income and fragile states. It
+replaces a single favourite model with a **tabular machine-learning horse race on one quarterly frame**, wrapped in
+model selection, pooling and distribution-free intervals.
+
+**Data.**
+
+- **One quarterly table.** The user supplies a single quarterly table: a date, the target (year-on-year real GDP
+  growth in the examples) and the predictors. The final row or rows have the target missing; these are the quarters
+  to nowcast.
+- **No mixed-frequency machinery.** Monthly and higher-frequency indicators are aggregated to quarters by the user
+  beforehand: a quarterly mean, end-of-quarter for stocks, a median for satellite data.
+- **Stationarity is decided automatically.** For each series, a KPSS-based `auto.arima` (BIC) chooses whether to
+  first-difference it. A predictor with three or fewer distinct values is never differenced. A differenced target
+  is transformed back to levels at the end.
+- **Scaling.** Predictors are centred and scaled, and near-zero-variance predictors are dropped, inside the
+  modelling recipe. The target is not scaled.
+- **Lags.** The target and the predictors can be lagged, by default not at all. With several nowcast quarters, a
+  lagged target is filled recursively from each model's own predictions.
+- **Ragged edge (default).** A missing predictor in a nowcast row is imputed. When two or more are missing, each
+  gap is regressed on the predictors observed in that row, and the imputed value is kept within the predictor's
+  range in the fitted sample, with a forward fill as fallback. Historical rows with a gap are dropped, not filled,
+  so imputed values never train or calibrate a model. Other choices are available: forward fill, dropping the row,
+  dropping the predictor.
+- **No input outlier treatment.** Robustness comes from guards on the ensemble's outputs (see below).
+- **No real-time vintages.** All evaluation is pseudo-out-of-sample on the latest vintage, and the package's
+  documentation says that revisions are not reproduced.
+
+**Models.** There are sixteen learners in total. Eight are in the default suite:
+
+- an elastic net (glmnet)
+- sparse partial least squares
+- a random forest with block bootstrap (rangerts)
+- XGBoost
+- BART (dbarts)
+- Cubist rules
+- an autoregressive neural network (NNETAR)
+- a dynamic factor model (the `dfms` package)
+
+The DFM is estimated on the quarterly panel with the target as one of its series. The nowcast is the target's
+Kalman-smoothed common component, with the target set to missing in the new rows. It is not a factor regression.
+
+Eight more are in an extended suite: an ARIMAX, linear, polynomial and RBF support vector machines, k-nearest
+neighbours, a decision tree, bagged trees and a multilayer perceptron.
+
+**Tuning and selection.**
+
+- **Cross-validation is a circular block bootstrap, not a rolling origin.** The block length follows Patton,
+  Politis and White (2009), computed on the target; it is at least 4 and at most n/4. Each of the 99 resamples
+  holds out up to four observations from one block, drops the blocks that overlap it, and resamples the training
+  rows from the remaining blocks. Training rows can therefore come from after the held-out quarter.
+- **Grid search.** Each learner is tuned over a space-filling grid of about 100 candidate settings.
+- **Selection.** The best mean cross-validated RMSE (by default) selects one model. Models within one standard
+  error of the best are flagged as ties, but the choice is not changed.
+
+**Pooling.**
+
+- **Ensemble weights** are the models' normalised inverse cross-validated losses. Equal weights or a median are
+  options.
+- **Guards** protect the ensemble:
+  - A model whose CV loss is more than three times the suite's median leaves the ensemble.
+  - At each date, a prediction more than three training ranges from that date's median is dropped.
+  - A date enters the ensemble only if at least half of the models, and at least two, predicted there.
+- **Headline nowcast.** Since 0.0.9.9 the headline is an **AR-anchored ensemble**: w × AR(1) + (1 − w) ×
+  ensemble. The weight w is chosen on a grid from 0 to 1 in steps of 0.1 to minimise past out-of-sample squared
+  error, needs at least eight prior errors, and ties go to the smaller w.
+
+**Uncertainty and evaluation.**
+
+- **Intervals: expanding-window ("leave-future-out") conformal.**
+  - Each model's chosen configuration is refitted on the data up to t − 1 and predicts t.
+  - The band is the point ± the ⌈level·(n+1)⌉-th smallest absolute error.
+  - It is symmetric and needs 19 scores for a finite 95% band.
+  - The configuration is chosen once on the full sample, so the package itself claims no formal coverage.
+- **The ensemble's band** is a multiplicative, asymmetric "PCS-UQ" band built from the top configurations
+  (Agarwal et al. 2025).
+- **Calibration pool.** Dates can be dropped from the calibration pool, for example 2020–21.
+- **Model confidence set.** The R `MCS` package is run on the out-of-sample squared errors of every model and of
+  the ensemble.
+- **Benchmarks.** Naive, MA(4) and AR(1) forecasts are scored on the same dates.
+- **Explanations.** SHAP values (DALEX) are computed for the three best models.
+- **Sensitivity check.** A ragged-edge exercise compares the nowcast under imputation and under forward fill.
+
+**Evaluation design and results.** According to the abstract, the paper evaluates point accuracy and interval
+coverage for Uganda and Tunisia with a rolling-origin pseudo-real-time design. **I could not obtain the paper's
+numbers** (RMSE relative to the benchmarks, coverage) and do not report any.
+
+## 3. Against pymetrix
+
+Sources read: `src/pymetrix/nowcast*.py`, `midas.py`, `mfbvar.py`, `vintages.py`, `vintage_files.py`,
+`release_calendar.py`, `tcodes.py`, `ml_conformal.py`, `ml_explain.py`, `ml_tuning.py`, `ext/sklearn.py`,
+`ext/boosting.py`, `stats/evaluation.py`, `stats/data_tests.py`, `forecasting.py`, `bootstrap.py`;
+`docs/known-gaps.md` (Nowcasting, Machine learning), `docs/roadmap.md`, `docs/teaching-forecasting.md`,
+`howto/nowcast-gdp.md` and the `gdp_nowcast` demo (`demos.py`).
+
+(a) = already in pymetrix, (b) = partly there, (c) = absent.
+
+| IMFNow component | | pymetrix today |
+|---|---|---|
+| Elastic net | a | `ext.sklearn.ElasticNet` (also `Lasso`, `Ridge`), the penalty chosen by time-series CV |
+| Random forest | b | `ext.sklearn.RandomForest` (iid bootstrap); no block-bootstrap forest like rangerts |
+| XGBoost | a | `ext.boosting.XGBoost` (and `LightGBM`) |
+| SVM (linear, poly, RBF), kNN, decision tree, bagged trees, MLP | a | `SupportVectorMachine`, `NearestNeighbours`, `DecisionTree`, `Bagging`, `NeuralNetwork` in `ext.sklearn` |
+| ARIMAX | a | `arima.py` with regressors; also `Equation` with lags |
+| Sparse partial least squares | c | no PLS learner (scikit-learn's `PLSRegression` would cover plain PLS) |
+| BART | c | none |
+| Cubist rules | c | none |
+| NNETAR (autoregressive neural net) | b | `NeuralNetwork` on an `Equation` with the target's lags; no NNETAR-style ensemble of 20 networks |
+| DFM | b | `nowcast.DynamicFactor` is a richer mixed-frequency DFM (monthly and quarterly, blocks, EM plus L-BFGS, news). It is not offered as one learner among others on a quarterly frame. `factors.FactorModel` gives principal components |
+| Bridge / MIDAS | a (beyond IMFNow) | `Bridge`, `MIDAS`, `QuantileBridge`, `TargetedPredictors`, `MixedFrequencyBVAR`, `ComponentBridge`. IMFNow has none of these |
+| Mixed frequency and ragged edge | a (beyond IMFNow) | `as_of`, `ragged_edge`, `fill_edge` (AR), `fill_edge_var`, `realign`, `ReleaseCalendar`, `weekly_to_monthly` |
+| Conditional linear imputation of the nowcast row, clipped to the range | c | the edge is filled by each indicator's own AR or a VAR (`fill_edge*`), not cross-sectionally from same-quarter predictors |
+| Real-time vintages | a (beyond IMFNow) | `read_vintages` (ALFRED, Philadelphia RTDSM), `VintageArchive`, `revision_analysis`, a vintage-aware `nowcast_backtest` |
+| Automatic stationarity decision and differencing | b | `ADF`, `KPSS` tests and FRED-MD `apply_tcodes`. No automatic per-series rule and no panel table of tests (known gap: "Building large panels") |
+| Scaling inside the CV fold | a | `ext.sklearn` standardises within each training window |
+| Hyperparameter grid by CV | a | `ml_tuning.tune_learner` (a full grid; no space-filling or random grid) |
+| Circular block-bootstrap CV with automatic block length | c | CV is expanding-window (`ext.sklearn.time_series_folds`, i.e. `TimeSeriesSplit`). `bootstrap.Bootstrap("block")` has moving and stationary blocks for VARs and `selection_stability`, not for CV |
+| A horse race over many learners, with one model selected | b | each learner fits separately. `forecasting.backtest` plus **Forecast → Evaluate → Compare many forecasts** compare them, but there is no single call that fits a suite, ranks it and selects |
+| One-SE near-tie flag | c | none |
+| Ensemble with inverse-loss weights | b | `forecasting.combine_forecasts` (`equal`, `inverse_mse`, `regression`) on backtests; `nowcast.combine` (points only, given weights) |
+| Ensemble guards (CV-loss guard, per-date outlier guard, minimum share) | c | none |
+| AR-anchored combination (shrinkage towards AR(1), w chosen on past errors) | c | none (`regression` weights are a cousin, but unrestricted) |
+| Univariate benchmarks (naive, MA4, AR1) | a | `nowcast_backtest`'s `benchmark` and `backtest(...)` with AR and mean models; Diebold-Mariano via `bt.compare()` |
+| Expanding-window conformal intervals | b | `ml_conformal.conformal` (split, CQR, ACI): calibration on the end of the sample with one refit, not refitted at every date (known gap). `NowcastDensity.with_past_errors` turns a backtest's errors into an asymmetric band with split-conformal ranks, which is close in spirit and, for backtests, already done better |
+| PCS-UQ multiplicative ensemble band | c | none; `nowcast.combine` gives no density of a combination (known gap) |
+| Calibration-pool exclusion (drop 2020–21) | b | nowcast `mask` and `outliers` exclude periods from *estimation*. `with_past_errors` takes the errors given, so the user can filter them, but there is no argument for it |
+| Model confidence set | a | `stats.evaluation.model_confidence_set` (arch's `MCS`) and the app's **Compare many forecasts…** |
+| SHAP | a | `ml_explain.shap_values` and `fit.shap()` for `FittedLearner`s (TreeSHAP or permutation) |
+| Ragged-edge sensitivity (imputation against forward fill) | b | possible by hand (`fill_edge` against `realign`); no helper |
+| Scheduled refresh and reports | a (beyond IMFNow) | `nowcast_refresh`, `pymetrix-nowcast refresh` |
+
+**Methodological differences that would change results.** These matter if anyone compares pymetrix numbers with
+IMFNow numbers, or adopts a piece of IMFNow.
+
+1. **Cross-validation design.**
+   - **What differs.** IMFNow's circular block bootstrap trains on blocks drawn from both before and after the
+     held-out quarter. pymetrix's expanding windows never look ahead.
+   - **Effect.** The two give different CV losses and can rank models differently. IMFNow's losses are likely to
+     look better for flexible learners when the sample is short.
+   - **Leakage.** IMFNow chooses each model's configuration once on the full sample and then uses it inside the
+     expanding-window conformal refits. That leaks future information into the "out-of-sample" errors, and with
+     them into the MCS, the ensemble weights and the anchor weight.
+2. **Target transformation.**
+   - **What differs.** The IMFNow examples use year-on-year growth in levels, with differencing decided by KPSS.
+     pymetrix's nowcasting examples and demo use annualised quarter-on-quarter growth (`400*dlog(y)`).
+   - **Effect.** Year-on-year targets are smooth and persistent, which flatters persistence-based learners and the
+     AR anchor. RMSEs are not comparable across the two.
+   - **Automatic differencing.** It can also flip between runs as the sample grows, changing a series'
+     transformation from one vintage to the next. pymetrix requires the transformation to be explicit.
+3. **Edge filling.**
+   - **IMFNow** fills a missing predictor from the other predictors in the same quarter.
+   - **pymetrix** forecasts each indicator from its own past (AR or VAR) at monthly frequency.
+   - **Effect.** With few released indicators the two disagree most, and IMFNow's range clip bounds its imputations
+     where an AR forecast is not bounded.
+4. **Frequency.** IMFNow's quarterly averaging throws away within-quarter timing. pymetrix's DFM, MIDAS and bridge
+   equations use it. A pymetrix DFM nowcast and IMFNow's "DFM" are different models: IMFNow's is a quarterly-panel
+   DFM including the target.
+5. **Outliers.**
+   - **IMFNow** handles outliers only at the output: the ensemble guards and the calibration-pool exclusion.
+   - **pymetrix** handles them at the input: `mask` and `outliers=k` (IQR) in the DFM, and quarters left out of a
+     bridge equation's sample.
+   - **Effect.** With a 2020 shock in the sample, the two treatments give materially different parameters and
+     bands.
+6. **Pooling weights.**
+   - **IMFNow** uses inverse *CV* loss, with the guards and the AR anchor.
+   - **pymetrix's** `combine_forecasts` uses inverse *backtest* MSE, equal weights or regression weights, with no
+     guards.
+   - **Effect.** On short samples, inverse-loss weights are noisy. The AR anchor is a shrinkage device that
+     pymetrix lacks.
+7. **Interval construction.**
+   - **IMFNow**: symmetric |error| quantile at rank ⌈level·(n+1)⌉.
+   - **pymetrix's** `with_past_errors`: an asymmetric two-tailed rank, needing 19 errors for 90%.
+   - **pymetrix's** `ml_conformal` split method: symmetric, with a single calibration block at the end.
+   - **Effect.** The same errors give different bands. pymetrix's asymmetric bands keep the bias, and IMFNow's do
+     not.
+8. **Model confidence set statistic.** pymetrix calls arch's MCS with the range statistic and the stationary
+   bootstrap (1,000 draws by default). IMFNow calls R's `MCS::MCSprocedure` with B = 5000; I believe its default
+   statistic is Tmax, but have not verified it. With few out-of-sample dates the survivor sets can differ.
+
+## 4. Recommendations (ranked)
+
+All recommendations are clean-room re-implementations from the published methods and their original references,
+never ports of the GPL code.
+
+| # | Addition | Size | Core or plugin | Dependencies (licence) |
+|---|---|---|---|---|
+| 1 | **A learner horse race for quarterly nowcasts**: fit a suite of `Equation` learners on one quarterly frame, score them by expanding-window CV, rank them with a one-SE near-tie flag, run the MCS on their out-of-sample errors, give SHAP for the leaders, and return a result that `nowcast_backtest` and the report accept. It mostly composes what already exists (`tune_learner`, `combine_forecasts`, `model_confidence_set`, `shap_values`, `with_past_errors`) | M | core (behind the existing `[ml]`, `[arch]`, `[shap]` extras) | scikit-learn (BSD-3), arch (NCSA, BSD-style), shap (MIT): compatible, and already optional extras |
+| 2 | **A guarded and anchored combination**: an `"anchored"` method in `combine_forecasts` and `nowcast.combine` (w·AR + (1 − w)·combination, w on a grid chosen from past errors only, with a minimum history), plus optional guards (drop models whose loss exceeds k × the median; per-date outlier rule; minimum share of models present) | S | core | none |
+| 3 | **Expanding-window (leave-future-out) conformal for learners**: `conformal(..., method="expanding")`, refitting at every calibration date *with the settings re-chosen inside each window* (fixing the leak noted in §3), plus a `calibration_exclude=` option for `conformal` and `with_past_errors`. It closes the known gap "the calibration periods are the end of the sample" | S–M | core | none (scikit-learn already optional) |
+| 4 | **A panel stationarity table with an optional automatic rule**: ADF/KPSS for every column, a suggested transformation code, and an explicit `auto_difference` that records its choice in provenance, so that a later run can replay it. It closes the "Building large panels" known gap | S | core | none (statsmodels, BSD-3) |
+| 5 | **Block-bootstrap CV as an option** in `time_series_folds` and `tune_learner` (circular or stationary blocks, block length by Politis–White/Patton–Politis–White), documented as a short-sample alternative whose folds look ahead | S | core | arch's `optimal_block_length` (NCSA), or a short native implementation |
+| 6 | **Cross-sectional edge imputation**: `fill_edge(method="cross")`, which regresses a missing quarterly predictor on the same quarter's released ones, clipped to the fitted range, beside AR and VAR filling; also a ragged-edge sensitivity helper | S | core | none |
+| 7 | **Missing learners**: `PLS` (scikit-learn `PLSRegression`; plain PLS, not sparse) in core. BART and Cubist in a plugin (e.g. `pymetrix-learners`) | S for PLS; M per plugin learner | PLS core; BART and Cubist plugin | scikit-learn (BSD-3) for PLS. For BART, `pymc-bart` (I believe Apache-2.0; verify) pulls in PyMC, which is heavy. For Cubist, the Python `cubist` package wraps RuleQuest's C code, which I believe is GPL-3, so it would be **incompatible with a BSD core** and must stay an optional, separately licensed plugin if offered at all (verify) |
+
+Not recommended:
+
+- **Copying IMFNow's quarterly-only design over pymetrix's mixed-frequency tools.** pymetrix is ahead on mixed
+  frequency, release calendars, vintages and news. The gain from IMFNow is the ML-suite workflow and pooling
+  discipline for data-poor countries, not its data model.
+- **PCS-UQ ensemble bands.** They are new (2025) and I have not checked them independently; revisit them after
+  recommendation 3.
+
+**Reproducing an exercise and validating against it.**
+
+- **Uganda and Tunisia.** The paper's Uganda and Tunisia exercises are **not reproducible with public data through
+  pymetrix's connectors**:
+  - The Uganda inputs come from UBOS and the Bank of Uganda, which have no pymetrix connector, and from satellite
+    aggregates the authors computed themselves.
+  - I could not see the Tunisia data at all.
+  - The IMF SDMX connector may carry some IFS quarterly series for these countries, but I have not checked
+    coverage.
+- **Brazil (feasible).** The package's Brazil example is built only from FRED, and pymetrix reads FRED (`fred://`,
+  with an API key). The GDP series is `NGDPRSAXDCBRQ`. The other fifteen predictors are named and described
+  (OECD industrial production, retail volume, confidence, capacity utilisation, interbank rate and share prices; IFS
+  exports and imports; the H.10 exchange rate; IMF iron-ore and soybean prices; the World Uncertainty Index), but
+  their FRED IDs are not all listed in `R/data.R`, so they would need to be looked up.
+- **Suggested check: a Brazil cross-check against IMFNow.**
+  1. Build the Brazil quarterly frame from FRED with pymetrix, as year-on-year growth for 2013Q1–2026Q3, matching
+     `data_example$BRA`.
+  2. In R, run `IMFNow::macroNowcast` on the default suite with `seed = 1234`, keeping `nowcast_oos`.
+  3. In pymetrix, run the horse race from recommendation 1 with the matching learners: elastic net, random forest,
+     XGBoost, MLP, plus an AR(1).
+  4. Compare three things:
+     - per-model out-of-sample RMSE at the shared calibration dates, expecting the same ranking rather than equal
+       numbers, given the CV and leakage differences in §3;
+     - the conformal half-widths for identical error vectors, which should match exactly when the same rank rule
+       is used;
+     - the AR-anchor weight w, which should match exactly given identical inputs, because the rule is
+       deterministic.
+  5. Run IMFNow outside the pymetrix repository and CI, since it is GPL R code. Store only the numbers as an
+     external reference in the validation register.
+
+## 5. Uncertainties to resolve
+
+- **Citation.** The WP number (WP/26/240), the DOI and the publication month are from secondary indexes, and the
+  imf.org landing-page URL is unknown. Confirm them on imf.org or elibrary.
+- **The paper itself.** I read the package, not the paper. The paper's numerical results (Uganda, Tunisia) and any
+  methodological detail found only in the text, such as how its "rolling-origin" evaluation relates to the
+  package's conformal refits, are not covered here.
+- **Package licence.** GPL-3+ is declared, but there is no LICENSE file. Treat it as GPL-3+ regardless.
+- **Third-party licences.** The licences of `pymc-bart`, the Python `cubist` wrapper and `rangerts` are from memory
+  or unchecked. Verify each before adding any of them.
+- **Defaults may move.** The package is pre-1.0, and 0.0.9.9 changed several defaults (the headline nowcast, the
+  guards, the default suite from nine models to eight). The paper may describe an earlier configuration.
+- **The R MCS default statistic** (Tmax) is from memory.
