@@ -469,6 +469,10 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Forecasting and evaluation
 
+- **Anchored and guarded combinations** ([design note](design/combination-anchor-guards.md)): the anchor weight is
+  on a grid (no continuous weight); the spread guard's scale is the range of past outcomes, which loosens for a
+  trending level; `nowcast.combine` has neither (combine a `NowcastBacktest` through `as_backtest()`); a guarded
+  pool's density is the linear pool of the members kept.
 - **Forecast rounds** carry their own record (data end, judgement, notes, conditions) and a provenance: the
   forecast's own when it has one (a model `Solution`'s), otherwise the data the forecast started from (vintages, the
   rows up to the data end, a fingerprint). A VAR's or an equation's forecast is a dataset without the model's
