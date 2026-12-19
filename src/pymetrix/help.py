@@ -1427,6 +1427,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     values, move as any other component). Its summary gives the size of each component's
     adjustment.
 
+    The regression methods and Cholette-Dagum give intervals for each quarter
+    (fit.intervals(0.9, parameters=True)) and simulated histories that each meet the annual
+    values (fit.draws(1000, seed=1)), to carry the uncertainty of a disaggregated series into
+    what is done with it. Rho is taken as known. Denton, a smoothing rule, has none.
+
     In code, Constraints.from_identities reconciles any linear identities among series (gdp =
     cons + inv + gov + x - m, inv = gfcf + stocks) with their annual values, each row hard or
     soft (met to about a standard deviation), and reconcile(..., covariance=) uses the series'

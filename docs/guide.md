@@ -1895,6 +1895,23 @@ quarterly = fit.to_dataset(quarterly)   # the series written in, flagged estimat
 `to_dataset` also gives a new series the low-frequency series' label, units and measure; the Temporal
 disaggregation dialog writes its series this way.
 
+The regression methods and Cholette-Dagum are statistical models, so the series has an error, given the annual
+values:
+
+```python
+fit.intervals(0.9)                     # series, lower, upper, sd by quarter: the estimates taken as known
+fit.intervals(0.9, parameters=True)    # with the coefficients' (or the bias's) error and the variance's: t bounds
+fit.covariance()                       # the error's covariance by quarter
+paths = fit.draws(1000, parameters=True, seed=1)   # a Paths: 1,000 histories, each meeting the annual values
+paths.quantiles([0.05, 0.5, 0.95]); paths.check(); paths.to_dataset(quarterly, draw=17)
+```
+
+The covariance is zero in the directions the annual values pin down: each quarter is uncertain, their annual sum is
+not, and the bands widen past the last year. Rho is taken as known (it is not drawn), so with few years the bands are
+somewhat too narrow. Monte Carlo checks on data simulated from the models (Chow-Lin, Fernández, Cholette-Dagum) find
+90% bands covering the true quarters 86 to 94% of the time. Denton has no model, so no intervals. A reconciliation
+made with `covariance=` draws too: `rec.draws(500, seed=1)`, each path meeting every hard constraint.
+
 ```python
 C = aggregation_matrix(quarterly, [pd.Period("2018", "Y"), pd.Period("2019", "Y-JUN"), pd.Period("2020", "Y-JUN")])
 fit = TemporalDisaggregation("gdp ~ ip").fit(low, quarterly, aggregation=C)   # calendar and fiscal years together

@@ -33,7 +33,7 @@ from scipy.sparse import linalg as splinalg
 
 from .errors import SpecificationError
 
-__all__ = ["Conditioned", "SPARSE_FROM", "condition", "draw", "independent_rows", "minimum"]
+__all__ = ["Conditioned", "SPARSE_FROM", "condition", "draw", "independent_rows", "minimum", "onto"]
 
 SPARSE_FROM = 300  # unknowns from which ``minimum`` solves the sparse KKT system rather than the dense null space
 _RTOL = 1e-10  # eigenvalues (and pivots) below this share of the largest count as zero
@@ -115,6 +115,18 @@ def _factor(S: np.ndarray) -> np.ndarray:
     """``L`` with ``L L' = S`` for a positive semi-definite ``S`` (negative rounding clipped)."""
     w, V = linalg.eigh((S + S.T) / 2)
     return V * np.sqrt(np.clip(w, 0.0, None))
+
+
+def onto(deviations: np.ndarray, A: np.ndarray) -> np.ndarray:
+    """``deviations`` (one per row) projected onto the null space of ``A``: a draw from a covariance that already
+    lives there is unchanged but for the rounding that leaks into ``A``'s directions, which this removes."""
+    A = np.asarray(A, dtype=float)
+    if not A.size:
+        return deviations
+    Q, R, _ = linalg.qr(A.T, mode="economic", pivoting=True)
+    d = np.abs(np.diag(R))
+    Q = Q[:, : int(np.sum(d > _RTOL * max(float(d.max()) if d.size else 0.0, np.finfo(float).tiny)))]
+    return deviations - (deviations @ Q) @ Q.T
 
 
 def draw(mean: np.ndarray, cov: np.ndarray, A: np.ndarray | None = None, b: np.ndarray | None = None,

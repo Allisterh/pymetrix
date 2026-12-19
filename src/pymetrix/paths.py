@@ -1,0 +1,157 @@
+"""Simulated paths: draws of one or more series that each meet their constraints, from a disaggregation or a
+reconciliation.
+
+    paths = fit.draws(draws=1000, parameters=True, seed=1)     # FittedDisaggregation
+    paths = rec.draws(draws=500, seed=1)                       # Reconciliation with a covariance
+    paths.quantiles([0.05, 0.5, 0.95]); paths.check(); paths.to_dataset(quarterly, draw=17)
+
+``values`` has one row per draw and one column per (series, period). Each draw meets the hard constraints it was
+drawn under (``check()`` gives the largest gap over all draws, zero to rounding). The seed, the random generator and
+whether parameters were drawn are in the provenance.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import pandas as pd
+
+from .errors import NotFoundError, SpecificationError
+from .output import Table
+
+if TYPE_CHECKING:
+    from .data import Dataset
+
+__all__ = ["Paths"]
+
+
+@dataclass(frozen=True, eq=False)
+class Paths:
+    """``values``: draws by (series, period), the series stacked one after another over ``index``. ``point``: the
+    point estimate the draws are spread around. ``G``, ``g``: the hard constraints each draw meets (``check``).
+    ``parameters``: what was drawn besides the errors (empty: the parameters were held at their estimates)."""
+
+    values: np.ndarray
+    names: tuple[str, ...]
+    index: pd.PeriodIndex
+    point: np.ndarray
+    seed: int | None = None
+    parameters: tuple[str, ...] = ()
+    source: str = ""
+    G: np.ndarray | None = field(default=None, repr=False)
+    g: np.ndarray | None = field(default=None, repr=False)
+    notes: tuple[str, ...] = ()
+    provenance: Any = None
+
+    def __post_init__(self) -> None:
+        values = np.atleast_2d(np.asarray(self.values, dtype=float))
+        n = len(self.names) * len(self.index)
+        if values.shape[1] != n:
+            raise SpecificationError(f"values have a column per series and period ({n}), not {values.shape[1]}")
+        object.__setattr__(self, "values", values)
+        object.__setattr__(self, "names", tuple(self.names))
+        object.__setattr__(self, "index", pd.PeriodIndex(self.index))
+        object.__setattr__(self, "point", np.asarray(self.point, dtype=float).ravel())
+
+    @property
+    def draws(self) -> int:
+        return self.values.shape[0]
+
+    def _block(self, name: str | None) -> np.ndarray:
+        if name is None:
+            if len(self.names) != 1:
+                raise SpecificationError(f"these paths hold {', '.join(self.names)}: name one")
+            name = self.names[0]
+        if name not in self.names:
+            raise NotFoundError(f"no series {name!r} in these paths; they hold {', '.join(self.names)}")
+        n = len(self.index)
+        j = self.names.index(name)
+        return self.values[:, j * n : (j + 1) * n]
+
+    def frame(self, name: str | None = None) -> pd.DataFrame:
+        """One series' draws: a column per draw, a row per period (the only series when there is one)."""
+        return pd.DataFrame(self._block(name).T, index=self.index, columns=[f"draw {i + 1}" for i in range(self.draws)])
+
+    def mean(self) -> pd.DataFrame:
+        """The draws' mean, by period and series."""
+        n = len(self.index)
+        m = self.values.mean(axis=0)
+        return pd.DataFrame({c: m[j * n : (j + 1) * n] for j, c in enumerate(self.names)}, index=self.index)
+
+    def quantiles(self, q: Any = (0.05, 0.5, 0.95), name: str | None = None) -> pd.DataFrame:
+        """The draws' quantiles by period: a column per quantile (one series), or per (series, quantile)."""
+        qs = np.atleast_1d(np.asarray(q, dtype=float))
+        if np.any((qs < 0) | (qs > 1)):
+            raise SpecificationError("quantiles are between 0 and 1")
+        names = [name] if name is not None else list(self.names)
+        parts = {(c, float(p)): np.quantile(self._block(c), p, axis=0) for c in names for p in qs}
+        if len(names) == 1:
+            return pd.DataFrame({p: v for (_, p), v in parts.items()}, index=self.index)
+        return pd.DataFrame(parts, index=self.index)
+
+    def check(self) -> float:
+        """The largest gap, over all draws, from the hard constraints they were drawn under (zero to rounding)."""
+        if self.G is None or not len(self.g):
+            return 0.0
+        return float(np.max(np.abs(self.values @ self.G.T - self.g)))
+
+    def to_dataset(self, high: Dataset, draw: int, name: str | None = None) -> Dataset:
+        """``high`` with one draw (counting from 1) written over the series' periods (as ``name`` when there is one
+        series), those periods flagged ``estimated``: one possible history, to run an analysis on."""
+        from .data import Dataset
+        from .metadata import Status
+
+        if not 1 <= int(draw) <= self.draws:
+            raise SpecificationError(f"draw is from 1 to {self.draws}, not {draw}")
+        if name is not None and len(self.names) != 1:
+            raise SpecificationError("name renames a single series; these paths hold several")
+        n = len(self.index)
+        span = (self.index[0], self.index[-1])
+        series = {(name or c): pd.Series(self.values[int(draw) - 1, j * n : (j + 1) * n], index=self.index)
+                  for j, c in enumerate(self.names)}
+        out = high.with_series(within=span, **series)
+        flags = out.flags.copy() if out.flags is not None else pd.DataFrame(index=out.frame.index)
+        where = out.frame.index.get_indexer(self.index)
+        rows = out.frame.index[where[where >= 0]]
+        for target in series:
+            if target not in flags.columns:
+                flags[target] = pd.Series(None, index=out.frame.index, dtype=object)
+            flags.loc[rows, target] = Status.ESTIMATED.value
+        return Dataset(out.frame, out.axes, out.variables, flags, out.meta)
+
+    def summary(self) -> Table:
+        """By series: the draws' mean, median and 90% band at the first, middle and last period, and the notes."""
+        rows, index = [], []
+        n = len(self.index)
+        for c in self.names:
+            block = self._block(c)
+            for i in sorted({0, n // 2, n - 1}):
+                lo, med, hi = np.quantile(block[:, i], [0.05, 0.5, 0.95])
+                rows.append([float(self.point[self.names.index(c) * n + i]), float(block[:, i].mean()), float(med), float(lo), float(hi)])
+                index.append(f"{c} {self.index[i]}")
+        notes = [f"{self.draws} draws from {self.source}" + (f", seed {self.seed}" if self.seed is not None else ""),
+                 ("Parameters drawn: " + ", ".join(self.parameters)) if self.parameters else "Parameters held at their estimates",
+                 f"Every draw meets the hard constraints to within {self.check():.2e}", *self.notes]
+        return Table(["point estimate", "mean", "median", "5%", "95%"], rows, index=index, title="Simulated paths", notes=notes)
+
+    def plot(self) -> Any:
+        """Each series' point estimate with its 50% and 90% bands."""
+        from .figures import Band, Figure, Line, Panel
+
+        panels = []
+        n = len(self.index)
+        for j, c in enumerate(self.names):
+            q = self.quantiles((0.05, 0.25, 0.5, 0.75, 0.95), name=c)
+            point = pd.Series(self.point[j * n : (j + 1) * n], index=self.index)
+            layers = (Band(q[0.05], q[0.95], "90%"), Band(q[0.25], q[0.75], "50%"), Line(point, c))
+            panels.append(Panel(layers, title=c))
+        return Figure(tuple(panels))
+
+    def __repr__(self) -> str:
+        return (f"<Paths: {self.draws} draws of {', '.join(self.names)}, {self.index[0]} to {self.index[-1]}"
+                + (f", seed {self.seed}" if self.seed is not None else "") + ">")
+
+    def _repr_html_(self) -> str:
+        return self.summary()._repr_html_()

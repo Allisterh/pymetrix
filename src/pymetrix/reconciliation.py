@@ -681,6 +681,25 @@ class Reconciliation:
                                            names=["series", "period"])
         return pd.DataFrame(self.cov, index=index, columns=index)
 
+    def draws(self, draws: int = 1000, seed: int | None = 0) -> Any:
+        """``draws`` simulated paths of the reconciled series from their conditional distribution (a covariance was
+        given), as a ``Paths``: each meets every hard constraint exactly, and fixed series do not move."""
+        from ._capture import replace_seed
+        from ._conditional import _factor, onto
+        from ._random import generator
+        from .paths import Paths
+
+        if self.cov is None:
+            raise NotFoundError("draws need the series' covariance: reconcile with covariance= (a method's criterion is not a "
+                                "probability model)")
+        if int(draws) < 1:
+            raise SpecificationError(f"draws is a positive number, not {draws!r}")
+        c = self.constraints
+        y = c.vector(self.series)
+        values = y + onto(generator(seed).standard_normal((int(draws), len(y))) @ _factor(self.cov).T, c.A)
+        return Paths(values, c.names, c.index, y, seed, (), "Reconciliation (covariance)", c.A, c.b,
+                     ("The covariance's parameters are taken as known",), replace_seed(self.provenance, seed))
+
     @property
     def check(self) -> float:
         """The largest gap from the constraints the reconciled series must meet (zero up to rounding)."""

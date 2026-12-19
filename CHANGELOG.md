@@ -20,6 +20,16 @@
   components and a total, or with constraints.
 - **`solve_balancing(None, constraints, initial, covariance=S)`**, and a `Constraints` (soft rows included) as its
   constraints (extension API 1.19).
+- **Intervals and simulated paths for a disaggregated series.** `FittedDisaggregation.covariance(parameters=)`,
+  `intervals(coverage=0.9, parameters=)` and `draws(draws=1000, parameters=, seed=0)` for the regression methods and
+  Cholette-Dagum: the series' error given the low-frequency values, zero in the directions they pin down and widening
+  past them. With `parameters=True` the coefficients' (Chow and Lin 1971) or Cholette-Dagum's bias's estimation error
+  is added and, where the residual variance is estimated, its own (t bounds; multivariate t draws). Rho is taken as
+  known. Checked against the conditioning kernel and by Monte Carlo coverage on simulated data. Denton refuses (it has
+  no model). The result's window has an Intervals view.
+- **`Paths`:** draws of one or more series, each meeting its hard constraints: `frame()`, `mean()`, `quantiles()`,
+  `check()`, `to_dataset(high, draw=)` (flagged estimated), `summary()`, `plot()`, with the seed in the provenance.
+  `Reconciliation.draws(draws, seed=0)` draws them from a reconciliation made with `covariance=`.
 - **Large reconciliations are solved sparsely.** From 300 values, `reconcile` and `solve_balancing` solve the sparse
   KKT system rather than a dense null space (falling back to it when the rows contradict each other): ten components
   over 100 quarters take about 100 ms rather than 450, and twenty over 360 months about 0.6 s. The results agree to

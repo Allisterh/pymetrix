@@ -514,7 +514,7 @@ class TemporalDisaggregation:
             y, b, kind = _cholette_dagum(y_low, preliminary, C, cd_rho, self.lambda_, self.bias)
             info["preliminary"] = (b * preliminary if kind == "multiplicative" else preliminary + b if kind == "additive"
                                    else preliminary)  # the bias-corrected indicator
-            info.update(bias=kind, bias_value=b,
+            info.update(bias=kind, bias_value=b, indicator=preliminary,
                         rho_criterion="given" if self.rho is not None else "the default for the frequency, not estimated")
             params, cov, rho = np.zeros(0), np.zeros((0, 0)), cd_rho
             names = []
@@ -669,6 +669,141 @@ class FittedDisaggregation:
     C: np.ndarray = field(repr=False)
     info: dict[str, Any] = field(default_factory=dict)
     provenance: Any = None  # data vintages, sample, method, fingerprint
+
+    # -- uncertainty -------------------------------------------------------------------------------------------------
+
+    def _sigma(self) -> np.ndarray:
+        """The regression methods' residual covariance Sigma over the fitted periods (up to its scale)."""
+        n, method = len(self.series), self.spec.method
+        if method == "fernandez":
+            return _rw_cov(n)
+        if method.startswith("chow-lin"):
+            return _ar1_cov(n, self.rho)
+        return _litterman_cov(n, self.rho)
+
+    def _error_covariance(self, parameters: bool) -> tuple[np.ndarray, float, int]:
+        """The covariance of the series' error given the low-frequency data, the residual variance used and its degrees
+        of freedom. Without ``parameters`` the coefficients (or the bias) are taken as known; with them, their
+        estimation error is added (Chow and Lin 1971). Rho is taken as known either way."""
+        method = self.spec.method
+        if method.startswith("denton"):
+            raise NotSupportedError("Denton is a smoothing rule, not a statistical model: it has no error covariance, so no "
+                                    "intervals or draws. Use chow-lin, fernandez or litterman (an indicator regression with a "
+                                    "residual model) or cholette-dagum (an indicator with an AR(1) error)")
+        C, Y = self.C, self.low_values
+        n, m = len(self.series), len(Y)
+        if method == "cholette-dagum":
+            s = np.asarray(self.info["indicator"], dtype=float)
+            scale = np.abs(s) ** self.spec.lambda_
+            i = np.arange(n)
+            V = scale[:, None] * (self.rho ** np.abs(i[:, None] - i[None, :])) * scale[None, :]
+            VC = V @ C.T
+            M = C @ VC
+            kind = self.info.get("bias", "none")
+            estimated = kind in ("multiplicative", "additive")
+            df = m - (1 if estimated else 0)
+            if df < 1:
+                raise SpecificationError("the error's variance is estimated from the benchmarks' discrepancies: "
+                                         "Cholette-Dagum needs two or more benchmarks for it (one more than the bias uses)")
+            r = Y - C @ np.asarray(self.info["preliminary"], dtype=float)
+            sigma2 = float(r @ linalg.solve(M, r, assume_a="pos")) / df
+            T = np.eye(n) - VC @ linalg.solve(M, C, assume_a="pos")
+            if parameters and estimated:  # the bias estimated as a ratio of sums: its error moves the whole path
+                direction = s if kind == "multiplicative" else np.ones(n)
+                weights = C.sum(axis=0)
+                T = T @ (np.eye(n) - np.outer(direction, weights) / float(weights @ direction))
+            cov = sigma2 * (T @ V @ T.T)
+            return (cov + cov.T) / 2, sigma2, df
+        X = np.asarray(self.info["indicators"], dtype=float)
+        S = self._sigma()
+        sd = self.info.get("soft")
+        k = X.shape[1]
+        if sd is None:
+            V = C @ S @ C.T
+            u = Y - C @ X @ self.params
+            df = max(m - k, 1)
+            sigma2 = float(u @ linalg.solve(V, u, assume_a="pos")) / df
+            W = sigma2 * S
+            Vw = sigma2 * V
+        else:
+            sigma2, df = float(self.info["sigma2"]), m - k
+            W = sigma2 * S
+            Vw = C @ W @ C.T + np.diag(np.asarray(sd, dtype=float) ** 2)
+        WC = W @ C.T
+        K = WC @ linalg.inv(Vw)
+        cov = W - K @ WC.T
+        if parameters and k:
+            G = X - K @ (C @ X)
+            cov = cov + G @ self.cov @ G.T
+        return (cov + cov.T) / 2, sigma2, df
+
+    def covariance(self, parameters: bool = False) -> pd.DataFrame:
+        """The covariance of the disaggregated series' error, given the low-frequency data, by period: zero in the
+        directions the data pin down (a quarter's values may each be uncertain while their annual sum is not), larger
+        when extrapolating. ``parameters``: add the coefficients' (or Cholette-Dagum's bias's) estimation error.
+        Rho is taken as known. Regression methods and Cholette-Dagum only (Denton has no model)."""
+        cov, _, _ = self._error_covariance(parameters)
+        idx = [str(p) for p in self.series.index]
+        return pd.DataFrame(cov, index=idx, columns=idx)
+
+    def _estimated_variance(self) -> bool:
+        """Whether the residual variance is estimated from the low-frequency residuals with a degrees-of-freedom
+        correction (exact constraints, Cholette-Dagum): then parameter uncertainty includes its own, a t distribution."""
+        return self.info.get("soft") is None or self.spec.method == "cholette-dagum"
+
+    def intervals(self, coverage: float = 0.9, parameters: bool = False) -> pd.DataFrame:
+        """The series with ``lower`` and ``upper`` bounds (two-sided, ``coverage``) and the error's standard deviation,
+        by period. Without ``parameters`` the estimates are taken as known (normal bounds). With them, the coefficients'
+        (or the bias's) estimation error is added and, where the residual variance is estimated from the low-frequency
+        residuals, its own: t bounds with their degrees of freedom. The frame's ``attrs`` say which. Rho is taken as
+        known either way, so with few low-frequency values the bands are still somewhat too narrow."""
+        from scipy import stats
+
+        if not 0 < coverage < 1:
+            raise SpecificationError(f"coverage is between 0 and 1, not {coverage!r}")
+        cov, sigma2, df = self._error_covariance(parameters)
+        sd = np.sqrt(np.clip(np.diag(cov), 0.0, None))
+        t = parameters and self._estimated_variance()
+        z = float(stats.t.ppf(0.5 + coverage / 2, df) if t else stats.norm.ppf(0.5 + coverage / 2))
+        y = self.series.to_numpy()
+        out = pd.DataFrame({"series": y, "lower": y - z * sd, "upper": y + z * sd, "sd": sd}, index=self.series.index)
+        out.attrs.update(coverage=coverage, parameters=parameters, distribution=f"t({df})" if t else "normal", sigma2=sigma2,
+                         df=df, rho_fixed=True)
+        return out
+
+    def draws(self, draws: int = 1000, parameters: bool = False, seed: int | None = 0) -> Any:
+        """``draws`` simulated paths of the series given the low-frequency data, as a ``Paths``: each meets the
+        low-frequency values exactly (unless they are soft). ``parameters``: the coefficients (or the bias) drawn too,
+        and an estimated residual variance (each path scaled by an inverse chi-squared draw: multivariate t, matching
+        ``intervals(parameters=True)``). Rho is held at its estimate."""
+        from ._capture import replace_seed
+        from ._conditional import _factor, onto
+        from ._random import generator
+        from .paths import Paths
+
+        if int(draws) < 1:
+            raise SpecificationError(f"draws is a positive number, not {draws!r}")
+        cov, sigma2, df = self._error_covariance(parameters)
+        rng = generator(seed)
+        y = self.series.to_numpy()
+        deviations = rng.standard_normal((int(draws), len(y))) @ _factor(cov).T
+        soft = self.info.get("soft")
+        hard = np.ones(len(self.low_values), bool) if soft is None else np.asarray(soft) == 0
+        deviations = onto(deviations, self.C[hard])
+        drawn: tuple[str, ...] = ()
+        if parameters:
+            if self.spec.method != "cholette-dagum":
+                drawn = ("coefficients",)
+            elif self.info.get("bias") != "none":
+                drawn = ("bias",)
+            if self._estimated_variance():
+                deviations = deviations * np.sqrt(df / rng.chisquare(df, size=(int(draws), 1)))
+                drawn = (*drawn, "residual variance")
+        values = y + deviations
+        notes = (f"Rho held at {self.rho:.4g}; residual variance {sigma2:.4g} ({df} degrees of freedom)",)
+        name = str(self.series.name)
+        return Paths(values, (name,), pd.PeriodIndex(self.series.index), y, seed, drawn, f"TemporalDisaggregation ({self.spec.method})",
+                     self.C[hard], self.low_values[hard], notes, replace_seed(self.provenance, seed))
 
     @property
     def check(self) -> float:
