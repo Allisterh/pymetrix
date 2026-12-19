@@ -1854,7 +1854,8 @@ TemporalDisaggregation("gdp ~ 1", method="denton").fit(annual, quarterly)   # sm
 
 Methods:
 
-- `chow-lin` (rho by maximum likelihood) and `chow-lin-minrss`
+- `chow-lin` (rho by maximum likelihood) and `chow-lin-minrss` (rho minimising the GLS-weighted residual sum of
+  squares, R tempdisagg's `chow-lin-minrss-ecotrim`; exact constraints only, unless rho is fixed)
 - `fernandez`
 - `litterman` and `litterman-minrss` (a random walk with AR(1) increments)
 - `denton` and `denton-additive`

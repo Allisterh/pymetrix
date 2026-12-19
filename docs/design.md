@@ -935,7 +935,7 @@ NumPy, pandas and SciPy are in the session namespace as `np`, `pd` and `sp`; scr
 - **`pymetrix.disaggregation`**, native: there is no mature Python library; R's tempdisagg is the reference, and its conventions are followed.
 - **`TemporalDisaggregation(formula, method, conversion, rho=None, rho_bounds=(0, 0.999)).fit(low, high)`:** the formula is the low-frequency target on high-frequency indicator expressions (`gdp ~ ip + emp`, or `gdp ~ 1`). Methods:
   - `chow-lin`: AR(1) residual, rho by maximum likelihood (a 41-point grid, then a bounded search);
-  - `chow-lin-minrss`;
+  - `chow-lin-minrss`: rho minimising the GLS-weighted RSS u'V^-1 u, V from the AR(1) correlation matrix (tempdisagg's Ecotrim variant; until December 2026 the unweighted u'u, which drove rho to its lower bound);
   - `fernandez`: a random-walk residual, with covariance (D'D)^-1;
   - `denton` (proportional) and `denton-additive`: Cholette's first-difference form, solved through the KKT system.
 - **Conversions:** sum, average, first, last, through an explicit conversion matrix that checks every low-frequency period is fully covered.

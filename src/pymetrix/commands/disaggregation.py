@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 _RHO_METHODS = ("chow-lin", "chow-lin-minrss", "litterman", "litterman-minrss")
-_SOFT_METHODS = ("chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive")
+_SOFT_METHODS = ("chow-lin", "fernandez", "litterman", "denton", "denton-additive")  # min-RSS: exact constraints only
 
 
 @command(menu="Data/Temporal disaggregation...")

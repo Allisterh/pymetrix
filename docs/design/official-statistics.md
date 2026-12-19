@@ -48,15 +48,17 @@
 > volumes and discrepancies, quarterly and annual) and Examples 12.1 and 12.2 (pp. 260-261: the triangle and MR, MAR,
 > STDR and RR); the fixtures are in the plugin's `tests/fixtures`. Seasonal adjustment goes through `Dataset.
 > seasonal_adjust` (a stable module) on pymetrix 0.1.0a25 and through the 1.14 names (`seasonal_method`) where they
-> exist. Not yet built: reconciliation of components with a separately benchmarked total, Cholette-Dagum benchmarking
-> in the workflow, contributions for the one-quarter overlap, Fisher volumes (Example 8.8), flash estimates from the
-> nowcasting tools, and the recorded-output checks against R's tempdisagg.
+> exist. Not yet built: reconciliation of components with a separately benchmarked total, contributions for the
+> one-quarter overlap, Fisher volumes (Example 8.8), flash estimates from the nowcasting tools, and the recorded-output
+> checks against R's tempdisagg. (Cholette-Dagum benchmarking in the workflow: built, see below.)
 >
 > Cholette-Dagum (7 December 2026): core now has `TemporalDisaggregation(method="cholette-dagum")` (proportional or
 > additive, AR(1) error, multiplicative, additive or no bias), checked against Example 6.3 (p. 101) to the decimals
 > printed (`tests/test_qna_manual_examples.py`). It is not in pymetrix 0.1.0a25, the plugin's floor, so the plugin
 > leaves it out of `BENCHMARKING`; it becomes available to the QNA workflow (`QNAAggregate(method="cholette-dagum")`)
-> once the plugin's floor reaches the pymetrix release with it.
+> once the plugin's floor reaches the pymetrix release with it. **Done (19 December 2026):** the floor is 0.1.0a30
+> (Cholette-Dagum shipped in 0.1.0a26), `BENCHMARKING` has `cholette-dagum`, and `compile_qna` reproduces Example 6.3
+> to the decimals printed (`packages/pymetrix-official-stats/tests/test_officialstats_qna_manual.py`).
 
 Design note, 3 December 2026 · pymetrix 0.1.0a23 at `main` e5d38d7 · extension API 1.12 · a proposal · builds on
 the owner's decision that new domain toolkits start as plugins ([plugin-split.md](plugin-split.md)), the extension

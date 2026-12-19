@@ -82,9 +82,13 @@ add_help_topic("quarterly-national-accounts", "Compiling quarterly national acco
     qna.levels(); qna.contributions("GDP"); qna.direct_indirect("GDP")
     ```
 
+    **Benchmarking methods:** proportional Denton (the default; the Manual's Example 6.2) or Cholette-Dagum
+    (`cholette-dagum`: proportional, with an AR(1) error whose parameter is the Manual's 0.84 for quarterly data, fixed
+    rather than estimated, and the historical BI ratio as the bias; Example 6.3), and the regression methods of core's
+    Temporal disaggregation (Chow-Lin, Fernández, Litterman).
+
     **Not yet.** Reconciliation of benchmarked components with a separately benchmarked total (core's `reconcile`),
-    the Cholette-Dagum benchmarking method (the Manual's Examples 6.3 and 6.4), contributions for the one-quarter
-    overlap, and a QNA release template's revision policy text.
+    contributions for the one-quarter overlap, and a QNA release template's revision policy text.
     """, REFERENCES, ())
 
 
@@ -134,7 +138,7 @@ with plugin_context(PLUGIN):
 
         Write one aggregate a line: its name, a colon, then its settings. indicator=, annual= and deflator= name the
         columns of the indicators, the annual data and the deflators (the aggregate's name when left out); a
-        benchmarking method (denton, the default; chow-lin, fernandez, litterman; none); volume for an indicator that
+        benchmarking method (denton, the default; cholette-dagum; chow-lin, fernandez, litterman; none); volume for an indicator that
         moves like the volume rather than the value; seasonal= a seasonal-adjustment method; total= the totals it adds
         into; minus for an aggregate that is subtracted, as imports are. Then compile the round on the data with
         Compile → QNA compilation….

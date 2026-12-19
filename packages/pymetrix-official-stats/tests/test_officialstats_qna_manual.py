@@ -3,6 +3,8 @@ tests/fixtures with their chapter, page and example:
 
 - Example 6.2 (p. 95): proportional Denton benchmarking, through ``compile_qna`` (one aggregate, its indicator and
   three annual values; 2013 extrapolated);
+- Example 6.3 (p. 101): proportional Cholette-Dagum with an AR(1) error (rho 0.84, the historical BI ratio as the
+  bias), through ``compile_qna`` with ``method="cholette-dagum"`` and the method's defaults;
 - Examples 8.6 (pp. 187-188) and 8.7 (p. 190): annual-overlap and one-quarter-overlap chain-linking of two components
   and their total, through ``compile_qna`` from Example 8.2's current prices and price indices (previous year = 100);
 - Examples 12.1 and 12.2 (pp. 260-261): a real-time database (revisions triangle) and its revisions indicators,
@@ -20,6 +22,7 @@ import pytest
 
 from _officialstats_manual import FIXTURES
 from pymetrix_official_stats import QNAAggregate, QNARound, compile_qna, qna_revisions
+from pymetrix_official_stats.qna import parse_qna_aggregates
 
 
 def _read(name: str) -> pd.DataFrame:
@@ -61,6 +64,33 @@ def test_example_6_2_proportional_denton_through_the_round():
     # with a flat deflator the volume is the value, and the quarters' growth is the printed one
     np.testing.assert_allclose(qna.volume["x"], qna.current["x"], rtol=1e-12)
 
+
+
+@pytest.mark.reference("TemporalDisaggregation", ref="published (IMF QNA Manual 2017, Example 6.3 through "
+                       "compile_qna, proportional Cholette-Dagum with AR error, p. 101)",
+                       what="16 benchmarked quarters (2013 extrapolated), quarterly BI ratios, annual sums, the "
+                            "historical BI ratio",
+                       tol="half the last printed digit (0.05; 0.00005 for the ratios)")
+def test_example_6_3_proportional_cholette_dagum_through_the_round():
+    quarters, years = _split(_read("qna_manual_2017_example_6_3.csv"))
+    index = pd.PeriodIndex(quarters.index, freq="Q")
+    indicators = pd.DataFrame({"x": quarters["indicator"].to_numpy(), "flat": 100.0}, index=index)
+    annual = years[["annual"]].rename(columns={"annual": "x"}).dropna()
+    assert list(annual.index) == [2010, 2011, 2012]  # 2013 has no annual value: extrapolated
+    round = QNARound([QNAAggregate("x", deflator="flat", method="cholette-dagum")])
+    qna = compile_qna(round, annual, indicators)
+    _printed(qna.current["x"], quarters["benchmarked"], 1, "benchmarked data (column 5)")
+    _printed(qna.bi_ratios["x"], quarters["bi_ratio"], 4, "estimated quarterly BI ratios (column 6)")
+    _printed(qna.annual("current")["x"], years["benchmarked"], 1, "annual sums of the benchmarked quarters")
+    np.testing.assert_allclose(qna.benchmarks.loc[[2010, 2011, 2012], ("x", "quarterly sum")], annual["x"], rtol=1e-10)
+    record = qna.provenance.resolved["benchmarking"]["x"]
+    assert record["method"] == "cholette-dagum" and record["rho"] == 0.84 and "not estimated" in record["rho is"]
+    _printed(record["bias (historical BI ratio)"], 2.5069, 4, "the historical BI ratio")
+    _printed(record["bias (historical BI ratio)"] * quarters["indicator"], quarters["bias_adjusted"], 1,
+             "bias-adjusted indicator (column 2)")
+    # the dialog's line form names it too
+    (parsed,) = parse_qna_aggregates("x: deflator=flat cholette-dagum")
+    assert parsed.method == "cholette-dagum"
 
 def _example_8_round(chain: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, QNARound]:
     """Example 8.2's inputs as a round: each component's indicator is its current-price value, benchmarked to the
