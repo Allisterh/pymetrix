@@ -1875,7 +1875,22 @@ additive); `bias` is `"multiplicative"` (the historical benchmark-to-indicator r
 
 Rho is searched in
 [0, 0.999], as in R's tempdisagg; `rho_bounds=(-0.999, 0.999)` allows negative values, and the summary notes an
-estimate at an end of the range. `rho=0.5` fixes it.
+estimate at an end of the range (also in `provenance.warnings`, with a note when a regression method has fewer than
+10 low-frequency values). `rho=0.5` fixes it.
+
+A fit says what it did to each period and value:
+
+```python
+fit.status            # each quarter: benchmarked, extrapolated (after the last year), backcast or interpolated
+fit.preliminary       # the indicators times their coefficients (Denton: the indicator), before the totals are met
+fit.adjustment        # the rest: what meeting the totals added
+fit.contributions()   # each indicator term and the adjustment, adding up to the series
+fit.diagnostics()     # each year: its value, the preliminary series' sum, their difference and ratio, the gap left
+quarterly = fit.to_dataset(quarterly)   # the series written in, flagged estimated (forecast after the last year)
+```
+
+`to_dataset` also gives a new series the low-frequency series' label, units and measure; the Temporal
+disaggregation dialog writes its series this way.
 
 ```python
 C = aggregation_matrix(quarterly, [pd.Period("2018", "Y"), pd.Period("2019", "Y-JUN"), pd.Period("2020", "Y-JUN")])

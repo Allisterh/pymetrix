@@ -42,7 +42,7 @@ import pandas as pd
 from scipy import linalg, optimize
 
 from .aggregation import Conversion, _aggregation_rows, aggregation_matrix, conversion_matrix
-from .errors import DataError, NotFoundError, SpecificationError
+from .errors import DataError, NotFoundError, NotSupportedError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -497,6 +497,8 @@ class TemporalDisaggregation:
         if self.method == "cholette-dagum":
             cd_rho = float(self.rho) if self.rho is not None else _default_rho(hi)
             y, b, kind = _cholette_dagum(y_low, preliminary, C, cd_rho, self.lambda_, self.bias)
+            info["preliminary"] = (b * preliminary if kind == "multiplicative" else preliminary + b if kind == "additive"
+                                   else preliminary)  # the bias-corrected indicator
             info.update(bias=kind, bias_value=b,
                         rho_criterion="given" if self.rho is not None else "the default for the frequency, not estimated")
             params, cov, rho = np.zeros(0), np.zeros((0, 0)), cd_rho
@@ -511,17 +513,29 @@ class TemporalDisaggregation:
                 info["differences"] = "second differences"
             y = _denton(y_low, preliminary, C, proportional=self.method == "denton", seasonal=seasonal, level_penalty=penalty, sd=sd,
                         order=order)
+            info["preliminary"] = preliminary
             params, cov, rho = np.zeros(0), np.zeros((0, 0)), np.nan
             names = []
         else:
             g = self._regression(y_low, X, C, len(hi), sd, info)
             y, params, cov, rho = g.y, g.beta, g.cov_beta, g.rho
-            info.update(loglike=g.loglike, sigma2=g.sigma2)
+            info.update(loglike=g.loglike, sigma2=g.sigma2, preliminary=X @ params, indicators=X)
             if len(y_low) < SMALL_SAMPLE:
                 info["small_sample"] = (f"only {len(y_low)} low-frequency values for {len(names)} coefficient(s)"
                                         + (" and rho" if self.method != "fernandez" and self.rho is None else "")
                                         + ": the estimates are imprecise; read their standard errors, or fix rho")
         series = pd.Series(y, index=hi, name=target)
+        if aggregation is None:  # each high-frequency period in a low-frequency period used, or between them
+            owner = pd.PeriodIndex([p.asfreq(lo.freq, how="end") for p in hi])
+            info["covered"] = np.asarray(owner.isin(lo))
+        else:  # each constraint's span, from its first weighted period to its last
+            covered = np.zeros(len(hi), bool)
+            for row in C != 0:
+                where = np.flatnonzero(row)
+                covered[where[0] : where[-1] + 1] = True
+            info["covered"] = covered
+        if target in low.variables:
+            info["target_variable"] = low.variables[target]
         from ._capture import data_fingerprint
         from ._version import __version__
         from .metadata import Provenance
@@ -634,6 +648,100 @@ class FittedDisaggregation:
     def check(self) -> float:
         """Largest gap between the low-frequency data and the disaggregated series aggregated (zero, unless soft)."""
         return float(np.max(np.abs(self.C @ self.series.to_numpy()[: self.C.shape[1]] - self.low_values)))
+
+    @property
+    def status(self) -> pd.Series:
+        """Each high-frequency period's status: ``benchmarked`` (in a low-frequency period whose value it meets),
+        ``extrapolated`` (after the last), ``backcast`` (before the first) or ``interpolated`` (between two, in a
+        period with no low-frequency value)."""
+        covered = np.asarray(self.info.get("covered", np.ones(len(self.series), bool)))
+        out = np.where(covered, "benchmarked", "interpolated").astype(object)
+        if covered.any():
+            first, last = np.flatnonzero(covered)[[0, -1]]
+            out[:first], out[last + 1 :] = "backcast", "extrapolated"
+        return pd.Series(out, index=self.series.index, name="status")
+
+    @property
+    def preliminary(self) -> pd.Series:
+        """The series before it is made to meet the low-frequency data: for the regression methods the indicators
+        times their coefficients (the GLS fit), for Denton the indicator (or the constant), for Cholette-Dagum the
+        bias-corrected indicator. ``adjustment`` is the rest."""
+        values = self.info.get("preliminary")
+        if values is None:
+            raise NotSupportedError("this fit has no preliminary series (refit it with this version of pymetrix)")
+        return pd.Series(np.asarray(values, float), index=self.series.index, name="preliminary")
+
+    @property
+    def adjustment(self) -> pd.Series:
+        """The disaggregated series less the preliminary one: the distributed low-frequency residual for the
+        regression methods, the benchmarking adjustment for Denton and Cholette-Dagum."""
+        return (self.series - self.preliminary).rename("adjustment")
+
+    def contributions(self) -> pd.DataFrame:
+        """The series in parts that add up to it, a column each: for the regression methods each indicator term times
+        its coefficient (``const`` included) and the ``adjustment`` (the distributed low-frequency residual); for
+        Denton and Cholette-Dagum the ``preliminary`` series and the ``adjustment``."""
+        X = self.info.get("indicators")
+        if X is not None and len(self.names):
+            parts = {name: np.asarray(X, float)[:, j] * self.params[j] for j, name in enumerate(self.names)}
+        else:
+            parts = {"preliminary": self.preliminary.to_numpy()}
+        parts["adjustment"] = self.adjustment.to_numpy()
+        return pd.DataFrame(parts, index=self.series.index)
+
+    def diagnostics(self) -> Table:
+        """Each low-frequency value against the preliminary series aggregated: their difference (what the method
+        distributes), its share of the value, their ratio (for Denton, the benchmark-to-indicator ratio) and the gap
+        left after (zero, unless soft constraints let the series miss); with the periods' status in the notes."""
+        aggregated = self.C @ self.preliminary.to_numpy()
+        difference = self.low_values - aggregated
+        with np.errstate(divide="ignore", invalid="ignore"):
+            share = np.where(self.low_values != 0, 100 * difference / self.low_values, np.nan)
+            ratio = np.where(aggregated != 0, self.low_values / aggregated, np.nan)
+        gaps = self.gaps.to_numpy()
+        rows = [[v, a, d, s, r, g] for v, a, d, s, r, g in zip(self.low_values, aggregated, difference, share, ratio, gaps)]
+        counts = self.status.value_counts()
+        notes = ["Preliminary: " + ("the indicators times their coefficients" if len(self.names)
+                                    else "the bias-corrected indicator" if self.spec.method == "cholette-dagum"
+                                    else "the indicator (or the constant)"),
+                 "High-frequency periods: " + ", ".join(f"{counts[k]} {k}" for k in ("backcast", "benchmarked", "interpolated",
+                                                                                     "extrapolated") if k in counts)]
+        if len(difference) > 1 and np.std(difference) > 0:
+            r1 = float(np.corrcoef(difference[:-1], difference[1:])[0, 1])
+            notes.append(f"First-order autocorrelation of the differences: {r1:.3f}")
+        return Table(["value", "preliminary, aggregated", "difference", "difference (% of value)", "ratio", "gap after"], rows,
+                     index=[str(i) for i in self.low_index], index_name="period",
+                     title=f"Temporal disaggregation diagnostics: {self.spec.formula}", notes=notes)
+
+    def to_dataset(self, high: Dataset, name: str | None = None, *, flags: bool = True, metadata: bool = True) -> Dataset:
+        """``high`` with the disaggregated series (as ``name``, by default the target's) over the fitted periods;
+        the other periods keep the values ``high`` has. ``flags``: the periods written are flagged in
+        ``Dataset.flags``: ``estimated``, or ``forecast`` after the last low-frequency value (``status`` says which).
+        ``metadata``: the series' empty label, description, units, scale and measure are taken from the low-frequency
+        series'."""
+        from dataclasses import replace
+
+        from .data import Dataset
+        from .metadata import Status
+
+        target = name or str(self.series.name)
+        span = (self.series.index[0], self.series.index[-1])
+        out = high.with_series(within=span, **{target: self.series})
+        variables = dict(out.variables)
+        source = self.info.get("target_variable")
+        if metadata and source is not None:
+            v = variables[target]
+            variables[target] = replace(v, **{k: getattr(source, k) for k in ("label", "description", "units", "scale", "measure")
+                                             if not getattr(v, k) and getattr(source, k)})
+        frame_flags = out.flags
+        if flags:
+            frame_flags = out.flags.copy() if out.flags is not None else pd.DataFrame(index=out.frame.index)
+            if target not in frame_flags.columns:
+                frame_flags[target] = pd.Series(None, index=out.frame.index, dtype=object)
+            marks = self.status.map(lambda s: Status.FORECAST.value if s == "extrapolated" else Status.ESTIMATED.value)
+            where = out.frame.index.get_indexer(self.series.index)
+            frame_flags.loc[out.frame.index[where[where >= 0]], target] = marks.to_numpy()[where >= 0]
+        return Dataset(out.frame, out.axes, variables, frame_flags, out.meta)
 
     @property
     def gaps(self) -> pd.Series:

@@ -1389,7 +1389,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     adjustment's growth steady rather than its level. In seasonal differences (lag 4 or 12) it
     keeps the indicator's seasonal pattern, with a light weight on first differences to pin
     what seasonal differences leave free. Where the indicators continue past the last year,
-    the regression methods extrapolate, giving early estimates for the current year.
+    the regression methods extrapolate, giving early estimates for the current year. The
+    series is written into the data with those quarters flagged as forecasts and the others
+    as estimated; the result's Diagnostics compare each year with the indicator's sum.
 
     Cholette-Dagum benchmarking (the IMF Quarterly National Accounts Manual's
     recommendation for extrapolation) first corrects the indicator's bias, by default

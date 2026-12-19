@@ -929,7 +929,13 @@ def _register_late() -> None:
     @register_view(FittedDisaggregation)
     def _(obj: FittedDisaggregation) -> list[Section]:
         frame = obj.series.to_frame()
-        return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(frame, f"{obj.series.name}, disaggregated"))]
+        if obj.info.get("preliminary") is not None:  # fits from before December 2026 have the series only
+            frame = frame.assign(preliminary=obj.preliminary, adjustment=obj.adjustment, status=obj.status)
+            parts = [("Diagnostics", obj.diagnostics()), ("Contributions", _frame_table(obj.contributions(), "The series in parts that add up to it"))]
+        else:
+            parts = []
+        return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(frame, f"{obj.series.name}, disaggregated")),
+                *parts, *_provenance(obj)]
 
     from .reconciliation import Reconciliation
 

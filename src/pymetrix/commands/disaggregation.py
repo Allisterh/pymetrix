@@ -106,7 +106,7 @@ class Disaggregate(Command):
                 extra["bias"] = self.bias
         if self.method.startswith("denton") and self.differences != "first":
             extra["differences"] = self.differences
-            if self.level_penalty is not None:
+            if self.level_penalty is not None and self.differences == "seasonal":  # hidden otherwise: a value left in it is not used
                 extra["level_penalty"] = self.level_penalty
         if self.aggregation and self.aggregation_file:
             raise SpecificationError("give the aggregation matrix as a workspace object or a file, not both")
@@ -143,10 +143,8 @@ class Disaggregate(Command):
         span = self._span()
         fit = self._spec().fit(session[self.low], session[self.high], aggregation=aggregation, **({"span": span} if span else {}))
         updated = None
-        if self.add_to_high:  # the fitted periods only: periods outside them keep the values the data has
-            target = fit.series.name
-            span = (fit.series.index[0], fit.series.index[-1])
-            updated = session[self.high].with_series(within=span, **{target: fit.series})
+        if self.add_to_high:  # the fitted periods only (flagged estimated or forecast): the others keep the data's values
+            updated = fit.to_dataset(session[self.high])
         # published only once everything is made: if the data cannot take the series, nothing is replaced
         session.objects[self.name] = fit
         if updated is not None:
@@ -158,9 +156,7 @@ class Disaggregate(Command):
 
         lines = [f"{self.name} = {_code(self._spec())}.fit({self.low}, {self.high}{self._aggregation()})"]
         if self.add_to_high:
-            target = self.formula.split("~")[0].strip()
-            span = f"({self.name}.series.index[0], {self.name}.series.index[-1])"
-            lines.append(f"{self.high} = {self.high}.with_series(within={span}, {target}={self.name}.series)")
+            lines.append(f"{self.high} = {self.name}.to_dataset({self.high})")
         return "\n".join(lines)
 
 

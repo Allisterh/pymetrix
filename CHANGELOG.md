@@ -8,6 +8,14 @@
   deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
   two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
   refused. (`least-squares` stays Stone's variance proportional to the value.)
+- **What a disaggregation did, period by period:** `FittedDisaggregation.status` (each high-frequency period
+  benchmarked, extrapolated, backcast or interpolated), `preliminary` and `adjustment` (the series before and what
+  meeting the totals added), `contributions()` (each indicator term and the adjustment, adding up to the series),
+  `diagnostics()` (each low-frequency value against the preliminary series' aggregate: difference, share, ratio, gap
+  left) and `to_dataset(high)`, which writes the series into a dataset with its periods flagged `estimated`, or
+  `forecast` after the last low-frequency value, and the low-frequency series' label, units and measure. The
+  Temporal disaggregation dialog writes its series with `to_dataset` (its script says so), and the result's window
+  has Diagnostics, Contributions and Provenance views.
 - **Denton in second differences:** `TemporalDisaggregation(method="denton" or "denton-additive",
   differences="second")`, tempdisagg's `h = 2`: the adjustment's growth, rather than its level, moves as little as
   possible. Matched to tempdisagg's recorded output, additive and proportional. Also a choice of the dialog.
