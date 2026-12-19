@@ -1,7 +1,7 @@
 # Temporal disaggregation and mixed-frequency econometrics: gap analysis of an outside proposal
 
 Research note, 19 December 2026 · pymetrix `main` at efbd2e5 (0.1.0a30) · extension API as in `src/pymetrix/extension.py`.
-Status: **research only, no code changed.**
+Status: **research only, no code changed.** Follow-up: the Stage 0 design note, `docs/design/temporal-disaggregation-stage0.md`, which answers the fuller development brief in `docs/design/temporal-disaggregation-and-mixed-frequency.md`.
 
 ## 0. Summary
 
