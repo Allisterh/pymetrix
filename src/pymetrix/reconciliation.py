@@ -31,7 +31,7 @@ import pandas as pd
 from scipy import linalg
 
 from ._api import api
-from .disaggregation import conversion_matrix
+from .aggregation import conversion_matrix
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
 

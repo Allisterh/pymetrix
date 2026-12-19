@@ -43,7 +43,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
                          "quantile_var", "varma", "panelvar", "identification_extra", "proxy", "vecm_restrictions",
                          "zerosign", "commands.var_extra"),
     "D. Causal inference": ("treatment", "staggered", "synthdid", "spatial", "commands.treatment"),
-    "E. Mixed frequency and nowcasting": ("midas", "nowcast", "nowcast_*", "disaggregation", "reconciliation", "mfbvar",
+    "E. Mixed frequency and nowcasting": ("midas", "nowcast", "nowcast_*", "aggregation", "disaggregation", "reconciliation", "mfbvar",
                                           "release_calendar", "vintages", "tcodes", "commands.midas", "commands.nowcast",
                                           "commands.nowcast_*", "commands.component_bridges", "commands.disaggregation"),
     "F. The desktop app": ("ui", "ui.*"),

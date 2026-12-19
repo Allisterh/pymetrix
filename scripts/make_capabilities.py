@@ -113,7 +113,7 @@ GROUPS: dict[str, Group] = {
                           "topic:real-time-data"))),
     "transform": Group(
         "Transformations & seasonal adjustment",
-        modules=("pymetrix.filters", "pymetrix.seasonal", "pymetrix_seasonal", "pymetrix.disaggregation", "pymetrix.indexnumbers",
+        modules=("pymetrix.filters", "pymetrix.seasonal", "pymetrix_seasonal", "pymetrix.aggregation", "pymetrix.disaggregation", "pymetrix.indexnumbers",
                  "pymetrix.reconciliation", "pymetrix.nowcast_weekly", "pymetrix.tcodes", "pymetrix.real_time_study"),
         commands=("ApplyTransformCodes", "CalendarRegressors", "ConvertFrequency",
                   "GenerateSeries", "Filter", "Reconcile", "SeasonalAdjust", "Disaggregate", "WeeklyToMonthly",
