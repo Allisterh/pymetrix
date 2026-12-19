@@ -562,6 +562,11 @@ an audit of the nowcasting workflow against central-bank practice):
   ahead for dynamic forecasts that feed on themselves (LightGBM and XGBoost included: no early stopping, no
   categorical features). The settings search (`tune_learner`) is a full grid (no random or Bayesian search, no
   nested cross-validation to correct the chosen error's optimism).
+- **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
+  with `vintages` one learner at a time), ranks at one horizon, and is code only (no dialog yet). Its near-tie rule
+  treats the squared errors as independent; learners' settings are those given (no tuning inside the race); and a
+  shrinkage learner cannot yet be backtested on an equation whose left-hand side is transformed (`dlog(c) ~ ...`):
+  derive the series first (`data.derive(gc="400*dlog(c)")`).
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold
   cross-validation for cross-sections or panels; no SHAP values, conformal sets, dynamic forecasts or backtests of
   a classifier yet; probabilities are not recalibrated after the fit (the support vector classifier's Platt curve

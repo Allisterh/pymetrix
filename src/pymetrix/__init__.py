@@ -81,6 +81,7 @@ from .heatmap import SurveillanceHeatmap, SurveillanceSpec, surveillance_heatmap
 from .clusters import KMeansChoice, KMeansClusters, kmeans, kmeans_k
 from .tcodes import apply_tcodes, read_tcodes, tcode_transform
 from .stationarity import StationarityTable, stationarity_table
+from .learner_race import LearnerRace, default_learners, learner_race
 from .nowcast_refresh import NowcastRefresh, nowcast_refresh
 from .factors import PCA, FactorModel, FittedFactorModel, FittedPCA
 from .ardl import ARDL, FittedARDL
@@ -203,7 +204,7 @@ __all__ = [
     "QuantileBridge", "FittedQuantileBridge", "QuantileNowcast", "TargetedPredictors", "FittedTargetedPredictors", "select_predictors",
     "weekly_to_monthly", "MixedFrequencyBVAR", "FittedMixedFrequencyBVAR", "ComponentBridge", "FittedComponentBridge", "ComponentNowcast",
     "ReleaseCalendar", "VintageTable", "read_vintages", "VintageArchive", "VintageFileError", "read_vintage_file", "RevisionAnalysis", "revision_analysis", "SurveillanceHeatmap", "SurveillanceSpec", "surveillance_heatmap",
-    "KMeansChoice", "KMeansClusters", "kmeans", "kmeans_k", "apply_tcodes", "read_tcodes", "tcode_transform", "StationarityTable", "stationarity_table",
+    "KMeansChoice", "KMeansClusters", "kmeans", "kmeans_k", "apply_tcodes", "read_tcodes", "tcode_transform", "StationarityTable", "stationarity_table", "LearnerRace", "default_learners", "learner_race",
     "NowcastRefresh", "nowcast_refresh",
     "ClassificationTable", "EarlyWarning", "ROCAnalysis", "ThresholdChoice", "choose_threshold", "classification_table", "early_warning", "event_windows",
     "roc_analysis", "roc_compare", "roc_test", "PolicyRules", "policy_rules",

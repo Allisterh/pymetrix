@@ -32,6 +32,14 @@
   transformation code for each series (logged first where asked). `table.codes()` is a plain dict to keep in a script
   and `table.apply(data)` applies it with `apply_tcodes`, so a later run transforms the same way rather than choosing
   again.
+- **A horse race of learners.** `learner_race(formula, data, origins)` fits each learner (by default least squares,
+  the elastic net, a random forest, boosted trees and nearest neighbours; `learners=` any mapping of names to methods)
+  to one equation, backtests each over the same origins, and ranks them by RMSE on the targets all of them forecast,
+  with MAE, RMSE relative to a benchmark, near ties (within one standard error of the best) and, with arch, the model
+  confidence set. It pools them with `combine_forecasts` (anchor and guards as there), ranked beside the learners;
+  `race.predict(data, span)` gives each learner's predictions and the pooled one with the latest weights, and
+  `race.shap()` the SHAP values of the leading machine-learning fits. A learner that fails is reported and left out.
+  After IMFNow's horse race, scored here by real-time forecast errors rather than block-bootstrap cross-validation.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

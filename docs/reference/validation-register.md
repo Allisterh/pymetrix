@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-477 checks of 276 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+478 checks of 277 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -222,6 +222,7 @@ Each row is one test that checks an estimator or function against something outs
 | `kmeans` | scikit-learn KMeans | labels, centres and inertia | 1e-10 | `tests/test_kmeans.py::test_well_separated_data_give_scikit_learns_clusters` | ml |
 | `kmeans_k` | scikit-learn KMeans (n_init=20) and silhouette_score on the data standardised | within-cluster sums of squares (times n / (n - 1), scikit-learn's StandardScaler), mean silhouettes, the best k | 1e-10 | `tests/test_outside_references.py::test_choosing_k_matches_scikit_learn` | ml |
 | `Lasso` | the optimality (KKT) conditions | coefficients | 1e-7 | `tests/test_sklearn_plugin.py::test_lasso_and_elastic_net_meet_their_optimality_conditions` | ml |
+| `learner_race` | hand computation from backtest | each learner's backtest; RMSE, MAE, relative RMSE, near ties and ranks on the common targets | 1e-12 | `tests/test_learner_race.py::test_the_ranking_is_computed_by_hand_from_each_learners_backtest` | ml |
 | `LightGBM` | lightgbm (wrapped), fitted directly | predictions | 1e-12 | `tests/test_boosting_learners.py::test_lightgbm_is_lightgbm` | lightgbm, ml |
 | `LightGBMClassifier` | xgboost.XGBClassifier and lightgbm.LGBMClassifier, fitted directly on the same folds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_xgboost_and_lightgbm_classifiers_are_their_libraries` | lightgbm, ml, xgboost |
 | `LIML` | linearmodels IVLIML, IVGMM (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_liml_and_gmm_match_linearmodels` | panel |
