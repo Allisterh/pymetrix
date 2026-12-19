@@ -41,7 +41,7 @@ import numpy as np
 import pandas as pd
 from scipy import linalg, optimize
 
-from .aggregation import Conversion, _aggregation_rows, aggregation_matrix, conversion_matrix
+from .aggregation import Conversion, _aggregation_rows, _conversion_for, aggregation_matrix, conversion_matrix
 from .errors import DataError, NotFoundError, NotSupportedError, SpecificationError
 from .output import Table
 
@@ -324,22 +324,6 @@ def _normalise_soft(soft: Any) -> Any:
     if any(not np.isfinite(v) or v < 0 for v in values):
         raise SpecificationError("soft constraints' standard deviations are zero (exact) or positive")
     return soft
-
-
-_CONVERSION_OF = {"flow": "sum", "count": "sum", "stock": "last", "rate": "average", "index": "average", "ratio": "average"}
-
-
-def _conversion_for(conversion: str | None, low: Dataset, target: str) -> tuple[str, str | None]:
-    """The conversion to use, and why when it was not given: the target's measure (as ``Dataset.to_freq``
-    aggregates), or a sum when it has none."""
-    if conversion is not None:
-        return conversion, None
-    variable = low.variables.get(target)
-    measure = getattr(variable, "measure", None)
-    if measure is None:
-        return "sum", f"the default: {target} has no measure"
-    name = getattr(measure, "value", str(measure))
-    return _CONVERSION_OF[name], f"{target}'s measure is {name}"
 
 
 @dataclass(frozen=True)

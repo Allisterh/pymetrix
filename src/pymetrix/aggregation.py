@@ -142,3 +142,19 @@ def _aggregation_rows(aggregation: Any, high: Dataset) -> tuple[np.ndarray, list
     if values.ndim != 2 or values.shape[1] != len(hi_labels):
         raise SpecificationError(f"an aggregation array has one column per high-frequency period ({len(hi_labels)}), not shape {values.shape}")
     return np.nan_to_num(values), None
+
+
+_CONVERSION_OF = {"flow": "sum", "count": "sum", "stock": "last", "rate": "average", "index": "average", "ratio": "average"}
+
+
+def _conversion_for(conversion: str | None, low: Any, target: str) -> tuple[str, str | None]:
+    """The conversion to use, and why when it was not given: the target's measure (as ``Dataset.to_freq``
+    aggregates), or a sum when it has none."""
+    if conversion is not None:
+        return conversion, None
+    variable = low.variables.get(target)
+    measure = getattr(variable, "measure", None)
+    if measure is None:
+        return "sum", f"the default: {target} has no measure"
+    name = getattr(measure, "value", str(measure))
+    return _CONVERSION_OF[name], f"{target}'s measure is {name}"

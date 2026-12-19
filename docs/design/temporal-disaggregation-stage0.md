@@ -389,7 +389,7 @@ of focused work.
 | **P1** | 1, 4 (validation) | **Done 19 December 2026:** `tests/test_disaggregation_tempdisagg.py` (15 matched cases plus documented differences); it found that min-RSS minimised the unweighted RSS, now fixed (CHANGELOG). This design note and the brief (done). Record R tempdisagg fixtures for chow-lin (maxlog, minrss variants), fernandez, litterman, denton-cholette and denton (additive and proportional, first differences), sum, average and last conversions, A→Q and Q→M. Add `@pytest.mark.reference` tests. Document every difference (rho bounds, min-RSS variant, initial conditions). Update `validation.md` and `known-gaps.md`. | S | core tests and docs | — |
 | **P2** | 1, 2, 3 (hardening) | **Done 19 December 2026** (D3 with one deviation, see D3; benchmark figures in Appendix: P2 benchmarks). Move aggregation operators to `aggregation.py` (re-exported). `conversion=None` from `Variable.measure` (D3). `status` mask; `preliminary` / `adjustment`; `to_dataset()` writing `Dataset.flags`; bound hits into `provenance.warnings`; small-sample warning; formula tests for `seasonal()`, `L()`, `step()`; second-difference Denton; `diagnostics()`, `contributions()`; benchmarks for brief §25's first two cases. | M | core | P1 (so refactors are checked against the oracle) |
 | **P3** | — | **Partly done 19 December 2026:** Cholette-Dagum in `BENCHMARKING` with Example 6.3 as a test, and "Not yet" texts refreshed; Examples 6.5, 6.6 and 6.9 checked against core `reconcile` (multivariate Denton); the Manual's two-step balancing criterion (equation 22) added as `reconcile(method="relative")` and checked against Examples 6.7 to 6.9; and the `QNARound` reconcile step (`reconcile="two-step"` or `"denton"`, with `controls=`) reproduces Examples 6.6 and 6.8 through `compile_qna`: **P3 done.** Official-stats: Cholette-Dagum in `BENCHMARKING`; reconcile step in `QNARound`; QNA Manual Examples 6.4 to 6.9 as tests; refresh "Not yet" texts. | S | official-stats | none (can run beside P2) |
-| **P4** | 5, 6 | `_conditional.py` (conditioning and draws, singular-safe). `Constraints` (matrix and identity forms, soft rows, `report()`). `reconcile` and `solve_balancing` take `constraints=` and `covariance=`; chained-volume refusal. Optional sparse path. Invariance and property tests. | M | core | P2 |
+| **P4** | 5, 6 | **Done 19 December 2026**, without bounds (P9) or `Reconciliation.draws` (P6, which has the `Paths` type); `_conditional.draw` exists and is tested. The sparse path is chosen from 300 unknowns; see Appendix: P4 benchmarks. `_conditional.py` (conditioning and draws, singular-safe). `Constraints` (matrix and identity forms, soft rows, `report()`). `reconcile` and `solve_balancing` take `constraints=` and `covariance=`; chained-volume refusal. Optional sparse path. Invariance and property tests. | M | core | P2 |
 | **P5** | 7 | Sequential multivariate disaggregation (each component's fit covariance → `reconcile`), documented equivalence conditions; expenditure-GDP example with current prices versus chained volumes (official-stats). | M | core + official-stats | P4 |
 | **P6** | 9 (part) | `intervals`, `covariance`, `draws` on `FittedDisaggregation` (regression methods, Cholette-Dagum); `Paths` result; `Reconciliation.draws`. | S–M | core | P4 (uses `_conditional.py`) |
 | **P7** | 10, 11 | `disaggregation_study.py`: pseudo-disaggregation, metrics, scarcity scenarios, `recovery`, `indicator_overlap` plus the `Equation.fit` caution, `Paths.propagate` with honest labelling. Slow Monte Carlo tier. | M | core | P6 |
@@ -517,3 +517,31 @@ machines differ.
 Before P2 built the Fernández and Litterman covariances in closed form, Litterman over 360 months took about 450 ms
 and 7.4 MB, and Fernández 5.3 MB. Everything is dense: a 360-month fit holds a few 360 by 360 matrices. The sparse
 path for large systems remains P4's.
+
+## Appendix: P4 benchmarks
+
+`python benchmarks/reconciliation_speed.py`, brief §25's fourth and fifth cases and one larger. Recorded 19 December
+2026 on the same machine as the P2 figures.
+
+| Case | Method | ms | MB |
+|---|---|---|---|
+| 10 components, 100 quarters, annual values for nine | denton, denton-additive, least-squares | 101 | 12 |
+| | relative, weighted | 113 to 120 | 12 |
+| | covariance (AR(1) per component, dense conditioning) | 321 | 43 |
+| | 1,000 constrained draws (each meets the rows to 2e-12) | 241 | 43 |
+| 20 components, 360 months (7,200 values) | denton, sparse KKT | 627 | 240 |
+
+Before the sparse path the first case took about 450 ms (a dense null space of 1,000 columns). The covariance form
+stays dense, since the covariance given is dense; a structured covariance (AR(1) blocks have banded inverses) could
+use the criterion form's sparse path instead, if a case needs it. The 240 MB of the largest case is mostly the dense
+constraint matrix and its copies; building it sparse is the next step if larger systems are needed.
+
+What P4 found:
+
+- Soft rows with a very small standard deviation lose precision if the criterion is formed around the preliminary
+  values (`c - Q y` cancels): the solver works on the change `y - p`, which holds to about a standard deviation of
+  1e-5 of values near 100; much tighter is ill-conditioned, and a hard row is the right tool.
+- Conditioning a singular covariance needs no special route beyond a pseudo-inverse of `A S A'` on its positive
+  eigenvalues; hard rows `S` cannot meet show as a gap, which `reconcile` refuses with the reason.
+- Fixed series under a covariance are conditioned on (hard rows), not dropped: their correlated neighbours learn
+  from them, through the Schur complement, while they stay as they are.

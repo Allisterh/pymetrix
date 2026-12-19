@@ -1936,6 +1936,29 @@ rec = reconcile(quarterly, ["cons", "inv", "gov", "imp"], "gdp", low=annual, fix
 
 Weights are positive; a component that should not move goes in `fixed`.
 
+Any linear identities among series, and their low-frequency values, can be reconciled together with
+`Constraints`. Each row is labelled, can be made soft (met to about a standard deviation), and `report()` says how
+many rows repeat others, whether the hard ones contradict each other, and which series no row touches:
+
+```python
+c = Constraints.from_identities(quarterly, ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)
+c = c.soft({"stocks": 2.0})     # stocks' annual values are rough: missed by about 2
+c.report(quarterly)             # rows, redundant rows, contradictions, the gaps before
+rec = reconcile(quarterly, constraints=c, fixed="gdp")
+rec.gaps()                      # each row's gap after
+```
+
+The low-frequency values aggregate by each series' measure (sums for flows, the last value for stocks), or by
+`conversion=`. Identities are linear (numbers times series); an identity adding chain-linked volumes
+(`Variable.prices` chained) is refused, since they do not add up: reconcile at current or previous-year prices, then
+chain-link.
+
+With `covariance=` (the series' error covariance, stacked; or `{series: matrix}`) in place of a method, the result is
+the conditional mean given the constraints, generalised least squares, and `rec.covariance()` is its conditional
+covariance. The covariance may be singular (a series with none does not move), so the covariance of an earlier exact
+fit can be used. Large systems (from 300 values) are solved sparsely: ten components over 360 months take well
+under a second.
+
 **Data → Transform → Reconcile components…** in the app.
 
 ## MIDAS and nowcasts
@@ -6593,6 +6616,9 @@ names that stay put as pymetrix changes:
   server), `Report.ai_use(lines)`, and the `ai_use` group, where `AIUseNote(name, lines)` adds a plugin's sentences
   about how AI was used (`lines(session)`: an assistant's questions, its model and what it was sent), as the
   assistant plugin does
+- (API 1.19) `solve_balancing(None, constraints, initial, covariance=S)`: balancing by a covariance (the conditional
+  mean given the constraints; a cell with no variance does not move), and `constraints` as a `Constraints`, whose
+  soft rows are met to about their standard deviations
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

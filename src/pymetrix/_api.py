@@ -35,6 +35,7 @@ class CallSpec:
     plugin_version: str
     show: Callable[[Any], Any] | None = None  # arguments always written in generated code, even at their default
     secrets: frozenset[str] = frozenset()  # credential arguments (api_key): used by the call, never recorded
+    positional: frozenset[str] = frozenset()  # optional arguments generated code still gives by position, in order
 
     @property
     def kind(self) -> str:
@@ -77,7 +78,7 @@ def _snake(name: str) -> str:
 
 
 def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | None = None,
-        as_dataset: bool = True, secrets: tuple[str, ...] = ()) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        as_dataset: bool = True, secrets: tuple[str, ...] = (), positional: tuple[str, ...] = ()) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Make a public function or method a recorded call (see the module docstring). ``id`` defaults to
     ``plugin:class.method`` in lower case (``pymetrix:equation.fit``). ``show(arguments)`` names arguments that
     generated code writes even at their default (``vintage='latest'``). ``as_dataset=False``: a ``data`` argument
@@ -85,7 +86,8 @@ def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | No
     ``secrets`` names credential arguments (``api_key``): the call uses them, but the recorded call, its Python, the
     project and the provenance leave them out, so a replay finds the credential where the provider keeps it (an
     environment variable, ``connectors.set_api_key``). Every argument named like a credential must be listed
-    (``SECRET_NAME``; tests/test_secret_arguments.py checks)."""
+    (``SECRET_NAME``; tests/test_secret_arguments.py checks). ``positional`` names optional arguments that generated
+    code gives by position while every argument before them is given (``reconcile(data, ['a', 'b'], 'total')``)."""
 
     def decorate(fn: Callable[..., Any]) -> Callable[..., Any]:
         from .plugins import _defining_plugin
@@ -101,7 +103,7 @@ def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | No
         unknown = [n for n in secrets if n not in names]
         if unknown:
             raise SpecificationError(f"{fn.__qualname__} has no argument {', '.join(unknown)} (named in secrets=)")
-        spec = CallSpec(cid, version, fn, plugin.name, plugin.version, show, frozenset(secrets))
+        spec = CallSpec(cid, version, fn, plugin.name, plugin.version, show, frozenset(secrets), frozenset(positional))
         API_CALLS[cid] = spec
         data_at = names.index("data") if "data" in names and as_dataset else None  # plain DataFrames are accepted wherever data is
 

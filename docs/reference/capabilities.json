@@ -6,7 +6,7 @@
     "dialogs": 268,
     "groups": 19,
     "validated": 269,
-    "public_names": 799
+    "public_names": 800
   },
   "rows": [
     {
@@ -469,7 +469,7 @@
   "not_counted": {
     "a data or metadata record": 16,
     "a module or a constant": 44,
-    "a result": 210,
+    "a result": 211,
     "an exception or warning": 15,
     "course material (the guide plugin's case studies and How do I walkthroughs)": 11,
     "demo projects": 2,

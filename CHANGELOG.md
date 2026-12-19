@@ -4,6 +4,27 @@
 
 ### Added
 
+- **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
+  ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
+  period, and one per low-frequency value of each series `low` has (aggregated by the series' measure, or
+  `conversion=`). `soft({group: sd})` makes rows soft (met to about that standard deviation), `+` joins two sets,
+  `report()` counts the rows that repeat others, says whether the hard rows contradict each other and which series
+  no row touches, and `gaps()` gives each row's gap. Identities are linear (numbers times series); lags, functions and
+  products are refused. `Constraints.from_matrix(G, g)` takes rows as they are.
+- **`reconcile(data, constraints=c)`**, with any of the methods, `fixed=` and `weights=`; the result's `gaps()` gives
+  every row's gap, and its summary and diagnostics each group's gaps before and after.
+- **`reconcile(..., covariance=)`:** the series' error covariance (stacked, or `{series: matrix}`) in place of a
+  method's criterion. The result is the conditional mean given the constraints (generalised least squares), and
+  `rec.covariance()` its conditional covariance. The covariance may be singular, as one from an exact fit is: a
+  series with no variance does not move, and a fixed series informs correlated ones without moving. With
+  components and a total, or with constraints.
+- **`solve_balancing(None, constraints, initial, covariance=S)`**, and a `Constraints` (soft rows included) as its
+  constraints (extension API 1.19).
+- **Large reconciliations are solved sparsely.** From 300 values, `reconcile` and `solve_balancing` solve the sparse
+  KKT system rather than a dense null space (falling back to it when the rows contradict each other): ten components
+  over 100 quarters take about 100 ms rather than 450, and twenty over 360 months about 0.6 s. The results agree to
+  rounding. `benchmarks/reconciliation_speed.py` times every method, the covariance form and 1,000 constrained
+  draws.
 - **`reconcile(method="relative")`:** relative least squares, min sum ((y - p) / p)^2 / w, each adjustment's standard
   deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
   two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
@@ -33,6 +54,9 @@
 
 - **Fernández and Litterman build their covariance in closed form**, without inverting a matrix: the same results
   (still matched to tempdisagg), with Litterman over 360 months about twice as fast and half the memory.
+
+**Results that change:** `reconcile` refuses components or a total that are chain-linked volumes
+(`Variable.prices` chained), which do not add up; reconcile at current or previous-year prices, then chain-link.
 
 **Results that change:** `TemporalDisaggregation(conversion=)` now defaults to `None`, the conversion from the
 low-frequency series' `Variable.measure`: a stock is disaggregated so its last month (or quarter) equals the value,

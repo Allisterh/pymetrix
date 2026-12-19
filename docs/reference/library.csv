@@ -37,14 +37,17 @@ scipy,scipy.optimize.newton,FittedLearner (_dynamic),
 scipy,scipy.optimize.root,and 2 internal helpers,pymetrix_macro.calibrate.calibrate; pymetrix_macro.linear.steady_state
 scipy,scipy.signal.lfilter,and 8 internal helpers,count_series._intensity; count_series._psi; estimation.bayes_arma.innovations; estimation.timeseries.arma_innovations; estimation.timeseries.garch_variance; interventions._filter; nonparametric._garch_variance; spectral._arfima_resid
 scipy,scipy.signal.lfiltic,and 2 internal helpers,estimation.bayes_arma.innovations; estimation.timeseries.garch_variance
+scipy,scipy.sparse.block_diag,and 1 internal helper,reconciliation._solve
+scipy,scipy.sparse.bmat,and 1 internal helper,_conditional._kkt
 scipy,scipy.sparse.csgraph.connected_components,and 1 internal helper,pymetrix_macro.linear._stationary_states
-scipy,scipy.sparse.csr_matrix,and 5 internal helpers,estimation.covariance.fixed_effect_leverage; mfbvar._draw_states; models.perfect_foresight._compiled.jacobian; models.perfect_foresight._stacked.jacobian; models.perfect_foresight._stacked.scales
+scipy,scipy.sparse.csr_matrix,and 7 internal helpers,_conditional.minimum; estimation.covariance.fixed_effect_leverage; mfbvar._draw_states; models.perfect_foresight._compiled.jacobian; models.perfect_foresight._stacked.jacobian; models.perfect_foresight._stacked.scales; reconciliation._solve
 scipy,scipy.sparse.diags,and 2 internal helpers,filters.hp_trend; mfbvar._draw_states
 scipy,scipy.sparse.eye,and 1 internal helper,filters.hp_trend
-scipy,scipy.sparse.identity,and 1 internal helper,mfbvar._draw_states
+scipy,scipy.sparse.identity,and 2 internal helpers,_conditional._kkt; mfbvar._draw_states
+scipy,scipy.sparse.issparse,and 1 internal helper,_conditional.minimum
 scipy,scipy.sparse.kron,and 1 internal helper,mfbvar._draw_states
-scipy,scipy.sparse.linalg.splu,and 1 internal helper,models.perfect_foresight._factorise
-scipy,scipy.sparse.linalg.spsolve,and 1 internal helper,filters.hp_trend
+scipy,scipy.sparse.linalg.splu,and 2 internal helpers,_conditional._kkt; models.perfect_foresight._factorise
+scipy,scipy.sparse.linalg.spsolve,and 2 internal helpers,_conditional.minimum; filters.hp_trend
 scipy,scipy.spatial.distance.cdist,and 1 internal helper,clusters.silhouette_samples
 scipy,scipy.spatial.distance.squareform,and 1 internal helper,heatmap._cluster_order
 scipy,scipy.special.erf,and 1 internal helper,expr.functions.numeric
