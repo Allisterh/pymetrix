@@ -828,6 +828,10 @@ class CombineForecasts(Command):
     the combination is shrunk towards the anchor by the weight, on a grid from 0 to 1, that did best on the outcomes
     known by then (none until enough are known).
 
+    Guards (advanced; 0 is off) leave a member out of the combination when its error so far is more than k times the
+    members' median (Loss guard), or when its forecast is more than k times the range of past outcomes from the
+    members' median forecast (Spread guard): only among three or more members, and only a minority of them.
+
     The backtests must score each target against the same outturn; if they were scored against different releases,
     choose an Outturn dataset to rescore every member against it before combining.
     """
@@ -847,11 +851,19 @@ class CombineForecasts(Command):
                                        "by the weight that did best on the outcomes known at each origin")] = ""
     anchor_history: Annotated[int, Widget("number", min=1, max=200, advanced=True,
                                           help="no shrinkage towards the anchor until this many outcomes of the combination are known")] = 8
+    guard_loss: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                        help="leave out a member whose mean squared error so far is more than this many times the members' median "
+                                             "(0: no guard; at least 1)")] = 0.0
+    guard_spread: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                          help="leave out a forecast more than this many times the range of past outcomes from the members' median "
+                                               "forecast (0: no guard)")] = 0.0
 
     def validate(self, session: Session) -> list[str]:
         problems = _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
         if self.anchor and self.anchor not in _names(self.backtests):
             problems.append(f"the anchor {self.anchor} is not one of the backtests combined")
+        if 0 < self.guard_loss < 1:
+            problems.append("the loss guard is at least 1 (or 0 for none): the member with the smallest error is never left out")
         return problems
 
     def to_call(self, session: Session | None = None) -> Any:
@@ -861,7 +873,9 @@ class CombineForecasts(Command):
         return make_call("pymetrix:combine_forecasts", output=self.name, recorded_by=self.command_id,
                          backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, method=self.method,
                          min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}),
-                         **({"anchor": self.anchor, "anchor_history": self.anchor_history} if self.anchor else {}))
+                         **({"anchor": self.anchor, "anchor_history": self.anchor_history} if self.anchor else {}),
+                         **({"guard_loss": self.guard_loss} if self.guard_loss else {}),
+                         **({"guard_spread": self.guard_spread} if self.guard_spread else {}))
 
     def run(self, session: Session) -> Any:
         return self.to_call(session).run(session)

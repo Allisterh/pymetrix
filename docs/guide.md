@@ -887,6 +887,7 @@ bt.encompasses(other, "gdp", 4)            # Harvey-Leybourne-Newbold
 combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, method="inverse_mse")
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
 anchored = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ar": ar_bt}, anchor="ar")   # shrunk towards the AR by the weight that did best so far
+guarded = combine_forecasts(many_bts, guard_loss=3, guard_spread=3)    # a member far worse so far, or far off at a date, is left out
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
 ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)

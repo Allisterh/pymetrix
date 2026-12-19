@@ -248,6 +248,8 @@
   "anchor": "",
   "anchor_history": 8,
   "backtests": "<required>",
+  "guard_loss": 0.0,
+  "guard_spread": 0.0,
   "method": "equal",
   "min_history": 4,
   "name": "combination",

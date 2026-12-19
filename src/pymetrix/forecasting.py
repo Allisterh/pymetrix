@@ -2502,7 +2502,7 @@ _COMBINATIONS = ("equal", "inverse_mse", "regression")
 @api("pymetrix:combine_forecasts")
 def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], method: str = "equal", min_history: int = 4,
                       label: str = "", outturn: Any = None, anchor: str | None = None, anchor_history: int = 8,
-                      anchor_step: float = 0.1) -> Backtest:
+                      anchor_step: float = 0.1, guard_loss: float | None = None, guard_spread: float | None = None) -> Backtest:
     """Combine the forecasts of several backtests into one, and evaluate it as a backtest of its own.
 
     ``method``: ``"equal"`` (the simple average, hard to beat in practice), ``"inverse_mse"`` (weights in
@@ -2530,7 +2530,17 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     benchmark when the benchmark has done as well (the AR-anchored ensemble of Abdel-Latif, Centorrino and Dovi's
     IMFNow, chosen there from pseudo-out-of-sample errors). ``weights`` then holds each member's overall weight (the
     anchor's w, the others' 1 - w times their weight in c) and the anchor weight in ``anchor weight``. With two
-    members the combination c is the other member alone."""
+    members the combination c is the other member alone.
+
+    **Guards** (off unless given; never applied to the anchor). ``guard_loss=k``: at each origin, a member whose mean
+    squared error over the outcomes known by then is more than k times the median of the members' is left out of the
+    combination (once ``min_history`` outcomes are known; never the member with the smallest error, so k is at least
+    1). ``guard_spread=k``: at each forecast, a member more than k times the range of the outcomes known by then (once
+    ``min_history``, and at least two, are known) from the median of the members' forecasts is left out; the range is
+    a scale for growth rates and other stationary series, and grows with the sample for a trending level. Each guard acts only among three or more
+    members and only when it would leave out fewer than half of them. The weights are estimated again among the
+    members kept, and ``weights`` says in ``guarded`` which guard left a member out ("loss" or "spread"; "" kept). Both
+    keep one wild model from dragging a combination of many (IMFNow's guards of its ensemble, k = 3 there)."""
     from functools import reduce
 
     from ._version import __version__
@@ -2544,6 +2554,9 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
         raise SpecificationError("give at least two backtests to combine")
     members = _with_common_outturn(members, outturn)
     grid = _anchor_grid(anchor, members, anchor_history, anchor_step)
+    _check_guard("guard_loss", guard_loss, 1.0)
+    _check_guard("guard_spread", guard_spread, 0.0)
+    guarding = guard_loss is not None or guard_spread is not None
     keys = ["origin", "target", "horizon", "variable"]
     frames = []
     for i, bt in enumerate(members.values()):
@@ -2566,11 +2579,13 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
         combined, anchor_used = np.full(len(g), np.nan), np.zeros(len(g), int)
         for r in range(len(g)):
             known = np.array([t <= origins[r] for t in targets]) & np.isfinite(A) & np.all(np.isfinite(F), axis=1)
-            v, used = _combination_weights(method, F[known][:, inner], A[known], min_history)
+            kept, why = _guarded(F[r, inner], F[known][:, inner], A[known], min_history, guard_loss, guard_spread)
+            v, used = _combination_weights(method, F[known][:, inner][:, kept], A[known], min_history)
             w = np.zeros(k)
-            w[inner] = v
+            w[np.array(inner)[kept]] = v
+            guarded = dict(zip((names[i] for i in inner), why))
             if anchor is not None:
-                combined[r] = float(F[r, inner] @ v)
+                combined[r] = float(F[r, np.array(inner)[kept]] @ v)
                 a = names.index(anchor)
                 past = known & np.isfinite(combined)  # every earlier row's combination is already made (rows run by origin)
                 lam, anchor_used[r] = _anchor_weight(F[past, a], combined[past], A[past], grid, anchor_history)
@@ -2590,7 +2605,8 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
             weight_rows += [{"origin": row["origin"], "variable": variable, "horizon": int(horizon), "member": names[i],
                              "weight": float(w[i]), "history": used,
                              **({"anchor weight": float(w[names.index(anchor)]), "anchor history": int(anchor_used[r])}
-                                if anchor is not None else {})} for i in range(k)]
+                                if anchor is not None else {}),
+                             **({"guarded": guarded.get(names[i], "")} if guarding else {})} for i in range(k)]
     errors = pd.DataFrame(rows)
     order = [t - h for t, h in zip(errors["target"], errors["horizon"])]
     errors = errors.assign(_o=order).sort_values(["_o", "variable", "horizon"], kind="stable").drop(columns="_o").reset_index(drop=True)
@@ -2599,6 +2615,7 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                       spec={"what": "forecast combination", "members": names, "method": method, "min history": min_history,
                             **({"anchor": anchor, "anchor history": int(anchor_history), "anchor step": float(anchor_step)}
                                if anchor is not None else {}),
+                            **({"guards": {"loss": guard_loss, "spread": guard_spread}} if guarding else {}),
                             "re-estimates": {"over": "origins", "note": f"{len(names)} backtests combined"},
                             **({"outturn": _outturn_text(outturn)} if outturn is not None else
                                {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {})},
@@ -2618,6 +2635,40 @@ def _by_member(members: Mapping[str, Backtest], field: str) -> dict[str, Any] | 
     """A combination's members' ``backend`` or ``options``, by member (None when no member says)."""
     found = {name: getattr(bt.provenance, field, None) for name, bt in members.items()}
     return {"by member": found} if any(found.values()) else None
+
+
+def _check_guard(what: str, k: Any, least: float) -> None:
+    if k is None:
+        return
+    ok = not isinstance(k, bool) and isinstance(k, (int, float, np.integer, np.floating)) and np.isfinite(float(k)) and float(k) > 0
+    if not ok or float(k) < least:
+        floor = " of at least 1 (the member with the smallest error is never left out)" if least >= 1 else ""
+        raise SpecificationError(f"{what} must be a positive number{floor}, or None for no guard; not {k!r}")
+
+
+def _guarded(now: np.ndarray, past: np.ndarray, actual: np.ndarray, min_history: int, loss: float | None,
+             spread: float | None) -> tuple[np.ndarray, list[str]]:
+    """Which members a combination keeps at one forecast (a boolean mask) and why each one left out was ("loss",
+    "spread"; "" kept): from the members' forecasts now, their past forecasts and the past outcomes known. A guard
+    acts only among three or more members still kept, and only when it leaves out fewer than half of them."""
+    m = len(now)
+    kept, why = np.ones(m, bool), [""] * m
+
+    def drop(out: np.ndarray, reason: str) -> None:
+        out = out & kept
+        if int(kept.sum()) < 3 or 2 * int(out.sum()) >= int(kept.sum()):
+            return
+        for i in np.flatnonzero(out):
+            kept[i], why[i] = False, reason
+
+    if loss is not None and len(actual) >= max(int(min_history), 1):
+        mse = np.mean((actual[:, None] - past) ** 2, axis=0)
+        drop(mse > float(loss) * np.median(mse), "loss")
+    if spread is not None and len(actual) >= max(int(min_history), 2):
+        width = float(np.ptp(actual))
+        if width > 0:
+            drop(np.abs(now - np.median(now[kept])) > float(spread) * width, "spread")
+    return kept, why
 
 
 def _anchor_grid(anchor: str | None, members: Mapping[str, Backtest], history: int, step: float) -> np.ndarray:

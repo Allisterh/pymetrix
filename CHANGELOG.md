@@ -12,6 +12,12 @@
   `anchor weight` and `anchor history`. After the AR-anchored ensemble of IMFNow, the IMF's nowcasting framework in
   R (Abdel-Latif, Centorrino and Dovi 2026), there chosen from pseudo-out-of-sample errors, here in real time.
   Nothing changes without `anchor`.
+- **Guards for forecast combinations.** `combine_forecasts(..., guard_loss=k, guard_spread=k)` (advanced fields of
+  Forecast → Combine forecasts…) leave a member out of the combination at an origin when its mean squared error so far
+  is more than k times the members' median, or when its forecast is more than k times the range of past outcomes from
+  the members' median forecast. Each acts only among three or more members, only on a minority of them, and once
+  `min_history` outcomes are known; the anchor is never guarded. The weights table says in `guarded` which guard left
+  a member out. After IMFNow's guards of its ensemble. Off by default.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

@@ -422,6 +422,60 @@ def test_anchored_combination_starts_unanchored_and_prefers_the_smaller_weight(b
         combine_forecasts({"ols": eq, "var": var}, anchor="ols", anchor_history=0)
 
 
+
+def _shifted(bt, shift, label, where=None):
+    """A copy of a backtest whose forecasts are moved by ``shift`` (at the origins ``where``, or all)."""
+    from dataclasses import replace
+
+    e = bt.errors.copy()
+    rows = e["origin"].isin(where) if where is not None else np.ones(len(e), bool)
+    e.loc[rows, "forecast"] += shift
+    e["error"] = e["actual"] - e["forecast"]
+    return replace(bt, errors=e, label=label)
+
+
+def test_combination_guards_leave_out_a_wild_member(backtests):
+    from pymetrix.forecasting import _guarded
+
+    eq, var, bvar = backtests
+    bad = _shifted(var, 25.0, "bad")  # always far off: its error so far is many times the others'
+    members = {"ols": eq, "var": var, "bvar": bvar, "bad": bad}
+    plain = combine_forecasts(members, method="equal")
+    cb = combine_forecasts(members, method="equal", guard_loss=3)
+    w = cb.weights.set_index(["origin", "variable", "horizon", "member"])
+    later = cb.weights[cb.weights["history"] >= 4]
+    assert len(later) and (later[later["member"] == "bad"]["guarded"] == "loss").all()
+    assert (later[later["member"] == "bad"]["weight"] == 0).all()
+    assert (later[later["member"] != "bad"]["guarded"] == "").all()
+    early = cb.weights[cb.weights["history"] < 4]  # before min_history outcomes: no loss guard
+    assert (early["guarded"] == "").all() and np.allclose(early["weight"], 0.25)
+    row = cb.errors[cb.errors["origin"] == later["origin"].iloc[-1]].iloc[0]
+    key = (row["origin"], row["variable"], row["horizon"])
+    others = [b.errors.set_index(["origin", "variable", "horizon"]).loc[key, "forecast"] for b in (eq, var, bvar)]
+    assert row["forecast"] == pytest.approx(np.mean(others), abs=1e-9)  # equal weights among the three kept
+    assert w.loc[key + ("ols",), "weight"] == pytest.approx(1 / 3, abs=1e-12)
+    assert "guarded" not in plain.weights.columns and cb.provenance.spec["guards"] == {"loss": 3, "spread": None}
+    assert np.sqrt(np.mean(cb.errors["error"] ** 2)) < np.sqrt(np.mean(plain.errors["error"] ** 2))
+
+    spike = _shifted(var, 1000.0, "spike", where=["2021Q1"])  # one wild forecast (the series are levels), otherwise the VAR's
+    sp = combine_forecasts({"ols": eq, "var": var, "bvar": bvar, "spike": spike}, guard_spread=3)
+    flagged = sp.weights[sp.weights["guarded"] == "spread"]
+    assert set(flagged["member"]) == {"spike"} and set(flagged["origin"]) == {"2021Q1"}
+
+    # by hand: a minority among three or more, never the anchor, never the best member
+    now, past, y = np.array([0.0, 0.1, 9.0]), np.array([[0.0, 0.1, 5.0]] * 4), np.zeros(4)
+    assert _guarded(now, past, y, 4, 3.0, None)[1] == ["", "", "loss"]
+    assert _guarded(now[:2], past[:, :2], y, 4, 3.0, None)[1] == ["", ""]  # two members: no guard
+    assert _guarded(np.array([0.0, 9.0, 9.0]), np.array([[0.0, 5.0, 5.0]] * 4), y, 4, 1.0, None)[1] == ["", "", ""]  # not a minority
+    assert _guarded(now, past, np.array([0.0, 1.0, 0.0, 1.0]), 4, None, 3.0)[1] == ["", "", "spread"]  # 9 is > 3 x range 1 from median 0.1
+    with_anchor = combine_forecasts({"bad": bad, "ols": eq, "var": var, "bvar": bvar}, anchor="bad", guard_loss=3)
+    assert (with_anchor.weights["guarded"][with_anchor.weights["member"] == "bad"] == "").all()  # the anchor is never guarded
+    with pytest.raises(SpecificationError, match="at least 1"):
+        combine_forecasts(members, guard_loss=0.5)
+    with pytest.raises(SpecificationError, match="guard_spread"):
+        combine_forecasts(members, guard_spread=-1)
+
+
 def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
     from pymetrix.commands import CombineForecasts, CompareBacktests, CompareManyForecasts, PlotBacktests, Session
 
@@ -430,6 +484,7 @@ def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
     session.objects.update({"data": macro, "ols": eq, "var": var, "bvar": bvar})
     steps = [CombineForecasts("ols, var, bvar", "inverse_mse", name="combo"),
              CombineForecasts("ols, var, bvar", "equal", name="anchored", anchor="ols", anchor_history=6),
+             CombineForecasts("ols, var, bvar", "equal", name="guarded", guard_loss=2.0, guard_spread=3.0),
              CompareBacktests("ols", "var", "c", 1, "giacomini-white", name="gw"),
              CompareBacktests("ols", "var", "c", 2, "diebold-mariano", "crps", name="dm"),
              CompareBacktests("ols", "var", "c", 1, "encompassing", name="enc")]
@@ -439,7 +494,7 @@ def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
         session.run(step)
     namespace = dict(session.namespace) | {"ols": eq, "var": var, "bvar": bvar}
     exec("\n".join(r.code for r in session.history), namespace)  # the script, as History shows it
-    for name in ("combo", "anchored"):
+    for name in ("combo", "anchored", "guarded"):
         assert namespace[name].errors["forecast"].equals(session[name].errors["forecast"]), name
     assert session["anchored"].weights["anchor weight"].max() > 0
     for name in ("gw", "dm", "enc"):
@@ -448,6 +503,8 @@ def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
         assert namespace["mcs"].rows == session["mcs"].rows
     assert CombineForecasts("ols", "equal").validate(session) == ["name at least 2 backtests, separated by commas"]
     assert CombineForecasts("ols, var", anchor="bvar").validate(session) == ["the anchor bvar is not one of the backtests combined"]
+    assert CombineForecasts("ols, var, bvar", guard_loss=0.5).validate(session) == [
+        "the loss guard is at least 1 (or 0 for none): the member with the smallest error is never left out"]
     assert PlotBacktests("").validate(session) == ["name a backtest"]  # one is enough: not "at least 1 backtests"
     assert "no object named 'nope'" in CompareBacktests("ols", "nope", "c").validate(session)
 
