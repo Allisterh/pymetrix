@@ -709,7 +709,7 @@
    269.5
   ],
   "ar_parameter": 0.84,
-  "ar_parameter_note": "The table's column heading prints 'Benchmarked Data (Ø = 0.8)'; the box below it says 'In this example, we use the value 0.84 for the AR parameter' and every printed figure follows from 0.84 (with 0.8 the quarters miss by up to 0.32). 0.84 is the value paragraph 6.59 recommends.",
+  "ar_parameter_note": "The table's column heading prints 'Benchmarked Data (\u00d8 = 0.8)'; the box below it says 'In this example, we use the value 0.84 for the AR parameter' and every printed figure follows from 0.84 (with 0.8 the quarters miss by up to 0.32). 0.84 is the value paragraph 6.59 recommends.",
   "benchmarked": [
    247.7,
    248.4,
@@ -808,6 +808,298 @@
    "annual_bi_ratios": 4,
    "growth": 1,
    "extrapolation": 4
+  }
+ },
+ "reconciliation": {
+  "examples": "6.5 (inputs), 6.6 (multivariate proportional Denton), 6.9 (its reconciled-to-indicator ratios); chapter 6, pp. 112-116",
+  "first_quarter": "2010Q1",
+  "first_year": "2010",
+  "components": {
+   "a": [
+    7.0,
+    7.2,
+    8.1,
+    7.5,
+    8.5,
+    7.8,
+    8.1,
+    8.4
+   ],
+   "b": [
+    18.0,
+    19.5,
+    19.0,
+    19.7,
+    18.5,
+    19.0,
+    20.3,
+    20.0
+   ],
+   "c": [
+    1.5,
+    1.8,
+    2.0,
+    2.5,
+    2.0,
+    1.5,
+    1.7,
+    2.0
+   ]
+  },
+  "total": [
+   27.1,
+   29.8,
+   29.9,
+   31.2,
+   29.3,
+   27.9,
+   30.9,
+   31.7
+  ],
+  "total_annual_printed": [
+   118.0,
+   119.9
+  ],
+  "annual": {
+   "a": [
+    30.0,
+    30.6
+   ],
+   "b": [
+    80.0,
+    81.2
+   ],
+   "c": [
+    8.0,
+    8.1
+   ]
+  },
+  "reconciled": {
+   "a": [
+    7.1,
+    7.3,
+    8.1,
+    7.4,
+    8.1,
+    7.2,
+    7.5,
+    7.8
+   ],
+   "b": [
+    18.5,
+    20.6,
+    19.8,
+    21.1,
+    19.1,
+    19.1,
+    21.4,
+    21.6
+   ],
+   "c": [
+    1.5,
+    1.8,
+    2.0,
+    2.6,
+    2.2,
+    1.7,
+    1.9,
+    2.3
+   ]
+  },
+  "reconciled_to_indicator": {
+   "a": [
+    1.016,
+    1.02,
+    1.0,
+    0.993,
+    0.95,
+    0.92,
+    0.929,
+    0.932
+   ],
+   "b": [
+    1.027,
+    1.057,
+    1.04,
+    1.073,
+    1.031,
+    1.004,
+    1.057,
+    1.08
+   ],
+   "c": [
+    0.998,
+    1.009,
+    1.024,
+    1.055,
+    1.09,
+    1.116,
+    1.14,
+    1.153
+   ]
+  },
+  "two_step": {
+   "note": "Examples 6.7-6.9's two-step procedure (univariate proportional Denton, then per-year balancing minimising sum ((R - B) / B)^2, equation 22); not offered by reconcile: transcribed for when it is",
+   "benchmarked": {
+    "a": [
+     7.2,
+     7.3,
+     8.1,
+     7.4,
+     8.1,
+     7.3,
+     7.5,
+     7.7
+    ],
+    "b": [
+     18.9,
+     20.5,
+     19.9,
+     20.6,
+     19.3,
+     19.8,
+     21.2,
+     20.8
+    ],
+    "c": [
+     1.5,
+     1.8,
+     2.1,
+     2.6,
+     2.2,
+     1.7,
+     1.9,
+     2.3
+    ]
+   },
+   "reconciled": {
+    "a": [
+     7.1,
+     7.3,
+     8.1,
+     7.4,
+     8.1,
+     7.2,
+     7.5,
+     7.8
+    ],
+    "b": [
+     18.5,
+     20.6,
+     19.7,
+     21.1,
+     19.1,
+     19.1,
+     21.5,
+     21.6
+    ],
+    "c": [
+     1.5,
+     1.8,
+     2.0,
+     2.6,
+     2.2,
+     1.7,
+     1.9,
+     2.3
+    ]
+   },
+   "reconciled_to_indicator": {
+    "a": [
+     1.015,
+     1.02,
+     1.001,
+     0.993,
+     0.951,
+     0.923,
+     0.928,
+     0.929
+    ],
+    "b": [
+     1.027,
+     1.058,
+     1.039,
+     1.073,
+     1.031,
+     1.003,
+     1.057,
+     1.081
+    ],
+    "c": [
+     0.999,
+     1.009,
+     1.024,
+     1.055,
+     1.089,
+     1.115,
+     1.141,
+     1.155
+    ]
+   },
+   "bi_ratios": {
+    "a": [
+     1.024,
+     1.017,
+     1.004,
+     0.984,
+     0.957,
+     0.936,
+     0.923,
+     0.916
+    ],
+    "b": [
+     1.051,
+     1.051,
+     1.05,
+     1.048,
+     1.046,
+     1.044,
+     1.043,
+     1.042
+    ],
+    "c": [
+     1.002,
+     1.009,
+     1.026,
+     1.052,
+     1.091,
+     1.12,
+     1.14,
+     1.15
+    ]
+   },
+   "reconciled_to_benchmark": {
+    "a": [
+     0.992,
+     1.003,
+     0.997,
+     1.009,
+     0.994,
+     0.986,
+     1.005,
+     1.014
+    ],
+    "b": [
+     0.977,
+     1.006,
+     0.99,
+     1.024,
+     0.985,
+     0.961,
+     1.014,
+     1.037
+    ],
+    "c": [
+     0.998,
+     1.0,
+     0.998,
+     1.002,
+     0.998,
+     0.996,
+     1.001,
+     1.004
+    ]
+   }
   }
  }
 }

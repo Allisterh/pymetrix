@@ -373,7 +373,9 @@ blocking you, say so: that is how priorities get set.
 - **Temporal disaggregation and reconciliation:** Chow-Lin, Fernández, Litterman and Denton-Cholette are checked
   against R's tempdisagg 1.2.0 (recorded output); Cholette-Dagum against the IMF QNA Manual's Example 6.3; soft
   constraints, seasonal-difference Denton and reconciliation against formulas written in the tests, not another
-  package. Minimum-RSS rho is tempdisagg's Ecotrim variant (the correlation matrix); its Quilis variant (the covariance
+  package (the multivariate proportional Denton also against the QNA Manual's Example 6.6). The Manual's two-step
+  reconciliation (Examples 6.7 and 6.8: univariate Denton, then balancing each year by minimising
+  sum ((R - B) / B)^2) is not offered: `reconcile`'s least-squares divides by B, not B squared. Minimum-RSS rho is tempdisagg's Ecotrim variant (the correlation matrix); its Quilis variant (the covariance
   matrix) and the original Denton (fixed first period) are not offered, and minimum RSS needs exact constraints
   unless rho is fixed. Soft constraints take one standard deviation per low-frequency value
   (no correlated errors) in the data's units; for Denton it is a penalty against the Denton criterion, whose scale for
