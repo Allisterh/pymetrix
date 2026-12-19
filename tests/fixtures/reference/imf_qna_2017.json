@@ -939,7 +939,7 @@
    ]
   },
   "two_step": {
-   "note": "Examples 6.7-6.9's two-step procedure (univariate proportional Denton, then per-year balancing minimising sum ((R - B) / B)^2, equation 22); not offered by reconcile: transcribed for when it is",
+   "note": "Examples 6.7-6.9's two-step procedure: univariate proportional Denton, then per-year balancing minimising sum ((R - B) / B)^2 (equation 22; reconcile(method=\"relative\"))",
    "benchmarked": {
     "a": [
      7.2,
