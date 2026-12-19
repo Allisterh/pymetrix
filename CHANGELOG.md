@@ -27,6 +27,27 @@
   is added and, where the residual variance is estimated, its own (t bounds; multivariate t draws). Rho is taken as
   known. Checked against the conditioning kernel and by Monte Carlo coverage on simulated data. Denton refuses (it has
   no model). The result's window has an Intervals view.
+- **`pseudo_disaggregation`: how good a disaggregation is, on your data.** A series observed at the high frequency
+  is aggregated, withheld from every method and compared with each reconstruction: level and growth RMSE, MAE and
+  bias, growth correlation and volatility ratio, autocorrelation and cross-correlation distortion, directions and
+  turning points matched, spectral distortion, the benchmarks' gap, interval coverage and interval score, and the
+  extrapolated periods' errors and revisions. `Scarcity(years=, noise=, withhold=)` scenarios with replications and
+  Monte Carlo standard errors; `summary()`, `compare()`, `table()`, `mcse()`, `plot()`. Diagnostics that need a long
+  sample are left blank on a short one, with a note. `disaggregation_metrics(estimate, actual)` computes the statistics
+  for any two series.
+- **Indicator provenance and overlap.** `FittedDisaggregation.to_dataset` records what the series was built from
+  (`Variable.extra["disaggregation"]`: indicators, lags, transformations, method; `derived_from` says it in words),
+  and the new `Reconciliation.to_dataset` the series each was reconciled with (`links()`). `indicator_overlap(model,
+  data)` lists direct, lagged and transformed overlap between a model's regressors and its dependent variable's
+  indicators, indicators shared with a reconstructed regressor, dependence through an accounting identity and through
+  a common input. `Equation.fit` runs the check and records any overlap as an `IndicatorOverlapWarning` in
+  `provenance.warnings` (and so in its summary): a caution about possible circularity, never an error.
+- **`study.recovery(model)` and `Paths.propagate(model, data)`.** A regression on each reconstruction against the same
+  regression on the withheld series; and a regression on each simulated history, as a `PathSensitivity` (spread
+  between draws, standard errors within them). Rubin's rules (`combined()`) are applied only when the draws include
+  the parameters and every analysis variable was an indicator; otherwise the result is labelled a sensitivity analysis
+  and says why. A slow Monte Carlo test shows interpolation attenuating a regressor left out of the indicators, and
+  Rubin's intervals covering near the nominal rate where the point path's do not.
 - **`Paths`:** draws of one or more series, each meeting its hard constraints: `frame()`, `mean()`, `quantiles()`,
   `check()`, `to_dataset(high, draw=)` (flagged estimated), `summary()`, `plot()`, with the seed in the provenance.
   `Reconciliation.draws(draws, seed=0)` draws them from a reconciliation made with `covariance=`.

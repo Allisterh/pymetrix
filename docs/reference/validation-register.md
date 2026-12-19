@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-480 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+480 checks of 275 estimators and functions; 10 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -115,6 +115,7 @@ Each row is one test that checks an estimator or function against something outs
 | `did` | hand calculation (difference of means) | estimate | 1e-10 | `tests/test_treatment.py::test_twfe_is_the_difference_in_differences_of_means` |  |
 | `diebold_mariano` | scipy.stats t-test of the loss differential; the small-sample factor by its formula | statistic and p-value | default | `tests/test_forecasting.py::test_diebold_mariano` |  |
 | `diffusion` | closed form (the exact CIR transition density) | log likelihood and estimates | 1e-10 | `tests/test_diffusion.py::test_cir` |  |
+| `disaggregation_metrics` | none | error statistics computed from their definitions; tested on cases with known answers |  |  |  |
 | `dml_sensitivity` | DoubleML sensitivity_analysis | bounds and robustness values | 1e-8 | `tests/test_double_ml.py::test_sensitivity_against_the_doubleml_package` | ml; test only: doubleml |
 | `double_ml` | DoubleML DoubleMLPLR | estimate and standard error | 1e-8 | `tests/test_double_ml.py::test_against_the_doubleml_package` | ml; test only: doubleml |
 | `double_ml` | hand loop over the folds | estimate and standard error | 1e-12 | `tests/test_double_ml.py::test_cross_fitted_plr_by_hand` |  |
@@ -196,6 +197,7 @@ Each row is one test that checks an estimator or function against something outs
 | `HP` | statsmodels hpfilter, bkfilter, cffilter | trends and cycles | default | `tests/test_filters.py::test_match_statsmodels` |  |
 | `implicit_deflator` | hand calculation (nominal x 100 / price index; 100 nominal / real) | real values and the deflator | 1e-12 | `tests/test_indexnumbers.py::test_deflate_by_hand` |  |
 | `inar` | the likelihood by hand and recovery from simulation | log likelihood; parameters within 3 s.e. | 1e-10 | `tests/test_count_series.py::test_inar` |  |
+| `indicator_overlap` | none | a metadata check (which series were built from which), not an estimator: nothing to compare |  |  |  |
 | `indirect_inference` | closed form (GBM) | estimates | 0.02 | `tests/test_simulation_estimators.py::test_gbm_by_indirect_inference_is_the_closed_form` |  |
 | `indirect_inference` | statsmodels ARIMA maximum likelihood | MA(1) estimates | 1.5 s.e. | `tests/test_simulation_estimators.py::test_ma1_by_indirect_inference_and_emm_near_ml` |  |
 | `interactive_fe` | hand loops of the bias formula | bias-corrected coefficients | 1e-10 | `tests/test_interactive_fe.py::test_bias_correction_against_the_formula_with_loops` |  |
@@ -323,6 +325,7 @@ Each row is one test that checks an estimator or function against something outs
 | `price_index` | hand calculation of the Lowe and Young formulas (ILO et al. CPI Manual 2020, paragraphs 9.53-9.58) and of price-updating weights (Table 9.2's method) | Lowe and Young indices with a weight period other than the price reference period; price-updated weights | 1e-12 | `tests/test_indexnumbers.py::test_lowe_and_young_by_hand` |  |
 | `price_update_weights` | published (ILO et al. CPI Manual 2020, Table 9.2, p. 204: updating weights for price change from the weight reference period) | update factors, updated and normalised weights of the Bread & Cereals and Meat items and groups | half the last printed digit plus the printed inputs' rounding carried through | `tests/test_cpi_manual_examples.py::test_price_updating_reproduces_table_9_2` |  |
 | `Probit` | statsmodels Logit, Probit, Poisson | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_single_equation.py::test_ml_matches_statsmodels` |  |
+| `pseudo_disaggregation` | none | an evaluation harness: it runs the disaggregation methods (themselves matched to tempdisagg) on withheld data; its statistics are tested on cases with known answers and by Monte Carlo |  |  |  |
 | `pymetrix_finance.black_litterman` | published (He and Litterman 1999, Table 1 and the first view: seven countries' equity markets) | equilibrium returns and returns with the view | 0.05 (one decimal, in percent) | `packages/pymetrix-finance/tests/test_finance_outside.py::test_black_litterman_against_he_and_litterman` | finance |
 | `pymetrix_finance.copula` | statsmodels ClaytonCopula, GumbelCopula, StudentTCopula, GaussianCopula | the log densities the fits maximise | 1e-12 | `packages/pymetrix-finance/tests/test_finance_outside.py::test_copula_densities_against_statsmodels` | finance |
 | `pymetrix_finance.factor_model` | statsmodels OLS, cov_type HAC (Newey-West, floor(4 (T/100)^(2/9)) lags, use_correction); the GRS statistic's closed form, (T - N - L) / N a' S^-1 a / (1 + m' W^-1 m) with S and W the residuals' and factors' maximum-likelihood covariances, against F(N, T - N - L) | alphas, betas, their standard errors; the GRS statistic and p-value | 1e-10 | `packages/pymetrix-finance/tests/test_finance_references.py::test_the_factor_model_is_statsmodels_ols_and_the_grs_formula` | finance |

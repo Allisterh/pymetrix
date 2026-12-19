@@ -1440,6 +1440,28 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     is refused. Given the components' fits as the covariance (covariance=fits), each
     component is reconciled with what its own disaggregation knows: the most uncertain
     quarters move most, and the annual values hold without being imposed again.
+
+    How good is a method on your data? pseudo_disaggregation(quarterly, [methods]) takes a
+    series observed every quarter, aggregates it to years, withholds the quarters from every
+    method and compares each reconstruction with them: level and growth errors, bias,
+    correlation and volatility of growth rates, turning points, autocorrelation and spectral
+    distortion (left blank on a short sample, with a note), interval coverage and score.
+    Scarcity(years=10), Scarcity(noise=0.02) and Scarcity(withhold=2) give the methods fewer
+    years, noisy indicators or the last years kept back (extrapolation and its revision).
+    Annual fit is not quarterly accuracy: judge methods on the withheld quarters.
+    disaggregation_metrics(estimate, actual) gives the same statistics for any two series.
+
+    A disaggregated series carries its indicators. A regression of quarterly GDP, built from
+    credit, on credit partly recovers the interpolation, not behaviour. The series written by
+    fit.to_dataset records its indicators, their lags and transformations (and a reconciled
+    one, the series it was reconciled with), and Equation.fit says so in its warnings when a
+    regressor overlaps them; indicator_overlap("y ~ credit", data) lists every overlap:
+    direct, lagged, transformed, shared, through an accounting identity or a common input.
+    Each is possible circularity to look at, not proof that the regression is wrong.
+    study.recovery("y ~ g") compares a regression on the reconstructions with the same one on
+    the withheld quarters; paths.propagate("y ~ credit", data) estimates it on each simulated
+    history. It applies Rubin's rules only when the draws include the parameters and every
+    regressor was an indicator; otherwise it is labelled a sensitivity analysis.
     """, ("Chow, G. C. and Lin, A.-L. (1971). Best linear unbiased interpolation, distribution, and extrapolation of time series by related series. Review of Economics and Statistics 53(4), 372-375. doi:10.2307/1928739",
           "Fernández, R. B. (1981). A methodological note on the estimation of time series. Review of Economics and Statistics 63(3), 471-476. doi:10.2307/1924371",
           "Denton, F. T. (1971). Adjustment of monthly or quarterly series to annual totals: an approach based on quadratic minimization. Journal of the American Statistical Association 66(333), 99-102. doi:10.1080/01621459.1971.10482227",
@@ -1449,7 +1471,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
           "Litterman, R. B. (1983). A random walk, Markov model for the distribution of time series. Journal of Business & Economic Statistics 1(2), 169-173. doi:10.1080/07350015.1983.10509336",
           "Di Fonzo, T. and Marini, M. (2011). Simultaneous and two-step reconciliation of systems of time series: methodological and practical issues. Journal of the Royal Statistical Society, Series C (Applied Statistics) 60(2), 143-164. doi:10.1111/j.1467-9876.2010.00733.x",
           "Stone, R., Champernowne, D. G. and Meade, J. E. (1942). The precision of national income estimates. Review of Economic Studies 9(2), 111-125. doi:10.2307/2967664",
-          "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028"),
+          "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028",
+          "Rubin, D. B. (1987). Multiple Imputation for Nonresponse in Surveys. Wiley. doi:10.1002/9780470316696",
+          "Gneiting, T. and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 359-378. doi:10.1198/016214506000001437"),
           ("seasonal-adjustment",))
 add_topic("midas", "MIDAS: mixed-frequency regression", """
     Monthly indicators (industrial production, retail sales, surveys) arrive long before

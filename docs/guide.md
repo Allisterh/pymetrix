@@ -1997,6 +1997,60 @@ error included (`{c: f.covariance(parameters=True)}`), or coefficients estimated
 
 **Data → Transform → Reconcile components…** in the app.
 
+### How good is a disaggregation, and what does it do to a regression?
+
+A method that meets the annual values exactly can still get the quarters wrong. `pseudo_disaggregation` takes a
+series you observe every quarter, aggregates it to years, withholds the quarters from every method, reconstructs them
+and compares:
+
+```python
+study = pseudo_disaggregation(quarterly, [TemporalDisaggregation("gdp ~ ip + emp"),
+                                          TemporalDisaggregation("gdp ~ ip", method="fernandez"),
+                                          TemporalDisaggregation("gdp ~ ip", method="denton")],
+                              scenarios=[Scarcity(), Scarcity(years=10), Scarcity(withhold=2),
+                                         Scarcity(noise=0.02, name="noisy ip")], replications=50, seed=1)
+study.summary()                  # level and growth RMSE, bias, growth correlation, volatility, coverage, interval score
+study.compare("growth_rmse")     # each method against the first, scenario by scenario
+study.table(); study.mcse()      # every statistic, and its Monte Carlo standard error over replications
+study.plot()                     # the withheld quarters against each reconstruction
+disaggregation_metrics(estimate, actual)   # the same statistics for any two series
+```
+
+The statistics: level and growth-rate RMSE, MAE and bias; the correlation and volatility ratio of growth rates; the
+distortion of their autocorrelations and of their cross-correlations with the first indicator; the share of growth
+directions and turning points matched; spectral distortion and the ratio of within-year power; the benchmarks'
+largest gap; interval coverage and the interval score (Gneiting and Raftery 2007) for methods with intervals; and,
+when years are withheld, the extrapolated quarters' errors (forecast accuracy) and their revision once the years are
+known. Autocorrelations need 20 growth rates, spectra 40, turning points 4; a shorter sample leaves them blank and the
+summary says why. `Scarcity(years=)` keeps only the last years, `noise=` adds measurement error to the indicators
+(relative to their level, drawn afresh in each replication) and `withhold=` keeps the last years back. Scenarios
+without noise are run once, since every replication would be the same. Judge methods on the withheld quarters, not on
+their annual fit.
+
+A disaggregated series carries its indicators. Quarterly GDP built from credit, regressed on credit, partly recovers
+the interpolation rather than behaviour; a regressor left out of the interpolation has its coefficient pulled towards
+zero. `to_dataset` records what each series was built from (`Variable.extra["disaggregation"]`: the indicators,
+their lags and transformations), as does `Reconciliation.to_dataset` (the series reconciled together). Estimated on
+such data, `Equation.fit` puts any overlap in its warnings, and so in its summary. `indicator_overlap` lists them:
+
+```python
+data = fit.to_dataset(quarterly)
+indicator_overlap("gdp ~ credit + rate", data)   # direct, lagged, transformed, shared, accounting, common input
+study.recovery("gdp ~ rate")                     # the regression on each reconstruction against the withheld truth
+paths.propagate("gdp ~ ip + emp", quarterly)     # the regression on each simulated history
+```
+
+An overlap is possible circularity to look at, not proof that the regression is wrong. `recovery` gives each
+coefficient's difference from the estimate on the withheld quarters. `Paths.propagate` gives the spread of the
+estimates between simulated histories next to their standard errors within them. It applies Rubin's rules
+(`combined()`: the total standard error, its degrees of freedom, the fraction of missing information) only when the
+draws include the parameters (`draws(parameters=True)`) and every regressor was an indicator of the disaggregation.
+Otherwise the result is labelled a sensitivity analysis and says why: a regressor the imputation did not condition on
+has its relationship with the drawn series attenuated, so the between-draw spread is not an imputation variance. In
+simulations (y = 10 + x + 0.5z + e, observed annually), interpolating with x alone pulled z's coefficient to about
+0.46, interpolating with x and z did not. Over 120 replications, Rubin's 90% intervals from 30 draws covered the true
+0.5 86% of the time, against 56% for the point path's own standard errors.
+
 ## MIDAS and nowcasts
 
 ```python

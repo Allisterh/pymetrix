@@ -308,6 +308,12 @@ class Equation:
         if caught and getattr(fit, "provenance", None) is not None:  # warnings belong to the result, not just the console
             new = tuple(w for w in caught if w not in fit.provenance.warnings)  # a backend adapter may have recorded some already
             object.__setattr__(fit, "provenance", replace(fit.provenance, warnings=(*fit.provenance.warnings, *new)))
+        if getattr(fit, "provenance", None) is not None and _reconstructed(self, data):  # D11: a caution, not an error
+            from ..disaggregation_study import overlap_warnings
+
+            new = tuple(w for w in overlap_warnings(self, data) if w not in fit.provenance.warnings)
+            if new:
+                object.__setattr__(fit, "provenance", replace(fit.provenance, warnings=(*fit.provenance.warnings, *new)))
         converged = (getattr(fit, "extra", None) or {}).get("converged")
         if converged is not None and getattr(fit, "provenance", None) is not None:  # iterative estimators say whether they did
             object.__setattr__(fit, "provenance", replace(fit.provenance, converged=bool(converged)))
@@ -465,3 +471,20 @@ def _cluster_counts(method: Any, data: Dataset, resid: Any) -> dict[str, int] | 
             return None
         out[str(level)] = int(values.nunique(dropna=True))
     return out
+
+
+def _reconstructed(eq: Equation, data: Any) -> bool:
+    """Whether any series of ``eq`` carries a disaggregation or reconciliation record (``Variable.extra``), so the
+    indicator-overlap check has something to read; quick, so that every other fit pays nothing for it."""
+    variables = getattr(data, "variables", None)
+    if not variables:
+        return False
+    try:
+        names = eq.variables()
+    except Exception:  # noqa: BLE001 - an equation that cannot list its series: nothing to check
+        return False
+    for n in names:
+        extra = getattr(variables.get(n), "extra", None)
+        if extra and ("disaggregation" in extra or "reconciliation" in extra):
+            return True
+    return False

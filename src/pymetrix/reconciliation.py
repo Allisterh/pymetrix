@@ -734,6 +734,59 @@ class Reconciliation:
         return Paths(values, c.names, c.index, y, seed, (), "Reconciliation (covariance)", c.A, c.b,
                      ("The covariance's parameters are taken as known",), replace_seed(self.provenance, seed))
 
+    def links(self) -> dict[str, list[str]]:
+        """For each reconciled series, the other series it shares a constraint with (an identity or a total): the
+        series whose data moved it, and so an indirect dependence of each on the others' indicators."""
+        out: dict[str, set[str]] = {n: set() for n in self.series.columns}
+        c = self.constraints
+        if c is not None and len(c.names):
+            used = np.column_stack([np.any(c.G[:, c.positions(n)] != 0, axis=1) for n in c.names])
+            for row in used:
+                names = [n for n, u in zip(c.names, row, strict=True) if u]
+                for n in names:
+                    out.setdefault(n, set()).update(m for m in names if m != n)
+        if self.total is not None:
+            total = str(self.total.name)
+            out[total] = set(self.components)
+            for n in self.components:
+                out.setdefault(n, set()).update({total, *(m for m in self.components if m != n)})
+        return {n: sorted(v) for n, v in out.items()}
+
+    def to_dataset(self, high: Dataset, *, flags: bool = True) -> Dataset:
+        """``high`` with the reconciled series (and the total) written over their periods, flagged ``estimated``
+        where they moved. Each series' ``extra["reconciliation"]`` records the constraints it met and the series it
+        is tied to through them (``links``), which ``indicator_overlap`` reads as an indirect dependence; a
+        disaggregation record already on the series is kept."""
+        from dataclasses import replace
+
+        from .data import Dataset
+        from .metadata import Status
+
+        frame = self.frame
+        span = (frame.index[0], frame.index[-1])
+        out = high.with_series(within=span, **{str(c): frame[c] for c in frame.columns})
+        variables = dict(out.variables)
+        links = self.links()
+        groups = sorted(set(self.constraints.groups)) if self.constraints is not None else []
+        for c in frame.columns:
+            name = str(c)
+            v = variables[name]
+            old = high.variables.get(name) if name in high.names else None
+            extra = {**dict(old.extra or {}), **dict(v.extra or {})} if old is not None else dict(v.extra or {})
+            extra["reconciliation"] = {"method": self.method, "constraints": groups, "linked": links.get(name, []),
+                                       "fixed": name in self.fixed}
+            variables[name] = replace(v, extra=extra, derived_from=(old.derived_from if old is not None else None) or v.derived_from)
+        frame_flags = out.flags
+        if flags:
+            frame_flags = out.flags.copy() if out.flags is not None else pd.DataFrame(index=out.frame.index)
+            moved = self.adjustments.abs() > 1e-9 * np.maximum(1.0, self.preliminary.abs())  # rounding is not a move
+            for c in self.series.columns:
+                if str(c) not in frame_flags.columns:
+                    frame_flags[str(c)] = pd.Series(None, index=out.frame.index, dtype=object)
+                rows = moved.index[moved[c].to_numpy()]
+                frame_flags.loc[frame_flags.index.intersection(rows), str(c)] = Status.ESTIMATED.value
+        return Dataset(out.frame, out.axes, variables, frame_flags, out.meta)
+
     @property
     def check(self) -> float:
         """The largest gap from the constraints the reconciled series must meet (zero up to rounding)."""

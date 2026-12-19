@@ -102,6 +102,8 @@ NO_ICON: dict[str, str] = {
     "OptionValuation": "the finance plugin's result: the generic icon",
     "PanelDecomposition": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "Paths": "the generic icon (not in ui.icons.CLASS_KINDS)",
+    "PathSensitivity": "the generic icon (not in ui.icons.CLASS_KINDS)",
+    "DisaggregationStudy": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "PanelMeanGroup": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "PartiallyLinear": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "Performance": "the finance plugin's result: the generic icon",

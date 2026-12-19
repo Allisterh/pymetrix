@@ -803,7 +803,8 @@ class FittedDisaggregation:
         notes = (f"Rho held at {self.rho:.4g}; residual variance {sigma2:.4g} ({df} degrees of freedom)",)
         name = str(self.series.name)
         return Paths(values, (name,), pd.PeriodIndex(self.series.index), y, seed, drawn, f"TemporalDisaggregation ({self.spec.method})",
-                     self.C[hard], self.low_values[hard], notes, replace_seed(self.provenance, seed))
+                     self.C[hard], self.low_values[hard], notes, replace_seed(self.provenance, seed),
+                     tuple(self.indicator_record()["indicators"]))
 
     @property
     def check(self) -> float:
@@ -880,12 +881,39 @@ class FittedDisaggregation:
                      index=[str(i) for i in self.low_index], index_name="period",
                      title=f"Temporal disaggregation diagnostics: {self.spec.formula}", notes=notes)
 
+    def indicator_record(self) -> dict[str, Any]:
+        """What the series was built from, machine-readable (``to_dataset`` keeps it in the series' ``Variable.extra``
+        as ``"disaggregation"``, where ``indicator_overlap`` and ``Equation.fit`` read it): the target and its
+        benchmarks, the method, the indicator series, and each term's series, lags and whether it transforms them."""
+        from .estimation.equation import Equation
+        from .expr.nodes import Name
+
+        eq = Equation(self.spec.formula)
+        terms = []
+        for t in eq.terms:
+            refs = sorted(t.expr.refs(), key=lambda r: (r.id, -r.lag))
+            terms.append({"term": t.label, "series": sorted({r.id for r in refs}), "lags": sorted({-r.lag for r in refs}),
+                          "transformed": not isinstance(t.expr, Name)})
+        target = eq.require_dependent()
+        return {"target": target, "benchmarks": f"{target} ({len(self.low_values)} low-frequency values, "
+                                                 f"{self.low_index[0]} to {self.low_index[-1]})",
+                "method": self.spec.method, "formula": self.spec.formula,
+                "indicators": sorted({s for t in terms for s in t["series"]}), "terms": terms,
+                "conversion": self.conversion, "rho": None if not np.isfinite(self.rho) else float(self.rho)}
+
+    def _derived_from(self) -> str:
+        record = self.indicator_record()
+        using = ", ".join(t["term"] for t in record["terms"]) or "no indicator"
+        return f"temporal disaggregation of {record['target']} ({record['method']}) with {using}"
+
     def to_dataset(self, high: Dataset, name: str | None = None, *, flags: bool = True, metadata: bool = True) -> Dataset:
         """``high`` with the disaggregated series (as ``name``, by default the target's) over the fitted periods;
         the other periods keep the values ``high`` has. ``flags``: the periods written are flagged in
         ``Dataset.flags``: ``estimated``, or ``forecast`` after the last low-frequency value (``status`` says which).
         ``metadata``: the series' empty label, description, units, scale and measure are taken from the low-frequency
-        series'."""
+        series'. The series' ``derived_from`` says how it was made, and its ``extra["disaggregation"]`` lists the
+        indicators, their lags and transformations (``indicator_record``), so that a regression on it can be checked
+        for indicator overlap (``indicator_overlap``)."""
         from dataclasses import replace
 
         from .data import Dataset
@@ -900,6 +928,8 @@ class FittedDisaggregation:
             v = variables[target]
             variables[target] = replace(v, **{k: getattr(source, k) for k in ("label", "description", "units", "scale", "measure")
                                              if not getattr(v, k) and getattr(source, k)})
+        v = variables[target]
+        variables[target] = replace(v, derived_from=self._derived_from(), extra={**dict(v.extra or {}), "disaggregation": self.indicator_record()})
         frame_flags = out.flags
         if flags:
             frame_flags = out.flags.copy() if out.flags is not None else pd.DataFrame(index=out.frame.index)
