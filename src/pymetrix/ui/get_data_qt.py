@@ -612,7 +612,7 @@ class GetData:
             self._error(f"{self.cat().label or self.scheme()} cannot be searched: browse it")
             return
         if self.cat().needs_key() if hasattr(self.cat(), "needs_key") else False:
-            self._error(f"give a {self.cat().key_provider.upper()} API key above to search (reading by code needs none)")
+            self._error(f"give a {self.cat().key_provider.upper()} API key above to search (reading FRED by code uses it too)")
             return
         facets = self.chosen_facets()
         self._ok("searching…")

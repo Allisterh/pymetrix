@@ -68,7 +68,7 @@ fx = Dataset.read(address)                                           # monthly: 
 A code you know is read directly, and periods and options go after `?`:
 
 ```python
-gdp = Dataset.read("fred://GDPC1")                                   # quarterly; no key needed to read by ID
+gdp = Dataset.read("fred://GDPC1")                                   # quarterly; with FRED_API_KEY set, by FRED's web service
 wb = Dataset.read("worldbank://NY.GDP.MKTP.CD?country=WSM;TON")         # a panel by country and year
 found = connectors.search("worldbank", "gdp")                        # NY.GDP.MKTP.CD first
 connectors.to_frame(found)[["code", "title"]]
