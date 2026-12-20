@@ -343,7 +343,8 @@ def write_sdmx(data: pd.DataFrame, structure: SdmxStructure, path: str | Path | 
     elif header:
         raise SpecificationError(f"header fields ({', '.join(header)}) are for SDMX-ML; SDMX-CSV has no header")
     out = _write([dataset], fmt, **kwargs)
-    text = out if isinstance(out, str) else str(out)
+    # the same message on every platform: pysdmx's CSV ends lines with os.linesep (\r\n on Windows)
+    text = (out if isinstance(out, str) else str(out)).replace("\r\n", "\n")
     if path is not None:
-        Path(path).write_text(text, encoding="utf-8")
+        Path(path).write_text(text, encoding="utf-8", newline="")  # as returned, not translated again
     return text

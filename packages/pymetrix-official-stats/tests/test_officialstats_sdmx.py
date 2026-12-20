@@ -114,7 +114,8 @@ def test_write_sdmx_csv_and_read_back(dsd, index, tmp_path):
     text = write_sdmx(frame, dsd, tmp_path / "cpi.csv", format="csv")
     assert text.splitlines()[0] == "DATAFLOW,FREQ,GEO_PICT,INDICATOR,COMMODITY,TIME_PERIOD,OBS_VALUE,UNIT_MEASURE"
     assert text.splitlines()[1] == "SPC:DF_CPI(3.2),M,FJ,IDX,01,2024-01,100.0,INDEX"
-    assert (tmp_path / "cpi.csv").read_text(encoding="utf-8") == text
+    assert "\r" not in text  # the same bytes on every platform
+    assert (tmp_path / "cpi.csv").read_bytes().decode("utf-8") == text
     assert "STRUCTURE,STRUCTURE_ID,ACTION" in write_sdmx(frame, dsd, format="csv2")
     back = get_datasets(tmp_path / "cpi.csv")[0].data
     assert len(back) == len(frame)
