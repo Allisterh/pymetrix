@@ -4,6 +4,17 @@
 
 ### Fixed
 
+- **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
+  `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
+  coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and
+  `backtest` raised "has no coefficient covariance to draw from". The simulated paths now carry the shocks alone: the
+  standard deviation, interval and densities reflect the residual variance only, as with `coefficients=False`, and the
+  forecast's `meta.extra["coefficients"]` says that parameter uncertainty is left out (also on the analytic route, as
+  for `gc ~ gc[-1]`, where it was already left out). A backtest records the same in its provenance
+  (`provenance.spec["parameter uncertainty"]`, with the origins where it applies unless it is all of them), and its
+  evaluation and density-score tables (`summary()`, `evaluation()`, `density_accuracy()`) add it to their notes. No
+  number computed before changes; the backtests of shrinkage fits with a plain left-hand side, which ran before, now
+  carry this provenance entry and note.
 - **The Deutsche Bundesbank's data and structures are read.** Its SDMX-CSV came in German, separated by semicolons,
   so no observations were found; pymetrix now asks for English (`Accept-Language: en`), which gives commas and the
   English titles, and still reads an answer separated by semicolons. A dataflow's structure (`structure("BBK/BBEX3")`)
