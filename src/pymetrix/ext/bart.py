@@ -54,15 +54,7 @@ _FOREST_KEYS = ("num_trees", "alpha", "beta", "min_samples_leaf", "max_depth", "
                 "sigma2_leaf_shape", "sigma2_leaf_scale", "keep_vars", "drop_vars", "num_features_subsample")
 
 
-try:  # stochtree requires scikit-learn: as one of its estimators, the wrapper works with permutation importance
-    from sklearn.base import BaseEstimator as _Base, RegressorMixin as _Regressor
-
-    _BASES: tuple[type, ...] = (_Regressor, _Base)
-except ImportError:  # pragma: no cover - without scikit-learn there is no stochtree either
-    _BASES = ()
-
-
-class _StochtreeBART(*_BASES):  # type: ignore[misc]
+class _StochtreeCore:
     """stochtree's ``BARTModel`` as a scikit-learn estimator with ``fit`` and ``predict`` (the posterior mean), its
     settings flat; ``draws(X)`` gives the posterior draws of the regression function (periods x draws). Other
     stochtree settings (``backend_options``) go to its mean-forest or general parameters by name. Pickled through
@@ -76,7 +68,7 @@ class _StochtreeBART(*_BASES):  # type: ignore[misc]
         self.other = dict(other)
         self.model_: Any = None
 
-    def fit(self, X: np.ndarray, y: np.ndarray) -> _StochtreeBART:
+    def fit(self, X: np.ndarray, y: np.ndarray) -> _StochtreeCore:
         forest = {"num_trees": int(self.num_trees), "alpha": float(self.alpha), "beta": float(self.beta),
                   "min_samples_leaf": int(self.min_samples_leaf), "max_depth": int(self.max_depth),
                   **{k: v for k, v in self.other.items() if k in _FOREST_KEYS}}
@@ -114,6 +106,25 @@ class _StochtreeBART(*_BASES):  # type: ignore[misc]
             self.model_ = require("stochtree").BARTModel()
             self.model_.from_json(saved)
 
+
+
+def _wrapper() -> type:
+    """The wrapper as a scikit-learn regressor (so permutation importance and cloning work), built on first use so
+    that importing pymetrix does not import scikit-learn; ``_StochtreeBART`` in this module, which pickles find."""
+    cls = globals().get("_StochtreeBART")
+    if cls is None:
+        from sklearn.base import BaseEstimator, RegressorMixin
+
+        cls = type("_StochtreeBART", (_StochtreeCore, RegressorMixin, BaseEstimator), {"__module__": __name__,
+                   "__qualname__": "_StochtreeBART", "__doc__": _StochtreeCore.__doc__})
+        globals()["_StochtreeBART"] = cls
+    return cls
+
+
+def __getattr__(name: str) -> Any:
+    if name == "_StochtreeBART":
+        return _wrapper()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 @dataclass(frozen=True)
 class BART:
@@ -170,7 +181,7 @@ class BART:
             raise SpecificationError("beta, the tree prior's power, is at least 0")
 
     def _model(self, run: Any) -> Any:
-        return run.call("model", _StochtreeBART, num_gfr=int(self.warmup), num_burnin=int(self.burn), num_mcmc=int(self.draws),
+        return run.call("model", _wrapper(), num_gfr=int(self.warmup), num_burnin=int(self.burn), num_mcmc=int(self.draws),
                         random_seed=int(self.seed), num_trees=int(self.trees), alpha=float(self.alpha), beta=float(self.beta),
                         min_samples_leaf=int(self.min_leaf), max_depth=int(self.max_depth))
 
@@ -185,7 +196,7 @@ def posterior_draws(fit: FittedLearner, data: Dataset | None = None, span: Any =
     ``predictive``, each draw adds an error drawn with that draw's error variance (``seed``), giving draws of the
     outcome itself: their quantiles are a predictive interval."""
     model = getattr(fit, "model", None)
-    if not isinstance(model, _StochtreeBART):
+    if not isinstance(model, _StochtreeCore):
         raise SpecificationError("posterior draws are of a BART fit (method=BART())")
     if data is None:
         X = fit.X
