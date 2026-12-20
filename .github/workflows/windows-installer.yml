@@ -1,21 +1,218 @@
-name: windows-installer
+name: windows installer
+
+# Builds PyMetrix's setup for Windows (pymetrix-setup-<version>.exe, installer/windows/pymetrix.iss) for a pymetrix
+# version already on PyPI, then tries it on the Windows runner the way a person would use it: installs it silently for
+# this account, checks the folder, shortcuts and Apps entry, starts the app (offscreen) from the environment the
+# shortcut runs, runs a newer setup over an older one (an in-place upgrade), uninstalls it and checks that nothing is
+# left, and keeps the setup as the artifact "windows-installer". It publishes nothing.
+# release.yml calls it (workflow_call) for package pymetrix once PyPI has the release, and attaches the setup to the
+# GitHub release beside the sdist and wheel. Started by hand (Actions > windows installer > Run workflow) it builds
+# the version given, or src/pymetrix/_version.py's.
+# Every download is pinned and checked: Inno Setup (to build) here, and the standalone Python the setup itself
+# downloads at install time (its URL and SHA-256 are written into the setup, which refuses any other file). To move
+# to a newer Python, take the x86_64-pc-windows-msvc install_only_stripped archive and its SHA-256 from
+# python-build-standalone's release page; keep it to a Python version tests.yml runs on Windows.
 on:
+  workflow_call:
+    inputs:
+      version:
+        description: "pymetrix version on PyPI"
+        type: string
+        required: true
+      previous:
+        description: "an older pymetrix version on PyPI to install first and upgrade from (empty: no upgrade test)"
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "pymetrix version on PyPI (empty: src/pymetrix/_version.py's)"
+        type: string
+        default: ""
+      previous:
+        description: "an older version to install first and upgrade from (empty: no upgrade test)"
+        type: string
+        default: "0.1.0a29"
   push:
     branches: [feat/windows-installer]
+    paths: ["installer/**", ".github/workflows/windows-installer.yml"]
+
 permissions:
   contents: read
+
+env:
+  INNO_SETUP_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+  INNO_SETUP_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+  # CPython 3.13 (tests.yml's installed-wheel job runs 3.13 on Windows), python-build-standalone's 20261215 build
+  PYTHON_TAG: "3.13.18+20261215"
+  PYTHON_URL: https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+  PYTHON_SHA256: 8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932
+  APP_ID: "{6E0C7B52-3F1A-4C8D-9B2E-5A7D1F04C3B9}_is1"  # pymetrix.iss's AppId: the Apps entry's registry key
+
 jobs:
-  probe:
+  setup:
+    name: build and try the Windows setup
     runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION_INPUT: ${{ inputs.version }}
+      PREVIOUS: ${{ github.event_name == 'push' && '0.1.0a29' || inputs.previous }}
     steps:
-      - shell: pwsh
+      - uses: actions/checkout@v5
+      - name: Which version
+        id: which
         run: |
-          Get-Command iscc -ErrorAction SilentlyContinue; Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup 6" -ErrorAction SilentlyContinue | Select -First 3
-          (Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
-          $h = @{ Authorization = "Bearer ${{ github.token }}" }
-          $r = Invoke-RestMethod -Headers $h "https://api.github.com/repos/jrsoftware/issrc/releases?per_page=3"
-          foreach ($x in $r) { $x.tag_name; foreach ($a in $x.assets) { "  " + $a.name + " " + $a.digest + " " + $a.browser_download_url } }
-          $r = Invoke-RestMethod -Headers $h "https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=1"
-          foreach ($x in $r) { $x.tag_name; foreach ($a in $x.assets) { if ($a.name -match '^cpython-3\.1[23]\.\d+\+\d+-x86_64-pc-windows-msvc-install_only(_stripped)?\.tar\.gz$') { "  " + $a.name + " " + $a.digest + " " + $a.size + " " + $a.browser_download_url } } }
-          tar --version
+          $version = $env:VERSION_INPUT
+          if (-not $version) { $version = (Select-String -Path src\pymetrix\_version.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Output "pymetrix $version (upgrade from: $(if ($env:PREVIOUS) { $env:PREVIOUS } else { 'none' }))"
+          # just published (release.yml): PyPI's index can take a minute to list it, and the setup pip-installs it
+          foreach ($v in @($version, $env:PREVIOUS) | Where-Object { $_ }) {
+            for ($try = 1; $try -le 10; $try++) {
+              python -m pip download --no-deps --quiet -d "$env:RUNNER_TEMP\probe" "pymetrix==$v" && break
+              if ($try -eq 10) { throw "pymetrix $v is not on PyPI" }
+              Start-Sleep -Seconds 30
+            }
+          }
+      - name: Inno Setup ${{ env.INNO_SETUP_URL }}
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest -Uri $env:INNO_SETUP_URL -OutFile $exe
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          if ($hash -ne $env:INNO_SETUP_SHA256) { throw "Inno Setup's SHA-256 is $hash, not $env:INNO_SETUP_SHA256" }
+          $p = Start-Process -Wait -PassThru $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno"
+          if ($p.ExitCode -ne 0) { throw "Inno Setup's installer exited with $($p.ExitCode)" }
+          "$env:RUNNER_TEMP\inno" >> $env:GITHUB_PATH
+      - name: The Python the setup downloads is the one pinned
+        # the setup checks the SHA-256 itself; checked here too, so a wrong pin fails the build rather than an install
+        run: |
+          $file = "$env:RUNNER_TEMP\python.tar.gz"
+          Invoke-WebRequest -Uri $env:PYTHON_URL -OutFile $file
+          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
+          if ($hash -ne $env:PYTHON_SHA256) { throw "the Python archive's SHA-256 is $hash, not $env:PYTHON_SHA256" }
+          tar -tzf $file python/python.exe python/pythonw.exe
+      - name: Build the setup
+        run: |
+          $versions = @('${{ steps.which.outputs.version }}', $env:PREVIOUS) | Where-Object { $_ }
+          foreach ($v in $versions) {
+            $out = if ($v -eq '${{ steps.which.outputs.version }}') { 'dist' } else { "$env:RUNNER_TEMP\older" }
+            ISCC.exe /Q "/O$((Resolve-Path .).Path)\$out" "/DAppVersion=$v" "/DPythonUrl=$env:PYTHON_URL" "/DPythonSha256=$env:PYTHON_SHA256" "/DPythonTag=$env:PYTHON_TAG" installer\windows\pymetrix.iss
+            if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $v" }
+          }
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Install it (and upgrade an older one)
+        run: |
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $setups = @()
+          if ($env:PREVIOUS) { $setups += (Get-Item "$env:RUNNER_TEMP\older\pymetrix-setup-$env:PREVIOUS.exe") }
+          $setups += (Get-Item "dist\pymetrix-setup-${{ steps.which.outputs.version }}.exe")
+          $i = 0
+          foreach ($setup in $setups) {
+            $i++
+            Write-Output "== $($setup.Name)"
+            $started = Get-Date
+            $p = Start-Process -Wait -PassThru $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', "/LOG=$env:RUNNER_TEMP\setup-$i.log"
+            Write-Output "exit code $($p.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup-$i.log" -Tail 80; throw "the setup failed" }
+          }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $userPath) { throw "the setup changed the user's PATH" }
+      - name: What it installed
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          $version = '${{ steps.which.outputs.version }}'
+          foreach ($f in 'python\python.exe', 'python\pymetrix-python.txt', 'env\Scripts\python.exe', 'env\Scripts\pythonw.exe', 'env\pymetrix-setup.txt', 'pymetrix.ico', 'unins000.exe') {
+            if (-not (Test-Path "$dir\$f")) { throw "no $dir\$f" }
+          }
+          if ((Get-Content "$dir\python\pymetrix-python.txt") -ne $env:PYTHON_TAG) { throw "the Python marker is not $env:PYTHON_TAG" }
+          & "$dir\env\Scripts\python.exe" -c "import sys, pymetrix, PySide6; print(sys.version); print(sys.prefix); assert pymetrix.__version__ == '$version', pymetrix.__version__; print('pymetrix', pymetrix.__version__, 'PySide6', PySide6.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "the environment does not import pymetrix $version" }
+          & "$dir\env\Scripts\python.exe" -m pip list --format=freeze | Select-String -Pattern '^(pymetrix|PySide6)'
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID"
+          $entry = Get-ItemProperty $key
+          Write-Output "Apps: $($entry.DisplayName) $($entry.DisplayVersion), $($entry.UninstallString)"
+          if ($entry.DisplayVersion -ne $version) { throw "the Apps entry says $($entry.DisplayVersion)" }
+          if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID") { throw "an entry for all users" }
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($lnk in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PyMetrix.lnk", "$([Environment]::GetFolderPath('Desktop'))\PyMetrix.lnk") {
+            if (-not (Test-Path $lnk)) { throw "no shortcut $lnk" }
+            $s = $shell.CreateShortcut($lnk)
+            Write-Output "$lnk -> $($s.TargetPath) $($s.Arguments)"
+            if ($s.TargetPath -ne "$dir\env\Scripts\pythonw.exe" -or $s.Arguments -ne '-m pymetrix_app') { throw "the shortcut runs $($s.TargetPath) $($s.Arguments)" }
+          }
+          $bytes = (Get-ChildItem -Recurse -File $dir | Measure-Object -Sum Length).Sum
+          $setup = (Get-Item "dist\pymetrix-setup-$version.exe").Length
+          $sizes = "setup: {0:N1} MB; installed: {1:N0} MB" -f ($setup / 1MB), ($bytes / 1MB)
+          Write-Output $sizes
+          "### Windows setup for pymetrix $version`n`n$sizes" >> $env:GITHUB_STEP_SUMMARY
+      - name: The app starts from the shortcut's environment
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYMETRIX_NO_UPDATE_CHECK: "1"
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          # the launcher's main() as the shortcut runs it, the main window checked once it is up, then the app quit
+          $check = @'
+          import sys
+          from PySide6.QtCore import QTimer
+          from PySide6.QtWidgets import QApplication
+          import pymetrix_app
+
+          app = QApplication(sys.argv[:1])
+          seen = []
+
+          def look():
+              seen.extend(w.windowTitle() for w in app.topLevelWidgets() if w.isVisible() and w.objectName() != "pymetrix-splash")
+              print("windows:", seen, flush=True)
+              app.quit()
+
+          QTimer.singleShot(20000, look)
+          try:
+              pymetrix_app.main([])
+          except SystemExit as stop:
+              print("exit", stop.code, flush=True)
+          assert seen, "no main window"
+          print("the app opened", pymetrix_app.version(), flush=True)
+          '@
+          Set-Content -Path "$env:RUNNER_TEMP\check_app.py" -Value $check -Encoding utf8
+          & "$dir\env\Scripts\python.exe" "$env:RUNNER_TEMP\check_app.py"
+          if ($LASTEXITCODE -ne 0) { throw "the app did not open" }
+          # and the shortcut's own command, pythonw (no console): still running after 20 s, then stopped
+          $p = Start-Process -PassThru "$dir\env\Scripts\pythonw.exe" -ArgumentList '-m', 'pymetrix_app' -WorkingDirectory ([Environment]::GetFolderPath('MyDocuments'))
+          Start-Sleep -Seconds 20
+          $running = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" }
+          $running | Format-Table ProcessId, ExecutablePath, CommandLine -AutoSize
+          if (-not $running) { throw "pythonw -m pymetrix_app is not running after 20 s (exit code $($p.ExitCode))" }
+          $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Start-Sleep -Seconds 3
+      - name: Uninstall it
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          $p = Start-Process -Wait -PassThru "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\uninstall.log"
+          Write-Output "exit code $($p.ExitCode)"
+          # the uninstaller runs from a copy of itself in the temp folder: wait for the folder to go
+          for ($t = 0; $t -lt 120 -and (Test-Path $dir); $t += 5) { Start-Sleep -Seconds 5 }
+          $left = @($dir, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PyMetrix.lnk", "$([Environment]::GetFolderPath('Desktop'))\PyMetrix.lnk",
+                    "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID") | Where-Object { Test-Path $_ }
+          if ($left) { Get-ChildItem -Recurse $dir -ErrorAction SilentlyContinue | Select-Object -First 20 FullName; throw "left behind: $($left -join ', ')" }
+          Write-Output "nothing left"
+      - name: Collect the logs
+        if: always()
+        run: Copy-Item "$env:TEMP\pymetrix-setup-log.txt" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-installer-logs
+          path: |
+            ${{ runner.temp }}/setup-*.log
+            ${{ runner.temp }}/uninstall.log
+            ${{ runner.temp }}/pymetrix-setup-log.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-installer
+          path: dist/pymetrix-setup-${{ steps.which.outputs.version }}.exe
+          if-no-files-found: error
