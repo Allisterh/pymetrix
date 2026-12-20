@@ -114,7 +114,7 @@ def worldbank_search() -> str:
 
 def _sdmx(provider: str, address: str, search: tuple[str, str], structure: tuple[str, tuple[str, ...]], *, freq: str,
           low: float, high: float, min_obs: int, names: list[str] | None = None, label: str = "",
-          read_kw: dict[str, Any] | None = None) -> list[Check]:
+          read_kw: dict[str, Any] | None = None, min_dims: int = 3) -> list[Check]:
     group = provider.lower()
 
     def read() -> str:
@@ -123,7 +123,10 @@ def _sdmx(provider: str, address: str, search: tuple[str, str], structure: tuple
         if label:
             labels = " ".join(v.label for v in data.variables.values())
             expect(label.lower() in labels.lower(), f"the label {labels!r} does not mention {label!r}")
-        expect(data.meta.license, "no licence or terms in the dataset's metadata")
+        from pymetrix.ext.connectors import SDMX_TERMS
+
+        if provider in SDMX_TERMS:  # the providers pymetrix records terms for; the others' are on their own sites
+            expect(data.meta.license, "no licence or terms in the dataset's metadata")
         return msg
 
     text, flow = search
@@ -136,7 +139,7 @@ def _sdmx(provider: str, address: str, search: tuple[str, str], structure: tuple
     code, dims = structure
 
     def struct() -> str:
-        return expect_dimensions(_catalogue("sdmx").dimensions(code), dims, min_count=max(3, len(dims)), what=code)
+        return expect_dimensions(_catalogue("sdmx").dimensions(code), dims, min_count=max(min_dims, len(dims)), what=code)
 
     return [Check(group, provider, f"read {address}", read),
             Check(group, provider, f"search {text!r} finds {flow}", find),
@@ -160,7 +163,7 @@ SDMX_CHECKS = [
            freq="M", low=50, high=400, min_obs=12),
     *_sdmx("BIS", "BIS/WS_CBPOL/M.US?startPeriod=2023-01&endPeriod=2023-12",
            ("policy rates", "BIS/WS_CBPOL"), ("BIS/WS_CBPOL", ("FREQ", "REF_AREA")),
-           freq="M", low=0, high=10, min_obs=12),
+           freq="M", low=0, high=10, min_obs=12, min_dims=2),  # WS_CBPOL has two dimensions, FREQ and REF_AREA
     *_sdmx("SPC", "SPC/DF_CPI/A.FJ.INF._T?startPeriod=2015&endPeriod=2020",
            ("consumer price index", "SPC/DF_CPI"), ("SPC/DF_CPI", ("FREQ", "GEO_PICT", "INDICATOR")),
            freq="Y", low=-10, high=20, min_obs=4),
