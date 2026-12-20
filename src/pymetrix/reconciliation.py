@@ -644,7 +644,7 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
             for i, v in enumerate(moved):
                 one = bounded(Q, v, U0, U0 @ v, lower=lower, upper=upper)
                 if not one.feasible:
-                    raise _infeasible_bounds(c, U0, U0 @ v, lower, upper, lambda j: f"draw {i}, " + _value_label(c, j))
+                    raise _infeasible_bounds(c, U0, U0 @ v, lower, upper, lambda j, i=i: f"draw {i}, " + _value_label(c, j))
                 moved[i] = one.y
         return sol.y, result.cov, _Extras(lower, upper, sol.active, sol.multipliers, lam, spec, y, moved)
     free = ~fixed_at
