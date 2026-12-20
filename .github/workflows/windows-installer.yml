@@ -96,31 +96,87 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
           if ($hash -ne $env:PYTHON_SHA256) { throw "the Python archive's SHA-256 is $hash, not $env:PYTHON_SHA256" }
           tar -tzf $file python/python.exe python/pythonw.exe
+      - name: The add-ins page's data
+        id: data
+        # what each plugin on PyPI adds and its size, resolved with the setup's own Python for win_amd64 and measured
+        # (installer/windows/plugins.py); baked into the setup, so it is as current as the setup itself
+        run: |
+          tar -xzf "$env:RUNNER_TEMP\python.tar.gz" -C $env:RUNNER_TEMP
+          # Python's own share of the estimate: the archive, and its files unpacked (before anything runs in it)
+          "python_download_kb=$([int64]((Get-Item "$env:RUNNER_TEMP\python.tar.gz").Length / 1024))" >> $env:GITHUB_OUTPUT
+          "python_installed_kb=$([int64]((Get-ChildItem -Recurse -File "$env:RUNNER_TEMP\python" | Measure-Object -Sum Length).Sum / 1024))" >> $env:GITHUB_OUTPUT
+          $py = "$env:RUNNER_TEMP\python\python.exe"
+          foreach ($v in @('${{ steps.which.outputs.version }}', $env:PREVIOUS) | Where-Object { $_ }) {
+            Write-Output "== pymetrix $v"
+            & $py -I installer\windows\plugins.py $v "$env:RUNNER_TEMP\data-$v"
+            if ($LASTEXITCODE -ne 0) { throw "plugins.py failed for $v" }
+          }
+          $data = Get-Content "$env:RUNNER_TEMP\data-${{ steps.which.outputs.version }}\plugins.json" | ConvertFrom-Json
+          $rows = $data.plugins | ForEach-Object { "| $($_.name) $($_.version) | $([math]::Round($_.installed_kb / 1024)) MB | $(($_.packages | Select-Object -Skip 1) -join ', ') |" }
+          "### Add-ins in the setup for pymetrix $($data.pymetrix)`n`nBase (always): about $([math]::Round($data.base.installed_kb / 1024)) MB installed`n`n| plugin | adds (installed) | brings in |`n|---|---|---|`n$($rows -join "`n")`n" >> $env:GITHUB_STEP_SUMMARY
       - name: Build the setup
         run: |
           $versions = @('${{ steps.which.outputs.version }}', $env:PREVIOUS) | Where-Object { $_ }
-          (Get-Command ISCC.exe).Source
           foreach ($v in $versions) {
             $out = if ($v -eq '${{ steps.which.outputs.version }}') { "$PWD\dist" } else { "$env:RUNNER_TEMP\older" }
-            ISCC.exe "/O$out" "/DAppVersion=$v" "/DPythonUrl=$env:PYTHON_URL" "/DPythonSha256=$env:PYTHON_SHA256" "/DPythonTag=$env:PYTHON_TAG" installer\windows\pymetrix.iss
+            ISCC.exe "/O$out" "/DAppVersion=$v" "/DPythonUrl=$env:PYTHON_URL" "/DPythonSha256=$env:PYTHON_SHA256" "/DPythonTag=$env:PYTHON_TAG" "/DDataDir=$env:RUNNER_TEMP\data-$v" "/DPythonDownloadKB=${{ steps.data.outputs.python_download_kb }}" "/DPythonInstalledKB=${{ steps.data.outputs.python_installed_kb }}" installer\windows\pymetrix.iss
             if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $v" }
           }
           Get-ChildItem dist | Format-Table Name, Length
-      - name: Install it (and upgrade an older one)
+      - name: Install it with add-ins chosen, upgrade it, and add and remove add-ins
+        # 1. the older setup (or this one) with every plugin but X; 2. this setup, run over it as is: X stays out, the
+        # rest stay in; 3. this setup again with every plugin but Y: X is added, Y and what only Y needed are removed
         run: |
           $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-          $setups = @()
-          if ($env:PREVIOUS) { $setups += (Get-Item "$env:RUNNER_TEMP\older\pymetrix-setup-$env:PREVIOUS.exe") }
-          $setups += (Get-Item "dist\pymetrix-setup-${{ steps.which.outputs.version }}.exe")
-          $i = 0
-          foreach ($setup in $setups) {
-            $i++
-            Write-Output "== $($setup.Name)"
+          $version = '${{ steps.which.outputs.version }}'
+          $first = if ($env:PREVIOUS) { $env:PREVIOUS } else { $version }
+          $now = (Get-Content "$env:RUNNER_TEMP\data-$version\plugins.json" | ConvertFrom-Json)
+          $before = (Get-Content "$env:RUNNER_TEMP\data-$first\plugins.json" | ConvertFrom-Json)
+          $both = @($now.plugins.name | Where-Object { $before.plugins.name -contains $_ })
+          if ($both.Count -lt 2) { throw "fewer than two plugins in both setups: $($both -join ', ')" }
+          $x = $both[0]; $y = $both[-1]
+          Write-Output "X (left out, then added): $x; Y (removed): $y"
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          function Installed { (& "$dir\env\Scripts\python.exe" -m pip list --format=json | ConvertFrom-Json).name | ForEach-Object { $_.ToLower().Replace('_', '-') } }
+          function Setup($exe, $log, [string[]]$extra) {
+            Write-Output "== $(Split-Path -Leaf $exe) $($extra -join ' ')"
             $started = Get-Date
-            $p = Start-Process -Wait -PassThru $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', "/LOG=$env:RUNNER_TEMP\setup-$i.log"
+            $p = Start-Process -Wait -PassThru $exe -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', "/LOG=$env:RUNNER_TEMP\$log") + $extra)
             Write-Output "exit code $($p.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
-            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup-$i.log" -Tail 80; throw "the setup failed" }
+            Select-String -Path "$env:RUNNER_TEMP\$log" -Pattern 'Plugins: |Estimated installed size|Removing' | ForEach-Object { $_.Line }
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\$log" -Tail 80; throw "the setup failed" }
           }
+          $older = if ($env:PREVIOUS) { "$env:RUNNER_TEMP\older\pymetrix-setup-$env:PREVIOUS.exe" } else { "dist\pymetrix-setup-$version.exe" }
+          $current = (Get-Item "dist\pymetrix-setup-$version.exe").FullName
+
+          Setup $older 'setup-1.log' @("/PLUGINS=$(($before.plugins.name | Where-Object { $_ -ne $x }) -join ',')")
+          $have = Installed
+          if ($have -contains $x) { throw "$x was installed though it was not chosen" }
+          foreach ($n in $before.plugins.name | Where-Object { $_ -ne $x }) { if ($have -notcontains $n) { throw "$n was chosen but not installed" } }
+
+          Setup $current 'setup-2.log' @()
+          $have = Installed
+          if ($have -contains $x) { throw "the upgrade added $x, which had been left out" }
+          foreach ($n in $now.plugins.name | Where-Object { $_ -ne $x }) { if ($have -notcontains $n) { throw "the upgrade lost $n" } }
+
+          Setup $current 'setup-3.log' @("/PLUGINS=$(($now.plugins.name | Where-Object { $_ -ne $y }) -join ',')")
+          $have = Installed
+          if ($have -notcontains $x) { throw "$x was not added" }
+          if ($have -contains $y) { throw "$y was not removed" }
+          $others = @($now.plugins | Where-Object { $_.name -ne $y } | ForEach-Object { $_.packages }) + @($now.base.packages)
+          foreach ($n in $now.plugins | Where-Object { $_.name -eq $y } | ForEach-Object { $_.packages }) {
+            if ($others -notcontains $n -and $have -contains $n) { throw "$n, needed only by $y, was not removed" }
+          }
+          $pins = @{}; Get-Content "$env:RUNNER_TEMP\data-$version\constraints.txt" | ForEach-Object { $k, $v = $_ -split '=='; $pins[$k] = $v }
+          $odd = (& "$dir\env\Scripts\python.exe" -m pip list --format=json | ConvertFrom-Json) | Where-Object { $k = $_.name.ToLower().Replace('_', '-'); $pins.ContainsKey($k) -and $pins[$k] -ne $_.version -and $k -ne 'pip' }
+          if ($odd) { $odd | Format-Table; throw "installed versions differ from the setup's constraints" }
+
+          $estimate = [int64]((Select-String -Path "$env:RUNNER_TEMP\setup-3.log" -Pattern 'Estimated installed size: (\d+) KB').Matches[-1].Groups[1].Value)
+          $actual = [int64]((Get-ChildItem -Recurse -File $dir | Measure-Object -Sum Length).Sum / 1024)
+          $ratio = $estimate / $actual
+          Write-Output ("estimated {0:N0} MB, installed {1:N0} MB (ratio {2:N2})" -f ($estimate / 1024), ($actual / 1024), $ratio)
+          "Estimate check: estimated $([math]::Round($estimate / 1024)) MB, installed $([math]::Round($actual / 1024)) MB" >> $env:GITHUB_STEP_SUMMARY
+          if ($ratio -lt 0.8 -or $ratio -gt 1.25) { throw "the setup's size estimate is off by more than 20%" }
           if ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $userPath) { throw "the setup changed the user's PATH" }
       - name: What it installed
         run: |
@@ -214,6 +270,7 @@ jobs:
           name: windows-installer-logs
           path: |
             ${{ runner.temp }}/setup-*.log
+            ${{ runner.temp }}/data-*/plugins.json
             ${{ runner.temp }}/uninstall.log
             ${{ runner.temp }}/pymetrix-setup-log.txt
           if-no-files-found: ignore

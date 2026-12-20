@@ -17,8 +17,20 @@
 ; The work is done in PrepareToInstall, before anything is registered, so a failure (no internet, a proxy, PyMetrix
 ; still open) shows the reason on the setup's own error page and leaves no half-installed entry in Apps.
 ;
+; Add-ins: a page lists every first-party plugin published on PyPI with what it does, what it brings in and its size,
+; all ticked on a first install, with a running list of the libraries the ticked ones add and the estimated download
+; and disk space. pymetrix[qt] and the libraries of pymetrix[all] that are not plugins are always installed. Run again,
+; the page shows the plugins installed in the environment (and ticks any published since the last setup); unticking
+; one uninstalls it and the libraries only it needed. The data is worked out when the setup is built
+; (installer/windows/plugins.py: plugins.inc, requirements-base.txt, constraints.txt in DataDir), so the page needs no
+; network, and the setup installs exactly the versions measured (constraints.txt).
+; Silently: /PLUGINS=all, /PLUGINS=none or /PLUGINS=pymetrix-finance,pymetrix-macro,... (the full set wanted);
+; without it, the same choice the page would start from.
+;
 ; Defines (iscc /D...): AppVersion (pymetrix's version on PyPI), PythonUrl, PythonSha256, PythonTag (the build, as
-; 3.13.18+20261215: written beside the private Python so that a later setup knows whether to replace it).
+; 3.13.18+20261215: written beside the private Python so that a later setup knows whether to replace it), DataDir
+; (plugins.py's output folder, relative to this file; "build" by default), PythonDownloadKB and PythonInstalledKB
+; (the Python archive's size and its files', for the page's estimate).
 
 #ifndef AppVersion
   #error Pass /DAppVersion=<pymetrix version>
@@ -31,6 +43,16 @@
 #endif
 #ifndef PythonTag
   #error Pass /DPythonTag=<its version and build date, as 3.13.18+20261215>
+#endif
+
+#ifndef DataDir
+  #define DataDir "build"
+#endif
+#ifndef PythonDownloadKB
+  #define PythonDownloadKB "0"
+#endif
+#ifndef PythonInstalledKB
+  #define PythonInstalledKB "0"
 #endif
 
 [Setup]
@@ -71,6 +93,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\..\src\pymetrix_app\icons\pymetrix.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DataDir}\requirements-base.txt"; Flags: dontcopy
+Source: "{#DataDir}\constraints.txt"; Flags: dontcopy
 
 [Icons]
 ; the app ID is the one pymetrix_app.identify sets, so a pinned taskbar button and the running app are one entry
@@ -96,16 +120,37 @@ const
   PythonUrl = '{#PythonUrl}';
   PythonSha256 = '{#PythonSha256}';
   PythonTag = '{#PythonTag}';
-  Requirement = 'pymetrix[all,qt]=={#AppVersion}';
   PythonMarker = 'pymetrix-python.txt';   { beside python.exe: the build this setup unpacked }
   SetupMarker = 'pymetrix-setup.txt';     { in the environment: pymetrix_app and pymetrix.updates read it }
   TailLines = 25;
+
+type
+  TPackage = record
+    Name, Version: String;
+    DownloadKB, InstalledKB: Int64;
+  end;
+  TPlugin = record
+    Name, Version, Summary: String;
+    Packages: String;  { ',name,dependency,...,': what it adds to the base, itself first }
+    InstalledKB: Int64;
+  end;
 
 var
   Progress: TOutputMarqueeProgressWizardPage;
   Phase: String;
   Tail: TStringList;
   LogPath: String;
+  Packages: array of TPackage;
+  Plugins: array of TPlugin;
+  BaseDownloadKB, BaseInstalledKB: Int64;
+  Chosen: array of Boolean;
+  ChosenFor: String;  { the folder the choice was made for ('' until it is) }
+  AddInsPage: TWizardPage;
+  AddInsList: TNewCheckListBox;
+  AddInsBrings: TNewMemo;
+  AddInsTotal: TNewStaticText;
+
+#include DataDir + "\plugins.inc"
 
 function SetEnvironmentVariable(lpName, lpValue: String): Boolean;
   external 'SetEnvironmentVariableW@kernel32.dll stdcall';
@@ -218,23 +263,265 @@ begin
     (Trim(String(Tag)) = PythonTag);
 end;
 
+function Size(const KB: Int64): String;
+begin
+  if KB >= 1024 * 1024 then
+    Result := Format('%.1f GB', [KB / 1048576.0])
+  else if KB >= 1024 then
+    Result := Format('%d MB', [(KB + 512) div 1024])
+  else
+    Result := Format('%d KB', [KB]);
+end;
+
+{ The environment's site-packages holds <name>-<version>.dist-info for an installed distribution. }
+function PluginInstalled(const Dir, Name: String): Boolean;
+var
+  Find: TFindRec;
+  Dist: String;
+begin
+  Dist := Name;
+  StringChangeEx(Dist, '-', '_', True);
+  Result := FindFirst(Dir + '\env\Lib\site-packages\' + Dist + '-*.dist-info', Find);
+  if Result then
+    FindClose(Find);
+end;
+
+function InList(const Name, List: String): Boolean;
+begin
+  Result := Pos(',' + Lowercase(Name) + ',', ',' + Lowercase(List) + ',') > 0;
+end;
+
+{ The plugins ticked to start with, for the folder Dir: /PLUGINS= if given; else, in an existing environment, those
+  installed in it and any this setup offers that the last one did not; else all. }
+procedure ChooseFor(const Dir: String);
+var
+  Given, Known: String;
+  I: Integer;
+  Existing: Boolean;
+begin
+  SetArrayLength(Chosen, GetArrayLength(Plugins));
+  Given := Lowercase(Trim(ExpandConstant('{param:PLUGINS|*}')));
+  StringChangeEx(Given, ' ', '', True);
+  Existing := FileExists(Dir + '\env\Scripts\python.exe');
+  Known := GetPreviousData('KnownPlugins', '');
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    if Given = 'all' then Chosen[I] := True
+    else if Given = 'none' then Chosen[I] := False
+    else if Given <> '*' then Chosen[I] := InList(Plugins[I].Name, Given)
+    else if Existing then
+      Chosen[I] := PluginInstalled(Dir, Plugins[I].Name) or not InList(Plugins[I].Name, Known)
+    else Chosen[I] := True;
+  ChosenFor := Dir;
+end;
+
+{ Whether a chosen plugin needs the package. }
+function Needed(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    if Chosen[I] and InList(Name, Plugins[I].Packages) then begin
+      Result := True;
+      Exit;
+    end;
+end;
+
+function IsPlugin(const Name: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    if CompareText(Plugins[I].Name, Name) = 0 then
+      Result := True;
+end;
+
+procedure ShowSelection;
+var
+  I: Integer;
+  Download, Installed: Int64;
+  Brings: String;
+begin
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    Chosen[I] := AddInsList.Checked[I + 1];
+  Download := BaseDownloadKB + {#PythonDownloadKB};
+  Installed := BaseInstalledKB + {#PythonInstalledKB};
+  Brings := '';
+  for I := 0 to GetArrayLength(Packages) - 1 do
+    if Needed(Packages[I].Name) then begin
+      Download := Download + Packages[I].DownloadKB;
+      Installed := Installed + Packages[I].InstalledKB;
+      if not IsPlugin(Packages[I].Name) then
+        Brings := Brings + Packages[I].Name + ' ' + Packages[I].Version + ' (' + Size(Packages[I].InstalledKB) + ')' + #13#10;
+    end;
+  if Brings = '' then
+    Brings := '(nothing beyond what PyMetrix itself needs)';
+  AddInsBrings.Text := Brings;
+  AddInsTotal.Caption := 'Estimated: about ' + Size(Download) + ' to download, ' + Size(Installed) +
+    ' on disk with PyMetrix and Python itself.';
+end;
+
+procedure AddInsClicked(Sender: TObject);
+begin
+  ShowSelection;
+end;
+
+procedure CreateAddInsPage;
+var
+  Label1: TNewStaticText;
+  I, Top: Integer;
+begin
+  AddInsPage := CreateCustomPage(wpSelectTasks, 'Add-ins',
+    'Choose the plugins to install. You can add or remove them later by running setup again.');
+  AddInsList := TNewCheckListBox.Create(AddInsPage);
+  AddInsList.Parent := AddInsPage.Surface;
+  AddInsList.Left := 0;
+  AddInsList.Top := 0;
+  AddInsList.Width := AddInsPage.SurfaceWidth;
+  AddInsList.Height := AddInsPage.SurfaceHeight * 52 div 100;
+  AddInsList.Offset := 2;
+  AddInsList.AddCheckBox('PyMetrix, the desktop app and Python (always installed)', Size(BaseInstalledKB + {#PythonInstalledKB}), 0, True, False, False, False, nil);
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    AddInsList.AddCheckBox(Plugins[I].Name + ': ' + Plugins[I].Summary, Size(Plugins[I].InstalledKB), 0, True, True, False, False, nil);
+  AddInsList.OnClickCheck := @AddInsClicked;
+  Top := AddInsList.Top + AddInsList.Height + ScaleY(6);
+  Label1 := TNewStaticText.Create(AddInsPage);
+  Label1.Parent := AddInsPage.Surface;
+  Label1.Top := Top;
+  Label1.Caption := 'The ticked plugins also bring in (sizes on disk, estimated):';
+  Top := Top + Label1.Height + ScaleY(3);
+  AddInsBrings := TNewMemo.Create(AddInsPage);
+  AddInsBrings.Parent := AddInsPage.Surface;
+  AddInsBrings.Top := Top;
+  AddInsBrings.Width := AddInsPage.SurfaceWidth;
+  AddInsBrings.Height := AddInsPage.SurfaceHeight - Top - ScaleY(24);
+  AddInsBrings.ReadOnly := True;
+  AddInsBrings.ScrollBars := ssVertical;
+  AddInsTotal := TNewStaticText.Create(AddInsPage);
+  AddInsTotal.Parent := AddInsPage.Surface;
+  AddInsTotal.Top := AddInsPage.SurfaceHeight - ScaleY(18);
+  AddInsTotal.Width := AddInsPage.SurfaceWidth;
+  AddInsTotal.Font.Style := [fsBold];
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  I: Integer;
+begin
+  if (CurPageID = AddInsPage.ID) and (ChosenFor <> ExpandConstant('{app}')) then begin
+    ChooseFor(ExpandConstant('{app}'));
+    for I := 0 to GetArrayLength(Plugins) - 1 do
+      AddInsList.Checked[I + 1] := Chosen[I];
+    ShowSelection;
+  end;
+end;
+
+function ChosenNames: String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    if Chosen[I] then begin
+      if Result <> '' then Result := Result + ',';
+      Result := Result + Plugins[I].Name;
+    end;
+end;
+
+function AllNames: String;
+var
+  I: Integer;
+begin
+  Result := '';
+  for I := 0 to GetArrayLength(Plugins) - 1 do begin
+    if Result <> '' then Result := Result + ',';
+    Result := Result + Plugins[I].Name;
+  end;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  SetPreviousData(PreviousDataKey, 'KnownPlugins', AllNames);
+  SetPreviousData(PreviousDataKey, 'Plugins', ChosenNames);
+end;
+
 function InitializeSetup: Boolean;
 begin
   Tail := TStringList.Create;
   LogPath := ExpandConstant('{%TEMP}\pymetrix-setup-log.txt');
   DeleteFile(LogPath);
+  LoadData;
   Result := True;
 end;
 
 procedure InitializeWizard;
 begin
+  CreateAddInsPage;
   Progress := CreateOutputMarqueeProgressPage('Installing PyMetrix',
     'Setup is downloading Python and PyMetrix''s libraries. This takes a few minutes and needs the internet.');
 end;
 
+{ The libraries of plugins that are installed but no longer chosen, which no chosen plugin needs: to uninstall. }
+function NoLongerNeeded(const Dir: String): String;
+var
+  I: Integer;
+  Names: TStringList;
+  Name, List: String;
+begin
+  Result := '';
+  Names := TStringList.Create;
+  try
+    for I := 0 to GetArrayLength(Plugins) - 1 do
+      if (not Chosen[I]) and PluginInstalled(Dir, Plugins[I].Name) then begin
+        List := Plugins[I].Packages;
+        while Length(List) > 1 do begin
+          Delete(List, 1, 1);
+          Name := Copy(List, 1, Pos(',', List) - 1);
+          Delete(List, 1, Length(Name));
+          if (Name <> '') and (not Needed(Name)) and (Names.IndexOf(Name) < 0) then
+            Names.Add(Name);
+        end;
+      end;
+    for I := 0 to Names.Count - 1 do
+      Result := Result + ' ' + Names[I];
+  finally
+    Names.Free;
+  end;
+end;
+
+function EstimatedKB: Int64;
+var
+  I: Integer;
+begin
+  Result := BaseInstalledKB + {#PythonInstalledKB};
+  for I := 0 to GetArrayLength(Packages) - 1 do
+    if Needed(Packages[I].Name) then
+      Result := Result + Packages[I].InstalledKB;
+end;
+
+procedure WriteRequirements(const Path: String);
+var
+  Lines: TStringList;
+  I: Integer;
+begin
+  Lines := TStringList.Create;
+  try
+    ExtractTemporaryFile('requirements-base.txt');
+    Lines.LoadFromFile(ExpandConstant('{tmp}\requirements-base.txt'));
+    for I := 0 to GetArrayLength(Plugins) - 1 do
+      if Chosen[I] then
+        Lines.Add(Plugins[I].Name + '==' + Plugins[I].Version);
+    Lines.SaveToFile(Path);
+    Remember('Requirements: ' + Lines.CommaText);
+  finally
+    Lines.Free;
+  end;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Dir, Archive, Python: String;
+  Dir, Archive, Python, Remove: String;
   Fresh: Boolean;
 begin
   Result := '';
@@ -245,7 +532,12 @@ begin
     Result := 'PyMetrix is still running, so it was not updated. Close it and run setup again.';
     Exit;
   end;
+  if ChosenFor <> Dir then  { silent, or the page was not shown }
+    ChooseFor(Dir);
+  Remove := NoLongerNeeded(Dir);  { before a new Python replaces the environment }
   Remember('PyMetrix {#AppVersion} into ' + Dir + ' (Python ' + PythonTag + ')');
+  Remember('Plugins: ' + ChosenNames);
+  Remember('Estimated installed size: ' + IntToStr(EstimatedKB) + ' KB');
   Progress.Show;
   try
     try
@@ -274,8 +566,13 @@ begin
       Python := Dir + '\env\Scripts\python.exe';
       if not FileExists(Python) then
         Run('Making PyMetrix''s environment', Dir + '\python\python.exe', '-I -m venv "' + Dir + '\env"');
+      if Remove <> '' then
+        Run('Removing the add-ins no longer chosen', Python, '-m pip uninstall --no-input --yes' + Remove);
+      WriteRequirements(ExpandConstant('{tmp}\requirements.txt'));
+      ExtractTemporaryFile('constraints.txt');
       Run('Installing PyMetrix {#AppVersion} and its libraries (a few minutes)', Python,
-        '-m pip install --no-input --no-warn-script-location --upgrade "' + Requirement + '"');
+        '-m pip install --no-input --no-warn-script-location --upgrade -r "' + ExpandConstant('{tmp}\requirements.txt') +
+        '" -c "' + ExpandConstant('{tmp}\constraints.txt') + '"');
       Run('Checking PyMetrix', Python,
         '-c "import pymetrix, pymetrix_app; assert pymetrix.__version__ == ''{#AppVersion}'', pymetrix.__version__; print(''PyMetrix'', pymetrix.__version__)"');
       SaveStringToFile(Dir + '\env\' + SetupMarker, '{#AppVersion}', False);
