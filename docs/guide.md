@@ -1997,6 +1997,49 @@ error included (`{c: f.covariance(parameters=True)}`), or coefficients estimated
 
 **Data → Transform → Reconcile components…** in the app.
 
+### Many indicators, few years: penalties, sparse Chow-Lin and averages
+
+With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the
+coefficients of the GLS-whitened annual regression keeps it in hand, and the series still meets every annual value:
+
+```python
+TemporalDisaggregation("gdp ~ ip + emp + credit + imports + retail + ...", penalty="lasso").fit(annual, quarterly)
+TemporalDisaggregation(formula, penalty="ridge")                              # shrink all, drop none
+TemporalDisaggregation(formula, penalty="elastic-net", l1_ratio=0.5)
+TemporalDisaggregation(formula, penalty="lasso", tuning="rolling")            # alpha by rolling one-step validation
+TemporalDisaggregation(formula, penalty="lasso", penalty_weights={"ip": 0})   # always keep ip
+TemporalDisaggregation(formula, method="sparse-chow-lin")                     # the published estimator
+```
+
+The penalty is glmnet's, alpha sum w_j (l1_ratio |b_j| + (1 - l1_ratio)/2 b_j^2), on the whitened indicators
+standardised (`standardize=False` to use them as they are). The constant and deterministic terms (`obsnum()`,
+`step("2010Q1")`, `ramp(...)`) are not penalised. `alpha=None` chooses the penalty by BIC (the default), AIC, or
+`tuning="rolling"`: each annual value predicted from the ones before it and that year's indicators, over the last half
+of the sample, so nothing later leaks into an earlier estimate. Rho, when estimated, is chosen on a grid of 41 values
+by the same criterion (BIC when tuning is rolling). The summary gives alpha, the terms kept and the effective degrees
+of freedom. Penalised coefficients have no standard errors; intervals and draws take them as known.
+
+`method="sparse-chow-lin"` is the estimator of Mosley, Eckley and Gibberd (2022), computed as R DisaggregateTS's
+`spTD` and matched to its output: the lasso path on the whitened Chow-Lin regression, every term penalised (the
+constant too) and nothing standardised, cut once more than half as many coefficients as annual values are non-zero.
+Each step is refitted by least squares, and the refit with the smallest BIC is the estimate. Rho is chosen by Brent's
+method. `"sparse-chow-lin-adaptive"` runs a second path on the indicators scaled by the first estimate. Its tuning is
+fixed. `penalty="lasso"` is the extension with choices (standardisation, unpenalised terms, the tuning rule).
+
+Several specifications can be averaged. The average of series that each meet the annual values meets them too:
+
+```python
+specs = [TemporalDisaggregation(f"gdp ~ {' + '.join(s)}") for s in itertools.combinations(["ip", "emp", "credit"], 2)]
+specs += [TemporalDisaggregation("gdp ~ ip", method="fernandez"), TemporalDisaggregation("gdp ~ ip", method="sparse-chow-lin")]
+avg = average_disaggregations(specs, annual, quarterly, weights="validation")   # or "equal", "bic", [w1, w2, ...]
+avg.summary(); avg.weights; avg.validation; avg.to_dataset(quarterly)
+```
+
+Validation weights are inversely proportional to each specification's mean squared error in predicting the last
+third of the annual values one step ahead, refitted at each origin. They and BIC judge the annual fit, and a good annual
+fit does not establish good quarters. Compare the candidates with `pseudo_disaggregation` on series you observe
+quarterly (below) before trusting either.
+
 ### How good is a disaggregation, and what does it do to a regression?
 
 A method that meets the annual values exactly can still get the quarters wrong. `pseudo_disaggregation` takes a

@@ -61,6 +61,7 @@ Data & connectors,ToLong,dialog,Data → Wide to panel…,
 Data & connectors,ToWide,dialog,Data → Panel to wide…,
 Transformations & seasonal adjustment,aggregation_matrix,function,pymetrix,
 Transformations & seasonal adjustment,apply_tcodes,function,pymetrix,
+Transformations & seasonal adjustment,average_disaggregations,function,pymetrix,
 Transformations & seasonal adjustment,BaxterKing,class,pymetrix,yes
 Transformations & seasonal adjustment,chain_link,function,pymetrix,yes
 Transformations & seasonal adjustment,ChristianoFitzgerald,class,pymetrix,yes

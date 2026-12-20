@@ -27,6 +27,30 @@
   is added and, where the residual variance is estimated, its own (t bounds; multivariate t draws). Rho is taken as
   known. Checked against the conditioning kernel and by Monte Carlo coverage on simulated data. Denton refuses (it has
   no model). The result's window has an Intervals view.
+- **Penalised temporal disaggregation, for many indicators and few years.** `TemporalDisaggregation(..., penalty="ridge"
+  | "lasso" | "elastic-net")` with chow-lin, fernandez or litterman penalises the coefficients of the GLS-whitened
+  low-frequency regression, min (1/2m)||L^-1(Y - C X b)||^2 + alpha sum w_j (l1_ratio |b_j| + (1 - l1_ratio)/2 b_j^2),
+  over indicators standardised in the whitened regression. The constant and deterministic terms (`obsnum()`,
+  `step(...)`, `ramp(...)`) are not penalised; `penalty_weights={term: w}` sets any term's weight (0: unpenalised).
+  `alpha` is given or chosen by `tuning`: `bic` (default), `aic`, or `rolling` (expanding-window one-step predictions
+  of the next low-frequency value); rho, when estimated, on a grid of 41 by the criterion. The lasso is solved by
+  its exact LARS path, elastic net as a lasso on augmented data. Matched to R's glmnet on a Chow-Lin regression
+  whitened in R (`tests/fixtures/reference/penalised_disaggregation_glmnet.R`). The series still meets the
+  low-frequency values exactly; the coefficients have no standard errors, so `intervals` and `draws` take them as
+  known (`parameters=True` is refused). Also in the Temporal disaggregation dialog.
+- **`method="sparse-chow-lin"`**, the published sparse temporal disaggregation estimator (Mosley, Eckley and Gibberd
+  2022), named apart from the generic penalties and computed as R DisaggregateTS's `spTD`: the lasso path on the
+  whitened Chow-Lin regression (every term penalised, nothing standardised), cut at m/2 non-zero coefficients, each
+  step refitted by least squares and the refit with the smallest BIC kept, rho by Brent's method.
+  `"sparse-chow-lin-adaptive"` is `adaptive-spTD`. Matched to DisaggregateTS 3.0.1's output, including with more
+  indicators than annual values (`tests/fixtures/reference/disaggregatets_reference.R`). On simulated data with 15
+  indicators of which 2 matter, it keeps both and beats unpenalised Chow-Lin's quarters. (For plain Chow-Lin on the
+  same data DisaggregateTS stops at a local maximum of the likelihood; pymetrix finds the larger one.)
+- **`average_disaggregations(specs, low, high, weights=)`**: a `DisaggregationAverage` of several specifications
+  (indicator sets, residual models, estimators) with equal, validation (inverse one-step MSE of the next
+  low-frequency value, refitted at each origin), BIC or given weights. The average meets the low-frequency values
+  exactly, as each fit does; soft fits are refused. `summary()`, `frame()`, `plot()`, `to_dataset()` (its provenance
+  lists every specification's indicators).
 - **`pseudo_disaggregation`: how good a disaggregation is, on your data.** A series observed at the high frequency
   is aggregated, withheld from every method and compared with each reconstruction: level and growth RMSE, MAE and
   bias, growth correlation and volatility ratio, autocorrelation and cross-correlation distortion, directions and

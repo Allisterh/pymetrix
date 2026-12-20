@@ -376,10 +376,13 @@ class TemporalDisaggregation:
     leaves any term unpenalised. With rho estimated, it is chosen on a grid of 41 values in ``rho_bounds`` by the
     criterion (by BIC when ``tuning`` is rolling, which then chooses alpha at that rho). The coefficients have no
     standard errors (inference after selection is not available), so ``intervals`` and ``draws`` take them as known.
-    ``sparse-chow-lin`` is the published sparse temporal disaggregation estimator (Mosley, Eckley and Gibberd 2022,
-    R DisaggregateTS's ``spTD``): the lasso on the whitened Chow-Lin regression, alpha and rho by BIC;
-    ``sparse-chow-lin-adaptive`` its adaptive lasso, weights 1/|b| from a ridge fit (``adaptive-spTD``). Judge either
-    by ``pseudo_disaggregation``, not by its annual fit.
+    ``sparse-chow-lin`` is the published sparse temporal disaggregation estimator (Mosley, Eckley and Gibberd 2022),
+    as R DisaggregateTS's ``spTD`` computes it: the lasso path on the whitened Chow-Lin regression (every term
+    penalised, the constant too, nothing standardised) cut at m/2 non-zero coefficients, each step refitted by least
+    squares, the refit with the smallest BIC kept; rho by Brent's method on ``rho_bounds``. Its tuning is fixed
+    (``penalty="lasso"`` is the extension with choices). ``sparse-chow-lin-adaptive``: a second path on the columns
+    scaled by the first estimate (``adaptive-spTD``). Matched to DisaggregateTS 3.0.1. Judge either by
+    ``pseudo_disaggregation``, not by its annual fit.
     """
 
     formula: str
@@ -447,6 +450,15 @@ class TemporalDisaggregation:
             object.__setattr__(self, "penalty_weights", weights)
         if self.method in SPARSE and self.penalty is not None:
             raise SpecificationError(f"{self.method} is the lasso by definition: give penalty= with chow-lin, fernandez or litterman instead")
+        if self.method in SPARSE:
+            given = [k for k, d in (("alpha", None), ("l1_ratio", None), ("penalty_weights", None), ("tuning", "bic"),
+                                    ("standardize", True)) if getattr(self, k) != d]
+            if given:
+                raise SpecificationError(f"{self.method} is the published estimator, its tuning fixed (BIC on refitted steps): "
+                                         f"{', '.join(given)} {'is' if len(given) == 1 else 'are'} for penalty='lasso' with chow-lin")
+            if self.soft is not None:
+                raise SpecificationError("penalised fits need exact constraints: soft= is for the unpenalised methods")
+            return
         if not self.penalised:
             given = [k for k, d in (("alpha", None), ("l1_ratio", None), ("penalty_weights", None), ("tuning", "bic"),
                                     ("standardize", True)) if getattr(self, k) != d]
@@ -565,7 +577,7 @@ class TemporalDisaggregation:
             cols.append(as_series(evaluate(term.expr, high.lagged), hi_index).to_numpy(float))
             names.append(term.label)
             deterministic.append(any(row_function(node) for node in term.expr.walk()))
-        if self.penalised:
+        if self.penalty is not None:
             info["penalty_weights"] = self._penalty_weights(names, deterministic)
         X_all = np.column_stack(cols) if cols else np.zeros((len(hi_index), 0))
         ok = np.all(np.isfinite(X_all), axis=1) if X_all.shape[1] else np.ones(len(hi_index), bool)
@@ -709,20 +721,43 @@ class TemporalDisaggregation:
         used = [y_low_all.index[p] for p, k in zip(positions, keep) if k]
         return C, pd.Index(kept), pd.Index(used), values[keep], kept, [*low_labels, *labels], int((~keep).sum())
 
+    def _sparse_fit(self, y_low: np.ndarray, X: np.ndarray, C: np.ndarray, n: int, info: dict[str, Any], ar1_sc: Any) -> _GLS:
+        """Sparse temporal disaggregation (Mosley, Eckley and Gibberd 2022), as DisaggregateTS's spTD and adaptive-spTD:
+        every term penalised (the constant too), the whitened columns as they are, the lasso path refitted by least
+        squares step by step and the smallest BIC kept; rho by Brent's method on rho_bounds (its BIC, minimised)."""
+        from ._penalised import sparse_td
+
+        adaptive = self.method.endswith("adaptive")
+
+        def at(r: float) -> Any:
+            return sparse_td(y_low, X, C, ar1_sc(n, r), r, adaptive)
+
+        if self.rho is not None:
+            res = at(float(self.rho))
+        else:
+            lo_b, hi_b = self.rho_bounds
+            found = optimize.minimize_scalar(lambda r: at(r).criterion, bounds=(lo_b, hi_b), method="bounded", options={"xatol": 1e-16})
+            res = at(float(found.x))
+            info["rho_criterion"] = f"the smallest BIC (Brent's method on [{lo_b:g}, {hi_b:g}])"
+            for end, bound in (("lower", lo_b), ("upper", hi_b)):
+                if abs(res.rho - bound) < _AT_BOUND:
+                    info["rho_note"] = f"rho is at the {end} end of its search range [{lo_b:g}, {hi_b:g}]"
+        k = len(res.beta)
+        info["penalty"] = {"kind": "lasso", "alpha": res.alpha, "l1_ratio": 1.0, "df": res.df, "tuning": "bic", "criterion": res.criterion,
+                           "nonzero": int(np.sum(res.beta != 0)), "penalised_terms": k, "standardize": False, "path": {},
+                           "refit": True}
+        return _GLS(res.beta, np.full((k, k), np.nan), res.y, res.rho, res.loglike, res.rss, res.sigma2, res.wrss)
+
     def _penalised_fit(self, y_low: np.ndarray, X: np.ndarray, C: np.ndarray, n: int, info: dict[str, Any], ar1_sc: Any,
                        litterman_sc: Any) -> _GLS:
         """Ridge, lasso or elastic net on the whitened regression (``_penalised``), with alpha and rho tuned."""
         from ._penalised import penalised_gls, tune
 
+        if self.method in SPARSE:
+            return self._sparse_fit(y_low, X, C, n, info, ar1_sc)
         l1 = self._l1_ratio()
         w = np.asarray(info["penalty_weights"], float)
-        method = "chow-lin" if self.method in SPARSE else self.method
-        if self.method == "sparse-chow-lin-adaptive":  # adaptive lasso: weights 1 / |b| from a ridge fit (BIC), Zou (2006)
-            first = TemporalDisaggregation(self.formula, "chow-lin", rho=self.rho, rho_bounds=self.rho_bounds, penalty="ridge")
-            ridge = first._penalised_fit(y_low, X, C, n, {"penalty_weights": w}, ar1_sc, litterman_sc)
-            scale = np.abs(ridge.beta)
-            w = np.where(w > 0, w / np.maximum(scale, 1e-8 * max(float(scale.max()), 1e-300)), 0.0)
-            info["adaptive_weights"] = w
+        method = self.method
         tuning = self.tuning
         cov_of = {"chow-lin": ar1_sc, "litterman": litterman_sc}.get(method)
 
@@ -1116,7 +1151,8 @@ class FittedDisaggregation:
             p = self.info["penalty"]
             what = {"lasso": "lasso", "ridge": "ridge", "elastic-net": f"elastic net (l1_ratio {p['l1_ratio']:g})"}[p["kind"]]
             if s.method in SPARSE:
-                what = "sparse Chow-Lin (Mosley, Eckley and Gibberd 2022): lasso" + (", adaptive weights from ridge" if s.method.endswith("adaptive") else "")
+                what = ("sparse Chow-Lin (Mosley, Eckley and Gibberd 2022): lasso path refitted by least squares"
+                        + (", adaptive" if s.method.endswith("adaptive") else ""))
             how = "given" if p["tuning"] == "given" else {"bic": "by BIC", "aic": "by AIC", "rolling": "by rolling one-step validation of the "
                                                          "low-frequency values"}[p["tuning"]]
             notes.append(f"Penalised GLS: {what} on the whitened regression, alpha {p['alpha']:.4g} ({how}); {p['nonzero']} of "

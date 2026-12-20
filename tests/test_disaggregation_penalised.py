@@ -14,6 +14,7 @@ from pymetrix._penalised import _elastic_net_at, _Whitened
 from pymetrix.disaggregation import _ar1_cov
 
 T = pm.TemporalDisaggregation
+DTS = json.loads((Path(__file__).parent / "fixtures" / "reference" / "disaggregatets_reference.json").read_text(encoding="utf-8"))
 GLMNET = json.loads((Path(__file__).parent / "fixtures" / "reference" / "penalised_disaggregation_glmnet.json").read_text(encoding="utf-8"))
 
 
@@ -56,6 +57,34 @@ def test_lasso_matches_glmnet_on_the_whitened_regression():
         np.testing.assert_allclose(fit.series.to_numpy(), case["series"], atol=1e-5)
         assert np.array_equal(fit.params == 0, np.array(case["coefficients"]) == 0)
         assert fit.check < 1e-8
+
+
+@pytest.mark.reference("TemporalDisaggregation", ref="R DisaggregateTS 3.0.1 (spTD, adaptive-spTD, Chow-Lin)",
+                       what="sparse Chow-Lin's coefficients, series and rho, 12 and 30 indicators (30 > 20 annual values)",
+                       tol="1e-7 (1e-12 at DisaggregateTS's rho)")
+def test_sparse_chow_lin_matches_disaggregatets():
+    methods = {"spTD": "sparse-chow-lin", "adaptive-spTD": "sparse-chow-lin-adaptive", "Chow-Lin": "chow-lin"}
+    for case in DTS["cases"]:
+        X = np.array(case["X"])
+        q = pm.Dataset.from_frame(pd.DataFrame({f"x{j + 1}": X[:, j] for j in range(X.shape[1])},
+                                               index=pd.period_range("2000Q1", periods=len(X), freq="Q")))
+        a = pm.Dataset.from_frame(pd.DataFrame({"y": case["Y"]}, index=pd.period_range("2000", periods=case["years"], freq="Y")))
+        formula = "y ~ " + " + ".join(f"x{j + 1}" for j in range(X.shape[1]))
+        for r in case["results"]:
+            at_theirs = T(formula, method=methods[r["method"]], rho=r["rho"]).fit(a, q)
+            np.testing.assert_allclose(at_theirs.params, r["coefficients"], atol=1e-10)
+            np.testing.assert_allclose(at_theirs.series, r["series"], atol=1e-10)
+            if r["method"] == "Chow-Lin":
+                # DisaggregateTS's Brent search stops at a local maximum (rho near 0); pymetrix's grid finds the larger
+                # one, rho 0.988: a documented difference, not an error
+                ours = T(formula).fit(a, q)
+                assert ours.info["loglike"] > at_theirs.info["loglike"] + 1
+                continue
+            fit = T(formula, method=methods[r["method"]]).fit(a, q)
+            assert fit.rho == pytest.approx(r["rho"], abs=1e-6)
+            np.testing.assert_allclose(fit.params, r["coefficients"], atol=1e-7)
+            np.testing.assert_allclose(fit.series, r["series"], atol=1e-6)
+            assert fit.check < 1e-8
 
 
 def test_no_penalty_is_gls_and_a_large_one_keeps_only_unpenalised_terms(macro):
@@ -102,7 +131,7 @@ def test_sparse_chow_lin_keeps_the_signal_and_beats_unpenalised_gls():
         assert sparse.info["penalty"]["nonzero"] < 15
     assert wins >= 5
     adaptive = T(formula, method="sparse-chow-lin-adaptive").fit(a, q)
-    assert adaptive.params[1] != 0 and adaptive.params[2] != 0 and "adaptive_weights" in adaptive.info
+    assert adaptive.params[1] != 0 and adaptive.params[2] != 0 and adaptive.info["penalty"]["refit"]
 
 
 def test_tuning_rules_summary_and_uncertainty(macro):
@@ -124,6 +153,7 @@ def test_tuning_rules_summary_and_uncertainty(macro):
     assert ridge.draws(20, seed=1).check() < 1e-8
     sparse = T("y ~ c + i + g", method="sparse-chow-lin").fit(annual, macro)
     assert "sparse Chow-Lin (Mosley, Eckley and Gibberd 2022)" in " ".join(sparse.summary().notes)
+    assert np.isnan(sparse.cov).all() and sparse.info["penalty"]["df"] == np.sum(sparse.params != 0)
     assert sparse.provenance.spec["method"] == "sparse-chow-lin"
 
 
@@ -138,6 +168,8 @@ def test_penalty_arguments_are_checked():
         T("y ~ x", penalty="ridge", soft=1.0)
     with pytest.raises(pm.SpecificationError, match="lasso by definition"):
         T("y ~ x", method="sparse-chow-lin", penalty="ridge")
+    with pytest.raises(pm.SpecificationError, match="published estimator"):
+        T("y ~ x", method="sparse-chow-lin", alpha=0.1)
     with pytest.raises(pm.SpecificationError, match="tuning is one of"):
         T("y ~ x", penalty="lasso", tuning="cv")
     q, a, _, _ = _stationary(0, p=3)

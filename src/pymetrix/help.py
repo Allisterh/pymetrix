@@ -1446,8 +1446,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     "elastic-net") penalises the coefficients of the GLS-whitened annual regression, not
     the constant or deterministic terms, with its strength chosen by BIC, AIC or rolling
     one-step predictions of the next annual value (tuning=). method="sparse-chow-lin" is the
-    published sparse estimator (Mosley, Eckley and Gibberd 2022): the lasso, penalty and rho
-    by BIC. Penalised coefficients have no standard errors. average_disaggregations(specs,
+    published sparse estimator (Mosley, Eckley and Gibberd 2022), as R DisaggregateTS computes
+    it: the lasso path, each step refitted by least squares, the step and rho chosen by BIC.
+    Penalised coefficients have no standard errors. average_disaggregations(specs,
     annual, quarterly, weights="validation") averages several specifications (indicator sets,
     residual models, methods) with equal, validation or BIC weights; the average still meets
     every annual value. A good annual fit does not prove good quarters: compare the methods

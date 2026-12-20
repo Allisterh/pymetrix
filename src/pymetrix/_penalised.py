@@ -31,7 +31,7 @@ from scipy import linalg
 
 from .errors import SpecificationError
 
-__all__ = ["PenalisedFit", "elastic_net", "penalised_gls", "tune"]
+__all__ = ["PenalisedFit", "elastic_net", "penalised_gls", "sparse_td", "tune"]
 
 N_ALPHAS = 50
 ALPHA_RATIO = 1e-4  # the smallest alpha on a path, relative to the largest
@@ -349,3 +349,63 @@ def tune(fit_at: Callable[[float], PenalisedFit], grid: np.ndarray) -> Penalised
     best = fits[int(np.argmin([f.criterion for f in fits]))]
     best.path = {**best.path, "rho_grid": np.asarray(grid, float), "rho_criterion": np.array([f.criterion for f in fits])}
     return best
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the published sparse temporal disaggregation estimator (Mosley, Eckley and Gibberd 2022; DisaggregateTS's spTD)
+
+
+def _post_lasso_bic(Z: np.ndarray, t: np.ndarray, logdet: float, beta: np.ndarray) -> tuple[float, np.ndarray]:
+    """BIC of the least-squares refit on ``beta``'s support: -2 log L + s log m, with log L evaluated at the residual
+    variance RSS / (m - s) (the estimator's own form, the support s counted as the degrees of freedom)."""
+    m = len(t)
+    support = np.flatnonzero(beta != 0)
+    refit = np.zeros_like(beta)
+    if len(support):
+        refit[support] = np.linalg.lstsq(Z[:, support], t, rcond=None)[0]
+    s = len(support)
+    rss = float(np.sum((t - Z @ refit) ** 2))
+    loglike = -(m - s) / 2 - m / 2 * np.log(2 * np.pi / (m - s) * max(rss, 1e-300)) - logdet / 2
+    return -2 * loglike + np.log(m) * s, refit
+
+
+def _sparse_path(Z: np.ndarray, t: np.ndarray, logdet: float, scale: np.ndarray | None = None) -> tuple[float, np.ndarray, float]:
+    """The lasso path (on Z times ``scale``, for the adaptive lasso), cut at the first step with more than m/2
+    non-zero coefficients (included), each step refitted by least squares on its support; the smallest BIC, its refit
+    and the step's alpha."""
+    m, p = Z.shape
+    Zs = Z if scale is None else Z * scale
+    path = lars_lasso(Zs, t, np.ones(p), m // 2)
+    best = (np.inf, np.zeros(p), path[0][0])
+    for i, (a, b) in enumerate(path):
+        coef = b if scale is None else b * scale
+        bic, refit = _post_lasso_bic(Z, t, logdet, coef)  # the empty model refits to itself
+        if bic < best[0]:
+            best = (bic, refit, a)
+        if np.sum(coef != 0) > m / 2:
+            break
+    return best
+
+
+def sparse_td(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, SC: np.ndarray, rho: float, adaptive: bool) -> PenalisedFit:
+    """Sparse temporal disaggregation at one rho: every column penalised, none standardised, the lasso path's steps
+    refitted by least squares and the step with the smallest BIC kept (its refit is the estimate). Adaptive: a second
+    path on the columns scaled by the first estimate's absolute coefficients (columns it dropped stay out)."""
+    V = C @ SC
+    V = (V + V.T) / 2
+    L = linalg.cholesky(V, lower=True)
+    Z = linalg.solve_triangular(L, C @ X, lower=True)
+    t = linalg.solve_triangular(L, y_low, lower=True)
+    logdet = 2 * float(np.sum(np.log(np.abs(np.diag(L)))))
+    bic, beta, alpha = _sparse_path(Z, t, logdet)
+    if adaptive:
+        bic, beta, alpha = _sparse_path(Z, t, logdet, np.abs(beta))
+    u = y_low - C @ X @ beta
+    Vi_u = linalg.cho_solve((L, True), u)
+    m = len(y_low)
+    s = int(np.sum(beta != 0))
+    wrss = float(u @ Vi_u)
+    sigma2 = wrss / max(m - s, 1)
+    loglike = -m / 2 * (np.log(2 * np.pi * wrss / m) + 1) - logdet / 2
+    y = X @ beta + SC @ Vi_u
+    return PenalisedFit(beta, y, rho, float(alpha), float(s), float(loglike), sigma2, float(u @ u), wrss, float(bic))

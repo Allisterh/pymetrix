@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 
 _RHO_METHODS = ("chow-lin", "chow-lin-minrss", "litterman", "litterman-minrss", "sparse-chow-lin", "sparse-chow-lin-adaptive")
 _PENALTY_METHODS = ("chow-lin", "fernandez", "litterman")
-_TUNED_METHODS = (*_PENALTY_METHODS, "sparse-chow-lin", "sparse-chow-lin-adaptive")
 _SOFT_METHODS = ("chow-lin", "fernandez", "litterman", "denton", "denton-additive")  # min-RSS: exact constraints only
 
 
@@ -35,7 +34,7 @@ class Disaggregate(Command):
 
     With many indicators and few years, a penalty (ridge, lasso, elastic net) on the GLS-whitened regression keeps the
     estimate stable, its strength chosen by BIC, AIC or rolling one-step validation of the low-frequency values.
-    Sparse Chow-Lin is the published estimator (the lasso, with the penalty and rho chosen by BIC). Judge any of them
+    Sparse Chow-Lin is the published estimator (the lasso path refitted step by step, the step and rho chosen by BIC). Judge any of them
     by a pseudo-disaggregation on series observed at the high frequency, not by their annual fit.
 
     The estimation sample is each dataset's active sample, the same as trimming the data to it, as for other
@@ -53,7 +52,7 @@ class Disaggregate(Command):
                               "cholette-dagum", "sparse-chow-lin", "sparse-chow-lin-adaptive"],
                       Widget("choice", help="Chow-Lin (AR(1) residual), Fernandez (random walk), Litterman (random walk with AR(1) steps), "
                                             "Denton, Cholette-Dagum (benchmarking with an AR(1) error), or sparse Chow-Lin (the lasso, "
-                                            "for many indicators; adaptive: weights from a ridge fit)")] = "chow-lin"
+                                            "for many indicators; adaptive: a second path weighted by the first)")] = "chow-lin"
     conversion: Annotated[Literal["sum", "average", "first", "last"], Widget("choice", help="sum for flows, average for rates, first or last for stocks")] = "sum"
     add_to_high: Annotated[bool, Widget("checkbox", help="add the series to the high-frequency data")] = True
     start: Annotated[str, Widget("period", group="Sample",
@@ -89,10 +88,10 @@ class Disaggregate(Command):
                        Widget("choice", advanced=True, show_if=("method", _PENALTY_METHODS),
                               help="a penalty on the coefficients of the whitened regression, for many indicators and few years; "
                                    "the constant and deterministic terms are not penalised")] = "none"
-    alpha: Annotated[float | None, Widget("number", min=0, advanced=True, show_if=("method", _TUNED_METHODS),
+    alpha: Annotated[float | None, Widget("number", min=0, advanced=True, show_if=("penalty", ("ridge", "lasso", "elastic-net")),
                                           help="the penalty's strength (on standardised indicators); empty = chosen by the tuning rule")] = None
     tuning: Annotated[Literal["bic", "aic", "rolling"],
-                      Widget("choice", advanced=True, show_if=("method", _TUNED_METHODS),
+                      Widget("choice", advanced=True, show_if=("penalty", ("ridge", "lasso", "elastic-net")),
                              help="how the penalty (and rho) are chosen: BIC, AIC, or rolling one-step predictions of the next "
                                   "low-frequency value (validates the annual fit, not the quarters)")] = "bic"
     aggregation: Annotated[str, Widget("object", source="Matrix,Dataset", advanced=True, empty="none: use the conversion",
@@ -128,7 +127,7 @@ class Disaggregate(Command):
                 extra["level_penalty"] = self.level_penalty
         if self.penalty != "none" and self.method in _PENALTY_METHODS:  # hidden otherwise: a value left in it is not used
             extra["penalty"] = self.penalty
-        if self.method in _TUNED_METHODS and (self.penalty != "none" or self.method.startswith("sparse")):
+        if self.penalty != "none" and self.method in _PENALTY_METHODS:
             if self.alpha is not None:
                 extra["alpha"] = self.alpha
             if self.tuning != "bic":
