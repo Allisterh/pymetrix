@@ -182,6 +182,11 @@ the gate in the same commit and say why in the CHANGELOG.
    PyPI. Once the files are on PyPI, its last job attaches the same sdist and wheel to the GitHub release of step 6,
    which `docs/install.md` offers as a download. If that release does not exist yet, the job fails: publish it, then
    re-run the failed job (Actions → the run → Re-run failed jobs).
+   For pymetrix, the same run builds the setup for Windows (`pymetrix-setup-<version>.exe`, from
+   `installer/windows/pymetrix.iss` by `windows-installer.yml`), installs it on a Windows runner, starts the app,
+   upgrades over the previous setup if one is named, uninstalls it, and attaches it to the release; the download
+   buttons on the home page and `docs/install.md` find it there. It is not signed: SmartScreen warns, as
+   `docs/install.md` says.
 9. **Unfreeze.** Open a new "Unreleased" section in the CHANGELOG.
 
 ## Checks by hand on Windows

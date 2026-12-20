@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Added
+
+- **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
+  release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
+  desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
+  holding `pymetrix[all,qt]` in `%LOCALAPPDATA%\Programs\pymetrix`, a Start menu shortcut (and a desktop one if
+  asked) that opens the app with no console window, and an entry in Settings → Apps that uninstalls it. Nothing is
+  added to PATH, and no other Python is touched. The setup is small: it downloads Python (checked against its
+  SHA-256) and pymetrix's libraries as it installs, and says plainly why if that fails, leaving nothing half
+  installed. A newer setup run over an older one upgrades it in place, and the app's own update check updates the
+  same environment with pip, saying so. It is built with Inno Setup and tried on a Windows runner (install, start
+  the app, upgrade, uninstall) by the release workflow. It is not yet signed, so Windows SmartScreen warns before it
+  runs; the install page says how to go on.
+
 ### Fixed
 
 - **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or

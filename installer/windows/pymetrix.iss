@@ -295,6 +295,37 @@ begin
   end;
 end;
 
+{ The folder's size in KB, for the Apps entry: Inno Setup counts only the files it installed itself (the icon). }
+function FolderKB(const Dir: String): Int64;
+var
+  Find: TFindRec;
+begin
+  Result := 0;
+  if FindFirst(Dir + '\*', Find) then
+    try
+      repeat
+        if (Find.Name <> '.') and (Find.Name <> '..') then
+          if Find.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+            Result := Result + FolderKB(Dir + '\' + Find.Name)
+          else
+            Result := Result + (Int64(Find.SizeHigh) * 4294967296 + Find.SizeLow) div 1024;
+      until not FindNext(Find);
+    finally
+      FindClose(Find);
+    end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Key: String;
+begin
+  if CurStep = ssDone then begin
+    Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#StringChange(SetupSetting("AppId"), "{{", "{")}_is1';
+    if RegValueExists(HKCU, Key, 'EstimatedSize') then
+      RegWriteDWordValue(HKCU, Key, 'EstimatedSize', Cardinal(FolderKB(ExpandConstant('{app}'))));
+  end;
+end;
+
 function InitializeUninstall: Boolean;
 begin
   Result := WaitForAppToClose(ExpandConstant('{app}'));

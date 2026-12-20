@@ -137,6 +137,8 @@ jobs:
           $entry = Get-ItemProperty $key
           Write-Output "Apps: $($entry.DisplayName) $($entry.DisplayVersion), $($entry.UninstallString)"
           if ($entry.DisplayVersion -ne $version) { throw "the Apps entry says $($entry.DisplayVersion)" }
+          Write-Output "Apps: estimated size $($entry.EstimatedSize) KB"
+          if ($entry.EstimatedSize -lt 100000) { throw "the Apps entry's size is $($entry.EstimatedSize) KB" }
           if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID") { throw "an entry for all users" }
           $shell = New-Object -ComObject WScript.Shell
           foreach ($lnk in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PyMetrix.lnk", "$([Environment]::GetFolderPath('Desktop'))\PyMetrix.lnk") {
@@ -189,17 +191,18 @@ jobs:
           $running | Format-Table ProcessId, ExecutablePath, CommandLine -AutoSize
           if (-not $running) { throw "pythonw -m pymetrix_app is not running after 20 s (exit code $($p.ExitCode))" }
           $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-          Start-Sleep -Seconds 3
+          for ($t = 0; $t -lt 30 -and (Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" }); $t++) { Start-Sleep -Seconds 1 }
       - name: Uninstall it
         run: |
           $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
           $p = Start-Process -Wait -PassThru "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\uninstall.log"
           Write-Output "exit code $($p.ExitCode)"
+          Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" } | Format-Table ProcessId, ExecutablePath
           # the uninstaller runs from a copy of itself in the temp folder: wait for the folder to go
           for ($t = 0; $t -lt 120 -and (Test-Path $dir); $t += 5) { Start-Sleep -Seconds 5 }
           $left = @($dir, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PyMetrix.lnk", "$([Environment]::GetFolderPath('Desktop'))\PyMetrix.lnk",
                     "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID") | Where-Object { Test-Path $_ }
-          if ($left) { Get-ChildItem -Recurse $dir -ErrorAction SilentlyContinue | Select-Object -First 20 FullName; throw "left behind: $($left -join ', ')" }
+          if ($left) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -ErrorAction SilentlyContinue; Get-ChildItem -Recurse $dir -ErrorAction SilentlyContinue | Select-Object -First 20 FullName; throw "left behind: $($left -join ', ')" }
           Write-Output "nothing left"
       - name: Collect the logs
         if: always()
