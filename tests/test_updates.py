@@ -173,6 +173,23 @@ def test_a_pip_install_upgrades_pymetrix_and_its_outdated_plugins_in_one_command
     assert spaced.text.startswith('"C:\\Program Files\\Python\\python.exe" -m pip')
 
 
+def test_an_install_by_the_windows_setup_is_updated_with_pip_in_its_own_environment(pip_here, monkeypatch, tmp_path):
+    """The setup (installer/windows) pip-installs into a virtual environment in the account's folder and marks it: the
+    app's update is the same pip command, run with that environment's Python, and says where the install came from."""
+    core = Installed("pymetrix", "0.1.0a29", installer="pip", location=pip_here)
+    found = [Update("pymetrix", "0.1.0a29", "0.1.0a30")]
+    env = tmp_path / "env"
+    env.mkdir()
+    monkeypatch.setattr(updates.sys, "prefix", str(env))
+    assert not updates.from_windows_setup()
+    assert "Windows" not in updates.plan(found, [core], python="py").why
+    (env / updates.SETUP_MARKER).write_text("0.1.0a29", encoding="utf-8")
+    assert updates.from_windows_setup()
+    plan = updates.plan(found, [core], python=str(env / "Scripts" / "python.exe"))
+    assert plan.kind == "pip" and "setup for Windows" in plan.why
+    assert plan.steps == [[str(env / "Scripts" / "python.exe"), "-m", "pip", "install", "--upgrade", "pymetrix==0.1.0a30"]]
+
+
 def test_an_editable_install_from_a_clone_offers_the_pull(tmp_path):
     clone = tmp_path / "pymetrix"
     (clone / ".git").mkdir(parents=True)

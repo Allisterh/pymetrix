@@ -72,11 +72,13 @@ jobs:
           # just published (release.yml): PyPI's index can take a minute to list it, and the setup pip-installs it
           foreach ($v in @($version, $env:PREVIOUS) | Where-Object { $_ }) {
             for ($try = 1; $try -le 10; $try++) {
-              python -m pip download --no-deps --quiet -d "$env:RUNNER_TEMP\probe" "pymetrix==$v" && break
+              python -m pip download --no-deps --quiet -d "$env:RUNNER_TEMP\probe" "pymetrix==$v"
+              if ($LASTEXITCODE -eq 0) { break }
               if ($try -eq 10) { throw "pymetrix $v is not on PyPI" }
               Start-Sleep -Seconds 30
             }
           }
+          $global:LASTEXITCODE = 0
       - name: Inno Setup ${{ env.INNO_SETUP_URL }}
         run: |
           $exe = "$env:RUNNER_TEMP\innosetup.exe"
