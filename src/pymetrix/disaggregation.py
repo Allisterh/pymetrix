@@ -51,11 +51,17 @@ if TYPE_CHECKING:
 __all__ = ["FittedDisaggregation", "TemporalDisaggregation", "aggregation_matrix", "conversion_matrix"]
 
 Method = Literal["chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive",
-                 "cholette-dagum"]
+                 "cholette-dagum", "sparse-chow-lin", "sparse-chow-lin-adaptive"]
+Penalty = Literal["ridge", "lasso", "elastic-net"]
+Tuning = Literal["bic", "aic", "rolling"]
 Bias = Literal["auto", "none", "additive", "multiplicative"]
 Differences = Literal["first", "second", "seasonal"]
 METHODS = ("chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive",
-           "cholette-dagum")
+           "cholette-dagum", "sparse-chow-lin", "sparse-chow-lin-adaptive")
+PENALTIES = ("ridge", "lasso", "elastic-net")
+TUNINGS = ("bic", "aic", "rolling")
+SPARSE = ("sparse-chow-lin", "sparse-chow-lin-adaptive")  # Mosley, Eckley and Gibberd (2022): named apart (D13)
+PENALISABLE = ("chow-lin", "fernandez", "litterman")
 BIASES = ("auto", "none", "additive", "multiplicative")
 CHOLETTE_DAGUM_RHO = 0.84  # IMF QNA Manual 2017, ch. 6, para. 59: half the last quarter's error is left after a year
 DEFAULT_LEVEL_PENALTY = 1e-3  # seasonal-difference Denton: the weight on first differences when level_penalty=None
@@ -358,6 +364,22 @@ class TemporalDisaggregation:
     sum, the Manual's historical BI ratio), ``additive`` (plus the average difference per high-frequency period),
     ``none``; ``auto`` (the default) is multiplicative, or additive when lambda_ is 0. The benchmarks are binding:
     ``soft`` is not available for Cholette-Dagum.
+
+    ``penalty``: ``ridge``, ``lasso`` or ``elastic-net`` on the GLS-whitened low-frequency regression (chow-lin,
+    fernandez, litterman), for many indicators and few years: minimises (1/2m)||L^-1(Y - C X b)||^2 + alpha sum_j w_j
+    (l1_ratio |b_j| + (1 - l1_ratio)/2 b_j^2) with V = L L' (glmnet's form), over indicators standardised in the
+    whitened regression (``standardize``). ``alpha``: the penalty, or None to choose it by ``tuning``: ``bic`` (the
+    default) or ``aic`` over a path of 50 values, or ``rolling`` (expanding-window one-step predictions of the next
+    low-frequency value: validates the low-frequency fit, not the high-frequency path). ``l1_ratio``: elastic net's
+    lasso share (None: 0.5). ``penalty_weights``: ``{term: weight}`` multiplying each term's penalty; the constant and
+    deterministic terms (``obsnum()``, ``step("2010Q1")``, ``ramp(...)``) are not penalised unless given a weight, and weight 0
+    leaves any term unpenalised. With rho estimated, it is chosen on a grid of 41 values in ``rho_bounds`` by the
+    criterion (by BIC when ``tuning`` is rolling, which then chooses alpha at that rho). The coefficients have no
+    standard errors (inference after selection is not available), so ``intervals`` and ``draws`` take them as known.
+    ``sparse-chow-lin`` is the published sparse temporal disaggregation estimator (Mosley, Eckley and Gibberd 2022,
+    R DisaggregateTS's ``spTD``): the lasso on the whitened Chow-Lin regression, alpha and rho by BIC;
+    ``sparse-chow-lin-adaptive`` its adaptive lasso, weights 1/|b| from a ridge fit (``adaptive-spTD``). Judge either
+    by ``pseudo_disaggregation``, not by its annual fit.
     """
 
     formula: str
@@ -370,6 +392,12 @@ class TemporalDisaggregation:
     level_penalty: float | None = None  # seasonal Denton: weight on first differences (None: 0.001)
     lambda_: float = 1.0  # Cholette-Dagum: the error's sd proportional to |indicator| ** lambda_ (1 proportional, 0 additive)
     bias: Bias = "auto"  # Cholette-Dagum: the indicator's bias (auto: multiplicative, or additive when lambda_ is 0)
+    penalty: Penalty | None = None  # ridge, lasso or elastic-net on the whitened regression (chow-lin, fernandez, litterman)
+    alpha: float | None = None  # the penalty's strength; None: chosen by tuning
+    l1_ratio: float | None = None  # elastic net's lasso share (None: 0.5)
+    penalty_weights: tuple[tuple[str, float], ...] | None = None  # {term: weight}; constant and deterministic terms 0
+    standardize: bool = True  # penalise the whitened indicators standardised to unit root mean square
+    tuning: Tuning = "bic"  # how alpha (and rho) are chosen: bic, aic or rolling
 
     def __post_init__(self) -> None:
         if self.method not in METHODS:
@@ -399,6 +427,7 @@ class TemporalDisaggregation:
                 raise SpecificationError("Cholette-Dagum's benchmarks are binding here: soft constraints are for the other methods")
         elif lam != 1.0 or self.bias != "auto":
             raise SpecificationError("lambda_ and bias are for Cholette-Dagum (method='cholette-dagum')")
+        self._check_penalty()
         if self.method.endswith("minrss") and self.soft is not None and self.rho is None:
             raise SpecificationError("soft constraints need rho by maximum likelihood (chow-lin, litterman) or a fixed rho: "
                                      "the minimum weighted residual sum of squares is defined for exact constraints")
@@ -406,6 +435,63 @@ class TemporalDisaggregation:
         if len(bounds) != 2 or not -1 < bounds[0] < bounds[1] < 1:
             raise SpecificationError(f"rho_bounds is two numbers between -1 and 1, low first, not {self.rho_bounds!r}")
         object.__setattr__(self, "rho_bounds", bounds)
+
+    @property
+    def penalised(self) -> bool:
+        return self.penalty is not None or self.method in SPARSE
+
+    def _check_penalty(self) -> None:
+        weights = self.penalty_weights
+        if isinstance(weights, Mapping):
+            weights = tuple((str(k), float(v)) for k, v in weights.items())
+            object.__setattr__(self, "penalty_weights", weights)
+        if self.method in SPARSE and self.penalty is not None:
+            raise SpecificationError(f"{self.method} is the lasso by definition: give penalty= with chow-lin, fernandez or litterman instead")
+        if not self.penalised:
+            given = [k for k, d in (("alpha", None), ("l1_ratio", None), ("penalty_weights", None), ("tuning", "bic"),
+                                    ("standardize", True)) if getattr(self, k) != d]
+            if given:
+                raise SpecificationError(f"{', '.join(given)} {'is' if len(given) == 1 else 'are'} for penalised fits: give penalty= "
+                                         "(ridge, lasso, elastic-net) or method='sparse-chow-lin'")
+            return
+        if self.penalty is not None and self.penalty not in PENALTIES:
+            raise SpecificationError(f"penalty is one of {', '.join(PENALTIES)}, not {self.penalty!r}")
+        if self.penalty is not None and self.method not in PENALISABLE:
+            raise SpecificationError(f"penalty= is for {', '.join(PENALISABLE)} (a regression with a residual model), not {self.method}")
+        if self.soft is not None:
+            raise SpecificationError("penalised fits need exact constraints: soft= is for the unpenalised methods")
+        if self.tuning not in TUNINGS:
+            raise SpecificationError(f"tuning is one of {', '.join(TUNINGS)}, not {self.tuning!r}")
+        if self.alpha is not None and (not np.isfinite(self.alpha) or self.alpha < 0):
+            raise SpecificationError(f"alpha is zero or positive, not {self.alpha!r}")
+        if self.l1_ratio is not None:
+            if self.penalty != "elastic-net":
+                raise SpecificationError("l1_ratio is for penalty='elastic-net'")
+            if not 0 < self.l1_ratio < 1:
+                raise SpecificationError(f"l1_ratio is between 0 and 1 (exclusive), not {self.l1_ratio!r}")
+        for k, v in weights or ():
+            if not np.isfinite(v) or v < 0:
+                raise SpecificationError(f"penalty weight for {k!r} is zero or positive, not {v!r}")
+
+    def _l1_ratio(self) -> float:
+        if self.method in SPARSE or self.penalty == "lasso":
+            return 1.0
+        if self.penalty == "ridge":
+            return 0.0
+        return 0.5 if self.l1_ratio is None else float(self.l1_ratio)
+
+    def _penalty_weights(self, names: list[str], deterministic: list[bool]) -> np.ndarray:
+        w = np.array([0.0 if d else 1.0 for d in deterministic])
+        given = dict(self.penalty_weights or ())
+        unknown = [k for k in given if k not in names]
+        if unknown:
+            raise NotFoundError(f"penalty_weights names {unknown[0]!r}, which is not a term of {self.formula!r} ({', '.join(names)})")
+        for j, n in enumerate(names):
+            if n in given:
+                w[j] = given[n]
+        if not np.any(w > 0):
+            raise SpecificationError("every term is unpenalised: nothing for the penalty to act on")
+        return w
 
     def _soft_sd(self, labels: list[str], every: list[str]) -> np.ndarray | None:
         """The standard deviation of each constraint's error (0 = exact), or None when every constraint is exact."""
@@ -465,14 +551,22 @@ class TemporalDisaggregation:
         low, high, sample_source, sample_definition = _samples(low, high, span)
         hi_index = high.frame.index
         y_low_all = low[target].astype(float)
+        from .expr.nodes import row_function
+
+        info: dict[str, Any] = {}
         cols = []
         names = []
+        deterministic = []
         if eq.intercept:
             cols.append(np.ones(len(hi_index)))
             names.append("const")
+            deterministic.append(True)
         for term in eq.terms:
             cols.append(as_series(evaluate(term.expr, high.lagged), hi_index).to_numpy(float))
             names.append(term.label)
+            deterministic.append(any(row_function(node) for node in term.expr.walk()))
+        if self.penalised:
+            info["penalty_weights"] = self._penalty_weights(names, deterministic)
         X_all = np.column_stack(cols) if cols else np.zeros((len(hi_index), 0))
         ok = np.all(np.isfinite(X_all), axis=1) if X_all.shape[1] else np.ones(len(hi_index), bool)
         if not ok.any():
@@ -482,7 +576,6 @@ class TemporalDisaggregation:
             raise SpecificationError("the indicators have gaps; disaggregation needs an unbroken high-frequency sample")
         hi = pd.PeriodIndex(hi_index[first : last + 1])
         X = X_all[first : last + 1]
-        info: dict[str, Any] = {}
         dropped = 0
         if aggregation is None:
             covered = [p for p in y_low_all.dropna().index if p.start_time >= hi[0].start_time and p.end_time <= hi[-1].end_time]
@@ -535,7 +628,7 @@ class TemporalDisaggregation:
             g = self._regression(y_low, X, C, len(hi), sd, info)
             y, params, cov, rho = g.y, g.beta, g.cov_beta, g.rho
             info.update(loglike=g.loglike, sigma2=g.sigma2, preliminary=X @ params, indicators=X)
-            if len(y_low) < SMALL_SAMPLE:
+            if len(y_low) < SMALL_SAMPLE and not self.penalised:
                 info["small_sample"] = (f"only {len(y_low)} low-frequency values for {len(names)} coefficient(s)"
                                         + (" and rho" if self.method != "fernandez" and self.rho is None else "")
                                         + ": the estimates are imprecise; read their standard errors, or fix rho")
@@ -562,7 +655,9 @@ class TemporalDisaggregation:
         spec: dict[str, Any] = {"formula": self.formula, "method": self.method}
         if aggregation is not None:
             spec["aggregation"] = f"matrix ({len(labels)} constraints)"
-        for key, default in (("soft", None), ("differences", "first"), ("level_penalty", None), ("lambda_", 1.0), ("bias", "auto")):
+        for key, default in (("soft", None), ("differences", "first"), ("level_penalty", None), ("lambda_", 1.0), ("bias", "auto"),
+                             ("penalty", None), ("alpha", None), ("l1_ratio", None), ("penalty_weights", None), ("standardize", True),
+                             ("tuning", "bic")):
             if getattr(self, key) != default:
                 spec[key] = getattr(self, key)
         prov = Provenance(
@@ -614,6 +709,51 @@ class TemporalDisaggregation:
         used = [y_low_all.index[p] for p, k in zip(positions, keep) if k]
         return C, pd.Index(kept), pd.Index(used), values[keep], kept, [*low_labels, *labels], int((~keep).sum())
 
+    def _penalised_fit(self, y_low: np.ndarray, X: np.ndarray, C: np.ndarray, n: int, info: dict[str, Any], ar1_sc: Any,
+                       litterman_sc: Any) -> _GLS:
+        """Ridge, lasso or elastic net on the whitened regression (``_penalised``), with alpha and rho tuned."""
+        from ._penalised import penalised_gls, tune
+
+        l1 = self._l1_ratio()
+        w = np.asarray(info["penalty_weights"], float)
+        method = "chow-lin" if self.method in SPARSE else self.method
+        if self.method == "sparse-chow-lin-adaptive":  # adaptive lasso: weights 1 / |b| from a ridge fit (BIC), Zou (2006)
+            first = TemporalDisaggregation(self.formula, "chow-lin", rho=self.rho, rho_bounds=self.rho_bounds, penalty="ridge")
+            ridge = first._penalised_fit(y_low, X, C, n, {"penalty_weights": w}, ar1_sc, litterman_sc)
+            scale = np.abs(ridge.beta)
+            w = np.where(w > 0, w / np.maximum(scale, 1e-8 * max(float(scale.max()), 1e-300)), 0.0)
+            info["adaptive_weights"] = w
+        tuning = self.tuning
+        cov_of = {"chow-lin": ar1_sc, "litterman": litterman_sc}.get(method)
+
+        def at(r: float, how: str) -> Any:
+            SC = _rw_cov(n) @ C.T if cov_of is None else cov_of(n, r)
+            return penalised_gls(y_low, X, C, SC, r, l1_ratio=l1, w=w, standardize=self.standardize, alpha=self.alpha, tuning=how)
+
+        if cov_of is None:
+            res = at(1.0, tuning)
+        elif self.rho is not None:
+            res = at(float(self.rho), tuning)
+        else:
+            lo_b, hi_b = self.rho_bounds
+            grid = np.linspace(lo_b, hi_b, 41)
+            first_pass = "bic" if tuning == "rolling" else tuning
+            res = tune(lambda r: at(r, first_pass), grid)
+            if tuning == "rolling":
+                path = res.path
+                res = at(res.rho, "rolling")
+                res.path = {**res.path, "rho_grid": path["rho_grid"], "rho_criterion": path["rho_criterion"]}
+            info["rho_criterion"] = f"{first_pass.upper()} on a grid of 41 in [{lo_b:g}, {hi_b:g}]"
+            for end, bound in (("lower", lo_b), ("upper", hi_b)):
+                if abs(res.rho - bound) < _AT_BOUND:
+                    info["rho_note"] = f"rho is at the {end} end of its search range [{lo_b:g}, {hi_b:g}]"
+        kind = "lasso" if self.method in SPARSE else self.penalty
+        info["penalty"] = {"kind": kind, "alpha": res.alpha, "l1_ratio": l1, "df": res.df, "tuning": tuning if self.alpha is None else "given",
+                           "criterion": res.criterion, "nonzero": int(np.sum((res.beta != 0) & (w > 0))), "penalised_terms": int(np.sum(w > 0)),
+                           "standardize": self.standardize, "path": res.path}
+        k = len(res.beta)
+        return _GLS(res.beta, np.full((k, k), np.nan), res.y, res.rho, res.loglike, res.rss, res.sigma2, res.wrss)
+
     def _regression(self, y_low: np.ndarray, X: np.ndarray, C: np.ndarray, n: int, sd: np.ndarray | None, info: dict[str, Any]) -> _GLS:
         def fit_at(SC: np.ndarray, r: float) -> _GLS:
             return _gls(y_low, X, C, SC, r) if sd is None else _gls_soft(y_low, X, C, SC, r, sd**2)
@@ -625,6 +765,8 @@ class TemporalDisaggregation:
         def ar1_sc(n: int, r: float) -> np.ndarray:
             return _ar1_cov(n, r) @ C.T
 
+        if self.penalised:
+            return self._penalised_fit(y_low, X, C, n, info, ar1_sc, litterman_sc)
         if self.method == "fernandez":
             return fit_at(_rw_cov(n) @ C.T, 1.0)
         cov_of = ar1_sc if self.method.startswith("chow-lin") else litterman_sc
@@ -677,7 +819,7 @@ class FittedDisaggregation:
         n, method = len(self.series), self.spec.method
         if method == "fernandez":
             return _rw_cov(n)
-        if method.startswith("chow-lin"):
+        if method.startswith("chow-lin") or method in SPARSE:
             return _ar1_cov(n, self.rho)
         return _litterman_cov(n, self.rho)
 
@@ -714,6 +856,9 @@ class FittedDisaggregation:
                 T = T @ (np.eye(n) - np.outer(direction, weights) / float(weights @ direction))
             cov = sigma2 * (T @ V @ T.T)
             return (cov + cov.T) / 2, sigma2, df
+        if parameters and "penalty" in self.info:
+            raise NotSupportedError("a penalised fit's coefficients have no standard errors (inference after selection and "
+                                    "shrinkage is not available): use parameters=False, which takes them as known")
         X = np.asarray(self.info["indicators"], dtype=float)
         S = self._sigma()
         sd = self.info.get("soft")
@@ -721,7 +866,7 @@ class FittedDisaggregation:
         if sd is None:
             V = C @ S @ C.T
             u = Y - C @ X @ self.params
-            df = max(m - k, 1)
+            df = max(m - (int(round(self.info["penalty"]["df"])) if "penalty" in self.info else k), 1)
             sigma2 = float(u @ linalg.solve(V, u, assume_a="pos")) / df
             W = sigma2 * S
             Vw = sigma2 * V
@@ -967,6 +1112,16 @@ class FittedDisaggregation:
             bias = {"multiplicative": f"multiplicative bias {b:.6g} (benchmarks / indicator)",
                     "additive": f"additive bias {b:.6g} per period", "none": "no bias correction"}[kind]
             notes.append(f"Cholette-Dagum, {form} (lambda {s.lambda_:g}), AR(1) error; {bias}")
+        if "penalty" in self.info:
+            p = self.info["penalty"]
+            what = {"lasso": "lasso", "ridge": "ridge", "elastic-net": f"elastic net (l1_ratio {p['l1_ratio']:g})"}[p["kind"]]
+            if s.method in SPARSE:
+                what = "sparse Chow-Lin (Mosley, Eckley and Gibberd 2022): lasso" + (", adaptive weights from ridge" if s.method.endswith("adaptive") else "")
+            how = "given" if p["tuning"] == "given" else {"bic": "by BIC", "aic": "by AIC", "rolling": "by rolling one-step validation of the "
+                                                         "low-frequency values"}[p["tuning"]]
+            notes.append(f"Penalised GLS: {what} on the whitened regression, alpha {p['alpha']:.4g} ({how}); {p['nonzero']} of "
+                         f"{p['penalised_terms']} penalised terms kept, {p['df']:.2f} degrees of freedom")
+            notes.append("No standard errors after selection and shrinkage; judge the method by pseudo_disaggregation, not its annual fit")
         if np.isfinite(self.rho):
             notes.append(f"rho = {self.rho:.4f}" + (f" ({self.info['rho_criterion']})" if "rho_criterion" in self.info else ""))
         if "rho_note" in self.info:

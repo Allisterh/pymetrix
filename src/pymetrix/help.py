@@ -1441,6 +1441,18 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     component is reconciled with what its own disaggregation knows: the most uncertain
     quarters move most, and the annual values hold without being imposed again.
 
+    With many indicators and few years, a penalty keeps the regression stable:
+    TemporalDisaggregation("gdp ~ ip + emp + credit + ...", penalty="lasso") (or "ridge",
+    "elastic-net") penalises the coefficients of the GLS-whitened annual regression, not
+    the constant or deterministic terms, with its strength chosen by BIC, AIC or rolling
+    one-step predictions of the next annual value (tuning=). method="sparse-chow-lin" is the
+    published sparse estimator (Mosley, Eckley and Gibberd 2022): the lasso, penalty and rho
+    by BIC. Penalised coefficients have no standard errors. average_disaggregations(specs,
+    annual, quarterly, weights="validation") averages several specifications (indicator sets,
+    residual models, methods) with equal, validation or BIC weights; the average still meets
+    every annual value. A good annual fit does not prove good quarters: compare the methods
+    with pseudo_disaggregation.
+
     How good is a method on your data? pseudo_disaggregation(quarterly, [methods]) takes a
     series observed every quarter, aggregates it to years, withholds the quarters from every
     method and compares each reconstruction with them: level and growth errors, bias,
@@ -1472,6 +1484,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
           "Di Fonzo, T. and Marini, M. (2011). Simultaneous and two-step reconciliation of systems of time series: methodological and practical issues. Journal of the Royal Statistical Society, Series C (Applied Statistics) 60(2), 143-164. doi:10.1111/j.1467-9876.2010.00733.x",
           "Stone, R., Champernowne, D. G. and Meade, J. E. (1942). The precision of national income estimates. Review of Economic Studies 9(2), 111-125. doi:10.2307/2967664",
           "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028",
+          "Mosley, L., Eckley, I. A. and Gibberd, A. (2022). Sparse temporal disaggregation. Journal of the Royal Statistical Society, Series A 185(4), 2203-2233. doi:10.1111/rssa.12952",
+          "Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. Journal of the Royal Statistical Society, Series B 58(1), 267-288. doi:10.1111/j.2517-6161.1996.tb02080.x",
+          "Zou, H. and Hastie, T. (2005). Regularization and variable selection via the elastic net. Journal of the Royal Statistical Society, Series B 67(2), 301-320. doi:10.1111/j.1467-9868.2005.00503.x",
+          "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle regression. Annals of Statistics 32(2), 407-499. doi:10.1214/009053604000000067",
+          "Zou, H. (2006). The adaptive lasso and its oracle properties. Journal of the American Statistical Association 101(476), 1418-1429. doi:10.1198/016214506000000735",
           "Rubin, D. B. (1987). Multiple Imputation for Nonresponse in Surveys. Wiley. doi:10.1002/9780470316696",
           "Gneiting, T. and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 359-378. doi:10.1198/016214506000001437"),
           ("seasonal-adjustment",))

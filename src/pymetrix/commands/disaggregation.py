@@ -12,7 +12,9 @@ if TYPE_CHECKING:
     from .session import Session
 
 
-_RHO_METHODS = ("chow-lin", "chow-lin-minrss", "litterman", "litterman-minrss")
+_RHO_METHODS = ("chow-lin", "chow-lin-minrss", "litterman", "litterman-minrss", "sparse-chow-lin", "sparse-chow-lin-adaptive")
+_PENALTY_METHODS = ("chow-lin", "fernandez", "litterman")
+_TUNED_METHODS = (*_PENALTY_METHODS, "sparse-chow-lin", "sparse-chow-lin-adaptive")
 _SOFT_METHODS = ("chow-lin", "fernandez", "litterman", "denton", "denton-additive")  # min-RSS: exact constraints only
 
 
@@ -31,6 +33,11 @@ class Disaggregate(Command):
     the end of the indicators. Chow-Lin's and Litterman's rho is estimated between 0 and 0.999 unless its range is
     widened; an estimate at an end of the range is noted in the summary.
 
+    With many indicators and few years, a penalty (ridge, lasso, elastic net) on the GLS-whitened regression keeps the
+    estimate stable, its strength chosen by BIC, AIC or rolling one-step validation of the low-frequency values.
+    Sparse Chow-Lin is the published estimator (the lasso, with the penalty and rho chosen by BIC). Judge any of them
+    by a pseudo-disaggregation on series observed at the high frequency, not by their annual fit.
+
     The estimation sample is each dataset's active sample, the same as trimming the data to it, as for other
     estimators: the low-frequency values and the indicators outside it are not used. Estimation start and Estimation
     end (low-frequency periods) replace both. The result's provenance records the periods used, and Add to the
@@ -43,9 +50,10 @@ class Disaggregate(Command):
     low: Annotated[str, Widget("object", source="Dataset", help="the low-frequency data (e.g. annual)")]
     high: Annotated[str, Widget("object", source="Dataset", help="the high-frequency data with the indicators (e.g. quarterly)")] = "data"
     method: Annotated[Literal["chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive",
-                              "cholette-dagum"],
+                              "cholette-dagum", "sparse-chow-lin", "sparse-chow-lin-adaptive"],
                       Widget("choice", help="Chow-Lin (AR(1) residual), Fernandez (random walk), Litterman (random walk with AR(1) steps), "
-                                            "Denton, or Cholette-Dagum (benchmarking with an AR(1) error)")] = "chow-lin"
+                                            "Denton, Cholette-Dagum (benchmarking with an AR(1) error), or sparse Chow-Lin (the lasso, "
+                                            "for many indicators; adaptive: weights from a ridge fit)")] = "chow-lin"
     conversion: Annotated[Literal["sum", "average", "first", "last"], Widget("choice", help="sum for flows, average for rates, first or last for stocks")] = "sum"
     add_to_high: Annotated[bool, Widget("checkbox", help="add the series to the high-frequency data")] = True
     start: Annotated[str, Widget("period", group="Sample",
@@ -77,6 +85,16 @@ class Disaggregate(Command):
     soft: Annotated[float | None, Widget("number", min=0, advanced=True, show_if=("method", _SOFT_METHODS),
                                          help="soft constraints: the standard deviation of the low-frequency values' error, in their units; "
                                               "empty = met exactly")] = None
+    penalty: Annotated[Literal["none", "ridge", "lasso", "elastic-net"],
+                       Widget("choice", advanced=True, show_if=("method", _PENALTY_METHODS),
+                              help="a penalty on the coefficients of the whitened regression, for many indicators and few years; "
+                                   "the constant and deterministic terms are not penalised")] = "none"
+    alpha: Annotated[float | None, Widget("number", min=0, advanced=True, show_if=("method", _TUNED_METHODS),
+                                          help="the penalty's strength (on standardised indicators); empty = chosen by the tuning rule")] = None
+    tuning: Annotated[Literal["bic", "aic", "rolling"],
+                      Widget("choice", advanced=True, show_if=("method", _TUNED_METHODS),
+                             help="how the penalty (and rho) are chosen: BIC, AIC, or rolling one-step predictions of the next "
+                                  "low-frequency value (validates the annual fit, not the quarters)")] = "bic"
     aggregation: Annotated[str, Widget("object", source="Matrix,Dataset", advanced=True, empty="none: use the conversion",
                                        help="an aggregation matrix instead of the conversion: a matrix (rows named as the low-frequency "
                                             "data's, columns as the high-frequency periods) or a high-frequency dataset of weights, "
@@ -108,6 +126,13 @@ class Disaggregate(Command):
             extra["differences"] = self.differences
             if self.level_penalty is not None and self.differences == "seasonal":  # hidden otherwise: a value left in it is not used
                 extra["level_penalty"] = self.level_penalty
+        if self.penalty != "none" and self.method in _PENALTY_METHODS:  # hidden otherwise: a value left in it is not used
+            extra["penalty"] = self.penalty
+        if self.method in _TUNED_METHODS and (self.penalty != "none" or self.method.startswith("sparse")):
+            if self.alpha is not None:
+                extra["alpha"] = self.alpha
+            if self.tuning != "bic":
+                extra["tuning"] = self.tuning
         if self.aggregation and self.aggregation_file:
             raise SpecificationError("give the aggregation matrix as a workspace object or a file, not both")
         if (self.aggregation or self.aggregation_file) and self.conversion != "sum":
