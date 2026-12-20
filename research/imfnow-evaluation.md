@@ -251,8 +251,52 @@ the commits name each. What each covers, and what it leaves out:
 | 6 | `data.fill_edge_cross()` and **Data → Fill the ragged edge… (Method: cross)**: a regression on the series published in the same period, clipped to the range; `cross_edge_fills` says how each cell was filled | no ragged-edge sensitivity helper |
 | 7 | `PLS` (plain) in `[ml]`; `BART` on stochtree in a new `[bart]` extra (experimental, not in `[all]`), with `posterior_draws`, `predictive_draws` scored as densities by backtests, and posterior intervals in `forecast(uncertainty="simulation")`; the licences in `docs/design/pls-bart-cubist.md` | sparse PLS; Cubist (GPL-3, a separate plugin only, not scheduled) |
 
-The Brazil cross-check against IMFNow (suggested below) has not been run: it needs FRED and R, which the environment
-used for this work could not reach.
+### Brazil cross-check (pymetrix side, 20 December 2026)
+
+IMFNow ships the Brazil frame it documents (`data_example$BRA` in `data/data_example.rda`: 55 quarters, 2013Q1 to
+2026Q3, year-on-year growth, GDP missing in the nowcast quarter), so FRED was not needed. The frame was read from the
+`.rda` with the `rdata` Python package. IMFNow itself was **not run**: installing its R dependencies (tidymodels,
+modeltime, dbarts, xgboost, DALEX, dfms, `rangerts` from GitHub; sparse PLS also needs `mixOmics` from Bioconductor)
+was not done in this environment. So there are no IMFNow numbers to compare rankings against yet.
+
+What was run: `learner_race("gdp ~ <the 14 predictors>", origins=("2015Q2", "2026Q1"), horizon=1)`, the record
+IMFNow uses (an expanding window from its first 10 quarters, max(10, models + 2), each target quarter's predictors
+observed), with IMFNow's default members that pymetrix has: elastic net, a random forest, boosted trees (scikit-learn's,
+for XGBoost) and BART (`min_leaf=1, folds=3`, for the 10-quarter first windows). Untuned defaults, unlike IMFNow's
+tuned grids.
+
+| Learner | RMSE (44 quarters) | se | MCS (10%) |
+|---|---|---|---|
+| Elastic net | 1.47 | 0.22 | in |
+| Inverse-MSE combination | 1.90 | 0.39 | in |
+| BART | 2.01 | 0.48 | in |
+| Boosted trees | 2.18 | 0.50 | in |
+| Random forest | 2.84 | 0.55 | out |
+| AR(1) | 2.79 | | |
+| Combination anchored on the AR(1) | 2.07 | | |
+
+OLS cannot be estimated on the early windows (14 regressors, 10 quarters). The anchor did not help here: the weight
+on the AR(1) is 0 at the last five origins, and the anchored combination's RMSE is above the plain combination's.
+
+**Exact checks against IMFNow's rules**, as read from its source (`anchored_nowcast.R`), on this run's errors:
+
+- **Anchor weight.** IMFNow picks the weight on the grid 0, 0.1, ..., 1 with the least squared error over the dates
+  before (first minimum), from 8 prior dates. pymetrix's `combine_forecasts(anchor=..., anchor_history=8)` gives the
+  same weight at all 36 dates where the rule applies, and its anchored forecast is w·AR + (1 − w)·combination to
+  machine precision. Before 8 dates IMFNow gives no anchored forecast; pymetrix uses the combination (weight 0).
+- **Conformal half-width.** IMFNow's is the ceiling(level·(n + 1))-th smallest absolute error (infinite past n, none
+  with fewer than 5); pymetrix's `conformal_quantile` gives the same at 50%, 68%, 80%, 90% and 95% for every n from 5
+  to 44 (200 comparisons). The rules differ only through floating point: pymetrix subtracts 1e-12 before the ceiling,
+  so at 68% with n = 74, 149 or 174 (below 200) it takes one rank lower than a plain ceiling; at 50%, 80%, 90% and
+  95% they never differ below 200.
+
+**Bugs found and fixed** (commit `7171ae5`): an elastic net keeping as many coefficients as observations raised
+`ZeroDivisionError` (the standard error of the regression with no residual degrees of freedom), which stopped its
+backtest at the first window; and BART on a window too small for its leaf size gave stochtree's error, not
+pymetrix's.
+
+Still to do: run `IMFNow::macroNowcast` on the same frame with `models_list = .default_models[c("Elast", "RF",
+"XGboost", "BART")]` and `seed = 1234`, outside this repository, and compare the rankings and its own anchor weights.
 
 Not recommended:
 
