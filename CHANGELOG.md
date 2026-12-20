@@ -61,6 +61,14 @@
   its coefficients on the original regressors (no standard errors); with as many components as regressors they are
   least squares.
   Plain PLS: IMFNow's sparse PLS is not offered.
+- **BART.** `BART(trees=200, draws=200)` (Estimate → Equation…, method BART; the new `[bart]` extra, stochtree, not
+  in `[all]`) fits Bayesian additive regression trees (Chipman, George and McCulloch 2010), started from stochtree's
+  grow-from-root sweeps (He and Hahn 2023, `warmup`) before the Markov chain (`burn`, `draws`), as a learner: judged
+  by its expanding-window cross-validated RMSE, searched with `tune_learner` and available in the learner race. Its
+  prediction is the posterior mean. `posterior_draws(fit, data, span)` gives the posterior draws of the regression
+  function period by period (static, the regressors observed), and with `predictive=True` adds the error drawn from
+  the posterior of its variance. Experimental: backtests and dynamic forecasts use the posterior mean only, so no
+  density scores yet.
 
 ### Fixed
 

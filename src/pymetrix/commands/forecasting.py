@@ -885,7 +885,7 @@ class CombineForecasts(Command):
 
 
 _RACE_METHODS = ("OLS", "Ridge", "Lasso", "ElasticNet", "RandomForest", "ExtraTrees", "DecisionTree", "GradientBoosting", "LightGBM",
-                 "XGBoost", "NeuralNetwork", "NearestNeighbours", "SupportVectorMachine", "PLS")
+                 "XGBoost", "NeuralNetwork", "NearestNeighbours", "SupportVectorMachine", "PLS", "BART")
 _RACE_DEFAULT = ("ols: OLS; elastic net: ElasticNet; random forest: RandomForest; boosted trees: GradientBoosting; "
                  "nearest neighbours: NearestNeighbours")
 

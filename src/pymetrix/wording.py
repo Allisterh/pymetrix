@@ -1234,7 +1234,7 @@ COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
     "TuneLearner": {"method": {"RandomForest": "random forest", "ExtraTrees": "extra trees", "DecisionTree": "decision tree",
                                "GradientBoosting": "boosted trees", "LightGBM": "LightGBM", "XGBoost": "XGBoost", "NeuralNetwork": "neural network",
                                "NearestNeighbours": "nearest neighbours", "SupportVectorMachine": "support vector machine",
-                               "PLS": "partial least squares", "RandomForestClassifier": "random forest classifier", "ExtraTreesClassifier": "extra trees classifier",
+                               "PLS": "partial least squares", "BART": "BART (Bayesian additive regression trees)", "RandomForestClassifier": "random forest classifier", "ExtraTreesClassifier": "extra trees classifier",
                                "DecisionTreeClassifier": "decision tree classifier", "GradientBoostingClassifier": "boosted trees classifier",
                                "LightGBMClassifier": "LightGBM classifier", "XGBoostClassifier": "XGBoost classifier",
                                "NearestNeighboursClassifier": "nearest neighbours classifier", "SupportVectorClassifier": "support vector classifier"},

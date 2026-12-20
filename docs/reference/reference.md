@@ -796,6 +796,7 @@ Passed to a call (`Equation(...).fit(data, method=GMM(...))`) or chosen in a dia
 |---|---|---|---|---|
 | `ArellanoBond` | `ArellanoBond(gmm='', lags='2:', system=False, two_step=True, collapse=False, time_effects=True)` | Estimate → Equation for each selected series…; Estimate → Equation…; Estimate → Settings search… | pymetrix | Dynamic panel GMM: difference GMM (Arellano-Bond); ``system=True`` for system GMM (Blundell-Bond). |
 | `Bagging` | `Bagging(critical=1.96, reps=200, block=0, seed=0)` | Estimate → Equation for each selected series…; Estimate → Equation…; Estimate → Settings search… | pymetrix | Bootstrap aggregation of a pretest (Inoue and Kilian 2008), averaging the coefficients over bootstrap samples. |
+| `BART` | `BART(trees=200, draws=200, folds=5, seed=0, warmup=10, burn=0, alpha=0.95, beta=2.0, min_leaf=5, max_depth=10, backend_options=…)` | Estimate → Equation for each selected series…; Estimate → Equation…; Estimate → Settings search… | **Wrapper** of `stochtree.BARTModel` (stochtree) | Bayesian additive regression trees: a sum of many small trees, each kept weak by its prior, with a posterior from Markov chain Monte Carlo. |
 | `Bayes` | `Bayes(prior=None, draws=5000, sampler='auto', seed=0, chains=2, burn=1000, metric='diag', likelihood='exact')` | Estimate → Equation for each selected series…; Estimate → Equation…; Estimate → Settings search… | pymetrix | Bayesian estimation, of VARs (by their priors) and of single equations (by coefficient priors). |
 | `Between` | `Between(cov='classic', reweight=False, debiased=True, backend_options=…)` | Estimate → Equation for each selected series…; Estimate → Equation…; Estimate → Settings search… | **Wrapper** of `linearmodels.panel.BetweenOLS` (linearmodels) | Between estimator: OLS on entity means. |
 | `GradientBoosting` | `GradientBoosting(trees=300, learning_rate=0.05, depth=2, subsample=0.8, folds=5, seed=0, loss='squared_error', quantile=0.9, min_leaf=1, min_split=2, max_features=None, stop_after=None, held_out=0.1, pruning=0.0, backend_options=…)` | Estimate → Equation for each selected series…; Estimate → Equation…; Estimate → Settings search… | **Wrapper** of `sklearn.ensemble.GradientBoostingRegressor` (sklearn) | Boosted regression trees: small trees fitted one after another to the errors left by the earlier ones, each scaled by the learning rate. |
@@ -1096,6 +1097,7 @@ Passed to a call (`Equation(...).fit(data, method=GMM(...))`) or chosen in a dia
 | `Poisson` | class | `Poisson()` | pymetrix | Poisson() |
 | `PolicyRules` | class | `PolicyRules(prescriptions, actual, inputs, rules, rate, inflation, slack, real_time='', provenance=None)` | pymetrix | The policy rate simple rules prescribe, period by period: ``prescriptions`` (a column per rule, labelled), ``actual`` (the policy rate), ``inputs`` (inflation, the objective, the neutral rate, the gap and, for the adjusted rule, the make-up term Z), ``rules… |
 | `PooledMeanGroup` | class | `PooledMeanGroup(y_name, x_names, theta, theta_cov, phi, short_run, mg_theta, mg_theta_cov, loglike=0.0, lags=1, nobs=0, provenance=None)` | PyMetrix; uses `scipy.stats.chi2.sf` | The pooled mean group: a common long run, unit-specific adjustment and short run. |
+| `posterior_draws` | function | `posterior_draws(fit, data=None, span=None, predictive=False, seed=0)` | pymetrix | The posterior draws of a BART fit's regression function (periods x draws) over its sample, or over ``span`` of ``data`` (periods whose regressors are all observed; static predictions of the left-hand side). With ``predictive``, each draw adds an error drawn… |
 | `price_index` | function | `price_index(prices, quantities=None, values=None, formula='fisher', chained=False, base=None, value=100.0, weight_period=None)` | pymetrix | A price index of the items in the columns of ``prices`` (rows: periods), weighted by their ``quantities`` (or ``values``; columns matched by position): ``formula`` Laspeyres, Paasche, Fisher or Törnqvist, each period on the base (fixed-base) or ``chained``… |
 | `price_update_weights` | function | `price_update_weights(weights, prices, weight_period, base, total=100.0)` | pymetrix | Expenditure weights of the weight period b price-updated to the price reference period 0, as the Consumer Price Index Manual (2020, Table 9.2, p. 204) does: each item's ``weights`` (b's expenditure or its share; a Series or mapping by item) times its update… |
 | `Prices` | class | `Prices(*values)` | pymetrix | str(object='') -> str str(bytes_or_buffer[, encoding[, errors]]) -> str |
@@ -1364,6 +1366,12 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `statsmodels.tsa.vector_ar.vecm.coint_johansen` | and 1 internal helper |
 | `statsmodels.tsa.vector_ar.vecm.select_order` | VECM.select_order [adapter] |
 | `statsmodels.tsa.vector_ar.vecm.VECM` | VECM (model types) |
+
+### stochtree
+
+| Function | Called by (PyMetrix) |
+|---|---|
+| `stochtree.BARTModel` | BART (estimation methods) |
 
 ### x13as
 

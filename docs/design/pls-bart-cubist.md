@@ -1,6 +1,6 @@
 # Partial least squares, BART and Cubist: where each can live
 
-> **Status (20 December 2026).** Decided; PLS built, BART and Cubist not. This settles the licence questions left open by
+> **Status (20 December 2026).** Decided; PLS and BART built, Cubist not. This settles the licence questions left open by
 > recommendation 7 of the IMFNow evaluation (`research/imfnow-evaluation.md` at the repository's root). IMFNow, the
 > IMF's nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026), has sparse PLS, BART and Cubist rules in
 > its default suite of learners; pymetrix has none of the three. IMFNow is GPL-3, so nothing here may be taken from
@@ -43,6 +43,9 @@ Each library's licence from its PyPI metadata and the licence files in its sourc
    posterior: its draws give the forecast density directly, so the learner should expose them (`predictive_draws`),
    which backtests already read for density scores. Pin a minimum version and test against it, since stochtree is
    still 0.x and its interface may change. Not in `[all]` until it has been through a release.
+   *Built as decided*, with one step deferred: `posterior_draws` gives the draws of static predictions, but
+   backtests and dynamic forecasts still use the posterior mean, so density scores from BART's posterior wait for
+   a draws interface in the backtest.
 3. **Cubist cannot go in the core.** The `cubist` package is GPL-3 because it compiles RuleQuest's GPL edition of
    Cubist. A wrapper would be a separate package, `pymetrix-cubist`, licensed GPL-3.0-or-later, declaring so in
    `PluginInfo`, never named in the core's extras (not even `[all]`), and installed by users who accept the GPL.
@@ -54,7 +57,7 @@ Each library's licence from its PyPI metadata and the licence files in its sourc
 ## 4. What changes for a user
 
 - `pip install "pymetrix[ml]"`: PLS, beside the learners already there.
-- `pip install "pymetrix[bart]"`: BART, with densities from its posterior draws.
+- `pip install "pymetrix[bart]"`: BART, with posterior draws of its static predictions (`posterior_draws`).
 - Cubist: not offered. If it is built later, `pip install pymetrix-cubist`, whose GPL-3 licence Help → Plugins shows.
 
 ## 5. Numbers will differ from IMFNow's
