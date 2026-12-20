@@ -10,7 +10,11 @@
   `backtest` raised "has no coefficient covariance to draw from". The simulated paths now carry the shocks alone: the
   standard deviation, interval and densities reflect the residual variance only, as with `coefficients=False`, and the
   forecast's `meta.extra["coefficients"]` says that parameter uncertainty is left out (also on the analytic route, as
-  for `gc ~ gc[-1]`, where it was already left out). No result that was computed before changes.
+  for `gc ~ gc[-1]`, where it was already left out). A backtest records the same in its provenance
+  (`provenance.spec["parameter uncertainty"]`, with the origins where it applies unless it is all of them), and its
+  evaluation and density-score tables (`summary()`, `evaluation()`, `density_accuracy()`) add it to their notes. No
+  number computed before changes; the backtests of shrinkage fits with a plain left-hand side, which ran before, now
+  carry this provenance entry and note.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

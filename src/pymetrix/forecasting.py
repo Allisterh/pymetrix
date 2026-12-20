@@ -1314,10 +1314,12 @@ def _probability_row(actual: float, p: float) -> dict[str, Any]:
     return out
 
 
-def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: str | None) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame] | None]:
+def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: str | None,
+                    about: dict[str, Any] | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame] | None]:
     """A fit's forecasts over ``span``: the point forecasts (a column per variable), their predictive standard
     deviations (missing where the forecast gives none), and, for fits that simulate (``predictive_draws``),
-    each variable's draws (periods x draws)."""
+    each variable's draws (periods x draws). ``about``, when given, receives what the forecast's ``meta.extra`` says
+    of its coefficients (``"coefficients"``: e.g. that parameter uncertainty is left out of a shrinkage fit's)."""
     if _probability_fit(fit):  # a logit or probit: the probability of the event, from the regressors in each period
         name = variable or fit.dependent or "forecast"
         p = fit.predict(data, span)
@@ -1333,6 +1335,9 @@ def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: st
     except TypeError:
         fc = fit.forecast(data, span)
     frame = fc.frame
+    note = (getattr(getattr(fc, "meta", None), "extra", None) or {}).get("coefficients")
+    if about is not None and isinstance(note, str) and note:
+        about["coefficients"] = note
     if "forecast" in frame.columns:
         # target: what a plugin's fitted model named it before pymetrix's own became dependent
         name = variable or getattr(fit, "dependent", None) or getattr(fit, "target", None) or "forecast"
@@ -1796,6 +1801,7 @@ class Backtest:
                  "outcomes inside the central predictive intervals."]
         if kinds:
             notes.append("Densities: " + "; ".join(_DENSITY_BASIS.get(k, k) for k in kinds) + ".")
+            notes += self._parameter_notes()
         return Table(["n", "log score", "CRPS", "in 50%", "in 90%"], rows, index=[f"{v}, h={h}" for v, h in frame.index],
                      title=f"Density forecast scores{': ' + self.label if self.label else ''}", notes=notes)
 
@@ -2098,7 +2104,8 @@ class Backtest:
 
     def _status_notes(self, notes: Sequence[str], densities: bool = False) -> list[str]:
         """A table's ``notes`` with how the refits ended (a caution first when an origin's did not converge) and, for
-        density scores, what the densities are (normal from standard errors, or simulated draws)."""
+        density scores, what the densities are (normal from standard errors, or simulated draws) and whether parameter
+        uncertainty is left out of them (``provenance.spec["parameter uncertainty"]``)."""
         from .metadata import NOT_CONVERGED
 
         prov = getattr(self, "provenance", None)
@@ -2110,7 +2117,15 @@ class Backtest:
             kinds = [k for k in dict.fromkeys(self.errors["density"].dropna()) if k]
             if kinds:
                 out.append("Densities: " + "; ".join(_DENSITY_BASIS.get(k, k) for k in kinds) + ".")
+            out += self._parameter_notes()
         return out
+
+    def _parameter_notes(self) -> list[str]:
+        """Whether the densities leave parameter uncertainty out (a shrinkage fit's: it has no coefficient covariance
+        to draw from), as the backtest's provenance records it: a note for a table, or none."""
+        spec = getattr(getattr(self, "provenance", None), "spec", None)
+        left_out = spec.get("parameter uncertainty") if isinstance(spec, Mapping) else None
+        return [f"Coefficients {left_out}."] if left_out else []
 
     def weights_table(self) -> Table:
         """A combination's average weight on each member, by variable and horizon."""
@@ -2201,6 +2216,7 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
 
     origins = pd.period_range(start, end, freq=freq)
     fits: dict[str, Any] = {}  # origin -> the fit made there, for the backtest's provenance
+    coefficient_notes: dict[str, list[str]] = {}  # what the forecasts say of their coefficients -> the origins
     for k, origin in enumerate(origins):
         report(k / max(len(origins), 1), f"forecast origin {origin} ({k + 1} of {len(origins)})")  # Cancel stops here
         d = vint.get(origin, data)
@@ -2209,7 +2225,10 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
         fit = refit(d, origin)
         fits[str(origin)] = fit
         span = (str(origin + 1), str(origin + horizon))
-        means, sds, draws = _forecast_parts(fit, d, span, variable)
+        about: dict[str, Any] = {}
+        means, sds, draws = _forecast_parts(fit, d, span, variable, about)
+        if "coefficients" in about:
+            coefficient_notes.setdefault(about["coefficients"], []).append(str(origin))
         probability = _probability_fit(fit)
         for v in _variables(means):
             for period, value in means[v].items():
@@ -2244,6 +2263,10 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
     samples = _effective_samples(fits)
     if samples:
         spec["estimation samples"] = samples
+    if coefficient_notes:  # e.g. a shrinkage fit's: no coefficient covariance, so the densities leave parameter uncertainty out
+        spec["parameter uncertainty"] = "; ".join(
+            text if len(where) == len(origins) else f"{text} (origin{'s' if len(where) > 1 else ''} {', '.join(where)})"
+            for text, where in coefficient_notes.items())
     prov = Provenance(data_vintages={n: data.variables[n].vintage for n in measured if n in data.variables},
                       spec=spec,
                       method={"type": "pseudo out-of-sample backtest", "vintages": len(vintages or {}), **refits["method"]},

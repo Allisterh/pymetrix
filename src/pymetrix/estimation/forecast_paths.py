@@ -260,8 +260,8 @@ SIMULATED_POINT_NOTE = ("The forecast is the deterministic path, every future sh
 
 
 NO_COVARIANCE_NOTE = ("not drawn: the fit has no coefficient covariance (a shrinkage fit such as Lasso, Ridge or "
-                      "ElasticNet has no standard errors), so parameter uncertainty is left out; the paths carry the "
-                      "shocks alone")
+                      "ElasticNet has no standard errors), so parameter uncertainty is left out: the forecast's spread "
+                      "is the shocks' alone")
 
 
 def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float, z: float, uncertainty: str,

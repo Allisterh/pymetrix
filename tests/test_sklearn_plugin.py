@@ -249,6 +249,21 @@ def test_backtest_with_a_transformed_left_hand_side(method):
     assert row["sd"] == pytest.approx(fc.frame["se"].iloc[0]) == pytest.approx(shocks["se"].iloc[0])  # residual alone
     assert fc.meta.extra["uncertainty"] == "shock uncertainty only"
     assert "parameter uncertainty is left out" in fc.meta.extra["coefficients"]
+    # the backtest's provenance records it, at every origin, and its density tables say so
+    note = bt.provenance.spec["parameter uncertainty"]
+    assert note == fc.meta.extra["coefficients"] and "origin" not in note
+    assert f"Coefficients {note}." in bt.summary().notes and f"Coefficients {note}." in bt.density_accuracy().notes
+
+
+def test_backtest_provenance_says_when_parameter_uncertainty_is_left_out():
+    macro = Dataset.example("sample_macro").derive(gc="400*dlog(c)")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        shrunk = backtest(Equation("gc ~ gc[-1]").fit(macro, method=Ridge(alpha=1.0)), macro, ("2014Q1", "2015Q1"))
+        ols = backtest(Equation("gc ~ gc[-1]").fit(macro), macro, ("2014Q1", "2015Q1"))
+    assert "parameter uncertainty is left out" in shrunk.provenance.spec["parameter uncertainty"]  # the analytic route too
+    assert "parameter uncertainty" not in ols.provenance.spec  # least squares draws its coefficients' uncertainty
+    assert not any(n.startswith("Coefficients") for n in ols.summary().notes)
 
 
 def test_errors(data):
