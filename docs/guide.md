@@ -88,7 +88,7 @@ fit = Equation("c ~ y + c[-1]").fit(data)
 fit.params.values, fit.params.se, fit.params.cov   # arrays, in fit.params.names order
 fit.params["y"]                                    # one coefficient
 fit.params.to_frame()                              # coefficients and standard errors (DataFrame)
-fit.params.interval(0.05)                          # 95% intervals (normal critical values)
+fit.params.interval(0.05)                          # 95% intervals, on the summary's distribution (below)
 fit.summary().to_frame()                           # the summary table as a DataFrame
 fit.stats["r2"], fit.stats["aic"]                  # statistics: see fit.stats.keys()
 fit.resid, fit.fitted                              # Series indexed by period (and entity)
@@ -107,6 +107,13 @@ hd = var.historical_decomposition()                # each shock's contribution t
 hd.contributions["y"], hd.baseline, hd.shocks; hd.plot(["y"])
 data = data.with_series(u=fit.resid)               # keep a result as a series
 ```
+
+`params.interval(alpha)` is the estimate plus or minus a critical value times the standard error, and the critical
+value comes from the distribution the summary's p-values use: Student's t on the fit's residual degrees of freedom
+(`fit.stats["df_resid"]`) for least squares (OLS, WLS, IV, NLS, Cochrane-Orcutt, Prais-Winsten, panel least squares),
+quantile and robust regression, MIDAS and a statsmodels result that reports t; the normal elsewhere (maximum
+likelihood: Logit, Probit, Poisson, ARMA, GARCH, state space). For least squares this is statsmodels' `conf_int()`.
+Posterior and bootstrap draws give the quantiles of the draws.
 
 Any `Table` converts with `.to_frame()`; any `Dataset` has `.frame`.
 
@@ -313,6 +320,23 @@ Its standard errors are statsmodels' own: its HAC covariance, for one, has no sm
 unless `use_correction=True`, while pymetrix's has (they agree when it is on). To match statsmodels'
 default instead, `OLS(cov="hac", hac_correction=False)` (and `IV(...)`) leaves the n / (n - k) factor out.
 
+### Products and sums in a formula
+
+In a formula, `a*b` is one regressor, the product of `a` and `b`, as Stata's `c.a#c.b`. R and patsy read `a*b` as
+`a + b + a:b`, the main effects and the product; for that meaning write `a + b + a*b` (pymetrix has no `:`, the
+product is `*`). Every product of two series in a formula gives a note saying so, a `FormulaWarning`: in a script it is
+printed as a warning when the equation is made, and each fit keeps it in its provenance
+(`fit.provenance.warnings`), so the summary's **Warnings** line, the result's window in the app and reports show it
+too. With the main effects already in the formula (`y ~ a + b + a*b`) the note says only that the fit is R's. In the
+same way, `(a + b)` in parentheses is one regressor, their sum, with one coefficient, and says so. A number times a
+series (`2*a`) is one series and gives no note.
+
+```python
+fit = Equation("y ~ a*b").fit(data)        # FormulaWarning: a*b ... is one regressor, the product ... write a + b + a*b
+fit = Equation("y ~ a + b + a*b").fit(data)  # R's y ~ a*b, that is y ~ a + b + a:b
+fit.provenance.warnings                     # the note, kept with the fit
+```
+
 ### Regressions without a formula
 
 Code that runs many small regressions (in a loop, a simulation, a model-building routine) can skip the formula and
@@ -360,11 +384,14 @@ HAC only on time series) and the same provenance on the arrays themselves.
 ### Breusch-Godfrey without a constant
 
 `fit.test("breusch_godfrey", lags=p)` regresses the residuals on the equation's own regressors and their lags 1 to p
-over all n observations, with the lags before the first one set to zero, and reports n R-squared, R-squared measured
-about the residuals' mean (Breusch 1978; Godfrey 1978; Greene, *Econometric Analysis*, 8th ed., chapter 20). When the
-equation has a constant, statsmodels gives the same number. When it has none they differ:
-statsmodels' `acorr_breusch_godfrey` always adds a constant to the auxiliary regression. `auxiliary_constant=True`
-does the same, and matches statsmodels; with a constant in the equation it changes nothing. In the app: Test → Run
+over all n observations, with the lags before the first one set to zero, and reports n R-squared (Breusch 1978;
+Godfrey 1978; Greene, *Econometric Analysis*, 8th ed., chapter 20). With a constant in the equation, R-squared is
+measured about the residuals' mean, and statsmodels gives the same number. Without one, the auxiliary regression has
+no constant either and R-squared is uncentred (1 − e'e / u'u): the score form of the LM test, and what Stata's
+`estat bgodfrey` gives after `regress, noconstant` (since 0.1.0a30; before, R-squared was measured about the mean
+there too: on `sample_macro`, `dc ~ dy - 1` with 4 lags gives 22.92, where it gave 20.97). statsmodels'
+`acorr_breusch_godfrey` always adds a constant to the auxiliary regression. `auxiliary_constant=True` does the same,
+and matches statsmodels; with a constant in the equation it changes nothing. In the app: Test → Run
 test, Breusch-Godfrey, **Add a constant to the auxiliary regression** under Test settings.
 
 The result's details give the F form too (`res.details["F"]`, `"F df"`, `"F p-value"`): the F test that the lags'
@@ -1726,6 +1753,22 @@ program's arguments are the script's parameters: `translate_program(prg, args="u
 make (a model an add-in reads, the series a database fills) is given with `objects={"stdver": model}`: the script
 expects it under that name, and steps mode puts it in the session. A `while` loop in steps mode stops after 10,000
 passes (`run(while_cap=...)`).
+
+A loop over numbers steps as EViews's Command and Programming Reference describes it (Control of Execution, the FOR
+loop): the body runs with the start value unless that is already past the end, then the control variable grows by the
+step, and the loop stops once it is past the end. So after the loop the variable holds one step past the last value
+(`!i` is 4 after `for !i = 1 to 3`), the start value when the loop ran zero times (`for !i = 3 to 1` leaves 3), and
+its value at `exitloop` when the loop was left. Bounds and steps need not be whole numbers: `for !x = 0.5 to 2` runs
+0.5 and 1.5, `step 0.25` works, and a bound known only when the program runs is used as it is. Whole numbers known
+when translating give `for i in range(1, 4):` and `i = 4` after it; anything else counts with
+`eviews_loops.Steps(start, end, step)`, which computes start + k × step (no rounding error builds up, so
+`for !x = 0 to 0.3 step 0.1` runs four times; EViews adds the step each pass, and its reference warns that such a step
+can stop a loop a pass early).
+
+In a series made or a statistic taken (`series`, `genr`, `frml`, `@mean(...)`), a division gives NA where its divisor
+is 0, as in EViews: `series q = x/(x > 3)` becomes `q="iif((x > 3) == 0, na, x/(x > 3))"`. pymetrix's own
+expressions are unchanged (`x/0` is inf there, 0/0 NaN), so only the translation writes the `iif`. A divisor that is a
+nonzero number is left as it is; in an estimated equation's terms the report notes the difference instead.
 
 In the app (with `pymetrix-eviews`), **File → Translate EViews program…** asks for the program, the workfile data its `wfopen` opens and its
 arguments. The translation opens in the **EViews translation** panel (View → EViews translation):

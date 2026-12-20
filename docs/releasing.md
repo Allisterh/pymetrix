@@ -223,7 +223,8 @@ PyPI, released when it changes, by the same `release` workflow:
    PyPI. The plugin-floors job (scope `release`, `scripts/check_plugin_floors.py`) installs each plugin's wheel with
    that release from PyPI and runs its tests outside the checkout, with the other first-party plugins its `[test]`
    extra names (pymetrix-ha's names pymetrix-macro), built from the checkout. Its `PENDING` names a plugin that already needs the
-   next pymetrix, which waits for that release (none now; pymetrix-macro, whose MVF lab names Data → Calculate series…,
+   next pymetrix, which waits for that release (now pymetrix-eviews, whose translated loops set the value EViews leaves
+   after them, which the script writes after the loop's body from 0.1.0a31; pymetrix-macro, whose MVF lab names Data → Calculate series…,
    the one formula dialog from 0.1.0a30, left it at 0.1.0a30). pymetrix-macro is released with the pymetrix it needs, the two in step while the extension
    API changes.
 2. Commit, wait for CI, and tag the commit `<plugin>-v<version>` (`pymetrix-seasonal-v0.1.0`, say), as in step 5.

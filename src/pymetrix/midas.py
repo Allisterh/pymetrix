@@ -226,6 +226,12 @@ class FittedMIDAS:
     stats: dict[str, float] = field(default_factory=dict)
     provenance: Any = None
 
+    def __post_init__(self) -> None:  # params.interval on Student's t, as the summary's p-values
+        from .estimation.params import PointEstimate
+
+        if isinstance(self.params, PointEstimate) and self.stats.get("df_resid"):
+            self.params.with_df(self.stats["df_resid"])
+
     def _inputs(self, low: Dataset, high: Dataset, through: Any) -> tuple[pd.PeriodIndex, dict[str, np.ndarray], pd.Series]:
         hi = pd.PeriodIndex(high.frame.index)
         lo_freq = pd.PeriodIndex(low.frame.index).freq
