@@ -52,10 +52,14 @@ add_help_topic("quarterly-national-accounts", "Compiling quarterly national acco
       `imports: indicator=customs_imports deflator=import_prices seasonal=stl minus`. It also says how volumes are
       chain-linked: by the *annual overlap* (Example 8.6; the quarters add up to the annual chain-linked volume) or the
       *one-quarter overlap* (Example 8.7; smoother from the fourth quarter to the first), to which reference year,
-      and whether totals are seasonally adjusted directly, indirectly (from their adjusted components) or both;
+      whether totals are seasonally adjusted directly, indirectly (from their adjusted components) or both, and whether
+      the components of a total are *reconciled* with an independent quarterly estimate of it (its control total):
+      two-step (each benchmarked, then balanced so each value moves by about the same percentage; Examples 6.7 and
+      6.8) or multivariate Denton in one step (Example 6.6; the indicators must be on the scale of the values);
     - Compile → QNA compilation… compiles the round on the data: the current-price values, chain-linked volumes and
       implicit deflators of every aggregate and total. Tick *Flash estimate* for a round made before every
-      indicator is in: a missing last quarter is extrapolated at the indicator's growth of the year before;
+      indicator is in: a missing last quarter is extrapolated at the indicator's growth of the year before. For a
+      round that reconciles, give *Control totals*: a dataset with a column named after each total to meet;
     - Compile → QNA revisions… makes the revisions triangle of successive rounds (each with its release date), and
       the mean revision and mean absolute revision of the second estimate, the estimate a year later and the latest
       against the first (the Manual's Examples 12.1 and 12.2), and each flash estimate against the release after it.
@@ -66,7 +70,8 @@ add_help_topic("quarterly-national-accounts", "Compiling quarterly national acco
 
     **The result** has these views: *Summary*; *Levels* (each total's current prices, volume and deflator);
     *Growth* (quarter on quarter and on a year before); *Contributions* to the total's change (stacked bars, and a
-    table); *Discrepancy*; *Benchmarking* (each year's annual value, quarterly sum and benchmark-to-indicator ratio);
+    table); *Discrepancy*; *Benchmarking* (each year's annual value, quarterly sum and benchmark-to-indicator ratio); *Reconciliation* (what reconciling
+    changed in each component, when the round reconciles);
     *Seasonal adjustment* (each total adjusted directly and indirectly, side by side) and *Residual seasonality* (an F
     test for seasonality left in each adjusted total's changes, as Eurostat's guidelines ask for an indirectly
     adjusted total). The revisions have the *Revision triangle* (a row per release), a heat map by estimate, the
@@ -82,9 +87,13 @@ add_help_topic("quarterly-national-accounts", "Compiling quarterly national acco
     qna.levels(); qna.contributions("GDP"); qna.direct_indirect("GDP")
     ```
 
-    **Not yet.** Reconciliation of benchmarked components with a separately benchmarked total (core's `reconcile`),
-    the Cholette-Dagum benchmarking method (the Manual's Examples 6.3 and 6.4), contributions for the one-quarter
-    overlap, and a QNA release template's revision policy text.
+    **Benchmarking methods:** proportional Denton (the default; the Manual's Example 6.2) or Cholette-Dagum
+    (`cholette-dagum`: proportional, with an AR(1) error whose parameter is the Manual's 0.84 for quarterly data, fixed
+    rather than estimated, and the historical BI ratio as the bias; Example 6.3), and the regression methods of core's
+    Temporal disaggregation (Chow-Lin, Fernández, Litterman).
+
+    **Not yet.** Contributions for the one-quarter overlap, reconciling components that add into two totals with
+    controls at once, and a QNA release template's revision policy text.
     """, REFERENCES, ())
 
 
@@ -94,6 +103,8 @@ _DEFLATORS = {"Price indices (any reference period)": "index",
               "Previous year's average = 100": "previous-year"}
 _TOTALS = {"Directly and indirectly": "both", "Directly (the total adjusted)": "direct",
            "Indirectly (the sum of adjusted components)": "indirect"}
+_RECONCILE = {"None": "none", "Two-step: benchmark, then balance (Examples 6.7 and 6.8)": "two-step",
+              "Multivariate Denton, in one step (Example 6.6)": "denton"}
 _MEASURES = {"Change on the quarter before (%)": "growth", "Change on a year before (%)": "growth-year",
              "Level": "level"}
 _PRICES = {"Volume (chain-linked)": "volume", "Current prices": "current", "Deflator": "deflator"}
@@ -106,11 +117,13 @@ EXAMPLE_AGGREGATES = ("consumption: indicator=retail_sales deflator=cpi seasonal
 
 @api("officialstats:qna_round")
 def qna_round(aggregates: str, *, aggregation: str = "total", chain: str = "annual-overlap", reference: int | None = None,
-              deflators: str = "index", totals: str = "both", total_seasonal: str = "", name: str = "") -> QNARound:
+              deflators: str = "index", totals: str = "both", total_seasonal: str = "", name: str = "",
+              reconcile: str = "none") -> QNARound:
     """A QNA round from its aggregates written as text (the QNA round dialog's call): ``parse_qna_aggregates``, each
     aggregate that names no total adding into ``aggregation``, then ``QNARound``."""
     return QNARound(parse_qna_aggregates(aggregates), chain=chain, reference=reference, deflators=deflators,
-                    totals=totals, total_seasonal=total_seasonal, name=name, aggregation=aggregation.strip() or "total")
+                    totals=totals, total_seasonal=total_seasonal, name=name, aggregation=aggregation.strip() or "total",
+                    reconcile=reconcile)
 
 
 def _names(text: str) -> tuple[str, ...]:
@@ -134,7 +147,7 @@ with plugin_context(PLUGIN):
 
         Write one aggregate a line: its name, a colon, then its settings. indicator=, annual= and deflator= name the
         columns of the indicators, the annual data and the deflators (the aggregate's name when left out); a
-        benchmarking method (denton, the default; chow-lin, fernandez, litterman; none); volume for an indicator that
+        benchmarking method (denton, the default; cholette-dagum; chow-lin, fernandez, litterman; none); volume for an indicator that
         moves like the volume rather than the value; seasonal= a seasonal-adjustment method; total= the totals it adds
         into; minus for an aggregate that is subtracted, as imports are. Then compile the round on the data with
         Compile → QNA compilation….
@@ -180,6 +193,13 @@ with plugin_context(PLUGIN):
         total_seasonal: Annotated[str, Widget("text", label="Method for the totals", group="Seasonal adjustment", advanced=True,
                                               help="the method a total is adjusted directly by, e.g. stl or x13 (empty = "
                                                    "the first adjusted aggregate's)")] = ""
+        reconcile: Annotated[Literal["None", "Two-step: benchmark, then balance (Examples 6.7 and 6.8)",
+                                     "Multivariate Denton, in one step (Example 6.6)"],
+                             Widget("choice", label="Reconcile with control totals", group="Reconciliation", advanced=True,
+                                    help="make the components of a total add up to an independent quarterly estimate of "
+                                         "it (the compilation's control totals) while keeping their annual values; "
+                                         "two-step moves each value by about the same percentage; multivariate Denton "
+                                         "needs indicators on the scale of the values")] = "None"
         title: Annotated[str, Widget("text", label="Round name", help="e.g. expenditure GDP")] = ""
         name: str = "qna_spec"
 
@@ -206,6 +226,8 @@ with plugin_context(PLUGIN):
                 options["total_seasonal"] = self.total_seasonal.strip()
             if self.title.strip():
                 options["name"] = self.title.strip()
+            if _RECONCILE[self.reconcile] != "none":
+                options["reconcile"] = _RECONCILE[self.reconcile]
             return make_call("officialstats:qna_round", output=self.name, recorded_by=self.command_id,
                              aggregates=self.aggregates.strip(), aggregation=self.aggregation.strip() or "total", **options)
 
@@ -259,6 +281,9 @@ with plugin_context(PLUGIN):
                                               "dataset)")] = ""
         release: Annotated[str, Widget("text", label="Release date", help="the day the round is published, e.g. "
                                                                           "2026-03-15 (for the revisions triangle)")] = ""
+        controls: Annotated[str, Widget("object", label="Control totals", source="Dataset", advanced=True, empty="none",
+                                        help="when the round reconciles: quarterly current-price values of its totals, "
+                                             "a column named after each (e.g. GDP)")] = ""
         flash: Annotated[bool, Widget("checkbox", label="Flash estimate",
                                       help="an early round: an indicator that stops before the last quarter is "
                                            "extrapolated")] = False
@@ -274,6 +299,8 @@ with plugin_context(PLUGIN):
                 options["release"] = self.release.strip()
             if self.flash:
                 options["flash"] = True
+            if self.controls:
+                options["controls"] = Ref(self.controls)
             return make_call("officialstats:compile_qna", output=self.name, recorded_by=self.command_id,
                              round=Ref(self.round), annual=Ref(self.annual), indicators=Ref(self.indicators),
                              name=self.name, **options)
@@ -402,6 +429,11 @@ def _result_views(obj: QNAResult) -> list[Any]:
                               "The complete years: sums of the quarters", 2)),
             ("Benchmarking", _table(obj.benchmarks, "Each aggregate's annual value, the benchmarked quarters' sum and "
                                                     "the annual benchmark-to-indicator ratio", 4))]
+    for t, rec in obj.reconciliation.items():
+        out.append((f"Reconciliation ({t})" if len(obj.reconciliation) > 1 else "Reconciliation",
+                    _table(rec.adjustments * pd.Series({a.name: a.sign for a in obj.round.components(t)}),
+                           f"What reconciling to {t}'s control changed in each component, current prices "
+                           f"({obj.round.reconcile})", 3)))
     if obj.adjusted:
         parts = {t: obj.direct_indirect(t) for t in obj.totals}
         frame = pd.concat(parts, axis=1) if len(parts) > 1 else next(iter(parts.values()))

@@ -8,9 +8,12 @@
 Regression methods (Chow and Lin 1971; Fernández 1981; Litterman 1983) model the high-frequency series as
 indicators times coefficients plus an autocorrelated residual, estimate them from the low-frequency data by GLS,
 and distribute the low-frequency residual over the high-frequency periods. Chow-Lin's residual is AR(1), with rho
-chosen by maximum likelihood (``chow-lin``, the default) or by minimising the residual sum of squares
-(``chow-lin-minrss``), searched in ``rho_bounds`` (by default [0, 0.999]); Fernández's is a random walk;
-Litterman's a random walk whose increments are AR(1) (``litterman``, ``litterman-minrss``; rho = 0 is Fernández).
+chosen by maximum likelihood (``chow-lin``, the default) or by minimising the GLS-weighted residual sum of squares
+u'V^-1 u of the low-frequency regression with V from the AR(1) correlation matrix (``chow-lin-minrss``, R tempdisagg's
+``chow-lin-minrss-ecotrim``), searched in ``rho_bounds`` (by default [0, 0.999]); Fernández's is a random walk;
+Litterman's a random walk whose increments are AR(1) (``litterman``, ``litterman-minrss``, the latter minimising the
+weighted residual sum of squares as tempdisagg's does; rho = 0 is Fernández). Checked against tempdisagg 1.2.0's output
+(tests/test_disaggregation_tempdisagg.py).
 Denton-Cholette moves a preliminary series (the indicator, or a constant) as little as possible, in proportional
 (``denton``) or additive (``denton-additive``) first differences, or in seasonal differences
 (``differences="seasonal"``), to meet the totals. Cholette-Dagum (``cholette-dagum``; Dagum and Cholette 2006, the
@@ -229,8 +232,9 @@ class _GLS:
     y: np.ndarray
     rho: float
     loglike: float
-    rss: float
+    rss: float  # u'u, the low-frequency residuals' plain sum of squares
     sigma2: float
+    wrss: float = float("nan")  # u'V^-1 u with V = C Sigma C' as passed: the GLS-weighted sum of squares (min-RSS's criterion)
 
 
 def _gls(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray, rho: float) -> _GLS:
@@ -250,7 +254,7 @@ def _gls(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray, rho
     y = X @ beta + Sigma @ C.T @ Vi_u
     k = X.shape[1]
     cov_beta = rss / max(n - k, 1) * np.linalg.inv(A)
-    return _GLS(beta, cov_beta, y, rho, float(loglike), float(u @ u), sigma2)
+    return _GLS(beta, cov_beta, y, rho, float(loglike), float(u @ u), sigma2, rss)
 
 
 def _gls_soft(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, Sigma: np.ndarray, rho: float, var: np.ndarray) -> _GLS:
@@ -423,8 +427,9 @@ def _normalise_soft(soft: Any) -> Any:
 class TemporalDisaggregation:
     """``formula``: the low-frequency series on high-frequency indicators (``gdp ~ ip + emp``; ``gdp ~ 1`` for none).
 
-    ``method``: ``chow-lin`` (AR(1) residual, rho by maximum likelihood), ``chow-lin-minrss`` (rho by minimum residual
-    sum of squares), ``fernandez`` (random walk), ``litterman`` and ``litterman-minrss`` (random walk with AR(1)
+    ``method``: ``chow-lin`` (AR(1) residual, rho by maximum likelihood), ``chow-lin-minrss`` (rho by the minimum
+    GLS-weighted residual sum of squares, V from the AR(1) correlation matrix: tempdisagg's ``chow-lin-minrss-ecotrim``),
+    ``fernandez`` (random walk), ``litterman`` and ``litterman-minrss`` (random walk with AR(1)
     increments, Litterman 1983), ``denton`` (proportional), ``denton-additive`` or ``cholette-dagum`` (regression-based
     benchmarking with an AR(1) error, Dagum and Cholette 2006).
     ``conversion``: how the low-frequency data aggregate the high-frequency series (sum, average, first, last);
@@ -486,6 +491,9 @@ class TemporalDisaggregation:
                 raise SpecificationError("Cholette-Dagum's benchmarks are binding here: soft constraints are for the other methods")
         elif lam != 1.0 or self.bias != "auto":
             raise SpecificationError("lambda_ and bias are for Cholette-Dagum (method='cholette-dagum')")
+        if self.method.endswith("minrss") and self.soft is not None and self.rho is None:
+            raise SpecificationError("soft constraints need rho by maximum likelihood (chow-lin, litterman) or a fixed rho: "
+                                     "the minimum weighted residual sum of squares is defined for exact constraints")
         bounds = tuple(float(b) for b in self.rho_bounds)
         if len(bounds) != 2 or not -1 < bounds[0] < bounds[1] < 1:
             raise SpecificationError(f"rho_bounds is two numbers between -1 and 1, low first, not {self.rho_bounds!r}")
@@ -558,8 +566,9 @@ class TemporalDisaggregation:
         dropped = 0
         if aggregation is None:
             covered = [p for p in y_low_all.dropna().index if p.start_time >= hi[0].start_time and p.end_time <= hi[-1].end_time]
-            if len(covered) < 3:
-                raise SpecificationError("fewer than three low-frequency periods are covered by the indicators")
+            if len(covered) < (1 if self.method in ("denton", "denton-additive") else 3):  # Denton estimates nothing
+                raise SpecificationError("no low-frequency period is covered by the indicators" if self.method in ("denton", "denton-additive")
+                                         else "fewer than three low-frequency periods are covered by the indicators")
             lo = pd.PeriodIndex(covered)
             used_rows: Any = lo
             y_low = y_low_all.loc[lo].to_numpy(float)
@@ -671,7 +680,12 @@ class TemporalDisaggregation:
 
         def objective(r: float) -> float:
             res = fit_at(cov_of(n, r), r)
-            return -res.loglike if ml else res.rss
+            if ml:
+                return -res.loglike
+            # minimum RSS: the GLS-weighted sum of squares u'V^-1 u, as tempdisagg computes it. Chow-Lin's V is from the
+            # AR(1) correlation matrix (tempdisagg's "ecotrim" variant); _ar1_cov is the covariance, (1 - r^2) times
+            # larger, so the weighted sum of squares is divided by (1 - r^2). Litterman's covariance is used as it is.
+            return res.wrss / (1 - r * r) if cov_of is _ar1_cov else res.wrss
 
         lo_b, hi_b = self.rho_bounds
         grid = np.linspace(lo_b, hi_b, 41)
@@ -680,7 +694,7 @@ class TemporalDisaggregation:
         found = optimize.minimize_scalar(objective, bounds=(max(lo_b, best - step), min(hi_b, best + step)), method="bounded",
                                          options={"xatol": 1e-6})
         r = float(found.x)
-        info["rho_criterion"] = "maximum likelihood" if ml else "minimum residual sum of squares"
+        info["rho_criterion"] = "maximum likelihood" if ml else "minimum weighted residual sum of squares"
         for end, bound in (("lower", lo_b), ("upper", hi_b)):
             if abs(r - bound) < _AT_BOUND:
                 info["rho_note"] = (f"rho is at the {end} end of its search range [{lo_b:g}, {hi_b:g}]"

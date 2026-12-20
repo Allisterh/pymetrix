@@ -19,6 +19,17 @@
   and the setup installs exactly what it measured. It is built with Inno Setup and tried on a Windows runner (install, start
   the app, upgrade, uninstall) by the release workflow. It is not yet signed, so Windows SmartScreen warns before it
   runs; the install page says how to go on.
+- **`reconcile(method="relative")`:** relative least squares, min sum ((y - p) / p)^2 / w, each adjustment's standard
+  deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
+  two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
+  refused. (`least-squares` stays Stone's variance proportional to the value.)
+- **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
+  `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
+  methods still need three.
+
+**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
+by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
+methods are refused unless rho is fixed.
 
 ### Fixed
 
@@ -47,6 +58,50 @@
   by searching for "SDG" (its dataflow is named "SDG Harmonized Global Dataflow"); Papua New Guinea's annual inflation
   from the Pacific Data Hub, where Fiji has a single value in 2015-2020; the Bundesbank's structure's dimensions and
   English title; and no units for the IMF's CPI, whose UNIT the IMF leaves empty.
+
+- **Minimum-RSS temporal disaggregation used the wrong criterion.** `chow-lin-minrss` and `litterman-minrss` chose rho
+  by minimising the low-frequency residuals' plain sum of squares, u'u, a criterion no published method uses; on
+  typical data it pushes rho to the bottom of its range (the help said "which often drives it to zero"). They now
+  minimise the GLS-weighted sum of squares u'V^-1 u, as R's tempdisagg does: for Chow-Lin with V from the AR(1)
+  correlation matrix (tempdisagg's `chow-lin-minrss-ecotrim`), for Litterman with its own covariance. Found by the
+  new check against tempdisagg (below): on its test data the old criterion gave rho 0.000002 where tempdisagg's is
+  0.7558. With soft constraints the scale of the residuals cannot be concentrated out, so there is no weighted RSS to
+  minimise: `soft=` with a min-RSS method now needs a fixed `rho` (the dialog hides *soft* for these methods).
+
+### Validation
+
+- **Temporal disaggregation against R's tempdisagg 1.2.0.** `tests/test_disaggregation_tempdisagg.py` compares
+  Chow-Lin (maximum likelihood with one and two indicators, minimum RSS and fixed rho; sums, averages, first and last
+  values; annual to quarterly and quarterly to monthly), Fernández, Litterman (maximum likelihood, minimum RSS, fixed
+  rho) and Denton-Cholette (additive and proportional) with tempdisagg's recorded output: the series (extrapolated
+  quarters included), coefficients, standard errors and rho agree to 1e-7 of the series' level and 1e-5 relative.
+  The data are synthetic and made by `tests/fixtures/reference/tempdisagg_reference.R`, which records only
+  tempdisagg's numbers (GPL-3; nothing is imported or copied). Two of tempdisagg's methods have no counterpart, and
+  the tests say so: `chow-lin-minrss-quilis` (V from the covariance matrix) and the original `denton` (pymetrix's
+  Denton is the Cholette variant).
+- **Reconciliation against the IMF QNA Manual.** `reconcile(method="denton")` reproduces Examples 6.6 and 6.9
+  (three components, their annual benchmarks and an independent quarterly total; the inputs transcribed in
+  `tests/fixtures/reference/imf_qna_2017.json`), and the two-step procedure, univariate Denton then
+  `reconcile(method="relative")`, Examples 6.7 to 6.9.
+
+### Plugins
+
+- **pymetrix-official-stats: reconciliation in the QNA round.** `QNARound(reconcile="two-step")` or `"denton"`, with
+  `compile_qna(..., controls=)` (independent quarterly current-price estimates of totals, a column named after each),
+  makes a total's components add up to its control every quarter while keeping their annual benchmarks, at current
+  prices before deflation: two-step benchmarks each aggregate by its own method then balances by relative least
+  squares (the IMF QNA Manual's Examples 6.7 and 6.8); denton benchmarks and reconciles in one step by multivariate
+  proportional Denton (Example 6.6; the indicators must be on the scale of the values, and the provenance says when
+  one is not). Both reproduce the Manual's examples through `compile_qna`. The round dialog has a *Reconcile with
+  control totals* choice, the compilation dialog *Control totals*, and the result a *Reconciliation* view.
+
+- **pymetrix-official-stats: Cholette-Dagum benchmarking in the QNA round.** `QNAAggregate(method="cholette-dagum")`
+  (and `cholette-dagum` in Compile → QNA round…) benchmarks an aggregate's indicator with core's proportional
+  Cholette-Dagum method: an AR(1) error with the IMF QNA Manual's parameter 0.84 for quarterly data, fixed rather than
+  estimated, and the historical BI ratio as the bias. The round's provenance records rho, that it is fixed, and the
+  bias. Checked through `compile_qna` against the Manual's Example 6.3 (p. 101) to the decimals printed: the sixteen
+  benchmarked quarters (2013 extrapolated), the quarterly BI ratios, the annual sums and the historical BI ratio. The
+  method was left out while the plugin supported pymetrix releases before 0.1.0a26.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

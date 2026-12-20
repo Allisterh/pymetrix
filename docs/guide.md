@@ -1854,7 +1854,8 @@ TemporalDisaggregation("gdp ~ 1", method="denton").fit(annual, quarterly)   # sm
 
 Methods:
 
-- `chow-lin` (rho by maximum likelihood) and `chow-lin-minrss`
+- `chow-lin` (rho by maximum likelihood) and `chow-lin-minrss` (rho minimising the GLS-weighted residual sum of
+  squares, R tempdisagg's `chow-lin-minrss-ecotrim`; exact constraints only, unless rho is fixed)
 - `fernandez`
 - `litterman` and `litterman-minrss` (a random walk with AR(1) increments)
 - `denton` and `denton-additive`
@@ -1900,7 +1901,11 @@ rec.diagnostics()        # each component's adjustments, and the gaps before and
 quarterly = quarterly.with_series(cons=rec.series["cons"], inv=rec.series["inv"])
 ```
 
-`method="least-squares"` moves each value in proportion to its size. `method="weighted"` instead gives each
+`method="least-squares"` moves each value in proportion to its size. `method="relative"` moves each value by about
+the same percentage (its adjustment's standard deviation is proportional to its size, so large components take most
+of each gap): it is the IMF QNA Manual's balancing step, the second of its two-step reconciliation, applied to
+components first benchmarked one by one with `TemporalDisaggregation(method="denton")` (Examples 6.7 and 6.8).
+`method="weighted"` instead gives each
 component's adjustments a constant variance, its weight, whatever its level and sign: a component that enters with a
 negative sign, such as imports, moves as one with a positive sign would, and `weights=` says what share of each gap
 a component takes (equal weights give the smallest adjustments in the ordinary sense, the minimum-norm one):
