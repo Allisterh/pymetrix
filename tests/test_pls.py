@@ -47,15 +47,23 @@ def test_pls_is_scikit_learn_on_the_same_folds(data, components, scale):
     assert fit.cv_rmse == pytest.approx(float(np.sqrt(np.mean(np.concatenate(errors) ** 2))), rel=1e-12)
 
 
-def test_the_coefficients_give_the_fit_and_least_squares_with_every_component(data):
+def test_the_coefficients_give_the_fit_and_least_squares_with_every_component(data, tmp_path):
+    from pymetrix import load_result, save_result
+
     fit = Equation(FORMULA).fit(data, method=PLS(components=2))
-    b = fit.coefficients()
-    assert list(b.index) == ["const", "x1", "x2", "x3", "x4", "x5"]
+    b = pd.Series(fit.params.values, index=fit.params.names)
+    assert list(b.index) == ["const", "x1", "x2", "x3", "x4", "x5"] and np.isnan(fit.params.se).all()
     np.testing.assert_allclose(fit.fitted.to_numpy(), b["const"] + fit.X.to_numpy() @ b.iloc[1:].to_numpy(), rtol=1e-12, atol=1e-12)
-    full = Equation(FORMULA).fit(data, method=PLS(components=5)).coefficients()
-    np.testing.assert_allclose(full.to_numpy(), Equation(FORMULA).fit(data).params.values, rtol=1e-8, atol=1e-10)
-    with pytest.raises(SpecificationError, match="no coefficients"):
-        Equation(FORMULA).fit(data, method=RandomForest(trees=10)).coefficients()
+    tidy = fit.coefficients()
+    assert list(tidy["term"]) == list(b.index) and np.allclose(tidy["estimate"], b) and tidy["std_error"].isna().all()
+    saved = load_result(save_result(fit, tmp_path / "pls"))
+    pd.testing.assert_frame_equal(saved.coefficients().reset_index(drop=True), tidy.reset_index(drop=True), check_dtype=False)
+    full = Equation(FORMULA).fit(data, method=PLS(components=5))
+    np.testing.assert_allclose(full.params.values, Equation(FORMULA).fit(data).params.values, rtol=1e-8, atol=1e-10)
+    forest = Equation(FORMULA).fit(data, method=RandomForest(trees=10))
+    assert forest.coefficients().empty  # the generic verb, as before
+    with pytest.raises(AttributeError, match="no params"):
+        forest.params
 
 
 def test_settings_are_refused(data):

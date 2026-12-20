@@ -451,18 +451,23 @@ class FittedLearner(BackendResult):
                             "In-sample fit flatters flexible learners: judge them by the cross-validated error.",
                             "Forecast standard errors are the cross-validated RMSE (one step ahead)."))
 
-    def coefficients(self) -> pd.Series:
-        """The coefficients of a linear learner (partial least squares) on the original regressors, with the constant
-        (``const``): the fit is const + X b. No standard errors. Other learners have none: see ``importance()``."""
+    @property
+    def params(self) -> Any:
+        """A linear learner's estimates (partial least squares): the constant (``const``) and the coefficients on the
+        original regressors, so that the fit is const + X b; no standard errors (``params.se`` is missing), so
+        ``coefficients()`` gives the estimates alone. Other learners have none: see ``importance()``."""
+        from ..estimation.params import point
+        from ..results import _not_supported
+
         model = self.model
         if not hasattr(model, "coef_") or not hasattr(model, "intercept_"):
-            raise SpecificationError(f"{self.method.label} has no coefficients: see importance() or shap_values()")
+            raise _not_supported(self, "params")
         b = np.asarray(model.coef_, dtype=float).reshape(-1)
         const = float(np.asarray(model.intercept_, dtype=float).reshape(-1)[0])
         centre = getattr(model, "_x_mean", None)  # PLSRegression applies coef_ to the centred regressors
         if centre is not None:
             const -= float(np.asarray(centre, dtype=float) @ b)
-        return pd.Series([const, *b], index=["const", *self.names], name="coefficient")
+        return point(["const", *self.names], [const, *b])
 
     def importance(self, reps: int = 10, seed: int = 0) -> Table:
         """Permutation importance: how much the in-sample squared error rises when each regressor is shuffled."""
@@ -918,7 +923,7 @@ class PLS:
     regularises the fit, as ridge regression and principal components regression do, though unlike them it can
     lengthen the coefficients in some directions (Butler and Denham 2000). Components sets how many are kept: fewer
     regularise more; as many as the regressors is least squares. It is linear: its
-    coefficients on the original regressors are in ``fit.coefficients()``, without standard errors. Judge it, like
+    coefficients on the original regressors are ``fit.params`` (and ``fit.coefficients()``), without standard errors. Judge it, like
     the other learners, by the cross-validated RMSE in the summary (expanding windows, each tested on later periods),
     which is also the forecast standard error; search the components with ``tune_learner``. Plain PLS, not sparse
     PLS (which also sets some weights to zero).

@@ -57,8 +57,9 @@
 - **Partial least squares.** `PLS(components=2)` (Estimate → Equation…, method Partial least squares; `[ml]`) wraps
   scikit-learn's `PLSRegression` as a learner: a regression on the few components of the regressors most correlated
   with the outcome, judged like the other learners by its expanding-window cross-validated RMSE, searched over
-  `components` with `tune_learner`, and available in the learner race. `fit.coefficients()` gives its coefficients
-  on the original regressors (no standard errors); with as many components as regressors they are least squares.
+  `components` with `tune_learner`, and available in the learner race. `fit.params` and `fit.coefficients()` give
+  its coefficients on the original regressors (no standard errors); with as many components as regressors they are
+  least squares.
   Plain PLS: IMFNow's sparse PLS is not offered.
 
 ### Fixed

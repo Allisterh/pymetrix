@@ -31,8 +31,8 @@ Each library's licence from its PyPI metadata and the licence files in its sourc
 1. **PLS goes in the core (built 20 December 2026)**, in `pymetrix.ext.sklearn`: `PLS(components=2, folds=5,
    scale=True)` wrapping `sklearn.cross_decomposition.PLSRegression` as a learner (a `FittedLearner`, like the
    forests and nearest neighbours), with the usual expanding-window cross-validation, whose RMSE is its forecast
-   standard error, and a `components` grid for `tune_learner`. `fit.coefficients()` gives its coefficients on the
-   original regressors, without standard errors. It is plain PLS: IMFNow's is *sparse* PLS (a lasso penalty on the
+   standard error, and a `components` grid for `tune_learner`. `fit.params` (and the tidy `fit.coefficients()`) give its
+   coefficients on the original regressors, without standard errors. It is plain PLS: IMFNow's is *sparse* PLS (a lasso penalty on the
    weights), which scikit-learn does not offer; sparse PLS stays a known gap until a suitably licensed library or
    our own code is chosen.
 2. **BART goes in the core as an optional extra, on stochtree**: a `[bart]` extra (`stochtree>=0.4.5`), the
