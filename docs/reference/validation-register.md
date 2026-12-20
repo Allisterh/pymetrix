@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-477 checks of 277 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+480 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -42,7 +42,6 @@ Each row is one test that checks an estimator or function against something outs
 | `binary_scores` | hand calculation | Brier and log scores, hit rates | default | `tests/test_forecast_evaluation.py::test_binary_scores_by_hand` |  |
 | `binary_scores` | scikit-learn brier_score_loss, log_loss, roc_auc_score, recall_score | Brier and log scores, ROC area (with ties), hit and false-alarm rates | 1e-12 | `tests/test_outside_references.py::test_binary_scores_are_scikit_learns` | ml |
 | `BMA` | hand enumeration with statsmodels OLS | posterior model probabilities, coefficients, inclusion | 1e-9 | `tests/test_bma.py::test_posteriors_coefficients_and_inclusion_by_hand` |  |
-| `BreuschGodfrey` | statsmodels OLS of the residuals on the regressors and their lags, no constant | LM = n times the uncentred R-squared of the auxiliary regression (the score form) when the equation has no constant; dc ~ dy - 1 on sample_macro, 4 lags = 22.92 | 1e-10 | `tests/test_breusch_godfrey_conventions.py::test_without_a_constant_the_lm_is_n_times_the_uncentred_r_squared` |  |
 | `Bridge` | hand calculation (quarterly averages and OLS) | bridge nowcasts | 1e-10 | `tests/test_nowcast.py::test_bridge_equations` |  |
 | `Bridge` | hand calculation | news by figure: each impact the change in the nowcast as the figures are added in publication order, expected values the AR fill, revisions by series; the parts add up | 1e-12 | `tests/test_nowcast_news.py::test_a_bridge_equations_news_figure_by_figure` |  |
 | `Bridge` | brute-force average over orders | order-free news: each release's and each series' revisions' Shapley value (each series' figures in period order) against the average over every such order of the nowcast's change; they add up to the change | 1e-10 | `tests/test_nowcast_news_shapley.py::test_a_bridge_equations_order_free_news_is_the_average_over_orders` |  |
@@ -133,6 +132,7 @@ Each row is one test that checks an estimator or function against something outs
 | `efficient_method_of_moments` | statsmodels ARIMA maximum likelihood | MA(1) estimates | 1.5 s.e. | `tests/test_simulation_estimators.py::test_ma1_by_indirect_inference_and_emm_near_ml` |  |
 | `EGARCH` | arch arch_model (wrapped) | parameters and standard errors | default | `tests/test_arch.py::test_arch_backed_models_match_arch` | arch |
 | `ElasticNet` | the optimality (KKT) conditions | coefficients | 1e-7 | `tests/test_sklearn_plugin.py::test_lasso_and_elastic_net_meet_their_optimality_conditions` | ml |
+| `Equation` | statsmodels OLS of the residuals on the regressors and their lags, no constant | LM = n times the uncentred R-squared of the auxiliary regression (the score form) when the equation has no constant; dc ~ dy - 1 on sample_macro, 4 lags = 22.92 | 1e-10 | `tests/test_breusch_godfrey_conventions.py::test_without_a_constant_the_lm_is_n_times_the_uncentred_r_squared` |  |
 | `Equation` | scipy.optimize.curve_fit | nonlinear least-squares coefficients and standard errors | 1e-6 (s.e. 1e-4) | `tests/test_crosschecks.py::test_nonlinear_least_squares_against_scipy` |  |
 | `Equation` | statsmodels OLS | coefficients, standard errors, R-squared, AIC | default | `tests/test_estimation.py::test_ols_matches_statsmodels` |  |
 | `Equation` | hand calculation | Breusch-Godfrey LM on a gapped sample | 1e-10 | `tests/test_numerical_leftovers.py::test_breusch_godfrey_lags_are_calendar_periods` |  |
@@ -229,6 +229,7 @@ Each row is one test that checks an estimator or function against something outs
 | `LocalProjection` | statsmodels OLS with HAC, horizon by horizon | responses, standard errors, observations | 1e-10 (s.e. 1e-8) | `tests/test_crosschecks.py::test_local_projections_are_horizon_by_horizon_ols` |  |
 | `LocalProjection` | linearmodels IV2SLS | LP-IV responses and standard errors | 1e-10 | `tests/test_lp_iv.py::test_each_horizon_against_iv2sls` | panel |
 | `LocalProjection` | statsmodels OLS with HAC covariance (Newey-West, h+1 lags, small-sample correction) | LP-IV effective first-stage F by horizon (one instrument: the robust Wald F) | 1e-8 | `tests/test_weak_iv_diagnostics.py::test_lp_iv_reports_each_horizons_diagnostics_and_names_weak_horizons` |  |
+| `Logit` | statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int | params.interval, 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit | 1e-7 | `tests/test_interval_critical_values.py::test_intervals_match_statsmodels_conf_int` |  |
 | `Logit` | statsmodels Logit, Probit, Poisson | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_single_equation.py::test_ml_matches_statsmodels` |  |
 | `marginal_effects` | statsmodels get_margeff | average marginal effects and standard errors | 1e-5 (s.e. 2e-3) | `tests/test_margins.py::test_against_statsmodels_get_margeff` |  |
 | `MarkovSwitching` | statsmodels MarkovRegression | log likelihood and parameters | 1e-6 (parameters 1e-4) | `tests/test_markov.py::test_matches_statsmodels` |  |
@@ -275,10 +276,12 @@ Each row is one test that checks an estimator or function against something outs
 | `occbin` | Dynare OccBin (recorded) | simulated paths | 1e-9 | `packages/pymetrix-macro/tests/test_dynare_occbin.py::test_surprises_equal_dynare_occbin` |  |
 | `occbin_filter` | the linear Kalman filter | filtered states and log likelihood | 1e-9 | `packages/pymetrix-macro/tests/test_occbin_filter.py::test_a_constraint_that_never_binds_is_the_linear_filter` |  |
 | `occbin_filter` | statsmodels Kalman filter with the regimes' matrices | filtered states and log likelihood | default | `packages/pymetrix-macro/tests/test_regimes_occbin.py::test_the_occbin_filter_with_regimes_and_correlations_is_statsmodels_given_the_regimes` |  |
+| `OLS` | statsmodels OLS of the residuals on the regressors and their lags, no constant | LM = n times the uncentred R-squared of the auxiliary regression (the score form) when the equation has no constant; dc ~ dy - 1 on sample_macro, 4 lags = 22.92 | 1e-10 | `tests/test_breusch_godfrey_conventions.py::test_without_a_constant_the_lm_is_n_times_the_uncentred_r_squared` |  |
 | `OLS` | scipy.optimize.curve_fit | nonlinear least-squares coefficients and standard errors | 1e-6 (s.e. 1e-4) | `tests/test_crosschecks.py::test_nonlinear_least_squares_against_scipy` |  |
 | `OLS` | statsmodels OLS (two-way cluster) | coefficients and two-way clustered standard errors | 1e-8 | `tests/test_crosschecks.py::test_two_way_cluster_covariance` |  |
 | `OLS` | statsmodels OLS (cluster covariance) | clustered standard errors | default | `tests/test_estimation.py::test_cluster_matches_statsmodels` |  |
 | `OLS` | statsmodels OLS | coefficients, standard errors, R-squared, AIC | default | `tests/test_estimation.py::test_ols_matches_statsmodels` |  |
+| `OLS` | statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int | params.interval, 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit | 1e-7 | `tests/test_interval_critical_values.py::test_intervals_match_statsmodels_conf_int` |  |
 | `OLS` | hand calculation | Breusch-Godfrey LM on a gapped sample | 1e-10 | `tests/test_numerical_leftovers.py::test_breusch_godfrey_lags_are_calendar_periods` |  |
 | `OLS` | hand calculation | Durbin-Watson on a gapped sample | 1e-12 | `tests/test_numerical_leftovers.py::test_durbin_watson_counts_consecutive_calendar_periods` |  |
 | `OLS` | statsmodels durbin_watson | Durbin-Watson without gaps | 1e-12 | `tests/test_numerical_leftovers.py::test_durbin_watson_without_gaps_matches_statsmodels` |  |
@@ -302,7 +305,6 @@ Each row is one test that checks an estimator or function against something outs
 | `OrderedLogit` | statsmodels OrderedModel | coefficients, cut points, standard errors | 1e-4 | `tests/test_limited.py::test_ordered_models_match_statsmodels` |  |
 | `OrderedProbit` | statsmodels OrderedModel | coefficients, cut points, standard errors | 1e-4 | `tests/test_limited.py::test_ordered_models_match_statsmodels` |  |
 | `osr` | grid search | optimal coefficients and loss | 3e-3 | `packages/pymetrix-macro/tests/test_policy.py::test_optimal_simple_rules_match_a_grid_search` |  |
-| `params.interval` | statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int | 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit | 1e-7 | `tests/test_interval_critical_values.py::test_intervals_match_statsmodels_conf_int` |  |
 | `partially_linear` | Robinson's estimator by hand, and recovery | coefficients | 1e-12 | `tests/test_nonparametric.py::test_partially_linear` |  |
 | `particle_filter` | the Kalman filter | filtered means | 0.15 s.d. | `packages/pymetrix-macro/tests/test_particle_filter.py::test_first_order_filtered_means_match_kalman` |  |
 | `particle_filter` | a grid filter (numerical integration) | filtered means | Monte Carlo error | `packages/pymetrix-macro/tests/test_particle_filter.py::test_nonlinear_measurement_against_a_grid_filter` |  |
@@ -355,6 +357,7 @@ Each row is one test that checks an estimator or function against something outs
 | `pymetrix_text.tone` | hand count of sentences written to cover prefixes, phrases, negation and overlapping entries | matches by category, words, shares and net tone, with and without negation | exact | `packages/pymetrix-text/tests/test_text_tone.py::test_counts_by_hand` | text |
 | `pymetrix_text.TopicModel` | an LDA corpus simulated with ten known topics (500 documents, seed 1); scikit-learn, tomotopy and gensim (LdaModel) fitted to it | each engine's topics against the true ones, and against each other, matched by the Hungarian assignment on the Hellinger distance | every matched distance under 0.2 (scikit-learn, tomotopy) and 0.35 (gensim) | `packages/pymetrix-text/tests/test_text_topics.py::test_simulated_topics_are_recovered` | text; test only: gensim |
 | `pymetrix_text.TopicModel` | the same fit repeated: twice in one process, in a second process, and from a saved project reopened | topic-term matrix and document shares | 0 (identical) | `packages/pymetrix-text/tests/test_text_topics.py::test_the_same_seed_gives_the_same_topics` | text |
+| `Quantile` | statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int | params.interval, 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit | 1e-7 | `tests/test_interval_critical_values.py::test_intervals_match_statsmodels_conf_int` |  |
 | `Quantile` | statsmodels QuantReg | coefficients and standard errors | default | `tests/test_quantile.py::test_matches_statsmodels` |  |
 | `quantile_process` | statsmodels QuantReg at each quantile, OLS | coefficients and standard errors at each quantile, OLS line, the plotted band | 1e-7 | `tests/test_outside_references.py::test_the_quantile_process_is_quantreg_at_each_quantile` |  |
 | `QuantileBridge` | statsmodels QuantReg | coefficients at each quantile | 1e-8 | `tests/test_nowcast_quantile.py::test_each_quantile_is_quantreg` |  |

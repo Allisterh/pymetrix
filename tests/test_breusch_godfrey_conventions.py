@@ -97,7 +97,7 @@ def test_run_test_dialog_sets_the_option_and_replays(data):
     assert result.provenance.method["settings"]["auxiliary_constant"] is True
 
 
-@pytest.mark.reference("BreuschGodfrey", ref="statsmodels OLS of the residuals on the regressors and their lags, no constant",
+@pytest.mark.reference("OLS", "Equation", ref="statsmodels OLS of the residuals on the regressors and their lags, no constant",
                        what="LM = n times the uncentred R-squared of the auxiliary regression (the score form) when the "
                             "equation has no constant; dc ~ dy - 1 on sample_macro, 4 lags = 22.92", tol="1e-10")
 def test_without_a_constant_the_lm_is_n_times_the_uncentred_r_squared(data):

@@ -29,8 +29,8 @@ def _check(fit, reference: np.ndarray) -> None:
     np.testing.assert_allclose(interval.to_numpy(float), reference, rtol=1e-7)
 
 
-@pytest.mark.reference("params.interval", ref="statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int",
-                       what="95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit",
+@pytest.mark.reference("OLS", "Quantile", "Logit", ref="statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int",
+                       what="params.interval, 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit",
                        tol="1e-7")
 def test_intervals_match_statsmodels_conf_int(cross_section):
     data, X, y, b = cross_section

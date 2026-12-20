@@ -40,6 +40,11 @@ Changed and Fixed.
 
 ### Fixed
 
+- **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
+  queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
+  own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
+  PySide6 6.6 a plain function's queued call is posted elsewhere); what the app offers is unchanged.
+
 - **Diebold-Mariano on nowcast backtests allows for overlapping errors.** `scores()` and `compare()` ran the test with
   horizon 1 at every number of days, so a forecast made in the quarter before its target (2 quarters ahead: with the
   default `days=(-180, 30)`, every day up to about 90 days before the quarter's end) ignored the overlap of

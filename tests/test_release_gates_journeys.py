@@ -81,7 +81,7 @@ from pymetrix.commands.nowcast_tools import ImportVintages  # noqa: E402
 from pymetrix.commands.project import load_project, save_project  # noqa: E402
 from pymetrix.commands.samples import SetSample  # noqa: E402
 from pymetrix.commands.script_export import export_script  # noqa: E402
-from pymetrix.errors import SpecificationError  # noqa: E402
+from pymetrix.errors import FormulaWarning, SpecificationError  # noqa: E402
 
 pytestmark = pytest.mark.release_gate
 
@@ -129,7 +129,10 @@ def _reopen(project: Path) -> tuple[Session, list[str]]:
         opened = load_project(project, trust=True)
         for step in opened.held():  # exports are not run on opening: run them, as History's Run export... does
             opened.run_held(step)
-    return opened, [str(w.message) for w in caught if issubclass(w.category, UserWarning)]
+    # a FormulaWarning is the note a formula carries every time it is read (gdp_nowcast's payrolls*consumption): not
+    # something opening went wrong with
+    return opened, [str(w.message) for w in caught
+                    if issubclass(w.category, UserWarning) and not issubclass(w.category, FormulaWarning)]
 
 
 # -- the three paths --------------------------------------------------------------------------------------------------

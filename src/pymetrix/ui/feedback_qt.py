@@ -299,7 +299,19 @@ def report_dialog(parent: Any, session: Any, error: Any = None, crash: str = "",
 # --- errors nothing caught -------------------------------------------------------------------------------------------
 
 class _Relay(QtCore.QObject):
+    """Carries an error from whichever thread it was raised on to the GUI thread. The queued call is the relay's own
+    slot, so the event is posted to the relay (a plain Python function would get it posted to a helper object that
+    PySide6 6.6 makes, which ``sendPostedEvents(relay)`` does not reach)."""
     raised = QtCore.Signal(str)
+
+    def __init__(self, parent: Any, deliver: Callable[[str], None]) -> None:
+        super().__init__(parent)
+        self._deliver = deliver
+        self.raised.connect(self.offer, Qt.ConnectionType.QueuedConnection)
+
+    @QtCore.Slot(str)
+    def offer(self, text: str) -> None:
+        self._deliver(text)
 
 
 def install_excepthook(window: Any, offer: Callable[[str], Any] | None = None) -> Callable[[], None]:
@@ -308,7 +320,6 @@ def install_excepthook(window: Any, offer: Callable[[str], Any] | None = None) -
     printed). ``offer(traceback_text)`` defaults to ``window.report_problem(error=...)``. Returns the function that
     puts the previous hooks back."""
     previous_sys, previous_thread = sys.excepthook, threading.excepthook
-    relay = _Relay(window)
     shown: set[str] = set()
 
     busy: list[bool] = []
@@ -325,7 +336,7 @@ def install_excepthook(window: Any, offer: Callable[[str], Any] | None = None) -
         finally:
             busy.clear()
 
-    relay.raised.connect(deliver, Qt.ConnectionType.QueuedConnection)
+    relay = _Relay(window, deliver)
 
     def hook(kind: type[BaseException], value: BaseException, tb: Any) -> None:
         previous_sys(kind, value, tb)
