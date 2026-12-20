@@ -35,7 +35,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from pymetrix import Dataset, Table
+from pymetrix import Dataset, Draws, Table
 from pymetrix.errors import DataError, NotFoundError, SpecificationError
 from pymetrix.extension import random_number_generator
 from scipy import linalg, stats
@@ -245,6 +245,14 @@ class FittedMultiCountryBVAR:
     draws_lambda: np.ndarray = field(repr=False)
 
     @property
+    def params(self) -> Draws:
+        """The hyperparameters' draws: the common mean of the slopes ("equation: regressor") and lambda."""
+        v = list(self.spec.variables)
+        names = [f"{eq}: {r}" for eq in v for r in self.regressors[1:]] + ["lambda"]
+        cols = self.draws_mean.transpose(0, 2, 1).reshape(len(self.draws_mean), -1)
+        return Draws(tuple(names), np.column_stack([cols, self.draws_lambda]))
+
+    @property
     def regressors(self) -> list[str]:
         v = self.spec.variables
         return ["const"] + [f"{n}[-{l}]" for l in range(1, int(self.spec.lags) + 1) for n in v]
@@ -254,10 +262,20 @@ class FittedMultiCountryBVAR:
             raise NotFoundError(f"no country {country!r}; the countries are {', '.join(self.countries)}")
         return self.countries.index(country)
 
-    def coefficients(self, country: str) -> pd.DataFrame:
-        """One country's posterior mean coefficients: rows the regressors, columns the equations."""
+    def coefficients(self, country: str | None = None) -> pd.DataFrame:
+        """One country's posterior mean coefficients: rows the regressors, columns the equations (no country: the tidy
+        table of ``params``, the common mean of the slopes and lambda)."""
+        v = list(self.spec.variables)
+        if country is None:
+            d = self.params
+            ci = d.interval(0.05)
+            nan = np.full(len(d.names), np.nan)
+            return pd.DataFrame({"term": list(d.names), "estimate": d.values, "std_error": d.se, "statistic": nan,
+                                 "p_value": nan, "ci_low": ci["lower"].to_numpy(), "ci_high": ci["upper"].to_numpy()})
         i = self._country(country)
-        return pd.DataFrame(self.draws_B[:, i].mean(axis=0), index=self.regressors, columns=list(self.spec.variables))
+        out = pd.DataFrame(self.draws_B[:, i].mean(axis=0), index=self.regressors, columns=v)
+        out.index.name = "regressor"
+        return out
 
     def sigma(self, country: str) -> pd.DataFrame:
         i = self._country(country)

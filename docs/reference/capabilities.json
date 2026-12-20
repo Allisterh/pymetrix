@@ -5,7 +5,7 @@
     "functions": 498,
     "dialogs": 272,
     "groups": 20,
-    "validated": 273,
+    "validated": 274,
     "public_names": 835
   },
   "rows": [
@@ -445,7 +445,7 @@
       "group": "Mixed-frequency econometrics (plugin, experimental)",
       "functions": 11,
       "dialogs": 4,
-      "validated": 2,
+      "validated": 3,
       "basic": {
         "label": "A quarterly dynamic regression estimated from annual data",
         "name": "pymetrix_mixedfreq.MixedFrequencyRegression",

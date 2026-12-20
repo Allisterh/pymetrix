@@ -327,11 +327,7 @@ GROUPS: dict[str, Group] = {
                   Example("Quarterly GDP components never measured quarterly, from a factor model",
                           "pymetrix_mixedfreq.AnnualTargetDFM", "topic:mixed-frequency-regression"),
                   Example("A VAR per country, pooled by an exchangeable prior", "pymetrix_mixedfreq.MultiCountryBVAR",
-                          "topic:mixed-frequency-regression"),
-                  Example("The annual ARMA a quarterly ARMA implies", "pymetrix_mixedfreq.aggregate_arma",
-                          "topic:mixed-frequency-regression"),
-                  Example("Monte Carlo: interpolate-then-estimate against the mixed-frequency likelihood",
-                          "pymetrix_mixedfreq.recovery_experiment", "topic:mixed-frequency-regression"))),
+                          "topic:mixed-frequency-regression"))),
     "report": Group(
         "Reporting, reproducibility & translation",
         modules=("pymetrix.report", "pymetrix.figures", "pymetrix.views", "pymetrix.saved", "pymetrix.output",
