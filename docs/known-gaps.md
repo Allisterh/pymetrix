@@ -570,6 +570,9 @@ an audit of the nowcasting workflow against central-bank practice):
   scores periods next to the training blocks, so it is optimistic with persistent errors.
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
   with `vintages` one learner at a time), ranks at one horizon. Its near-tie rule treats the squared errors as independent; and learners' settings are those given (no tuning inside the race).
+- **Missing learners.** No partial least squares, BART or Cubist yet. PLS (scikit-learn) and BART (stochtree, an
+  optional extra) are decided for the core; Cubist is GPL-3 and could only be a separate plugin, not scheduled; sparse
+  PLS has no library chosen ([design note](design/pls-bart-cubist.md)).
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold
   cross-validation for cross-sections or panels; no SHAP values, conformal sets, dynamic forecasts or backtests of
   a classifier yet; probabilities are not recalibrated after the fit (the support vector classifier's Platt curve
