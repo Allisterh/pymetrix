@@ -38,9 +38,6 @@ on:
         description: "an older version to install first and upgrade from (empty: no upgrade test)"
         type: string
         default: "0.1.0a29"
-  push:
-    branches: [feat/windows-installer]
-    paths: ["installer/**", ".github/workflows/windows-installer.yml"]
 
 permissions:
   contents: read
@@ -64,7 +61,7 @@ jobs:
         shell: pwsh
     env:
       VERSION_INPUT: ${{ inputs.version }}
-      PREVIOUS: ${{ github.event_name == 'push' && '0.1.0a29' || inputs.previous }}
+      PREVIOUS: ${{ inputs.previous }}
     steps:
       - uses: actions/checkout@v5
       - name: Which version
