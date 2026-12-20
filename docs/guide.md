@@ -1591,11 +1591,11 @@ Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesb
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
 Real-Time Data Set (`philly://`), and those plugins add, such as a PSETS database (`pymetrix-psets`); Statistics
 Canada and the Bank of Canada have none yet and are read by code. The dialog holds a source picker, a tree to browse
-(for stores with one), a search box with the source's facets and their counts, a results table a page at a time
-(**More results**), a metadata pane, and a basket of the series chosen. Selecting a series shows what `Dataset.read`
-would bring before anything is read: title, units, frequency, first and last observation, last update, the source and
-its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX dataflow shows its dimensions instead;
-choose codes for each and **Add key to basket**.
+(for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
+results table a page at a time (**More results**), a metadata pane, and a basket of the series chosen. Selecting a
+series shows what `Dataset.read` would bring before anything is read: title, units, frequency, first and last
+observation, last update, the source and its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX
+dataflow shows its dimensions instead; choose codes for each and **Add key to basket**.
 
 Each series in the basket has a short name made from its code (`PCPI_LOC.M` → `pcpi_loc_m`), which can be edited
 before reading. **Read** records one ordinary `Dataset.read` step for each address, as File → Load from connector…
