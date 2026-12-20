@@ -19,6 +19,12 @@ Two forms of the same problem:
   ``A y = b``. With ``Q = S^-1`` it is the covariance form's mean; it also takes criteria with no covariance (Denton's
   is singular), provided ``Q`` is positive definite on the constraints' null space. Small problems are solved densely,
   through the null space of ``A``; large ones through the sparse KKT system, with a dense fall-back.
+- **Bounds** (``bounded``): the criterion form with ``lower <= y <= upper`` as well, a convex quadratic programme,
+  solved exactly by a primal active-set method (Nocedal and Wright, 2006, algorithm 16.3) over the same equality
+  solver: a feasible start from a linear programme (SciPy's HiGHS) as close as it can be to the unbounded minimum,
+  then bounds added when a step hits them and dropped when their multiplier has the wrong sign. The hard rows hold to
+  rounding error and the bounds exactly. ``relaxation`` says, when no values meet the rows and the bounds together,
+  the least total by which the bounds must give way, and where (an elastic linear programme).
 
 Private: the public faces are ``reconcile``, ``solve_balancing`` and ``Constraints``.
 """
@@ -33,7 +39,7 @@ from scipy.sparse import linalg as splinalg
 
 from .errors import SpecificationError
 
-__all__ = ["Conditioned", "SPARSE_FROM", "condition", "draw", "independent_rows", "minimum", "onto"]
+__all__ = ["Bounded", "Conditioned", "SPARSE_FROM", "bounded", "condition", "draw", "independent_rows", "minimum", "onto", "relaxation", "truncated"]
 
 SPARSE_FROM = 300  # unknowns from which ``minimum`` solves the sparse KKT system rather than the dense null space
 _RTOL = 1e-10  # eigenvalues (and pivots) below this share of the largest count as zero
@@ -257,3 +263,215 @@ def minimum(Q: np.ndarray | sparse.spmatrix, p: np.ndarray, A: np.ndarray | spar
         r = b - Ad @ p
     x, miss = _dense(np.asarray(Qd), np.asarray(Ad), np.asarray(r), np.asarray(f))
     return p + x, miss
+
+
+@dataclass(frozen=True)
+class Bounded:
+    """The bounded minimum: ``y``; ``miss``: the largest gap left in the hard rows; ``active``: per value, -1 held at
+    its lower bound, +1 at its upper bound, 0 free; ``multipliers``: the bounds' Lagrange multipliers (the criterion's
+    rate of increase per unit the bound is tightened; 0 when free); ``feasible``: False when no values meet the rows
+    and the bounds together (``y`` is then the unbounded minimum); ``iterations``."""
+
+    y: np.ndarray
+    miss: float
+    active: np.ndarray
+    multipliers: np.ndarray
+    feasible: bool
+    iterations: int
+
+
+def _absorbed(Q: np.ndarray | sparse.spmatrix, p: np.ndarray, H: np.ndarray | None, d: np.ndarray | None,
+              R: np.ndarray | None) -> tuple[np.ndarray, np.ndarray]:
+    """The soft rows folded into the criterion: ``(Q + H' R^-1 H, H' R^-1 (d - H p))`` for the change ``x = y - p``."""
+    Qd = Q.toarray() if sparse.issparse(Q) else np.array(Q, dtype=float)
+    f = np.zeros(p.size)
+    if H is not None and d is not None and len(np.atleast_1d(d)):
+        Hd = H.toarray() if sparse.issparse(H) else np.asarray(H, dtype=float)
+        Rinv = np.linalg.inv(np.atleast_2d(np.asarray(R, dtype=float)))
+        Qd = Qd + Hd.T @ Rinv @ Hd
+        f = Hd.T @ (Rinv @ (np.asarray(d, dtype=float) - Hd @ p))
+    return (Qd + Qd.T) / 2, f
+
+
+def _feasible_near(A: np.ndarray, r: np.ndarray, lo: np.ndarray, hi: np.ndarray, x: np.ndarray) -> np.ndarray | None:
+    """A point meeting ``A z = r`` and ``lo <= z <= hi`` with the least sum of absolute distances from ``x`` (a linear
+    programme), or None when there is none."""
+    from scipy import optimize
+
+    n = x.size
+    c = np.concatenate([np.zeros(n), np.ones(n)])
+    eye = sparse.identity(n, format="csr")
+    A_ub = sparse.vstack([sparse.hstack([eye, -eye]), sparse.hstack([-eye, -eye])], format="csr")
+    b_ub = np.concatenate([x, -x])
+    A_eq = sparse.hstack([sparse.csr_matrix(A), sparse.csr_matrix((A.shape[0], n))], format="csr") if A.shape[0] else None
+    bounds = [(None if not np.isfinite(a) else a, None if not np.isfinite(b) else b) for a, b in zip(lo, hi, strict=True)]
+    bounds += [(0, None)] * n
+    res = optimize.linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=r if A.shape[0] else None, bounds=bounds, method="highs")
+    return res.x[:n] if res.status == 0 else None
+
+
+def relaxation(A: np.ndarray, b: np.ndarray, lower: np.ndarray, upper: np.ndarray) -> tuple[np.ndarray, np.ndarray] | None:
+    """The least total relaxation of the bounds that lets ``A y = b`` and ``lower <= y <= upper`` hold together: per
+    value, how far its lower bound must come down and its upper bound go up (both zero where the bound is not in the
+    way). None when the rows contradict each other whatever the bounds."""
+    from scipy import optimize
+
+    A = np.asarray(A, dtype=float)
+    n = A.shape[1]
+    lo_at, hi_at = np.flatnonzero(np.isfinite(lower)), np.flatnonzero(np.isfinite(upper))
+    nl, nh = lo_at.size, hi_at.size
+    # variables: y (free), s_lo >= 0, s_hi >= 0;  -y_i - s_lo <= -lower_i;  y_i - s_hi <= upper_i
+    c = np.concatenate([np.zeros(n), np.ones(nl + nh)])
+    rows = []
+    if nl:
+        rows.append(sparse.hstack([-sparse.identity(n, format="csr")[lo_at], -sparse.identity(nl), sparse.csr_matrix((nl, nh))]))
+    if nh:
+        rows.append(sparse.hstack([sparse.identity(n, format="csr")[hi_at], sparse.csr_matrix((nh, nl)), -sparse.identity(nh)]))
+    A_ub = sparse.vstack(rows, format="csr") if rows else None
+    b_ub = np.concatenate([-lower[lo_at], upper[hi_at]]) if rows else None
+    A_eq = sparse.hstack([sparse.csr_matrix(A), sparse.csr_matrix((A.shape[0], nl + nh))], format="csr") if A.shape[0] else None
+    bounds = [(None, None)] * n + [(0, None)] * (nl + nh)
+    res = optimize.linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A_eq, b_eq=b if A.shape[0] else None, bounds=bounds, method="highs")
+    if res.status != 0:
+        return None
+    down, up = np.zeros(n), np.zeros(n)
+    down[lo_at] = res.x[n : n + nl]
+    up[hi_at] = res.x[n + nl :]
+    return down, up
+
+
+def bounded(Q: np.ndarray | sparse.spmatrix, p: np.ndarray, A: np.ndarray | None = None, b: np.ndarray | None = None,
+            H: np.ndarray | None = None, d: np.ndarray | None = None, R: np.ndarray | None = None, *,
+            lower: np.ndarray | None = None, upper: np.ndarray | None = None, max_iterations: int | None = None) -> Bounded:
+    """The ``y`` minimising ``(y - p)' Q (y - p) + (H y - d)' R^-1 (H y - d)`` subject to ``A y = b`` and
+    ``lower <= y <= upper`` (NaN or infinite: no bound), by a primal active-set method (see the module docstring).
+    ``Q`` (with the soft rows) must be positive definite on the null space of the hard rows and the bounds that bind;
+    when it is only semi-definite there, one of the minima is returned."""
+    p = np.asarray(p, dtype=float).ravel()
+    n = p.size
+    A = np.zeros((0, n)) if A is None else (A.toarray() if sparse.issparse(A) else np.asarray(A, dtype=float))
+    b = np.zeros(0) if b is None else np.atleast_1d(np.asarray(b, dtype=float)).ravel()
+    lo = np.full(n, -np.inf) if lower is None else np.where(np.isnan(lower), -np.inf, np.asarray(lower, dtype=float).ravel())
+    hi = np.full(n, np.inf) if upper is None else np.where(np.isnan(upper), np.inf, np.asarray(upper, dtype=float).ravel())
+    if np.any(lo > hi):
+        raise SpecificationError("a lower bound is above its upper bound")
+    Qd, f = _absorbed(Q, p, H, d, R)
+    r = b - A @ p
+    lo, hi = lo - p, hi - p  # bounds on the change x = y - p
+    scale = max(1.0, float(np.max(np.abs(p))) if n else 1.0, float(np.max(np.abs(b))) if b.size else 1.0)
+    tol = 1e-9 * scale
+    x, miss = _dense(Qd, A, r, f)
+    none = np.zeros(n)
+    if miss > 1e-8 * max(1.0, float(np.max(np.abs(b))) if b.size else 1.0):
+        return Bounded(p + x, miss, np.zeros(n, dtype=int), none, True, 0)  # the rows contradict each other: the caller says so
+    if np.all(x >= lo - tol) and np.all(x <= hi + tol):
+        return Bounded(p + np.clip(x, lo, hi), miss, np.zeros(n, dtype=int), none, True, 0)
+    start = _feasible_near(A, r, lo, hi, x)
+    if start is None:
+        return Bounded(p + x, miss, np.zeros(n, dtype=int), none, False, 0)
+    x = np.clip(start, lo, hi)
+    active = np.where(np.isfinite(lo) & (x <= lo + tol), -1, np.where(np.isfinite(hi) & (x >= hi - tol), 1, 0))
+    x = np.where(active == -1, lo, np.where(active == 1, hi, x))
+    limit = max_iterations or 50 + 10 * n
+    lam = np.zeros(n)
+    for it in range(1, limit + 1):
+        W = active != 0
+        F = ~W
+        xw = x[W]
+        target, _ = _dense(Qd[np.ix_(F, F)], A[:, F], r - A[:, W] @ xw, f[F] - Qd[np.ix_(F, W)] @ xw)
+        step = target - x[F]
+        if not F.any() or float(np.max(np.abs(step), initial=0.0)) <= 1e-12 * scale:
+            g = Qd @ x - f
+            mu = linalg.lstsq(A[:, F].T, -g[F])[0] if A.shape[0] and F.any() else np.zeros(A.shape[0])
+            lam = np.where(W, g + A.T @ mu, 0.0)
+            gscale = max(1e-300, float(np.max(np.abs(g))), float(np.max(np.abs(f))) if f.size else 0.0)
+            wrong = np.where(active == -1, -lam, np.where(active == 1, lam, 0.0))
+            worst = int(np.argmax(wrong)) if n else 0
+            if not n or wrong[worst] <= 1e-9 * gscale:
+                y = p + x
+                return Bounded(y, float(np.max(np.abs(A @ x - r))) if A.shape[0] else 0.0, active, np.abs(lam), True, it)
+            active[worst] = 0
+            continue
+        free = np.flatnonzero(F)
+        alpha, block = 1.0, -1
+        down = step < 0
+        up = step > 0
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = np.where(down, (lo[free] - x[free]) / step, np.where(up, (hi[free] - x[free]) / step, np.inf))
+        ratio = np.where(np.isfinite(ratio), np.maximum(ratio, 0.0), np.inf)
+        if ratio.size and ratio.min() < 1.0:
+            j = int(np.argmin(ratio))
+            alpha, block = float(ratio[j]), int(free[j])
+        x[free] = x[free] + alpha * step
+        if block >= 0:
+            active[block] = -1 if step[np.searchsorted(free, block)] < 0 else 1
+            x[block] = lo[block] if active[block] == -1 else hi[block]
+    raise SpecificationError(f"the bounded reconciliation did not settle in {limit} steps (the problem may be degenerate)")
+
+
+def _truncnorm(a: float, b: float, u: float) -> float:
+    """A standard normal truncated to ``[a, b]``, by inverting its distribution function at ``u`` (in the upper tail
+    through the survival function, so far tails keep their precision)."""
+    from scipy import special
+
+    if a >= 0:  # upper tail: work with -x
+        pa, pb = special.ndtr(-a), special.ndtr(-b)
+        return float(-special.ndtri(pa - u * (pa - pb))) if pa > pb else float(a)
+    if b <= 0:
+        pa, pb = special.ndtr(a), special.ndtr(b)
+        return float(special.ndtri(pa + u * (pb - pa))) if pb > pa else float(b)
+    pa, pb = special.ndtr(a), special.ndtr(b)
+    return float(special.ndtri(pa + u * (pb - pa)))
+
+
+def truncated(center: np.ndarray, cov: np.ndarray, start: np.ndarray, lower: np.ndarray, upper: np.ndarray, draws: int,
+              rng: np.random.Generator, *, burn: int = 200, thin: int = 2, method: str = "auto") -> tuple[np.ndarray, str]:
+    """``draws`` draws from ``N(center, cov)`` (``cov`` possibly singular) truncated to ``lower <= y <= upper``
+    (NaN: no bound), and how they were drawn. By rejection when at least a fifth of a pilot falls within the bounds
+    (independent draws); otherwise by the Gibbs sampler of Rodriguez-Yam, Davis and Scharf (2004) on the
+    covariance's factor ``y = center + L z``, each ``z_j`` a standard normal truncated to the interval the bounds
+    leave given the others, from ``start`` (a point within the bounds, such as the bounded mode), after ``burn``
+    sweeps, keeping every ``thin``-th (``method``: "auto", "rejection" or "gibbs"). Every draw keeps to the covariance's support, so meets the hard rows that it
+    has no variance across."""
+    lo = np.where(np.isnan(lower), -np.inf, lower)
+    hi = np.where(np.isnan(upper), np.inf, upper)
+    L = _factor(cov)
+    keep = np.linalg.norm(L, axis=0) > 1e-10 * max(float(np.linalg.norm(L)), 1e-300)
+    L = L[:, keep]
+    tol = 1e-9 * max(1.0, float(np.max(np.abs(center))))
+    pilot = center + rng.standard_normal((1000, L.shape[1])) @ L.T
+    ok = np.all((pilot >= lo - tol) & (pilot <= hi + tol), axis=1)
+    if method == "rejection" or (method == "auto" and ok.mean() >= 0.2):
+        out = [pilot[ok]]
+        while sum(len(o) for o in out) < draws:
+            v = center + rng.standard_normal((max(draws, 1000), L.shape[1])) @ L.T
+            out.append(v[np.all((v >= lo - tol) & (v <= hi + tol), axis=1)])
+        return np.clip(np.vstack(out)[:draws], lo, hi), f"by rejection ({ok.mean():.0%} of a pilot kept)"
+    rows = np.flatnonzero(np.isfinite(lo) | np.isfinite(hi))
+    Lb, lob, hib = L[rows], lo[rows] - center[rows], hi[rows] - center[rows]  # bounds on L z = y - center
+    z = linalg.lstsq(L, start - center)[0]
+    level = Lb @ z
+    r = L.shape[1]
+    total = burn + draws * thin
+    out = np.empty((draws, center.size))
+    u = rng.random((total, r))
+    for sweep in range(total):
+        for j in range(r):
+            col = Lb[:, j]
+            rest = level - col * z[j]  # the bounded rows' values without z_j
+            a, b = -np.inf, np.inf
+            pos, neg = col > 1e-14, col < -1e-14
+            with np.errstate(invalid="ignore"):
+                if pos.any():
+                    a = max(a, float(np.max((lob[pos] - rest[pos]) / col[pos])))
+                    b = min(b, float(np.min((hib[pos] - rest[pos]) / col[pos])))
+                if neg.any():
+                    a = max(a, float(np.max((hib[neg] - rest[neg]) / col[neg])))
+                    b = min(b, float(np.min((lob[neg] - rest[neg]) / col[neg])))
+            if a > b:  # rounding at a bound: stay put
+                continue
+            z[j] = _truncnorm(a, b, u[sweep, j])
+            level = rest + col * z[j]
+        if sweep >= burn and (sweep - burn) % thin == thin - 1:
+            out[(sweep - burn) // thin] = center + L @ z
+    return np.clip(out, lo, hi), f"by Gibbs sampling (Rodriguez-Yam, Davis and Scharf, 2004; {burn} sweeps discarded, every {thin} kept)"
