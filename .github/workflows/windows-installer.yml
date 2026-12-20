@@ -1,0 +1,21 @@
+name: windows-installer
+on:
+  push:
+    branches: [feat/windows-installer]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - shell: pwsh
+        run: |
+          Get-Command iscc -ErrorAction SilentlyContinue; Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup 6" -ErrorAction SilentlyContinue | Select -First 3
+          (Get-Item "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" -ErrorAction SilentlyContinue).VersionInfo.ProductVersion
+          $h = @{ Authorization = "Bearer ${{ github.token }}" }
+          $r = Invoke-RestMethod -Headers $h "https://api.github.com/repos/jrsoftware/issrc/releases?per_page=3"
+          foreach ($x in $r) { $x.tag_name; foreach ($a in $x.assets) { "  " + $a.name + " " + $a.digest + " " + $a.browser_download_url } }
+          $r = Invoke-RestMethod -Headers $h "https://api.github.com/repos/astral-sh/python-build-standalone/releases?per_page=1"
+          foreach ($x in $r) { $x.tag_name; foreach ($a in $x.assets) { if ($a.name -match '^cpython-3\.1[23]\.\d+\+\d+-x86_64-pc-windows-msvc-install_only(_stripped)?\.tar\.gz$') { "  " + $a.name + " " + $a.digest + " " + $a.size + " " + $a.browser_download_url } } }
+          tar --version
