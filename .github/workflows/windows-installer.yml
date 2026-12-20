@@ -267,61 +267,75 @@ jobs:
           Write-Output "nothing left"
       - name: The add-ins page, clicked through
         # the wizard as a person sees it (on a first install, after the uninstall above): through the welcome, licence,
-        # folder and tasks pages by UI Automation to the add-ins page, whose estimate must change when a plugin is
-        # unticked; then setup is closed without installing anything
+        # folder and tasks pages to the add-ins page by window messages (Inno Setup's controls are plain Win32
+        # windows), where the estimate must change when the largest plugin is unticked and come back when it is ticked
+        # again; then setup is closed without installing anything
         run: |
-          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-          $A = [Windows.Automation.AutomationElement]
-          $setup = Start-Process -PassThru (Get-Item "dist\pymetrix-setup-${{ steps.which.outputs.version }}.exe").FullName -ArgumentList "/LOG=$env:RUNNER_TEMP\setup-ui.log"
-          function Wizard {
-            $c = New-Object Windows.Automation.PropertyCondition($A::ClassNameProperty, 'TWizardForm')
-            $A::RootElement.FindFirst([Windows.Automation.TreeScope]::Children, $c)
+          Add-Type -TypeDefinition @'
+          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+          public static class Win {
+            delegate bool EnumProc(IntPtr h, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+            [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
+            [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            public static IntPtr Wizard() { return FindWindow("TWizardForm", null); }
+            public static string Text(IntPtr h) {
+              int n = (int)SendMessage(h, 0x0E, IntPtr.Zero, IntPtr.Zero);
+              var b = new StringBuilder(n + 1); SendMessage(h, 0x0D, (IntPtr)(n + 1), b); return b.ToString();
+            }
+            public static string Class(IntPtr h) { var b = new StringBuilder(256); GetClassName(h, b, 256); return b.ToString(); }
+            public static List<IntPtr> Visible(IntPtr p) {
+              var found = new List<IntPtr>();
+              EnumChildWindows(p, (h, l) => { if (IsWindowVisible(h)) found.Add(h); return true; }, IntPtr.Zero);
+              return found;
+            }
+            public static void Click(IntPtr h) { SendMessage(h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
+            public static void Key(IntPtr h, int vk) { SendMessage(h, 0x100, (IntPtr)vk, IntPtr.Zero); SendMessage(h, 0x101, (IntPtr)vk, IntPtr.Zero); }
+            public static void Char(IntPtr h, int c) { SendMessage(h, 0x102, (IntPtr)c, IntPtr.Zero); }
           }
-          function All($w) { $w.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) }
-          function Total($w) { (All $w | Where-Object { $_.Current.Name -like 'Estimated: about*' } | Select-Object -First 1).Current.Name }
+          '@
+          function Find($w, $class, $like) { [Win]::Visible($w) | Where-Object { [Win]::Class($_) -eq $class -and ([Win]::Text($_) -replace '&', '') -like $like } | Select-Object -First 1 }
+          function Total($w) { $h = Find $w 'TNewStaticText' 'Estimated: about*'; if ($h) { [Win]::Text($h) } }
+          $setup = Start-Process -PassThru (Get-Item "dist\pymetrix-setup-${{ steps.which.outputs.version }}.exe").FullName -ArgumentList "/LOG=$env:RUNNER_TEMP\setup-ui.log"
           try {
-            for ($t = 0; $t -lt 60 -and -not (Wizard); $t++) { Start-Sleep -Seconds 1 }
-            $w = Wizard
-            if (-not $w) { throw "no setup window" }
+            for ($t = 0; $t -lt 60 -and [Win]::Wizard() -eq [IntPtr]::Zero; $t++) { Start-Sleep -Seconds 1 }
+            $w = [Win]::Wizard()
+            if ($w -eq [IntPtr]::Zero) { throw "no setup window" }
             $first = $null
-            for ($step = 0; $step -lt 10 -and -not $first; $step++) {
+            for ($step = 0; $step -lt 10; $step++) {
               Start-Sleep -Seconds 2
               $first = Total $w
               if ($first) { break }
-              $names = ((All $w | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' | ') -replace '\s+', ' '
-              Write-Output "page $step`: $($names.Substring(0, [Math]::Min(160, $names.Length)))"
-              $accept = All $w | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::RadioButton -and ($_.Current.Name -replace '&', '') -like 'I accept*' } | Select-Object -First 1
-              if ($accept) { $accept.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
-              elseif ($names -like '*License Agreement*') { $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%a') }
-              $next = All $w | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and ($_.Current.Name -replace '&', '') -match '^Next' } | Select-Object -First 1
-              if ($next) { $next.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
-              else {  # the button's accelerator, Alt+N
-                All $w | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | ForEach-Object { "  button '$($_.Current.Name)'" }
-                $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%n')
-              }
+              $texts = ([Win]::Visible($w) | ForEach-Object { [Win]::Text($_) } | Where-Object { $_ }) -join ' | ' -replace '\s+', ' '
+              Write-Output "page $step`: $($texts.Substring(0, [Math]::Min(160, $texts.Length)))"
+              $accept = Find $w 'TNewRadioButton' 'I accept*'
+              if ($accept) { [Win]::Click($accept) }
+              $next = Find $w 'TNewButton' 'Next*'
+              if (-not $next) { [Win]::Visible($w) | ForEach-Object { "  $([Win]::Class($_)) '$([Win]::Text($_))'" }; throw "no Next button" }
+              [Win]::Click($next)
             }
             if (-not $first) { throw "the add-ins page did not come" }
             Write-Output "all ticked: $first"
-            $texts = All $w | ForEach-Object { $_.Current.Name } | Where-Object { $_ -like 'pymetrix-*' -or $_ -like '*(always installed)*' }
-            $texts | ForEach-Object { Write-Output "  $_" }
-            $list = All $w | Where-Object { $_.Current.ClassName -eq 'TNewCheckListBox' } | Select-Object -First 1
+            $list = [Win]::Visible($w) | Where-Object { [Win]::Class($_) -eq 'TNewCheckListBox' } | Select-Object -First 1
             if (-not $list) { throw "no add-ins list" }
-            $list.SetFocus()
-            # the largest plugin (the first line is the always-installed base)
             $plugins = @((Get-Content "$env:RUNNER_TEMP\data-${{ steps.which.outputs.version }}\plugins.json" | ConvertFrom-Json).plugins)
             $big = 0; for ($i = 1; $i -lt $plugins.Count; $i++) { if ($plugins[$i].installed_kb -gt $plugins[$big].installed_kb) { $big = $i } }
             Write-Output "unticking $($plugins[$big].name)"
-            [System.Windows.Forms.SendKeys]::SendWait('{HOME}' + ('{DOWN}' * ($big + 1)) + ' ')
-            Start-Sleep -Seconds 1
+            [Win]::Key($list, 0x24)  # Home: the always-installed line; the plugins follow it
+            for ($i = 0; $i -le $big; $i++) { [Win]::Key($list, 0x28) }
+            function Toggle { $before = Total $w; [Win]::Key($list, 0x20); Start-Sleep -Milliseconds 500; if ((Total $w) -eq $before) { [Win]::Char($list, 0x20); Start-Sleep -Milliseconds 500 } }
+            Toggle
             $second = Total $w
             Write-Output "one unticked: $second"
-            [System.Windows.Forms.SendKeys]::SendWait(' ')
-            Start-Sleep -Seconds 1
+            Toggle
             $third = Total $w
             Write-Output "ticked again: $third"
             if ($second -eq $first -or $third -ne $first) { throw "the estimate does not follow the ticks" }
           } finally {
-            Get-Process | Where-Object { $_.Path -like "$env:TEMP\*\*.tmp" -or $_.Id -eq $setup.Id } | Stop-Process -Force -ErrorAction SilentlyContinue
+            Get-Process | Where-Object { $_.Id -eq $setup.Id -or $_.Path -like "$env:TEMP\is-*" } | Stop-Process -Force -ErrorAction SilentlyContinue
           }
           if (Test-Path "$env:LOCALAPPDATA\Programs\pymetrix\env") { throw "the cancelled setup installed something" }
       - name: Collect the logs
