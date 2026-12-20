@@ -402,6 +402,12 @@ class TemporalDisaggregation:
     (``penalty="lasso"`` is the extension with choices). ``sparse-chow-lin-adaptive``: a second path on the columns
     scaled by the first estimate (``adaptive-spTD``). Matched to DisaggregateTS 3.0.1. Judge either by
     ``pseudo_disaggregation``, not by its annual fit.
+
+    ``engine``: ``gls`` (the default) or ``state-space``: Chow-Lin and Fernandez by the Kalman filter and smoother on
+    the state-space form (Proietti 2006: the residual, the coefficients as diffuse states and a cumulator that adds up
+    each low-frequency span), with the same estimates, rho, likelihood and covariances as GLS; ``draws`` then come from
+    Durbin and Koopman's (2002) simulation smoother. Exact constraints, no penalty, and an aggregation matrix whose
+    rows cover separate spans.
     """
 
     formula: str

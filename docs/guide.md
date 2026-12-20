@@ -2066,6 +2066,29 @@ and GDP separately (`chain_link`); the chained components then do not add up to 
 to. Where only some components have quarterly indicators, give the others `~ 1` (a constant and the residual
 process): the identity and their annual values carry them.
 
+### The state-space engine
+
+Chow-Lin and Fernandez are also state-space models (Proietti 2006): the residual is a state (AR(1) or a random walk),
+the coefficients are states with a diffuse start, and a cumulator state adds up each year's quarters, observed only in
+the year's last quarter. `engine="state-space"` estimates them so, by the Kalman filter and smoother with an exact
+diffuse start (de Jong's augmented filter, no large initial variance):
+
+```python
+fit = TemporalDisaggregation("gdp ~ ip", engine="state-space").fit(annual, quarterly)
+fit.summary()                # "Engine: state space ..."
+fit.draws(1000)              # Durbin and Koopman's (2002) simulation smoother
+```
+
+It is the same model, so the same numbers: the series, coefficients, standard errors, rho and log likelihood equal
+GLS's (to about 1e-12 at a given rho; rho to the optimiser's tolerance), and the tests check that for sums, averages,
+first and last values, with and without extrapolation. The draws have the same distribution as GLS's, coefficients
+drawn too with `parameters=True`. It takes exact constraints, no penalty, and spans that do not overlap (any
+aggregation matrix whose rows cover separate periods). For one series GLS is faster, since the filter runs period by
+period in Python; the engine is there for what GLS cannot do as easily: models built from the same parts with
+time-varying measurement and transition matrices, missing values anywhere and mixed frequencies. It is checked
+against statsmodels' exact diffuse smoother (smoothed states, variances, lag-one covariances, diffuse likelihood with
+time-varying `Z` and missing values) and against conditioning the dense joint distribution.
+
 ### Many indicators, few years: penalties, sparse Chow-Lin and averages
 
 With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the
@@ -6823,6 +6846,8 @@ names that stay put as pymetrix changes:
   soft rows are met to about their standard deviations
 - (API 1.20) `solve_balancing(..., bounds=(lower, upper))`: the balanced cells kept within bounds (an exact quadratic
   programme; bounds the totals cannot meet are an error giving the least relaxation that would let them)
+- (API 1.21) `TemporalDisaggregation(..., engine="state-space")`: Chow-Lin and Fernandez by the Kalman filter and
+  smoother, with GLS's estimates; draws from the simulation smoother
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

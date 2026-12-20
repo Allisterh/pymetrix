@@ -127,8 +127,9 @@ def _diffuse_problem() -> tuple[tv.TimeVaryingSystem, np.ndarray, dict[str, np.n
     return system, y, {"Z": Z, "T": T, "RQR": RQR, "H": H, "P0": P0}
 
 
-@pytest.mark.reference("TimeVaryingSystem", ref="statsmodels 0.14 MLEModel, exact diffuse initialisation",
-                       what="smoothed states, variances, lag-one covariances, diffuse log likelihood", tol=1e-10)
+@pytest.mark.reference("TemporalDisaggregation", ref="statsmodels MLEModel, exact diffuse initialisation",
+                       what="engine='state-space' filter and smoother: smoothed states, variances, lag-one covariances, "
+                            "diffuse log likelihood (time-varying Z, missing values)", tol="1e-10")
 def test_matches_statsmodels_exact_diffuse() -> None:
     from statsmodels.tsa.statespace.initialization import Initialization
     from statsmodels.tsa.statespace.mlemodel import MLEModel

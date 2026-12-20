@@ -1461,6 +1461,12 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     and quarterly GDP observed, so GDP's quarters inform every component's coefficients
     and path rather than only being imposed afterwards.
 
+    TemporalDisaggregation("gdp ~ ip", engine="state-space") computes Chow-Lin or Fernandez
+    by the Kalman filter and smoother on the state-space form (Proietti 2006: the residual,
+    the coefficients as diffuse states, a cumulator for the annual sums): the same
+    estimates, rho, likelihood and covariances as GLS, and draws from Durbin and Koopman's
+    (2002) simulation smoother.
+
     With many indicators and few years, a penalty keeps the regression stable:
     TemporalDisaggregation("gdp ~ ip + emp + credit + ...", penalty="lasso") (or "ridge",
     "elastic-net") penalises the coefficients of the GLS-whitened annual regression, not
@@ -1517,6 +1523,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
           "Ando, S. (2024). Smooth forecast reconciliation. IMF Working Paper WP/24/66. International Monetary Fund",
           "Wickramasuriya, S. L., Athanasopoulos, G. and Hyndman, R. J. (2019). Optimal forecast reconciliation for hierarchical and grouped time series through trace minimization. Journal of the American Statistical Association 114(526), 804-819. doi:10.1080/01621459.2018.1448825",
           "Schafer, J. and Strimmer, K. (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. Statistical Applications in Genetics and Molecular Biology 4(1), article 32. doi:10.2202/1544-6115.1175",
+          "Proietti, T. (2006). Temporal disaggregation by state space methods: dynamic regression methods revisited. Econometrics Journal 9(3), 357-372. doi:10.1111/j.1368-423X.2006.00189.x",
+          "de Jong, P. (1991). The diffuse Kalman filter. Annals of Statistics 19(2), 1073-1083. doi:10.1214/aos/1176348139",
+          "Durbin, J. and Koopman, S. J. (2002). A simple and efficient simulation smoother for state space time series analysis. Biometrika 89(3), 603-616.",
           "Panagiotelis, A., Gamakumara, P., Athanasopoulos, G. and Hyndman, R. J. (2023). Probabilistic forecast reconciliation: properties, evaluation and score optimisation. European Journal of Operational Research 306(2), 693-706. doi:10.1016/j.ejor.2022.07.040",
           "Nocedal, J. and Wright, S. J. (2006). Numerical Optimization, 2nd edition. Springer. doi:10.1007/978-0-387-40065-5",
           "Rodriguez-Yam, G., Davis, R. A. and Scharf, L. L. (2004). Efficient Gibbs sampling of truncated multivariate normal with application to constrained linear regression. Technical report, Colorado State University"),

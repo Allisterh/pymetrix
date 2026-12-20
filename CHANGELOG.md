@@ -27,6 +27,14 @@
   `diagnostics()` (each component's change from its own fit), `univariate()` and `to_dataset()`. Contradictory totals
   are refused, and chain-linked identities too. With a diagonal Sigma and no identity it equals the components' own
   fits.
+- **State-space temporal disaggregation** (Proietti 2006): `TemporalDisaggregation(..., engine="state-space")` computes
+  Chow-Lin and Fernandez by the Kalman filter and smoother (the residual, the coefficients as diffuse states and a
+  cumulator for each low-frequency span), with the same series, coefficients, rho, likelihood and covariances as GLS
+  (to about 1e-12 at a given rho); `draws()` then come from Durbin and Koopman's (2002) simulation smoother. The engine
+  underneath (`pymetrix.statespace_tv`, private for now) takes time-varying `d_t`, `Z_t`, `H_t`, `c_t`, `T_t` and
+  disturbance covariances, an exact diffuse start (de Jong's augmented filter, profile or diffuse likelihood), output
+  masks with cross-period covariances, and the simulation smoother. It is checked against statsmodels' exact diffuse
+  smoother and against dense conditioning; the existing `statespace` module is unchanged. Extension API 1.21.
 
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and

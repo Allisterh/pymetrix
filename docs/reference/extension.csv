@@ -122,7 +122,7 @@ plan_path,function,"plan_path(value, periods)",pymetrix.models.plans._path,"A pa
 plan_periods,function,"plan_periods(span, freq=None)",pymetrix.models.plans._periods,"The periods of a span (``1990Q1:2019Q4`` or a pair), refused when it ends before it starts."
 plan_state_of,function,"plan_state_of(name, observed)",pymetrix.models.plans._state_of,"The variable and lag a state stands for: ``x`` is x at t-1 (lag 0 beyond the one in the state), ``x_lag2`` is x two periods further back; leads are not states."
 plugin_context,function,plugin_context(info),pymetrix.plugins.plugin_context,Registrations inside the block belong to ``info`` (not those of pymetrix's own modules first imported in it).
-PluginInfo,class,"PluginInfo(name, version, api='1.20', requires=<factory>, license='', maintainer='', description='', install='')",pymetrix.plugins.PluginInfo,"Who provides a set of extensions, what they need, and under which licence."
+PluginInfo,class,"PluginInfo(name, version, api='1.21', requires=<factory>, license='', maintainer='', description='', install='')",pymetrix.plugins.PluginInfo,"Who provides a set of extensions, what they need, and under which licence."
 point_estimate,function,"point_estimate(names, values, cov=None, aliases=None)",pymetrix.estimation.params.point,
 POLICY_RULES,value,POLICY_RULES,pymetrix.policy_rules.RULES,
 prepare_model,function,"prepare_model(model, data, span, sc, lenient=False)",pymetrix.models.model._prepare,The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``).
