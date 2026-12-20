@@ -2074,7 +2074,11 @@ revised, so the evaluation is pseudo-real-time. `nowcast_tracking` chains the mo
 news from day to day (a factor model's, a bridge equation's or a MIDAS model's), so
 every change in the nowcast is accounted for by the figures published in between,
 revisions and, on days the model is re-estimated, the new parameters; the parts add up
-to the change exactly. `plot_news_flow` draws that
+to the change exactly. Diebold-Mariano in `bt.scores()` and `bt.compare()` (and `bt.as_backtest().compare(...)`)
+counts how many quarters ahead each nowcast is (1 for a nowcast inside its quarter or a backcast after it, 2 for a
+forecast made in the quarter before, ...): errors h quarters ahead overlap from one quarter to the next, so the variance
+allows for h − 1 lags and the Harvey-Leybourne-Newbold correction uses that h; `as_backtest()` keeps it in a `steps`
+column, since its horizon counts days. `plot_news_flow` draws that
 news flow by group, indicator, component or kind (`by=`), the parts beyond the largest
 `top=` as "other", so each day's bars add up to its step; `plot_waterfall` goes from
 the first nowcast to the last, and `contributions_table` gives the numbers.

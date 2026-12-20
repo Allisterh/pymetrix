@@ -9,7 +9,9 @@ variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i 
 `params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
 p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
 `sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
-checked against outside references. See Changed and Fixed.
+checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
+ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
+Changed and Fixed.
 
 ### Changed
 
@@ -38,6 +40,14 @@ checked against outside references. See Changed and Fixed.
 
 ### Fixed
 
+- **Diebold-Mariano on nowcast backtests allows for overlapping errors.** `scores()` and `compare()` ran the test with
+  horizon 1 at every number of days, so a forecast made in the quarter before its target (2 quarters ahead: with the
+  default `days=(-180, 30)`, every day up to about 90 days before the quarter's end) ignored the overlap of
+  consecutive quarters' errors. The test now uses h, the quarters ahead (at most, at that number of days): h − 1 lags
+  in the variance and h in the Harvey-Leybourne-Newbold correction. `as_backtest().compare(...)` refused every horizon
+  of 0 days or less ("the horizon must be 1 or more") and would have taken a positive number of days as the lags; the
+  `Backtest` it gives now has a `steps` column of quarters ahead, which `compare`'s tests use. `quarters_ahead` is in
+  `pymetrix.nowcast_backtest`.
 - **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
   `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
   coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and
