@@ -99,9 +99,10 @@ jobs:
       - name: Build the setup
         run: |
           $versions = @('${{ steps.which.outputs.version }}', $env:PREVIOUS) | Where-Object { $_ }
+          (Get-Command ISCC.exe).Source
           foreach ($v in $versions) {
-            $out = if ($v -eq '${{ steps.which.outputs.version }}') { 'dist' } else { "$env:RUNNER_TEMP\older" }
-            ISCC.exe /Q "/O$((Resolve-Path .).Path)\$out" "/DAppVersion=$v" "/DPythonUrl=$env:PYTHON_URL" "/DPythonSha256=$env:PYTHON_SHA256" "/DPythonTag=$env:PYTHON_TAG" installer\windows\pymetrix.iss
+            $out = if ($v -eq '${{ steps.which.outputs.version }}') { "$PWD\dist" } else { "$env:RUNNER_TEMP\older" }
+            ISCC.exe "/O$out" "/DAppVersion=$v" "/DPythonUrl=$env:PYTHON_URL" "/DPythonSha256=$env:PYTHON_SHA256" "/DPythonTag=$env:PYTHON_TAG" installer\windows\pymetrix.iss
             if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $v" }
           }
           Get-ChildItem dist | Format-Table Name, Length
