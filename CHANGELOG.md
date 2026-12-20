@@ -12,7 +12,7 @@
   `Constraints.report(bounds=)` checks them first. With a covariance, the result is the truncated distribution's mode
   and `draws()` draw from the truncated distribution (rejection, or Gibbs sampling: Rodriguez-Yam, Davis and Scharf
   2004). Checked against SciPy's trust-region solver, and against R's FoReco (non-negativity by block pivoting,
-  bounds by OSQP).
+  bounds by OSQP). `solve_balancing`'s `bounds=` is extension API 1.20.
 - **Smooth reconciliation** (Ando 2024): `reconcile(..., smoothness=1600)` or `{series: lambda}` penalises each
   reconciled series' second differences on the Hodrick-Prescott scale. Checked against Ando's closed form.
 - **Forecast and path reconciliation.** `reconcile_paths(paths, constraints, method= | covariance=)` reconciles every

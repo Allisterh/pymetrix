@@ -1095,7 +1095,7 @@ Passed to a call (`Equation(...).fit(data, method=GMM(...))`) or chosen in a dia
 | `PathSensitivity` | class | `PathSensitivity(names, estimates, se, point, inference, reason, source='', seed=None, notes=(), provenance=None)` | pymetrix | A model estimated on each of a set of simulated histories (``Paths.propagate``): ``estimates`` (a row per draw, a column per statistic), ``se`` (their standard errors, when the estimator reports them), ``point`` (the estimate on the point path), and ``infer… |
 | `PlannedError` | class | `PlannedError()` | pymetrix | A feature that is planned but not built yet. |
 | `plugin_table` | function | `plugin_table()` | pymetrix | Installed plugins, their status and what they provide, as a ``Table``. |
-| `PluginInfo` | class | `PluginInfo(name, version, api='1.19', requires=<factory>, license='', maintainer='', description='', install='')` | pymetrix | Who provides a set of extensions, what they need, and under which licence. |
+| `PluginInfo` | class | `PluginInfo(name, version, api='1.20', requires=<factory>, license='', maintainer='', description='', install='')` | pymetrix | Who provides a set of extensions, what they need, and under which licence. |
 | `PointEstimate` | class | `PointEstimate(names, values, cov=None, aliases=None)` | PyMetrix; uses `scipy.stats.norm.ppf`, `scipy.stats.t.ppf` | PointEstimate(names: 'tuple[str, ...]', values: 'np.ndarray', cov: 'np.ndarray \| None' = None, aliases: 'Mapping[str, str] \| None' = None) |
 | `Poisson` | class | `Poisson()` | pymetrix | Poisson() |
 | `PolicyRules` | class | `PolicyRules(prescriptions, actual, inputs, rules, rate, inflation, slack, real_time='', provenance=None)` | pymetrix | The policy rate simple rules prescribe, period by period: ``prescriptions`` (a column per rule, labelled), ``actual`` (the policy rate), ``inputs`` (inflation, the objective, the neutral rate, the gap and, for the adjusted rule, the make-up term Z), ``rules… |
@@ -1386,7 +1386,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `xgboost.XGBClassifier` | XGBoostClassifier (estimation methods) |
 | `xgboost.XGBRegressor` | XGBoost (estimation methods) |
 
-## 6. Extension API 1.19 (`pymetrix.extension`)
+## 6. Extension API 1.20 (`pymetrix.extension`)
 
 What a plugin imports from pymetrix besides the stable modules (`pymetrix.extension.STABLE`), under names that stay put as pymetrix changes (docs/design/plugins.md). *Defined in* is where each name lives now; a plugin never imports it from there.
 
@@ -1515,7 +1515,7 @@ What a plugin imports from pymetrix besides the stable modules (`pymetrix.extens
 | `plan_periods` | function | `plan_periods(span, freq=None)` | `pymetrix.models.plans._periods` | The periods of a span (``1990Q1:2019Q4`` or a pair), refused when it ends before it starts. |
 | `plan_state_of` | function | `plan_state_of(name, observed)` | `pymetrix.models.plans._state_of` | The variable and lag a state stands for: ``x`` is x at t-1 (lag 0 beyond the one in the state), ``x_lag2`` is x two periods further back; leads are not states. |
 | `plugin_context` | function | `plugin_context(info)` | `pymetrix.plugins.plugin_context` | Registrations inside the block belong to ``info`` (not those of pymetrix's own modules first imported in it). |
-| `PluginInfo` | class | `PluginInfo(name, version, api='1.19', requires=<factory>, license='', maintainer='', description='', install='')` | `pymetrix.plugins.PluginInfo` | Who provides a set of extensions, what they need, and under which licence. |
+| `PluginInfo` | class | `PluginInfo(name, version, api='1.20', requires=<factory>, license='', maintainer='', description='', install='')` | `pymetrix.plugins.PluginInfo` | Who provides a set of extensions, what they need, and under which licence. |
 | `point_estimate` | function | `point_estimate(names, values, cov=None, aliases=None)` | `pymetrix.estimation.params.point` |  |
 | `POLICY_RULES` | value | `POLICY_RULES` | `pymetrix.policy_rules.RULES` |  |
 | `prepare_model` | function | `prepare_model(model, data, span, sc, lenient=False)` | `pymetrix.models.model._prepare` | The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``). |

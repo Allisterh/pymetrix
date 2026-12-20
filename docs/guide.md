@@ -6821,6 +6821,8 @@ names that stay put as pymetrix changes:
 - (API 1.19) `solve_balancing(None, constraints, initial, covariance=S)`: balancing by a covariance (the conditional
   mean given the constraints; a cell with no variance does not move), and `constraints` as a `Constraints`, whose
   soft rows are met to about their standard deviations
+- (API 1.20) `solve_balancing(..., bounds=(lower, upper))`: the balanced cells kept within bounds (an exact quadratic
+  programme; bounds the totals cannot meet are an error giving the least relaxation that would let them)
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,
