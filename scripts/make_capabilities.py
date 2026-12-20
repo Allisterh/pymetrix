@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the first-party plugins whose public names count, and the plugin names their registrations carry
 PLUGINS = ("pymetrix_finance", "pymetrix_eviews", "pymetrix_r", "pymetrix_seasonal", "pymetrix_ha", "pymetrix_psets",
            "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant", "pymetrix_text", "pymetrix_official_stats",
-           "pymetrix_fiscal")
+           "pymetrix_fiscal", "pymetrix_mixedfreq")
 # ... and the plugins bundled in pymetrix itself (pymetrix.ext), which register when their library is installed
 BUNDLED = ("pymetrix-arch", "pymetrix-linearmodels", "pymetrix-sklearn", "pymetrix-lightgbm", "pymetrix-xgboost",
            "pymetrix-connectors")
@@ -317,6 +317,16 @@ GROUPS: dict[str, Group] = {
                   Example("Readability and jargon", "pymetrix_text.complexity", "topic:text-complexity"),
                   Example("Topic models (LDA) with coherence and held-out perplexity", "pymetrix_text.TopicModel",
                           "topic:text-topic-models"))),
+    "mixedfreq": Group(
+        "Mixed-frequency econometrics (plugin, experimental)",
+        modules=("pymetrix_mixedfreq",),
+        commands=("FitMixedFrequencyRegression", "FitMixedFrequencyECM"),
+        examples=(Example("A quarterly dynamic regression estimated from annual data",
+                          "pymetrix_mixedfreq.MixedFrequencyRegression", "topic:mixed-frequency-regression"),
+                  Example("The annual ARMA a quarterly ARMA implies", "pymetrix_mixedfreq.aggregate_arma",
+                          "topic:mixed-frequency-regression"),
+                  Example("Monte Carlo: interpolate-then-estimate against the mixed-frequency likelihood",
+                          "pymetrix_mixedfreq.recovery_experiment", "topic:mixed-frequency-regression"))),
     "report": Group(
         "Reporting, reproducibility & translation",
         modules=("pymetrix.report", "pymetrix.figures", "pymetrix.views", "pymetrix.saved", "pymetrix.output",

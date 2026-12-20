@@ -248,6 +248,8 @@ _PUBLIC = {
     "ColumnSummary": ("pymetrix.io.selection", "ColumnSummary"),  # a column as ParquetScan describes it
     "parquet_fingerprint": ("pymetrix.io.selection", "fingerprint"),  # a Parquet file's (folder's) contents identified from its footers
     "conversion_matrix": ("pymetrix.aggregation", "conversion_matrix"),  # C with C @ high = low: (low, high, "sum"/"average"/"first"/"last")
+    "TimeVaryingSystem": ("pymetrix.statespace_tv", "TimeVaryingSystem"),  # 1.21: the time-varying state-space engine
+    "conversion_for": ("pymetrix.aggregation", "_conversion_for"),  # 1.21: (conversion or None, low, target) -> (conversion, why)
     "solve_balancing": ("pymetrix.reconciliation", "solve_balancing"),  # a table balanced to row, column and linear totals, moved as little as a criterion says
     "BALANCING_CRITERIA": ("pymetrix.reconciliation", "BALANCING_CRITERIA"),  # the named criteria: "least-squares", "weighted"
     "seasonally_adjust": ("pymetrix.seasonal", "adjust_series"),  # (adjusted, seasonal) of one series, as Dataset.seasonal_adjust computes them

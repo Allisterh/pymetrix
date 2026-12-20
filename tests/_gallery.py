@@ -904,6 +904,25 @@ if __import__("importlib.util").util.find_spec("pymetrix_text") is not None:
     })
 
 
+# the mixed-frequency plugin's results, where it is installed: its simulated example data, kept small
+@functools.cache
+def _mixedfreq_fit() -> Any:
+    from pymetrix_mixedfreq import MixedFrequencyRegression, example_data
+
+    return MixedFrequencyRegression("cons ~ income + remit", lags=1).fit(*example_data(years=12))
+
+
+if __import__("importlib.util").util.find_spec("pymetrix_mixedfreq") is not None:
+    BUILDERS.update({
+        "FittedMixedFrequency": _mixedfreq_fit,
+        "BootstrapResult": lambda: _mixedfreq_fit().bootstrap(5, seed=1),
+        "AggregatedARMA": lambda: __import__("pymetrix_mixedfreq").aggregate_arma(ar=[0.8], ma=[0.3], k=4),
+        "AggregatedVAR": lambda: __import__("pymetrix_mixedfreq").aggregate_var([[0.5, 0.1], [0.0, 0.3]], np.eye(2), k=3),
+        "RecoveryExperiment": lambda: __import__("pymetrix_mixedfreq").recovery_experiment(
+            replications=2, years=12, methods=("annual", "direct"), seed=1),
+    })
+
+
 def build(name: str) -> Any:
     return BUILDERS[name]()
 

@@ -2089,6 +2089,60 @@ time-varying measurement and transition matrices, missing values anywhere and mi
 against statsmodels' exact diffuse smoother (smoothed states, variances, lag-one covariances, diffuse likelihood with
 time-varying `Z` and missing values) and against conditioning the dense joint distribution.
 
+### Quarterly equations from annual data (the mixed-frequency plugin)
+
+The usual way to estimate a quarterly equation for a variable published only annually is to interpolate it first
+(Chow-Lin) and run the regression on the interpolated quarters. The interpolation's own model then shapes the
+dynamics the regression finds. The experimental `pymetrix-mixedfreq` plugin (`pip install -e
+packages/pymetrix-mixedfreq`) estimates the quarterly equation from the likelihood of what was observed instead: the
+annual sums its quarters imply, and any noisy quarterly indicators of the variable. It is a state-space model on the
+engine above, with a cumulator for the annual sums.
+
+```python
+from pymetrix_mixedfreq import MixedFrequencyRegression, MixedFrequencyECM, example_data
+
+annual, quarterly = example_data()     # simulated: annual cons; quarterly income, remit and a retail indicator
+fit = MixedFrequencyRegression("cons ~ income + remit", lags=1, indicators=["retail"]).fit(annual, quarterly)
+fit.summary(); fit.series             # rho1, the coefficients, the indicator's loading and noise; the quarters
+fit.identification()                   # profile-likelihood intervals and a verdict for each dynamic parameter
+fit.bootstrap(199).summary()           # parametric bootstrap: bias, sd and percentile intervals
+fit.draws(1000)                        # quarterly paths given the data (the simulation smoother)
+
+ecm = MixedFrequencyECM("cons ~ income", short_run="d(income) + d(remit)").fit(annual, quarterly)
+ecm.params["lambda"], ecm.params["beta:income"]     # adjustment speed; long run -theta/lambda (delta-method SE)
+```
+
+`lags=` is 0, 1 or 2; `errors="ar1"` adds AR(1) errors; `fixed={"rho1": 0.7}` holds a parameter. With `lags=0`,
+AR(1) errors and a fixed phi, it is Chow-Lin, and the tests check it equals `TemporalDisaggregation` to 1e-13 (series,
+coefficients and likelihood). An ECM's long-run coefficients can be held: `long_run={"income": 0.8}`.
+
+**Whether annual data identify quarterly dynamics depends on the data.** `identification()` profiles each parameter
+on a grid, re-estimating the others: an interval that reaches the end of the grid, or a likelihood that hardly falls,
+is marked `weak`. Inference on an ECM's adjustment speed from annual data is not established, so use the bootstrap.
+
+`recovery_experiment()` runs the Monte Carlo of the design brief (section 14). A quarterly y[t] = 1 + 0.6 y[t-1] +
+0.5 x[t] + e[t] is observed for 30 years as annual sums, and in the last half also through an indicator with noise
+half the size of e. Over 200 replications (seed 20261220), bias, RMSE and 95% coverage:
+
+| Method | rho bias | rho RMSE | rho coverage | beta bias | beta RMSE | beta coverage |
+|---|---|---|---|---|---|---|
+| Chow-Lin, then OLS | -0.087 | 0.134 | 0.43 | +0.162 | 0.221 | 0.34 |
+| OLS on annual data | +0.116 | 0.135 | - | -0.134 | 0.153 | - |
+| OLS on Chow-Lin draws (Rubin) | -0.268 | 0.312 | 0.28 | +0.294 | 0.348 | 0.43 |
+| Mixed-frequency likelihood | -0.062 | 0.247 | 0.95 | +0.055 | 0.213 | 0.92 |
+| Same, with the indicator | -0.026 | 0.078 | 0.95 | +0.020 | 0.090 | 0.96 |
+
+Interpolating first biases both parameters and its intervals cover the truth less than half the time. The direct
+likelihood's intervals have their nominal coverage; on annual data alone its estimates are noisy (an RMSE of 0.25 for
+rho, with a Monte Carlo standard error of 0.05), and the indicator cuts the error by two thirds. Coverage has a Monte
+Carlo standard error of about 0.015 at 200 replications. This is one design; other parameter values can differ.
+
+`aggregate_arma(ar=[0.8], k=4)` and `aggregate_var(A, Sigma, k=3)` give the low-frequency process that a high-frequency
+one implies when it is observed as sums, averages or single periods. A quarterly AR(1) summed to years is an
+ARMA(1, 1) with AR 0.8^4 (Amemiya and Wu 1972; Brewer 1973; Lutkepohl 1987; Marcellino 1999). For a VAR(1) the result
+is the exact VARMA(1, 1), and `projection(p)` gives the best VAR(p). These show what annual estimates of a quarterly
+model can and cannot reveal.
+
 ### Many indicators, few years: penalties, sparse Chow-Lin and averages
 
 With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the
@@ -6847,7 +6901,9 @@ names that stay put as pymetrix changes:
 - (API 1.20) `solve_balancing(..., bounds=(lower, upper))`: the balanced cells kept within bounds (an exact quadratic
   programme; bounds the totals cannot meet are an error giving the least relaxation that would let them)
 - (API 1.21) `TemporalDisaggregation(..., engine="state-space")`: Chow-Lin and Fernandez by the Kalman filter and
-  smoother, with GLS's estimates; draws from the simulation smoother
+  smoother, with GLS's estimates; draws from the simulation smoother. `pymetrix.extension.TimeVaryingSystem` (the
+  time-varying state-space engine: exact diffuse filter, smoother, likelihoods, simulation smoother) and
+  `conversion_for` (how a series' low-frequency values aggregate its periods), as the mixed-frequency plugin uses
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

@@ -159,6 +159,24 @@ def test_matches_statsmodels_exact_diffuse() -> None:
         assert np.abs(auto[t] - c[t + 1, :, t, :]).max() < 1e-10
 
 
+def test_profile_terms_one_observation_at_a_time() -> None:
+    """profile_terms takes the observations one at a time when H is diagonal (the mixed-frequency plugin's fast path):
+    the same quadratic form, log determinant and count as the multivariate filter, missing values and diffuse
+    states included; with a full H it uses the multivariate filter."""
+    system, y, a = _diffuse_problem()
+    assert system._diagonal_H
+    f = system._filter(system._y(y))
+    delta, _ = system._delta(f)
+    wrss, logdet, nobs = system.profile_terms(y)
+    assert wrss == pytest.approx(f.quad - float(f.s @ delta), rel=1e-11)
+    assert logdet == pytest.approx(f.logdet, rel=1e-11) and nobs == f.nobs == 76
+    full = tv.TimeVaryingSystem.build(40, Z=a["Z"], T=a["T"], RQR=a["RQR"], H=a["H"] + 0.1, P0=a["P0"],
+                                      A=np.array([[0.0], [0.0], [1.0]]))
+    assert not full._diagonal_H
+    g = full._filter(full._y(y))
+    assert full.profile_terms(y)[1] == pytest.approx(g.logdet, rel=1e-12)
+
+
 def test_cross_covariances_equal_dense_conditioning() -> None:
     system, y, a = _diffuse_problem()
     n, m, p = len(y), 3, 2

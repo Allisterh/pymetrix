@@ -35,7 +35,8 @@ EXTRAS = {"linearmodels": "panel", "arch": "arch", "sklearn": "ml", "lightgbm": 
           "shap": "shap", "PySide6": "qt", "qtconsole": "qt", "qtpy": "qt", "openpyxl": "excel", "docx": "report",
           "numba": "fast", "mcp": "mcp", "ipywidgets": "jupyter", "pymetrix_finance": "finance",
           "pymetrix_seasonal": "seasonal", "pymetrix_eviews": "eviews", "pymetrix_ha": "ha",
-          "pymetrix_fiscal": "fiscal", "pymetrix_official_stats": "official-stats", "pymetrix_text": "text"}
+          "pymetrix_fiscal": "fiscal", "pymetrix_official_stats": "official-stats", "pymetrix_text": "text",
+          "pymetrix_mixedfreq": "mixedfreq"}
 # libraries the tests use only as references: not extras of pymetrix, installed separately
 TEST_ONLY = ("doubleml", "econml", "spreg", "libpysal", "mapie", "xlogit", "biogeme", "lifelines", "gensim", "textstat")
 

@@ -20,7 +20,7 @@ import pytest
 
 PLUGINS = ("pymetrix_fiscal", "pymetrix_ha", "pymetrix_finance", "pymetrix_eviews", "pymetrix_seasonal", "pymetrix_labbook",
            "pymetrix_guide", "pymetrix_assistant", "pymetrix_r", "pymetrix_psets", "pymetrix_official_stats",
-           "pymetrix_text")
+           "pymetrix_text", "pymetrix_mixedfreq")
 
 # imports the first-party plugins (and their app modules) after whatever came first, then lists what is registered
 SNAPSHOT = textwrap.dedent("""

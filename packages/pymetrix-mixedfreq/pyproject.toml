@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pymetrix-mixedfreq"
+dynamic = ["version"]
+description = "Mixed-frequency econometrics for pymetrix (experimental): dynamic regressions and error-correction models of a quarterly process observed annually, identification diagnostics, temporal aggregation of ARMA and VAR processes, and Monte Carlo comparisons with interpolate-then-estimate"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]  # in the sdist and the wheel (*.dist-info/licenses/)
+requires-python = ">=3.11"
+authors = [{ name = "Geoffrey Heenan" }]
+# extension API 1.21 (pymetrix.extension.TimeVaryingSystem), in the pymetrix release after 0.1.0a30
+dependencies = ["pymetrix>=0.1.0a30", "numpy>=1.26", "pandas>=2.2", "scipy>=1.11"]
+
+[project.urls]
+Homepage = "https://github.com/GeoffHeenan/pymetrix"
+Documentation = "https://docs.pymetrix.org"
+Source = "https://github.com/GeoffHeenan/pymetrix/tree/main/packages/pymetrix-mixedfreq"
+Issues = "https://github.com/GeoffHeenan/pymetrix/issues"
+Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+test = ["pytest>=9.0.3"]
+
+# importing the package registers its help topic and results' views
+[project.entry-points."pymetrix.plugins"]
+mixedfreq = "pymetrix_mixedfreq:register"
+
+[tool.hatch.version]
+path = "src/pymetrix_mixedfreq/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pymetrix_mixedfreq"]

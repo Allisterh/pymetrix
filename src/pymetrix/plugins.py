@@ -68,7 +68,9 @@ API = "1.21"  # 1.1 (additive): the app's workspaces, menus and panels; results'
 # 1.19 (additive): solve_balancing takes a Constraints (soft rows included) and covariance= (the conditional mean given
 # the constraints, for a covariance that may be singular), with None as the criterion.
 # 1.20 (additive): solve_balancing takes bounds=(lower, upper): the cells kept within them (an exact quadratic programme).
-# 1.21 (additive): TemporalDisaggregation takes engine="state-space" (Kalman filter and smoother; the same estimates as GLS).
+# 1.21 (additive): TemporalDisaggregation takes engine="state-space" (Kalman filter and smoother; the same estimates as GLS);
+# pymetrix.extension.TimeVaryingSystem, the time-varying state-space engine with an exact diffuse start and simulation smoother,
+# and conversion_for, the conversion a target's measure implies.
 # A plugin that needs a newer minor version than this pymetrix's says so in PluginInfo.api, and is
 # shown as unavailable (with the upgrade to make) and not loaded, when its module imports
 SUPPORTED_APIS = ("1",)  # the current major version and, once there is one, the previous
@@ -439,7 +441,7 @@ _STRICT: dict[str, bool | None] = {"on": None}  # None: as PYMETRIX_PLUGINS says
 FIRST_PARTY = ("pymetrix", "pymetrix-arch", "pymetrix-linearmodels", "pymetrix-sklearn", "pymetrix-connectors", "pymetrix-finance",
                "pymetrix-labbook", "pymetrix-psets", "pymetrix-guide",
                "pymetrix-assistant", "pymetrix-seasonal", "pymetrix-eviews", "pymetrix-ha", "pymetrix-r",
-               "pymetrix-fiscal", "pymetrix-official-stats", "pymetrix-macro", "pymetrix-text")
+               "pymetrix-fiscal", "pymetrix-official-stats", "pymetrix-macro", "pymetrix-text", "pymetrix-mixedfreq")
 
 
 def _state_path() -> str:

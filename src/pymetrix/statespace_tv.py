@@ -220,6 +220,63 @@ class TimeVaryingSystem:
         delta, _ = self._delta(f)
         return f.quad - (float(f.s @ delta) if self.shape[2] else 0.0), f.nobs
 
+    def profile_terms(self, y: Any) -> tuple[float, float, int]:
+        """The terms of the likelihood concentrated over delta and a common scale: the innovations' quadratic form at
+        delta's estimate, the sum of the innovation variances' log determinants, and the number of observations. With
+        every variance scaled by sigma^2, the concentrated log likelihood is
+        -n/2 (log(2 pi wrss/n) + 1) - logdet/2 (a filter pass only, no smoother)."""
+        y = self._y(y)
+        if self._diagonal_H:
+            quad, logdet, nobs, S, s = self._univariate(y)
+            f = _Pass(np.zeros(0), np.zeros(0), [], [], [], [], S, s, logdet, quad, nobs)
+        else:
+            f = self._filter(y)
+        delta, _ = self._delta(f)
+        return f.quad - (float(f.s @ delta) if self.shape[2] else 0.0), f.logdet, f.nobs
+
+    @property
+    def _diagonal_H(self) -> bool:
+        H = self.H
+        return bool(np.all(H == np.einsum("tij,ij->tij", H, np.eye(H.shape[1]))))
+
+    def _univariate(self, y: np.ndarray) -> tuple[float, float, int, np.ndarray, np.ndarray]:
+        """The augmented filter's likelihood terms with the observations taken one at a time (exact when H is
+        diagonal: Durbin and Koopman 2012, section 6.4): scalar innovation variances, no factorisations."""
+        p, m, q = self.shape
+        mean = np.column_stack([self.a0, self.A])
+        P = self.P0.copy()
+        S, s = np.zeros((q, q)), np.zeros(q)
+        quad = logdet = 0.0
+        nobs = 0
+        observed = ~np.isnan(y)
+        lead = np.zeros(1 + q)
+        for t in range(self.n):
+            Zt, Ht, dt = self.Z[t], self.H[t], self.d[t]
+            for i in np.flatnonzero(observed[t]):
+                z = Zt[i]
+                Pz = P @ z
+                f = float(z @ Pz) + Ht[i, i]
+                if not f > 0:
+                    raise SpecificationError(f"the innovation variance is not positive in period {t}: an observation the "
+                                             "model already pins down exactly, or one with no variance at all")
+                lead[0] = y[t, i] - dt[i]
+                v = lead - z @ mean
+                k = Pz / f
+                mean = mean + np.outer(k, v)
+                P = P - np.outer(k, Pz)
+                logdet += np.log(f)
+                quad += v[0] * v[0] / f
+                if q:
+                    vd = v[1:]
+                    S += np.outer(vd, vd) / f
+                    s -= vd * v[0] / f
+                nobs += 1
+            Tt = self.T[t]
+            mean = Tt @ mean
+            mean[:, 0] += self.c[t]
+            P = Tt @ P @ Tt.T + self.RQR[t]
+        return quad, logdet, nobs, S, s
+
     def _outputs(self, outputs: Any) -> np.ndarray:
         m = self.shape[1]
         if outputs is None:

@@ -35,6 +35,18 @@
   disturbance covariances, an exact diffuse start (de Jong's augmented filter, profile or diffuse likelihood), output
   masks with cross-period covariances, and the simulation smoother. It is checked against statsmodels' exact diffuse
   smoother and against dense conditioning; the existing `statespace` module is unchanged. Extension API 1.21.
+- **`pymetrix-mixedfreq`, a new experimental plugin** (`pip install -e packages/pymetrix-mixedfreq`): quarterly
+  behavioural equations estimated from annual data by the exact likelihood of the annual sums and of any noisy
+  quarterly indicators, with no interpolation first. `MixedFrequencyRegression` (lags 0 to 2, white or AR(1) errors,
+  fixed parameters, indicators with ragged edges) and `MixedFrequencyECM` (long-run coefficients estimated, with
+  delta-method standard errors, or fixed). `FittedMixedFrequency` has `series`, `draws()` (simulation smoother),
+  `identification()` (profile-likelihood intervals and a weak/identified verdict), `profile()` and a parametric
+  `bootstrap()`. With no lags and AR(1) errors it equals Chow-Lin to 1e-13. `aggregate_arma` and `aggregate_var` give
+  the low-frequency process implied by a high-frequency ARMA or VAR (exact autocovariances; implied ARMA, VARMA(1, 1)
+  or VAR(p) projection; checked against statsmodels and simulation). `recovery_experiment` runs the brief's §14 Monte
+  Carlo: over 200 replications interpolating first gave rho and beta biases of -0.09 and +0.16 with 95% coverage of
+  0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
+  has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.21).
 
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
