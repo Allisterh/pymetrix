@@ -2517,6 +2517,26 @@ mf = MixedFrequencyBVAR(monthly=("gr", "pmi"), quarterly=("gy",), lags=3, prior=
 mf.nowcast_density()                         # posterior predictive mean and standard deviation of 2025Q1
 ```
 
+**The mixed-frequency BVAR on other frequencies, and its priors.** The frequencies come from the two datasets:
+monthly with quarterly figures, monthly with annual, or quarterly with annual (`monthly=` then names the quarterly
+indicators, `quarterly=` the annual series). `aggregation="sum"` makes a figure the sum of its periods (flows: annual
+GDP from quarterly), `"mean"` their average, `"growth"` Mariano and Murasawa's triangle weights 1, 2, ..., k, ..., 1
+over k^2. Every draw meets every figure exactly. `steady_state()` gives each variable's long-run mean from the
+draws. The Minnesota prior now takes `sum_of_coefficients` and `initial_observation` (for levels, with `own_mean=1`;
+their presample means come from the first completed panel and stay fixed). `SteadyStatePrior` is Villani's (2009)
+prior on the long-run means themselves, for when the level is known better than the dynamics (an inflation target,
+trend growth):
+
+```python
+annual_gdp = MixedFrequencyBVAR(monthly=("exports", "credit"), quarterly=("gdp",), lags=2, aggregation="sum",
+                                prior=SteadyStatePrior(mean={"exports": 4, "credit": 8, "gdp": 1.2}, sd=0.5)
+                                ).fit(annual, quarterly)
+annual_gdp.steady_state(); annual_gdp.monthly("gdp")   # the long-run means; the quarters the model infers
+```
+
+Its Gibbs sampler is checked by Geweke's (2004) "getting it right" test, and that test fails when the sampler is
+deliberately broken.
+
 **Quantile nowcasts and growth at risk.** `QuantileBridge` is a bridge equation estimated by quantile regression at
 each of `quantiles` (which must include 0.05, 0.25, 0.75 and 0.95); the indicators enter as quarterly averages, or
 with `form="umidas"` as each month of the quarter (`gr_m1`, `gr_m2`, `gr_m3`), the missing months forecast first by
