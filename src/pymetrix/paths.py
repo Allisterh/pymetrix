@@ -58,6 +58,34 @@ class Paths:
         object.__setattr__(self, "point", np.asarray(self.point, dtype=float).ravel())
         object.__setattr__(self, "indicators", tuple(self.indicators))
 
+    @classmethod
+    def from_draws(cls, draws: Any, index: Any = None, *, point: Any = None, seed: int | None = None, source: str = "") -> Paths:
+        """Paths from simulated draws made elsewhere (a forecast's simulated paths, scenarios): ``draws`` is
+        ``{series: draws by periods}`` (arrays or DataFrames whose columns are the periods), ``index`` the periods
+        (taken from the DataFrames' columns when not given). ``point``: ``{series: values by period}`` (default: the
+        draws' mean). No constraints are attached; ``reconcile_paths`` adds them."""
+        if not isinstance(draws, dict) or not draws:
+            raise SpecificationError("draws is {series: draws by periods}")
+        names = list(draws)
+        blocks = [np.atleast_2d(np.asarray(draws[n], dtype=float)) for n in names]
+        if index is None:
+            first = draws[names[0]]
+            if not isinstance(first, pd.DataFrame):
+                raise SpecificationError("give index (the periods) when the draws are arrays")
+            index = first.columns
+        index = pd.PeriodIndex(index)
+        shapes = {b.shape for b in blocks}
+        if len(shapes) != 1 or next(iter(shapes))[1] != len(index):
+            raise SpecificationError(f"each series' draws are draws by {len(index)} periods, the same number of draws each")
+        values = np.hstack(blocks)
+        if point is None:
+            centre = values.mean(axis=0)
+        else:
+            centre = np.concatenate([np.asarray(point[n], dtype=float).ravel() for n in names])
+            if centre.size != values.shape[1]:
+                raise SpecificationError("point has a value per series and period")
+        return cls(values, tuple(names), index, centre, seed, (), source or "draws")
+
     @property
     def draws(self) -> int:
         return self.values.shape[0]

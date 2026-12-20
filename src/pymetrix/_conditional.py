@@ -39,7 +39,7 @@ from scipy.sparse import linalg as splinalg
 
 from .errors import SpecificationError
 
-__all__ = ["Bounded", "Conditioned", "SPARSE_FROM", "bounded", "condition", "draw", "independent_rows", "minimum", "onto", "relaxation", "truncated"]
+__all__ = ["Bounded", "Conditioned", "SPARSE_FROM", "bounded", "condition", "draw", "independent_rows", "minimum", "minimum_many", "condition_many", "onto", "relaxation", "truncated"]
 
 SPARSE_FROM = 300  # unknowns from which ``minimum`` solves the sparse KKT system rather than the dense null space
 _RTOL = 1e-10  # eigenvalues (and pivots) below this share of the largest count as zero
@@ -475,3 +475,60 @@ def truncated(center: np.ndarray, cov: np.ndarray, start: np.ndarray, lower: np.
         if sweep >= burn and (sweep - burn) % thin == thin - 1:
             out[(sweep - burn) // thin] = center + L @ z
     return np.clip(out, lo, hi), f"by Gibbs sampling (Rodriguez-Yam, Davis and Scharf, 2004; {burn} sweeps discarded, every {thin} kept)"
+
+
+def _columns(v: np.ndarray | None, rows: int, D: int) -> np.ndarray:
+    """A right-hand side as ``rows`` by ``D``: a vector repeated, or a matrix as it is."""
+    if v is None:
+        return np.zeros((rows, D))
+    v = np.asarray(v, dtype=float)
+    return np.repeat(v.reshape(-1, 1), D, axis=1) if v.ndim == 1 else v
+
+
+def minimum_many(Q: np.ndarray | sparse.spmatrix, P: np.ndarray, A: np.ndarray | None = None, B: np.ndarray | None = None,
+                 H: np.ndarray | None = None, Dv: np.ndarray | None = None, R: np.ndarray | None = None) -> tuple[np.ndarray, float]:
+    """``minimum`` for many starting points at once: ``P`` is n by D (one per column), ``B`` and ``Dv`` vectors or
+    matrices with a column per point. The same criterion for all, so the work is one factorisation."""
+    P = np.asarray(P, dtype=float)
+    n, D = P.shape
+    Qd = Q.toarray() if sparse.issparse(Q) else np.asarray(Q, dtype=float)
+    A = np.zeros((0, n)) if A is None else (A.toarray() if sparse.issparse(A) else np.asarray(A, dtype=float))
+    F = np.zeros((n, D))
+    if H is not None and Dv is not None and len(np.atleast_1d(Dv)):
+        Hd = np.asarray(H, dtype=float)
+        Rinv = np.linalg.inv(np.atleast_2d(np.asarray(R, dtype=float)))
+        Qd = Qd + Hd.T @ Rinv @ Hd
+        F = Hd.T @ (Rinv @ (_columns(Dv, Hd.shape[0], D) - Hd @ P))
+    r = _columns(B, A.shape[0], D) - A @ P
+    if not A.shape[0]:
+        return P + linalg.lstsq(Qd, F)[0], 0.0
+    x0 = linalg.lstsq(A, r)[0]
+    miss = float(np.max(np.abs(A @ x0 - r)))
+    N = linalg.null_space(A)
+    if N.size:
+        x0 = x0 + N @ linalg.lstsq(N.T @ Qd @ N, N.T @ (F - Qd @ x0))[0]
+    return P + x0, miss
+
+
+def condition_many(M: np.ndarray, cov: np.ndarray, A: np.ndarray | None = None, B: np.ndarray | None = None,
+                   H: np.ndarray | None = None, Dv: np.ndarray | None = None, R: np.ndarray | None = None) -> tuple[np.ndarray, float]:
+    """The conditional mean of ``condition`` for many prior means at once (``M`` n by D, a column each; ``B``, ``Dv``
+    vectors or matrices with a column each): applied to draws from ``N(m, cov)`` it is Matheron's rule, so the
+    results are draws from the conditional distribution. Returns them and the largest gap left in the hard rows."""
+    M = np.asarray(M, dtype=float)
+    n, D = M.shape
+    S = _check(cov, n, "the covariance")
+    A, _ = _rows(A, np.zeros(0 if A is None else np.atleast_2d(A).shape[0]), n) if A is not None else (np.zeros((0, n)), None)
+    if H is not None and Dv is not None and len(np.atleast_1d(Dv)):
+        H = np.asarray(H, dtype=float)
+        K, _ = _gain(S, H, np.atleast_2d(np.asarray(R, dtype=float)))
+        M = M + K @ (_columns(Dv, H.shape[0], D) - H @ M)
+        S = S - K @ H @ S
+        S = (S + S.T) / 2
+    miss = 0.0
+    if A.shape[0]:
+        K, _ = _gain(S, A)
+        Bm = _columns(B, A.shape[0], D)
+        M = M + K @ (Bm - A @ M)
+        miss = float(np.max(np.abs(A @ M - Bm)))
+    return M, miss

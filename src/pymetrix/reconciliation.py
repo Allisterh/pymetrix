@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from .constraints import Constraints
     from .data import Dataset
 
-__all__ = ["BALANCING_CRITERIA", "Reconciliation", "reconcile", "solve_balancing"]
+__all__ = ["BALANCING_CRITERIA", "Reconciliation", "reconcile", "reconcile_paths", "shrinkage_covariance", "solve_balancing"]
 
 ReconcileMethod = Literal["denton", "denton-additive", "least-squares", "relative", "weighted"]
 RECONCILE_METHODS = ("denton", "denton-additive", "least-squares", "relative", "weighted")
@@ -210,6 +210,119 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
                           info.multipliers, info.smoothness, info.unbounded)
 
 
+@api("pymetrix:shrinkage_covariance")
+def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, float]:
+    """The covariance of ``errors`` (observations by series: an array or DataFrame) shrunk towards its diagonal, as
+    MinT(Shrink) forecast reconciliation uses it (Wickramasuriya, Athanasopoulos and Hyndman, 2019): the off-diagonal
+    entries times ``1 - lambda``, the variances kept, with Schafer and Strimmer's (2005) estimate of lambda,
+
+        lambda = sum_{i != j} Var(r_ij) / sum_{i != j} r_ij^2,   clipped to [0, 1],
+
+    ``r_ij`` the sample correlations and ``Var(r_ij)`` their estimated sampling variance. ``centred``: False (the
+    default, as forecast errors are) takes the errors' second moments about zero; True about their means. Returns the
+    covariance (a DataFrame labelled by series for a DataFrame) and lambda. With more series than observations the
+    sample covariance is singular and the shrunk one is not."""
+    frame = errors if isinstance(errors, pd.DataFrame) else None
+    X = np.asarray(errors, dtype=float)
+    if X.ndim != 2 or X.shape[0] < 2:
+        raise SpecificationError("errors are observations by series (two dimensions), with two observations or more")
+    X = X[np.all(np.isfinite(X), axis=1)]
+    n = X.shape[0]
+    if n < 2:
+        raise DataError("the errors have fewer than two complete observations")
+    if centred:
+        X = X - X.mean(axis=0)
+    S = X.T @ X / (n - 1 if centred else n)
+    sd = np.sqrt(np.diag(S))
+    lam = 1.0
+    if n > 3:
+        Z = np.divide(X, sd, out=np.zeros_like(X), where=sd > 0)
+        # Var(r_ij), Schafer and Strimmer's estimate, for the products w_kij = z_ki z_kj of standardised errors
+        var_r = (Z**2).T @ (Z**2) - (Z.T @ Z) ** 2 / n
+        # (scaled for the standard deviations used: the divisor n about zero, n - 1 about the means)
+        var_r *= n / (n - 1) ** 3 if centred else 1.0 / (n * (n - 1))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            R = S / np.outer(sd, sd)
+        R = np.nan_to_num(R)
+        off = ~np.eye(len(sd), dtype=bool)
+        denom = float(np.sum(R[off] ** 2))
+        lam = float(np.clip(np.sum(var_r[off]) / denom, 0.0, 1.0)) if denom > 0 else 1.0
+    out = (1 - lam) * S
+    np.fill_diagonal(out, np.diag(S))
+    if frame is not None:
+        return pd.DataFrame(out, index=frame.columns, columns=frame.columns), lam
+    return out, lam
+
+
+@api("pymetrix:reconcile_paths", positional=("constraints",))
+def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
+                    fixed: str | Sequence[str] = (), weights: Mapping[str, float] | None = None, bounds: Any = None,
+                    smoothness: float | Mapping[str, float] | None = None) -> Any:
+    """Reconcile simulated paths (a ``Paths``: forecast draws, disaggregation draws, scenarios) to ``constraints`` (on
+    the paths' series and periods): each draw moved as ``reconcile`` would move it, so every draw meets the hard rows
+    (Panagiotelis et al., 2023; Girolimetto et al., 2024, reconcile sample paths this way). The point is reconciled
+    too, and is the result's point.
+
+    The criterion is the same for every draw: ``method`` (built from the paths' point, so proportional criteria do not
+    change from draw to draw) or ``covariance``: a matrix, ``{series: ...}`` as for ``reconcile``, ``"sample"`` (the
+    draws' own covariance about the point) or ``"shrink"`` (that covariance shrunk towards its diagonal,
+    ``shrinkage_covariance``: MinT(Shrink), Wickramasuriya, Athanasopoulos and Hyndman, 2019). With a covariance and
+    draws from ``N(point, covariance)``, each reconciled draw is a draw from the distribution given the constraints
+    (Matheron's rule), so their quantiles are the conditional ones. ``fixed`` series keep each draw's own values (a
+    total forecast held, say); ``bounds`` and ``smoothness`` as for ``reconcile`` (with bounds, each draw is solved
+    on its own: the draws are then projected, not drawn from a truncated distribution)."""
+    from .constraints import Constraints
+    from .paths import Paths
+
+    if not isinstance(paths, Paths):
+        raise SpecificationError(f"paths is a Paths (fit.draws, Paths.from_draws), not {type(paths).__name__}")
+    if not isinstance(constraints, Constraints) or constraints.index is None:
+        raise SpecificationError("constraints is a Constraints on series (Constraints.from_identities)")
+    if method not in RECONCILE_METHODS:
+        raise SpecificationError(f"method is one of {', '.join(RECONCILE_METHODS)}, not {method!r}")
+    if covariance is not None and weights:
+        raise SpecificationError("weights scale a method's criterion; a covariance already says how much each value moves")
+    c = constraints
+    missing = [n for n in c.names if n not in paths.names]
+    if missing:
+        raise NotFoundError(f"the paths have no series {missing[0]!r}")
+    if len(c.index) != len(paths.index) or not bool((c.index == paths.index).all()):
+        raise SpecificationError(f"the constraints are on {c.index[0]} to {c.index[-1]}; the paths on {paths.index[0]} to "
+                                 f"{paths.index[-1]}: build them on the same periods")
+    held = _names(fixed)
+    for n in held:
+        if n not in c.names:
+            raise NotFoundError(f"the fixed series {n!r} is not one of the constrained series")
+    m = len(paths.index)
+    cols = np.concatenate([np.arange(paths.names.index(n) * m, (paths.names.index(n) + 1) * m) for n in c.names])
+    V = paths.values[:, cols]
+    point = paths.point[cols]
+    P = pd.DataFrame(point.reshape(len(c.names), m).T, index=c.index, columns=list(c.names))
+    label = covariance if isinstance(covariance, str) else None
+    if isinstance(covariance, str):
+        if covariance not in ("sample", "shrink"):
+            raise SpecificationError(f"covariance is a matrix, {{series: ...}}, 'sample' or 'shrink'; not {covariance!r}")
+        if paths.draws < 2:
+            raise SpecificationError("a covariance from the draws needs two draws or more")
+        E = V - point
+        covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
+    w = _weights(weights, list(c.names))
+    y, _, info = _solve(c, P, held, method, w, covariance, "the constraints contradict each other", bounds, smoothness, V)
+    values = paths.values.copy()
+    values[:, cols] = info.draws
+    new_point = paths.point.copy()
+    new_point[cols] = y
+    used = f"covariance ({label})" if label else ("covariance" if covariance is not None else method)
+    notes = (*paths.notes, f"Reconciled to {len(set(c.groups))} constraint{'s' if len(set(c.groups)) != 1 else ''} by {used}"
+             + (f"; {', '.join(held)} held at each draw's values" if held else ""))
+    hard = c.hard
+    Gh = np.zeros((int(hard.sum()), values.shape[1]))
+    Gh[:, cols] = c.G[hard]
+    return Paths(values, paths.names, paths.index, new_point, paths.seed, paths.parameters,
+                 f"{paths.source} reconciled" if paths.source else "reconciled", Gh, c.g[hard], notes, paths.provenance,
+                 paths.indicators)
+
+
 def _weights(weights: Mapping[str, float] | None, names: Sequence[str]) -> dict[str, float]:
     w = {n: 1.0 for n in names}
     for k, v in (weights or {}).items():
@@ -329,6 +442,7 @@ class _Extras:
     smoothness: dict[str, float] = field(default_factory=dict)
     spec: dict[str, Any] = field(default_factory=dict)
     unbounded: np.ndarray | None = None  # with a covariance and bounds: the conditional mean before the bounds
+    draws: np.ndarray | None = None  # with draws given: each reconciled the same way (draws by values)
 
 
 def _bound_side(value: Any, name: str, index: pd.PeriodIndex, side: str) -> np.ndarray:
@@ -453,10 +567,14 @@ def _smoothing_rows(lam: Mapping[str, float], c: Constraints, scale_of: Mapping[
 
 
 def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w: Mapping[str, float], covariance: Any,
-           why: str, bounds: Any = None, smoothness: Any = None) -> tuple[np.ndarray, np.ndarray | None, _Extras]:
+           why: str, bounds: Any = None, smoothness: Any = None, draws: np.ndarray | None = None
+           ) -> tuple[np.ndarray, np.ndarray | None, _Extras]:
     """The reconciled stacked vector (fixed series included), with a covariance its conditional covariance, and what
-    bounds and smoothness added."""
-    from ._conditional import bounded, condition, minimum
+    bounds and smoothness added; with ``draws`` (draws by stacked values), each reconciled by the same criterion (or
+    covariance), a fixed series held at each draw's own values."""
+    from dataclasses import replace
+
+    from ._conditional import bounded, condition, condition_many, minimum, minimum_many
 
     p = c.vector(P)
     N = c.size
@@ -500,8 +618,18 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
                                      "low-frequency totals, so those must already add up)")
         y = result.mean
         y[fixed_at] = p[fixed_at]
+        moved = None
+        if draws is not None:
+            V = np.asarray(draws, dtype=float)
+            B = np.vstack([np.repeat(c.b.reshape(-1, 1), len(V), axis=1), V[:, fixed_at].T]) if fixed_at.any() else c.b
+            Y, gap = condition_many(V.T, S, A, B, H, d, R)
+            if gap > 1e-8 * scale:
+                raise SpecificationError(f"the draws cannot be reconciled (by up to {gap:.4g}): they need a value the covariance "
+                                         "gives no variance to move")
+            moved = Y.T
+            moved[:, fixed_at] = V[:, fixed_at]
         if lower is None:
-            return y, result.cov, _Extras(smoothness=lam, spec=spec)
+            return y, result.cov, _Extras(smoothness=lam, spec=spec, draws=moved)
         # the bounded conditional mean: the closest point to the mean, in the conditional covariance's metric, on the
         # values it can reach (the directions with variance) that meets the bounds: the truncated distribution's mode
         C = (result.cov + result.cov.T) / 2
@@ -512,7 +640,13 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         sol = bounded(Q, y, U0, U0 @ y, lower=lower, upper=upper)
         if not sol.feasible:
             raise _infeasible_bounds(c, U0, U0 @ y, lower, upper)  # the rows the values cannot leave: constraints, no variance
-        return sol.y, result.cov, _Extras(lower, upper, sol.active, sol.multipliers, lam, spec, y)
+        if moved is not None:
+            for i, v in enumerate(moved):
+                one = bounded(Q, v, U0, U0 @ v, lower=lower, upper=upper)
+                if not one.feasible:
+                    raise _infeasible_bounds(c, U0, U0 @ v, lower, upper, lambda j: f"draw {i}, " + _value_label(c, j))
+                moved[i] = one.y
+        return sol.y, result.cov, _Extras(lower, upper, sol.active, sol.multipliers, lam, spec, y, moved)
     free = ~fixed_at
     big = float(np.abs(P.to_numpy()).max()) if P.size else 1.0
     blocks, scale_of = [], {}
@@ -551,6 +685,26 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         raise SpecificationError(f"the constraints contradict each other (by up to {miss:.4g}): {why}; correct the data or fix fewer series")
     y = p.copy()
     y[free] = solved
+    if draws is not None:
+        V = np.asarray(draws, dtype=float)
+        Vf = V[:, fixed_at].T
+        Bv = b.reshape(-1, 1) - A[:, fixed_at] @ Vf
+        Dv = d.reshape(-1, 1) - H[:, fixed_at] @ Vf if soft else None
+        moved = V.copy()
+        if lower is None:
+            Y, gap = minimum_many(Q, V[:, free].T, A[:, free], Bv, H[:, free] if soft else None, Dv, R if soft else None)
+            if gap > 1e-8 * scale:
+                raise SpecificationError(f"the draws cannot be reconciled (by up to {gap:.4g}): {why}")
+            moved[:, free] = Y.T
+        else:
+            for i, v in enumerate(V):
+                one = bounded(Q, v[free], A[:, free], Bv[:, i], H[:, free] if soft else None, Dv[:, i] if soft else None,
+                              R if soft else None, lower=lower[free], upper=upper[free])
+                if not one.feasible:
+                    raise _infeasible_bounds(c, A, b, np.where(fixed_at, v, lower), np.where(fixed_at, v, upper),
+                                             lambda j, i=i: f"draw {i}, " + _value_label(c, j))
+                moved[i, free] = one.y
+        extras = replace(extras, draws=moved)
     return y, None, extras
 
 
