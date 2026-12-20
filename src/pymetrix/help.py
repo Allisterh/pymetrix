@@ -1441,6 +1441,26 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     component is reconciled with what its own disaggregation knows: the most uncertain
     quarters move most, and the annual values hold without being imposed again.
 
+    Bounds keep reconciled values within limits: reconcile(..., bounds={"imports": (0, None)})
+    (or one (lower, upper) for all series; by period with a series). Nothing is bounded
+    unless asked: inventories and discrepancies can be negative. The bounded problem is
+    solved exactly; bounds that cannot hold with the identities are reported with the
+    least relaxation that would let them, and Constraints.report(bounds=...) checks them
+    beforehand. smoothness=1600 adds Ando's (2024) penalty on each reconciled series'
+    second differences (lambda on the Hodrick-Prescott scale).
+
+    Forecasts reconcile the same way: a dataset of forecasts with reconcile, or simulated
+    paths with reconcile_paths(paths, constraints, covariance="shrink"), which moves every
+    draw (Paths.from_draws wraps draws made elsewhere). shrinkage_covariance(errors) is
+    MinT(Shrink)'s covariance of forecast errors (Wickramasuriya, Athanasopoulos and
+    Hyndman 2019): with it, reconcile is minimum-trace reconciliation.
+
+    JointDisaggregation(["cons ~ retail", "inv ~ capgoods", "gov ~ 1"], identity="gdp =
+    cons + inv + gov").fit(annual, quarterly) estimates the components together (Di Fonzo
+    1990, Proietti 2011): their residuals correlated (Sigma), a common random walk or AR(1),
+    and quarterly GDP observed, so GDP's quarters inform every component's coefficients
+    and path rather than only being imposed afterwards.
+
     With many indicators and few years, a penalty keeps the regression stable:
     TemporalDisaggregation("gdp ~ ip + emp + credit + ...", penalty="lasso") (or "ridge",
     "elastic-net") penalises the coefficients of the GLS-whitened annual regression, not
@@ -1491,7 +1511,15 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
           "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle regression. Annals of Statistics 32(2), 407-499. doi:10.1214/009053604000000067",
           "Zou, H. (2006). The adaptive lasso and its oracle properties. Journal of the American Statistical Association 101(476), 1418-1429. doi:10.1198/016214506000000735",
           "Rubin, D. B. (1987). Multiple Imputation for Nonresponse in Surveys. Wiley. doi:10.1002/9780470316696",
-          "Gneiting, T. and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 359-378. doi:10.1198/016214506000001437"),
+          "Gneiting, T. and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 359-378. doi:10.1198/016214506000001437",
+          "Di Fonzo, T. (1990). The estimation of M disaggregate time series when contemporaneous and temporal aggregates are known. Review of Economics and Statistics 72(1), 178-182. doi:10.2307/2109757",
+          "Proietti, T. (2011). Multivariate temporal disaggregation with cross-sectional constraints. Journal of Applied Statistics 38(7), 1455-1466. doi:10.1080/02664763.2010.505952",
+          "Ando, S. (2024). Smooth forecast reconciliation. IMF Working Paper WP/24/66. International Monetary Fund",
+          "Wickramasuriya, S. L., Athanasopoulos, G. and Hyndman, R. J. (2019). Optimal forecast reconciliation for hierarchical and grouped time series through trace minimization. Journal of the American Statistical Association 114(526), 804-819. doi:10.1080/01621459.2018.1448825",
+          "Schafer, J. and Strimmer, K. (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. Statistical Applications in Genetics and Molecular Biology 4(1), article 32. doi:10.2202/1544-6115.1175",
+          "Panagiotelis, A., Gamakumara, P., Athanasopoulos, G. and Hyndman, R. J. (2023). Probabilistic forecast reconciliation: properties, evaluation and score optimisation. European Journal of Operational Research 306(2), 693-706. doi:10.1016/j.ejor.2022.07.040",
+          "Nocedal, J. and Wright, S. J. (2006). Numerical Optimization, 2nd edition. Springer. doi:10.1007/978-0-387-40065-5",
+          "Rodriguez-Yam, G., Davis, R. A. and Scharf, L. L. (2004). Efficient Gibbs sampling of truncated multivariate normal with application to constrained linear regression. Technical report, Colorado State University"),
           ("seasonal-adjustment",))
 add_topic("midas", "MIDAS: mixed-frequency regression", """
     Monthly indicators (industrial production, retail sales, surveys) arrive long before

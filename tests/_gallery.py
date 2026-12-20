@@ -549,6 +549,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedDisaggregation": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "Reconciliation": lambda: __import__("pymetrix").reconcile(_macro().with_series(cg="c + g"), ["c", "g"], "cg", _macro().to_freq("Y", how="sum").keep("c")),
     "Paths": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(50, seed=1),
+    "FittedJointDisaggregation": lambda: __import__("pymetrix").JointDisaggregation(["c ~ g", "i ~ g"]).fit(_macro().to_freq("Y", how="sum").keep("c", "i"), _macro()),
     "DisaggregationAverage": lambda: __import__("pymetrix").average_disaggregations([__import__("pymetrix").TemporalDisaggregation("c ~ y"), __import__("pymetrix").TemporalDisaggregation("c ~ y", method="fernandez")], _macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "DisaggregationStudy": lambda: __import__("pymetrix").pseudo_disaggregation(_macro(), [__import__("pymetrix").TemporalDisaggregation("c ~ y")]),
     "PathSensitivity": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(20, parameters=True, seed=1).propagate("c ~ y", _macro()),

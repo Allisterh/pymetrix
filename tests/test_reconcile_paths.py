@@ -49,7 +49,8 @@ def _frame(rec) -> np.ndarray:
     return rec.series[NAMES].to_numpy()
 
 
-@pytest.mark.reference
+@pytest.mark.reference("shrinkage_covariance", ref="R FoReco 1.3.1 (shrink_estim)", what="lambda and the shrunk covariance",
+                       tol="1e-12")
 def test_shrinkage_covariance_matches_foreco():
     cov, lam = shrinkage_covariance(RES)
     assert lam == pytest.approx(REF["shrink"]["lambda"], rel=1e-12)
@@ -74,7 +75,8 @@ def test_shrinkage_is_schafer_and_strimmer_and_bounded():
         shrinkage_covariance(np.ones(5))
 
 
-@pytest.mark.reference
+@pytest.mark.reference("reconcile", ref="R FoReco 1.3.1 (csrec: ols, wls, sam, shr)",
+                       what="minimum-trace reconciled forecasts of a two-level hierarchy, four horizons", tol="1e-10")
 @pytest.mark.parametrize("comb", ["ols", "wls", "sam", "shr"])
 def test_minimum_trace_reconciliation_matches_foreco(comb):
     ds = _data()
@@ -87,7 +89,8 @@ def test_minimum_trace_reconciliation_matches_foreco(comb):
         assert np.allclose(_frame(reconcile(ds, constraints=c, method="weighted")), np.array(REF["ols"]), atol=1e-10)
 
 
-@pytest.mark.reference
+@pytest.mark.reference("reconcile", ref="R FoReco 1.3.1 (csrec, immutable)", what="MinT(Shrink) with the total held",
+                       tol="1e-9")
 def test_immutable_forecasts_match_foreco():
     ds = _data()
     c = Constraints.from_identities(ds, IDENTITIES)
@@ -95,7 +98,8 @@ def test_immutable_forecasts_match_foreco():
     assert np.allclose(_frame(rec), np.array(REF["shr_immutable_total"]), rtol=1e-9, atol=1e-9)
 
 
-@pytest.mark.reference
+@pytest.mark.reference("reconcile", ref="R FoReco 1.3.1 (csrec, nn = \"bpv\": block principal pivoting)",
+                       what="non-negative MinT with the sample covariance (bounds)", tol="1e-8")
 def test_non_negative_reconciliation_matches_foreco_block_pivoting():
     ds = _data()
     c = Constraints.from_identities(ds, IDENTITIES)
@@ -107,7 +111,8 @@ def test_non_negative_reconciliation_matches_foreco_block_pivoting():
     assert set(rec.binding()["series"]) == {"AB"}
 
 
-@pytest.mark.reference
+@pytest.mark.reference("reconcile", ref="R FoReco 1.3.1 (csrec with bounds, OSQP at 1e-10)",
+                       what="MinT(Shrink) with lower bounds on two series", tol="1e-7")
 def test_bounded_reconciliation_matches_foreco_osqp():
     ds = _data()
     c = Constraints.from_identities(ds, IDENTITIES)
@@ -130,6 +135,8 @@ def _paths(draws: int = 400, seed: int = 0, scale: float = 1.0) -> tuple[Paths, 
     return paths, _stacked(W)  # the covariance in the constraints' order, as reconcile_paths takes it
 
 
+@pytest.mark.reference("reconcile_paths", ref="R FoReco 1.3.1 (csrec, shr)", what="the reconciled point of simulated paths",
+                       tol="1e-9")
 def test_reconciled_paths_meet_the_constraints_and_the_point_is_reconciled():
     paths, S = _paths()
     c = Constraints.from_identities(_data(), IDENTITIES)

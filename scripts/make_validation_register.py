@@ -78,6 +78,9 @@ NO_REFERENCE: dict[str, str] = {
     "disaggregation_metrics": "error statistics computed from their definitions; tested on cases with known answers",
     "average_disaggregations": "a weighted average of fits that are each checked against tempdisagg; the weights follow their "
                                "stated formulas, and the benchmarks hold by construction (tested)",
+    "JointDisaggregation": "no outside implementation of joint multivariate disaggregation to compare with: checked against "
+                           "GLS written out in the test for given Sigma and rho, against each component's own fit (matched to "
+                           "tempdisagg) where the likelihood separates, and by Monte Carlo",
     "indicator_overlap": "a metadata check (which series were built from which), not an estimator: nothing to compare",
     "report_problem": "writes a problem report for the maintainers, not an estimator: nothing to compare",
     "usage_summary": "a read-out of the local usage counts, not an estimator: nothing to compare",

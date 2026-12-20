@@ -1997,6 +1997,75 @@ error included (`{c: f.covariance(parameters=True)}`), or coefficients estimated
 
 **Data → Transform → Reconcile components…** in the app.
 
+### Bounds, smoothness, forecasts and joint estimation
+
+**Bounds.** `bounds={"imports": (0, None)}` keeps a series within limits (`(lower, upper)`, each None, a number or a
+series by period; or one pair for every series). Nothing is bounded unless asked: inventories, statistical
+discrepancies and net flows can be negative. The bounded problem is a quadratic programme, solved exactly by an
+active-set method (no optimisation library needed): the identities hold to rounding and the bounds exactly, and
+`rec.binding()` lists the values held at a bound with their multipliers. Bounds the identities cannot meet are an
+error that says the least relaxation that would let them, series by series; `c.report(bounds=...)` checks before
+reconciling. With a covariance, the result is the mode of the distribution truncated to the bounds, and
+`rec.draws()` draws from that truncated distribution (by rejection, or Gibbs sampling when the bounds cut deep).
+`solve_balancing(..., bounds=(0, None))` keeps a table's cells non-negative.
+
+```python
+rec = reconcile(q, constraints=c, covariance=fits, bounds={"imports": (0, None), "gov": (gov_floor, None)})
+rec.binding()                                    # values at a bound and their multipliers
+```
+
+**Smoothness.** `smoothness=1600` (or `{series: lambda}`) adds Ando's (2024) penalty on each reconciled series' second
+differences, so reconciliation does not put kinks in a path; lambda is on the Hodrick-Prescott scale (the penalty is
+divided by the smallest variance of one of the series' values). With a covariance, the penalty is a prior on the
+second differences, and `covariance()` includes it. Checked against Ando's closed form.
+
+**Forecasts.** Nothing distinguishes a forecast from history here: a dataset of quarterly and annual forecasts
+reconciles with `reconcile`, and `shrinkage_covariance(errors)` gives MinT(Shrink)'s covariance of in-sample forecast
+errors (Wickramasuriya, Athanasopoulos and Hyndman 2019), with which `reconcile` is minimum-trace reconciliation.
+Simulated paths reconcile draw by draw with `reconcile_paths`; `Paths.from_draws` wraps draws made elsewhere. With a
+covariance and draws from it, each reconciled draw is a draw from the distribution given the constraints (Matheron's
+rule), so the reconciled quantiles are the conditional ones. Matched to R's FoReco (ols, wls, sample and shrinkage
+covariances, a fixed total, non-negativity by block pivoting, bounds by OSQP).
+
+```python
+W, lam = shrinkage_covariance(errors)                           # observations by series
+c = Constraints.from_identities(forecasts, ["total = A + B", "A = AA + AB"])
+rec = reconcile(forecasts, constraints=c, covariance=np.kron(W, np.eye(horizons)), bounds=(0, None))
+paths = Paths.from_draws({"total": d_total, "A": d_a, "AA": d_aa, "AB": d_ab, "B": d_b}, horizon_index)
+coherent = reconcile_paths(paths, c, covariance="shrink", fixed="total")   # the total's draws kept
+```
+
+**Joint estimation.** `JointDisaggregation` estimates the components together (Di Fonzo 1990; Proietti 2011): each
+is `y_i = X_i b_i + u_i`, the residuals correlated across components (`Sigma`) with a common time process
+(`fernandez`, Proietti's seemingly unrelated random walks; `chow-lin`, AR(1) with one rho; `white-noise`, Di Fonzo's
+case), and the identity's total observed each quarter. Sigma, rho and the coefficients are estimated by maximum
+likelihood on all the observations at once (each component's annual values and the total's quarters, rows that
+follow from others dropped after checking they agree), and the series is their conditional mean.
+
+```python
+joint = JointDisaggregation(["cons ~ retail", "gov ~ 1", "gfcf ~ capgoods", "x ~ exports_m", "m ~ imports_m"],
+                            identity="gdp = cons + gov + gfcf + x - m", method="fernandez")
+fit = joint.fit(annual, quarterly)     # quarterly: the indicators and current-price GDP
+fit.summary(); fit.correlation()       # coefficients; the residuals' correlations
+fit.diagnostics()                      # each component's change from its own fit
+fit.draws(500)                         # every draw meets the annual values and the identity
+```
+
+When the two approaches agree: with `covariance="diagonal"` and no identity the likelihood separates, and the joint
+fit is each component's own fit (tested). With the identity, sequential reconciliation of the fits'
+covariances conditions on the same quarterly total, but its coefficients and variances were estimated without it and
+its components are uncorrelated, so the two differ; the joint estimate uses the total's quarters to estimate every
+component's coefficients and their correlation. On simulated correlated random walks (three components, 14 years,
+correlation 0.7, quarterly GDP known), the joint estimate's quarterly RMSE was lower than sequential disaggregation
+and reconciliation in 10 of 12 replications, by about 9% on average. Neither imposes the annual values twice.
+
+*A national-accounts example.* The identity is additive at current prices (or previous-year prices): reconcile or
+estimate jointly there, with GDP's quarterly current-price value as the total. Chain-linked volumes are not additive,
+so an identity among them is refused: estimate at current and previous-year prices, then chain-link the components
+and GDP separately (`chain_link`); the chained components then do not add up to chained GDP, and should not be forced
+to. Where only some components have quarterly indicators, give the others `~ 1` (a constant and the residual
+process): the identity and their annual values carry them.
+
 ### Many indicators, few years: penalties, sparse Chow-Lin and averages
 
 With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the

@@ -4,6 +4,30 @@
 
 ### Added
 
+- **Bounds in reconciliation.** `reconcile(..., bounds={"imports": (0, None)})` (each bound None, a number or a series
+  by period; or one pair for every series) and `solve_balancing(..., bounds=(lower, upper))`: an exact quadratic
+  programme (a primal active-set method over the existing equality solver, with a feasible start from SciPy's HiGHS),
+  no new dependency. Off by default. `Reconciliation.binding()` lists values held at a bound with their multipliers;
+  bounds the constraints cannot meet raise an error giving the least relaxation that would let them, by series, and
+  `Constraints.report(bounds=)` checks them first. With a covariance, the result is the truncated distribution's mode
+  and `draws()` draw from the truncated distribution (rejection, or Gibbs sampling: Rodriguez-Yam, Davis and Scharf
+  2004). Checked against SciPy's trust-region solver, and against R's FoReco (non-negativity by block pivoting,
+  bounds by OSQP).
+- **Smooth reconciliation** (Ando 2024): `reconcile(..., smoothness=1600)` or `{series: lambda}` penalises each
+  reconciled series' second differences on the Hodrick-Prescott scale. Checked against Ando's closed form.
+- **Forecast and path reconciliation.** `reconcile_paths(paths, constraints, method= | covariance=)` reconciles every
+  draw of a `Paths` (`covariance="sample"` or `"shrink"` from the draws themselves; fixed series keep each draw's
+  values); `Paths.from_draws({series: draws})` wraps draws made elsewhere; `shrinkage_covariance(errors)` is
+  MinT(Shrink)'s covariance (Schafer-Strimmer shrinkage to the diagonal). Matched to R's FoReco
+  (`tests/fixtures/reference/foreco_reconciliation.R`).
+- **`JointDisaggregation`**: joint multivariate temporal disaggregation (Di Fonzo 1990; Proietti 2011). Components with
+  correlated residuals (Sigma, full or diagonal), a common random walk, AR(1) or white-noise process, their own annual
+  values and a quarterly identity with an observed total, estimated by maximum likelihood (analytic gradient);
+  `FittedJointDisaggregation` has `series`, `sigma`, `correlation()`, `covariance()`, `intervals()`, `draws()`,
+  `diagnostics()` (each component's change from its own fit), `univariate()` and `to_dataset()`. Contradictory totals
+  are refused, and chain-linked identities too. With a diagonal Sigma and no identity it equals the components' own
+  fits.
+
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
   period, and one per low-frequency value of each series `low` has (aggregated by the series' measure, or

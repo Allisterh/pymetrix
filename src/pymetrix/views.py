@@ -955,8 +955,19 @@ def _register_late() -> None:
 
     @register_view(Reconciliation)
     def _(obj: Reconciliation) -> list[Section]:
+        bounds = []
+        if getattr(obj, "lower", None) is not None and not obj.binding().empty:
+            bounds = [("Bounds", _frame_table(obj.binding(), "Values held at a bound, with the bound's multiplier"))]
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(obj.frame, "Reconciled components and the total")),
-                ("Adjustments", _frame_table(obj.adjustments, "Reconciled minus preliminary")), *_provenance(obj)]
+                ("Adjustments", _frame_table(obj.adjustments, "Reconciled minus preliminary")), *bounds, *_provenance(obj)]
+
+    from .disaggregation_joint import FittedJointDisaggregation
+
+    @register_view(FittedJointDisaggregation)
+    def _(obj: FittedJointDisaggregation) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(obj.series, "The components, disaggregated jointly")),
+                ("Diagnostics", obj.diagnostics()), ("Sigma", _frame_table(obj.correlation(), "The residuals' correlations")),
+                *_provenance(obj)]
 
     @register_view(ForecastRound)
     def _(obj: ForecastRound) -> list[Section]:

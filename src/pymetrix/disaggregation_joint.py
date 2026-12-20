@@ -529,6 +529,14 @@ class FittedJointDisaggregation:
                 frame_flags.loc[frame_flags.index.intersection(self.series.index), c] = Status.ESTIMATED.value
         return Dataset(out.frame, out.axes, variables, frame_flags, out.meta)
 
+    def to_frame(self, view: str | None = None) -> pd.DataFrame:
+        """The components by period, or a table ``view`` (summary, diagnostics) as a frame."""
+        if view is None:
+            return self.series.copy()
+        from .views import _views_to_frame
+
+        return _views_to_frame(self, view)
+
     def plot(self) -> Any:
         """Each component's series."""
         from .figures import Figure, Line, Panel

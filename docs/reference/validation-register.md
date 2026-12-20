@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-482 checks of 275 estimators and functions; 11 public estimators have no outside reference yet (rows with reference "none").
+488 checks of 277 estimators and functions; 12 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -214,6 +214,7 @@ Each row is one test that checks an estimator or function against something outs
 | `IVGMM` | linearmodels IVGMM | two-step coefficients, standard errors, J statistic | 1e-8 (s.e. 1e-6) | `tests/test_gmm.py::test_two_step_gmm_matches_linearmodels` | panel |
 | `j_test` | statsmodels compare_j_test, compare_cox | statistics and p-values | 1e-10 (p 1e-8) | `tests/test_regression_extras.py::test_non_nested_against_statsmodels` |  |
 | `johansen` | statsmodels coint_johansen | trace and maximum eigenvalue statistics, eigenvalues | default | `tests/test_vecm.py::test_johansen_matches_statsmodels` |  |
+| `JointDisaggregation` | none | no outside implementation of joint multivariate disaggregation to compare with: checked against GLS written out in the test for given Sigma and rho, against each component's own fit (matched to tempdisagg) where the likelihood separates, and by Monte Carlo |  |  |  |
 | `kaplan_meier` | statsmodels PHReg, SurvfuncRight | estimates with entry times, strata and clusters | 1e-12 | `tests/test_survival.py::test_entry_strata_and_clusters_against_statsmodels` |  |
 | `kaplan_meier` | published (Freireich data) and statsmodels SurvfuncRight | survival curve and standard errors | 5e-5 | `tests/test_survival.py::test_freireich_published_and_statsmodels` |  |
 | `kaplan_meier` | hand product-limit formula | survival curve and Greenwood variance | 1e-15 | `tests/test_survival.py::test_kaplan_meier_by_hand` |  |
@@ -379,6 +380,11 @@ Each row is one test that checks an estimator or function against something outs
 | `reconcile` | hand calculation (pro rata) | balanced values | 1e-12 | `tests/test_disaggregation_extensions.py::test_least_squares_balancing_without_totals_is_pro_rata` |  |
 | `reconcile` | published (IMF QNA Manual 2017, Examples 6.5, 6.6 and 6.9: multivariate proportional Denton reconciliation) | 3 components x 8 reconciled quarters and their reconciled-to-indicator ratios; the annual and quarterly constraints | a whole printed digit (0.1), two for the ratios (0.002): the printed inputs are rounded | `tests/test_qna_manual_examples.py::test_multivariate_denton_reproduces_examples_6_6_and_6_9` |  |
 | `reconcile` | published (IMF QNA Manual 2017, Examples 6.7, 6.8 and 6.9: two-step reconciliation, univariate proportional Denton then relative least-squares balancing, equation 22) | 3 components x 8 benchmarked and reconciled quarters, the BI, reconciled-to-benchmark and reconciled-to-indicator ratios; the annual and quarterly constraints | a whole printed digit (0.1), two for the ratios (0.002): the printed inputs are rounded | `tests/test_qna_manual_examples.py::test_two_step_reconciliation_reproduces_examples_6_7_to_6_9` |  |
+| `reconcile` | R FoReco 1.3.1 (csrec with bounds, OSQP at 1e-10) | MinT(Shrink) with lower bounds on two series | 1e-7 | `tests/test_reconcile_paths.py::test_bounded_reconciliation_matches_foreco_osqp` |  |
+| `reconcile` | R FoReco 1.3.1 (csrec, immutable) | MinT(Shrink) with the total held | 1e-9 | `tests/test_reconcile_paths.py::test_immutable_forecasts_match_foreco` |  |
+| `reconcile` | R FoReco 1.3.1 (csrec: ols, wls, sam, shr) | minimum-trace reconciled forecasts of a two-level hierarchy, four horizons | 1e-10 | `tests/test_reconcile_paths.py::test_minimum_trace_reconciliation_matches_foreco` |  |
+| `reconcile` | R FoReco 1.3.1 (csrec, nn = "bpv": block principal pivoting) | non-negative MinT with the sample covariance (bounds) | 1e-8 | `tests/test_reconcile_paths.py::test_non_negative_reconciliation_matches_foreco_block_pivoting` |  |
+| `reconcile_paths` | R FoReco 1.3.1 (csrec, shr) | the reconciled point of simulated paths | 1e-9 | `tests/test_reconcile_paths.py::test_reconciled_paths_meet_the_constraints_and_the_point_is_reconciled` |  |
 | `regime_filter` | statsmodels KalmanFilter (time-varying matrices) | filtered states and log likelihood | 1e-8 | `packages/pymetrix-macro/tests/test_regimes.py::test_the_regime_filter_is_statsmodels_kalman_filter_with_the_time_varying_matrices` |  |
 | `ReleaseCalendar` | gov.uk bank holidays; ECB TARGET2 closing days | from_rules' UK and TARGET holidays, year by year, moved and one-off days included | exact | `tests/test_nowcast_calendars.py::test_uk_and_target_holidays_are_the_published_lists` |  |
 | `report_problem` | none | writes a problem report for the maintainers, not an estimator: nothing to compare |  |  |  |
@@ -406,6 +412,7 @@ Each row is one test that checks an estimator or function against something outs
 | `shift_share` | hand loops | AKM and AKM0 standard errors and intervals | 1e-10 | `tests/test_shift_share.py::test_akm_and_akm0_against_loops_on_a_tiny_example` |  |
 | `shift_share` | closed form (the shock-level IV equals the regional IV) | estimate and standard error | 1e-10 | `tests/test_shift_share.py::test_bhj_shock_level_iv_equals_the_regional_iv_exactly` |  |
 | `shift_share` | statsmodels first-stage F and HC0 Wald statistic (hand calculation) | classic (Cragg-Donald) and Kleibergen-Paap first-stage F's of the Bartik instrument | 1e-10 | `tests/test_weak_iv_diagnostics.py::test_shift_share_first_stage_diagnostics_and_caution` |  |
+| `shrinkage_covariance` | R FoReco 1.3.1 (shrink_estim) | lambda and the shrunk covariance | 1e-12 | `tests/test_reconcile_paths.py::test_shrinkage_covariance_matches_foreco` |  |
 | `simulated_moments` | recovery from simulation | mean and standard deviation | 0.03 | `tests/test_simulation_estimators.py::test_simulated_moments_recover_a_normal` |  |
 | `SmoothTransitionAR` | recovery from simulation | parameters near the true values | a few standard errors | `tests/test_smooth_transition.py::test_known_parameters_recovered` |  |
 | `SmoothTransitionAR` | least squares at fixed transition parameters (closed form) | sums of squares and coefficients | 1e-10 | `tests/test_smooth_transition.py::test_the_sums_of_squares` |  |
