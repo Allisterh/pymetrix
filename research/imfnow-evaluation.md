@@ -136,6 +136,9 @@ Sources read: `src/pymetrix/nowcast*.py`, `midas.py`, `mfbvar.py`, `vintages.py`
 
 (a) = already in pymetrix, (b) = partly there, (c) = absent.
 
+This table is pymetrix as it was when evaluated. Most (b) and (c) rows have since been built: see
+[What was built](#what-was-built).
+
 | IMFNow component | | pymetrix today |
 |---|---|---|
 | Elastic net | a | `ext.sklearn.ElasticNet` (also `Lasso`, `Ridge`), the penalty chosen by time-series CV |
@@ -232,6 +235,24 @@ never ports of the GPL code.
 | 5 | **Block-bootstrap CV as an option** in `time_series_folds` and `tune_learner` (circular or stationary blocks, block length by Politis–White/Patton–Politis–White), documented as a short-sample alternative whose folds look ahead | S | core | arch's `optimal_block_length` (NCSA), or a short native implementation |
 | 6 | **Cross-sectional edge imputation**: `fill_edge(method="cross")`, which regresses a missing quarterly predictor on the same quarter's released ones, clipped to the fitted range, beside AR and VAR filling; also a ragged-edge sensitivity helper | S | core | none |
 | 7 | **Missing learners**: `PLS` (scikit-learn `PLSRegression`; plain PLS, not sparse) in core; BART on stochtree as an optional `[bart]` extra; Cubist only as a separate GPL-3 plugin, not scheduled | S for PLS; M for BART | PLS and BART core; Cubist separate package | Licences checked on 20 December 2026 (`docs/design/pls-bart-cubist.md`): scikit-learn BSD-3; stochtree MIT (pymc-bart Apache-2.0 but brings PyMC and numba); `cubist` GPL-3.0, since it compiles RuleQuest's GPL edition of Cubist, so it cannot be a dependency of the BSD core |
+
+### What was built
+
+All seven recommendations were built on this branch on 19 and 20 December 2026, as clean-room implementations;
+the commits name each. What each covers, and what it leaves out:
+
+| # | Built | Left out (see `docs/known-gaps.md`) |
+|---|---|---|
+| 1 | `learner_race(formula, data, origins)` and **Forecast → Learner race…**: pseudo-real-time backtests of a suite of learners (OLS, elastic net, random forest, boosted trees, nearest neighbours by default; any learner by name), RMSE with its standard error, a one-SE near-tie flag, the MCS, combined weights, SHAP for the leaders | ranks at one horizon on point errors; no tuning inside the race |
+| 2 | `combine_forecasts(anchor=...)`: shrinkage of the combination towards an anchor backtest, the weight chosen on a grid from the errors known at each origin, with a minimum history; guards `guard_loss` and `guard_spread` | not in `nowcast.combine`, which still takes given weights; no minimum-share guard |
+| 3 | `conformal(..., method="expanding")`: each calibration error from a refit on the periods before it, a penalty left to CV chosen again in each window; `exclude=` leaves calibration periods out | `with_past_errors` has no `exclude` (filter the errors given) |
+| 4 | `stationarity_table(data)`: ADF and KPSS for every column, a suggested transformation code, `apply()` to transform, recorded in provenance | — |
+| 5 | `tune_learner(..., cv="block_bootstrap")` and `block_bootstrap_splits`: circular blocks, out-of-bag scoring | the block length is given or a fixed default: no Politis–White choice |
+| 6 | `data.fill_edge_cross()` and **Data → Fill the ragged edge… (Method: cross)**: a regression on the series published in the same period, clipped to the range; `cross_edge_fills` says how each cell was filled | no ragged-edge sensitivity helper |
+| 7 | `PLS` (plain) in `[ml]`; `BART` on stochtree in a new `[bart]` extra (experimental, not in `[all]`), with `posterior_draws`, `predictive_draws` scored as densities by backtests, and posterior intervals in `forecast(uncertainty="simulation")`; the licences in `docs/design/pls-bart-cubist.md` | sparse PLS; Cubist (GPL-3, a separate plugin only, not scheduled) |
+
+The Brazil cross-check against IMFNow (suggested below) has not been run: it needs FRED and R, which the environment
+used for this work could not reach.
 
 Not recommended:
 
