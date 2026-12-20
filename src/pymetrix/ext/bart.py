@@ -4,6 +4,7 @@
     fit.summary()                                   # in-sample and cross-validated error, as for the other learners
     posterior_draws(fit)                            # the posterior of the regression function, period by period
     posterior_draws(fit, data, ("2025Q1", "2025Q4"), predictive=True)   # draws of the outcome itself
+    fit.predictive_draws(data, ("2025Q1", "2025Q4"))  # simulated paths, which backtest(fit, ...) scores as densities
 
 BART (Chipman, George and McCulloch 2010) is a sum of many small regression trees with a prior that keeps each tree
 weak, fitted by Markov chain Monte Carlo: each draw is a whole sum of trees, so the draws give a posterior for the
@@ -12,7 +13,8 @@ warm start; MIT licence) starts the chain with a few grow-from-root sweeps and t
 ``FittedLearner`` like the forests: its prediction is the posterior mean, judged by the same expanding-window
 cross-validation, with permutation importance, SHAP values, conformal intervals and recursive forecasts.
 ``posterior_draws`` gives the draws for periods whose regressors are known (static predictions of the left-hand
-side); densities of multi-step forecasts that feed on themselves are not drawn.
+side); ``fit.predictive_draws`` simulates paths, each following one posterior draw with its own errors and feeding
+its own values to later periods when the equation has lags of the target, and backtests score them as densities.
 
 Install with ``pip install "pymetrix[bart]"``.
 """

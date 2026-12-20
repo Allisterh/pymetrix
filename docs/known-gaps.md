@@ -573,10 +573,10 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Missing learners.** No Cubist, and partial least squares (`PLS`) is plain, not sparse. Cubist is GPL-3 and could
   only be a separate plugin, not scheduled; sparse PLS has no library chosen
   ([design note](design/pls-bart-cubist.md)). `PLS` gives no standard errors for its coefficients.
-- **BART** (`[bart]`, experimental, not in `[all]`) gives posterior draws only for static predictions
-  (`posterior_draws`): backtests, the learner race and dynamic forecasts use the posterior mean, so there are no
-  density scores or intervals from its posterior there. It has no heteroskedastic or categorical-outcome variants,
-  and its chains run on one thread.
+- **BART** (`[bart]`, experimental, not in `[all]`): backtests score its densities from simulated paths, but
+  `forecast()` gives intervals from the cross-validated RMSE, not from its posterior, and the learner race ranks on
+  point errors only. Paths that feed on their own lags are simulated one path at a time (seconds per origin with
+  hundreds of draws). It has no heteroskedastic or categorical-outcome variants, and its chains run on one thread.
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold
   cross-validation for cross-sections or panels; no SHAP values, conformal sets, dynamic forecasts or backtests of
   a classifier yet; probabilities are not recalibrated after the fit (the support vector classifier's Platt curve

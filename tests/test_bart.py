@@ -116,3 +116,65 @@ def test_bart_in_the_settings_search_the_race_and_the_dialogs(data):
     namespace = dict(session.namespace) | {"data": data}
     exec(record.code, namespace)
     assert namespace[record.outputs[0]].cv_rmse == session[record.outputs[0]].cv_rmse
+
+
+def _noise(fit, n, periods, seed):
+    from pymetrix._random import generator
+
+    rng = generator(seed)
+    sigma = np.sqrt(fit.model.sigma2)
+    return rng.standard_normal((n, periods)) * sigma[:, None]
+
+
+def test_predictive_draws_are_posterior_draws_plus_errors(data, fit):
+    span = ("2015Q1", "2016Q4")
+    periods, paths = fit.predictive_draws(data, span, seed=4)
+    X = data.frame.loc["2015Q1":"2016Q4", ["x1", "x2", "x3"]].to_numpy(float)
+    expected = fit.model.draws(X).T + _noise(fit, SETTINGS["draws"], len(X), 4)
+    assert paths.shape == (SETTINGS["draws"], 8, 1)
+    assert list(periods.astype(str)) == [str(p) for p in pd.period_range("2015Q1", "2016Q4", freq="Q")]
+    np.testing.assert_allclose(paths[:, :, 0], expected, rtol=0, atol=1e-12)
+    again = fit.predictive_draws(data, span, seed=4)[1]
+    np.testing.assert_array_equal(paths, again)
+    assert fit.predictive_draws(data, span, draws=7, seed=1)[1].shape == (7, 8, 1)
+
+
+def test_predictive_paths_feed_on_their_own_lags(data):
+    fit = Equation("y ~ y[-1] + x1").fit(data, method=BART(folds=4, **SETTINGS))
+    periods, paths = fit.predictive_draws(data, ("2015Q1", "2015Q3"), seed=2)
+    noise = _noise(fit, SETTINGS["draws"], 3, 2)
+    frame = data.frame
+    for p in (0, 5, 39):  # each path is its own posterior draw, fed its own value of y in the period before
+        previous = float(frame.loc["2014Q4", "y"])
+        for i, period in enumerate(["2015Q1", "2015Q2", "2015Q3"]):
+            row = np.array([[previous, float(frame.loc[period, "x1"])]])
+            value = fit.model.draws(row)[0, p] + noise[p, i]
+            assert paths[p, i, 0] == pytest.approx(value, abs=1e-12)
+            previous = value
+    assert np.all(np.isfinite(paths))
+
+
+def test_predictive_paths_solve_a_transformed_left_hand_side(data):
+    frame = data.frame.copy()
+    frame["level"] = 100 * np.exp(np.cumsum(0.01 * frame["y"]))
+    d = Dataset.from_frame(frame)
+    fit = Equation("dlog(level) ~ x1 + x2").fit(d, method=BART(folds=4, **SETTINGS))
+    periods, paths = fit.predictive_draws(d, ("2015Q1", "2015Q2"), seed=3)
+    X = frame.loc["2015Q1":"2015Q2", ["x1", "x2"]].to_numpy(float)
+    growth = fit.model.draws(X).T + _noise(fit, SETTINGS["draws"], 2, 3)
+    start = float(frame.loc["2014Q4", "level"])
+    np.testing.assert_allclose(paths[:, 0, 0], start * np.exp(growth[:, 0]), rtol=1e-9)
+    np.testing.assert_allclose(paths[:, 1, 0], paths[:, 0, 0] * np.exp(growth[:, 1]), rtol=1e-9)
+
+
+def test_backtests_score_bart_densities_from_its_draws(data, fit):
+    from pymetrix import Ridge, backtest
+
+    bt = backtest(fit, data, ("2012Q1", "2013Q4"), horizon=2)
+    errors = bt.errors
+    assert set(errors["density"]) == {"draws"}
+    assert errors[["crps", "log score", "pit"]].notna().all().all()
+    assert ((errors["pit"] >= 0) & (errors["pit"] <= 1)).all()
+    ridge = Equation(FORMULA).fit(data, method=Ridge(alpha=1.0))
+    assert not hasattr(ridge, "predictive_draws")
+    assert set(backtest(ridge, data, ("2012Q1", "2012Q4"), horizon=1).errors["density"]) == {"normal"}

@@ -530,8 +530,6 @@ class FittedLearner(BackendResult):
 
     def _dynamic(self, data: Dataset, periods: pd.Index) -> tuple[pd.Series, pd.Series]:
         """Dynamic predictions of the target, and d(target)/d(left-hand side) at each (to carry a standard error over)."""
-        from scipy.optimize import newton
-
         from ..data import Dataset as _Dataset
 
         frame = data.frame.copy()
@@ -542,23 +540,83 @@ class FittedLearner(BackendResult):
             row = self._features(_Dataset(frame, data.axes, data.variables)).loc[[period]]
             if row.isna().any(axis=None):
                 raise SpecificationError(f"a regressor is missing for {period}")
-            value = float(self.model.predict(row.to_numpy(float))[0])
-            if self._plain():
-                frame.loc[period, target] = value
-            else:
-                def gap(x: float) -> float:
-                    frame.loc[period, target] = x  # noqa: B023 (called in this iteration)
-                    return float(self._lhs(_Dataset(frame, data.axes, data.variables)).loc[period]) - value  # noqa: B023 (called in this iteration)
-
-                previous = frame[target].loc[:period].iloc[:-1].dropna()
-                start = float(previous.iloc[-1]) if len(previous) else 1.0
-                solved = float(newton(gap, start, tol=1e-12, maxiter=100))
-                h = 1e-6 * max(abs(solved), 1.0)
-                derivative = (gap(solved + h) - gap(solved - h)) / (2 * h)
-                frame.loc[period, target] = solved
-                slope[period] = 1 / derivative if derivative else np.nan
+            slope[period] = self._store(frame, data, period, float(self.model.predict(row.to_numpy(float))[0]))
             out[period] = float(frame.loc[period, target])
         return out, slope
+
+    def _store(self, frame: pd.DataFrame, data: Dataset, period: Any, value: float) -> float:
+        """Put a prediction ``value`` of the left-hand side in ``period`` of ``frame`` as the target series (solving a
+        transformed left-hand side such as dlog(c) for c); d(target)/d(left-hand side) there."""
+        from scipy.optimize import newton
+
+        from ..data import Dataset as _Dataset
+
+        target = self.dependent
+        if self._plain():
+            frame.loc[period, target] = value
+            return 1.0
+
+        def gap(x: float) -> float:
+            frame.loc[period, target] = x
+            return float(self._lhs(_Dataset(frame, data.axes, data.variables)).loc[period]) - value
+
+        previous = frame[target].loc[:period].iloc[:-1].dropna()
+        start = float(previous.iloc[-1]) if len(previous) else 1.0
+        solved = float(newton(gap, start, tol=1e-12, maxiter=100))
+        h = 1e-6 * max(abs(solved), 1.0)
+        derivative = (gap(solved + h) - gap(solved - h)) / (2 * h)
+        frame.loc[period, target] = solved
+        return 1 / derivative if derivative else float("nan")
+
+    def _feeds(self) -> bool:
+        """Dynamic predictions feed on themselves: lags of the target among the regressors, or a transformed left-hand side."""
+        target = self.dependent
+        return (not self._plain()) or any(target in t.expr.variables() for t in self.equation.terms)
+
+    @property
+    def predictive_draws(self) -> Any:
+        """``predictive_draws(data, span, draws=None, seed=None) -> (periods, paths)``: simulated paths of the target
+        over ``span`` (draws x periods x 1), which backtests score as densities. Only for fits that sample a posterior
+        (``BART``): path p follows posterior draw p of the regression function, adds an error drawn with that draw's
+        error variance and, when the equation feeds on itself (lags of the target, or a transformed left-hand side),
+        feeds its own values to its later periods. ``draws`` resamples the posterior draws (default: each once);
+        ``seed`` defaults to the method's."""
+        from ..results import _not_supported
+
+        if not (hasattr(self.model, "draws") and hasattr(self.model, "sigma2")):
+            raise _not_supported(self, "predictive_draws")
+        return self._predictive_draws
+
+    def _predictive_draws(self, data: Dataset, span: Any, draws: int | None = None, seed: int | None = None) -> tuple[pd.PeriodIndex, np.ndarray]:
+        from .._random import generator
+        from ..data import Dataset as _Dataset
+
+        periods = data.frame.index[np.asarray(data.sample_mask(span))]
+        if not len(periods):
+            raise SpecificationError("no periods to forecast in the span")
+        sigma = np.sqrt(np.asarray(self.model.sigma2, dtype=float))
+        total = len(sigma)
+        rng = generator(getattr(self.method, "seed", 0) if seed is None else seed)
+        pick = np.arange(total) if draws is None else rng.choice(total, int(draws), replace=int(draws) > total)
+        n = len(pick)
+        noise = rng.standard_normal((n, len(periods))) * sigma[pick, None]
+        if not self._feeds():  # each period's regressors are observed: draws of the regression function plus errors
+            X = self._features(data).loc[periods]
+            if X.isna().any(axis=None):
+                raise SpecificationError(f"a regressor is missing for {X.index[X.isna().any(axis=1)][0]}")
+            paths = self.model.draws(X.to_numpy(float))[:, pick].T + noise
+            return pd.PeriodIndex(periods), paths[:, :, None]
+        frames = [data.frame.copy() for _ in range(n)]
+        paths = np.empty((n, len(periods)))
+        for i, period in enumerate(periods):
+            rows = np.vstack([self._features(_Dataset(f, data.axes, data.variables)).loc[[period]].to_numpy(float) for f in frames])
+            if not np.all(np.isfinite(rows)):
+                raise SpecificationError(f"a regressor is missing for {period}")
+            values = self.model.draws(rows)[np.arange(n), pick] + noise[:, i]  # path p's rows by its own posterior draw
+            for p, f in enumerate(frames):
+                self._store(f, data, period, float(values[p]))
+                paths[p, i] = float(f.loc[period, self.dependent])
+        return pd.PeriodIndex(periods), paths[:, :, None]
 
     @renamed_arguments(alpha=("coverage", complement))
     @api(version=2)
@@ -576,7 +634,7 @@ class FittedLearner(BackendResult):
             point, slope = self._dynamic(data, data.frame.index[mask])
             se = (self.cv_rmse * slope.abs()).rename("se")
             target = self.dependent
-            feeds = (not self._plain()) or any(target in t.expr.variables() for t in self.equation.terms)
+            feeds = self._feeds()
             if feeds:
                 se.iloc[1:] = np.nan
             actual = data[target].reindex(point.index) if target in data.names else pd.Series(np.nan, index=point.index)

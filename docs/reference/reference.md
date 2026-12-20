@@ -1247,7 +1247,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.optimize.linprog` | and 2 internal helpers |
 | `scipy.optimize.minimize` | FactorModel.fit; SmoothTransitionAR.fit; StateSpace.fit; StochasticFrontier (estimation methods) (estimate); TransferFunction.fit; diffusion; duration_model; garch_in_mean; mixed_logit; osr; pooled_mean_group; varma; and 26 internal helpers |
 | `scipy.optimize.minimize_scalar` | TemporalDisaggregation (_regression); local_whittle; spatial_regression; and 2 internal helpers |
-| `scipy.optimize.newton` | FittedLearner (_dynamic) |
+| `scipy.optimize.newton` | FittedLearner (_store) |
 | `scipy.optimize.root` | and 2 internal helpers |
 | `scipy.signal.lfilter` | and 8 internal helpers |
 | `scipy.signal.lfiltic` | and 2 internal helpers |

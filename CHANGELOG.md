@@ -67,8 +67,10 @@
   by its expanding-window cross-validated RMSE, searched with `tune_learner` and available in the learner race. Its
   prediction is the posterior mean. `posterior_draws(fit, data, span)` gives the posterior draws of the regression
   function period by period (static, the regressors observed), and with `predictive=True` adds the error drawn from
-  the posterior of its variance. Experimental: backtests and dynamic forecasts use the posterior mean only, so no
-  density scores yet.
+  the posterior of its variance. Backtests (and so the learner race's backtests) score its densities from simulated
+  paths (`fit.predictive_draws(data, span)`): each path follows one posterior draw with its own errors and, when the
+  equation has lags of the target or a transformed left-hand side, feeds its own values forward. Experimental;
+  `forecast()` intervals still come from the cross-validated RMSE.
 
 ### Fixed
 

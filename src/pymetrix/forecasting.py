@@ -1324,7 +1324,7 @@ def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: st
         return pd.DataFrame({name: p}), pd.DataFrame({name: np.nan}, index=p.index), None
     if hasattr(fit, "predictive_draws"):
         periods, paths = fit.predictive_draws(data, span)
-        names = list(fit.variables)
+        names = list(getattr(fit, "variables", None) or [variable or fit.dependent])  # a single equation's (a BART learner's)
         means = pd.DataFrame(paths.mean(axis=0), index=periods, columns=names)
         sds = pd.DataFrame(paths.std(axis=0, ddof=1), index=periods, columns=names)
         return means, sds, {v: pd.DataFrame(paths[:, :, j].T, index=periods) for j, v in enumerate(names)}
@@ -2180,7 +2180,7 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
 
     Each forecast keeps its predictive standard deviation (``sd``) and its density is scored against the outcome
     (``log score``, ``crps``, ``pit``): as a normal, or from the simulated draws of fits that make them (Bayesian
-    VARs). See ``density_scores`` and ``evaluation``.
+    VARs, BART learners). See ``density_scores`` and ``evaluation``.
 
     A logit or probit equation forecasts the probability of the event from its regressors in each target period (so
     lag them for genuine forecasts): each row's ``log score`` is the log of the probability given to what happened, and
