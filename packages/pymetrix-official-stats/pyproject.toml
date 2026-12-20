@@ -22,6 +22,9 @@ Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest>=9.0.3"]
+# SDMX structures, validation against them and SDMX-CSV/SDMX-ML output (pymetrix_official_stats.sdmx; a trial,
+# docs/design/pysdmx-trial.md): pysdmx (BIS, Apache-2.0) with its pandas and XML extras, tested at 1.24.0
+sdmx = ["pysdmx[data,xml]>=1.24,<2"]
 
 # importing the package registers everything: its recorded calls and example datasets; one entry point per group it
 # extends (dialogs, views, a workspace, a menu and report templates come in later phases)
