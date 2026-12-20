@@ -221,7 +221,7 @@ class TuneLearner(_Call):
     grid: Annotated[str, Widget("text", help="each setting searched with its values, e.g. min_leaf=[2, 5, 10], max_features=[0.5, 1.0]")]
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     method: Annotated[Literal["RandomForest", "ExtraTrees", "DecisionTree", "GradientBoosting", "LightGBM", "XGBoost", "NeuralNetwork",
-                              "NearestNeighbours", "SupportVectorMachine", "RandomForestClassifier", "ExtraTreesClassifier",
+                              "NearestNeighbours", "SupportVectorMachine", "PLS", "RandomForestClassifier", "ExtraTreesClassifier",
                               "DecisionTreeClassifier", "GradientBoostingClassifier", "LightGBMClassifier", "XGBoostClassifier",
                               "NearestNeighboursClassifier", "SupportVectorClassifier"], Widget(
         "choice", help="the learner (regression) or classifier (a binary or categorical outcome) whose settings are searched")] = "RandomForest"

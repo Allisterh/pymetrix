@@ -1120,7 +1120,7 @@ eq = Equation("dgdp ~ dgdp[-1] + spread[-1] + pmi[-1] + dcredit[-1] + oil[-1]")
 eq.fit(data, method=Lasso())              # the penalty by time-series cross-validation
 eq.fit(data, method=Ridge(alpha=50))      # or given
 eq.fit(data, method=ElasticNet(l1_ratio=0.5)); eq.fit(data, method=Bagging())
-gb = eq.fit(data, method=GradientBoosting())     # also RandomForest, NeuralNetwork, NearestNeighbours
+gb = eq.fit(data, method=GradientBoosting())     # also RandomForest, NeuralNetwork, NearestNeighbours, PLS
 gb.summary(); gb.importance()                    # cross-validated error; permutation importance
 gb.forecast(data, ("2025Q1", "2025Q4"), dynamic=True)
 backtest(gb, data, ("2015Q1", "2022Q4"), horizon=1)

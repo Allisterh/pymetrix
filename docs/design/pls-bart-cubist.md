@@ -1,6 +1,6 @@
 # Partial least squares, BART and Cubist: where each can live
 
-> **Status (20 December 2026).** Decided, nothing built. This settles the licence questions left open by
+> **Status (20 December 2026).** Decided; PLS built, BART and Cubist not. This settles the licence questions left open by
 > recommendation 7 of the IMFNow evaluation (`research/imfnow-evaluation.md` at the repository's root). IMFNow, the
 > IMF's nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026), has sparse PLS, BART and Cubist rules in
 > its default suite of learners; pymetrix has none of the three. IMFNow is GPL-3, so nothing here may be taken from
@@ -28,14 +28,13 @@ Each library's licence from its PyPI metadata and the licence files in its sourc
 
 ## 3. Decisions
 
-1. **PLS goes in the core**, in `pymetrix.ext.sklearn` beside the elastic net: `PLS(components=2, scale=True,
-   folds=5)` wrapping `sklearn.cross_decomposition.PLSRegression`, with the usual expanding-window cross-validation
-   and a `components` grid for `tune_learner`. It is plain PLS: IMFNow's is *sparse* PLS (a lasso penalty on the
-   weights), which scikit-learn does not offer; sparse PLS stays a known gap until a suitably licensed library
-   or our own code is chosen. PLS gives
-   coefficients on the standardised regressors but no standard errors (like the other penalised fits), so its
-   dynamic forecasts carry the shocks only, as for Ridge, Lasso and ElasticNet since the
-   fix listed under Unreleased in the changelog.
+1. **PLS goes in the core (built 20 December 2026)**, in `pymetrix.ext.sklearn`: `PLS(components=2, folds=5,
+   scale=True)` wrapping `sklearn.cross_decomposition.PLSRegression` as a learner (a `FittedLearner`, like the
+   forests and nearest neighbours), with the usual expanding-window cross-validation, whose RMSE is its forecast
+   standard error, and a `components` grid for `tune_learner`. `fit.coefficients()` gives its coefficients on the
+   original regressors, without standard errors. It is plain PLS: IMFNow's is *sparse* PLS (a lasso penalty on the
+   weights), which scikit-learn does not offer; sparse PLS stays a known gap until a suitably licensed library or
+   our own code is chosen.
 2. **BART goes in the core as an optional extra, on stochtree**: a `[bart]` extra (`stochtree>=0.4.5`), the
    learner in a new `pymetrix.ext.bart` loaded only when the library is installed, as LightGBM and XGBoost are.
    stochtree is MIT, its bundled C++ is permissive or weak copyleft on unmodified headers (Eigen's MPL-2.0 binds

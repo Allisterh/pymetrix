@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-480 checks of 278 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+481 checks of 279 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -312,6 +312,7 @@ Each row is one test that checks an estimator or function against something outs
 | `PerfectForesight` | Newton period by period on a backward-looking model | solved path | default | `packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_equals_newton_on_a_backward_model` |  |
 | `PerfectForesight` | closed form (the analytic forward solution) | solved path | 1e-10 | `packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_matches_the_analytic_forward_solution` |  |
 | `periodogram` | scipy.signal periodogram and Welch | periodogram and spectral estimates | 1e-10 | `tests/test_spectral.py::test_the_periodogram_and_spectra` |  |
+| `PLS` | scikit-learn PLSRegression, fitted directly on the same folds | in-sample predictions and cross-validated RMSE for one to five components, scaled or not | 1e-12 | `tests/test_pls.py::test_pls_is_scikit_learn_on_the_same_folds` | ml |
 | `Poisson` | statsmodels Logit, Probit, Poisson | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_single_equation.py::test_ml_matches_statsmodels` |  |
 | `poisson_autoregression` | the likelihood by hand and recovery from simulation | log likelihood; parameters within 3 s.e. | 1e-10 | `tests/test_count_series.py::test_poisson_autoregression` |  |
 | `policy_rules` | hand calculation of each rule's formula (Monetary Policy Report, July 2026, Box 4, Table A; inertial rule: the Board's policy-rules page, March 2018) | Taylor, balanced-approach, inertial, first-difference and custom prescriptions on six quarters | 1e-12 | `tests/test_policy_rules.py::test_each_rule_by_hand` |  |

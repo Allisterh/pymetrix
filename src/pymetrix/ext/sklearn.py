@@ -66,7 +66,7 @@ PLUGIN = PluginInfo(
 )
 
 __all__ = ["Bagging", "DecisionTree", "ElasticNet", "ExtraTrees", "FittedLearner", "GradientBoosting", "Lasso", "NearestNeighbours",
-           "NeuralNetwork", "RandomForest", "Ridge", "SupportVectorMachine", "time_series_folds", "tree_table"]
+           "NeuralNetwork", "PLS", "RandomForest", "Ridge", "SupportVectorMachine", "time_series_folds", "tree_table"]
 
 _FOLDS = Widget("number", min=2, max=20, advanced=True, help="cross-validation windows (expanding, each validated on the periods after it)")
 
@@ -450,6 +450,19 @@ class FittedLearner(BackendResult):
                             f"Cross-validation: {self.method.folds} expanding windows, each validated on the periods after it. "
                             "In-sample fit flatters flexible learners: judge them by the cross-validated error.",
                             "Forecast standard errors are the cross-validated RMSE (one step ahead)."))
+
+    def coefficients(self) -> pd.Series:
+        """The coefficients of a linear learner (partial least squares) on the original regressors, with the constant
+        (``const``): the fit is const + X b. No standard errors. Other learners have none: see ``importance()``."""
+        model = self.model
+        if not hasattr(model, "coef_") or not hasattr(model, "intercept_"):
+            raise SpecificationError(f"{self.method.label} has no coefficients: see importance() or shap_values()")
+        b = np.asarray(model.coef_, dtype=float).reshape(-1)
+        const = float(np.asarray(model.intercept_, dtype=float).reshape(-1)[0])
+        centre = getattr(model, "_x_mean", None)  # PLSRegression applies coef_ to the centred regressors
+        if centre is not None:
+            const -= float(np.asarray(centre, dtype=float) @ b)
+        return pd.Series([const, *b], index=["const", *self.names], name="coefficient")
 
     def importance(self, reps: int = 10, seed: int = 0) -> Table:
         """Permutation importance: how much the in-sample squared error rises when each regressor is shuffled."""
@@ -896,6 +909,60 @@ class NearestNeighbours:
 
 
 @dataclass(frozen=True)
+class PLS:
+    """Partial least squares: a regression on a few components of the regressors, each chosen for its covariance with the outcome.
+
+    Where principal components summarise the regressors alone, PLS's components are the directions of the
+    (standardized) regressors most correlated with the outcome, one after another, each uncorrelated with the ones
+    before; the outcome is then regressed on the first few. With many correlated indicators and a short sample this
+    regularises the fit, as ridge regression and principal components regression do, though unlike them it can
+    lengthen the coefficients in some directions (Butler and Denham 2000). Components sets how many are kept: fewer
+    regularise more; as many as the regressors is least squares. It is linear: its
+    coefficients on the original regressors are in ``fit.coefficients()``, without standard errors. Judge it, like
+    the other learners, by the cross-validated RMSE in the summary (expanding windows, each tested on later periods),
+    which is also the forecast standard error; search the components with ``tune_learner``. Plain PLS, not sparse
+    PLS (which also sets some weights to zero).
+    """
+
+    maturity: ClassVar[str] = "beta"
+    label: ClassVar[str] = "Partial least squares"
+    kind: ClassVar[str] = "learner"
+    topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)
+    references: ClassVar[tuple[str, ...]] = (
+        "Wold, H. (1966). Estimation of principal components and related models by iterative least squares. In P. R. Krishnaiah (ed.), Multivariate Analysis, 391-420. Academic Press.",
+        ("Hastie, T., Tibshirani, R. and Friedman, J. (2009). The Elements of Statistical Learning, 2nd ed., section 3.5.2, \"Partial least squares\". Springer. doi:10.1007/978-0-387-84858-7"),
+        "Butler, N. A. and Denham, M. C. (2000). The peculiar shrinkage properties of partial least squares regression. Journal of the Royal Statistical Society: Series B 62(3), 585-593.",
+    )
+    requires: ClassVar[tuple[str, ...]] = ("sklearn",)
+    wraps: ClassVar[str] = "sklearn.cross_decomposition.PLSRegression"
+    adapter_spec: ClassVar[AdapterSpec] = specs.PLS
+
+    components: Annotated[int, Widget("number", min=1, max=100, help="the components kept: fewer shrink more; at most the number of regressors")] = 2
+    folds: Annotated[int, _FOLDS] = 5
+    scale: Annotated[bool, Widget("checkbox", advanced=True, help="standardize the regressors and the outcome first (usual)")] = True
+    max_iter: Annotated[int, Widget("number", min=10, max=100_000, advanced=True, help="the most iterations of each component's power method")] = 500
+
+    backend_options: Annotated[BackendOptions, Widget("", advanced=True, help="other scikit-learn arguments of the estimator")] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        check_backend_options(self)
+        if isinstance(self.components, bool) or int(self.components) != self.components or int(self.components) < 1:
+            raise SpecificationError(f"components is a whole number, at least 1; not {self.components!r}")
+
+    def _model(self, run: Any) -> Any:
+        more = _changed(self, {"scale": ("scale", True), "max_iter": ("max_iter", 500)})
+        return run.call("model", require("sklearn.cross_decomposition").PLSRegression, n_components=int(self.components), **more)
+
+    def estimate(self, eq: Equation, data: Dataset, *, span: Any = None, where: Any = None, weights: Any = None, missing: str = "drop") -> FittedLearner:
+        try:
+            return _learn(self, eq, data, span, where, weights, missing)
+        except ValueError as exc:  # scikit-learn's: n_components must be at most the number of regressors
+            if "n_components" not in str(exc):
+                raise
+            raise SpecificationError(f"{self.components} components: keep at most as many as the regressors") from None
+
+
+@dataclass(frozen=True)
 class DecisionTree:
     """A single regression tree: the sample split again and again on one regressor at a time, each leaf predicting its periods' mean.
 
@@ -1061,7 +1128,7 @@ class SupportVectorMachine:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
-for _cls in (Ridge, Lasso, ElasticNet, RandomForest, GradientBoosting, NeuralNetwork, NearestNeighbours, DecisionTree, ExtraTrees,
+for _cls in (Ridge, Lasso, ElasticNet, RandomForest, GradientBoosting, NeuralNetwork, NearestNeighbours, PLS, DecisionTree, ExtraTrees,
              SupportVectorMachine):
     register("methods", _cls, plugin=PLUGIN)
 register("methods", Bagging)  # needs only NumPy
