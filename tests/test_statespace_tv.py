@@ -241,3 +241,11 @@ def test_refusals() -> None:
         system.smooth(y)
     with pytest.raises(SpecificationError, match="kind is"):
         system.loglike(tv.disaggregation_data(C, np.ones(11)), kind="exact")
+
+
+def test_dialog_writes_the_engine() -> None:
+    from pymetrix.commands.disaggregation import Disaggregate
+
+    assert "engine='state-space'" in Disaggregate("y ~ c", "a", engine="state-space").to_code()
+    assert "engine" not in Disaggregate("y ~ c", "a", method="denton", engine="state-space").to_code()  # hidden for Denton
+    assert "engine" not in Disaggregate("y ~ c", "a").to_code()
