@@ -1,10 +1,15 @@
 name: windows installer
 
 # Builds PyMetrix's setup for Windows (pymetrix-setup-<version>.exe, installer/windows/pymetrix.iss) for a pymetrix
-# version already on PyPI, then tries it on the Windows runner the way a person would use it: installs it silently for
-# this account, checks the folder, shortcuts and Apps entry, starts the app (offscreen) from the environment the
-# shortcut runs, runs a newer setup over an older one (an in-place upgrade), uninstalls it and checks that nothing is
-# left, and keeps the setup as the artifact "windows-installer". It publishes nothing.
+# version already on PyPI, then tries it on the Windows runner the way a person would use it. First the add-ins page's
+# data is worked out (installer/windows/plugins.py, with the setup's own Python: the plugins on PyPI, what each brings
+# in, their sizes, and the versions the setup installs), so it is as current as the setup it goes into. Then: a
+# silent install with one plugin left out, a newer setup run over it (it stays out), the setup again adding it and
+# removing another (with what only that one needed); the installed versions are the measured ones and the size
+# estimate is within 20% of the folder's size. It checks the folder, shortcuts and Apps entry, starts the app
+# (offscreen) from the environment the shortcut runs, uninstalls it and checks that nothing is left, clicks through
+# the wizard to the add-ins page (its estimate must follow the ticks), and keeps the setup as the artifact
+# "windows-installer". It publishes nothing.
 # release.yml calls it (workflow_call) for package pymetrix once PyPI has the release, and attaches the setup to the
 # GitHub release beside the sdist and wheel. Started by hand (Actions > windows installer > Run workflow) it builds
 # the version given, or src/pymetrix/_version.py's.
@@ -283,13 +288,17 @@ jobs:
               Start-Sleep -Seconds 2
               $first = Total $w
               if ($first) { break }
-              $names = (All $w | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' | '
-              Write-Output "page $step`: $($names.Substring(0, [Math]::Min(200, $names.Length)))"
-              $accept = All $w | Where-Object { $_.Current.Name -replace '&', '' -like 'I accept*' } | Select-Object -First 1
+              $names = ((All $w | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' | ') -replace '\s+', ' '
+              Write-Output "page $step`: $($names.Substring(0, [Math]::Min(160, $names.Length)))"
+              $accept = All $w | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::RadioButton -and ($_.Current.Name -replace '&', '') -like 'I accept*' } | Select-Object -First 1
               if ($accept) { $accept.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
-              $next = All $w | Where-Object { $_.Current.Name -replace '&', '' -match '^Next' } | Select-Object -First 1
-              if (-not $next) { All $w | ForEach-Object { "  [$($_.Current.ControlType.ProgrammaticName)] $($_.Current.ClassName) '$($_.Current.Name)'" }; throw "no Next button" }
-              $next.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+              elseif ($names -like '*License Agreement*') { $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%a') }
+              $next = All $w | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and ($_.Current.Name -replace '&', '') -match '^Next' } | Select-Object -First 1
+              if ($next) { $next.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+              else {  # the button's accelerator, Alt+N
+                All $w | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button } | ForEach-Object { "  button '$($_.Current.Name)'" }
+                $w.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('%n')
+              }
             }
             if (-not $first) { throw "the add-ins page did not come" }
             Write-Output "all ticked: $first"
