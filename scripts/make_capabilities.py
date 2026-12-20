@@ -320,9 +320,11 @@ GROUPS: dict[str, Group] = {
     "mixedfreq": Group(
         "Mixed-frequency econometrics (plugin, experimental)",
         modules=("pymetrix_mixedfreq",),
-        commands=("FitMixedFrequencyRegression", "FitMixedFrequencyECM"),
+        commands=("FitMixedFrequencyRegression", "FitMixedFrequencyECM", "FitAnnualTargetDFM"),
         examples=(Example("A quarterly dynamic regression estimated from annual data",
                           "pymetrix_mixedfreq.MixedFrequencyRegression", "topic:mixed-frequency-regression"),
+                  Example("Quarterly GDP components never measured quarterly, from a factor model",
+                          "pymetrix_mixedfreq.AnnualTargetDFM", "topic:mixed-frequency-regression"),
                   Example("The annual ARMA a quarterly ARMA implies", "pymetrix_mixedfreq.aggregate_arma",
                           "topic:mixed-frequency-regression"),
                   Example("Monte Carlo: interpolate-then-estimate against the mixed-frequency likelihood",

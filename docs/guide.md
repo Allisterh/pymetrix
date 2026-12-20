@@ -2137,6 +2137,32 @@ likelihood's intervals have their nominal coverage; on annual data alone its est
 rho, with a Monte Carlo standard error of 0.05), and the indicator cuts the error by two thirds. Coverage has a Monte
 Carlo standard error of about 0.015 at 200 replications. This is one design; other parameter values can differ.
 
+**GDP that has never been measured quarterly.** Where the national accounts are annual only, `AnnualTargetDFM`
+estimates quarterly components from the common factors of high-frequency indicators (stationary ones: growth rates,
+surveys), with any ragged edge:
+
+```python
+from pymetrix_mixedfreq import AnnualTargetDFM, example_economy
+
+annual, quarterly, truth = example_economy()       # simulated: annual cons, inv, gov (from year 6) and gdp
+fit = AnnualTargetDFM(["cons", "inv", "gov"], ["x1", "x2", "x3", "x4", "x5", "x6"], total="gdp").fit(annual, quarterly)
+fit.series; fit.sd                                   # quarterly cons, inv, gov and gdp, and their uncertainty
+fit.draws(500)                                       # paths that meet every annual value and gdp = cons + inv + gov
+```
+
+Each component is mu_j + gamma_j' f[t] + its own AR(1) part, in levels or (`form="differences"`, the default, for
+trending levels) in changes. Its quarters add up to its annual values, and the components add up to the total in
+every quarter and every draw. Years with GDP but no breakdown still count. A component or GDP measured quarterly for
+part of the sample is matched exactly there, after a check that it agrees with the annual values. Estimation has two
+steps (Doz, Giannone and Reichlin 2011):
+
+1. the factors by principal components of the standardised indicators, with missing values filled iteratively;
+2. the components' loadings, AR(1) parts and variances by maximum likelihood, with the factors as states.
+
+With the loading fixed at zero the model is Chow-Lin (levels) or Fernandez with a trend (differences), and the tests
+check both to 1e-9. On the simulated economy (16 years, 4 indicators, three seeds), the errors in quarterly GDP
+changes were 0.53 to 0.61 times those of Fernandez without indicators.
+
 `aggregate_arma(ar=[0.8], k=4)` and `aggregate_var(A, Sigma, k=3)` give the low-frequency process that a high-frequency
 one implies when it is observed as sums, averages or single periods. A quarterly AR(1) summed to years is an
 ARMA(1, 1) with AR 0.8^4 (Amemiya and Wu 1972; Brewer 1973; Lutkepohl 1987; Marcellino 1999). For a VAR(1) the result

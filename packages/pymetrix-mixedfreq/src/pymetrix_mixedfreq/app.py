@@ -9,6 +9,7 @@ import pandas as pd
 from pymetrix.extension import Command, Ref, Widget, add_help_topic, api, command, frame_table, make_call, register_view
 
 from .aggregation import AggregatedARMA, AggregatedVAR
+from .dfm import AnnualTargetDFM, FittedAnnualTargetDFM
 from .experiment import RecoveryExperiment
 from .regression import BootstrapResult, FittedMixedFrequency, MixedFrequencyECM, MixedFrequencyRegression
 
@@ -26,6 +27,9 @@ REFERENCES = (
     "Marcellino, M. (1999). Some consequences of temporal aggregation in empirical analysis. Journal of Business & Economic Statistics 17(1), 129-136. doi:10.1080/07350015.1999.10524802",
     "Durbin, J. and Koopman, S. J. (2002). A simple and efficient simulation smoother for state space time series analysis. Biometrika 89(3), 603-616.",
     "de Jong, P. (1991). The diffuse Kalman filter. Annals of Statistics 19(2), 1073-1083. doi:10.1214/aos/1176348139",
+    "Doz, C., Giannone, D. and Reichlin, L. (2011). A two-step estimator for large approximate dynamic factor models based on Kalman filtering. Journal of Econometrics 164(1), 188-205. doi:10.1016/j.jeconom.2011.02.012",
+    "Stock, J. H. and Watson, M. W. (2002). Macroeconomic forecasting using diffusion indexes. Journal of Business & Economic Statistics 20(2), 147-162. doi:10.1198/073500102317351921",
+    "Proietti, T. and Moauro, F. (2006). Dynamic factor analysis with non-linear temporal aggregation constraints. Journal of the Royal Statistical Society C 55(2), 281-300. doi:10.1111/j.1467-9876.2006.00535.x",
 )
 
 add_help_topic("mixed-frequency-regression", "Mixed-frequency regression and ECMs (pymetrix-mixedfreq)", """
@@ -64,6 +68,13 @@ add_help_topic("mixed-frequency-regression", "Mixed-frequency regression and ECM
     was noisy (RMSE 0.25, against 0.13 for interpolation); with the indicator, the joint estimate was best on every
     count (rho RMSE 0.08, coverage 95%). One design, one set of parameters: run the experiment on yours.
 
+    **GDP never measured quarterly.** `AnnualTargetDFM(["cons", "inv", "gov"], indicators, total="gdp")` estimates
+    quarterly components from the common factors of high-frequency indicators: each component's quarters add up to its
+    annual values, the components to the total in every quarter, and years with GDP but no breakdown still count. The
+    factors come from principal components (two steps, Doz, Giannone and Reichlin 2011); with the loading fixed at
+    zero it is Chow-Lin (levels) or Fernandez with a trend (differences), and the tests check both to 1e-9.
+    `example_economy()` simulates such an economy, with the truth to compare.
+
     **Temporal aggregation of processes.** `aggregate_arma(ar=[0.8], k=4)` gives the annual ARMA a quarterly AR(1)
     summed to years implies (ARMA(1, 1) with AR 0.8^4), `aggregate_var([A], Sigma, k=3, conversion="last")` the
     quarterly process a monthly VAR implies (for a VAR(1), the exact VARMA(1, 1); `projection(p)` the best VAR(p)):
@@ -77,6 +88,10 @@ def _fitted(fit: FittedMixedFrequency) -> list[tuple[str, Any]]:
 
 register_view(FittedMixedFrequency, _fitted)
 register_view(BootstrapResult, lambda b: [("Summary", b.summary())])
+register_view(FittedAnnualTargetDFM, lambda f: [("Summary", f.summary()),
+                                                ("Series", frame_table(f.series, "Each component and the total, by period")),
+                                                ("Standard deviations", frame_table(f.sd, "Given the data")),
+                                                ("Loadings", frame_table(f.loadings(), "The indicators' loadings (standardised)"))])
 register_view(RecoveryExperiment, lambda r: [("Summary", r.summary())])
 register_view(AggregatedARMA, lambda a: [("Summary", a.summary()), ("Autocovariances", frame_table(a.autocovariance_frame()))])
 register_view(AggregatedVAR, lambda v: [("Projection VAR(1)", frame_table(pd.DataFrame(v.projection(1)[0][0]),
@@ -104,6 +119,15 @@ def fit_mixed_frequency_ecm(low: Any, high: Any, formula: str, *, short_run: str
     """A mixed-frequency error-correction model (the dialog's call): ``MixedFrequencyECM(...).fit(low, high)``."""
     return MixedFrequencyECM(formula, short_run=short_run, constant=constant, errors=errors, indicators=indicators,
                              conversion=conversion).fit(low, high)
+
+
+@api("mixedfreq:annual_target_dfm")
+def fit_annual_target_dfm(low: Any, high: Any, components: Any, indicators: Any, *, total: str | None = None,
+                          factors: int = 1, form: str = "differences", errors: str = "ar1",
+                          conversion: str | None = None) -> FittedAnnualTargetDFM:
+    """An annual-target dynamic factor model (the dialog's call): ``AnnualTargetDFM(...).fit(low, high)``."""
+    return AnnualTargetDFM(components, indicators, total=total, factors=factors, form=form, errors=errors,
+                           conversion=conversion).fit(low, high)
 
 
 _CONVERSION = Literal["from the series' measure", "sum", "average", "first", "last"]
@@ -203,6 +227,62 @@ class FitMixedFrequencyECM(Command):
         return make_call("mixedfreq:ecm", output=self.name, recorded_by=self.command_id, low=Ref(self.low),
                          high=Ref(self.high), formula=self.formula, short_run=self.short_run.strip() or None,
                          constant=bool(self.constant), errors=self.errors, indicators=_names(self.indicators),
+                         conversion=None if self.conversion.startswith("from") else self.conversion)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Mixed frequency/Annual-target factor model...", id="mixedfreq:dfm_dialog")
+@dataclass(frozen=True)
+class FitAnnualTargetDFM(Command):
+    """Estimate quarterly (or monthly) GDP components that have only ever been measured annually, from the common
+    factors of a panel of high-frequency indicators.
+
+    Each component follows the factors plus its own AR(1) part; its periods add up to its annual values, and the
+    components add up to the total in every period. The factors come from principal components of the standardised
+    indicators (missing values filled iteratively), the components' loadings from maximum likelihood with the factors
+    as states. Indicators should be stationary (growth rates, surveys). Experimental.
+    """
+
+    dialog_title: ClassVar[str] = "Annual-target dynamic factor model"
+    maturity: ClassVar[str] = "experimental"
+    topics: ClassVar[tuple[str, ...]] = ("mixed-frequency-regression",)
+    example: ClassVar[str] = """
+        from pymetrix_mixedfreq import AnnualTargetDFM, example_economy
+
+        annual, quarterly, truth = example_economy(years=16, indicators=4)
+
+        fit = AnnualTargetDFM(["cons", "inv", "gov"], ["x1", "x2", "x3", "x4"], total="gdp").fit(annual, quarterly)
+        fit.summary(); fit.series; fit.draws(100)
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("Summary", "the components' loadings, AR(1) and variances, their constants, the experimental note"),
+        ("Series", "each component and the total by period; they add up to the annual values and to each other"),
+        ("Standard deviations", "of each series given the data"),
+        ("Loadings", "the indicators' loadings on the factors"))
+
+    components: Annotated[str, Widget("text", label="Components", help="the annual series to disaggregate, separated by commas")]
+    indicators: Annotated[str, Widget("text", label="Indicators", help="the high-frequency indicators, separated by commas")]
+    low: Annotated[str, Widget("object", source="Dataset", label="Low-frequency data", help="the components' annual values")]
+    high: Annotated[str, Widget("object", source="Dataset", label="High-frequency data", help="the indicators")] = "data"
+    total: Annotated[str, Widget("text", label="Total", help="the annual series equal to the components' sum (empty: none)")] = ""
+    factors: Annotated[int, Widget("number", min=1, max=10, label="Factors", help="the number of common factors")] = 1
+    form: Annotated[Literal["differences", "levels"], Widget("choice", label="Form",
+                                                             help="differences: the factors drive the components' "
+                                                                  "changes (trending levels); levels: their levels")] = "differences"
+    errors: Annotated[Literal["ar1", "white"], Widget("choice", label="Own part", help="each component's own part: AR(1) or white noise")] = "ar1"
+    conversion: Annotated[_CONVERSION, Widget("choice", advanced=True, label="Aggregation",
+                                              help="how the annual values add up the periods")] = "from the series' measure"
+    name: str = "dfm"
+
+    def to_call(self) -> Any:
+        return make_call("mixedfreq:annual_target_dfm", output=self.name, recorded_by=self.command_id, low=Ref(self.low),
+                         high=Ref(self.high), components=_names(self.components), indicators=_names(self.indicators),
+                         total=self.total.strip() or None, factors=int(self.factors), form=self.form, errors=self.errors,
                          conversion=None if self.conversion.startswith("from") else self.conversion)
 
     def run(self, session: Session) -> Any:
