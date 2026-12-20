@@ -453,6 +453,7 @@ Nowcasting & mixed frequency,nowcast_refresh,function,pymetrix,
 Nowcasting & mixed frequency,nowcast_tracking,function,pymetrix,yes
 Nowcasting & mixed frequency,QuantileBridge,class,pymetrix,yes
 Nowcasting & mixed frequency,select_predictors,function,pymetrix,yes
+Nowcasting & mixed frequency,SteadyStatePrior,class,pymetrix,
 Nowcasting & mixed frequency,surveillance_heatmap,function,pymetrix,yes
 Nowcasting & mixed frequency,SurveillanceSpec,class,pymetrix,
 Nowcasting & mixed frequency,TargetedPredictors,class,pymetrix,yes
@@ -700,13 +701,19 @@ Text as data (plugin),TextTopicShares,dialog,Text → Topic shares…,
 Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.aggregate_arma,function,pymetrix-mixedfreq,yes
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.aggregate_var,function,pymetrix-mixedfreq,yes
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.AnnualTargetDFM,class,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.arma_autocovariances,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_countries,function,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_data,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_economy,function,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyECM,class,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyRegression,class,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MultiCountryBVAR,class,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.recovery_experiment,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",FitAnnualTargetDFM,dialog,Mixed frequency → Annual-target factor model…,
 "Mixed-frequency econometrics (plugin, experimental)",FitMixedFrequencyECM,dialog,Mixed frequency → Error-correction model…,
 "Mixed-frequency econometrics (plugin, experimental)",FitMixedFrequencyRegression,dialog,Mixed frequency → Dynamic regression…,
+"Mixed-frequency econometrics (plugin, experimental)",FitMultiCountryBVAR,dialog,Mixed frequency → Multi-country BVAR…,
 "Reporting, reproducibility & translation",clear_usage,function,pymetrix,
 "Reporting, reproducibility & translation",coefficient_figure,function,pymetrix,
 "Reporting, reproducibility & translation",count_usage,function,pymetrix,

@@ -2169,6 +2169,27 @@ ARMA(1, 1) with AR 0.8^4 (Amemiya and Wu 1972; Brewer 1973; Lutkepohl 1987; Marc
 is the exact VARMA(1, 1), and `projection(p)` gives the best VAR(p). These show what annual estimates of a quarterly
 model can and cannot reveal.
 
+**Many countries with short samples.** `MultiCountryBVAR` fits a VAR for each country and draws the countries' slope
+coefficients from a common normal distribution, beta_i ~ N(beta_bar, lambda D), with D the Minnesota scales (an
+exchangeable prior, Jarocinski 2010). The tightness lambda is estimated from the data (an inverse-gamma prior,
+`lambda_prior=(1, 0.1)`) or held with `shrinkage=`; near zero it is one pooled VAR, large it is each country's own
+estimate. Constants are not pooled. A country with a short sample is pulled further towards the common mean:
+
+```python
+from pymetrix_mixedfreq import MultiCountryBVAR, example_countries
+
+panel = example_countries()                          # six countries, C1 and C2 with five years, the others twenty
+fit = MultiCountryBVAR(["gdp", "inflation"], lags=1).fit(panel)        # or a dict {country: Dataset}
+fit.shrinkage(); fit.mean_coefficients(); fit.coefficients("C1"); fit.distances()
+fit.prior_sensitivity()                              # refit with lambda at 0.001 to 10: how much the prior decides
+```
+
+It is a reduced form: pooling identifies no structural shock, and any identification (a Cholesky order, sign
+restrictions) is a separate step on each country's draws. The Gibbs sampler is checked by Geweke's (2004)
+joint-distribution test (which fails at z = -16 when the tightness's conditional is made wrong on purpose), and by its
+limits: with lambda at 1e-6 the countries' slopes agree to 0.01, and at 1e4 they equal each country's least squares.
+It needs no dependency beyond NumPy and SciPy.
+
 ### Many indicators, few years: penalties, sparse Chow-Lin and averages
 
 With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the

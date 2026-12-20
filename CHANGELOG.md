@@ -47,6 +47,19 @@
   Carlo: over 200 replications interpolating first gave rho and beta biases of -0.09 and +0.16 with 95% coverage of
   0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
   has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.21).
+- **`MixedFrequencyBVAR` beyond months and quarters**: months with years and quarters with years (the frequencies are
+  read from the data), `aggregation="sum"` beside "mean" and "growth" (`aggregation_weights(aggregation, k)` gives the
+  weights; growth is the triangle 1..k..1 over k^2), the Minnesota prior's sum-of-coefficients and
+  initial-observation dummies, and a new `SteadyStatePrior` (Villani 2009) on the VAR's unconditional mean, with
+  `FittedMixedFrequencyBVAR.steady_state()`. The steady-state sampler is checked by Geweke's (2004) joint-distribution
+  test.
+- **`AnnualTargetDFM`** (plugin `pymetrix-mixedfreq`, experimental): quarterly components of a total never measured
+  quarterly, from the common factors of high-frequency indicators, adding up to their annual values and to the total
+  in every quarter and draw; ragged edges and partly quarterly components allowed. With the loadings at zero it equals
+  Chow-Lin and Fernandez with a trend to 1e-9. `example_economy()` simulates the case.
+- **`MultiCountryBVAR`** (plugin `pymetrix-mixedfreq`, experimental): a VAR per country with an exchangeable
+  hierarchical prior (Jarocinski 2010) and estimated tightness, by Gibbs sampling checked with Geweke's test;
+  `prior_sensitivity()` refits across the tightness. A reduced form only. `example_countries()` simulates a panel.
 
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
