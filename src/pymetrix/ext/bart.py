@@ -77,6 +77,10 @@ class _StochtreeCore:
                   **{k: v for k, v in self.other.items() if k in _FOREST_KEYS}}
         general = {"random_seed": int(self.random_seed), "num_threads": int(self.num_threads),
                    **{k: v for k, v in self.other.items() if k not in _FOREST_KEYS}}
+        if len(y) <= 2 * int(self.min_samples_leaf):  # stochtree's own check, said in pymetrix's terms
+            raise SpecificationError(f"BART with min_leaf={int(self.min_samples_leaf)} needs more than "
+                                     f"{2 * int(self.min_samples_leaf)} observations in each estimation, counting the "
+                                     f"cross-validation's first window; {len(y)} here: lower min_leaf or start later")
         model = require("stochtree").BARTModel()
         model.sample(X_train=np.array(X, dtype=float), y_train=np.array(y, dtype=float), num_gfr=int(self.num_gfr),  # copies: stochtree
                      num_burnin=int(self.num_burnin), num_mcmc=int(self.num_mcmc),  # refuses read-only arrays

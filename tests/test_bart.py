@@ -228,3 +228,10 @@ def test_posterior_intervals_are_refused_without_a_posterior(data, fit):
     session.run(run)
     np.testing.assert_allclose(session["forecast"].frame["se"],
                                fit.forecast(data, ("2015Q1", "2015Q4"), uncertainty="simulation", seed=3).frame["se"])
+
+
+def test_too_few_observations_for_the_leaf_size_are_refused_clearly(data):
+    short = data.frame.iloc[:12]
+    with pytest.raises(SpecificationError, match="min_leaf=5 needs more than 10 observations"):
+        Equation(FORMULA).fit(Dataset.from_frame(short), method=BART(folds=4, **SETTINGS))
+    Equation(FORMULA).fit(Dataset.from_frame(short), method=BART(folds=2, min_leaf=1, **SETTINGS))  # first window of 4: fits

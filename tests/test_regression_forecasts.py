@@ -393,3 +393,28 @@ def test_backtest_dialog_with_a_logit():
     by_api = backtest(s["fit"], s["data"], ("2006Q1", "2010Q4"), horizon=1, label="fit")
     pd.testing.assert_frame_equal(s["bt"].errors, by_api.errors)
     assert s["bt"].errors["density"].eq("probability").all()
+
+
+def test_a_penalised_fit_with_more_coefficients_than_residual_degrees_of_freedom():
+    """An elastic net keeping as many coefficients as observations (an early window of a backtest with many
+    regressors) has no residual degrees of freedom: its standard error and adjusted R-squared are missing, where they
+    raised ZeroDivisionError, and a backtest through it runs."""
+    pytest.importorskip("sklearn")
+    import warnings
+
+    from pymetrix.ext.sklearn import ElasticNet
+
+    rng = np.random.default_rng(5)
+    n, k = 30, 12
+    idx = pd.period_range("2000Q1", periods=n, freq="Q", name="time")
+    frame = pd.DataFrame(rng.normal(size=(n, k)), index=idx, columns=[f"x{j}" for j in range(k)])
+    frame["y"] = frame.iloc[:, :4].sum(axis=1) + 0.1 * rng.normal(size=n)
+    data = Dataset.from_frame(frame)
+    eq = Equation("y ~ " + " + ".join(frame.columns[:k]))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = eq.fit(data, span=("2000Q1", "2002Q2"), method=ElasticNet(alpha=1e-4, l1_ratio=0.1))
+        assert fit.stats["df_resid"] <= 0
+        assert np.isnan(fit.stats["se_regression"]) and np.isnan(fit.stats["r2_adj"])
+        bt = backtest(fit, data, ("2002Q2", "2003Q4"), horizon=1)
+    assert bt.errors["forecast"].notna().all()
