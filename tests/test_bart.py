@@ -178,3 +178,53 @@ def test_backtests_score_bart_densities_from_its_draws(data, fit):
     ridge = Equation(FORMULA).fit(data, method=Ridge(alpha=1.0))
     assert not hasattr(ridge, "predictive_draws")
     assert set(backtest(ridge, data, ("2012Q1", "2012Q4"), horizon=1).errors["density"]) == {"normal"}
+
+
+def test_forecast_intervals_from_the_posterior_on_request(data, fit):
+    span = ("2015Q1", "2016Q4")
+    cv = fit.forecast(data, span).frame
+    assert "mean" not in cv.columns  # the default is unchanged: the cross-validated RMSE
+    np.testing.assert_allclose(cv["se"], fit.cv_rmse)
+    sim = fit.forecast(data, span, uncertainty="simulation", seed=4, coverage=0.8).frame
+    paths = fit.predictive_draws(data, span, seed=4)[1][:, :, 0]
+    np.testing.assert_allclose(sim["forecast"], cv["forecast"])  # the point forecast stays the posterior mean's
+    np.testing.assert_allclose(sim["mean"], paths.mean(axis=0))
+    np.testing.assert_allclose(sim["se"], paths.std(axis=0, ddof=1))
+    np.testing.assert_allclose(sim["lower"], np.quantile(paths, 0.1, axis=0))
+    np.testing.assert_allclose(sim["upper"], np.quantile(paths, 0.9, axis=0))
+
+
+def test_dynamic_posterior_intervals_at_every_step(data):
+    fit = Equation("y ~ y[-1] + x1").fit(data, method=BART(folds=4, **SETTINGS))
+    span = ("2015Q1", "2015Q4")
+    cv = fit.forecast(data, span, dynamic=True).frame
+    assert cv["se"].iloc[1:].isna().all()  # the cross-validated RMSE covers one step only
+    sim = fit.forecast(data, span, dynamic=True, uncertainty="simulation", draws=60, seed=5).frame
+    paths = fit.predictive_draws(data, span, draws=60, seed=5)[1][:, :, 0]
+    np.testing.assert_allclose(sim["forecast"], cv["forecast"])
+    np.testing.assert_allclose(sim["se"], paths.std(axis=0, ddof=1))
+    np.testing.assert_allclose(sim["lower"], np.quantile(paths, 0.025, axis=0))
+    assert sim["se"].notna().all()
+
+
+def test_posterior_intervals_are_refused_without_a_posterior(data, fit):
+    from pymetrix import RandomForest
+    from pymetrix.commands import Forecast, Session
+
+    forest = Equation(FORMULA).fit(data, method=RandomForest(trees=20, folds=3))
+    with pytest.raises(SpecificationError, match="no posterior"):
+        forest.forecast(data, ("2015Q1", "2015Q4"), uncertainty="simulation")
+    with pytest.raises(SpecificationError, match="uncertainty must be"):
+        fit.forecast(data, ("2015Q1", "2015Q4"), uncertainty="analytic")
+    session = Session()
+    session.objects.update({"data": data, "forest": forest, "bart": fit})
+    values = {"fit": "forest", "start": "2015Q1", "end": "2015Q4"}
+    assert {"draws", "seed", "uncertainty"} <= Forecast.inactive_fields(values, session)
+    assert "uncertainty" not in Forecast.inactive_fields(values | {"fit": "bart"}, session)
+    assert any("no posterior" in p for p in Forecast(**values, uncertainty="simulation").validate(session))
+    assert any("none is analytic" in p for p in Forecast(**values | {"fit": "bart"}, uncertainty="analytic").validate(session))
+    run = Forecast(**values | {"fit": "bart"}, uncertainty="simulation", seed=3)
+    assert run.validate(session) == []
+    session.run(run)
+    np.testing.assert_allclose(session["forecast"].frame["se"],
+                               fit.forecast(data, ("2015Q1", "2015Q4"), uncertainty="simulation", seed=3).frame["se"])

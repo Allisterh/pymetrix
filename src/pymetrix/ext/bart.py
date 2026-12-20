@@ -5,6 +5,7 @@
     posterior_draws(fit)                            # the posterior of the regression function, period by period
     posterior_draws(fit, data, ("2025Q1", "2025Q4"), predictive=True)   # draws of the outcome itself
     fit.predictive_draws(data, ("2025Q1", "2025Q4"))  # simulated paths, which backtest(fit, ...) scores as densities
+    fit.forecast(data, ("2025Q1", "2025Q4"), dynamic=True, uncertainty="simulation")  # intervals from those paths
 
 BART (Chipman, George and McCulloch 2010) is a sum of many small regression trees with a prior that keeps each tree
 weak, fitted by Markov chain Monte Carlo: each draw is a whole sum of trees, so the draws give a posterior for the

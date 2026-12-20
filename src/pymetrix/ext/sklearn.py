@@ -588,24 +588,28 @@ class FittedLearner(BackendResult):
         return self._predictive_draws
 
     def _predictive_draws(self, data: Dataset, span: Any, draws: int | None = None, seed: int | None = None) -> tuple[pd.PeriodIndex, np.ndarray]:
-        from .._random import generator
-        from ..data import Dataset as _Dataset
-
         periods = data.frame.index[np.asarray(data.sample_mask(span))]
         if not len(periods):
             raise SpecificationError("no periods to forecast in the span")
+        return pd.PeriodIndex(periods), self._paths(data, periods, draws, seed)[:, :, None]
+
+    def _paths(self, data: Dataset, periods: pd.Index, draws: int | None, seed: int | None, static: bool = False) -> np.ndarray:
+        """Simulated paths (draws x periods): of the target, or with ``static`` (or an equation that does not feed on
+        itself) of the left-hand side from the regressors as observed."""
+        from .._random import generator
+        from ..data import Dataset as _Dataset
+
         sigma = np.sqrt(np.asarray(self.model.sigma2, dtype=float))
         total = len(sigma)
         rng = generator(getattr(self.method, "seed", 0) if seed is None else seed)
         pick = np.arange(total) if draws is None else rng.choice(total, int(draws), replace=int(draws) > total)
         n = len(pick)
         noise = rng.standard_normal((n, len(periods))) * sigma[pick, None]
-        if not self._feeds():  # each period's regressors are observed: draws of the regression function plus errors
+        if static or not self._feeds():  # each period's regressors are observed: draws of the regression function plus errors
             X = self._features(data).loc[periods]
             if X.isna().any(axis=None):
                 raise SpecificationError(f"a regressor is missing for {X.index[X.isna().any(axis=1)][0]}")
-            paths = self.model.draws(X.to_numpy(float))[:, pick].T + noise
-            return pd.PeriodIndex(periods), paths[:, :, None]
+            return self.model.draws(X.to_numpy(float))[:, pick].T + noise
         frames = [data.frame.copy() for _ in range(n)]
         paths = np.empty((n, len(periods)))
         for i, period in enumerate(periods):
@@ -616,19 +620,37 @@ class FittedLearner(BackendResult):
             for p, f in enumerate(frames):
                 self._store(f, data, period, float(values[p]))
                 paths[p, i] = float(f.loc[period, self.dependent])
-        return pd.PeriodIndex(periods), paths[:, :, None]
+        return paths
 
     @renamed_arguments(alpha=("coverage", complement))
     @api(version=2)
     @records_forecast
-    def forecast(self, data: Dataset, span: tuple[Any, Any], dynamic: bool = False, coverage: float = 0.95) -> Any:
-        """Forecasts over ``span`` with a (``coverage``) interval from the cross-validated RMSE. Static forecasts are of the
-        left-hand side; dynamic ones of the target series (as for equations). Dynamic forecasts that feed on themselves
-        (lags of the target among the regressors, or in a transformed left-hand side) have the interval one step ahead
-        only: later steps compound errors, and their standard error is left missing."""
+    def forecast(self, data: Dataset, span: tuple[Any, Any], dynamic: bool = False, coverage: float = 0.95,
+                 uncertainty: str = "auto", draws: int | None = None, seed: int = 0) -> Any:
+        """Forecasts over ``span`` with a (``coverage``) interval. Static forecasts are of the left-hand side; dynamic ones
+        of the target series (as for equations).
+
+        ``uncertainty="auto"``: the interval is the forecast plus or minus a normal quantile times the cross-validated
+        RMSE. Dynamic forecasts that feed on themselves (lags of the target among the regressors, or in a transformed
+        left-hand side) have it one step ahead only: later steps compound errors, and their standard error is left
+        missing. ``uncertainty="simulation"`` (BART only): the interval is the quantiles of simulated paths
+        (``predictive_draws``: each follows one posterior draw with its own errors, ``draws`` of them, default each
+        posterior draw once, ``seed``), and ``se`` their standard deviation, at every step. The forecast itself stays
+        the posterior mean's (plug-in) path, which a nonlinear model's simulated mean need not equal (``mean`` gives
+        it), so the interval need not be centred on it. The posterior's error variance is estimated in sample: check
+        the intervals' calibration with a backtest's PITs."""
         alpha = complement(coverage)
         from ..data import Dataset as _Dataset
 
+        if uncertainty not in ("auto", "simulation"):
+            raise SpecificationError(f"uncertainty must be 'auto' (the cross-validated RMSE) or 'simulation' (BART's "
+                                     f"posterior), not {uncertainty!r}")
+        simulate = uncertainty == "simulation"
+        if simulate and not hasattr(self, "predictive_draws"):
+            raise SpecificationError(f"{self.method.label} has no posterior to simulate: uncertainty='simulation' is for "
+                                     "BART fits (the interval here is from the cross-validated RMSE)")
+        if draws is not None and int(draws) < 2:
+            raise SpecificationError("draws must be 2 or more")
         if dynamic:
             mask = np.asarray(data.sample_mask(span))
             point, slope = self._dynamic(data, data.frame.index[mask])
@@ -645,6 +667,15 @@ class FittedLearner(BackendResult):
         z = sps.norm.ppf(1 - alpha / 2)
         frame = pd.DataFrame({"forecast": point, "se": se, "lower": point - z * se, "upper": point + z * se,
                               "actual": actual.to_numpy(float)})
+        if simulate:
+            periods = point.index[point.notna()]
+            paths = self._paths(data, periods, draws, seed, static=not dynamic)
+            lower, upper = np.quantile(paths, [alpha / 2, 1 - alpha / 2], axis=0)
+            frame["se"], frame["lower"], frame["upper"] = np.nan, np.nan, np.nan
+            frame.loc[periods, "se"] = paths.std(axis=0, ddof=1)
+            frame.loc[periods, "lower"], frame.loc[periods, "upper"] = lower, upper
+            frame.insert(1, "mean", np.nan)
+            frame.loc[periods, "mean"] = paths.mean(axis=0)
         return _Dataset(frame, data.axes)
 
     def plot(self) -> Any:

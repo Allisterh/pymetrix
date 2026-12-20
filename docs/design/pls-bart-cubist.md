@@ -44,8 +44,10 @@ Each library's licence from its PyPI metadata and the licence files in its sourc
    which backtests already read for density scores. Pin a minimum version and test against it, since stochtree is
    still 0.x and its interface may change. Not in `[all]` until it has been through a release.
    *Built as decided*: `posterior_draws` gives the draws of static predictions, and a BART fit's
-   `predictive_draws(data, span)` gives simulated paths, which backtests score as densities. `forecast()` intervals
-   still come from the cross-validated RMSE.
+   `predictive_draws(data, span)` gives simulated paths, which backtests score as densities, and
+   `forecast(uncertainty="simulation")` takes its interval from them (opt-in: the default interval is the
+   cross-validated RMSE's, like every other learner's, since the posterior's in-sample error variance may make it
+   too narrow out of sample).
 3. **Cubist cannot go in the core.** The `cubist` package is GPL-3 because it compiles RuleQuest's GPL edition of
    Cubist. A wrapper would be a separate package, `pymetrix-cubist`, licensed GPL-3.0-or-later, declaring so in
    `PluginInfo`, never named in the core's extras (not even `[all]`), and installed by users who accept the GPL.

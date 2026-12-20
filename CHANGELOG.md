@@ -69,8 +69,10 @@
   function period by period (static, the regressors observed), and with `predictive=True` adds the error drawn from
   the posterior of its variance. Backtests (and so the learner race's backtests) score its densities from simulated
   paths (`fit.predictive_draws(data, span)`): each path follows one posterior draw with its own errors and, when the
-  equation has lags of the target or a transformed left-hand side, feeds its own values forward. Experimental;
-  `forecast()` intervals still come from the cross-validated RMSE.
+  equation has lags of the target or a transformed left-hand side, feeds its own values forward.
+  `fit.forecast(data, span, uncertainty="simulation", draws=, seed=)` (Forecast dialog: Uncertainty: simulation)
+  takes the interval and standard error from those paths, at every step of a dynamic forecast, with their mean in
+  `mean`; the forecast stays the posterior mean's path. The default is still the cross-validated RMSE. Experimental.
 
 ### Fixed
 
