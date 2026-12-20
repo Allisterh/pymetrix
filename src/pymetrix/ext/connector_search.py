@@ -198,6 +198,8 @@ SDMX_STRUCTURES: dict[str, tuple[str, str, str]] = {
     "ILO": ("https://sdmx.ilo.org/rest", "ILO", "all"),
     "UNSD": ("https://data.un.org/ws/rest", "all", "all"),  # the SDG Global Database (IAEG-SDGs) and UNdata's own (UNSD)
 }
+# providers whose structure paths take no version (``/dataflow/BBK/BBEX3``, not ``.../latest``, which they answer with 404)
+_UNVERSIONED = {"BBK"}
 
 
 def _local(tag: str) -> str:
@@ -287,7 +289,8 @@ class SdmxSearch:
         provider, base, agency, refs = self._provider(name)
         parts = flow.split(",")  # ID, AGENCY,ID or AGENCY,ID,VERSION
         owner, flow_id = (agency, parts[0]) if len(parts) == 1 else (parts[0], parts[1])
-        root = safe_xml.fromstring(fetch(f"{base}/dataflow/{owner}/{flow_id}/latest?references={refs}", "metadata"), "the SDMX answer")
+        latest = "" if provider in _UNVERSIONED else "/latest"
+        root = safe_xml.fromstring(fetch(f"{base}/dataflow/{owner}/{flow_id}{latest}?references={refs}", "metadata"), "the SDMX answer")
         _sdmx_error(root)
         elements = list(root.iter())
         dataflow = next((e for e in elements if _local(e.tag) == "Dataflow" and e.attrib.get("id", "").upper() == flow_id.upper()), None)
@@ -295,6 +298,11 @@ class SdmxSearch:
             raise NotFoundError(f"{provider} has no dataflow {flow!r}")
         dsd_ref = reference(dataflow, "Structure")
         dsds = [e for e in elements if _local(e.tag) == "DataStructure" and "id" in e.attrib]
+        if not dsds and dsd_ref is not None:  # the dataflow alone (the Bundesbank ignores references=): ask for its structure
+            path = f"{base}/datastructure/{dsd_ref.agency or owner}/{dsd_ref.id}{latest}?references=all"
+            root = safe_xml.fromstring(fetch(path, "metadata"), "the SDMX answer")
+            _sdmx_error(root)
+            dsds = [e for e in root.iter() if _local(e.tag) == "DataStructure" and "id" in e.attrib]
         dsd = next((e for e in dsds if dsd_ref is not None and e.attrib["id"] == dsd_ref.id), dsds[0] if dsds else None)
         if dsd is None:
             raise SpecificationError(f"{provider} sent no data structure for {flow}")

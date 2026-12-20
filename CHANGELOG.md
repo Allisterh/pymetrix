@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The Deutsche Bundesbank's data and structures are read.** Its SDMX-CSV came in German, separated by semicolons,
+  so no observations were found; pymetrix now asks for English (`Accept-Language: en`), which gives commas and the
+  English titles, and still reads an answer separated by semicolons. A dataflow's structure (`structure("BBK/BBEX3")`)
+  is asked for in two steps, the dataflow and then its data structure, without the `/latest` version the Bundesbank
+  answers with 404, because it ignores `references=` on a dataflow.
+- **The ILO's and the UN's examples read again.** The ILO replaced its unemployment-rate dataflow with
+  `DF_UNE_2EAP_SEX_AGE_RT` (the ILO's modelled estimates, measure `UNE_2EAP_RT`), and the UN's SDG database now wants a
+  code or an empty place for each of its 15 dimensions and writes under five years as `Y0T4`
+  (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........`). The guide, the how-to page on Get data
+  and the tests use the new addresses, and the tests read the Bundesbank's, the ILO's and the UN's recorded answers.
+- **The live checks expect what the providers now publish:** the ILO's new dataflow; the UN's 15-dimension key, found
+  by searching for "SDG" (its dataflow is named "SDG Harmonized Global Dataflow"); Papua New Guinea's annual inflation
+  from the Pacific Data Hub, where Fiji has a single value in 2015-2020; the Bundesbank's structure's dimensions and
+  English title; and no units for the IMF's CPI, whose UNIT the IMF leaves empty.
+
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
 A release of checks and consolidation. The main changes, each detailed in its section below:
