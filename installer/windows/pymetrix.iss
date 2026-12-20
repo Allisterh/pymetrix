@@ -265,7 +265,7 @@ end;
 
 function Size(const KB: Int64): String;
 begin
-  if KB >= 1024 * 1024 then
+  if KB >= 10 * 1024 * 1024 then
     Result := Format('%.1f GB', [KB / 1048576.0])
   else if KB >= 1024 then
     Result := Format('%d MB', [(KB + 512) div 1024])
