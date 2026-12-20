@@ -22,8 +22,8 @@ Windows account only: it needs no administrator rights and leaves any Python you
 - It puts a private Python 3.13 and an environment holding pymetrix in `%LOCALAPPDATA%\Programs\pymetrix`, adds
   **PyMetrix** to the Start menu (and to the desktop, if you tick the box), and adds an entry to **Settings → Apps →
   Installed apps** to uninstall it. Nothing is added to PATH, and no other program sees that Python.
-- The setup itself is small (SETUP_MB): it downloads Python (from github.com) and pymetrix and its libraries (from
-  pypi.org) as it installs, so it needs the internet and takes a few minutes. Installed, it takes about INSTALLED_GB.
+- The setup itself is small (about 2 MB): it downloads Python (from github.com) and pymetrix and its libraries (from
+  pypi.org) as it installs, so it needs the internet and takes a few minutes. Installed, it takes about 1.5 GB.
   If a download fails, the setup says why and changes nothing; run it again once you are online (behind a proxy, set
   `HTTPS_PROXY` first).
 - It needs 64-bit Windows 10 (version 1809 or later) or Windows 11.

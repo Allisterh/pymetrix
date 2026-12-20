@@ -181,7 +181,7 @@ begin
   StringChangeEx(Result, '''', '\''', True);
 end;
 
-{ Whether a program from the folder is running (PyMetrix, or the Python of a script run from it). }
+{ Whether a Python from the folder is running (PyMetrix, or a script run with its Python). }
 function AppRunning(const Dir: String): Boolean;
 var
   Locator, Service, Found: Variant;
@@ -190,7 +190,8 @@ begin
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
-    Found := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE ExecutablePath LIKE ''' +
+    { python.exe and pythonw.exe only: the uninstaller's first phase runs from the folder too }
+    Found := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name LIKE ''python%'' AND ExecutablePath LIKE ''' +
       WqlLike(AddBackslash(Dir)) + '%''');
     Result := Found.Count > 0;
   except
