@@ -337,14 +337,14 @@ begin
       Result := True;
 end;
 
-procedure ShowSelection;
+{ What the chosen plugins bring in, one library to a line, and the estimated totals (Total). The page shows them;
+  setup's log has them too, silent or not. }
+function SelectionText(var Total: String): String;
 var
   I: Integer;
   Download, Installed: Int64;
   Brings: String;
 begin
-  for I := 0 to GetArrayLength(Plugins) - 1 do
-    Chosen[I] := AddInsList.Checked[I + 1];
   Download := BaseDownloadKB + {#PythonDownloadKB};
   Installed := BaseInstalledKB + {#PythonInstalledKB};
   Brings := '';
@@ -357,9 +357,20 @@ begin
     end;
   if Brings = '' then
     Brings := '(nothing beyond what PyMetrix itself needs)';
-  AddInsBrings.Text := Brings;
-  AddInsTotal.Caption := 'Estimated: about ' + Size(Download) + ' to download, ' + Size(Installed) +
+  Result := Brings;
+  Total := 'Estimated: about ' + Size(Download) + ' to download, ' + Size(Installed) +
     ' on disk with PyMetrix and Python itself.';
+end;
+
+procedure ShowSelection;
+var
+  I: Integer;
+  Total: String;
+begin
+  for I := 0 to GetArrayLength(Plugins) - 1 do
+    Chosen[I] := AddInsList.Checked[I + 1];
+  AddInsBrings.Text := SelectionText(Total);
+  AddInsTotal.Caption := Total;
 end;
 
 procedure AddInsClicked(Sender: TObject);
@@ -521,7 +532,7 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Dir, Archive, Python, Remove: String;
+  Dir, Archive, Python, Remove, Total, Brings: String;
   Fresh: Boolean;
 begin
   Result := '';
@@ -538,6 +549,10 @@ begin
   Remember('PyMetrix {#AppVersion} into ' + Dir + ' (Python ' + PythonTag + ')');
   Remember('Plugins: ' + ChosenNames);
   Remember('Estimated installed size: ' + IntToStr(EstimatedKB) + ' KB');
+  Brings := SelectionText(Total);
+  StringChangeEx(Brings, #13#10, '; ', True);
+  Remember('Add-ins bring in: ' + Brings);
+  Remember(Total);
   Progress.Show;
   try
     try

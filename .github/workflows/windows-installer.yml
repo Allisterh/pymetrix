@@ -143,7 +143,7 @@ jobs:
             $started = Get-Date
             $p = Start-Process -Wait -PassThru $exe -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', "/LOG=$env:RUNNER_TEMP\$log") + $extra)
             Write-Output "exit code $($p.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
-            Select-String -Path "$env:RUNNER_TEMP\$log" -Pattern 'Plugins: |Estimated installed size|Removing' | ForEach-Object { $_.Line }
+            Select-String -Path "$env:RUNNER_TEMP\$log" -Pattern 'Plugins: |Estimated|bring in: |pip uninstall' | ForEach-Object { $_.Line }
             if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\$log" -Tail 80; throw "the setup failed" }
           }
           $older = if ($env:PREVIOUS) { "$env:RUNNER_TEMP\older\pymetrix-setup-$env:PREVIOUS.exe" } else { "dist\pymetrix-setup-$version.exe" }

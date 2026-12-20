@@ -19,7 +19,7 @@ The button downloads `pymetrix-setup-<version>.exe` from the newest release on G
 it is listed under each release's files). The setup installs the desktop app and pymetrix, with `[all]`, for your
 Windows account only: it needs no administrator rights and leaves any Python you already have alone.
 
-- It puts a private Python 3.13 and an environment holding pymetrix in `%LOCALAPPDATA%\Programs\pymetrix`, adds
+- It puts a private Python 3.13 and an environment holding pymetrix and the add-ins you choose in `%LOCALAPPDATA%\Programs\pymetrix`, adds
   **PyMetrix** to the Start menu (and to the desktop, if you tick the box), and adds an entry to **Settings → Apps →
   Installed apps** to uninstall it. Nothing is added to PATH, and no other program sees that Python.
 - The setup itself is small (about 2 MB): it downloads Python (from github.com) and pymetrix and its libraries (from
@@ -27,6 +27,11 @@ Windows account only: it needs no administrator rights and leaves any Python you
   If a download fails, the setup says why and changes nothing; run it again once you are online (behind a proxy, set
   `HTTPS_PROXY` first).
 - It needs 64-bit Windows 10 (version 1809 or later) or Windows 11.
+- **Add-ins:** a page lists the plugins published on PyPI (finance, DSGE models, seasonal adjustment and the others),
+  each with what it does and its size, all ticked to start with. As you tick and untick them it shows the libraries
+  they bring in and the estimated download and disk space (estimates, measured when the setup was built). PyMetrix,
+  the desktop app and the libraries of `[all]` that are not plugins are always installed. Run the setup again to see
+  what is installed and to add or remove plugins.
 
 **Windows SmartScreen will warn you.** The setup is not yet signed with a code-signing certificate (pymetrix is an
 alpha), so when you open it Windows says *"Windows protected your PC"*. Click **More info**, check that the app is

@@ -12,7 +12,11 @@
   added to PATH, and no other Python is touched. The setup is small: it downloads Python (checked against its
   SHA-256) and pymetrix's libraries as it installs, and says plainly why if that fails, leaving nothing half
   installed. A newer setup run over an older one upgrades it in place, and the app's own update check updates the
-  same environment with pip, saying so. It is built with Inno Setup and tried on a Windows runner (install, start
+  same environment with pip, saying so. An add-ins page lists every plugin published on PyPI, all ticked at first,
+  with what each does, the libraries the ticked ones bring in and the estimated download and disk space as they
+  change; run again, it shows what is installed and adds or removes plugins (also silently: `/PLUGINS=`). The
+  sizes and the versions installed are worked out for each setup when it is built, so the page needs no network
+  and the setup installs exactly what it measured. It is built with Inno Setup and tried on a Windows runner (install, start
   the app, upgrade, uninstall) by the release workflow. It is not yet signed, so Windows SmartScreen warns before it
   runs; the install page says how to go on.
 
