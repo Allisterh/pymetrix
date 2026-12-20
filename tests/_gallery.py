@@ -929,6 +929,8 @@ if __import__("importlib.util").util.find_spec("pymetrix_mixedfreq") is not None
         "RecoveryExperiment": lambda: __import__("pymetrix_mixedfreq").recovery_experiment(
             replications=2, years=12, methods=("annual", "direct"), seed=1),
         "FittedAnnualTargetDFM": _mixedfreq_dfm,
+        "FittedMultiCountryBVAR": lambda: __import__("pymetrix_mixedfreq").MultiCountryBVAR(
+            ["gdp", "inflation"], draws=60, burn=20).fit(__import__("pymetrix_mixedfreq").example_countries(countries=3, years=10)),
     })
 
 
