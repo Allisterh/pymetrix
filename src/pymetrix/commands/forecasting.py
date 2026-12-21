@@ -972,10 +972,10 @@ class RaceLearners(Command):
                             "circular block bootstrap, or IMFNow's held-out blocks (the last two for learners only)")] = "expanding"
     tune_block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
                                       empty="Automatic", help="periods in each block; 0: chosen by Automatic block")] = 0
-    tune_block_rule: Annotated[Literal["cube_root", "politis_white"], Widget(
+    tune_block_rule: Annotated[Literal["cube_root", "politis_white", "imfnow"], Widget(
         "choice", advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
-        help="with Block 0: about the cube root of each search's periods, or the Politis-White length of the outcome over them "
-             "(as IMFNow)")] = "cube_root"
+        help="with Block 0: about the cube root of each search's periods, the Politis-White length of the outcome over them, "
+             "or that kept at least 4 and at most a quarter of the periods, as IMFNow")] = "cube_root"
     tune_held_out: Annotated[int, Widget("number", min=1, max=100, advanced=True, show_if=("tune_cv", ("block_holdout",)),
                                          help="periods held out at the start of the drawn block (at most a block)")] = 4
     tune_draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
@@ -1087,8 +1087,8 @@ class RaceLearners(Command):
                 more["tune_cv"] = self.tune_cv
                 if self.tune_block:
                     more["tune_block"] = self.tune_block
-                elif self.tune_block_rule == "politis_white":
-                    more["tune_block"] = "auto"
+                elif self.tune_block_rule != "cube_root":
+                    more["tune_block"] = "auto" if self.tune_block_rule == "politis_white" else "imfnow"
                 if self.tune_cv == "block_holdout" and self.tune_held_out != 4:
                     more["tune_held_out"] = self.tune_held_out
                 if self.tune_draws != 50:

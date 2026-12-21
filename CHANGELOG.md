@@ -71,7 +71,9 @@
 - **The block bootstrap chooses its own block length.** `tune_learner(..., cv="block_bootstrap", block="auto")` (and
   **Automatic block: Politis-White** in Estimate → Settings search…) uses the circular block length of Politis and
   White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;
-  it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size.
+  it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size. `block="imfnow"` (**Automatic
+  block: Politis-White, as IMFNow**; `tune_block="imfnow"` in the learner race) keeps that length at least 4 and at
+  most a quarter of the sample, rounded down, as IMFNow's `cv_plan_custom` does: below 16 periods the cap wins.
 - **The learner race takes the block settings.** `learner_race(..., tune_cv="block_holdout", tune_block="auto",
   tune_held_out=4, tune_draws=50)` (and **Block**, **Automatic block**, **Held out** and **Draws** under Tune by in
   Forecast → Learner race…) passes the block length (a number, or Politis-White on each search's periods), the

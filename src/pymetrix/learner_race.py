@@ -258,6 +258,7 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     later data; the settings in the method are the rest. Their fits on the whole sample are tuned the same way. With
     ``tune_cv="block_bootstrap"`` or ``"block_holdout"`` the learners' searches use ``tune_draws`` samples of blocks of
     ``tune_block`` periods (a number; ``"auto"``, the Politis-White length of the outcome over each search's periods;
+    ``"imfnow"``, that kept at least 4 and at most a quarter of the periods, as IMFNow;
     None, about the cube root of their number), ``tune_held_out`` periods held out with ``"block_holdout"``; a
     penalised regression (Ridge, Lasso, ElasticNet) is still searched on expanding windows, as ``tune_learner``
     requires, and ``provenance`` records each learner's.
@@ -289,16 +290,17 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     for value, what in ((retune_every, "retune_every"), (workers, "workers"), (tune_held_out, "tune_held_out"), (tune_draws, "tune_draws")):
         if isinstance(value, bool) or int(value) != value or int(value) < 1:
             raise SpecificationError(f"{what} is a whole number, at least 1; not {value!r}")
-    if tune_block is not None and tune_block != "auto" and (isinstance(tune_block, bool) or not isinstance(tune_block, (int, np.integer))
+    if tune_block is not None and tune_block not in ("auto", "imfnow") and (isinstance(tune_block, bool) or not isinstance(tune_block, (int, np.integer))
                                                             or int(tune_block) < 1):
-        raise SpecificationError(f"tune_block is a whole number of periods, at least 1, or 'auto' (Politis-White); not {tune_block!r}")
+        raise SpecificationError(f"tune_block is a whole number of periods, at least 1, 'auto' (Politis-White) or 'imfnow' "
+                                 f"(Politis-White, at least 4, at most n/4); not {tune_block!r}")
     if tune_cv == "expanding" and (tune_block is not None or int(tune_held_out) != 4 or int(tune_draws) != 50):
         raise SpecificationError("tune_block, tune_held_out and tune_draws are for tune_cv='block_bootstrap' or 'block_holdout'")
     if tune_cv == "block_bootstrap" and int(tune_held_out) != 4:
         raise SpecificationError("tune_held_out is for tune_cv='block_holdout'")
     options: dict[str, Any] = {}
     if tune_cv != "expanding":
-        options = {"draws": int(tune_draws), "block": tune_block if tune_block in (None, "auto") else int(tune_block),
+        options = {"draws": int(tune_draws), "block": tune_block if tune_block in (None, "auto", "imfnow") else int(tune_block),
                    **({"held_out": int(tune_held_out)} if tune_cv == "block_holdout" else {})}
     cv_of = {name: _learner_cv(learners[name], tune_cv) for name in grids}
     found = _run_searches(formula, data, learners, grids, origins, span, window, cv_of, seed, int(retune_every), int(workers), options)

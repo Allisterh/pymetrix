@@ -1234,8 +1234,8 @@ COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
     "FitBridge": {"fill": {"ar": "each indicator alone (AR)", "var": "indicators together (VAR)"}},
     "LoadExampleCorpus": {"example_name": {"fictional_mpc": "Bank of Meridia (a fictional central bank)"}},  # pymetrix-text
     "RaceLearners": {"score": {"rmse": "RMSE", "crps": "CRPS", "log_score": "log score"},
-                     "tune_block_rule": {"cube_root": "cube root", "politis_white": "Politis-White"}},
-    "TuneLearner": {"block_rule": {"cube_root": "cube root", "politis_white": "Politis-White"},
+                     "tune_block_rule": {"cube_root": "cube root", "politis_white": "Politis-White", "imfnow": "Politis-White, as IMFNow"}},
+    "TuneLearner": {"block_rule": {"cube_root": "cube root", "politis_white": "Politis-White", "imfnow": "Politis-White, as IMFNow"},
                     "method": {"RandomForest": "random forest", "ExtraTrees": "extra trees", "DecisionTree": "decision tree",
                                "GradientBoosting": "boosted trees", "LightGBM": "LightGBM", "XGBoost": "XGBoost", "NeuralNetwork": "neural network",
                                "NearestNeighbours": "nearest neighbours", "SupportVectorMachine": "support vector machine",

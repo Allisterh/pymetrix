@@ -151,6 +151,27 @@ def test_block_auto_uses_the_rounded_length_of_the_dependent_variable(data):
         tune_learner(FORMULA, data, DecisionTree(), {"max_depth": [2]}, cv="block_bootstrap", block="pw")
 
 
+@pytest.mark.reference("tune_learner", ref="R np::b.star (recorded), with the floor and cap of IMFNow's cv_plan_custom",
+                       what="the block length of block='imfnow': b.star's rounded circular length, at least 4, at most n/4", tol="exact")
+def test_block_imfnow_keeps_the_rounded_length_between_4_and_a_quarter_of_the_sample():
+    macro = Dataset.example("sample_macro").derive(gc="400*dlog(c)", gy="400*dlog(y)", gi="400*dlog(i)")
+    frame = macro.frame[["gc", "gy", "gi"]].dropna()
+    cases = {(name, n): min(max(round(B_STAR[(name, n, False)]), 4), n // 4) for (name, n, cumulated) in B_STAR if not cumulated}
+    cases[("gc", 12)] = 3  # below 16 periods the cap wins: a quarter of 12
+    assert cases[("gc", 30)] == 4 and cases[("gi", 99)] == 10  # the floor, and neither binding
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for (name, n), expected in cases.items():
+            other = "gy" if name != "gy" else "gc"
+            sample = Dataset.from_frame(frame.iloc[:n])
+            tuned = tune_learner(f"{name} ~ {other}", sample, DecisionTree(seed=1), {"max_depth": [1, 2]}, cv="block_holdout",
+                                 draws=5, block="imfnow")
+            assert tuned.resampling["block"] == expected, (name, n)
+            assert tuned.resampling["rule"] == "Politis-White, as IMFNow (at least 4, at most n/4)"
+    with pytest.raises(SpecificationError, match="'imfnow'"):
+        tune_learner("gc ~ gy", Dataset.from_frame(frame), DecisionTree(), {"max_depth": [2]}, cv="block_bootstrap", block="pw")
+
+
 def test_the_dialog_chooses_the_politis_white_block(data):
     from pymetrix.commands import Session, TuneLearner
 
@@ -270,6 +291,13 @@ def test_the_race_dialog_records_its_block_settings():
     dialog = RaceLearners(formula=FORMULA, start="2010Q1", end="2010Q2", learners="ols: OLS; tree: DecisionTree, max_depth=[2, 4]",
                           tune_cv="block_holdout", tune_block_rule="politis_white", tune_held_out=3, tune_draws=20)
     assert "tune_cv='block_holdout', tune_block='auto', tune_held_out=3, tune_draws=20" in dialog.to_code()
+    imfnow = RaceLearners(formula=FORMULA, start="2010Q1", end="2010Q2", learners="ols: OLS; tree: DecisionTree, max_depth=[2, 4]",
+                          tune_cv="block_holdout", tune_block_rule="imfnow")
+    assert "tune_block='imfnow'" in imfnow.to_code()
+    from pymetrix.commands import TuneLearner
+
+    assert "block='imfnow'" in TuneLearner(FORMULA, "max_depth=[2, 4]", method="DecisionTree", cv="block_holdout",
+                                           block_rule="imfnow").to_code()
     fixed = RaceLearners(formula=FORMULA, start="2010Q1", end="2010Q2", learners="ols: OLS; tree: DecisionTree, max_depth=[2, 4]",
                          tune_cv="block_bootstrap", tune_block=5, tune_held_out=3)
     assert "tune_block=5" in fixed.to_code() and "tune_held_out" not in fixed.to_code()  # held out only for held-out blocks

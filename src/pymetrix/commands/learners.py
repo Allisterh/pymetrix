@@ -243,10 +243,10 @@ class TuneLearner(_Call):
                                  help="the bootstrap samples every combination is judged on")] = 50
     block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")), empty="Automatic",
                                  help="periods in each block; 0: chosen by Automatic block")] = 0
-    block_rule: Annotated[Literal["cube_root", "politis_white"], Widget(
+    block_rule: Annotated[Literal["cube_root", "politis_white", "imfnow"], Widget(
         "choice", label="Automatic block", advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
-        help="with Block 0: about the cube root of the sample size, or the Politis-White length of the dependent "
-             "variable (as IMFNow)")] = "cube_root"
+        help="with Block 0: about the cube root of the sample size, the Politis-White length of the dependent "
+             "variable, or that kept at least 4 and at most a quarter of the sample, as IMFNow")] = "cube_root"
     held_out: Annotated[int, Widget("number", min=1, max=100, advanced=True, show_if=("cv", ("block_holdout",)),
                                     help="periods held out at the start of the drawn block (at most a block)")] = 4
     seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
@@ -298,8 +298,8 @@ class TuneLearner(_Call):
         if self.cv != "expanding":
             out["cv"] = self.cv
             out.update({k: getattr(self, k) for k, default in (("draws", 50), ("block", 0), ("seed", 0)) if getattr(self, k) != default})
-            if not self.block and self.block_rule == "politis_white":
-                out["block"] = "auto"
+            if not self.block and self.block_rule != "cube_root":
+                out["block"] = "auto" if self.block_rule == "politis_white" else "imfnow"
             if self.cv == "block_holdout" and self.held_out != 4:
                 out["held_out"] = self.held_out
         return out

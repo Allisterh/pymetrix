@@ -24,8 +24,9 @@ block, removes every block that touches them, and trains on blocks drawn with re
 the resampling of IMFNow, the IMF's nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026, appendix A).
 
 For both, ``block="auto"`` chooses the block length from the dependent variable by the rule of Politis and White
-(2004), as corrected by Patton, Politis and White (2009), as IMFNow does (which also rounds it up and keeps it
-between 4 and n/4; here it is rounded and kept between 1 and the rule's own cap).
+(2004), as corrected by Patton, Politis and White (2009), as IMFNow does, rounded and kept between 1 and the rule's
+own cap; ``block="imfnow"`` then keeps it at least 4 and at most n/4 (rounded down), as IMFNow's ``cv_plan_custom``
+does (the cap wins below 16 periods).
 
 The chosen error is optimistic: it is the smallest of several noisy estimates, so it understates the error of the
 chosen settings on new periods, the more so the larger the grid. Judge a tuned learner on periods the search did
@@ -326,7 +327,8 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
     choose the sample as for ``Equation.fit``. ``score``: ``"rmse"`` for a regression learner (``"auto"``), and for a
     classifier ``"log_loss"`` (``"auto"``), ``"brier"`` or ``"auc"`` (largest best). ``cv="block_bootstrap"`` judges a
     regression learner instead on ``draws`` circular block bootstrap samples (blocks of ``block`` periods, by default
-    round(n^(1/3)); ``"auto"``: the Politis-White length of the dependent variable, rounded; ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). ``cv="block_holdout"`` is IMFNow's
+    round(n^(1/3)); ``"auto"``: the Politis-White length of the dependent variable, rounded; ``"imfnow"``: that, at
+    least 4 and at most n/4, as IMFNow; ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). ``cv="block_holdout"`` is IMFNow's
     resampling instead: each draw holds out the first min(``block``, ``held_out``) periods of one block, removes every
     block that touches them and trains on blocks drawn from the rest (``block_holdout_splits``). A penalised
     regression (``Ridge``, ``Lasso``, ``ElasticNet``) is judged by refitting on the same expanding windows, each window
@@ -367,13 +369,16 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
             if splits is None:  # the same samples for every candidate: the sample's periods do not depend on the settings
                 n = len(fit.y)
                 rule = ""
-                if block == "auto":
+                if block in ("auto", "imfnow"):
                     if n < 8:
                         raise SpecificationError(f"{n} periods are too few to choose the block length (at least 8)")
                     b = max(1, min(n - 1, round(_circular_block_length(fit.y.to_numpy(float)))))
                     rule = "Politis-White"
+                    if block == "imfnow":  # IMFNow's: at least 4, then at most a quarter of the periods
+                        b = min(max(b, 4), n // 4)
+                        rule = "Politis-White, as IMFNow (at least 4, at most n/4)"
                 elif isinstance(block, str):
-                    raise SpecificationError(f"block is a whole number of periods or 'auto'; not {block!r}")
+                    raise SpecificationError(f"block is a whole number of periods, 'auto' or 'imfnow'; not {block!r}")
                 else:
                     b = max(1, round(n ** (1 / 3))) if block is None else block
                 if cv == "block_holdout":
