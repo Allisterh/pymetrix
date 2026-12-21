@@ -37,10 +37,9 @@ import numpy as np
 import pandas as pd
 from ._lazy import stats as sps
 
-from pymetrix.extension import api
+from pymetrix.extension import api, dynamic_quantile, kupiec
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table
-from pymetrix.stats import dynamic_quantile, kupiec
 from pymetrix.extension import plugin_context
 from . import PLUGIN
 
