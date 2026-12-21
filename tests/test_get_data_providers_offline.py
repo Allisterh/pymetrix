@@ -2,9 +2,10 @@
 at a time) and, for SDMX dataflows, gives its dimensions, as docs/guide.md says ("Get data: browsing every store").
 
 Nothing here uses the network. Requests are answered from the recorded responses test_catalogues' ``net`` uses, plus
-the Eurostat, IMF, Pacific Data Hub and Bundesbank dataflows and structures already under
-tests/fixtures/connectors/search. The OECD's and the BIS's dataflow lists have no recorded answer, so their browsing
-and search are not checked here (their place in the Source list is).
+the Eurostat, IMF, Pacific Data Hub, Bundesbank, OECD and BIS dataflows and structures under
+tests/fixtures/connectors/search. The OECD and BIS answers were recorded on 21 December 2026 and trimmed: English
+names only, no annotations, seven of the OECD's dataflows, and code lists cut to a few codes each (codes the
+dataflow's constraints allow, so that the constraints still narrow them).
 """
 
 from __future__ import annotations
@@ -30,8 +31,13 @@ MORE = [  # (a pattern in the URL, the fixture), asked before test_catalogues' r
     ("pacificdata.org/rest/dataflow/SPC", SEARCH / "pdh_dataflows.xml"),
     ("bundesbank.de/rest/metadata/dataflow/BBK/BBEX3", SEARCH / "bbk_bbex3_dataflow.xml"),
     ("bundesbank.de/rest/metadata/datastructure/BBK/BBK_ERX", SEARCH / "bbk_erx_structure.xml"),
+    ("sdmx.oecd.org/public/rest/dataflow/OECD.SDD.STES/DSD_STES@DF_CLI/latest?references=all", SEARCH / "oecd_cli_structure.xml"),
+    ("sdmx.oecd.org/public/rest/dataflow/all", SEARCH / "oecd_dataflows.xml"),
+    ("stats.bis.org/api/v1/dataflow/BIS/WS_CBPOL/latest?references=all", SEARCH / "bis_cbpol_structure.xml"),
+    ("stats.bis.org/api/v1/dataflow/BIS", SEARCH / "bis_dataflows.xml"),
 ]
-SDMX_RECORDED = ["ECB", "ESTAT", "IMF", "SPC", "ABS", "BBK", "ILO", "UNSD"]
+REAL_GET = ext._get  # before ``net`` replaces it
+SDMX_RECORDED = ["ECB", "ESTAT", "OECD", "IMF", "BIS", "SPC", "ABS", "BBK", "ILO", "UNSD"]
 
 
 @pytest.fixture()
@@ -95,6 +101,32 @@ def test_an_sdmx_provider_browses_and_searches_its_dataflows(recorded, provider)
     assert (d.kind, d.source, d.licence) == ("table", provider, sdmx.terms(provider)) and d.title
 
 
+def test_a_provider_whose_categories_time_out_still_browses_its_dataflows(net, monkeypatch):  # noqa: F811
+    """The OECD's category schemes can take minutes and then fail (HTTP 524 after about two). A read that times out
+    is a failed request like any other (a ConnectionError, as ``_get`` gives for the rest), so the dataflows are
+    grouped by name instead of being lost to the error."""
+    import io
+
+    class Answer(io.BytesIO):  # the dataflows as recorded; the categories time out while being read
+        headers: dict = {}
+
+        def __init__(self, url):
+            super().__init__((SEARCH / "oecd_dataflows.xml").read_bytes())
+            self.url = url
+
+        def read(self, n=-1):
+            if "/categoryscheme/" in self.url:
+                raise TimeoutError("The read operation timed out")
+            return super().read(n)
+
+    monkeypatch.setattr(ext, "_get", REAL_GET)  # through the real request, refused nowhere: only open_web is replaced
+    monkeypatch.setattr(ext, "open_web", lambda request, timeout=None: Answer(request.full_url))
+    with pytest.raises(ConnectionError, match="did not answer within"):
+        ext._get("https://sdmx.oecd.org/public/rest/categoryscheme/all/all/latest?references=parentsandsiblings")
+    flows = _tables(K.catalogue("sdmx"), "OECD")
+    assert len(flows) == 7 and all(n.code.startswith("OECD/OECD.") for n in flows)
+
+
 def test_an_sdmx_search_comes_a_page_at_a_time(recorded):
     sdmx = K.catalogue("sdmx")
     first = sdmx.search("gdp", {"source": "ESTAT"}, size=2)
@@ -109,6 +141,8 @@ def test_an_sdmx_search_comes_a_page_at_a_time(recorded):
     ("IMF/IMF.RES,WEO", "COUNTRY"),
     ("SPC/DF_CPI", "FREQ"),
     ("BBK/BBEX3", "BBK_STD_FREQ"),
+    ("OECD/OECD.SDD.STES,DSD_STES@DF_CLI", "REF_AREA"),
+    ("BIS/WS_CBPOL", "FREQ"),
 ])
 def test_an_sdmx_dataflow_gives_its_dimensions_and_builds_a_key(recorded, flow, first):
     sdmx = K.catalogue("sdmx")
@@ -180,6 +214,9 @@ def test_dbnomics_in_the_dialog_providers_datasets_dimensions_and_series(net, qa
 @pytest.mark.parametrize(("provider", "flow", "dims"), [
     ("IMF", "IMF/IMF.STA,CPI", ["COUNTRY", "INDEX_TYPE", "COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY"]),
     ("SPC", "SPC/DF_CPI", ["FREQ", "GEO_PICT", "INDICATOR", "COMMODITY"]),
+    ("OECD", "OECD/OECD.SDD.STES,DSD_STES@DF_CLI", ["REF_AREA", "FREQ", "MEASURE", "UNIT_MEASURE", "ACTIVITY",
+                                                   "ADJUSTMENT", "TRANSFORMATION", "TIME_HORIZ", "METHODOLOGY"]),
+    ("BIS", "BIS/WS_CBPOL", ["FREQ", "REF_AREA"]),
 ])
 def test_another_providers_dataflow_shows_its_dimensions_in_the_dialog(recorded, qapp, provider, flow, dims):
     g = _dialog(Session())

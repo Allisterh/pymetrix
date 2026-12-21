@@ -169,6 +169,8 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
         raise ConnectionError(f"{message} ({url})") from None
     except urllib.error.URLError as exc:
         raise ConnectionError(f"could not reach {urllib.parse.urlsplit(url).netloc}: {exc.reason}") from None
+    except TimeoutError:  # the answer started but stopped coming (the OECD's category schemes): as any failed request
+        raise ConnectionError(f"{urllib.parse.urlsplit(url).netloc} did not answer within {TIMEOUT} s ({url})") from None
 
 
 def _ident(text: str) -> str:

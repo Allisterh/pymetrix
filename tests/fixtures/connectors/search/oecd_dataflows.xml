@@ -1,0 +1,84 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mes:Structure xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <mes:Header>
+    <mes:ID>IDREF1150</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-21T05:24:14.4304576+01:00</mes:Prepared>
+    <mes:Sender id="Unknown" />
+    <mes:Receiver id="Unknown" />
+  </mes:Header>
+  <mes:Structures>
+    <str:Dataflows>
+      <str:Dataflow id="DSD_EAG_LSO_EA@DF_LSO_NEAC_UNEMP" agencyID="OECD.EDU.IMEP" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">Unemployment rates of adults, by educational attainment, age group and gender</com:Name>
+        <com:Description xml:lang="en">This dataset contains data on unemployment rates by educational attainment level, age group and gender. The default table displays 2025 data (or the latest available year) on the unemployment rates of 25-64 year-olds with below upper secondary, upper secondary or post-secondary non-tertiary, or tertiary attainment. The selection can be changed to display data by more detailed educational attainment level, by programme orientation, by gender and by age group. Filter the time period to display historical data.&lt;/p&gt;&lt;p&gt;For more information, please consult the &lt;a href=https://www.oecd.org/en/publications/education-at-a-glance_19991487.html&gt;&lt;i&gt;Education at a Glance&lt;/i&gt;&lt;/a&gt; web page and the &lt;a href=https://doi.org/10.1787/9789264304444-en&gt;&lt;i&gt;OECD Handbook for Internationally Comparative Education Statistics: Concepts, Standards, Definitions and Classifications&lt;/i&gt;&lt;/a&gt;.</com:Description>
+        <str:Structure>
+          <Ref id="DSD_EAG_LSO_EA" version="1.0" agencyID="OECD.EDU.IMEP" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+      <str:Dataflow id="DSD_NAMAIN1@DF_QNA_BY_ACTIVITY_OUTPUT" agencyID="OECD.SDD.NAD" version="1.1" isFinal="true">
+        <com:Name xml:lang="en">Quarterly GDP and components - output approach</com:Name>
+        <com:Description xml:lang="en">This table presents Gross Domestic Product (GDP) and its components according to the output approach. In the output approach, GDP is measured as the sum of gross value added (GVA) of all economic activities plus taxes less subsidies on products. This table includes breakdowns of GVA by type of economic activity according to Revision 4 of the International Standard Industrial Classification of All Economic Activities (ISIC).
+&lt;br&gt;&lt;br&gt;Data is presented for each country in national currency as well as in euros for the European Union and the euro area. The presentation is on a country-by-country basis. Users are recommended to select one country (or area) at a time in the ‘Reference area’ filter.
+&lt;br&gt;&lt;br&gt;These indicators were presented in the previous dissemination system in the QNA dataset.
+&lt;br&gt;See User Guide on Quarterly National Accounts (QNA) in OECD Data Explorer: &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA%20User%20Guide_OECD_Data_Explorer.pdf"&gt;QNA User guide&lt;/a&gt;
+&lt;br&gt;See QNA Calendar for information on advance release dates:  &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA_CALENDAR.xlsx"&gt;QNA Calendar&lt;/a&gt; 
+&lt;br&gt;See QNA Changes for information on changes in methodology:  &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA_Changes.xls"&gt;QNA Changes&lt;/a&gt;
+&lt;br&gt;See QNA TIPS for a better use of QNA data:  &lt;a href="https://www.oecd.org/sdd/na/tipsforabetteruseoftheoecdquarterlynationalaccountsstatistics.htm"&gt;QNA TIPS&lt;/a&gt; 
+&lt;br&gt;Explore also the GDP and non-financial accounts webpage: &lt;a href="https://www.oecd.org/en/data/datasets/gdp-and-non-financial-accounts.html"&gt;GDP and non-financial accounts webpage&lt;/a&gt;&lt;br&gt;OECD statistics contact: &lt;a href="mailto:STAT.Contact@oecd.org"&gt;STAT.Contact@oecd.org&lt;/a&gt;</com:Description>
+        <str:Structure>
+          <Ref id="DSD_NAMAIN1" version="1.1" agencyID="OECD.SDD.NAD" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+      <str:Dataflow id="DSD_NAMAIN1@DF_QNA_EXPENDITURE_CAPITA" agencyID="OECD.SDD.NAD" version="1.1" isFinal="true">
+        <com:Name xml:lang="en">Quarterly GDP per capita</com:Name>
+        <com:Description xml:lang="en">This table presents Gross Domestic Product (GDP) per capita (or per person) according to the expenditure approach. Data is presented in US dollars. In the expenditure approach, GDP is made up of final consumption expenditure of households and non-profit institutions serving households plus final consumption expenditure of General Government plus gross fixed capital formation (or investment) plus net trade (exports minus imports).
+&lt;br&gt;&lt;br&gt;The table shows OECD countries and some other economies, as well as the OECD total, G20, G7, OECD Europe, United States - Mexico - Canada Agreement (USMCA), European Union (27 countries) and euro area (21 countries).
+&lt;br&gt;&lt;br&gt;These indicators were presented in the previous dissemination system in the QNA dataset.
+&lt;br&gt;See User Guide on Quarterly National Accounts (QNA) in OECD Data Explorer: &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA%20User%20Guide_OECD_Data_Explorer.pdf"&gt;QNA User guide&lt;/a&gt;
+&lt;br&gt;See QNA Calendar for information on advance release dates:  &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA_CALENDAR.xlsx"&gt;QNA Calendar&lt;/a&gt;
+&lt;br&gt;See QNA Changes for information on changes in methodology:  &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA_Changes.xls"&gt;QNA Changes&lt;/a&gt;
+&lt;br&gt;See QNA TIPS for a better use of QNA data:  &lt;a href="https://www.oecd.org/sdd/na/tipsforabetteruseoftheoecdquarterlynationalaccountsstatistics.htm"&gt;QNA TIPS&lt;/a&gt;
+&lt;br&gt;Explore also the GDP and non-financial accounts webpage: &lt;a href="https://www.oecd.org/en/data/datasets/gdp-and-non-financial-accounts.html"&gt;GDP and non-financial accounts webpage&lt;/a&gt;&lt;br&gt;OECD statistics contact: &lt;a href="mailto:STAT.Contact@oecd.org"&gt;STAT.Contact@oecd.org&lt;/a&gt;</com:Description>
+        <str:Structure>
+          <Ref id="DSD_NAMAIN1" version="1.1" agencyID="OECD.SDD.NAD" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+      <str:Dataflow id="DSD_NAMAIN1@DF_QNA_EXPENDITURE_USD" agencyID="OECD.SDD.NAD" version="1.1" isFinal="true">
+        <com:Name xml:lang="en">Quarterly GDP and components - expenditure approach, US Dollars</com:Name>
+        <com:Description xml:lang="en">This table presents Gross Domestic Product (GDP) and its main components according to the expenditure approach. Data is presented in US dollars. In the expenditure approach, the components of GDP are: final consumption expenditure of households and non-profit institutions serving households (NPISH) plus final consumption expenditure of General Government plus gross fixed capital formation (or investment) plus net trade (exports minus imports).
+&lt;br&gt;&lt;br&gt;When using the filters, please note that final consumption expenditure is shown separately for the Households/NPISH and General Government sectors, not for the whole economy. All other components of GDP are shown for the whole economy, not for the sector breakdowns.&lt;br&gt;&lt;br&gt;The table shows OECD countries and some other economies, as well as the OECD total, G20, G7, OECD Europe, United States - Mexico - Canada Agreement (USMCA), European Union (27 countries) and euro area (21 countries).
+&lt;br&gt;&lt;br&gt;These indicators were presented in the previous dissemination system in the QNA dataset.
+&lt;br&gt;See User Guide on Quarterly National Accounts (QNA) in OECD Data Explorer: &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA%20User%20Guide_OECD_Data_Explorer.pdf"&gt;QNA User guide&lt;/a&gt;
+&lt;br&gt;See QNA Calendar for information on advance release dates:  &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA_CALENDAR.xlsx"&gt;QNA Calendar&lt;/a&gt;
+&lt;br&gt;See QNA Changes for information on changes in methodology:  &lt;a href="https://webfs-sdd.oecd.org/files/.Stat/NAMAIN1/QNA_Changes.xls"&gt;QNA Changes&lt;/a&gt; 
+&lt;br&gt;See QNA TIPS for a better use of QNA data:  &lt;a href="https://www.oecd.org/sdd/na/tipsforabetteruseoftheoecdquarterlynationalaccountsstatistics.htm"&gt;QNA TIPS&lt;/a&gt;
+&lt;br&gt;Explore also the GDP and non-financial accounts webpage: &lt;a href="https://www.oecd.org/en/data/datasets/gdp-and-non-financial-accounts.html"&gt;GDP and non-financial accounts webpage&lt;/a&gt;&lt;br&gt;OECD statistics contact: &lt;a href="mailto:STAT.Contact@oecd.org"&gt;STAT.Contact@oecd.org&lt;/a&gt;</com:Description>
+        <str:Structure>
+          <Ref id="DSD_NAMAIN1" version="1.1" agencyID="OECD.SDD.NAD" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+      <str:Dataflow id="DSD_STES@DF_CLI" agencyID="OECD.SDD.STES" version="4.1" isFinal="true">
+        <com:Name xml:lang="en">Composite leading indicators</com:Name>
+        <com:Description xml:lang="en">The composite leading indicator is a times series, formed by aggregating a variety of component indicators which show a reasonably consistent relationship with a reference series (e.g. industrial production IIP up to March 2012 and since then the reference series is GDP) at turning points. The OECD CLI is designed to provide qualitative information on short-term economic movements, especially at the turning points, rather than quantitative measures. Therefore, the main message of CLI movements over time is the increase or decrease, rather than the amplitude of the changes.  The OECD’s headline indicator is the amplitude adjusted CLI. In practice, turning points in the de-trended reference series have been found about 4 to 8 months (on average) after the signals of turning points had been detected in the headline CLI. Detailed information on the OECD methodology for CLIs can be found on the OECD website at:  &lt;a href="https://www.oecd.org/en/data/datasets/oecd-composite-leading-indicators-clis.html"&gt;OECD CLIs&lt;/a&gt;&lt;p /&gt;CLIs are calculated for G20 countries plus Spain and 5 zone aggregates. A country CLI comprises a set of component series selected from a wide range of key short-term economic indicators.  CLIs, reference series data (see below) and standardised business and consumer confidence indicators are presented in various forms. &lt;p /&gt;&lt;a href="https://www.oecd.org/content/dam/oecd/en/data/methods/OECD-System-of-Composite-Leading-Indicators.pdf"&gt;OECD CLI methodology document&lt;/a&gt;&lt;p /&gt;&lt;a href=mailto:stat.contact@oecd.org&gt;OECD statistics contact&lt;/a&gt;&lt;p /&gt;</com:Description>
+        <str:Structure>
+          <Ref id="DSD_STES" version="4.1" agencyID="OECD.SDD.STES" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+      <str:Dataflow id="DSD_G20_PRICES@DF_G20_PRICES" agencyID="OECD.SDD.TPS" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">G20 - Consumer price indices, all items</com:Name>
+        <com:Description xml:lang="en">&lt;p style='margin-top:0cm;margin-right:0cm;margin-bottom:0cm;margin-left:0cm;font-size:15px;font-family:"Calibri",sans-serif;background:white;'&gt;&lt;span style="color:black;"&gt;This dataset contains statistics on Consumer Price Indices - all items, for G20 countries and for the G20 as a whole.&amp;nbsp;&lt;/span&gt;&lt;/p&gt;&lt;p style='margin-top:0cm;margin-right:0cm;margin-bottom:0cm;margin-left:0cm;font-size:15px;font-family:"Calibri",sans-serif;background:white;'&gt;&lt;span style="color:black;"&gt;The G20 area consists of the following economies: Argentina, Australia, Brazil, Canada, China, France, Germany, India, Indonesia, Italy, Japan, Korea, Mexico, the Russian Federation, Saudi Arabia, South Africa, T&amp;uuml;rkiye, the United Kingdom, the United States, the African Union and the European Union.&amp;nbsp;&lt;/span&gt;&lt;/p&gt;&lt;p style='margin-top:0cm;margin-right:0cm;margin-bottom:0cm;margin-left:0cm;font-size:15px;font-family:"Calibri",sans-serif;background:white;'&gt;&lt;span style="color:black;"&gt;The CPI aggregate for G20 area is calculated for the headline indicator only (CPI/HICP All items). It reflects national CPIs for all G20 countries (with the exception of T&amp;uuml;rkiye and the United Kingdom) that are not part of the EU while it reflects the HICPs for the EU, its Member States, for T&amp;uuml;rkiye and the United Kingdom. It is an annual chain-linked Laspeyres-type indices, calculated taking the sixteen individual country members of the G20 (other than France, Germany, and Italy) plus the EU as an aggregate. The G20 aggregate does not include African Union countries, except for South Africa.</com:Description>
+        <str:Structure>
+          <Ref id="DSD_G20_PRICES" version="1.0" agencyID="OECD.SDD.TPS" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+      <str:Dataflow id="DSD_PRICES@DF_PRICES_ALL" agencyID="OECD.SDD.TPS" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">Consumer price indices (CPIs, HICPs), COICOP 1999</com:Name>
+        <com:Description xml:lang="en">This dataset contains statistics on Consumer Price Indices by COICOP 1999 divisions, including national CPIs, Harmonised Indices of Consumer Prices (HICPs) and their associated weights and contributions to national year-on-year inflation. For countries for which data are already available according to the COICOP 2018 classification statistics on Consumer Price Indices can be found in dataset &lt;a href="https://data-explorer.oecd.org/vis?lc=en&amp;pg=0&amp;fs%5b0%5d=Topic%2C1%7CEconomy%23ECO%23%7CPrices%23ECO_PRI%23&amp;fc=Topic&amp;bp=true&amp;snb=31&amp;df%5bds%5d=dsDisseminateFinalDMZ&amp;df%5bid%5d=DSD_PRICES_COICOP2018%40DF_PRICES_C2018_ALL&amp;df%5bag%5d=OECD.SDD.TPS&amp;df%5bvs%5d=1.0&amp;dq=.M.N.CPI.PA._T.N.GY&amp;lom=LASTNPERIODS&amp;lo=13&amp;to%5bTIME_PERIOD%5d=false"&gt;Consumer price indices (CPIs, HICPs), COICOP 2018.&lt;/a&gt; &lt;br/&gt;The data series presented have been chosen as the most relevant prices statistics for which comparable data across countries is available. Data are available monthly for all the countries except for Australia and New Zealand (quarterly data).</com:Description>
+        <str:Structure>
+          <Ref id="DSD_PRICES" version="1.0" agencyID="OECD.SDD.TPS" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+    </str:Dataflows>
+  </mes:Structures>
+</mes:Structure>
