@@ -212,7 +212,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     ``settings`` gives the choice at each origin, ``tuning`` the whole-sample searches. ``retune_every=k`` searches at
     every k-th origin only (the first, the (k + 1)-th, ...) and refits with the latest choice in between: still from
     past data only, about k times less searching. ``jobs``: run the searches in that many processes (the results are
-    the same as with one)."""
+    the same as with one). The processes are started fresh, so a script that sets ``jobs`` above 1 must call the race
+    under ``if __name__ == "__main__":``."""
     from .estimation import Equation
     from .forecasting import backtest, combine_forecasts, forecast_confidence_set
     if learners is None:
@@ -367,9 +368,16 @@ def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grid
     if jobs > 1:
         import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
+        from concurrent.futures.process import BrokenProcessPool
 
-        with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
-            results = list(pool.map(_search, tasks))
+        try:
+            with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
+                results = list(pool.map(_search, tasks))
+        except BrokenProcessPool as error:
+            raise SpecificationError(
+                f"the settings searches in {jobs} processes stopped: a process ended early. The processes start fresh "
+                "and re-import the script that called the race, so a script must call it under "
+                "'if __name__ == \"__main__\":'; or use jobs=1") from error
     else:
         results = [_search(task) for task in tasks]
     out: dict[str, Any] = {name: [None, {}] for name in grids}

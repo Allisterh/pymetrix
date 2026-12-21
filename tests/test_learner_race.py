@@ -358,3 +358,28 @@ def test_the_dialog_passes_retuning_and_processes():
     assert "tune={'forest': {'min_leaf': [2, 8]}}, retune_every=4, jobs=3" in code
     plain = RaceLearners(formula=FORMULA, start="2019Q1", end="2020Q4", retune_every=4, learners="ols: OLS; forest: RandomForest")
     assert "retune_every" not in plain.to_code()  # nothing to tune: nothing to re-tune
+
+
+def test_a_broken_process_pool_names_the_main_guard(data, monkeypatch):
+    import concurrent.futures
+    from concurrent.futures.process import BrokenProcessPool
+
+    from pymetrix.ext.sklearn import RandomForest
+
+    class Broken:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def map(self, *args, **kwargs):
+            raise BrokenProcessPool("a process ended")
+
+    monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", Broken)
+    learners = {"ols": None, "forest": RandomForest(trees=10, seed=3, folds=3)}
+    with pytest.raises(SpecificationError, match="__main__"):
+        learner_race(FORMULA, data, ("2019Q1", "2019Q2"), learners=learners, tune={"forest": {"min_leaf": [2, 8]}}, mcs=False, jobs=2)

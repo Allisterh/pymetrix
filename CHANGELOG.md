@@ -49,6 +49,8 @@
   `retune_every=k` (**Re-tune every**) searches at every k-th origin only and refits with the latest choice in
   between, and `jobs=n` (**Processes**) runs the searches in n processes with the same results; inside the race a
   learner's candidates are scored on the cross-validation's fits alone, without fitting each on the whole window.
+  The processes start fresh, so a script that sets `jobs` above 1 calls the race under
+  `if __name__ == "__main__":`; without it the race now stops with an error saying so, not a broken process pool.
 - **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
   combination judged by refitting on the same expanding windows (estimated on the periods before each window,
   predicting its own); the block bootstrap stays for learners.
