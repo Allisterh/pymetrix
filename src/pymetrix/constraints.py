@@ -329,10 +329,12 @@ class Constraints:
 
     # -- the report -----------------------------------------------------------------------------------------------
 
-    def report(self, values: Any = None) -> Table:
+    def report(self, values: Any = None, *, bounds: Any = None) -> Table:
         """By group: its rows, hard or soft, how many repeat earlier rows (redundant: kept, they change nothing), and
         with ``values`` (the series before reconciliation) the largest gap. The notes give the rank of the hard
-        rows, whether they contradict each other, and the series no row touches."""
+        rows, whether they contradict each other, and the series no row touches; with ``bounds`` (as ``reconcile``
+        takes them), whether any values meet the hard rows within the bounds, and if not the least relaxation of the
+        bounds that would let them."""
         from ._conditional import independent_rows
 
         keep, redundant = independent_rows(self.A)
@@ -370,7 +372,24 @@ class Constraints:
             notes.append(f"No row touches {', '.join(untouched)}: reconciliation leaves {'it' if len(untouched) == 1 else 'them'} as given")
         for name, conv in (self.conversions or {}).items():
             notes.append(f"{name}: low-frequency values by {conv}")
+        if bounds is not None:
+            notes.append(self._bounds_note(bounds))
         return Table(columns, rows, index=index, title="Constraints", notes=notes)
+
+    def _bounds_note(self, bounds: Any) -> str:
+        from ._conditional import relaxation
+        from .reconciliation import _bound_vectors, _infeasible_bounds
+
+        if self.index is None:
+            raise SpecificationError("bounds by series need constraints on series (Constraints.from_identities)")
+        lower, upper, _ = _bound_vectors(bounds, self)
+        lo, hi = np.where(np.isnan(lower), -np.inf, lower), np.where(np.isnan(upper), np.inf, upper)
+        relaxed = relaxation(self.A, self.b, lo, hi)
+        if relaxed is None:
+            return "Bounds: the hard rows contradict each other, whatever the bounds"
+        if float(relaxed[0].sum() + relaxed[1].sum()) <= 1e-9 * max(1.0, float(np.max(np.abs(self.b))) if len(self.b) else 1.0):
+            return "Bounds: values within them can meet the hard rows"
+        return "Bounds: " + str(_infeasible_bounds(self, self.A, self.b, lower, upper))
 
     def __len__(self) -> int:
         return len(self.g)

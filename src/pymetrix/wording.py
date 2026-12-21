@@ -79,6 +79,7 @@ FIELD_LABELS: dict[str, str] = {
     "add_to_high": "Add to the high-frequency data",
     "conversion": "Conversion",
     "rho_bounds": "Range of rho",
+    "engine": "Engine",
     "rules": "Series rules",
     "leap_year": "Leap-year regressor",
     "easter": "Easter (days before)",

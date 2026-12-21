@@ -54,11 +54,14 @@ Method = Literal["chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litte
                  "cholette-dagum", "sparse-chow-lin", "sparse-chow-lin-adaptive"]
 Penalty = Literal["ridge", "lasso", "elastic-net"]
 Tuning = Literal["bic", "aic", "rolling"]
+Engine = Literal["gls", "state-space"]
 Bias = Literal["auto", "none", "additive", "multiplicative"]
 Differences = Literal["first", "second", "seasonal"]
 METHODS = ("chow-lin", "chow-lin-minrss", "fernandez", "litterman", "litterman-minrss", "denton", "denton-additive",
            "cholette-dagum", "sparse-chow-lin", "sparse-chow-lin-adaptive")
 PENALTIES = ("ridge", "lasso", "elastic-net")
+ENGINES = ("gls", "state-space")
+STATE_SPACE = ("chow-lin", "fernandez")  # the state-space engine's templates (Proietti 2006)
 TUNINGS = ("bic", "aic", "rolling")
 SPARSE = ("sparse-chow-lin", "sparse-chow-lin-adaptive")  # Mosley, Eckley and Gibberd (2022): named apart (D13)
 PENALISABLE = ("chow-lin", "fernandez", "litterman")
@@ -158,6 +161,22 @@ def _gls(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, SC: np.ndarray, rho: f
     k = X.shape[1]
     cov_beta = rss / max(n - k, 1) * np.linalg.inv(A)
     return _GLS(beta, cov_beta, y, rho, float(loglike), float(u @ u), sigma2, rss)
+
+
+def _gls_state_space(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, method: str, rho: float) -> _GLS:
+    """``_gls`` by the Kalman filter and smoother on the state-space form (Proietti 2006): the same estimates, the
+    coefficients as diffuse states, in time linear in the number of periods."""
+    from .statespace_tv import disaggregation_data, disaggregation_outputs, disaggregation_system
+
+    system = disaggregation_system(X, C, method, rho)
+    sm = system.smooth(disaggregation_data(C, y_low), disaggregation_outputs(X))
+    beta = sm.delta
+    u = y_low - C @ (X @ beta)
+    wrss, n = sm.wrss, sm.nobs
+    sigma2 = wrss / n
+    loglike = -n / 2 * (np.log(2 * np.pi * sigma2) + 1) - sm.logdet / 2
+    k = X.shape[1]
+    return _GLS(beta, wrss / max(n - k, 1) * sm.delta_cov, sm.mean[:, 0], rho, float(loglike), float(u @ u), sigma2, wrss)
 
 
 def _gls_soft(y_low: np.ndarray, X: np.ndarray, C: np.ndarray, SC: np.ndarray, rho: float, var: np.ndarray) -> _GLS:
@@ -383,6 +402,12 @@ class TemporalDisaggregation:
     (``penalty="lasso"`` is the extension with choices). ``sparse-chow-lin-adaptive``: a second path on the columns
     scaled by the first estimate (``adaptive-spTD``). Matched to DisaggregateTS 3.0.1. Judge either by
     ``pseudo_disaggregation``, not by its annual fit.
+
+    ``engine``: ``gls`` (the default) or ``state-space``: Chow-Lin and Fernandez by the Kalman filter and smoother on
+    the state-space form (Proietti 2006: the residual, the coefficients as diffuse states and a cumulator that adds up
+    each low-frequency span), with the same estimates, rho, likelihood and covariances as GLS; ``draws`` then come from
+    Durbin and Koopman's (2002) simulation smoother. Exact constraints, no penalty, and an aggregation matrix whose
+    rows cover separate spans.
     """
 
     formula: str
@@ -401,6 +426,7 @@ class TemporalDisaggregation:
     penalty_weights: tuple[tuple[str, float], ...] | None = None  # {term: weight}; constant and deterministic terms 0
     standardize: bool = True  # penalise the whitened indicators standardised to unit root mean square
     tuning: Tuning = "bic"  # how alpha (and rho) are chosen: bic, aic or rolling
+    engine: Engine = "gls"  # gls, or state-space (Kalman filter and smoother; chow-lin and fernandez)
 
     def __post_init__(self) -> None:
         if self.method not in METHODS:
@@ -431,6 +457,7 @@ class TemporalDisaggregation:
         elif lam != 1.0 or self.bias != "auto":
             raise SpecificationError("lambda_ and bias are for Cholette-Dagum (method='cholette-dagum')")
         self._check_penalty()
+        self._check_engine()
         if self.method.endswith("minrss") and self.soft is not None and self.rho is None:
             raise SpecificationError("soft constraints need rho by maximum likelihood (chow-lin, litterman) or a fixed rho: "
                                      "the minimum weighted residual sum of squares is defined for exact constraints")
@@ -438,6 +465,17 @@ class TemporalDisaggregation:
         if len(bounds) != 2 or not -1 < bounds[0] < bounds[1] < 1:
             raise SpecificationError(f"rho_bounds is two numbers between -1 and 1, low first, not {self.rho_bounds!r}")
         object.__setattr__(self, "rho_bounds", bounds)
+
+    def _check_engine(self) -> None:
+        if self.engine not in ENGINES:
+            raise SpecificationError(f"engine is one of {', '.join(ENGINES)}, not {self.engine!r}")
+        if self.engine == "gls":
+            return
+        if self.method not in STATE_SPACE or self.penalised:
+            raise SpecificationError(f"the state-space engine has chow-lin and fernandez (Proietti 2006), not "
+                                     f"{self.method if not self.penalised else 'penalised fits'}: use engine='gls'")
+        if self.soft is not None:
+            raise SpecificationError("the state-space engine needs exact constraints: soft= is for engine='gls'")
 
     @property
     def penalised(self) -> bool:
@@ -669,7 +707,7 @@ class TemporalDisaggregation:
             spec["aggregation"] = f"matrix ({len(labels)} constraints)"
         for key, default in (("soft", None), ("differences", "first"), ("level_penalty", None), ("lambda_", 1.0), ("bias", "auto"),
                              ("penalty", None), ("alpha", None), ("l1_ratio", None), ("penalty_weights", None), ("standardize", True),
-                             ("tuning", "bic")):
+                             ("tuning", "bic"), ("engine", "gls")):
             if getattr(self, key) != default:
                 spec[key] = getattr(self, key)
         prov = Provenance(
@@ -802,6 +840,14 @@ class TemporalDisaggregation:
 
         if self.penalised:
             return self._penalised_fit(y_low, X, C, n, info, ar1_sc, litterman_sc)
+        if self.engine == "state-space":
+            info["engine"] = "state space (Kalman filter and smoother, exact diffuse coefficients; Proietti 2006)"
+            if self.method == "fernandez":
+                return _gls_state_space(y_low, X, C, "fernandez", 1.0)
+            if self.rho is not None:
+                return _gls_state_space(y_low, X, C, "chow-lin", self.rho)
+            return self._search_rho(lambda r: -_gls_state_space(y_low, X, C, "chow-lin", r).loglike,
+                                    lambda r: _gls_state_space(y_low, X, C, "chow-lin", r), True, info)
         if self.method == "fernandez":
             return fit_at(_rw_cov(n) @ C.T, 1.0)
         cov_of = ar1_sc if self.method.startswith("chow-lin") else litterman_sc
@@ -818,6 +864,10 @@ class TemporalDisaggregation:
             # larger, so the weighted sum of squares is divided by (1 - r^2). Litterman's covariance is used as it is.
             return res.wrss / (1 - r * r) if cov_of is ar1_sc else res.wrss
 
+        return self._search_rho(objective, lambda r: fit_at(cov_of(n, r), r), ml, info)
+
+    def _search_rho(self, objective: Any, fit: Any, ml: bool, info: dict[str, Any]) -> _GLS:
+        """Rho by the criterion: a grid of 41 in ``rho_bounds``, then Brent's method between the best's neighbours."""
         lo_b, hi_b = self.rho_bounds
         grid = np.linspace(lo_b, hi_b, 41)
         best = grid[int(np.argmin([objective(r) for r in grid]))]
@@ -830,7 +880,7 @@ class TemporalDisaggregation:
             if abs(r - bound) < _AT_BOUND:
                 info["rho_note"] = (f"rho is at the {end} end of its search range [{lo_b:g}, {hi_b:g}]"
                                     + ("; rho_bounds=(-0.999, 0.999) allows negative values" if end == "lower" and lo_b >= 0 else ""))
-        return fit_at(cov_of(n, r), r)
+        return fit(r)
 
 
 @dataclass(frozen=True, eq=False)
@@ -955,7 +1005,9 @@ class FittedDisaggregation:
         """``draws`` simulated paths of the series given the low-frequency data, as a ``Paths``: each meets the
         low-frequency values exactly (unless they are soft). ``parameters``: the coefficients (or the bias) drawn too,
         and an estimated residual variance (each path scaled by an inverse chi-squared draw: multivariate t, matching
-        ``intervals(parameters=True)``). Rho is held at its estimate."""
+        ``intervals(parameters=True)``). Rho is held at its estimate. With ``engine='state-space'`` the paths come from
+        Durbin and Koopman's (2002) simulation smoother (the coefficients drawn from their distribution first), which
+        needs no high-frequency covariance matrix: the same distribution."""
         from ._capture import replace_seed
         from ._conditional import _factor, onto
         from ._random import generator
@@ -963,10 +1015,13 @@ class FittedDisaggregation:
 
         if int(draws) < 1:
             raise SpecificationError(f"draws is a positive number, not {draws!r}")
-        cov, sigma2, df = self._error_covariance(parameters)
         rng = generator(seed)
         y = self.series.to_numpy()
-        deviations = rng.standard_normal((int(draws), len(y))) @ _factor(cov).T
+        if self.spec.engine == "state-space":
+            deviations, sigma2, df = self._smoother_deviations(int(draws), parameters, rng)
+        else:
+            cov, sigma2, df = self._error_covariance(parameters)
+            deviations = rng.standard_normal((int(draws), len(y))) @ _factor(cov).T
         soft = self.info.get("soft")
         hard = np.ones(len(self.low_values), bool) if soft is None else np.asarray(soft) == 0
         deviations = onto(deviations, self.C[hard])
@@ -985,6 +1040,19 @@ class FittedDisaggregation:
         return Paths(values, (name,), pd.PeriodIndex(self.series.index), y, seed, drawn, f"TemporalDisaggregation ({self.spec.method})",
                      self.C[hard], self.low_values[hard], notes, replace_seed(self.provenance, seed),
                      tuple(self.indicator_record()["indicators"]))
+
+    def _smoother_deviations(self, draws: int, parameters: bool, rng: np.random.Generator) -> tuple[np.ndarray, float, int]:
+        """The simulation smoother's draws less the series, scaled by the residual variance (unit in the system)."""
+        from .statespace_tv import disaggregation_data, disaggregation_outputs, disaggregation_system
+
+        X = np.asarray(self.info["indicators"], dtype=float)
+        system = disaggregation_system(X, self.C, self.spec.method, self.rho)
+        y = disaggregation_data(self.C, self.low_values)
+        wrss, m = system.generalised_rss(y)
+        df = max(m - X.shape[1], 1)
+        sigma2 = wrss / df
+        sims = system.simulation_smoother(y, draws, rng, disaggregation_outputs(X), draw_delta=parameters)[:, :, 0]
+        return np.sqrt(sigma2) * (sims - self.series.to_numpy()), sigma2, df
 
     @property
     def check(self) -> float:
@@ -1141,6 +1209,8 @@ class FittedDisaggregation:
                  f"({self.low_index[0]} to {self.low_index[-1]}), {len(self.series)} high-frequency ({self.series.index[0]} to {self.series.index[-1]})"]
         if "differences" in self.info:
             notes.append(f"Denton in {self.info['differences']}")
+        if "engine" in self.info:
+            notes.append(f"Engine: {self.info['engine']}")
         if s.method == "cholette-dagum":
             form = {1.0: "proportional", 0.0: "additive"}.get(s.lambda_, f"error sd proportional to |indicator|^{s.lambda_:g}")
             kind, b = self.info["bias"], self.info["bias_value"]

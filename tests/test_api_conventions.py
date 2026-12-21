@@ -52,6 +52,8 @@ ALLOWED: dict[tuple[str, str], str] = {
     ("pymetrix.disaggregation_study.pseudo_disaggregation", "replications"): "repeats of a scenario, each a full set of fits; "
                                                                              "draws are a Paths' simulated histories",
     ("pymetrix.disaggregation_study.DisaggregationStudy", "replications"): "the study's repeats of each scenario (see pseudo_disaggregation)",
+    ("pymetrix_mixedfreq.experiment.recovery_experiment", "replications"): "replications of a simulation study, each a "
+                                                                           "full set of fits; draws are Chow-Lin paths within one",
     ("pymetrix.ext.sklearn.Bagging", "reps"): "models in the ensemble, not draws of a statistic",
     ("pymetrix.ext.sklearn.FittedLearner.importance", "reps"): "permutation repeats (scikit-learn's n_repeats)",
     ("pymetrix.ext.classifiers.FittedClassifier.importance", "reps"): "permutation repeats (scikit-learn's n_repeats), as a learner's",

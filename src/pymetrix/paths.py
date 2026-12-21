@@ -58,6 +58,54 @@ class Paths:
         object.__setattr__(self, "point", np.asarray(self.point, dtype=float).ravel())
         object.__setattr__(self, "indicators", tuple(self.indicators))
 
+    @classmethod
+    def from_draws(cls, draws: Any, index: Any = None, *, point: Any = None, seed: int | None = None, source: str = "") -> Paths:
+        """Paths from simulated draws made elsewhere (a forecast's simulated paths, scenarios): ``draws`` is
+        ``{series: draws by periods}``, ``index`` the periods (taken from the first DataFrame's columns when not
+        given). ``point``: ``{series: values by period}`` (default: the draws' mean). No constraints are attached;
+        ``reconcile_paths`` adds them.
+
+        Give the draws either all as arrays or all as DataFrames, not a mix. Arrays are taken as they come: row i of
+        every series is draw i, column j is period j of ``index``. DataFrames are matched by their labels: each
+        one's columns (periods) and rows (draw labels) are put in the order of ``index`` and of the first
+        DataFrame's rows, so a frame whose rows or columns come in another order is lined up rather than paired
+        by position. Every frame must have the same periods and the same draw labels, each once; otherwise the
+        series and the axis that differ are named. A labelled ``point`` (a Series by period) is lined up the same
+        way. The inputs are not changed."""
+        if not isinstance(draws, dict) or not draws:
+            raise SpecificationError("draws is {series: draws by periods}")
+        names = list(draws)
+        frames = [isinstance(draws[n], pd.DataFrame) for n in names]
+        if any(frames) and not all(frames):
+            mixed = ", ".join(n for n, f in zip(names, frames) if not f)
+            raise SpecificationError(
+                f"give the draws all as DataFrames (matched by their labels) or all as arrays (taken by position), "
+                f"not both: {mixed} {'is an array' if mixed.count(',') == 0 else 'are arrays'}")
+        if all(frames):
+            first = draws[names[0]]
+            index = _periods(first.columns, names[0]) if index is None else pd.PeriodIndex(index)
+            rows = first.index
+            blocks = [_aligned(draws[n], n, index, rows) for n in names]
+        else:
+            if index is None:
+                raise SpecificationError("give index (the periods) when the draws are arrays")
+            index = pd.PeriodIndex(index)
+            blocks = [np.atleast_2d(np.asarray(draws[n], dtype=float)) for n in names]
+        shapes = {b.shape for b in blocks}
+        if len(shapes) != 1 or next(iter(shapes))[1] != len(index):
+            raise SpecificationError(f"each series' draws are draws by {len(index)} periods, the same number of draws each")
+        values = np.hstack(blocks)
+        if point is None:
+            centre = values.mean(axis=0)
+        else:
+            missing = [n for n in names if n not in point]
+            if missing:
+                raise SpecificationError(f"point has no values for {', '.join(missing)}")
+            centre = np.concatenate([_point(point[n], n, index) for n in names])
+            if centre.size != values.shape[1]:
+                raise SpecificationError("point has a value per series and period")
+        return cls(values, tuple(names), index, centre, seed, (), source or "draws")
+
     @property
     def draws(self) -> int:
         return self.values.shape[0]
@@ -179,3 +227,48 @@ class Paths:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _periods(labels: Any, name: str, freq: str | None = None) -> pd.PeriodIndex:
+    """A frame's column labels as periods (strings or dates read at ``freq`` when given), or a SpecificationError
+    naming the series."""
+    if isinstance(labels, pd.PeriodIndex):
+        return labels
+    try:
+        if freq is not None:
+            return pd.PeriodIndex([pd.Period(v, freq=freq) for v in labels])
+        return pd.PeriodIndex([v if isinstance(v, pd.Period) else pd.Period(v) for v in labels])
+    except (TypeError, ValueError) as e:
+        raise SpecificationError(f"{name}: the columns are the periods, and these are not ({e})") from None
+
+
+def _aligned(frame: pd.DataFrame, name: str, index: pd.PeriodIndex, rows: pd.Index) -> np.ndarray:
+    """``frame``'s values with its columns in the order of ``index`` and its rows in the order of ``rows``, matched
+    by label; a SpecificationError naming the series and the axis when the labels are not the same set, each once."""
+    cols = frame.columns if isinstance(frame.columns, pd.PeriodIndex) else _periods(frame.columns, name, index.freqstr)
+    if cols.freqstr != index.freqstr:
+        raise SpecificationError(f"{name}: the periods are {cols.freqstr}, not {index.freqstr} as the others")
+    for axis, have, want in (("periods (columns)", cols, index), ("draws (rows)", frame.index, rows)):
+        if have.has_duplicates:
+            dup = sorted({str(v) for v in have[have.duplicated()]})[:3]
+            raise SpecificationError(f"{name}: the {axis} repeat {', '.join(dup)}")
+        if len(have) != len(want) or not have.isin(want).all() or not want.isin(have).all():
+            extra = [str(v) for v in have.difference(want)][:3]
+            lacking = [str(v) for v in want.difference(have)][:3]
+            detail = "; ".join(x for x in (f"extra {', '.join(extra)}" if extra else "",
+                                           f"missing {', '.join(lacking)}" if lacking else "") if x)
+            raise SpecificationError(f"{name}: the {axis} are not the same as the others' ({detail or 'they differ'})")
+    out = frame.copy()
+    out.columns = cols
+    return np.asarray(out.loc[rows, index], dtype=float)
+
+
+def _point(values: Any, name: str, index: pd.PeriodIndex) -> np.ndarray:
+    """A series' point values by period: a Series with period labels is lined up with ``index``; arrays by position."""
+    if isinstance(values, pd.Series) and not isinstance(values.index, pd.RangeIndex):
+        have = _periods(values.index, name, index.freqstr)
+        s = pd.Series(np.asarray(values, dtype=float), index=have)
+        if have.has_duplicates or len(have) != len(index) or not have.isin(index).all():
+            raise SpecificationError(f"{name}: point's periods are not the draws' periods")
+        return s.loc[index].to_numpy()
+    return np.asarray(values, dtype=float).ravel()

@@ -93,7 +93,7 @@ variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i 
 p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
 `sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
 checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
-ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
+ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter.
 Temporal disaggregation takes its conversion from the low-frequency series' measure when `conversion=` is not given
 (a stock's last period, a rate's or index's average; flows and series with no measure are still summed): a script
 written by 0.1.0a30's dialog left `conversion` out when it was "sum", so run on a stock or a rate it now gives a
@@ -207,6 +207,51 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   importable from `pymetrix.disaggregation`, and `conversion_matrix` from `pymetrix.extension`, as before.
 - **`benchmarks/disaggregation_speed.py`:** time and peak memory of every disaggregation method for 20 years over 80
   quarters and 30 years over 360 months.
+- **Bounds in reconciliation.** `reconcile(..., bounds={"imports": (0, None)})` (each bound None, a number or a series
+  by period; or one pair for every series) and `solve_balancing(..., bounds=(lower, upper))`: an exact quadratic
+  programme (a primal active-set method over the existing equality solver, with a feasible start from SciPy's HiGHS),
+  no new dependency. Off by default. `Reconciliation.binding()` lists values held at a bound with their multipliers;
+  bounds the constraints cannot meet raise an error giving the least relaxation that would let them, by series, and
+  `Constraints.report(bounds=)` checks them first. With a covariance, the result is the truncated distribution's mode
+  and `draws()` draw from the truncated distribution (rejection, or Gibbs sampling: Rodriguez-Yam, Davis and Scharf
+  2004). Checked against SciPy's trust-region solver, and against R's FoReco (non-negativity by block pivoting,
+  bounds by OSQP). `solve_balancing`'s `bounds=` is extension API 1.21.
+- **Smooth reconciliation** (Ando 2024): `reconcile(..., smoothness=1600)` or `{series: lambda}` penalises each
+  reconciled series' second differences on the Hodrick-Prescott scale. Checked against Ando's closed form.
+- **Forecast and path reconciliation.** `reconcile_paths(paths, constraints, method= | covariance=)` reconciles every
+  draw of a `Paths` (`covariance="sample"` or `"shrink"` from the draws themselves; fixed series keep each draw's
+  values); with a covariance, soft rows and smoothness are drawn as observations with noise
+  (`seed=`, default the paths'), so the draws stay conditional ones; `Paths.from_draws({series: draws})` wraps draws
+  made elsewhere; `shrinkage_covariance(errors)` is
+  MinT(Shrink)'s covariance (Schafer-Strimmer shrinkage to the diagonal). Matched to R's FoReco
+  (`tests/fixtures/reference/foreco_reconciliation.R`).
+- **`JointDisaggregation`**: joint multivariate temporal disaggregation (Di Fonzo 1990; Proietti 2011). Components with
+  correlated residuals (Sigma, full or diagonal), a common random walk, AR(1) or white-noise process, their own annual
+  values and a quarterly identity with an observed total, estimated by maximum likelihood (analytic gradient);
+  `FittedJointDisaggregation` has `series`, `sigma`, `correlation()`, `covariance()`, `intervals()`, `draws()`,
+  `diagnostics()` (each component's change from its own fit), `univariate()` and `to_dataset()`. Contradictory totals
+  are refused, and chain-linked identities too. With a diagonal Sigma and no identity it equals the components' own
+  fits.
+- **State-space temporal disaggregation** (Proietti 2006): `TemporalDisaggregation(..., engine="state-space")` computes
+  Chow-Lin and Fernandez by the Kalman filter and smoother (the residual, the coefficients as diffuse states and a
+  cumulator for each low-frequency span), with the same series, coefficients, rho, likelihood and covariances as GLS
+  (to about 1e-12 at a given rho); `draws()` then come from Durbin and Koopman's (2002) simulation smoother. The engine
+  underneath (`pymetrix.statespace_tv`, private for now) takes time-varying `d_t`, `Z_t`, `H_t`, `c_t`, `T_t` and
+  disturbance covariances, an exact diffuse start (de Jong's augmented filter, profile or diffuse likelihood), output
+  masks with cross-period covariances, and the simulation smoother. It is checked against statsmodels' exact diffuse
+  smoother and against dense conditioning; the existing `statespace` module is unchanged. Extension API 1.22.
+- **`pymetrix-mixedfreq`, a new experimental plugin** (`pip install -e packages/pymetrix-mixedfreq`): quarterly
+  behavioural equations estimated from annual data by the exact likelihood of the annual sums and of any noisy
+  quarterly indicators, with no interpolation first. `MixedFrequencyRegression` (lags 0 to 2, white or AR(1) errors,
+  fixed parameters, indicators with ragged edges) and `MixedFrequencyECM` (long-run coefficients estimated, with
+  delta-method standard errors, or fixed). `FittedMixedFrequency` has `series`, `draws()` (simulation smoother),
+  `identification()` (profile-likelihood intervals and a weak/identified verdict), `profile()` and a parametric
+  `bootstrap()`. With no lags and AR(1) errors it equals Chow-Lin to 1e-13. `aggregate_arma` and `aggregate_var` give
+  the low-frequency process implied by a high-frequency ARMA or VAR (exact autocovariances; implied ARMA, VARMA(1, 1)
+  or VAR(p) projection; checked against statsmodels and simulation). `recovery_experiment` runs the brief's §14 Monte
+  Carlo: over 200 replications interpolating first gave rho and beta biases of -0.09 and +0.16 with 95% coverage of
+  0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
+  has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.22).
 
 ### Changed
 

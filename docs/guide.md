@@ -2082,6 +2082,152 @@ error included (`{c: f.covariance(parameters=True)}`), or coefficients estimated
 
 **Data → Transform → Reconcile components…** in the app.
 
+### Bounds, smoothness, forecasts and joint estimation
+
+**Bounds.** `bounds={"imports": (0, None)}` keeps a series within limits (`(lower, upper)`, each None, a number or a
+series by period; or one pair for every series). Nothing is bounded unless asked: inventories, statistical
+discrepancies and net flows can be negative. The bounded problem is a quadratic programme, solved exactly by an
+active-set method (no optimisation library needed): the identities hold to rounding and the bounds exactly, and
+`rec.binding()` lists the values held at a bound with their multipliers. Bounds the identities cannot meet are an
+error that says the least relaxation that would let them, series by series; `c.report(bounds=...)` checks before
+reconciling. With a covariance, the result is the mode of the distribution truncated to the bounds, and
+`rec.draws()` draws from that truncated distribution (by rejection, or Gibbs sampling when the bounds cut deep).
+`solve_balancing(..., bounds=(0, None))` keeps a table's cells non-negative.
+
+```python
+rec = reconcile(q, constraints=c, covariance=fits, bounds={"imports": (0, None), "gov": (gov_floor, None)})
+rec.binding()                                    # values at a bound and their multipliers
+```
+
+**Smoothness.** `smoothness=1600` (or `{series: lambda}`) adds Ando's (2024) penalty on each reconciled series' second
+differences, so reconciliation does not put kinks in a path; lambda is on the Hodrick-Prescott scale (the penalty is
+divided by the smallest variance of one of the series' values). With a covariance, the penalty is a prior on the
+second differences, and `covariance()` includes it. Checked against Ando's closed form.
+
+**Forecasts.** Nothing distinguishes a forecast from history here: a dataset of quarterly and annual forecasts
+reconciles with `reconcile`, and `shrinkage_covariance(errors)` gives MinT(Shrink)'s covariance of in-sample forecast
+errors (Wickramasuriya, Athanasopoulos and Hyndman 2019), with which `reconcile` is minimum-trace reconciliation.
+Simulated paths reconcile draw by draw with `reconcile_paths`; `Paths.from_draws` wraps draws made elsewhere. With a
+covariance and draws from it, each reconciled draw is a draw from the distribution given the constraints (Matheron's
+rule), so the reconciled quantiles are the conditional ones. Matched to R's FoReco (ols, wls, sample and shrinkage
+covariances, a fixed total, non-negativity by block pivoting, bounds by OSQP).
+
+```python
+W, lam = shrinkage_covariance(errors)                           # observations by series
+c = Constraints.from_identities(forecasts, ["total = A + B", "A = AA + AB"])
+rec = reconcile(forecasts, constraints=c, covariance=np.kron(W, np.eye(horizons)), bounds=(0, None))
+paths = Paths.from_draws({"total": d_total, "A": d_a, "AA": d_aa, "AB": d_ab, "B": d_b}, horizon_index)
+coherent = reconcile_paths(paths, c, covariance="shrink", fixed="total")   # the total's draws kept
+```
+
+**Joint estimation.** `JointDisaggregation` estimates the components together (Di Fonzo 1990; Proietti 2011): each
+is `y_i = X_i b_i + u_i`, the residuals correlated across components (`Sigma`) with a common time process
+(`fernandez`, Proietti's seemingly unrelated random walks; `chow-lin`, AR(1) with one rho; `white-noise`, Di Fonzo's
+case), and the identity's total observed each quarter. Sigma, rho and the coefficients are estimated by maximum
+likelihood on all the observations at once (each component's annual values and the total's quarters, rows that
+follow from others dropped after checking they agree), and the series is their conditional mean.
+
+```python
+joint = JointDisaggregation(["cons ~ retail", "gov ~ 1", "gfcf ~ capgoods", "x ~ exports_m", "m ~ imports_m"],
+                            identity="gdp = cons + gov + gfcf + x - m", method="fernandez")
+fit = joint.fit(annual, quarterly)     # quarterly: the indicators and current-price GDP
+fit.summary(); fit.correlation()       # coefficients; the residuals' correlations
+fit.diagnostics()                      # each component's change from its own fit
+fit.draws(500)                         # every draw meets the annual values and the identity
+```
+
+When the two approaches agree: with `covariance="diagonal"` and no identity the likelihood separates, and the joint
+fit is each component's own fit (tested). With the identity, sequential reconciliation of the fits'
+covariances conditions on the same quarterly total, but its coefficients and variances were estimated without it and
+its components are uncorrelated, so the two differ; the joint estimate uses the total's quarters to estimate every
+component's coefficients and their correlation. On simulated correlated random walks (three components, 14 years,
+correlation 0.7, quarterly GDP known), the joint estimate's quarterly RMSE was lower than sequential disaggregation
+and reconciliation in 10 of 12 replications, by about 9% on average. Neither imposes the annual values twice.
+
+*A national-accounts example.* The identity is additive at current prices (or previous-year prices): reconcile or
+estimate jointly there, with GDP's quarterly current-price value as the total. Chain-linked volumes are not additive,
+so an identity among them is refused: estimate at current and previous-year prices, then chain-link the components
+and GDP separately (`chain_link`); the chained components then do not add up to chained GDP, and should not be forced
+to. Where only some components have quarterly indicators, give the others `~ 1` (a constant and the residual
+process): the identity and their annual values carry them.
+
+### The state-space engine
+
+Chow-Lin and Fernandez are also state-space models (Proietti 2006): the residual is a state (AR(1) or a random walk),
+the coefficients are states with a diffuse start, and a cumulator state adds up each year's quarters, observed only in
+the year's last quarter. `engine="state-space"` estimates them so, by the Kalman filter and smoother with an exact
+diffuse start (de Jong's augmented filter, no large initial variance):
+
+```python
+fit = TemporalDisaggregation("gdp ~ ip", engine="state-space").fit(annual, quarterly)
+fit.summary()                # "Engine: state space ..."
+fit.draws(1000)              # Durbin and Koopman's (2002) simulation smoother
+```
+
+It is the same model, so the same numbers: the series, coefficients, standard errors, rho and log likelihood equal
+GLS's (to about 1e-12 at a given rho; rho to the optimiser's tolerance), and the tests check that for sums, averages,
+first and last values, with and without extrapolation. The draws have the same distribution as GLS's, coefficients
+drawn too with `parameters=True`. It takes exact constraints, no penalty, and spans that do not overlap (any
+aggregation matrix whose rows cover separate periods). For one series GLS is faster, since the filter runs period by
+period in Python; the engine is there for what GLS cannot do as easily: models built from the same parts with
+time-varying measurement and transition matrices, missing values anywhere and mixed frequencies. It is checked
+against statsmodels' exact diffuse smoother (smoothed states, variances, lag-one covariances, diffuse likelihood with
+time-varying `Z` and missing values) and against conditioning the dense joint distribution.
+
+### Quarterly equations from annual data (the mixed-frequency plugin)
+
+The usual way to estimate a quarterly equation for a variable published only annually is to interpolate it first
+(Chow-Lin) and run the regression on the interpolated quarters. The interpolation's own model then shapes the
+dynamics the regression finds. The experimental `pymetrix-mixedfreq` plugin (`pip install -e
+packages/pymetrix-mixedfreq`) estimates the quarterly equation from the likelihood of what was observed instead: the
+annual sums its quarters imply, and any noisy quarterly indicators of the variable. It is a state-space model on the
+engine above, with a cumulator for the annual sums.
+
+```python
+from pymetrix_mixedfreq import MixedFrequencyRegression, MixedFrequencyECM, example_data
+
+annual, quarterly = example_data()     # simulated: annual cons; quarterly income, remit and a retail indicator
+fit = MixedFrequencyRegression("cons ~ income + remit", lags=1, indicators=["retail"]).fit(annual, quarterly)
+fit.summary(); fit.series             # rho1, the coefficients, the indicator's loading and noise; the quarters
+fit.identification()                   # profile-likelihood intervals and a verdict for each dynamic parameter
+fit.bootstrap(199).summary()           # parametric bootstrap: bias, sd and percentile intervals
+fit.draws(1000)                        # quarterly paths given the data (the simulation smoother)
+
+ecm = MixedFrequencyECM("cons ~ income", short_run="d(income) + d(remit)").fit(annual, quarterly)
+ecm.params["lambda"], ecm.params["beta:income"]     # adjustment speed; long run -theta/lambda (delta-method SE)
+```
+
+`lags=` is 0, 1 or 2; `errors="ar1"` adds AR(1) errors; `fixed={"rho1": 0.7}` holds a parameter. With `lags=0`,
+AR(1) errors and a fixed phi, it is Chow-Lin, and the tests check it equals `TemporalDisaggregation` to 1e-13 (series,
+coefficients and likelihood). An ECM's long-run coefficients can be held: `long_run={"income": 0.8}`.
+
+**Whether annual data identify quarterly dynamics depends on the data.** `identification()` profiles each parameter
+on a grid, re-estimating the others: an interval that reaches the end of the grid, or a likelihood that hardly falls,
+is marked `weak`. Inference on an ECM's adjustment speed from annual data is not established, so use the bootstrap.
+
+`recovery_experiment()` runs the Monte Carlo of the design brief (section 14). A quarterly y[t] = 1 + 0.6 y[t-1] +
+0.5 x[t] + e[t] is observed for 30 years as annual sums, and in the last half also through an indicator with noise
+half the size of e. Over 200 replications (seed 20261220), bias, RMSE and 95% coverage:
+
+| Method | rho bias | rho RMSE | rho coverage | beta bias | beta RMSE | beta coverage |
+|---|---|---|---|---|---|---|
+| Chow-Lin, then OLS | -0.087 | 0.134 | 0.43 | +0.162 | 0.221 | 0.34 |
+| OLS on annual data | +0.116 | 0.135 | - | -0.134 | 0.153 | - |
+| OLS on Chow-Lin draws (Rubin) | -0.268 | 0.312 | 0.28 | +0.294 | 0.348 | 0.43 |
+| Mixed-frequency likelihood | -0.062 | 0.247 | 0.95 | +0.055 | 0.213 | 0.92 |
+| Same, with the indicator | -0.026 | 0.078 | 0.95 | +0.020 | 0.090 | 0.96 |
+
+Interpolating first biases both parameters and its intervals cover the truth less than half the time. The direct
+likelihood's intervals have their nominal coverage; on annual data alone its estimates are noisy (an RMSE of 0.25 for
+rho, with a Monte Carlo standard error of 0.05), and the indicator cuts the error by two thirds. Coverage has a Monte
+Carlo standard error of about 0.015 at 200 replications. This is one design; other parameter values can differ.
+
+`aggregate_arma(ar=[0.8], k=4)` and `aggregate_var(A, Sigma, k=3)` give the low-frequency process that a high-frequency
+one implies when it is observed as sums, averages or single periods. A quarterly AR(1) summed to years is an
+ARMA(1, 1) with AR 0.8^4 (Amemiya and Wu 1972; Brewer 1973; Lutkepohl 1987; Marcellino 1999). For a VAR(1) the result
+is the exact VARMA(1, 1), and `projection(p)` gives the best VAR(p). These show what annual estimates of a quarterly
+model can and cannot reveal.
+
 ### Many indicators, few years: penalties, sparse Chow-Lin and averages
 
 With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the
@@ -6864,6 +7010,12 @@ names that stay put as pymetrix changes:
 - (API 1.20) `solve_balancing(None, constraints, initial, covariance=S)`: balancing by a covariance (the conditional
   mean given the constraints; a cell with no variance does not move), and `constraints` as a `Constraints`, whose
   soft rows are met to about their standard deviations
+- (API 1.21) `solve_balancing(..., bounds=(lower, upper))`: the balanced cells kept within bounds (an exact quadratic
+  programme; bounds the totals cannot meet are an error giving the least relaxation that would let them)
+- (API 1.22) `TemporalDisaggregation(..., engine="state-space")`: Chow-Lin and Fernandez by the Kalman filter and
+  smoother, with GLS's estimates; draws from the simulation smoother. `pymetrix.extension.TimeVaryingSystem` (the
+  time-varying state-space engine: exact diffuse filter, smoother, likelihoods, simulation smoother) and
+  `conversion_for` (how a series' low-frequency values aggregate its periods), as the mixed-frequency plugin uses
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

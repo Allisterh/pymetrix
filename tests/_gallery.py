@@ -549,6 +549,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedDisaggregation": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "Reconciliation": lambda: __import__("pymetrix").reconcile(_macro().with_series(cg="c + g"), ["c", "g"], "cg", _macro().to_freq("Y", how="sum").keep("c")),
     "Paths": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(50, seed=1),
+    "FittedJointDisaggregation": lambda: __import__("pymetrix").JointDisaggregation(["c ~ g", "i ~ g"]).fit(_macro().to_freq("Y", how="sum").keep("c", "i"), _macro()),
     "DisaggregationAverage": lambda: __import__("pymetrix").average_disaggregations([__import__("pymetrix").TemporalDisaggregation("c ~ y"), __import__("pymetrix").TemporalDisaggregation("c ~ y", method="fernandez")], _macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "DisaggregationStudy": lambda: __import__("pymetrix").pseudo_disaggregation(_macro(), [__import__("pymetrix").TemporalDisaggregation("c ~ y")]),
     "PathSensitivity": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(20, parameters=True, seed=1).propagate("c ~ y", _macro()),
@@ -900,6 +901,25 @@ if __import__("importlib.util").util.find_spec("pymetrix_text") is not None:
         "TopicShares": lambda: _text_topics().shares(),
         "TopicComparison": lambda: __import__("pymetrix_text").TopicModel(seed=1, iterations=20).compare(
             _text_corpus().where(kind="statement").clean().terms(min_df=2, max_df=0.9), topics=(2, 3)),
+    })
+
+
+# the mixed-frequency plugin's results, where it is installed: its simulated example data, kept small
+@functools.cache
+def _mixedfreq_fit() -> Any:
+    from pymetrix_mixedfreq import MixedFrequencyRegression, example_data
+
+    return MixedFrequencyRegression("cons ~ income + remit", lags=1).fit(*example_data(years=12))
+
+
+if __import__("importlib.util").util.find_spec("pymetrix_mixedfreq") is not None:
+    BUILDERS.update({
+        "FittedMixedFrequency": _mixedfreq_fit,
+        "BootstrapResult": lambda: _mixedfreq_fit().bootstrap(5, seed=1),
+        "AggregatedARMA": lambda: __import__("pymetrix_mixedfreq").aggregate_arma(ar=[0.8], ma=[0.3], k=4),
+        "AggregatedVAR": lambda: __import__("pymetrix_mixedfreq").aggregate_var([[0.5, 0.1], [0.0, 0.3]], np.eye(2), k=3),
+        "RecoveryExperiment": lambda: __import__("pymetrix_mixedfreq").recovery_experiment(
+            replications=2, years=12, methods=("annual", "direct"), seed=1),
     })
 
 

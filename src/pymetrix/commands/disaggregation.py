@@ -94,6 +94,10 @@ class Disaggregate(Command):
                       Widget("choice", advanced=True, show_if=("penalty", ("ridge", "lasso", "elastic-net")),
                              help="how the penalty (and rho) are chosen: BIC, AIC, or rolling one-step predictions of the next "
                                   "low-frequency value (validates the annual fit, not the quarters)")] = "bic"
+    engine: Annotated[Literal["gls", "state-space"],
+                      Widget("choice", advanced=True, show_if=("method", ("chow-lin", "fernandez")),
+                             help="how the estimates are computed: GLS, or the Kalman filter and smoother on the state-space "
+                                  "form (Proietti 2006), the same numbers; its draws come from the simulation smoother")] = "gls"
     aggregation: Annotated[str, Widget("object", source="Matrix,Dataset", advanced=True, empty="none: use the conversion",
                                        help="an aggregation matrix instead of the conversion: a matrix (rows named as the low-frequency "
                                             "data's, columns as the high-frequency periods) or a high-frequency dataset of weights, "
@@ -132,6 +136,8 @@ class Disaggregate(Command):
                 extra["alpha"] = self.alpha
             if self.tuning != "bic":
                 extra["tuning"] = self.tuning
+        if self.engine != "gls" and self.method in ("chow-lin", "fernandez"):  # hidden otherwise: a value left in it is not used
+            extra["engine"] = self.engine
         if self.aggregation and self.aggregation_file:
             raise SpecificationError("give the aggregation matrix as a workspace object or a file, not both")
         if (self.aggregation or self.aggregation_file) and self.conversion != "sum":

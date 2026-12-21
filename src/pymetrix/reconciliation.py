@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from .constraints import Constraints
     from .data import Dataset
 
-__all__ = ["BALANCING_CRITERIA", "Reconciliation", "reconcile", "solve_balancing"]
+__all__ = ["BALANCING_CRITERIA", "Reconciliation", "reconcile", "reconcile_paths", "shrinkage_covariance", "solve_balancing"]
 
 ReconcileMethod = Literal["denton", "denton-additive", "least-squares", "relative", "weighted"]
 RECONCILE_METHODS = ("denton", "denton-additive", "least-squares", "relative", "weighted")
@@ -54,7 +54,8 @@ def _names(value: str | Sequence[str]) -> list[str]:
 @api("pymetrix:reconcile", positional=("components", "total"))
 def reconcile(data: Dataset, components: str | Sequence[str] | None = None, total: str | None = None, low: Dataset | None = None, *,
               constraints: Constraints | None = None, covariance: Any = None, fixed: str | Sequence[str] = (),
-              method: ReconcileMethod = "denton", conversion: str = "sum", weights: Mapping[str, float] | None = None) -> Reconciliation:
+              method: ReconcileMethod = "denton", conversion: str = "sum", weights: Mapping[str, float] | None = None,
+              bounds: Any = None, smoothness: float | Mapping[str, float] | None = None) -> Reconciliation:
     """Reconcile ``components`` (series of ``data``) with their high-frequency ``total`` (a series of ``data``) and,
     where ``low`` has a series of the same name, with that component's low-frequency values; or reconcile the series
     of any linear ``constraints`` (a ``Constraints``: identities, low-frequency values, rows hard or soft).
@@ -76,6 +77,17 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
     without being imposed again (the fits' covariances have no variance there).
     ``conversion``: how the low-frequency values aggregate (sum, average, first, last). ``weights``:
     {series: relative weight}, larger moving more (default 1 each; positive: hold a series with ``fixed``).
+    ``bounds``: ``{series: (lower, upper)}`` (each None, a number, or a Series by period; NaN for no bound in a
+    period), or one ``(lower, upper)`` for every series: the reconciled values stay within them, such as
+    ``{"imports": (0, None)}``. None by default: nothing is bounded, not even at zero (inventories, discrepancies and
+    net flows can be negative). The problem is then a quadratic programme, solved exactly (an active-set method);
+    bounds that cannot hold with the constraints are reported with the least relaxation that would let them.
+    ``smoothness``: Ando's (2024) smooth reconciliation, ``{series: lambda}`` or one lambda for every series: the
+    criterion gains ``lambda / v * sum_t (second difference of the reconciled series)^2``, the Hodrick-Prescott
+    penalty on its level, where ``v`` is the smallest variance of one of its values (the covariance's diagonal, or
+    the reciprocal of the criterion's largest diagonal entry), so lambda is on the Hodrick-Prescott scale (1600 for
+    quarterly data smooths as the filter does). With a covariance, the penalty is a prior: the second differences
+    near zero, with variance ``v / lambda``; ``covariance()`` then includes it.
 
     Each dataset is read over its active sample, the same as trimming it: periods outside ``data``'s are not
     reconciled, and ``low``'s values outside its own are not imposed. The provenance records the rule."""
@@ -93,7 +105,7 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
             raise SpecificationError("give constraints, or components and a total (with low): not both")
         if not isinstance(constraints, Constraints):
             raise SpecificationError(f"constraints is a Constraints (Constraints.from_identities), not {type(constraints).__name__}")
-        return _reconcile_constraints(data, constraints, fixed, method, weights, covariance)
+        return _reconcile_constraints(data, constraints, fixed, method, weights, covariance, bounds, smoothness)
     if components is None or total is None:
         raise SpecificationError("give the components and their total, or constraints")
     names = _names(components)
@@ -167,8 +179,9 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
             labels += [f"{c} [{t}, {conversion}]" for t in low_used[c].index]
             groups += [c] * len(low_used[c])
     rows = Constraints(np.vstack(G_rows), np.concatenate(g_parts), tuple(names), hi, tuple(labels), tuple(groups))
-    y, cov = _solve(rows, P, held, method, w, covariance,
-                    "the components' low-frequency totals do not add up to the total's, or a fixed component's do not fit")
+    y, cov, info = _solve(rows, P, held, method, w, covariance,
+                          "the components' low-frequency totals do not add up to the total's, or a fixed component's do not fit",
+                          bounds, smoothness)
     out = P.copy()
     for c in names:
         out[c] = y[rows.positions(c)]
@@ -183,6 +196,7 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
         spec["weights"] = dict(w)
     if covariance is not None:
         spec["covariance"] = f"given ({rows.size} by {rows.size})"
+    spec.update(info.spec)
     fingerprint_extra = None
     if low is not None and low_used:
         from ._capture import data_fingerprint
@@ -192,7 +206,127 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
                        "covariance" if covariance is not None else method, fingerprint_extra)
     return Reconciliation(out, P.copy(), pd.Series(z, index=hi, name=total), tuple(names), tuple(held),
                           "covariance" if covariance is not None else method, conversion,
-                          low_used, C_of, dict(w), prov, skipped, rows, cov)
+                          low_used, C_of, dict(w), prov, skipped, rows, cov, info.lower, info.upper, info.active,
+                          info.multipliers, info.smoothness, info.unbounded)
+
+
+@api("pymetrix:shrinkage_covariance")
+def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, float]:
+    """The covariance of ``errors`` (observations by series: an array or DataFrame) shrunk towards its diagonal, as
+    MinT(Shrink) forecast reconciliation uses it (Wickramasuriya, Athanasopoulos and Hyndman, 2019): the off-diagonal
+    entries times ``1 - lambda``, the variances kept, with Schafer and Strimmer's (2005) estimate of lambda,
+
+        lambda = sum_{i != j} Var(r_ij) / sum_{i != j} r_ij^2,   clipped to [0, 1],
+
+    ``r_ij`` the sample correlations and ``Var(r_ij)`` their estimated sampling variance. ``centred``: False (the
+    default, as forecast errors are) takes the errors' second moments about zero; True about their means. Returns the
+    covariance (a DataFrame labelled by series for a DataFrame) and lambda. With more series than observations the
+    sample covariance is singular and the shrunk one is not."""
+    frame = errors if isinstance(errors, pd.DataFrame) else None
+    X = np.asarray(errors, dtype=float)
+    if X.ndim != 2 or X.shape[0] < 2:
+        raise SpecificationError("errors are observations by series (two dimensions), with two observations or more")
+    X = X[np.all(np.isfinite(X), axis=1)]
+    n = X.shape[0]
+    if n < 2:
+        raise DataError("the errors have fewer than two complete observations")
+    if centred:
+        X = X - X.mean(axis=0)
+    S = X.T @ X / (n - 1 if centred else n)
+    sd = np.sqrt(np.diag(S))
+    lam = 1.0
+    if n > 3:
+        Z = np.divide(X, sd, out=np.zeros_like(X), where=sd > 0)
+        # Var(r_ij), Schafer and Strimmer's estimate, for the products w_kij = z_ki z_kj of standardised errors
+        var_r = (Z**2).T @ (Z**2) - (Z.T @ Z) ** 2 / n
+        # (scaled for the standard deviations used: the divisor n about zero, n - 1 about the means)
+        var_r *= n / (n - 1) ** 3 if centred else 1.0 / (n * (n - 1))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            R = S / np.outer(sd, sd)
+        R = np.nan_to_num(R)
+        off = ~np.eye(len(sd), dtype=bool)
+        denom = float(np.sum(R[off] ** 2))
+        lam = float(np.clip(np.sum(var_r[off]) / denom, 0.0, 1.0)) if denom > 0 else 1.0
+    out = (1 - lam) * S
+    np.fill_diagonal(out, np.diag(S))
+    if frame is not None:
+        return pd.DataFrame(out, index=frame.columns, columns=frame.columns), lam
+    return out, lam
+
+
+@api("pymetrix:reconcile_paths", positional=("constraints",))
+def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
+                    fixed: str | Sequence[str] = (), weights: Mapping[str, float] | None = None, bounds: Any = None,
+                    smoothness: float | Mapping[str, float] | None = None, seed: int | None = None) -> Any:
+    """Reconcile simulated paths (a ``Paths``: forecast draws, disaggregation draws, scenarios) to ``constraints`` (on
+    the paths' series and periods): each draw moved as ``reconcile`` would move it, so every draw meets the hard rows
+    (Panagiotelis et al., 2023; Girolimetto et al., 2024, reconcile sample paths this way). The point is reconciled
+    too, and is the result's point.
+
+    The criterion is the same for every draw: ``method`` (built from the paths' point, so proportional criteria do not
+    change from draw to draw) or ``covariance``: a matrix, ``{series: ...}`` as for ``reconcile``, ``"sample"`` (the
+    draws' own covariance about the point) or ``"shrink"`` (that covariance shrunk towards its diagonal,
+    ``shrinkage_covariance``: MinT(Shrink), Wickramasuriya, Athanasopoulos and Hyndman, 2019). With a covariance and
+    draws from ``N(point, covariance)``, each reconciled draw is a draw from the distribution given the constraints
+    (Matheron's rule), so their quantiles are the conditional ones. ``fixed`` series keep each draw's own values (a
+    total forecast held, say); ``bounds`` and ``smoothness`` as for ``reconcile`` (with bounds, each draw is solved
+    on its own: the draws are then projected, not drawn from a truncated distribution). With a covariance, soft rows
+    and smoothness are observations with noise, so each draw is conditioned on its own noisy target, drawn with
+    ``seed`` (default the paths' seed), as Matheron's rule needs."""
+    from .constraints import Constraints
+    from .paths import Paths
+
+    if not isinstance(paths, Paths):
+        raise SpecificationError(f"paths is a Paths (fit.draws, Paths.from_draws), not {type(paths).__name__}")
+    if not isinstance(constraints, Constraints) or constraints.index is None:
+        raise SpecificationError("constraints is a Constraints on series (Constraints.from_identities)")
+    if method not in RECONCILE_METHODS:
+        raise SpecificationError(f"method is one of {', '.join(RECONCILE_METHODS)}, not {method!r}")
+    if covariance is not None and weights:
+        raise SpecificationError("weights scale a method's criterion; a covariance already says how much each value moves")
+    c = constraints
+    missing = [n for n in c.names if n not in paths.names]
+    if missing:
+        raise NotFoundError(f"the paths have no series {missing[0]!r}")
+    if len(c.index) != len(paths.index) or not bool((c.index == paths.index).all()):
+        raise SpecificationError(f"the constraints are on {c.index[0]} to {c.index[-1]}; the paths on {paths.index[0]} to "
+                                 f"{paths.index[-1]}: build them on the same periods")
+    held = _names(fixed)
+    for n in held:
+        if n not in c.names:
+            raise NotFoundError(f"the fixed series {n!r} is not one of the constrained series")
+    m = len(paths.index)
+    cols = np.concatenate([np.arange(paths.names.index(n) * m, (paths.names.index(n) + 1) * m) for n in c.names])
+    V = paths.values[:, cols]
+    point = paths.point[cols]
+    P = pd.DataFrame(point.reshape(len(c.names), m).T, index=c.index, columns=list(c.names))
+    label = covariance if isinstance(covariance, str) else None
+    if isinstance(covariance, str):
+        if covariance not in ("sample", "shrink"):
+            raise SpecificationError(f"covariance is a matrix, {{series: ...}}, 'sample' or 'shrink'; not {covariance!r}")
+        if paths.draws < 2:
+            raise SpecificationError("a covariance from the draws needs two draws or more")
+        E = V - point
+        covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
+    w = _weights(weights, list(c.names))
+    from ._random import generator
+
+    rng = generator(paths.seed if seed is None else seed)
+    y, _, info = _solve(c, P, held, method, w, covariance, "the constraints contradict each other", bounds, smoothness, V,
+                        rng)
+    values = paths.values.copy()
+    values[:, cols] = info.draws
+    new_point = paths.point.copy()
+    new_point[cols] = y
+    used = f"covariance ({label})" if label else ("covariance" if covariance is not None else method)
+    notes = (*paths.notes, f"Reconciled to {len(set(c.groups))} constraint{'s' if len(set(c.groups)) != 1 else ''} by {used}"
+             + (f"; {', '.join(held)} held at each draw's values" if held else ""))
+    hard = c.hard
+    Gh = np.zeros((int(hard.sum()), values.shape[1]))
+    Gh[:, cols] = c.G[hard]
+    return Paths(values, paths.names, paths.index, new_point, paths.seed, paths.parameters,
+                 f"{paths.source} reconciled" if paths.source else "reconciled", Gh, c.g[hard], notes, paths.provenance,
+                 paths.indicators)
 
 
 def _weights(weights: Mapping[str, float] | None, names: Sequence[str]) -> dict[str, float]:
@@ -302,10 +436,152 @@ def _covariance(covariance: Any, c: Constraints, held: Sequence[str]) -> np.ndar
     return S
 
 
+@dataclass(frozen=True)
+class _Extras:
+    """What bounds and smoothness added to a solve: the stacked bounds (None without), each value's state at the
+    solution (-1 lower, +1 upper, 0 free), the bounds' multipliers, each series' smoothness, and the spec entries."""
+
+    lower: np.ndarray | None = None
+    upper: np.ndarray | None = None
+    active: np.ndarray | None = None
+    multipliers: np.ndarray | None = None
+    smoothness: dict[str, float] = field(default_factory=dict)
+    spec: dict[str, Any] = field(default_factory=dict)
+    unbounded: np.ndarray | None = None  # with a covariance and bounds: the conditional mean before the bounds
+    draws: np.ndarray | None = None  # with draws given: each reconciled the same way (draws by values)
+
+
+def _bound_side(value: Any, name: str, index: pd.PeriodIndex, side: str) -> np.ndarray:
+    m = len(index)
+    if value is None:
+        return np.full(m, np.nan)
+    if isinstance(value, pd.Series):
+        labels = {str(k): v for k, v in value.items()}
+        return np.array([float(labels.get(str(t), np.nan)) for t in index])
+    arr = np.atleast_1d(np.asarray(value, dtype=float))
+    if arr.size == 1:
+        return np.full(m, float(arr[0]))
+    if arr.size != m:
+        raise SpecificationError(f"{name!r}'s {side} bound has {arr.size} values; give one, or one per period ({m})")
+    return arr.astype(float)
+
+
+def _bound_vectors(bounds: Any, c: Constraints) -> tuple[np.ndarray, np.ndarray, dict[str, Any]]:
+    """``{series: (lower, upper)}`` or one ``(lower, upper)`` for all, as stacked vectors (NaN: unbounded)."""
+    N = c.size
+    lower, upper = np.full(N, np.nan), np.full(N, np.nan)
+    if isinstance(bounds, Mapping):
+        pairs = dict(bounds)
+        for k in pairs:
+            if k not in c.names:
+                raise NotFoundError(f"bounds names {k!r}, which is not one of the series")
+    elif isinstance(bounds, tuple | list) and len(bounds) == 2:
+        pairs = {n: tuple(bounds) for n in c.names}
+    else:
+        raise SpecificationError("bounds is {series: (lower, upper)}, or one (lower, upper) for every series")
+    spec: dict[str, Any] = {}
+    for name, pair in pairs.items():
+        if not isinstance(pair, tuple | list) or len(pair) != 2:
+            raise SpecificationError(f"{name!r}'s bounds are a pair (lower, upper), each None, a number or a series")
+        at = c.positions(name)
+        lower[at] = _bound_side(pair[0], name, c.index, "lower")
+        upper[at] = _bound_side(pair[1], name, c.index, "upper")
+        spec[name] = [_describe_bound(pair[0]), _describe_bound(pair[1])]
+    bad = np.flatnonzero(np.isfinite(lower) & np.isfinite(upper) & (lower > upper))
+    if bad.size:
+        raise SpecificationError(f"a lower bound is above its upper bound ({_value_label(c, int(bad[0]))})")
+    return lower, upper, spec
+
+
+def _describe_bound(value: Any) -> Any:
+    if value is None:
+        return None
+    arr = np.atleast_1d(np.asarray(value, dtype=float)) if not isinstance(value, pd.Series) else value.to_numpy(dtype=float)
+    return float(arr[0]) if arr.size == 1 else "by period"
+
+
+def _value_label(c: Constraints, i: int) -> str:
+    if c.index is None or not len(c.names):
+        return f"value {i}"
+    m = len(c.index)
+    return f"{c.names[i // m]} [{c.index[i % m]}]"
+
+
+def _infeasible_bounds(c: Constraints, A: np.ndarray, b: np.ndarray, lower: np.ndarray, upper: np.ndarray,
+                       label: Any = None) -> SpecificationError:
+    """The error for bounds the constraints cannot meet: the least relaxation that would let them, largest first."""
+    from ._conditional import relaxation
+
+    label = label or (lambda i: _value_label(c, i))
+    relaxed = relaxation(A, b, np.where(np.isnan(lower), -np.inf, lower), np.where(np.isnan(upper), np.inf, upper))
+    if relaxed is None:
+        return SpecificationError("the constraints contradict each other, whatever the bounds")
+    down, up = relaxed
+    tol = 1e-9 * max(1.0, float(np.max(np.abs(b))) if len(b) else 1.0)
+    groups: dict[tuple[str, str, float], list[tuple[float, str]]] = {}
+    for side, amount, bound in (("lower", down, lower), ("upper", up, upper)):
+        for i in np.flatnonzero(amount > tol):
+            text = label(i)
+            who, _, when = text.partition(" [")
+            groups.setdefault((who, side, float(bound[i])), []).append((float(amount[i]), when.rstrip("]")))
+    parts = []
+    for (who, side, bound), items in sorted(groups.items(), key=lambda kv: -sum(a for a, _ in kv[1])):
+        big, when = max(items)
+        move = "down" if side == "lower" else "up"
+        if len(items) > 1:
+            parts.append(f"{who}'s {side} bound {bound:g} {move} in {len(items)} periods (by up to {big:.4g}, in {when})")
+        else:
+            parts.append(f"{who}'s {side} bound {bound:g} {move} by {big:.4g}" + (f" ({when})" if when else ""))
+    total = float(down.sum() + up.sum())
+    shown = "; ".join(parts[:6]) + (f"; and {len(parts) - 6} more" if len(parts) > 6 else "")
+    return SpecificationError(f"the bounds cannot hold together with the constraints: the least relaxation that lets them "
+                              f"(in total {total:.4g}) moves {shown}")
+
+
+def _smoothness(smoothness: Any, c: Constraints, held: Sequence[str]) -> dict[str, float]:
+    if smoothness is None:
+        return {}
+    if isinstance(smoothness, Mapping):
+        for k in smoothness:
+            if k not in c.names:
+                raise NotFoundError(f"smoothness names {k!r}, which is not one of the series")
+        lam = {str(k): float(v) for k, v in smoothness.items()}
+    else:
+        lam = {n: float(smoothness) for n in c.names if n not in held}
+    for k, v in lam.items():
+        if not np.isfinite(v) or v < 0:
+            raise SpecificationError(f"smoothness is a lambda of zero or more ({k!r} has {v!r})")
+        if k in held and v > 0:
+            raise SpecificationError(f"{k!r} is fixed, so it cannot be smoothed")
+    if c.index is None or len(c.index) < 3:
+        raise SpecificationError("smoothness penalises second differences over time: it needs three periods or more")
+    return {k: v for k, v in lam.items() if v > 0}
+
+
+def _smoothing_rows(lam: Mapping[str, float], c: Constraints, scale_of: Mapping[str, float]) -> tuple[np.ndarray, np.ndarray]:
+    """Ando's penalty as soft rows: each smoothed series' second differences, observed as zero with variance
+    ``v / lambda``."""
+    m = len(c.index)
+    D2 = (np.eye(m) - 2 * np.eye(m, k=1) + np.eye(m, k=2))[: m - 2]
+    rows, var = [], []
+    for name, value in lam.items():
+        block = np.zeros((m - 2, c.size))
+        block[:, c.positions(name)] = D2
+        rows.append(block)
+        var.append(np.full(m - 2, scale_of[name] / value))
+    return np.vstack(rows), np.concatenate(var)
+
+
 def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w: Mapping[str, float], covariance: Any,
-           why: str) -> tuple[np.ndarray, np.ndarray | None]:
-    """The reconciled stacked vector (fixed series included) and, with a covariance, its conditional covariance."""
-    from ._conditional import condition, minimum
+           why: str, bounds: Any = None, smoothness: Any = None, draws: np.ndarray | None = None,
+           rng: np.random.Generator | None = None) -> tuple[np.ndarray, np.ndarray | None, _Extras]:
+    """The reconciled stacked vector (fixed series included), with a covariance its conditional covariance, and what
+    bounds and smoothness added; with ``draws`` (draws by stacked values), each reconciled by the same criterion (or
+    covariance), a fixed series held at each draw's own values."""
+    from dataclasses import replace
+
+    from ._conditional import _factor, bounded, condition, condition_many, minimum, minimum_many
+    from ._random import generator as _generator
 
     p = c.vector(P)
     N = c.size
@@ -314,8 +590,31 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         fixed_at[c.positions(name)] = True
     A, b, H, d, R = c.A, c.b, c.H, c.d, c.R
     scale = max(1.0, float(np.max(np.abs(b)))) if len(b) else 1.0
+    lam = _smoothness(smoothness, c, held)
+    spec: dict[str, Any] = {}
+    lower = upper = None
+    if bounds is not None:
+        lower, upper, spec["bounds"] = _bound_vectors(bounds, c)
+        out = np.flatnonzero(fixed_at & ((p < np.nan_to_num(lower, nan=-np.inf)) | (p > np.nan_to_num(upper, nan=np.inf))))
+        if out.size:
+            raise SpecificationError(f"a fixed series is outside its bounds ({_value_label(c, int(out[0]))} is {p[out[0]]:g}), "
+                                     "and a fixed series does not move")
+    if lam:
+        spec["smoothness"] = dict(lam)
     if covariance is not None:
         S = _covariance(covariance, c, held)
+        if lam:
+            diag = np.diag(S)
+            scale_of = {}
+            for name in lam:
+                v = diag[c.positions(name)]
+                v = v[v > 0]
+                if not v.size:
+                    raise SpecificationError(f"{name!r} has no variance in the covariance, so smoothing cannot move it")
+                scale_of[name] = float(v.min())
+            Hs, vs = _smoothing_rows(lam, c, scale_of)
+            H, d = np.vstack([H, Hs]), np.concatenate([d, np.zeros(len(vs))])
+            R = linalg.block_diag(R, np.diag(vs)) if R.size else np.diag(vs)
         if fixed_at.any():  # a fixed series is known: conditioning on it moves nothing, but correlated series learn from it
             F = np.eye(N)[fixed_at]
             A, b = np.vstack([A, F]), np.concatenate([b, p[fixed_at]])
@@ -326,14 +625,51 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
                                      "low-frequency totals, so those must already add up)")
         y = result.mean
         y[fixed_at] = p[fixed_at]
-        return y, result.cov
+        moved = None
+        if draws is not None:
+            V = np.asarray(draws, dtype=float)
+            B = np.vstack([np.repeat(c.b.reshape(-1, 1), len(V), axis=1), V[:, fixed_at].T]) if fixed_at.any() else c.b
+            Dv = d
+            if len(d):  # Matheron's rule: each draw is conditioned on the soft rows' target plus its own noise from R
+                gen = rng if rng is not None else _generator(0)
+                Dv = d[:, None] + _factor(np.atleast_2d(R)) @ gen.standard_normal((len(d), len(V)))
+            Y, gap = condition_many(V.T, S, A, B, H, Dv, R)
+            if gap > 1e-8 * scale:
+                raise SpecificationError(f"the draws cannot be reconciled (by up to {gap:.4g}): they need a value the covariance "
+                                         "gives no variance to move")
+            moved = Y.T
+            moved[:, fixed_at] = V[:, fixed_at]
+        if lower is None:
+            return y, result.cov, _Extras(smoothness=lam, spec=spec, draws=moved)
+        # the bounded conditional mean: the closest point to the mean, in the conditional covariance's metric, on the
+        # values it can reach (the directions with variance) that meets the bounds: the truncated distribution's mode
+        C = (result.cov + result.cov.T) / 2
+        evals, U = np.linalg.eigh(C)
+        keep = evals > 1e-10 * max(float(evals[-1]), 1e-300)
+        Q = (U[:, keep] / evals[keep]) @ U[:, keep].T
+        U0 = U[:, ~keep].T
+        sol = bounded(Q, y, U0, U0 @ y, lower=lower, upper=upper)
+        if not sol.feasible:
+            raise _infeasible_bounds(c, U0, U0 @ y, lower, upper)  # the rows the values cannot leave: constraints, no variance
+        if moved is not None:
+            for i, v in enumerate(moved):
+                one = bounded(Q, v, U0, U0 @ v, lower=lower, upper=upper)
+                if not one.feasible:
+                    raise _infeasible_bounds(c, U0, U0 @ v, lower, upper, lambda j, i=i: f"draw {i}, " + _value_label(c, j))
+                moved[i] = one.y
+        return sol.y, result.cov, _Extras(lower, upper, sol.active, sol.multipliers, lam, spec, y, moved)
     free = ~fixed_at
     big = float(np.abs(P.to_numpy()).max()) if P.size else 1.0
-    blocks = []
+    blocks, scale_of = [], {}
     for name in c.names:
         if name not in held:
             at = c.positions(name)
             blocks.append(_criterion(method, p[at], w.get(name, 1.0), max(big, 1.0), name))
+            scale_of[name] = 1.0 / float(np.max(np.diag(blocks[-1])))
+    if lam:
+        Hs, vs = _smoothing_rows(lam, c, scale_of)
+        H, d = np.vstack([H, Hs]), np.concatenate([d, np.zeros(len(vs))])
+        R = linalg.block_diag(R, np.diag(vs)) if R.size else np.diag(vs)
     from scipy import sparse
 
     from ._conditional import SPARSE_FROM
@@ -342,13 +678,45 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         Q = sparse.block_diag([sparse.csr_matrix(block) for block in blocks], format="csr")
     else:
         Q = linalg.block_diag(*blocks)
-    solved, miss = minimum(Q, p[free], A[:, free], b - A[:, fixed_at] @ p[fixed_at],
-                           H[:, free] if len(d) else None, d - H[:, fixed_at] @ p[fixed_at] if len(d) else None, R if len(d) else None)
+    soft = len(d) > 0
+    args = (Q, p[free], A[:, free], b - A[:, fixed_at] @ p[fixed_at], H[:, free] if soft else None,
+            d - H[:, fixed_at] @ p[fixed_at] if soft else None, R if soft else None)
+    extras = _Extras(smoothness=lam, spec=spec)
+    if lower is None:
+        solved, miss = minimum(*args)
+    else:
+        sol = bounded(*args, lower=lower[free], upper=upper[free])
+        solved, miss = sol.y, sol.miss
+        if miss <= 1e-8 * scale and not sol.feasible:
+            raise _infeasible_bounds(c, A, b, np.where(fixed_at, p, lower), np.where(fixed_at, p, upper))
+        active, mult = np.zeros(N, dtype=int), np.zeros(N)
+        active[free], mult[free] = sol.active, sol.multipliers
+        extras = _Extras(lower, upper, active, mult, lam, spec)
     if miss > 1e-8 * scale:
         raise SpecificationError(f"the constraints contradict each other (by up to {miss:.4g}): {why}; correct the data or fix fewer series")
     y = p.copy()
     y[free] = solved
-    return y, None
+    if draws is not None:
+        V = np.asarray(draws, dtype=float)
+        Vf = V[:, fixed_at].T
+        Bv = b.reshape(-1, 1) - A[:, fixed_at] @ Vf
+        Dv = d.reshape(-1, 1) - H[:, fixed_at] @ Vf if soft else None
+        moved = V.copy()
+        if lower is None:
+            Y, gap = minimum_many(Q, V[:, free].T, A[:, free], Bv, H[:, free] if soft else None, Dv, R if soft else None)
+            if gap > 1e-8 * scale:
+                raise SpecificationError(f"the draws cannot be reconciled (by up to {gap:.4g}): {why}")
+            moved[:, free] = Y.T
+        else:
+            for i, v in enumerate(V):
+                one = bounded(Q, v[free], A[:, free], Bv[:, i], H[:, free] if soft else None, Dv[:, i] if soft else None,
+                              R if soft else None, lower=lower[free], upper=upper[free])
+                if not one.feasible:
+                    raise _infeasible_bounds(c, A, b, np.where(fixed_at, v, lower), np.where(fixed_at, v, upper),
+                                             lambda j, i=i: f"draw {i}, " + _value_label(c, j))
+                moved[i, free] = one.y
+        extras = replace(extras, draws=moved)
+    return y, None, extras
 
 
 def _provenance(original: Dataset, low: Dataset | None, names: Sequence[str], hi: pd.PeriodIndex, spec: dict[str, Any], skipped_n: int,
@@ -368,7 +736,7 @@ def _provenance(original: Dataset, low: Dataset | None, names: Sequence[str], hi
 
 
 def _reconcile_constraints(data: Dataset, c: Constraints, fixed: Any, method: str, weights: Mapping[str, float] | None,
-                           covariance: Any) -> Reconciliation:
+                           covariance: Any, bounds: Any = None, smoothness: Any = None) -> Reconciliation:
     from .data.sample import blank_outside
 
     if c.index is None:
@@ -394,7 +762,7 @@ def _reconcile_constraints(data: Dataset, c: Constraints, fixed: Any, method: st
     if not np.all(np.isfinite(P.to_numpy())):
         raise DataError("the series have missing values in the constraints' periods")
     w = _weights(weights, names)
-    y, cov = _solve(c, P, held, method, w, covariance, "they ask for values no series can take together")
+    y, cov, info = _solve(c, P, held, method, w, covariance, "they ask for values no series can take together", bounds, smoothness)
     out = P.copy()
     for name in names:
         out[name] = y[c.positions(name)]
@@ -412,10 +780,12 @@ def _reconcile_constraints(data: Dataset, c: Constraints, fixed: Any, method: st
         spec["weights"] = dict(w)
     if covariance is not None:
         spec["covariance"] = f"given ({c.size} by {c.size})"
+    spec.update(info.spec)
     used = "covariance" if covariance is not None else method
     prov = _provenance(original, None, names, c.index, spec, 0, (), "active sample of the dataset" if rules else "all observations",
                        rules.get("data"), used, None)
-    return Reconciliation(out, P.copy(), None, tuple(names), tuple(held), used, "", {}, {}, dict(w), prov, (), c, cov)
+    return Reconciliation(out, P.copy(), None, tuple(names), tuple(held), used, "", {}, {}, dict(w), prov, (), c, cov,
+                          info.lower, info.upper, info.active, info.multipliers, info.smoothness, info.unbounded)
 
 
 def _constrained_minimum(A: np.ndarray, G: np.ndarray, g: np.ndarray, p: np.ndarray) -> tuple[np.ndarray, float]:
@@ -430,7 +800,8 @@ BALANCING_CRITERIA = ("least-squares", "weighted")
 
 
 def solve_balancing(criterion: str | np.ndarray | None, constraints: Mapping[str, Any] | Sequence[tuple[Any, Any]] | Constraints,
-                    initial: Any, *, weights: Any = None, fixed: Any = None, tolerance: float = 1e-8, covariance: Any = None) -> Any:
+                    initial: Any, *, weights: Any = None, fixed: Any = None, tolerance: float = 1e-8, covariance: Any = None,
+                    bounds: tuple[Any, Any] | None = None) -> Any:
     """Balance ``initial`` (a table: a 2-D array or DataFrame, or a vector) to linear ``constraints``, moving it as
     little as ``criterion`` measures: the quadratic balancing ``reconcile`` solves, for any linear constraints, such
     as a supply and use table's row and column totals (extension API 1.14).
@@ -452,6 +823,10 @@ def solve_balancing(criterion: str | np.ndarray | None, constraints: Mapping[str
     - ``fixed``: cells held as they are (true or false, of ``initial``'s shape).
     - ``covariance``: the cells' error covariance (n by n, positive semi-definite, possibly singular), in place of a
       criterion: the result is the conditional mean given the constraints. A cell with no variance does not move.
+    - ``bounds``: ``(lower, upper)``, each None, a number or an array of ``initial``'s shape (NaN: no bound for that
+      cell): the balanced cells stay within them, such as ``(0, None)`` for a table that cannot go negative. The
+      problem is then a quadratic programme, solved exactly; bounds the constraints cannot meet raise
+      ``SpecificationError`` with the least relaxation that would let them.
 
     Returns the balanced table, of ``initial``'s shape (a DataFrame with its labels for a DataFrame). Constraints that
     contradict each other (row totals that do not add up to the column totals', or totals the fixed cells cannot
@@ -459,7 +834,7 @@ def solve_balancing(criterion: str | np.ndarray | None, constraints: Mapping[str
 
         balanced = solve_balancing("least-squares", {"rows": supply, "columns": uses}, table, weights=reliability)
     """
-    from ._conditional import condition, minimum
+    from ._conditional import bounded, condition, minimum
     from .constraints import Constraints
 
     frame = initial if isinstance(initial, pd.DataFrame) else None
@@ -481,6 +856,25 @@ def solve_balancing(criterion: str | np.ndarray | None, constraints: Mapping[str
         H, d, R = np.zeros((0, n)), np.zeros(0), np.zeros((0, 0))
     held = np.zeros(n, dtype=bool) if fixed is None else _cells(fixed, shape, "fixed").astype(bool)
     scale = max(1.0, float(np.max(np.abs(g))) if len(g) else 1.0)
+
+    def label(i: int) -> str:
+        at = np.unravel_index(i, shape)
+        if frame is not None:
+            return f"cell ({frame.index[at[0]]}, {frame.columns[at[1]]})"
+        return f"cell {tuple(int(a) for a in at) if len(shape) > 1 else int(at[0])}"
+
+    lower = upper = None
+    if bounds is not None:
+        if not isinstance(bounds, tuple | list) or len(bounds) != 2:
+            raise SpecificationError("bounds is (lower, upper), each None, a number or an array of the table's shape")
+        lower, upper = (np.full(n, np.nan) if v is None else np.full(n, float(v)) if np.ndim(v) == 0
+                        else _cells(v, shape, "bounds").astype(float) for v in bounds)
+        if np.any(np.isfinite(lower) & np.isfinite(upper) & (lower > upper)):
+            raise SpecificationError("a lower bound is above its upper bound")
+        outside = held & ((p < np.nan_to_num(lower, nan=-np.inf)) | (p > np.nan_to_num(upper, nan=np.inf)))
+        if outside.any():
+            raise SpecificationError(f"a fixed cell is outside its bounds ({label(int(np.flatnonzero(outside)[0]))}), and a fixed "
+                                     "cell does not move")
     if covariance is not None:
         if criterion is not None:
             raise SpecificationError("give a criterion or a covariance, not both (pass None as the criterion)")
@@ -499,6 +893,15 @@ def solve_balancing(criterion: str | np.ndarray | None, constraints: Mapping[str
                                      "or need a cell the covariance gives no variance to move")
         y = result.mean
         y[held] = p[held]
+        if lower is not None:
+            C = (result.cov + result.cov.T) / 2
+            evals, U = np.linalg.eigh(C)
+            keep = evals > 1e-10 * max(float(evals[-1]), 1e-300)
+            U0 = U[:, ~keep].T
+            sol = bounded((U[:, keep] / evals[keep]) @ U[:, keep].T, y, U0, U0 @ y, lower=lower, upper=upper)
+            if not sol.feasible:
+                raise _infeasible_bounds(None, U0, U0 @ y, lower, upper, label)
+            y = sol.y
         out = y.reshape(shape)
         return pd.DataFrame(out, index=frame.index, columns=frame.columns) if frame is not None else out
     if criterion is None:
@@ -526,8 +929,15 @@ def solve_balancing(criterion: str | np.ndarray | None, constraints: Mapping[str
     if not free.any():
         raise SpecificationError("every cell is fixed: nothing can move to meet the constraints")
     soft = len(d) > 0
-    solved, miss = minimum(A[np.ix_(free, free)], p[free], G[:, free], g - G[:, held] @ p[held],
-                           H[:, free] if soft else None, d - H[:, held] @ p[held] if soft else None, R if soft else None)
+    args = (A[np.ix_(free, free)], p[free], G[:, free], g - G[:, held] @ p[held], H[:, free] if soft else None,
+            d - H[:, held] @ p[held] if soft else None, R if soft else None)
+    if lower is None:
+        solved, miss = minimum(*args)
+    else:
+        sol = bounded(*args, lower=lower[free], upper=upper[free])
+        solved, miss = sol.y, sol.miss
+        if miss <= tolerance * scale and not sol.feasible:
+            raise _infeasible_bounds(None, G, g, np.where(held, p, lower), np.where(held, p, upper), label)
     if miss > tolerance * scale:
         raise SpecificationError(f"the constraints contradict each other (by up to {miss:.4g}): the row and column totals do not "
                                  "add up to the same, or the fixed (or empty) cells cannot meet them")
@@ -662,7 +1072,8 @@ class Reconciliation:
     largest gap from any hard constraint), ``gaps()`` (by constraint row), ``diagnostics()`` (the size of each
     series' adjustment and the gaps before and after), ``covariance()`` (with a covariance given: the reconciled
     series' conditional covariance), ``skipped`` (periods with data left out of the sample, and the low-frequency
-    benchmarks not applied because of them)."""
+    benchmarks not applied because of them). With bounds, ``binding()`` lists the values held at one; with
+    smoothness, ``smoothness`` has each series' lambda."""
 
     series: pd.DataFrame
     preliminary: pd.DataFrame
@@ -678,6 +1089,12 @@ class Reconciliation:
     skipped: tuple[str, ...] = ()  # periods with data left out of the sample, and the benchmarks not applied
     constraints: Any = None  # the Constraints met (built from the components and total when given that way)
     cov: np.ndarray | None = field(default=None, repr=False)  # with a covariance: the stacked series' conditional covariance
+    lower: np.ndarray | None = field(default=None, repr=False)  # with bounds: the stacked lower bounds (NaN: none)
+    upper: np.ndarray | None = field(default=None, repr=False)
+    active: np.ndarray | None = field(default=None, repr=False)  # -1 at the lower bound, +1 at the upper, 0 free
+    multipliers: np.ndarray | None = field(default=None, repr=False)  # the bounds' Lagrange multipliers
+    smoothness: dict[str, float] = field(default_factory=dict)  # Ando's lambda by series
+    unbounded: np.ndarray | None = field(default=None, repr=False)  # covariance and bounds: the mean before the bounds
 
     @property
     def adjustments(self) -> pd.DataFrame:
@@ -730,9 +1147,38 @@ class Reconciliation:
             raise SpecificationError(f"draws is a positive number, not {draws!r}")
         c = self.constraints
         y = c.vector(self.series)
-        values = y + onto(generator(seed).standard_normal((int(draws), len(y))) @ _factor(self.cov).T, c.A)
-        return Paths(values, c.names, c.index, y, seed, (), "Reconciliation (covariance)", c.A, c.b,
-                     ("The covariance's parameters are taken as known",), replace_seed(self.provenance, seed))
+        rng = generator(seed)
+        L = _factor(self.cov)
+        if self.lower is None:
+            values = y + onto(rng.standard_normal((int(draws), len(y))) @ L.T, c.A)
+            return Paths(values, c.names, c.index, y, seed, (), "Reconciliation (covariance)", c.A, c.b,
+                         ("The covariance's parameters are taken as known",), replace_seed(self.provenance, seed))
+        # bounded: the conditional distribution truncated to the bounds
+        from ._conditional import truncated
+
+        center = self.unbounded if self.unbounded is not None else y
+        values, how = truncated(center, self.cov, y, self.lower, self.upper, int(draws), rng)
+        values = center + onto(values - center, c.A)
+        return Paths(values, c.names, c.index, y, seed, (), "Reconciliation (covariance, bounded)", c.A, c.b,
+                     ("The covariance's parameters are taken as known",
+                      f"Drawn from the conditional distribution truncated to the bounds, {how}; the point is the truncated "
+                      "distribution's mode, not its mean"), replace_seed(self.provenance, seed))
+
+    def binding(self) -> pd.DataFrame:
+        """The values held at a bound: series, period, the bound (lower or upper), its value, the preliminary value,
+        and the multiplier (how fast the criterion would fall per unit the bound were relaxed)."""
+        if self.lower is None:
+            raise NotFoundError("no bounds were given (bounds=)")
+        c = self.constraints
+        m = len(c.index)
+        p = c.vector(self.preliminary)
+        rows = []
+        for i in np.flatnonzero(self.active != 0):
+            side = "lower" if self.active[i] < 0 else "upper"
+            rows.append({"series": c.names[i // m], "period": c.index[i % m], "bound": side,
+                         "value": float(self.lower[i] if side == "lower" else self.upper[i]), "preliminary": float(p[i]),
+                         "multiplier": float(self.multipliers[i])})
+        return pd.DataFrame(rows, columns=["series", "period", "bound", "value", "preliminary", "multiplier"])
 
     def links(self) -> dict[str, list[str]]:
         """For each reconciled series, the other series it shares a constraint with (an identity or a total): the
@@ -789,12 +1235,17 @@ class Reconciliation:
 
     @property
     def check(self) -> float:
-        """The largest gap from the constraints the reconciled series must meet (zero up to rounding)."""
+        """The largest gap from the constraints the reconciled series must meet, or from their bounds (zero up to
+        rounding)."""
         if self.total is None:
             hard = self.constraints.hard
-            return float(np.max(np.abs(self.gaps().to_numpy()[hard]))) if hard.any() else 0.0
-        gaps = [float(np.max(np.abs(self.total_gaps())))]
-        gaps += [float(np.max(np.abs(self.low_gaps(c)))) for c in self.low_totals]  # locked components' too
+            gaps = [float(np.max(np.abs(self.gaps().to_numpy()[hard]))) if hard.any() else 0.0]
+        else:
+            gaps = [float(np.max(np.abs(self.total_gaps())))]
+            gaps += [float(np.max(np.abs(self.low_gaps(c)))) for c in self.low_totals]  # locked components' too
+        if self.lower is not None:  # and how far any value is outside its bounds (zero)
+            y = self.constraints.vector(self.series)
+            gaps.append(float(np.max(np.maximum(np.nan_to_num(self.lower - y, nan=0.0), np.nan_to_num(y - self.upper, nan=0.0)), initial=0.0)))
         return max(gaps)
 
     def diagnostics(self) -> Table:
@@ -841,6 +1292,12 @@ class Reconciliation:
                   if self.total is not None else f"The series meet the hard constraints to within {self.check:.2e}")]
         if self.total is None and not self.constraints.hard.all():
             notes.append("Soft constraints are met to about their standard deviations: see gaps()")
+        if self.lower is not None:
+            n_at = int(np.count_nonzero(self.active))
+            notes.append(f"Bounds: {n_at} value{'s' if n_at != 1 else ''} held at a bound (binding())" if n_at
+                         else "Bounds: none binds; the result is the unbounded one")
+        if self.smoothness:
+            notes.append("Smoothed (Ando, 2024): lambda " + ", ".join(f"{k} {v:g}" for k, v in self.smoothness.items()))
         if self.skipped:
             notes.append(" ".join(self.skipped))
         title = (f"Reconciliation of {', '.join(self.components)} with {self.total.name}" if self.total is not None
