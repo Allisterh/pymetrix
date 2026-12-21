@@ -231,6 +231,18 @@ def philly_read() -> str:
     return msg
 
 
+def ecb_rtd_read() -> str:
+    data = _read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # euro area real GDP as it stood that day
+    name = "q_s0_s_g_gdpm_to_c_e"
+    msg = expect_series(data, names=[name], freq="Q", low=1_000_000, high=5_000_000, min_obs=90,
+                        fields=("label", "source", "units"))
+    released = str(data.variables[name].vintage.released)
+    expect(released == "2020-01-22", f"the vintage in force on 2020-01-31 is of {released}, expected 2020-01-22")
+    last = str(data.frame[name].dropna().index.max())
+    expect(last == "2019Q3", f"the vintage of 2020-01-22 ends in {last}, expected 2019Q3")
+    return msg
+
+
 def philly_catalogue() -> str:
     found = _search("philly", "real output")
     expect_found(found, "ROUTPUT", "the RTDSM catalogue's search for 'real output'")
@@ -250,6 +262,7 @@ CHECKS: list[Check] = [
     Check("dbnomics", "DBnomics", "catalogue search and dimensions of ECB/EXR", dbnomics_search),
     Check("canada", "Statistics Canada", "read statcan://v41690973 (CPI, 2023)", statcan_read),
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
+    Check("ecb", "ECB", "read ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31", ecb_rtd_read),
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
 ]
@@ -257,6 +270,6 @@ CHECKS: list[Check] = [
 # which group covers each bundled connector (URI scheme), SDMX provider and catalogue (tests/test_live_checks.py)
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
-                "boc": "canada", "philly": "philly"},
+                "boc": "canada", "philly": "philly", "ecb-rtd": "ecb"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly"},
 }

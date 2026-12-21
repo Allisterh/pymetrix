@@ -4,6 +4,7 @@
     gdp = read_vintages("GDPC1", vintages=["2020-01-30", "2021-07-29"])   # the data as they stood on those days
     tables = read_vintages(["GDPC1", "PAYEMS"])          # several series in one call: {"gdpc1": ..., "payems": ...}
     rgdp = read_vintages("philly://ROUTPUT")             # the Philadelphia Fed's real-time data set (no key)
+    ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") # the ECB's Real-Time Database: euro area real GDP (no key)
     read_vintages("GDPC1", refresh=True)                 # ask ALFRED again rather than use the cached copy (cache=False: no cache)
     vintage_cache_info()                                 # what is kept: series, window, when fetched, size
     clear_vintage_cache(older_than=30)                   # forget copies fetched over 30 days ago (series=: one series')
@@ -43,6 +44,13 @@ Bank's workbooks name each vintage by its quarter or month (ROUTPUT65Q4, EMPLOY9
 days those vintages stand for, the 15th of the quarter's middle month or of the month (1965Q4: 15 November 1965;
 1998M11: 15 November 1998), as the RTDSM's documentation dates them. No key is needed; the workbook is kept in the
 same cache, by the same rules, and its units and the Bank's terms are kept with the table (``units``, ``license``).
+
+The ECB's Real-Time Database for the euro area (RTD; ``pymetrix.ext.ecb_rtd``) is read the same way, by an address:
+``read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")`` gives every vintage of euro area real GDP since January 2001, a
+series named by its key in the ECB's RTD dataflow. The ECB's data service gives every version of each observation, with
+the time it was published and the time it was deleted; the table's columns are the days of those publications. No key
+is needed; the ECB sends the whole history in one answer (a minute or two for a long series), kept in the same cache
+for a day, with the series' units and the ECB's terms (``units``, ``license``).
 
 Revision analysis follows Mankiw and Shapiro (1986) and Aruoba (2008): with ``r = final - first`` the revision,
 "news" says the first release is an efficient forecast of the final value, so ``r`` is unrelated to the first release
@@ -349,13 +357,25 @@ def _from_cache(sid: str, window: tuple[str, str], request: str) -> tuple[list[d
     return rows, fetched.isoformat(timespec="seconds")
 
 
+def _cache_extra(sid: str, window: tuple[str, str]) -> dict[str, Any]:
+    """What else a cached copy keeps (``_to_cache``'s ``extra``), {} if nothing."""
+    try:
+        return dict(json.loads(_cache_path(sid, window).read_text(encoding="utf-8")).get("extra") or {})
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+
+
 def _to_cache(sid: str, window: tuple[str, str], request: str, rows: list[dict[str, Any]], fetched: str, key: str,
-              series: str | None = None) -> None:
+              series: str | None = None, extra: Mapping[str, Any] | None = None) -> None:
     """Keep ALFRED's observations and the request without its key (an answer that echoed the key has it taken out).
-    ``series`` is the name listed (default ``sid``: a FRED ID; an RTDSM address for the Philadelphia Fed's)."""
+    ``series`` is the name listed (default ``sid``: a FRED ID; an RTDSM address for the Philadelphia Fed's); ``extra``,
+    what else the copy keeps (``_cache_extra`` reads it: the ECB's units)."""
     from .connectors import _known_secrets
 
-    text = json.dumps({"series": series or sid, "request": request, "fetched": fetched, "observations": rows})
+    entry = {"series": series or sid, "request": request, "fetched": fetched, "observations": rows}
+    if extra:
+        entry["extra"] = dict(extra)
+    text = json.dumps(entry)
     for value in _known_secrets([key] if key else []):
         text = text.replace(value, "***")
     path = _cache_path(sid, window)
@@ -501,7 +521,9 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     the Philadelphia Fed's Real-Time Data Set for Macroeconomists instead, with no key: the same table, its columns
     the days the vintages stand for (the 15th of a quarterly vintage's middle month, of a monthly vintage's month),
     named as ``philly://`` names it (routput), with the RTDSM's units and the Bank's terms (``units``, ``license``).
-    A list may mix FRED IDs and addresses."""
+    An address ``ecb-rtd://KEY`` (e.g. "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the
+    euro area, with no key: every vintage since 2001, its columns the days the ECB published them, named by the key
+    (q_s0_s_g_gdpm_to_c_e), with the ECB's units and terms. A list may mix FRED IDs and addresses."""
     if not isinstance(series, str):
         ids = [str(s) for s in series]
         if not ids:
@@ -524,6 +546,8 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
     """One series' vintages, and whether ALFRED was asked (not a cached copy)."""
     if str(series).strip().lower().startswith("philly://"):
         return _read_philly(str(series).strip(), vintages, start, end, cache, refresh)
+    if str(series).strip().lower().startswith("ecb-rtd://"):
+        return _read_ecb_rtd(str(series).strip(), vintages, start, end, cache, refresh)
     from .connectors import redact
     from .ext.connectors import _from_dates, _ident
 
@@ -650,6 +674,65 @@ def _read_philly(source: str, vintages: Sequence[Any] | None, start: Any, end: A
     note = f"{philly.SOURCE}: {variable} ({which}; each vintage dated {dated})"
     info = philly.VARIABLES.get(variable)
     return VintageTable(_ident(variable), values, note, fetched, cached, info[1] if info else "", philly.TERMS), asked
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the ECB's Real-Time Database for the euro area
+
+
+def _read_ecb_rtd(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
+                  refresh: bool) -> tuple[VintageTable, bool]:
+    """One RTD series' vintages (``ecb-rtd://Q.S0.S.G_GDPM_TO_C.E``), and whether the ECB was asked (not a cached copy).
+
+    The ECB gives a series' whole history in one answer, so its publications (day, period, value) are cached as
+    ALFRED's answers are, for a day; the vintages chosen (``vintages``) are taken from them, each the one in force on
+    that day."""
+    from .ext import ecb_rtd
+    from .ext.connectors import _ident
+
+    key, _query = ecb_rtd.address(source)
+    canonical = f"ecb-rtd://{key}"
+    window = (EARLIEST, LATEST)  # the whole history: the ECB answers with every version of every observation
+    url = ecb_rtd.HISTORY.format(key=key)
+    cache_key = canonical.upper()
+    use = _cache_on(cache)
+    found = _from_cache(cache_key, window, url) if use and not refresh else None
+    if found is not None:
+        events, fetched = found
+        cached = f"a cached copy of the ECB's answer (fetched {fetched}; {_cache_path(cache_key, window).name})"
+        asked, units = False, str(_cache_extra(cache_key, window).get("units", ""))
+    else:
+        try:
+            content = ecb_rtd.download(url)
+        except ConnectionError as exc:
+            raise VintageError(f"the ECB's Real-Time Database could not be read for {key}: {exc}") from None
+        events = ecb_rtd.history_events(content, key)
+        fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True
+        units = ecb_rtd.describe(key).get("units", "")
+        if use and events:
+            _to_cache(cache_key, window, url, events, fetched, "", series=canonical, extra={"units": units})
+    try:
+        values = ecb_rtd.history_table(events, key)
+    except Exception as exc:  # noqa: BLE001 - no vintages: said as a VintageError, as for ALFRED
+        raise VintageError(str(exc)) from None
+    chosen = sorted({_day(v) for v in vintages}) if vintages else []
+    if chosen:  # each day: the vintage then in force (all missing before the first)
+        cols = {}
+        for day in chosen:
+            live = [c for c in values.columns if c <= day]
+            cols[day] = values[live[-1]] if live else pd.Series(np.nan, index=values.index)
+        values = pd.DataFrame(cols)
+    if start is not None or end is not None:
+        periods = values.index
+        lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
+        values = values.loc[(values.index >= lo) & (values.index <= hi)]
+    days = sorted({str(e["day"]) for e in events})
+    which = (f"vintages in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
+             f"every vintage, {days[0]} to {days[-1]}")
+    note = f"{ecb_rtd.SOURCE}: {key} ({which}; each vintage dated the day the ECB published it)"
+    return VintageTable(_ident(key), values, note, fetched, cached, units, ecb_rtd.TERMS), asked
 
 
 # ---------------------------------------------------------------------------------------------------------------------

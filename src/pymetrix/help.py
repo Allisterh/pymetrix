@@ -1721,7 +1721,10 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     (no key; ?vintages=monthly for its monthly vintages) into the same table, each vintage dated as the Bank's
     documentation dates it: the 15th of the quarter's middle month (1965Q4: 15 November 1965) or of the month
     (1998M11: 15 November 1998). Dataset.read("philly://ROUTPUT?vintage=1998Q4") reads one vintage.
-    revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
+    read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the euro area (no
+    key): every vintage since January 2001 of a series named by its key in the ECB's RTD dataflow (euro area real
+    GDP here), each dated the day the ECB published it; Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")
+    reads the vintage in force that day. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
     Mankiw and Shapiro's two views of them: news (the first release is an efficient forecast, so the revision is
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
@@ -2090,7 +2093,8 @@ add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
 add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), philly:// for the Philadelphia Fed's
-    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), worldbank:// for the World Bank's
+    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), ecb-rtd:// for the ECB's
+    Real-Time Database for the euro area (ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
     Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
     Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the

@@ -420,8 +420,9 @@ an audit of the nowcasting workflow against central-bank practice):
   holidays in England and Wales and TARGET2's closing days (Scotland's and Northern Ireland's, other countries' and a
   statistical office's own closures are given as `holidays=`), and Release calendar… with Source: rules offers
   each of the three or none.
-- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key) and the Philadelphia Fed's Real-Time Data
-  Set for Macroeconomists (`philly://ROUTPUT`, no key), several series in turn and with an on-disk cache (a day for
+- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key), the Philadelphia Fed's Real-Time Data
+  Set for Macroeconomists (`philly://ROUTPUT`, no key) and the ECB's Real-Time Database for the euro area
+  (`ecb-rtd://Q.S0.S.G_GDPM_TO_C.E`, no key), several series in turn and with an on-disk cache (a day for
   every vintage, for good for past ones; listed and cleared by function, with a size limit for the session only, not a
   saved setting, and nothing in the app). The RTDSM reader was written from the Bank's documentation without
   reaching its site: the workbooks' address (`pymetrix.ext.philly.WORKBOOK`, which can be changed), their layout (a
@@ -430,8 +431,11 @@ an audit of the nowcasting workflow against central-bank practice):
   a variable not listed in `philly.VARIABLES` is taken to have quarterly data (`?data=monthly` says otherwise) and
   has no units. Its vintages are read one variable at a time: in code, in Data → Get data… (which lists the RTDSM's
   variables) and in Vintages from ALFRED… with a `philly://` address (whose field still asks for a FRED series ID);
-  Load from connector… does not list its variables. There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
-  adjustment within a real-time loop.
+  Load from connector… does not list its variables. The ECB's RTD is read a series at a time, by its key: Data → Get
+  data… lists the RTD's series under SDMX, ECB (as `sdmx://` addresses, which read the latest vintage), not as
+  `ecb-rtd://` ones, and a series' whole history comes in one answer that can take a minute or two (no window of real
+  time is asked for). There are no other real-time databases (the Bundesbank's, the OECD's revisions database, the
+  ONS's GDP revisions triangles), and no concurrent seasonal adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).

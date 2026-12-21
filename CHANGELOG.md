@@ -117,6 +117,14 @@ without an intercept. See Changed and Fixed.
 
 ### Added
 
+- **Euro area vintages from the ECB's Real-Time Database.** `read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")`
+  reads every vintage of an RTD series since January 2001 (euro area GDP: about 210), with no key, into the same
+  `VintageTable` as ALFRED's, so revision analysis and real-time backtests work on euro area data;
+  `Dataset.read("ecb-rtd://...?vintage=2020-01-31")` reads the vintage in force on a day. The ECB's history of each
+  observation (`includeHistory=true`) is turned into vintages period by period, so publications that restated only
+  some periods, and values withdrawn and published again, are kept as published. Cached for a day like ALFRED's
+  answers; Vintages from ALFRED… takes an `ecb-rtd://` address without a FRED key.
+
 - **A newer version, in the app:** once a day, when it opens, the desktop app asks pypi.org in the background whether
   a newer pymetrix or installed plugin is out (only the plain request for each package's page: nothing about you or
   your work is sent). A bar at the top of the workspace names the new version and the one you have, with **What's
