@@ -32,11 +32,9 @@ def _first_party(req: str) -> str | None:
 # first-party plugins that [all] leaves out, and why; a plugin joins [all] once it is on PyPI (docs/releasing.md):
 # an unpublished one there would make pip install pymetrix[all] fail for everyone
 NOT_IN_ALL = {
-    "pymetrix-ha": "brings numba, which supports new Python versions late; not yet on PyPI",
-    "pymetrix-r": "not yet on PyPI",
-    "pymetrix-official-stats": "not yet on PyPI",
+    "pymetrix-ha": "brings numba, which supports new Python versions late",
+    "pymetrix-official-stats": "on PyPI (0.1.0a1), but its QNA round needs pymetrix 0.1.0a31; joins [all] after that release",
     "pymetrix-psets": "not yet on PyPI; PSETS itself installs from its repository",
-    "pymetrix-text": "not yet on PyPI (phases 1 and 2 of docs/design/text-plugin.md)",
     "pymetrix-mixedfreq": "experimental; not yet on PyPI (P11 of docs/design/temporal-disaggregation-stage0.md)",
 }
 

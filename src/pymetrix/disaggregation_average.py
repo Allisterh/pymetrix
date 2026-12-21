@@ -56,7 +56,7 @@ def _bic(fit: Any) -> float:
 
 
 def _validation(spec: Any, low: Dataset, high: Dataset, target: str, origins: Sequence[Any],
-                used: pd.PeriodIndex) -> np.ndarray:
+                used: pd.PeriodIndex, span: Any = None) -> np.ndarray:
     """One-step errors predicting each origin's low-frequency value from the values before it and the indicators:
     only the low-frequency values the averaged fits use (``used``, within their span)."""
     from .aggregation import conversion_matrix
@@ -68,7 +68,7 @@ def _validation(spec: Any, low: Dataset, high: Dataset, target: str, origins: Se
         before = y.index[y.index < p]
         cut = low.select(span=(before[0], before[-1]))
         try:
-            fit = spec.fit(cut, high)
+            fit = spec.fit(cut, high, span=span)
         except PyMetrixError:
             out.append(np.nan)
             continue
@@ -230,7 +230,7 @@ def average_disaggregations(specs: Any, low: Dataset, high: Dataset, weights: An
         if not f.series.index.equals(first.series.index):
             raise SpecificationError(f"{n} covers {f.series.index[0]} to {f.series.index[-1]}, {names[0]} {first.series.index[0]} to "
                                      f"{first.series.index[-1]}: give span= or trim the indicators so that every fit covers the same periods")
-        if f.C.shape != first.C.shape or not np.allclose(f.low_values, first.low_values):
+        if f.C.shape != first.C.shape or not np.allclose(f.C, first.C) or not np.allclose(f.low_values, first.low_values):
             raise SpecificationError(f"{n} uses other low-frequency values than {names[0]}")
     validation = None
     notes: list[str] = []
@@ -259,7 +259,7 @@ def average_disaggregations(specs: Any, low: Dataset, high: Dataset, weights: An
                     if p not in set(used) or int((used < p).sum()) < 3:
                         raise SpecificationError(f"origin {p} needs a low-frequency value the fits use, with three or more "
                                                  f"before it (the fits use {used[0]} to {used[-1]})")
-            errors = {n: _validation(s, low, high, target, at, used) for n, s in zip(names, items, strict=True)}
+            errors = {n: _validation(s, low, high, target, at, used, span) for n, s in zip(names, items, strict=True)}
             validation = pd.DataFrame(errors, index=[str(p) for p in at])
             mse = np.array([np.nanmean(e ** 2) if np.isfinite(e).any() else np.nan for e in errors.values()])
             if not np.isfinite(mse).all() or np.any(mse <= 0):

@@ -945,12 +945,16 @@ def _register_late() -> None:
             frame = frame.assign(preliminary=obj.preliminary, adjustment=obj.adjustment, status=obj.status)
             parts = [("Diagnostics", obj.diagnostics()), ("Contributions", _frame_table(obj.contributions(), "The series in parts that add up to it"))]
             if not obj.spec.method.startswith("denton") and (obj.spec.method != "cholette-dagum" or "indicator" in obj.info):
-                try:
-                    bands = obj.intervals(0.9, parameters=True)
-                except Exception:  # noqa: BLE001 - a fit whose covariance cannot be formed shows no intervals
-                    bands = None
+                bands, caption = None, ""
+                for parameters, caption in ((True, "the coefficients' error included (rho taken as known)"),
+                                            (False, "the coefficients taken as known, as a penalised fit's are")):
+                    try:
+                        bands = obj.intervals(0.9, parameters=parameters)
+                        break
+                    except Exception:  # noqa: BLE001 - a fit whose covariance cannot be formed shows no intervals
+                        bands = None
                 if bands is not None:
-                    parts.append(("Intervals", _frame_table(bands, "90% intervals, the coefficients' error included (rho taken as known)")))
+                    parts.append(("Intervals", _frame_table(bands, f"90% intervals, {caption}")))
         else:
             parts = []
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(frame, f"{obj.series.name}, disaggregated")),

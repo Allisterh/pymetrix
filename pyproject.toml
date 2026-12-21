@@ -49,11 +49,11 @@ assistant = ["pymetrix-assistant"]  # an outside AI assistant working in the ope
 seasonal = ["pymetrix-seasonal"]  # X-13ARIMA-SEATS and TRAMO-SEATS (packages/pymetrix-seasonal); TRAMO-SEATS also needs [jdemetra]
 eviews = ["pymetrix-eviews"]  # EViews workfiles through a bundle, and EViews programs translated (packages/pymetrix-eviews)
 psets = ["pymetrix-psets"]  # psets:// addresses for PSETS databases (packages/pymetrix-psets); PSETS itself installs from its repository; not in all until it is on PyPI
-ha = ["pymetrix-ha"]  # heterogeneous-agent models by sequence-jacobian (packages/pymetrix-ha); brings numba, so not in all (nor yet on PyPI)
-r = ["pymetrix-r"]  # R scripts translated into pymetrix scripts (packages/pymetrix-r); not in all until it is on PyPI
+ha = ["pymetrix-ha"]  # heterogeneous-agent models by sequence-jacobian (packages/pymetrix-ha); brings numba, so not in all
+r = ["pymetrix-r"]  # R scripts translated into pymetrix scripts (packages/pymetrix-r); in all since 0.1.0a31
 fiscal = ["pymetrix-fiscal"]  # debt sustainability analysis and other fiscal work (packages/pymetrix-fiscal)
 official-stats = ["pymetrix-official-stats"]  # official statistics production, CPI compilation first (packages/pymetrix-official-stats); not in all until it is published
-text = ["pymetrix-text"]  # text as data: corpora, tf-idf and similarity, dictionary tone, readability, and the measures as series (packages/pymetrix-text); not in all until it is published
+text = ["pymetrix-text"]  # text as data: corpora, tf-idf and similarity, dictionary tone, readability, and the measures as series (packages/pymetrix-text); in all since 0.1.0a31
 mixedfreq = ["pymetrix-mixedfreq"]  # mixed-frequency econometrics, experimental (packages/pymetrix-mixedfreq); not in all until it is published
 macro = ["pymetrix-macro"]  # DSGE models: rational-expectations solution, OccBin, regimes, estimation, DSGE-VAR, policy, sweeps, Dynare and IRIS files (packages/pymetrix-macro; in the core until 0.1.0a25); first published with 0.1.0a26
 stats = []  # statsmodels is a core dependency since 0.1.0a6; kept so that older install commands still work
@@ -86,7 +86,7 @@ all = ["linearmodels>=6", "arch>=7", "scikit-learn>=1.5", "mcp>=2.3", "openpyxl>
        "qtconsole>=5.5", "qtpy>=2.4", "pyflakes>=3", "jedi>=0.19", "ipywidgets>=8",
        "pymetrix-finance>=0.1.0a3", "pymetrix-labbook>=0.1.0a2", "pymetrix-guide>=0.1.0a2", "pymetrix-assistant>=0.1.0a2",
        "pymetrix-seasonal>=0.1.0a1", "pymetrix-eviews>=0.1.0a3", "pymetrix-fiscal>=0.1.0a1",
-       "pymetrix-macro>=0.1.0a2"]
+       "pymetrix-macro>=0.1.0a2", "pymetrix-r>=0.1.0a1", "pymetrix-text>=0.1.0a1"]
 dev = ["pytest>=9.0.3", "pytest-xdist>=3.5", "openpyxl>=3.1", "linearmodels>=6", "arch>=7", "scikit-learn>=1.5", "mcp>=2.3", "python-docx>=1.1",
        "lightgbm>=4.6", "shap>=0.48",
        # XGBoost's Linux wheel pulls NVIDIA's NCCL (hundreds of MB) for GPUs the tests never use: xgboost-cpu is the same
