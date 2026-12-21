@@ -639,7 +639,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "MertonModel": lambda: _merton(),
     "FittedVolSurface": lambda: __import__("pymetrix").vol_surface(_quotes(), "price", "strike", "expiry", spot=100, rate=0.02, model="sabr"),
     "RiskForecast": lambda: __import__("pymetrix").value_at_risk(__import__("pymetrix").Dataset.example("sample_macro").with_series(gy="dlog(y)"), "gy", method="normal", window=40),
-    "GrowthAtRisk": lambda: __import__("pymetrix").growth_at_risk(_gar_data(), "g", ["nfci"], horizons=(1,)),
+    "AtRisk": lambda: __import__("pymetrix").at_risk(_gar_data(), "g", ["nfci"], horizons=(1,)),
     "FittedSmoothTransitionAR": lambda: __import__("pymetrix").SmoothTransitionAR("g", lags=1).fit(_gar_data()),
     "ProxySVAR": lambda: _proxy(),
     "SimulationEstimate": lambda: _simulation(),

@@ -35,7 +35,7 @@ from typing import Any
 from .errors import NotFoundError, PluginUnavailable
 from ._version import __version__
 
-API = "1.21"  # 1.1 (additive): the app's workspaces, menus and panels; results' stage and next steps; 1.2: report templates, example datasets;
+API = "1.22"  # 1.1 (additive): the app's workspaces, menus and panels; results' stage and next steps; 1.2: report templates, example datasets;
 # 1.3: session observers (pymetrix.commands.events) and project attachments; 1.4: migration, call_migration and
 # renamed_arguments, for renaming a call's arguments or a dialog's fields; 1.5: who acted (SessionEvent.actor, Actor); 1.6: report notes
 # (ReportNote: a line per reported result, under the plugin's heading); 1.7 (additive): AppInterface.open_demo(name), a panel
@@ -65,10 +65,12 @@ API = "1.21"  # 1.1 (additive): the app's workspaces, menus and panels; results'
 # CatalogueDescription, CataloguePage, CatalogueFacet, catalogue_page and short_name; a data plugin registers one beside its reader.
 # 1.18 (additive): the report's statement of AI use: CommandRecord.agent (the AI agent that took a step through the MCP
 # server), Report.ai_use, and the "ai_use" group (AIUseNote: a plugin's lines about how AI was used, such as an assistant's).
-# 1.19 (additive): solve_balancing takes a Constraints (soft rows included) and covariance= (the conditional mean given
+# 1.19 (additive): the hit tests of quantile forecasts, kupiec and dynamic_quantile (pymetrix.stats.evaluation), which
+# pymetrix-finance's VaR backtests use.
+# 1.20 (additive): solve_balancing takes a Constraints (soft rows included) and covariance= (the conditional mean given
 # the constraints, for a covariance that may be singular), with None as the criterion.
-# 1.20 (additive): solve_balancing takes bounds=(lower, upper): the cells kept within them (an exact quadratic programme).
-# 1.21 (additive): TemporalDisaggregation takes engine="state-space" (Kalman filter and smoother; the same estimates as GLS);
+# 1.21 (additive): solve_balancing takes bounds=(lower, upper): the cells kept within them (an exact quadratic programme).
+# 1.22 (additive): TemporalDisaggregation takes engine="state-space" (Kalman filter and smoother; the same estimates as GLS);
 # pymetrix.extension.TimeVaryingSystem, the time-varying state-space engine with an exact diffuse start and simulation smoother,
 # and conversion_for, the conversion a target's measure implies.
 # A plugin that needs a newer minor version than this pymetrix's says so in PluginInfo.api, and is

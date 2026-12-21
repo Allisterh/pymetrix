@@ -90,7 +90,6 @@ NO_ICON: dict[str, str] = {
     "FittedVine": "the finance plugin's result: the generic icon",
     "FittedVolSurface": "the finance plugin's result: the generic icon",
     "GetsSelection": "the generic icon (not in ui.icons.CLASS_KINDS)",
-    "GrowthAtRisk": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "IndicatorSaturation": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "KernelDensity": "the generic icon (not in ui.icons.CLASS_KINDS)",
     "KernelRegression": "the generic icon (not in ui.icons.CLASS_KINDS)",

@@ -29,11 +29,11 @@ def test_the_finance_tutorial_runs_as_written():
         sharpe = scope["bt"].performance().to_frame().loc["Sharpe ratio"]
         assert sharpe.idxmax() == "min_variance" and sharpe.idxmin() == "max_sharpe"
         assert scope["risk"].violations / len(scope["risk"].frame) > 0.02  # nearly three times the 1% expected
-        from pymetrix_finance.risk import kupiec
+        from pymetrix.stats import kupiec
 
         c = scope["counts"]
         assert c["Cornish-Fisher"] < c["t-GJR GARCH"] < c["normal GARCH"]
-        assert kupiec(scope["fat"].frame["violation"].to_numpy(), 0.01)[1] < 0.05 < kupiec(scope["cf"].frame["violation"].to_numpy(), 0.01)[1]
+        assert kupiec(scope["fat"].frame["violation"].to_numpy(), 0.01).p_value < 0.05 < kupiec(scope["cf"].frame["violation"].to_numpy(), 0.01).p_value
     assert len(scope["jump_days"]) == 10
     assert abs(scope["mean_car"] - 0.02) < 0.01
     surf = scope["surf"]

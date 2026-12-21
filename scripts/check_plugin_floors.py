@@ -37,10 +37,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # plugin -> (the pymetrix it really needs, why); its floor is raised with that release (docs/releasing.md)
 PENDING: dict[str, tuple[str, str]] = {
     "pymetrix-official-stats": ("0.1.0a31", "the QNA round's two-step reconcile uses reconcile(method=\"relative\"), new after 0.1.0a30"),
-    "pymetrix-mixedfreq": ("0.1.0a31", "the state-space core uses pymetrix.extension.TimeVaryingSystem (extension API 1.21) "
+    "pymetrix-mixedfreq": ("0.1.0a31", "the state-space core uses pymetrix.extension.TimeVaryingSystem (extension API 1.22) "
                                         "and pymetrix.Paths, both new after 0.1.0a30"),
     "pymetrix-eviews": ("0.1.0a31", "a translated for loop sets the value EViews leaves after it, and the script puts that "
                                     "line after the loop's body only from 0.1.0a31"),
+    "pymetrix-finance": ("0.1.0a31", "the VaR backtests use pymetrix.stats.kupiec and dynamic_quantile, new after 0.1.0a30"),
 }
 
 

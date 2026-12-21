@@ -1371,8 +1371,10 @@ def _outcomes(data: Dataset, name: str, cache: dict[str, pd.Series]) -> pd.Serie
     return cache[name]
 
 
-def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None) -> dict[str, Any]:
-    """How a forecast's density scored against the outcome: from its draws, or as a normal with its standard deviation."""
+def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None, predictive: Any = None) -> dict[str, Any]:
+    """How a forecast's density scored against the outcome: from its ``predictive`` distribution (a
+    ``pymetrix.stats.predictive.Predictive``: a skewed t, skew normal, normal or interpolated fit), from its draws, or as a
+    normal with its standard deviation."""
     from .stats.density import (
         crps_normal,
         crps_sample,
@@ -1383,7 +1385,11 @@ def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None
     )
 
     out: dict[str, Any] = {"density": "", "log score": np.nan, "crps": np.nan, "pit": np.nan}
-    if draws is not None and np.sum(np.isfinite(draws)) >= 2:
+    if predictive is not None:
+        out["density"] = predictive.kind
+        if np.isfinite(actual):
+            out.update({"log score": predictive.log_score(actual), "crps": predictive.crps(actual), "pit": predictive.pit(actual)})
+    elif draws is not None and np.sum(np.isfinite(draws)) >= 2:
         out["density"] = "draws"
         if np.isfinite(actual):
             out.update({"log score": log_score_sample(actual, draws), "crps": crps_sample(actual, draws), "pit": pit_sample(actual, draws)})
@@ -1398,7 +1404,10 @@ def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None
 _LOSSES = ("squared", "absolute", "lin-lin", "linex", "crps", "log score")
 _DENSITY_BASIS = {"normal": "normal densities, from the forecasts' standard errors",
                   "draws": "the simulated draws (a kernel density for the log score)",
-                  "pool": "the linear pool (weighted mixture) of the members' normal densities"}
+                  "pool": "the linear pool (weighted mixture) of the members' normal densities",
+                  "skewt": "Azzalini and Capitanio's skewed t fitted to each forecast's quantiles",
+                  "skewnormal": "the skew normal fitted to each forecast's quantiles",
+                  "interpolated": "each forecast's quantiles joined by a monotone cubic, with normal tails"}
 
 
 def _outturn_series(outturn: Any, variable: str) -> pd.Series:
@@ -1675,8 +1684,11 @@ class Backtest:
         if "density" in e.columns:
             for i, r in enumerate(e.itertuples(index=False)):
                 kind = getattr(r, "density", "")
+                predictive = getattr(r, "predictive", None)
                 if kind == "probability":
                     update = _probability_row(actual[i], float(r.forecast))
+                elif predictive is not None and not (isinstance(predictive, float) and np.isnan(predictive)):
+                    update = _density_row(actual[i], float(r.forecast), np.nan, None, predictive)
                 elif kind == "normal":
                     update = _density_row(actual[i], float(r.forecast), float(r.sd), None)
                 elif kind:
