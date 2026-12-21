@@ -1414,6 +1414,15 @@ add_topic("programs-and-projects", "Reading and writing projects from programs",
     of the save (a Lab Book's "saved" entry) is taken back too. A new project, a save to
     another file, a file deleted since, and autosave copies are saved without the check.
 
+    Before opening a project, a program can ask what it needs and what this installation
+    has. `pymetrix.inspect_project(path)` reads only the project's manifest and step
+    list, runs nothing, and reports each step as ok, migrated, needing a missing or
+    disabled plugin, removed (with what to use instead) or newer than this pymetrix, and
+    the plugins it was saved with against those installed. `pymetrix.capabilities()`
+    describes the installation as plain data (JSON-ready): the pymetrix and extension
+    API versions, the plugins with their versions and status, and the model and
+    estimation families with whether each can be exchanged.
+
     These names (Call, make_call, the codec's encode and decode, Session.attachments) are
     a public interface, provisional before version 1.0: documented and tested as public,
     but still free to change before 1.0. The user guide's section "Reading and writing
