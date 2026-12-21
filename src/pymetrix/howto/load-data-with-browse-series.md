@@ -87,7 +87,7 @@ Australia's CPI comes from the Australian Bureau of Statistics, and unemployment
 
 ```python
 au_cpi = Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")              # all groups CPI, eight capital cities, quarterly
-une = Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")
+une = Dataset.read("sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15")
 une.names                                                            # ['aus', 'nzl']: named by the country
 au_cpi.meta.license                                                  # CC BY 4.0: attribute the Australian Bureau of Statistics
 ```

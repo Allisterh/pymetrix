@@ -1460,8 +1460,8 @@ Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                      # the Pacific
 Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX,M.FJ.PCPI_PC_CP_A_PT")  # DBnomics: PROVIDER/DATASET/SERIES
 Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")                     # the Australian Bureau of Statistics: the CPI
 Dataset.read("sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01")               # the Deutsche Bundesbank: US dollars per euro
-Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
-Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.<5Y")  # the UN's SDG Global Database
+Dataset.read("sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
+Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........")  # the UN's SDG database: all 15 dimensions
 ```
 
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the

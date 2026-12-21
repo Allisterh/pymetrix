@@ -72,6 +72,8 @@ ASSETS = {
     # Mermaid, for the class diagrams, served from the site rather than a CDN (THIRD-PARTY-NOTICES.md: MIT)
     "docs/assets/javascripts/mermaid-11.17.2.min.js": "assets/javascripts/mermaid.min.js",
     "docs/assets/mathjax.js": "assets/mathjax.js",
+    # the "Download for Windows" buttons: the newest release's setup, looked up when clicked
+    "docs/assets/windows-setup.js": "assets/windows-setup.js",
     # MathJax, for the formulas, served from the site rather than a CDN (THIRD-PARTY-NOTICES.md: Apache-2.0)
     "docs/assets/javascripts/mathjax-3.2.2-tex-svg.js": "assets/javascripts/mathjax.js",
 }

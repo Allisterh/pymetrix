@@ -337,7 +337,7 @@ def test_a_workbook_with_excels_comments_reads():
 
 
 @pytest.mark.parametrize("address", ["sdmx://ABS/CPI/1.10001.10.50.Q", "sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01",
-                                     "sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/A.AUS", "sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A",
+                                     "sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS.A", "sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A",
                                      "philly://ROUTPUT"])
 def test_new_providers_are_not_asked_from_a_project_that_is_not_trusted(answer, address):
     from pymetrix.ext import philly

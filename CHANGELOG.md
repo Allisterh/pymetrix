@@ -143,6 +143,21 @@
   over 100 quarters take about 100 ms rather than 450, and twenty over 360 months about 0.6 s. The results agree to
   rounding. `benchmarks/reconciliation_speed.py` times every method, the covariance form and 1,000 constrained
   draws.
+- **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
+  release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
+  desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
+  holding `pymetrix[all,qt]` in `%LOCALAPPDATA%\Programs\pymetrix`, a Start menu shortcut (and a desktop one if
+  asked) that opens the app with no console window, and an entry in Settings → Apps that uninstalls it. Nothing is
+  added to PATH, and no other Python is touched. The setup is small: it downloads Python (checked against its
+  SHA-256) and pymetrix's libraries as it installs, and says plainly why if that fails, leaving nothing half
+  installed. A newer setup run over an older one upgrades it in place, and the app's own update check updates the
+  same environment with pip, saying so. An add-ins page lists every plugin published on PyPI, all ticked at first,
+  with what each does, the libraries the ticked ones bring in and the estimated download and disk space as they
+  change; run again, it shows what is installed and adds or removes plugins (also silently: `/PLUGINS=`). The
+  sizes and the versions installed are worked out for each setup when it is built, so the page needs no network
+  and the setup installs exactly what it measured. It is built with Inno Setup and tried on a Windows runner (install, start
+  the app, upgrade, uninstall) by the release workflow. It is not yet signed, so Windows SmartScreen warns before it
+  runs; the install page says how to go on.
 - **`reconcile(method="relative")`:** relative least squares, min sum ((y - p) / p)^2 / w, each adjustment's standard
   deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
   two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
@@ -187,6 +202,32 @@ by a different criterion (below), so their rho, coefficients and series change; 
 methods are refused unless rho is fixed.
 
 ### Fixed
+
+- **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
+  `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
+  coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and
+  `backtest` raised "has no coefficient covariance to draw from". The simulated paths now carry the shocks alone: the
+  standard deviation, interval and densities reflect the residual variance only, as with `coefficients=False`, and the
+  forecast's `meta.extra["coefficients"]` says that parameter uncertainty is left out (also on the analytic route, as
+  for `gc ~ gc[-1]`, where it was already left out). A backtest records the same in its provenance
+  (`provenance.spec["parameter uncertainty"]`, with the origins where it applies unless it is all of them), and its
+  evaluation and density-score tables (`summary()`, `evaluation()`, `density_accuracy()`) add it to their notes. No
+  number computed before changes; the backtests of shrinkage fits with a plain left-hand side, which ran before, now
+  carry this provenance entry and note.
+- **The Deutsche Bundesbank's data and structures are read.** Its SDMX-CSV came in German, separated by semicolons,
+  so no observations were found; pymetrix now asks for English (`Accept-Language: en`), which gives commas and the
+  English titles, and still reads an answer separated by semicolons. A dataflow's structure (`structure("BBK/BBEX3")`)
+  is asked for in two steps, the dataflow and then its data structure, without the `/latest` version the Bundesbank
+  answers with 404, because it ignores `references=` on a dataflow.
+- **The ILO's and the UN's examples read again.** The ILO replaced its unemployment-rate dataflow with
+  `DF_UNE_2EAP_SEX_AGE_RT` (the ILO's modelled estimates, measure `UNE_2EAP_RT`), and the UN's SDG database now wants a
+  code or an empty place for each of its 15 dimensions and writes under five years as `Y0T4`
+  (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........`). The guide, the how-to page on Get data
+  and the tests use the new addresses, and the tests read the Bundesbank's, the ILO's and the UN's recorded answers.
+- **The live checks expect what the providers now publish:** the ILO's new dataflow; the UN's 15-dimension key, found
+  by searching for "SDG" (its dataflow is named "SDG Harmonized Global Dataflow"); Papua New Guinea's annual inflation
+  from the Pacific Data Hub, where Fiji has a single value in 2015-2020; the Bundesbank's structure's dimensions and
+  English title; and no units for the IMF's CPI, whose UNIT the IMF leaves empty.
 
 - **Minimum-RSS temporal disaggregation used the wrong criterion.** `chow-lin-minrss` and `litterman-minrss` chose rho
   by minimising the low-frequency residuals' plain sum of squares, u'u, a criterion no published method uses; on

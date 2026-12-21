@@ -94,6 +94,7 @@ extra_javascript:
   - assets/javascripts/mermaid.min.js
   - assets/mathjax.js
   - assets/javascripts/mathjax.js
+  - assets/windows-setup.js
 
 extra:
   generator: false

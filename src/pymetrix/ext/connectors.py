@@ -372,7 +372,9 @@ _ALIASES = {"EUROSTAT": "ESTAT", "PDH": "SPC", "PACIFICDATA": "SPC", "AUSSTATS":
 # headers a provider's data request sends besides the User-Agent: SDMX-CSV 1.0 by content negotiation (the SDMX 2.1
 # REST standard's media type), for the providers whose URL takes no format parameter
 SDMX_CSV = "application/vnd.sdmx.data+csv;version=1.0.0"
-_HEADERS: dict[str, dict[str, str]] = {"BBK": {"Accept": SDMX_CSV}, "ILO": {"Accept": SDMX_CSV}, "UNSD": {"Accept": SDMX_CSV}}
+# (the Bundesbank answers in German, separated by semicolons, unless asked for English: BBK_TITLE_ENG and commas)
+_HEADERS: dict[str, dict[str, str]] = {"BBK": {"Accept": SDMX_CSV, "Accept-Language": "en"}, "ILO": {"Accept": SDMX_CSV},
+                                       "UNSD": {"Accept": SDMX_CSV}}
 # a provider's licence or terms of use, kept as the dataset's ``meta.license`` (providers not listed: their own sites')
 SDMX_TERMS = {
     "SPC": "Pacific Data Hub terms of use (pacificdata.org/terms-of-use); attribute the Pacific Community (SPC) and the "
@@ -434,7 +436,7 @@ def _sdmx_error(body: bytes) -> str | None:
 # The Bundesbank names them BBK_UNIT and BBK_UNIT_MULT, and a series' English title BBK_TITLE_ENG.
 _UNIT_ATTRIBUTES = ("UNIT_MEASURE", "UNIT", "BBK_UNIT")
 _MULT_ATTRIBUTES = ("UNIT_MULT", "BBK_UNIT_MULT")
-_TITLE_ATTRIBUTES = ("TITLE", "BBK_TITLE_ENG")
+_TITLE_ATTRIBUTES = ("TITLE", "BBK_TITLE_ENG", "BBK_TITLE")  # BBK_TITLE: the Bundesbank's German answer
 
 
 def _attribute(names: tuple[str, ...], *levels: Mapping[str, Any]) -> str:
@@ -487,7 +489,10 @@ def _units(s: dict[str, Any], noun: str) -> tuple[str, int]:
 
 
 def _series_from_csv(body: bytes, n_dims: int | None) -> tuple[list[dict[str, Any]], date | None]:
-    rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
+    text = body.decode("utf-8-sig")
+    first = text.split("\n", 1)[0]
+    delimiter = ";" if first.count(";") > first.count(",") else ","  # the Bundesbank's SDMX-CSV is separated by semicolons
+    rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter))
     if not rows or "TIME_PERIOD" not in rows[0] or "OBS_VALUE" not in rows[0]:
         raise SpecificationError("the response is not SDMX-CSV data (no TIME_PERIOD and OBS_VALUE columns)")
     header = list(rows[0])

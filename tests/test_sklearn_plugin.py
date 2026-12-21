@@ -227,6 +227,45 @@ def test_backtests_and_the_dialog():
     assert namespace[name].params.values == pytest.approx(session[name].params.values)
 
 
+@pytest.mark.parametrize("method", [Lasso(), Ridge(alpha=1.0)], ids=["lasso", "ridge"])
+def test_backtest_with_a_transformed_left_hand_side(method):
+    # dlog(c) is simulated for c (not analytic); a shrinkage fit has no coefficient covariance to draw from, so its
+    # paths carry the shocks alone, as with coefficients=False, rather than raising
+    macro = Dataset.example("sample_macro")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = Equation("dlog(c) ~ dlog(c)[-1]").fit(macro, method=method)
+        assert fit.params.cov is None
+        bt = backtest(fit, macro, ("2014Q1", "2024Q3"), horizon=1)
+        e = bt.errors
+        assert len(e) == 43 and (e["variable"] == "c").all() and (e["density"] == "normal").all()
+        assert e["sd"].gt(0).all() and np.isfinite(e[["forecast", "sd", "log score", "crps", "pit"]].to_numpy(float)).all()
+        row = e.iloc[5]
+        own = Equation("dlog(c) ~ dlog(c)[-1]").fit(macro, span=(fit.provenance.sample[0], row["origin"]), method=method)
+        target = (str(row["target"]), str(row["target"]))
+        fc = own.forecast(macro, target, dynamic=True)
+        shocks = own.forecast(macro, target, dynamic=True, coefficients=False).frame
+    assert row["forecast"] == pytest.approx(fc.frame["forecast"].iloc[0])
+    assert row["sd"] == pytest.approx(fc.frame["se"].iloc[0]) == pytest.approx(shocks["se"].iloc[0])  # residual alone
+    assert fc.meta.extra["uncertainty"] == "shock uncertainty only"
+    assert "parameter uncertainty is left out" in fc.meta.extra["coefficients"]
+    # the backtest's provenance records it, at every origin, and its density tables say so
+    note = bt.provenance.spec["parameter uncertainty"]
+    assert note == fc.meta.extra["coefficients"] and "origin" not in note
+    assert f"Coefficients {note}." in bt.summary().notes and f"Coefficients {note}." in bt.density_accuracy().notes
+
+
+def test_backtest_provenance_says_when_parameter_uncertainty_is_left_out():
+    macro = Dataset.example("sample_macro").derive(gc="400*dlog(c)")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        shrunk = backtest(Equation("gc ~ gc[-1]").fit(macro, method=Ridge(alpha=1.0)), macro, ("2014Q1", "2015Q1"))
+        ols = backtest(Equation("gc ~ gc[-1]").fit(macro), macro, ("2014Q1", "2015Q1"))
+    assert "parameter uncertainty is left out" in shrunk.provenance.spec["parameter uncertainty"]  # the analytic route too
+    assert "parameter uncertainty" not in ols.provenance.spec  # least squares draws its coefficients' uncertainty
+    assert not any(n.startswith("Coefficients") for n in ols.summary().notes)
+
+
 def test_errors(data):
     with pytest.raises(SpecificationError, match="weights"):
         Equation(FORMULA).fit(data, method=Ridge(), weights="x1")

@@ -43,8 +43,8 @@ jobs:
           python-version: "3.13"
           cache: pip
       - name: Install the core package
-        # as tests.yml's core job (no Qt, no extras): the connectors are in the core package
-        run: python -m pip install -e .
+        # the connectors are in the core package; the excel extra (openpyxl) reads the Philadelphia Fed's workbooks
+        run: python -m pip install -e ".[excel]"
       - name: Check ${{ matrix.group }}
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}  # empty when the secret is not set: FRED's keyed checks are skipped

@@ -7,6 +7,10 @@ name: release
 # points load), then publishes the same files to PyPI. The `pypi` environment requires a reviewer, so nothing reaches
 # PyPI without a click. Last, it attaches the same sdist and wheel to the tag's GitHub release, for downloading by hand
 # (pymetrix's release must exist by then; a plugin's tag usually has none, and its files are then on PyPI only).
+# For pymetrix it also builds the setup for Windows (windows-installer.yml: pymetrix-setup-<version>.exe, which installs
+# a private Python and pymetrix[all,qt]==<version> from PyPI, so it runs once PyPI has the release), tries it on a
+# Windows runner (install, start the app, uninstall) and attaches it to the release too. If that fails, the sdist and
+# wheel are attached all the same and the run is marked failed; windows-installer.yml can then be run on the tag.
 # Uploads use trusted publishing (OpenID Connect): no API tokens. Set up once for each package
 # on PyPI and TestPyPI: Your account > Publishing > Add a pending publisher (project pymetrix or pymetrix-seasonal and
 # so on, owner GeoffHeenan, repository pymetrix, workflow release.yml, environment pypi or testpypi).
@@ -138,9 +142,20 @@ jobs:
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
 
+  windows-installer:
+    name: Windows setup
+    needs: [build, pypi]  # the setup installs the release from PyPI
+    if: inputs.package == 'pymetrix'
+    uses: ./.github/workflows/windows-installer.yml
+    with:
+      version: ${{ needs.build.outputs.version }}
+
   github-release:
     name: attach the files to the GitHub release
-    needs: pypi  # only once the same files are on PyPI, so the release page and PyPI offer one build
+    # only once the same files are on PyPI, so the release page and PyPI offer one build; the Windows setup (pymetrix
+    # only) if it was built and tried, but the sdist and wheel whether or not it was
+    needs: [pypi, windows-installer]
+    if: ${{ !cancelled() && needs.pypi.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write  # this job only: upload the files to the tag's release
@@ -153,7 +168,12 @@ jobs:
         with:
           name: dist
           path: dist/
-      - name: Upload the sdist and wheel to the tag's release
+      - uses: actions/download-artifact@v7
+        if: needs.windows-installer.result == 'success'
+        with:
+          name: windows-installer
+          path: dist/
+      - name: Upload the sdist and wheel (and pymetrix's Windows setup) to the tag's release
         run: |
           ls dist
           if ! gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > /dev/null 2>&1; then

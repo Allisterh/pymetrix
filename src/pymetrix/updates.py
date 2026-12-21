@@ -14,7 +14,9 @@ PyPI with pip, one ``python -m pip install --upgrade`` names pymetrix and each o
 the Python the app runs on. From a git clone (``pip install -e``), the clone's branch is pulled (``git pull
 --ff-only``, as ``pymetrix-gui --latest`` does) and a package is installed again only if its ``pyproject.toml``
 changed. In a conda environment, a folder this user cannot write to, or anything else not recognised, nothing is
-run: the command is shown to copy. The work is done by ``pymetrix_app.update_helper`` once the app has closed.
+run: the command is shown to copy. PyMetrix's setup for Windows (installer/windows) installs with pip into an
+environment of its own in the account's folder, so its updates are pip's too; the setup leaves ``SETUP_MARKER`` in
+that environment, so that the plan can say so. The work is done by ``pymetrix_app.update_helper`` once the app has closed.
 
 ``PYMETRIX_NO_UPDATE_CHECK=1`` switches the check on opening off (for classrooms and locked-down machines); Help →
 Check for updates… still works.
@@ -48,6 +50,7 @@ TIMEOUT = 6.0  # seconds for each request
 DAY = 24 * 60 * 60.0
 MAX_BYTES = 16 * 1024 * 1024  # a JSON page larger than this is not PyPI's
 CORE = "pymetrix"
+SETUP_MARKER = "pymetrix-setup.txt"  # in sys.prefix: written by PyMetrix's setup for Windows (installer/windows)
 _NAME = re.compile(r"^pymetrix(?:-[a-z0-9]+)*$")  # pymetrix and pymetrix-* (canonical names): nothing else is asked about
 
 Opener = Callable[[str, float], bytes]  # (url, timeout) -> the body; raises OSError (or ValueError) on failure
@@ -364,6 +367,11 @@ def _has_pip() -> bool:
     return importlib.util.find_spec("pip") is not None
 
 
+def from_windows_setup() -> bool:
+    """Whether this Python is the environment PyMetrix's setup for Windows made (``SETUP_MARKER`` in it)."""
+    return (Path(sys.prefix) / SETUP_MARKER).is_file()
+
+
 def _git_root(folder: str) -> str:
     """The git clone ``folder`` is in (itself or a parent with ``.git``), or ""."""
     if not folder:
@@ -425,4 +433,8 @@ def plan(updates: list[Update], packages: list[Installed] | None = None, python:
     if any(not _writable(f) for f in folders) or not folders:
         return Plan("command", text=text, why="this account cannot write to the folder PyMetrix is installed in "
                                               f"({', '.join(folders) or 'not known'})")
+    if from_windows_setup():
+        return Plan("pip", steps=[pip_args], text=text,
+                    why="PyMetrix was installed by its setup for Windows: pip updates the setup's own environment (a "
+                        "newer setup, run over this one, does the same)")
     return Plan("pip", steps=[pip_args], text=text, why="PyMetrix was installed from PyPI with pip")
