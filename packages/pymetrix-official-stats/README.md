@@ -9,7 +9,7 @@ python -m pip install "pymetrix[official-stats]"
 
 It is not yet in `"pymetrix[all]"`. In a clone of pymetrix: `python -m pip install -e packages/pymetrix-official-stats`.
 
-It needs nothing beyond pymetrix's own dependencies. The SDMX output below (a trial) needs the optional extra
+It needs nothing beyond pymetrix's own dependencies. The SDMX output below needs the optional extra
 `"pymetrix-official-stats[sdmx]"`, which brings pysdmx.
 
 It covers phases 1 and 2 of the plugin's
@@ -104,7 +104,7 @@ qna.direct_indirect("GDP")      # GDP adjusted directly and indirectly
 
 In the app: Compile → QNA round…, QNA compilation… and QNA revisions…, with a QNA release report template.
 
-## SDMX output (trial)
+## SDMX output
 
 `pymetrix_official_stats.sdmx`, with the `[sdmx]` extra (pysdmx, the BIS's Apache-2.0 SDMX library), takes the
 office's own SDMX data structure and code lists from a structure message, turns a compiled index into SDMX's long
@@ -121,7 +121,7 @@ print(validate(frame, dsd))                     # codes not in their lists, empt
 write_sdmx(frame, dsd, "cpi.xml", format="ml", sender="FJ_BOS")   # or "csv", "csv2", "ml-generic", "ml3"
 ```
 
-It is a trial: the API may change, and it is not in the app yet. See `docs/design/pysdmx-trial.md` in the repository.
+It is not in the app yet. See `docs/design/pysdmx-trial.md` in the repository.
 
 ## Validation
 

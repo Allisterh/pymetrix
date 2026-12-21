@@ -22,7 +22,7 @@ Changelog = "https://github.com/GeoffHeenan/pymetrix/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 test = ["pytest>=9.0.3"]
-# SDMX structures, validation against them and SDMX-CSV/SDMX-ML output (pymetrix_official_stats.sdmx; a trial,
+# SDMX structures, validation against them and SDMX-CSV/SDMX-ML output (pymetrix_official_stats.sdmx;
 # docs/design/pysdmx-trial.md): pysdmx (BIS, Apache-2.0) with its pandas and XML extras, tested at 1.24.0
 sdmx = ["pysdmx[data,xml]>=1.24,<2"]
 

@@ -1,4 +1,4 @@
-"""SDMX for transmission (a trial, docs/design/pysdmx-trial.md): the office's data structure, a compiled dataset
+"""SDMX for transmission (see docs/design/pysdmx-trial.md): the office's data structure, a compiled dataset
 checked against it, and the dataset written as SDMX. Needs the optional extra: ``pip install
 "pymetrix-official-stats[sdmx]"`` (pysdmx, the BIS's Apache-2.0 SDMX library, with its data and XML extras).
 
