@@ -17,6 +17,7 @@ from typing import Any
 
 from livecheck import (
     Check,
+    CheckSkipped,
     expect,
     expect_dimensions,
     expect_found,
@@ -48,8 +49,12 @@ def _search(scheme: str, text: str, source: str = "", **facets: str) -> list[Any
 
 
 def fred_read() -> str:
+    """With FRED_API_KEY set (needs=): fred:// reads through FRED's web service, which also gives the metadata."""
     data = _read("fred://GDPC1?start=2015Q1&end=2019Q4")
     expect(len(data.frame) == 20, f"{len(data.frame)} quarters from 2015Q1 to 2019Q4, expected 20")
+    var = data.variables["gdpc1"]
+    expect("chained" in var.units.lower(), f"GDPC1's units from FRED's web service are {var.units!r}")
+    expect(var.extra.get("fred", {}).get("frequency", "").lower() == "quarterly", "FRED's web service gave no frequency")
     return expect_series(data, names=["gdpc1"], freq="Q", low=10_000, high=40_000, min_obs=20)  # billions of chained dollars
 
 
@@ -64,6 +69,43 @@ def alfred_vintage() -> str:
     expect(abs(value - 19121.112) < 0.01, f"2019Q3 in the vintage of 2020-01-30 is {value}, expected 19121.112")
     expect("ALFRED vintage as of 2020-01-30" in data.variables["gdpc1"].source, "the source does not name the ALFRED vintage")
     return f"{msg}; 2019Q3 = {value}"
+
+
+def _anonymously(run: Any) -> str:
+    """``run()`` with no FRED API key (none in the environment, none given): FRED's (or ALFRED's) public graph
+    download. FRED's CDN has refused it to automated clients since December 2026: that refusal is reported as skipped,
+    with its message, not as a failure (the keyed checks are the ones that must pass)."""
+    import os
+
+    from pymetrix import connectors
+    from pymetrix.ext.connectors import FredDownloadRefused
+
+    kept_env, kept_session = os.environ.pop("FRED_API_KEY", None), connectors._KEYS.pop("fred", None)
+    real_keychain = connectors._keychain_get
+    connectors._keychain_get = lambda provider: ""  # a key remembered on this machine is not used either
+    try:
+        return f"{run()} (anonymous download)"
+    except FredDownloadRefused as exc:
+        raise CheckSkipped(f"refused, as expected (FRED's CDN blocks automated clients): {exc}") from None
+    finally:
+        connectors._keychain_get = real_keychain
+        if kept_env is not None:
+            os.environ["FRED_API_KEY"] = kept_env
+        if kept_session is not None:
+            connectors._KEYS["fred"] = kept_session
+
+
+def fred_read_anonymous() -> str:
+    def run() -> str:
+        data = _read("fred://GDPC1?start=2015Q1&end=2019Q4")
+        expect(len(data.frame) == 20, f"{len(data.frame)} quarters from 2015Q1 to 2019Q4, expected 20")
+        return expect_series(data, names=["gdpc1"], freq="Q", low=10_000, high=40_000, min_obs=20)
+
+    return _anonymously(run)
+
+
+def alfred_vintage_anonymous() -> str:
+    return _anonymously(alfred_vintage)
 
 
 def fred_search() -> str:
@@ -238,8 +280,12 @@ def philly_catalogue() -> str:
 
 
 CHECKS: list[Check] = [
-    Check("fred", "FRED", "read fred://GDPC1 (2015Q1 to 2019Q4)", fred_read),
-    Check("fred", "ALFRED", "read the vintage of 2020-01-30 (fred://GDPC1?vintage=)", alfred_vintage),
+    Check("fred", "FRED", "read fred://GDPC1 (2015Q1 to 2019Q4) through FRED's web service", fred_read, needs=FRED_KEY),
+    Check("fred", "ALFRED", "read the vintage of 2020-01-30 (fred://GDPC1?vintage=) through FRED's web service",
+          alfred_vintage, needs=FRED_KEY),
+    Check("fred", "FRED", "read fred://GDPC1 by the anonymous download (no key; refused: skipped)", fred_read_anonymous),
+    Check("fred", "ALFRED", "read the vintage of 2020-01-30 by the anonymous download (no key; refused: skipped)",
+          alfred_vintage_anonymous),
     Check("fred", "FRED", "catalogue search finds UNRATE", fred_search, needs=FRED_KEY),
     Check("fred", "FRED", "catalogue describes UNRATE with its vintages", fred_describe, needs=FRED_KEY),
     Check("fred", "ALFRED", "read_vintages of GDPC1 on two days", alfred_vintages, needs=FRED_KEY),

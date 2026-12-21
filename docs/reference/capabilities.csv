@@ -706,8 +706,8 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_countries,function,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_data,function,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_economy,function,pymetrix-mixedfreq,
-"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyECM,class,pymetrix-mixedfreq,
-"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyRegression,class,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyECM,class,pymetrix-mixedfreq,yes
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyRegression,class,pymetrix-mixedfreq,yes
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MultiCountryBVAR,class,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.recovery_experiment,function,pymetrix-mixedfreq,
 "Mixed-frequency econometrics (plugin, experimental)",FitAnnualTargetDFM,dialog,Mixed frequency → Annual-target factor model…,
