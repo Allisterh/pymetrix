@@ -40,7 +40,9 @@ IMF's 10,000 one setting away (6); principal-components partitions first, LDA on
 appendix (7); recorded test outputs only, not the NFCI series, until the Chicago Fed's terms are read (9); no approach
 to the IMF about its tool (10).
 
-Still open: questions 5 (distribution fits) and 8 (the TVP-FAVAR index), and when phases 1 and 2 start.
+**Timing (owner, 21 December 2026): phases 1 and 2 go into 0.1.0a31.** With them, questions 5 and 8 take the
+recommendations in section 14: the skewed t by default with skew normal, normal and interpolated fits in phase 1,
+kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left as scope (8).
 
 ## The question
 
@@ -652,13 +654,13 @@ forgetting-factor TVP-VAR. MM-QR, if wanted (question 4), about 250 lines and 3�
    result.
 4. **Panel estimator.** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* dummies by default, the Koenker penalty and Canay's two-step as options,
    MM-QR deferred until a user asks (section 5.2).
-5. **Distribution fits.** *Recommendation:* skewed t (default), skew normal, normal and interpolated in phase 1.
+5. **Distribution fits.** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* skewed t (default), skew normal, normal and interpolated in phase 1.
    Kernel smoothing of quantiles later if users ask.
 6. **Bootstrap default draws.** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* 999 (the engine's usual), with AGLM's 10,000 one setting away.
    Record both in `docs/defaults.md`.
 7. **LDA partitions.** *Decided (owner, 21 December 2026): as recommended.* Ship LDA only after its outcome classes are checked against the full WP 19/36 appendix, or ship
    it now with a documented tercile rule? *Recommendation:* ship PCA in phase 4 and LDA once checked.
-8. **The Koop–Korobilis TVP-FAVAR FCI.** Build after the forgetting-factor TVP-VAR, or leave as scope?
+8. **The Koop–Korobilis TVP-FAVAR FCI.** *Decided (owner, 21 December 2026): as recommended.* Build after the forgetting-factor TVP-VAR, or leave as scope?
    *Recommendation:* leave as scope until a user asks. PCA partitions cover the IMF's country tool, and AGLM found
    PCA results qualitatively similar (verified in the IMF's rendering of WP 18/180).
 9. **Test data.** *Decided (owner, 21 December 2026): as recommended.* Commit the US GDP and NFCI series (about 190 numbers) as a fixture, or keep only recorded outputs and
