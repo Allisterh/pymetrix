@@ -33,7 +33,14 @@ Where section 3 says `growth_at_risk` keeps its signature or stays as a preset, 
 core (quantile nowcasts, the dialog, commands, docs and tests) move to `at_risk` in the same change. The module name
 is settled when phase 1 is built, avoiding a module named like its function.
 
-Questions 3 to 9 in section 14 are still open.
+**Decisions 3, 4, 6, 7, 9 and 10 (owner, 21 December 2026): as recommended in section 14.** The lower tail by
+default, with the dialog suggesting the upper tail or both for inflation and unemployment (3); country dummies by
+default for panels, with the Koenker penalty and Canay's two-step as options (4); 999 bootstrap draws by default, the
+IMF's 10,000 one setting away (6); principal-components partitions first, LDA only once checked against WP 19/36's
+appendix (7); recorded test outputs only, not the NFCI series, until the Chicago Fed's terms are read (9); no approach
+to the IMF about its tool (10).
+
+Still open: questions 5 (distribution fits) and 8 (the TVP-FAVAR index), and when phases 1 and 2 start.
 
 ## The question
 
@@ -640,24 +647,24 @@ forgetting-factor TVP-VAR. MM-QR, if wanted (question 4), about 250 lines and 3â
 2. **Name of the general function.** *Decided (owner, 21 December 2026): `at_risk` replaces `growth_at_risk`; see Decisions.* `at_risk(...)` beside `growth_at_risk(...)`, or a more descriptive
    `quantile_projections(...)`? *Recommendation:* `at_risk`, the literature's and atRisk's name. Keep
    `growth_at_risk` as its preset, keep the module name, and add `risk()` on the result for the full table.
-3. **Upper tail by default for some variables?** *Recommendation:* no automatic choice. `tail="lower"` by default,
+3. **Upper tail by default for some variables?** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* no automatic choice. `tail="lower"` by default,
    with the dialog suggesting "upper" or "both" for inflation and unemployment. A wrong guess would mislabel a
    result.
-4. **Panel estimator.** *Recommendation:* dummies by default, the Koenker penalty and Canay's two-step as options,
+4. **Panel estimator.** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* dummies by default, the Koenker penalty and Canay's two-step as options,
    MM-QR deferred until a user asks (section 5.2).
 5. **Distribution fits.** *Recommendation:* skewed t (default), skew normal, normal and interpolated in phase 1.
    Kernel smoothing of quantiles later if users ask.
-6. **Bootstrap default draws.** *Recommendation:* 999 (the engine's usual), with AGLM's 10,000 one setting away.
+6. **Bootstrap default draws.** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* 999 (the engine's usual), with AGLM's 10,000 one setting away.
    Record both in `docs/defaults.md`.
-7. **LDA partitions.** Ship LDA only after its outcome classes are checked against the full WP 19/36 appendix, or ship
+7. **LDA partitions.** *Decided (owner, 21 December 2026): as recommended.* Ship LDA only after its outcome classes are checked against the full WP 19/36 appendix, or ship
    it now with a documented tercile rule? *Recommendation:* ship PCA in phase 4 and LDA once checked.
 8. **The Koopâ€“Korobilis TVP-FAVAR FCI.** Build after the forgetting-factor TVP-VAR, or leave as scope?
    *Recommendation:* leave as scope until a user asks. PCA partitions cover the IMF's country tool, and AGLM found
    PCA results qualitatively similar (verified in the IMF's rendering of WP 18/180).
-9. **Test data.** Commit the US GDP and NFCI series (about 190 numbers) as a fixture, or keep only recorded outputs and
+9. **Test data.** *Decided (owner, 21 December 2026): as recommended.* Commit the US GDP and NFCI series (about 190 numbers) as a fixture, or keep only recorded outputs and
    build inputs where FRED is keyed? *Recommendation:* recorded outputs only, until the Chicago Fed's terms are read.
    The GZ spread and EBP from federalreserve.gov can be committed once its terms are read too.
-10. **Approaching the IMF.** Ask the authors of the GaR tool for its Python version and licence? *Recommendation:* no,
+10. **Approaching the IMF.** *Decided (owner, 21 December 2026): as recommended.* Ask the authors of the GaR tool for its Python version and licence? *Recommendation:* no,
     consistent with the DSA decision not to approach the institutions for now. The papers suffice.
 
 ## References
