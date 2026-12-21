@@ -4,6 +4,23 @@
 
 ### Added
 
+- **The numbers behind the charts (`plot_data`, `PlotData`).** Every principal chart can be rebuilt from its numbers,
+  unrounded, without drawing it or reading a formatted table: `result.plot_data(kind, **options)` calls the result's
+  own plot method and reads the series off the figure it returns, so the numbers are the renderer's, with no second
+  calculation. A `PlotData` holds `data` (every series drawn, side by side, in date order; a heat map as its table),
+  `series` (each column's panel, layer, legend label, role, band coverage, quantile level, units and
+  transformation), `marks` (zero lines, thresholds, where a forecast starts), `forecast_start`, `missing`, `rows`
+  (a heat map's rows: series, group average or composite, flipped or not), the result's provenance, and `to_frame()`
+  in long form. For the surveillance heat map (`"heatmap"`, `"latest"`, `"dendrogram"`), the fan chart and a
+  stochastic simulation's fan (`"fan"`), at risk (`"distribution"`, `"term_structure"`), a disaggregation
+  (`"series"`), a pseudo-disaggregation study and an average of disaggregations (`"comparison"`), and pymetrix-fiscal's
+  debt path (`"path"`, `"decomposition"`, `"financing"`; with pymetrix 0.1.0a31 or later). `plot_data(result, kind)`
+  and `plot_kinds(result)` do the same for any result with `plot` and `plot_*` methods. `save_result` keeps each
+  chart's data in the `.pymxr` file (`charts/`), so `load_result(path).plot_data(kind)` gives the same values,
+  labels, units and provenance; a result made from confidential data exports a provenance that names no rows.
+  `Figure.columns_drawn()` is what `Figure.data()` and `plot_data` share; a fan's bands record their `coverage`
+  (`Band.coverage`). The page *The numbers behind the charts* (`docs/chart-data.md`) maps each figure to its
+  accessors; help topic *The numbers behind a chart*. Issue #23.
 - **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
   whether a backtest's density forecasts are calibrated and scores them where it matters. Calibration tests
   (`Backtest.density_calibration`) gives p-values by variable and horizon. It has a chi-squared test on the PIT

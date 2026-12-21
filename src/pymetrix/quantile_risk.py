@@ -46,7 +46,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -150,6 +150,7 @@ class AtRisk:
     _cache: dict[Any, Any] = field(default_factory=dict, repr=False)
 
     stage = "forecast"
+    plot_kinds: ClassVar[Mapping[str, str]] = {"distribution": "plot", "term_structure": "plot_term_structure"}
 
     # -- the distribution
 
@@ -412,6 +413,32 @@ class AtRisk:
         s = self.term_structure(measure, level, period=str(self.predicted[self.horizons[-1]].index[-1]))
         s.index = pd.Index(list(s.index), name="horizon")
         return Figure((Panel((Line(s.astype(float), measure),), title=f"Term structure: {measure}, {s.name.split(', ')[-1]}", xlabel="horizon"),))
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The numbers a chart draws, unrounded (``pymetrix.plot_data``): ``"distribution"`` (``plot``: the outer
+        quantiles' band, the median, the at-risk quantiles and the latest density) or ``"term_structure"``
+        (``measure=``, ``level=``). Each quantile's level is in ``series["quantile"]``."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, measure: str = "at risk", level: float = 0.05, **_: Any) -> dict[str, Any]:
+        from .chart_data import units_of
+
+        units = units_of(self.provenance, self.dependent)
+        h = self._h(None)
+        target = {"average": f"{self.dependent} averaged over the next {{h}} periods", "point": f"{self.dependent} {{h}} periods ahead",
+                  "change": f"the change in {self.dependent} over the next {{h}} periods"}[self.future]
+        if kind == "term_structure":
+            return {"units": units, "roles": {measure: measure}, "transformations": f"{measure} ({level:g}) of " + target.format(h="h")}
+        band = f"{self.levels[0]:.0%}-{self.levels[-1]:.0%}"
+        density = str(self.predicted[h].index[-1])
+        return {"units": {density: "density", "*": units},
+                "roles": {"median": "median", "lower at risk (5%)": "at risk", "upper at risk (95%)": "at risk", density: "density"},
+                "quantiles": {f"{band} lower": self.levels[0], f"{band} upper": self.levels[-1], "median": 0.5,
+                              "lower at risk (5%)": 0.05, "upper at risk (95%)": 0.95},
+                "transformations": {density: f"predictive density ({self.fit}) of " + target.format(h=h),
+                                    "*": "predicted quantiles of " + target.format(h=h)}}
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         if view is not None:

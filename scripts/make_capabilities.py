@@ -329,7 +329,7 @@ GROUPS: dict[str, Group] = {
                           "pymetrix_mixedfreq.recovery_experiment", "topic:mixed-frequency-regression"))),
     "report": Group(
         "Reporting, reproducibility & translation",
-        modules=("pymetrix.report", "pymetrix.figures", "pymetrix.views", "pymetrix.saved", "pymetrix.output",
+        modules=("pymetrix.report", "pymetrix.figures", "pymetrix.chart_data", "pymetrix.views", "pymetrix.saved", "pymetrix.output",
                  "pymetrix.feedback", "pymetrix.usage", "pymetrix_labbook",
                  "pymetrix_eviews", "pymetrix_r"),
         names=("pymetrix_eviews.compare_estimates", "pymetrix_eviews.export_program",
