@@ -123,3 +123,30 @@ def test_the_dialogs_validate():
     assert not CompareQNARounds(rounds="one, two").validate(s)
     assert DefineQNARound(aggregates="x: sideways").validate(s)
     assert not DefineQNARound().validate(s)
+
+
+def test_a_round_that_reconciles_through_the_dialogs_and_its_script():
+    s = Session()
+    s.run(LoadExample(dataset="qna_annual_example", name="qna_annual"))
+    s.run(LoadExample(dataset="qna_quarterly_example", name="qna_quarterly"))
+    s.run(DefineQNARound(title="expenditure"))
+    plain = s.run(CompileQNA(release="2026-02-15", name="qna_plain"))
+    # an independent GDP estimate: the components' sum moved within each year (+1%, -1%, +1%, -1% of its mean)
+    gdp = plain.current["GDP"]
+    wiggle = gdp.groupby(gdp.index.year).transform("mean") * 0.01 * np.tile([1.0, -1.0, 1.0, -1.0], len(gdp) // 4)
+    s.objects["gdp_output"] = Dataset.from_frame(pd.DataFrame({"GDP": (gdp + wiggle).to_numpy()},
+                                                              index=pd.PeriodIndex(gdp.index, name="time")))
+    s.run(DefineQNARound(title="expenditure", reconcile="Two-step: benchmark, then balance (Examples 6.7 and 6.8)",
+                         name="qna_rec_spec"))
+    rec = s.run(CompileQNA(round="qna_rec_spec", controls="gdp_output", release="2026-02-15", name="qna_rec"))
+    np.testing.assert_allclose(rec.current["GDP"].to_numpy(), (gdp + wiggle).to_numpy(), rtol=1e-10)
+    np.testing.assert_allclose(rec.annual("current")["GDP"], plain.annual("current")["GDP"], rtol=1e-10)  # years kept
+    tabs = [t for t, _ in view_sections(rec)]
+    assert "Reconciliation" in tabs
+    check_result(rec, plugin="pymetrix-official-stats")
+    script = s.script()
+    assert "reconcile='two-step'" in script and "controls=gdp_output" in script
+    ns = dict(s.initial)
+    ns["gdp_output"] = s.objects["gdp_output"]  # made in Python above, not by a step
+    exec(script, ns)  # noqa: S102 - the script the steps recorded replays
+    pd.testing.assert_frame_equal(ns["qna_rec"].current, rec.current, rtol=1e-14)

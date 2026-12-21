@@ -463,7 +463,7 @@ not in `[all]`.
 - In the app: the help topic only (`heterogeneous-agents`); the dialog is phase 2. CI's full job installs the plugin
   (numba has wheels for Python 3.11 to 3.13 on Linux, macOS and Windows).
 
-*Built (phase 2, 2 December 2026):* in the same package (still 0.1.0a1, not yet published).
+*Built (phase 2, 2 December 2026):* in the same package (0.1.0a1, published on PyPI on 21 December 2026).
 - **Examples:** `examples.hank_one_asset()` and `hank_two_asset()`, the models of sequence-jacobian's HANK and
   two-asset notebooks with their calibrations and grids, beside `krusell_smith()`; `examples.example(name)` and
   `EXAMPLES`. `HAModel(steady_blocks=...)` solves the calibration on other blocks than the model's and then evaluates

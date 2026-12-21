@@ -7,7 +7,8 @@ name: live providers
 # What to do when it fails: docs/releasing.md ("Live provider checks").
 #
 # FRED's search, its series' metadata and ALFRED's vintages need an API key: the repository secret FRED_API_KEY.
-# Without it those checks are skipped (shown as skipped, not failed); reading FRED and one ALFRED vintage need none.
+# Without it those checks are skipped (shown as skipped, not failed). Reading FRED and one ALFRED vintage use the key
+# too (FRED's web service); the anonymous downloads are checked on their own, FRED's refusal shown as skipped.
 #
 # These checks are not tests: they live in checks/live/, outside pytest's testpaths, and only this workflow runs them.
 # Their logic is tested offline in the normal suite (tests/test_live_checks.py), which also checks that the groups

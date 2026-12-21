@@ -342,7 +342,8 @@ def _alfred_key(api_key: str | None, what: str = "reading ALFRED's vintages") ->
         raise VintageError(f"{what} needs a FRED API key (free, from fred.stlouisfed.org/docs/api/api_key.html): set "
                            "FRED_API_KEY in the environment or call pymetrix.connectors.set_api_key('fred', ...) before running "
                            "(a key given as api_key= is used for that call only, and never kept in the session's history, "
-                           "script or project). Reading one vintage (fred://GDPC1?vintage=2020-01-30) needs none.")
+                           "script or project). Reading one vintage (fred://GDPC1?vintage=2020-01-30) uses the key too; without one it tries ALFRED's "
+                           "public download.")
     return key
 
 

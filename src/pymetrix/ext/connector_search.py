@@ -2,7 +2,8 @@
 
     FRED          series search and categories (``fred/series/search``, ``fred/category/children``,
                   ``fred/category/series``): FRED's web service, which needs an API key (``FRED_API_KEY`` or
-                  ``pymetrix.connectors.set_api_key("fred", ...)``). Reading the data (``fred://``) needs none.
+                  ``pymetrix.connectors.set_api_key("fred", ...)``). Reading the data (``fred://``) uses the key too,
+                  when there is one.
     World Bank    the indicators of a source (the World Development Indicators by default), searched here; sources,
                   topics and countries to browse (``/v2/source``, ``/v2/topic``, ``/v2/country``).
     SDMX          a provider's dataflows (``/dataflow/{agency}``), searched here, then a dataflow's data structure
@@ -39,7 +40,8 @@ def _transport(url: str) -> bytes:
 
 FRED_API = "https://api.stlouisfed.org/fred"
 NO_FRED_KEY = ("FRED's search needs an API key (free, from fred.stlouisfed.org/docs/api/api_key.html): set FRED_API_KEY "
-               "or give it in the Series browser. Reading series by ID (fred://GDPC1) uses FRED's download, which needs none.")
+               "or give it in the Series browser. Reading series by ID (fred://GDPC1) uses the key too; without one, FRED's "
+               "public download, which FRED may refuse.")
 
 
 def _fred_series(s: dict[str, Any]) -> SeriesInfo:

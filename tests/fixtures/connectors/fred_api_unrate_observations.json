@@ -1,0 +1,52 @@
+{
+ "realtime_start": "2026-12-18",
+ "realtime_end": "2026-12-18",
+ "observation_start": "1600-01-01",
+ "observation_end": "9999-12-31",
+ "units": "lin",
+ "output_type": 1,
+ "file_type": "json",
+ "order_by": "observation_date",
+ "sort_order": "asc",
+ "count": 6,
+ "offset": 0,
+ "limit": 100000,
+ "observations": [
+  {
+   "realtime_start": "2026-12-18",
+   "realtime_end": "2026-12-18",
+   "date": "1948-01-01",
+   "value": "3.4"
+  },
+  {
+   "realtime_start": "2026-12-18",
+   "realtime_end": "2026-12-18",
+   "date": "1948-02-01",
+   "value": "3.8"
+  },
+  {
+   "realtime_start": "2026-12-18",
+   "realtime_end": "2026-12-18",
+   "date": "1948-03-01",
+   "value": "4.0"
+  },
+  {
+   "realtime_start": "2026-12-18",
+   "realtime_end": "2026-12-18",
+   "date": "1948-04-01",
+   "value": "3.9"
+  },
+  {
+   "realtime_start": "2026-12-18",
+   "realtime_end": "2026-12-18",
+   "date": "1948-05-01",
+   "value": "3.5"
+  },
+  {
+   "realtime_start": "2026-12-18",
+   "realtime_end": "2026-12-18",
+   "date": "1948-06-01",
+   "value": "3.6"
+  }
+ ]
+}

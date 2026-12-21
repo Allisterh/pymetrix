@@ -8,8 +8,10 @@ the components add up to the total, and each component with a series in ``low`` 
 averages, first or last values). Components in ``fixed`` are not moved. The criterion is Di Fonzo and Marini's
 (2011) multivariate Denton: the first differences of each component's proportional (``denton``, the default) or
 additive (``denton-additive``) adjustment, least-squares balancing (``least-squares``), where each value's
-adjustment has a variance proportional to its size, as in Stone, Champernowne and Meade (1942), or weighted least
-squares (``weighted``), where each component's adjustments have a constant variance, its weight, whatever its level
+adjustment has a variance proportional to its size, as in Stone, Champernowne and Meade (1942), relative least
+squares (``relative``), where each value's adjustment has a standard deviation proportional to its size (the IMF QNA
+Manual's balancing step, 2017, equation 22, applied after univariate Denton in its two-step reconciliation), or
+weighted least squares (``weighted``), where each component's adjustments have a constant variance, its weight, whatever its level
 and sign. ``weights`` scales how much each component moves (larger moves more).
 
 The problem is a quadratic criterion under linear constraints, solved exactly: a particular solution of the
@@ -38,8 +40,8 @@ if TYPE_CHECKING:
 
 __all__ = ["BALANCING_CRITERIA", "Reconciliation", "reconcile", "solve_balancing"]
 
-ReconcileMethod = Literal["denton", "denton-additive", "least-squares", "weighted"]
-RECONCILE_METHODS = ("denton", "denton-additive", "least-squares", "weighted")
+ReconcileMethod = Literal["denton", "denton-additive", "least-squares", "relative", "weighted"]
+RECONCILE_METHODS = ("denton", "denton-additive", "least-squares", "relative", "weighted")
 
 
 def _names(value: str | Sequence[str]) -> list[str]:
@@ -57,7 +59,9 @@ def reconcile(data: Dataset, components: str | Sequence[str], total: str, low: D
 
     ``fixed``: components held as they are. ``method``: ``denton`` (proportional first differences, Di Fonzo and
     Marini's multivariate Denton), ``denton-additive``, ``least-squares`` (each adjustment's variance proportional
-    to the value), or ``weighted`` (minimises sum_c sum_t e_ct^2 / w_c: each component's adjustments have a constant
+    to the value), ``relative`` (minimises sum_c sum_t ((y_ct - p_ct) / p_ct)^2 / w_c: each adjustment's standard
+    deviation proportional to the value, so every value moves by about the same percentage; the second step of the
+    IMF QNA Manual's two-step reconciliation, after benchmarking each component by univariate Denton), or ``weighted`` (minimises sum_c sum_t e_ct^2 / w_c: each component's adjustments have a constant
     variance w_c, whatever its level and sign, so with equal weights it is the minimum-norm adjustment).
     ``conversion``: how the low-frequency values aggregate (sum, average, first, last). ``weights``:
     {component: relative weight}, larger moving more (default 1 each; positive: hold a component with ``fixed``).
@@ -145,6 +149,11 @@ def reconcile(data: Dataset, components: str | Sequence[str], total: str, low: D
             blocks.append(Wc.T @ Wc / w[c])
         elif method == "denton-additive":
             blocks.append(D.T @ D / w[c])
+        elif method == "relative":  # sum ((y - p) / p)^2 / w_c: a standard deviation proportional to the value
+            if np.any(x == 0):
+                raise SpecificationError(f"relative least squares needs components without zeros ({c!r} has some): a zero "
+                                         "cannot move by a percentage; use least-squares or weighted")
+            blocks.append(np.diag(1.0 / (w[c] * x * x)))
         elif method == "weighted":  # e_c' e_c / w_c: a constant variance w_c, whatever the level and sign
             blocks.append(np.eye(n) / w[c])
         else:

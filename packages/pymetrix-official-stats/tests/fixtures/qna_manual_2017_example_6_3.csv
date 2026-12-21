@@ -1,0 +1,30 @@
+# IMF (2017), Quarterly National Accounts Manual, 2017 edition, Washington, DC: IMF. Chapter 6, "Benchmarking and
+# Reconciliation", Example 6.3 "The Proportional Cholette-Dagum Method with Autoregressive Error", p. 101 (text:
+# paragraphs 6.51-6.60, pp. 99-103; Annex 6.1, paragraphs 20-30). The same transcription as core's
+# tests/fixtures/reference/imf_qna_2017.json ("cholette_dagum"). Columns as printed: the indicator (column 1), the
+# bias-adjusted indicator (column 2), the annual data (2010-2012; 2013 has none and is extrapolated), the benchmarked
+# data (column 5) and the estimated quarterly BI ratios (column 6). Annual rows give the indicator's annual sum, the
+# annual data and the benchmarked series' annual sum. The AR parameter is 0.84 (the box below the table; the column
+# heading prints 0.8, but every printed figure follows from 0.84), the historical BI ratio 2.5069. Printed to one
+# decimal (BI ratios to four). Empty cells: not printed.
+period,indicator,bias_adjusted,annual,benchmarked,bi_ratio
+2010Q1,99.4,249.2,,247.7,2.4917
+2010Q2,99.6,249.7,,248.4,2.4940
+2010Q3,100.1,250.9,,250.4,2.5010
+2010Q4,100.9,252.9,,253.6,2.5131
+2011Q1,101.7,255.0,,257.4,2.5307
+2011Q2,102.2,256.2,,259.4,2.5386
+2011Q3,102.9,258.0,,261.0,2.5368
+2011Q4,103.8,260.2,,262.1,2.5255
+2012Q1,104.9,263.0,,262.7,2.5040
+2012Q2,106.3,266.5,,264.6,2.4894
+2012Q3,107.3,269.0,,266.2,2.4812
+2012Q4,107.8,270.2,,267.3,2.4794
+2013Q1,107.9,270.5,,268.0,2.4838
+2013Q2,107.5,269.5,,267.4,2.4875
+2013Q3,107.2,268.7,,267.0,2.4906
+2013Q4,107.5,269.5,,268.0,2.4932
+2010,400.0,,1000.0,1000.0,
+2011,410.6,,1040.0,1040.0,
+2012,426.3,,1060.8,1060.8,
+2013,430.1,,,1070.4,

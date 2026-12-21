@@ -296,6 +296,57 @@ def test_dbnomics_in_the_dialog_providers_datasets_dimensions_and_series(net, qa
     assert "via DBnomics" in text and "terms of use" in text and "2025-01 to 2025-06" in text
 
 
+def test_dbnomics_searches_within_the_dataset_chosen(net, qapp):  # noqa: F811
+    """Choosing a node of a DBnomics dataset (the dataset, a dimension, a code, a series) points Source at that dataset
+    (DBnomicsCatalogue.source_of), so a search finds its series; a provider puts it back on every dataset; opening a
+    dataset found does the same as choosing it in the tree."""
+    g = _dialog(Session())
+    g.set_source("dbnomics")
+    g.wait()
+    box = g.facet_boxes["source"]
+    g.open_node("IMF")
+    g.wait()
+    g._tree_clicked(g.find_item("IMF/CPI"))
+    g.wait()
+    assert box.currentData() == "IMF/CPI" and g.chosen_facets() == {"source": "IMF/CPI"}
+    assert [box.itemText(i) for i in range(box.count())] == ["All datasets", f"Series of {g.find_item('IMF/CPI').text(0)} (IMF/CPI)"]
+    assert "within IMF/CPI" in g.status.text()
+    net.clear()
+    g.search("fiji consumer prices")
+    g.wait()
+    assert g.results and all(d.kind == "series" and d.code.startswith("IMF/CPI/") for d in g.results)
+    assert any("/v22/series/IMF/CPI?" in u and "q=fiji" in u for u in net)  # DBnomics' search of one dataset's series
+    g._tree_clicked(g.find_item("IMF"))  # a provider: every dataset again
+    assert box.currentData() == "" and g.chosen_facets() == {}
+    g.open_node("IMF/CPI")
+    g.wait()
+    g.open_node("IMF/CPI/REF_AREA")
+    g.wait()
+    g._tree_clicked(g.find_item("IMF/CPI/REF_AREA=FJ"))  # a code of a dimension is in the dataset too
+    assert box.currentData() == "IMF/CPI" and box.count() == 2  # the dataset is listed once
+    g.set_facet("source", "")
+    g.search("consumer prices")
+    g.wait()
+    assert g.results and g.results[0].kind == "table"  # every dataset: datasets found
+    g._show([K.catalogue("dbnomics").describe("IMF/CPI")], None)
+    g._result_activated(0)  # opening a dataset found lists its series and searches within it next
+    g.wait()
+    assert box.currentData() == "IMF/CPI" and all(d.kind == "series" for d in g.results)
+
+
+def test_source_of_names_the_dataset_a_node_is_in():
+    db = K.catalogue("dbnomics")
+    assert [db.source_of(k) for k in ("IMF", "IMF/@folder", "IMF/CPI", "IMF/CPI/REF_AREA", "IMF/CPI/REF_AREA=FJ",
+                                      "IMF/CPI/M.FJ.PCPI_IX", "/IMF/CPI/")] == ["", "", *["IMF/CPI"] * 5]
+
+
+def test_a_source_without_source_of_keeps_its_facet(net, qapp):  # noqa: F811
+    g = _dialog(Session())
+    g.set_source("worldbank")
+    g.wait()
+    assert g.search_within("2") == "" and g.chosen_facets() == {}
+
+
 @pytest.mark.parametrize(("provider", "flow", "dims"), [
     ("IMF", "IMF/IMF.STA,CPI", ["COUNTRY", "INDEX_TYPE", "COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY"]),
     ("SPC", "SPC/DF_CPI", ["FREQ", "GEO_PICT", "INDICATOR", "COMMODITY"]),

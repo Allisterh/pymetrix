@@ -5,6 +5,15 @@ tests/fixtures/reference/imf_qna_2017.json with the chapter, page and example ea
   with the fourth year extrapolated (``TemporalDisaggregation(method="denton")``);
 - Example 6.3 (chapter 6, p. 101): the same indicator and benchmarks, benchmarked by proportional Cholette-Dagum with
   an AR(1) error (``TemporalDisaggregation(method="cholette-dagum")``, rho 0.84), 2013 extrapolated by the AR error;
+- Examples 6.5, 6.6 and 6.9 (chapter 6, pp. 112-116): three components reconciled with their annual benchmarks and an
+  independent quarterly total by the multivariate proportional Denton method (``reconcile(method="denton")``). The
+  printed inputs are rounded: 2011's quarterly totals add to 119.8, its benchmarks to 119.9 (the example says 119.9),
+  so the test spreads the 0.1 over 2011's totals in proportion and compares the reconciled values within a whole
+  printed digit (0.1; the worst, 2011q3's b, is 21.46 against 21.4) and the ratios within two (0.002; the worst is
+  0.0013). Examples 6.7 and 6.8's two-step procedure, the same way: univariate proportional Denton
+  (``TemporalDisaggregation(method="denton")`` on two years), then balancing that minimises sum ((R - B) / B)^2
+  (equation 22; ``reconcile(method="relative")``; ``least-squares``, which divides by B rather than B squared,
+  misses Example 6.9's ratios by 0.03);
 - Example 8.6 (chapter 8, pp. 187-188): annual-overlap chain-linking of two components and their total, quarterly and
   annual (``chain_link(method="annual-overlap")``); and Example 8.7 (p. 190), the same data linked with the
   one-quarter overlap (``method="one-period-overlap"``, earlier ``"one-quarter-overlap"``);
@@ -39,6 +48,7 @@ from pymetrix import (
     chain_link,
     contributions_to_growth,
 )
+from pymetrix.reconciliation import reconcile
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "reference" / "imf_qna_2017.json").read_text(encoding="utf-8"))
 
@@ -225,3 +235,66 @@ def _annual_average(prices: pd.DataFrame, quantities: pd.DataFrame, name: str, l
     value = (prices[name] * quantities[name]).groupby(years).sum()
     average = value / quantities[name].groupby(years).sum()
     return pd.Series([average.get(y - lag, np.nan) for y in years], index=prices.index)
+
+
+@pytest.mark.reference("reconcile", ref="published (IMF QNA Manual 2017, Examples 6.5, 6.6 and 6.9: multivariate "
+                       "proportional Denton reconciliation)",
+                       what="3 components x 8 reconciled quarters and their reconciled-to-indicator ratios; the annual and "
+                            "quarterly constraints",
+                       tol="a whole printed digit (0.1), two for the ratios (0.002): the printed inputs are rounded")
+def test_multivariate_denton_reproduces_examples_6_6_and_6_9():
+    ex = FIXTURE["reconciliation"]
+    quarters = pd.period_range(ex["first_quarter"], periods=len(ex["total"]), freq="Q", name="time")
+    years = pd.period_range(ex["first_year"], periods=2, freq="Y", name="time")
+    names = list(ex["components"])
+    frame = pd.DataFrame(ex["components"], index=quarters).assign(total=ex["total"])
+    annual = pd.DataFrame(ex["annual"], index=years)
+    # the printed totals: 2010 adds to the printed 118.0, 2011 to 119.8 against the printed 119.9 (rounding)
+    sums = frame["total"].to_numpy().reshape(2, 4).sum(axis=1)
+    np.testing.assert_allclose(sums, [118.0, 119.8], atol=1e-9)
+    np.testing.assert_allclose(annual.sum(axis=1), ex["total_annual_printed"], atol=1e-9)
+    frame.loc[frame.index.year == 2011, "total"] *= 119.9 / 119.8
+    rec = reconcile(Dataset.from_frame(frame), names, "total", Dataset.from_frame(annual), method="denton")
+    got = pd.DataFrame({c: np.asarray(rec.series[c], dtype=float) for c in names}, index=quarters)
+    for c in names:
+        _close(got[c], ex["reconciled"][c], 1, f"Example 6.6, reconciled {c}", digits=1)
+        _close(got[c] / frame[c], ex["reconciled_to_indicator"][c], 3, f"Example 6.9, reconciled-to-indicator {c}", digits=2)
+        np.testing.assert_allclose(got[c].to_numpy().reshape(2, 4).sum(axis=1), annual[c], atol=1e-9)
+    np.testing.assert_allclose(got.sum(axis=1), frame["total"], atol=1e-9)
+
+
+@pytest.mark.reference("reconcile", ref="published (IMF QNA Manual 2017, Examples 6.7, 6.8 and 6.9: two-step reconciliation, "
+                       "univariate proportional Denton then relative least-squares balancing, equation 22)",
+                       what="3 components x 8 benchmarked and reconciled quarters, the BI, reconciled-to-benchmark and "
+                            "reconciled-to-indicator ratios; the annual and quarterly constraints",
+                       tol="a whole printed digit (0.1), two for the ratios (0.002): the printed inputs are rounded")
+def test_two_step_reconciliation_reproduces_examples_6_7_to_6_9():
+    ex = FIXTURE["reconciliation"]
+    two = ex["two_step"]
+    quarters = pd.period_range(ex["first_quarter"], periods=len(ex["total"]), freq="Q", name="time")
+    years = pd.period_range(ex["first_year"], periods=2, freq="Y", name="time")
+    names = list(ex["components"])
+    frame = pd.DataFrame(ex["components"], index=quarters).assign(total=ex["total"])
+    frame.loc[frame.index.year == 2011, "total"] *= 119.9 / 119.8  # the printed totals' rounding (see the module notes)
+    annual = pd.DataFrame(ex["annual"], index=years)
+    # step 1 (Example 6.7): each component benchmarked by univariate proportional Denton
+    benchmarked = frame.copy()
+    for c in names:
+        fit = TemporalDisaggregation(f"{c} ~ x", method="denton").fit(
+            Dataset.from_frame(annual[[c]]), Dataset.from_frame(frame[[c]].rename(columns={c: "x"})))
+        benchmarked[c] = np.asarray(fit.series, dtype=float)
+        _close(benchmarked[c], two["benchmarked"][c], 1, f"Example 6.7, benchmarked {c}", digits=1)
+        _close(benchmarked[c] / frame[c], two["bi_ratios"][c], 3, f"Example 6.9, BI ratio {c}", digits=2)
+    # step 2 (Example 6.8): relative least squares, min sum ((R - B) / B)^2, to the total and the benchmarks
+    rec = reconcile(Dataset.from_frame(benchmarked), names, "total", Dataset.from_frame(annual), method="relative")
+    for c in names:
+        got = np.asarray(rec.series[c], dtype=float)
+        _close(got, two["reconciled"][c], 1, f"Example 6.8, reconciled {c}", digits=1)
+        _close(got / benchmarked[c], two["reconciled_to_benchmark"][c], 3, f"Example 6.9, reconciled-to-benchmark {c}", digits=2)
+        _close(got / frame[c], two["reconciled_to_indicator"][c], 3, f"Example 6.9, two-step reconciled-to-indicator {c}", digits=2)
+        np.testing.assert_allclose(got.reshape(2, 4).sum(axis=1), annual[c], atol=1e-9)
+    np.testing.assert_allclose(sum(np.asarray(rec.series[c], dtype=float) for c in names), frame["total"], atol=1e-9)
+    # least-squares (a variance proportional to the value, not its square) does not reproduce the Manual's balancing
+    other = reconcile(Dataset.from_frame(benchmarked), names, "total", Dataset.from_frame(annual), method="least-squares")
+    assert max(float(np.max(np.abs(np.asarray(other.series[c]) / benchmarked[c] - two["reconciled_to_benchmark"][c])))
+               for c in names) > 0.02

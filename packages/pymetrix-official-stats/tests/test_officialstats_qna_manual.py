@@ -3,6 +3,13 @@ tests/fixtures with their chapter, page and example:
 
 - Example 6.2 (p. 95): proportional Denton benchmarking, through ``compile_qna`` (one aggregate, its indicator and
   three annual values; 2013 extrapolated);
+- Example 6.3 (p. 101): proportional Cholette-Dagum with an AR(1) error (rho 0.84, the historical BI ratio as the
+  bias), through ``compile_qna`` with ``method="cholette-dagum"`` and the method's defaults;
+- Examples 6.5 to 6.8 (pp. 112-116): three components reconciled with an independent quarterly total and their
+  annual benchmarks, through ``compile_qna`` with ``QNARound(reconcile=...)``: ``"denton"``, the multivariate
+  proportional Denton (Example 6.6), and ``"two-step"``, univariate Denton then relative least squares (Examples 6.7
+  and 6.8). The printed inputs are rounded (2011's quarterly totals add to 119.8, its benchmarks to 119.9), so the
+  0.1 is spread over 2011's totals in proportion and the values are compared within a whole printed digit (0.1);
 - Examples 8.6 (pp. 187-188) and 8.7 (p. 190): annual-overlap and one-quarter-overlap chain-linking of two components
   and their total, through ``compile_qna`` from Example 8.2's current prices and price indices (previous year = 100);
 - Examples 12.1 and 12.2 (pp. 260-261): a real-time database (revisions triangle) and its revisions indicators,
@@ -19,7 +26,9 @@ import pandas as pd
 import pytest
 
 from _officialstats_manual import FIXTURES
+from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix_official_stats import QNAAggregate, QNARound, compile_qna, qna_revisions
+from pymetrix_official_stats.qna import parse_qna_aggregates
 
 
 def _read(name: str) -> pd.DataFrame:
@@ -60,6 +69,116 @@ def test_example_6_2_proportional_denton_through_the_round():
              "annual BI ratios (column 3)")
     # with a flat deflator the volume is the value, and the quarters' growth is the printed one
     np.testing.assert_allclose(qna.volume["x"], qna.current["x"], rtol=1e-12)
+
+
+
+@pytest.mark.reference("TemporalDisaggregation", ref="published (IMF QNA Manual 2017, Example 6.3 through "
+                       "compile_qna, proportional Cholette-Dagum with AR error, p. 101)",
+                       what="16 benchmarked quarters (2013 extrapolated), quarterly BI ratios, annual sums, the "
+                            "historical BI ratio",
+                       tol="half the last printed digit (0.05; 0.00005 for the ratios)")
+def test_example_6_3_proportional_cholette_dagum_through_the_round():
+    quarters, years = _split(_read("qna_manual_2017_example_6_3.csv"))
+    index = pd.PeriodIndex(quarters.index, freq="Q")
+    indicators = pd.DataFrame({"x": quarters["indicator"].to_numpy(), "flat": 100.0}, index=index)
+    annual = years[["annual"]].rename(columns={"annual": "x"}).dropna()
+    assert list(annual.index) == [2010, 2011, 2012]  # 2013 has no annual value: extrapolated
+    round = QNARound([QNAAggregate("x", deflator="flat", method="cholette-dagum")])
+    qna = compile_qna(round, annual, indicators)
+    _printed(qna.current["x"], quarters["benchmarked"], 1, "benchmarked data (column 5)")
+    _printed(qna.bi_ratios["x"], quarters["bi_ratio"], 4, "estimated quarterly BI ratios (column 6)")
+    _printed(qna.annual("current")["x"], years["benchmarked"], 1, "annual sums of the benchmarked quarters")
+    np.testing.assert_allclose(qna.benchmarks.loc[[2010, 2011, 2012], ("x", "quarterly sum")], annual["x"], rtol=1e-10)
+    record = qna.provenance.resolved["benchmarking"]["x"]
+    assert record["method"] == "cholette-dagum" and record["rho"] == 0.84 and "not estimated" in record["rho is"]
+    _printed(record["bias (historical BI ratio)"], 2.5069, 4, "the historical BI ratio")
+    _printed(record["bias (historical BI ratio)"] * quarters["indicator"], quarters["bias_adjusted"], 1,
+             "bias-adjusted indicator (column 2)")
+    # the dialog's line form names it too
+    (parsed,) = parse_qna_aggregates("x: deflator=flat cholette-dagum")
+    assert parsed.method == "cholette-dagum"
+
+def _example_6_5(reconcile: str) -> tuple[pd.DataFrame, object]:
+    quarters, years = _split(_read("qna_manual_2017_examples_6_5_to_6_8.csv"))
+    index = pd.PeriodIndex(quarters.index, freq="Q")
+    indicators = pd.DataFrame({c: quarters[f"indicator_{c}"].to_numpy() for c in "abc"}, index=index).assign(flat=100.0)
+    annual = years[[f"annual_{c}" for c in "abc"]].rename(columns=lambda c: c.removeprefix("annual_"))
+    control = quarters["total"].to_numpy(dtype=float, copy=True)
+    control[4:] *= 119.9 / 119.8  # the printed totals' rounding
+    controls = pd.DataFrame({"total": control}, index=index)
+    round = QNARound([QNAAggregate(c, deflator="flat") for c in "abc"], reconcile=reconcile, reference=2010)
+    return quarters, compile_qna(round, annual, indicators, controls=controls)
+
+
+@pytest.mark.reference("reconcile", ref="published (IMF QNA Manual 2017, Examples 6.5 to 6.8 through compile_qna: "
+                       "multivariate proportional Denton and the two-step reconciliation, pp. 112-116)",
+                       what="3 components x 8 reconciled quarters by each method, the benchmarked quarters of the two-step "
+                            "procedure, and the annual and quarterly constraints",
+                       tol="a whole printed digit (0.1): the printed inputs are rounded")
+@pytest.mark.parametrize("how, column", [("denton", "denton"), ("two-step", "two_step")])
+def test_examples_6_6_to_6_8_reconciliation_through_the_round(how, column):
+    quarters, qna = _example_6_5(how)
+    for c in "abc":
+        off = np.abs(qna.current[c].to_numpy() - quarters[f"{column}_{c}"].to_numpy())
+        assert off.max() <= 0.1 + 1e-9, f"{how}: reconciled {c} off by {off.max():.4f} at {int(off.argmax())}"
+        np.testing.assert_allclose(qna.annual("current")[c], qna.benchmarks[(c, "annual")], rtol=1e-10)
+    np.testing.assert_allclose(qna.current["total"].to_numpy(), qna.reconciliation["total"].total.to_numpy(), rtol=1e-12)
+    record = qna.provenance.resolved["reconciliation"]["total"]
+    assert record["components"] == ["a", "b", "c"] and record["control"] == "total"
+    assert "reconciliation" in qna.provenance.method["steps"]
+    assert "total, reconciled" in str(qna.summary())
+    if how == "two-step":  # Example 6.7: the first step is each aggregate's own (Denton) benchmarking
+        assert qna.provenance.resolved["benchmarking"]["a"]["method"] == "denton"
+        assert record["largest change to a benchmarked value (%)"] < 5
+    else:
+        assert "multivariate" in qna.provenance.resolved["benchmarking"]["a"]["method"]
+
+
+def test_one_step_denton_warns_when_an_indicator_is_off_the_values_scale():
+    quarters, _ = _split(_read("qna_manual_2017_examples_6_5_to_6_8.csv"))
+    _, years = _split(_read("qna_manual_2017_examples_6_5_to_6_8.csv"))
+    index = pd.PeriodIndex(quarters.index, freq="Q")
+    indicators = pd.DataFrame({c: quarters[f"indicator_{c}"].to_numpy() * (100 if c == "c" else 1) for c in "abc"},
+                              index=index).assign(flat=100.0)
+    annual = years[[f"annual_{c}" for c in "abc"]].rename(columns=lambda c: c.removeprefix("annual_"))
+    control = quarters["total"].to_numpy(dtype=float, copy=True)
+    control[4:] *= 119.9 / 119.8
+    controls = pd.DataFrame({"total": control}, index=index)
+    for how, warned in (("denton", True), ("two-step", False)):
+        round = QNARound([QNAAggregate(c, deflator="flat") for c in "abc"], reconcile=how)
+        record = compile_qna(round, annual, indicators, controls=controls).provenance.resolved["reconciliation"]["total"]
+        assert ("warnings" in record) is warned
+        if warned:
+            assert record["warnings"][0].startswith("c's annual values are 0.01")
+
+
+def test_reconciliation_refuses_what_it_cannot_do():
+    _, years = _split(_read("qna_manual_2017_examples_6_5_to_6_8.csv"))
+    quarters, _ = _split(_read("qna_manual_2017_examples_6_5_to_6_8.csv"))
+    index = pd.PeriodIndex(quarters.index, freq="Q")
+    indicators = pd.DataFrame({c: quarters[f"indicator_{c}"].to_numpy() for c in "abc"}, index=index).assign(flat=100.0)
+    annual = years[[f"annual_{c}" for c in "abc"]].rename(columns=lambda c: c.removeprefix("annual_"))
+    controls = pd.DataFrame({"total": quarters["total"].to_numpy(dtype=float)}, index=index)
+    plain = QNARound([QNAAggregate(c, deflator="flat") for c in "abc"])
+    with pytest.raises(SpecificationError, match="does not reconcile"):
+        compile_qna(plain, annual, indicators, controls=controls)
+    two = QNARound([QNAAggregate(c, deflator="flat") for c in "abc"], reconcile="two-step")
+    with pytest.raises(SpecificationError, match="give controls"):
+        compile_qna(two, annual, indicators)
+    with pytest.raises(NotFoundError, match="no column named after a total"):
+        compile_qna(two, annual, indicators, controls=controls.rename(columns={"total": "GDP"}))
+    with pytest.raises(SpecificationError, match=r"^total: the constraints contradict each other"):
+        compile_qna(two, annual, indicators, controls=controls)  # 2011's printed totals: 119.8 against 119.9
+    mixed = QNARound([QNAAggregate("a", deflator="flat", method="chow-lin"), QNAAggregate("b", deflator="flat"),
+                      QNAAggregate("c", deflator="flat")], reconcile="denton")
+    with pytest.raises(SpecificationError, match="their benchmarking is denton"):
+        compile_qna(mixed, annual, indicators, controls=controls)
+    with pytest.raises(SpecificationError, match="reconciliation is none, two-step, denton"):
+        QNARound([QNAAggregate("a")], reconcile="stone")
+    short = controls.copy()
+    short.iloc[-1, 0] = np.nan
+    with pytest.raises(Exception, match="the control is missing in 2011Q4"):
+        compile_qna(two, annual, indicators, controls=short)
 
 
 def _example_8_round(chain: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, QNARound]:

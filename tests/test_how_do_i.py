@@ -1180,7 +1180,7 @@ def test_nowcast_gdp(ran):
     # growth at risk now: each quantile against statsmodels' QuantReg on the complete quarters' averages
     from statsmodels.regression.quantile_regression import QuantReg
 
-    from pymetrix.growth_at_risk import skewt_quantiles
+    from pymetrix.stats.predictive import skewt_quantiles
 
     qb, now, risk, bt = s["qb"], s["now"], s["risk"], s["bt"]
     m = s["feb"].frame[["gr", "gip", "pmi"]]

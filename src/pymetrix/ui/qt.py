@@ -1696,11 +1696,14 @@ def _short_names(names: Any, most: int = 6) -> str:
 
 def _guessed_fields(dialog: Any, editors: dict[str, Any], command_cls: Any, values: Any) -> None:
     """Under a dialog whose command suggests some fields from others (``guess_fields``: Import vintages, the columns
-    its file's headers name): those suggestions, in the fields still empty or still holding an earlier suggestion,
-    whenever the file (or sheet) changes."""
-    if not hasattr(command_cls, "guess_fields") or "path" not in editors:
+    its file's headers name; At risk, the tail its outcome suggests): those suggestions, in the fields still empty or
+    still holding an earlier suggestion (or, with ``guess_over_defaults``, still at their default), whenever the fields
+    in ``guess_from`` change (the file and sheet by default)."""
+    watched = tuple(getattr(command_cls, "guess_from", ("path", "sheet")))  # the fields the suggestions follow
+    if not hasattr(command_cls, "guess_fields") or watched[0] not in editors:
         return
     guessed: dict[str, Any] = {}
+    over_defaults = bool(getattr(command_cls, "guess_over_defaults", False))  # a field still at its default takes a guess
 
     def update() -> None:
         try:
@@ -1711,11 +1714,12 @@ def _guessed_fields(dialog: Any, editors: dict[str, Any], command_cls: Any, valu
             if field not in editors:
                 continue
             current = editors[field].get() or ""
-            if not current or current == guessed.get(field):
+            untouched = over_defaults and field not in guessed and current == editors[field].spec.default
+            if not current or current == guessed.get(field) or untouched:
                 editors[field].set(value)
                 guessed[field] = value
 
-    for name in ("path", "sheet"):
+    for name in watched:
         if name in editors:
             editors[name].connect(update)
     update()

@@ -46,6 +46,7 @@ dialog_priors,function,dialog_priors(text),pymetrix.commands.builtin._priors,"Pr
 dialog_regime_problems,function,dialog_regime_problems(text),pymetrix.commands.builtin._regime_problems,"What is wrong with regimes typed as text (``2009Q1: phi_pi=1.2; 2025Q1..2026Q4: rho=1``), if anything."
 dialog_span,function,"dialog_span(start, end)",pymetrix.commands.builtin._span,"An empty box means no limit on that side (None), not a period called """"."
 dialog_values,function,dialog_values(text),pymetrix.commands.builtin._calibration,"Parameter values typed in a dialog: ``b=0.99, k=0.1`` -> {""b"": 0.99, ""k"": 0.1}; anything else refused."
+dynamic_quantile,function,"dynamic_quantile(hits, quantile, level=0.05, lags=4)",pymetrix.stats.evaluation.dynamic_quantile,"Engle and Manganelli's (2004) dynamic quantile test: the demeaned hits, hit_t - ``level``, regressed on a constant, ``lags`` of themselves and the forecast ``quantile``, have every coefficient zero when the quantile forecasts are right (the hits are unpredi…"
 DYNARE_COMMANDS_NOTE,value,DYNARE_COMMANDS_NOTE,pymetrix.views.DYNARE_COMMANDS_NOTE,
 DYNARE_COMMANDS_TITLE,value,DYNARE_COMMANDS_TITLE,pymetrix.views.DYNARE_COMMANDS_TITLE,
 DYNARE_SCHEDULE_NOTE,value,DYNARE_SCHEDULE_NOTE,pymetrix.views.DYNARE_SCHEDULE_NOTE,
@@ -87,6 +88,7 @@ in_full,function,"in_full(names, sources, units=True)",pymetrix.figures._in_full
 input_provenance,function,"input_provenance(spec, method, wraps='', seed=None, converged=None, resolved=None, caught=(), base=None)",pymetrix._capture.input_provenance,"Provenance for a result made without a dataset: from numbers given directly (an option's inputs, CDS spreads) or from a model alone (its solution, moments, optimal policy). ``spec`` records the inputs (a model's parameter values), ``method`` how the result…"
 is_confidential,function,is_confidential(obj),pymetrix._capture.is_confidential,"True for a dataset marked confidential (``DatasetMeta.confidential``), a provenance made from one, or a result whose provenance was."
 json_schema,function,json_schema(obj),pymetrix.schema.json_schema,The JSON Schema of a dataclass's fields (a command or settings class) or of a function's arguments.
+kupiec,function,"kupiec(hits, level=0.05)",pymetrix.stats.evaluation.kupiec,"Kupiec's (1995) proportion-of-failures test: is the share of hits (1 when the outcome fell below the forecast ``level`` quantile: a value-at-risk violation, growth below growth at risk) equal to ``level``? A likelihood ratio, chi-squared with 1 degree of fr…"
 line_and_column,function,"line_and_column(text, offset)",pymetrix.models.source_check.line_and_column,The line and column (both from 1) of an offset (from 0) in ``text``.
 make_call,function,"make_call(call_id, receiver=None, output='', recorded_by='', **arguments)",pymetrix.calls.make_call,"The ``Call`` of ``call_id`` on ``receiver`` (for methods) with ``arguments``, defaults applied, as recording the call would give: how dialogs build the call they run. Name workspace objects with ``Ref(""data"")``; a ``Call`` as the receiver, an argument or a…"
 mcmc_adapted,function,"mcmc_adapted(history, factor, c0)",pymetrix.mcmc._adapted,The proposal's Cholesky factor from burn-in draws (shrunk a tenth towards the old one) and the starting scale; the old ones when the draws moved too little to say anything.
@@ -122,7 +124,7 @@ plan_path,function,"plan_path(value, periods)",pymetrix.models.plans._path,"A pa
 plan_periods,function,"plan_periods(span, freq=None)",pymetrix.models.plans._periods,"The periods of a span (``1990Q1:2019Q4`` or a pair), refused when it ends before it starts."
 plan_state_of,function,"plan_state_of(name, observed)",pymetrix.models.plans._state_of,"The variable and lag a state stands for: ``x`` is x at t-1 (lag 0 beyond the one in the state), ``x_lag2`` is x two periods further back; leads are not states."
 plugin_context,function,plugin_context(info),pymetrix.plugins.plugin_context,Registrations inside the block belong to ``info`` (not those of pymetrix's own modules first imported in it).
-PluginInfo,class,"PluginInfo(name, version, api='1.18', requires=<factory>, license='', maintainer='', description='', install='')",pymetrix.plugins.PluginInfo,"Who provides a set of extensions, what they need, and under which licence."
+PluginInfo,class,"PluginInfo(name, version, api='1.19', requires=<factory>, license='', maintainer='', description='', install='')",pymetrix.plugins.PluginInfo,"Who provides a set of extensions, what they need, and under which licence."
 point_estimate,function,"point_estimate(names, values, cov=None, aliases=None)",pymetrix.estimation.params.point,
 POLICY_RULES,value,POLICY_RULES,pymetrix.policy_rules.RULES,
 prepare_model,function,"prepare_model(model, data, span, sc, lenient=False)",pymetrix.models.model._prepare,The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``).

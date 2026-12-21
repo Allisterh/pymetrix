@@ -26,6 +26,7 @@ pip install --pre pymetrix
 ```
 
 [Get started](install.md){ .md-button .md-button--primary }
+[:fontawesome-brands-windows: Download for Windows](https://github.com/GeoffHeenan/pymetrix/releases){ .md-button data-pmx-setup="windows" }
 [How do I…](how-do-i/README.md){ .md-button }
 [:fontawesome-brands-github: GitHub](https://github.com/GeoffHeenan/pymetrix){ .md-button }
 

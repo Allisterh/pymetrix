@@ -1227,7 +1227,62 @@ add_topic("fan-charts", "Fan charts and the balance of risks", """
           "John, S. (1982). The three-parameter two-piece normal family of distributions and its fitting. Communications in Statistics - Theory and Methods 11(8), 879-885.",
           "Wallis, K. F. (1999). Asymmetric density forecasts of inflation and the Bank of England's fan chart. National Institute Economic Review 167, 106-112.",
           "Wallis, K. F. (2004). An assessment of Bank of England and National Institute inflation forecast uncertainties. National Institute Economic Review 189, 64-71."),
-          ("forecast-workflow", "growth-at-risk"))
+          ("forecast-workflow", "at-risk"))
+add_topic("density-evaluation", "Evaluating density forecasts", """
+    A density forecast says how likely each outcome is, not just which is most likely.
+    Judging it needs a backtest (Forecast → Evaluate → Backtest…) of a model whose
+    forecasts have a distribution: standard errors, simulated draws, a pool of models,
+    an at-risk model's fitted distribution or a quantile bridge's skewed t. Two
+    questions follow: is the density calibrated, and is it sharp where it matters?
+
+    **Calibration.** The probability integral transform (PIT) of each forecast is the
+    probability it gave to a value at or below what happened. If the densities are
+    right, PITs are uniform: a tenth fall in each tenth of (0, 1). The PIT histogram
+    (the backtest's PIT tab, `plot_pit`) shows them with a shaded 90% band for each
+    bin: a hump says the densities are too wide, a U too narrow, a slope a biased
+    forecast. About one bin in ten falls outside a 90% band by chance.
+
+    **Density calibration tests…** gives p-values of five tests by variable and
+    horizon (`Backtest.density_calibration`): Pearson's chi-squared on the bins;
+    Rossi and Sekhposyan's (2019) Kolmogorov–Smirnov and Cramér–von Mises tests of the
+    PITs' distribution, over the whole unit interval or one part of it (the lower tail
+    asks whether bad outcomes come as often as forecast); Knüppel's (2015) test of the
+    first four raw moments of the standardised PITs, sqrt(12)(PIT − 1/2), against 0, 1,
+    0 and 9/5; and Berkowitz's likelihood-ratio test. Forecasts h steps ahead overlap, so
+    their PITs are correlated even when the model is right. Rossi and Sekhposyan's
+    critical values then come from a block multiplier bootstrap, and Knüppel's
+    covariance allows for h − 1 lags and more. The chi-squared and Berkowitz tests
+    assume independence and overstate the evidence beyond one step.
+
+    With the few dozen forecasts of a macro backtest these tests have little power.
+    pymetrix's Monte Carlo on calibrated forecasts with overlapping errors (5% tests)
+    gives these rejection rates. Knüppel's four-moment test: 11% (52 forecasts) and 8%
+    (100) one step ahead; conservative four steps ahead (0–5% for 52 to 100 forecasts,
+    9% for 200). Rossi and Sekhposyan's bootstrap four steps ahead: 10–16% for 52 to 200
+    forecasts, and about 5% one step ahead with the asymptotic critical values. Read a
+    p-value near 0.05 beyond one step as weak evidence.
+
+    **Scores that weight the tails.** The CRPS scores the whole density. Gneiting and
+    Ranjan (2011) write it as twice the average quantile score over all levels tau,
+    and weight the levels: (1 − tau)² for the lower tail, tau² for the upper,
+    tau(1 − tau) for the centre and (2 tau − 1)² for both tails (`weighted_accuracy`,
+    the Weighted CRPS tab). A threshold weight scores only outcomes below (or above) a
+    value, such as zero growth. That is the CRPS of the forecast and the outcome, both
+    censored at the threshold. Comparing two models on a weighted score (Compare
+    backtests…, loss "crps left") tests which forecasts the tail better.
+    Lower scores are better, in the variable's units.
+
+    In Python the tests are also functions of any PITs: `pymetrix.stats.knuppel`,
+    `rossi_sekhposyan`, `pit_uniformity`, `pit_histogram`, and the weighted scores are
+    `crps_normal(y, mean, sd, weight="left")`, `crps_sample(y, draws, threshold=0.0)`,
+    `crps_mixture(...)` and `crps_quantiles(y, quantiles)`.
+    """, ("Gneiting, T. and Ranjan, R. (2011). Comparing density forecasts using threshold- and quantile-weighted scoring rules. Journal of Business and Economic Statistics 29(3), 411-422.",
+          "Knüppel, M. (2015). Evaluating the calibration of multi-step-ahead density forecasts using raw moments. Journal of Business and Economic Statistics 33(2), 270-281.",
+          "Rossi, B. and Sekhposyan, T. (2019). Alternative tests for correct specification of conditional predictive densities. Journal of Econometrics 208(2), 638-657.",
+          "Berkowitz, J. (2001). Testing density forecasts, with applications to risk management. Journal of Business and Economic Statistics 19(4), 465-474.",
+          "Czado, C., Gneiting, T. and Held, L. (2009). Predictive model assessment for count data. Biometrics 65(4), 1254-1261.",
+          "Diebold, F. X., Gunther, T. A. and Tay, A. S. (1998). Evaluating density forecasts with applications to financial risk management. International Economic Review 39(4), 863-883."),
+          ("forecast-workflow", "at-risk"))
 add_topic("reports", "Reports", """
     A report collects results for others to read: headings and text, tables and
     figures, in Excel, Word or HTML. Each result adds the tables and graph its window
@@ -1373,8 +1428,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     Chow and Lin regress the low-frequency series on the indicators, aggregated, by
     generalised least squares, assuming the high-frequency residual follows an AR(1);
     the low-frequency residuals are then spread over the high-frequency periods in the
-    way that AR(1) implies. Rho is chosen by maximum likelihood (or by minimising the
-    residual sum of squares, which often drives it to zero). Fernández assumes a random
+    way that AR(1) implies. Rho is chosen by maximum likelihood, or by minimising the
+    GLS-weighted residual sum of squares of the low-frequency regression (chow-lin-minrss,
+    R tempdisagg's chow-lin-minrss-ecotrim; litterman-minrss likewise); both are checked
+    against tempdisagg's output, and minimum RSS needs exact constraints (no soft=) unless
+    rho is fixed. Fernández assumes a random
     walk residual, which suits indicators that are not cointegrated with the target.
     Litterman's residual is a random walk whose steps follow an AR(1); with rho at zero it
     is Fernández. Rho, for Chow-Lin and Litterman, is searched between 0 and 0.999 (as in
@@ -1828,7 +1886,7 @@ add_topic("nowcasting-models", "Quantile nowcasts, targeted predictors, weekly d
     Growth at risk now. QuantileBridge("gy ~ gr + pmi") estimates several quantiles of quarterly growth by quantile
     regression on the monthly indicators, averaged within each quarter (or each month apart: form="umidas"), the
     quarter's missing months forecast first by AR models. nowcast_quantiles() gives the current quarter's quantiles
-    and the skewed t that passes through the 5%, 25%, 75% and 95% ones, as growth_at_risk does for quarterly data
+    and the skewed t that passes through the 5%, 25%, 75% and 95% ones, as at_risk does for quarterly data
     (Adrian, Boyarchenko and Giannone): growth at risk is its 5% quantile, the expected shortfall the mean below it.
     In nowcast_backtest each nowcast keeps its quantiles, scored by the pinball loss of each quantile (and how often the
     outturn fell below it), the CRPS, the log score and the PITs (uniform when the densities are right).
@@ -1861,7 +1919,7 @@ add_topic("nowcasting-models", "Quantile nowcasts, targeted predictors, weekly d
           "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle regression. Annals of Statistics 32(2), 407-499.",
           "Chan, J. C. C. and Jeliazkov, I. (2009). Efficient simulation and integrated likelihood estimation in state space models. "
           "International Journal of Mathematical Modelling and Numerical Optimisation 1(1-2), 101-120."),
-          ("nowcasting", "nowcast-evaluation", "growth-at-risk", "bayesian-var"))
+          ("nowcasting", "nowcast-evaluation", "at-risk", "bayesian-var"))
 add_topic("component-bridges", "Component bridges: GDP nowcast from its components (GDPNow style)", """
     The Atlanta Fed's GDPNow nowcasts GDP bottom up: each expenditure component (consumption, business and housing
     investment, government, exports and imports, inventories) from its own monthly source data, then added up as the
@@ -2158,7 +2216,10 @@ add_topic("data-connectors", "Data connectors", """
 
     FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in Get
     data, where it is kept for the session (or, ticked, in the system keychain). Reading
-    FRED series by ID needs none.
+    FRED series by ID uses the key too, through FRED's web service, which also gives each
+    series' title, units and frequency. Without a key pymetrix tries FRED's public
+    download, which FRED's site now refuses to programs (HTTP 403, Access Denied): the
+    error then says to get a free key and set FRED_API_KEY or enter it here.
     Searches are kept on disk for a day and lists of categories, indicators, dataflows
     and structures for a week (in ~/.pymetrix/cache/connectors), so browsing again is
     quick; tick "Ask again" to skip them. A key is never written there.
@@ -2351,10 +2412,17 @@ add_topic("defaults", "Defaults, and other packages' defaults", """
     form, as in Giannone, Lenza and Primiceri; other packages' Minnesota priors differ
     in their scaling, so compare hyperparameters with care.
 
+    At risk (at_risk): the 5% quantile (Adrian, Boyarchenko and Giannone), quantile
+    regressions at 5, 25, 50, 75 and 95 per cent, and a skewed t matched to the 5, 25,
+    75 and 95 per cent ones by least squares, as R's atRisk (whose shape is bounded in
+    [-1, 1]; ours is not). Bootstrap bands: 999 block-bootstrap draws, blocks of the
+    horizon or 4 periods if longer, 90 per cent percentile bands; Adrian, Grinberg,
+    Liang and Malik use 10,000 draws (Bootstrap("block", draws=10000)).
+
     Coefficient tests: t distributions for single-equation least squares; normal (z)
     for systems, GMM and maximum likelihood. Intervals and bands are 95 per cent unless
     stated (fan charts 30, 60 and 90).
-    """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var"))
+    """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var", "at-risk"))
 add_topic("ardl", "ARDL models and the bounds test", """
     An autoregressive distributed lag (ARDL) model regresses a series on its own lags and
     on current and lagged values of other series. Its long-run multipliers, the sums of
@@ -3136,14 +3204,41 @@ add_topic("generalised-impulse-responses", "Generalised impulse responses of non
           "Potter, S. M. (2000). Nonlinear impulse response functions. Journal of Economic Dynamics and Control 24(10), 1425-1446. doi:10.1016/s0165-1889(99)00013-5",
           "Kilian, L. and Lütkepohl, H. (2017). Structural Vector Autoregressive Analysis. Cambridge University Press. doi:10.1017/9781108164818"),
           ("smooth-transition", "markov-switching", "large-and-switching-vars"))
-add_topic("growth-at-risk", "Growth at risk", """
+add_topic("at-risk", "At risk: growth, inflation and other variables at risk", """
     Growth at risk asks how bad growth could be, not only what it is expected to be. Quantile regressions of future
     growth on today's conditions show that tight financial conditions lower the low quantiles of growth much more
     than the median: downside risk moves, while the centre stays put. Matching each period's predicted quantiles with
     a skewed t gives a whole predictive distribution, its 5% quantile (growth at risk) and its expected shortfall.
+
+    The same steps serve any variable: at_risk(data, outcome, regressors, horizons=(1, 4), tail="lower") is growth at
+    risk with outcome "dlog(gdp)*400"; inflation at risk looks at both tails (tail="both"), with lagged inflation and
+    expectations constrained to sum to one (restrictions="infl_lag + infl_exp = 1", bounds={"infl_lag": (0, 1)}), as
+    López-Salido and Loria do; unemployment at risk at the upper tail (tail="upper", future="change"). future= is
+    the outcome averaged over the next h periods ("average"), its value h periods ahead ("point") or its change. The
+    tail only chooses what is shown first: the whole distribution is kept either way.
+
+    For each period: the lower and upper at-risk quantiles; expected shortfall below the lower one and expected
+    longrise above the upper one; downside and upside relative entropy, how much more probability the period's
+    distribution puts in each half than the unconditional distribution does; the probability of falling below or
+    rising above a threshold (P(inflation > 3%)); the mean, spread, skewness and kurtosis; and any of them by horizon
+    (the term structure: near-term gains, medium-term losses). The skewed t can be replaced by the skew normal, the
+    normal or the quantiles joined by a monotone spline (fit="interpolated"), which forces no one shape; the Fit view
+    shows how far each period's fit misses the quantiles. Any four or more quantiles can be matched, such as the
+    IMF's country tool's 10, 25, 75 and 90%.
+
+    The 5% quantile rests on few observations: with 180 quarters, about nine below it. A block bootstrap
+    (bootstrap="block", 999 draws) re-estimates every regression on resampled blocks of periods, giving bands for the
+    coefficients, the quantiles and, for one period, the tail measures. Out of sample, gar.backtest(data, (first,
+    last)) re-estimates at each origin and scores each forecast's whole distribution: its CRPS, log score and PIT,
+    and the share of outturns below the 5% quantile (about one in twenty when the tail is right).
     """, ("Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923",
           "Azzalini, A. and Capitanio, A. (2003). Distributions generated by perturbation of symmetry with emphasis on a multivariate skew t-distribution. Journal of the Royal Statistical Society, Series B (Statistical Methodology) 65(2), 367-389. doi:10.1111/1467-9868.00391",
-          "Chernozhukov, V., Fernández-Val, I. and Galichon, A. (2010). Quantile and probability curves without crossing. Econometrica 78(3), 1093-1125. doi:10.3982/ecta7880"), ("quantile-regression", "local-projections"))
+          "Chernozhukov, V., Fernández-Val, I. and Galichon, A. (2010). Quantile and probability curves without crossing. Econometrica 78(3), 1093-1125. doi:10.3982/ecta7880",
+          "Koenker, R. and Ng, P. (2005). Inequality constrained quantile regression. Sankhyā 67(2), 418-440.",
+          "López-Salido, D. and Loria, F. (2020). Inflation at risk. Finance and Economics Discussion Series 2020-013, Board of Governors of the Federal Reserve System. doi:10.17016/FEDS.2020.013",
+          "Adrian, T., Grinberg, F., Liang, N. and Malik, S. (2018). The term structure of growth-at-risk. IMF Working Paper 18/180.",
+          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001"),
+          ("quantile-regression", "local-projections", "forecast-workflow"))
 add_topic("panel-var", "Panel VARs", """
     A panel VAR fits one VAR to many entities (firms, countries, regions), each with its own fixed effect. With few
     periods per entity, demeaning biases the lags towards zero (Nickell), so the standard estimator transforms each

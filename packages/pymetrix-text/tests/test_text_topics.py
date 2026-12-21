@@ -188,9 +188,10 @@ def test_sentences_averaged_within_documents(statements):
     rows = by_sentence[[i.startswith(first + "#") for i in by_sentence.index]]
     cols = ["topic_0", "topic_1", "topic_2"]
     ok = rows[cols].notna().all(axis=1)
-    np.testing.assert_allclose(by_document.loc[first, cols], rows.loc[ok, cols].mean(), rtol=0, atol=1e-12)
+    # one row of a frame with text columns is an object Series on the oldest pandas: compare as floats
+    np.testing.assert_allclose(by_document.loc[first, cols].astype(float), rows.loc[ok, cols].mean(), rtol=0, atol=1e-12)
     w = rows.loc[ok, "words"]
-    np.testing.assert_allclose(weighted.loc[first, cols], (rows.loc[ok, cols].mul(w, axis=0)).sum() / w.sum(),
+    np.testing.assert_allclose(weighted.loc[first, cols].astype(float), (rows.loc[ok, cols].mul(w, axis=0)).sum() / w.sum(),
                                rtol=0, atol=1e-12)
     assert list(by_document.index) == statements.ids and by_document.loc[first, "sentences"] == len(rows)
     whole = fit.transform(sdtm, level="document")

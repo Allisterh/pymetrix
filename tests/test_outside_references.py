@@ -3,9 +3,9 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
 
 - ``ols`` (the array interface): statsmodels OLS and WLS with each covariance (classic, HC0 to HC3, Newey-West with and
   without the small-sample correction, one- and two-way clusters) and the fit statistics.
-- ``quantile_process``: statsmodels QuantReg at each quantile and OLS beside them; the plotted band is the estimate
-  plus and minus the normal quantile times QuantReg's standard error (``params.interval`` uses Student's t, as the
-  summary's p-values and statsmodels' ``conf_int``: tests/test_interval_critical_values.py).
+- ``quantile_process``: statsmodels QuantReg at each quantile and OLS beside them; the plotted band is QuantReg's
+  ``conf_int`` at each quantile (Student's t on the residual degrees of freedom, as the summary's p-values and
+  ``params.interval``: tests/test_interval_critical_values.py).
 - ``kmeans_k``: scikit-learn KMeans and silhouette_score on the standardised data. pymetrix standardises with the sample
   standard deviation (n - 1), scikit-learn's StandardScaler with n, so its sums of squares are n / (n - 1) times
   ours on the same partition; the silhouette, a ratio of distances, is the same.
@@ -81,7 +81,6 @@ def test_ols_on_arrays_is_statsmodels():
 @pytest.mark.reference("quantile_process", ref="statsmodels QuantReg at each quantile, OLS",
                        what="coefficients and standard errors at each quantile, OLS line, the plotted band", tol="1e-7")
 def test_the_quantile_process_is_quantreg_at_each_quantile():
-    from scipy import stats
     from statsmodels.regression.quantile_regression import QuantReg
 
     rng = np.random.default_rng(0)
@@ -92,21 +91,21 @@ def test_the_quantile_process_is_quantreg_at_each_quantile():
     quantiles = (0.1, 0.25, 0.5, 0.75, 0.9)
     process = pm.quantile_process(pm.Equation("y ~ x"), data, quantiles=quantiles, vcov="robust", alpha=0.1)
     X = sm.add_constant(x)
-    z = stats.norm.ppf(0.95)
-    est, se = [], []
+    est, lo, hi = [], [], []
     for q in quantiles:
         ref = QuantReg(y, X).fit(q=q, vcov="robust")
         np.testing.assert_allclose(process.fits[q].params.values, ref.params, rtol=1e-7, atol=1e-9)
         np.testing.assert_allclose(process.fits[q].params.se, ref.bse, rtol=1e-7)
         est.append(ref.params[1])
-        se.append(ref.bse[1])
+        lo.append(ref.conf_int(alpha=0.1)[1, 0])
+        hi.append(ref.conf_int(alpha=0.1)[1, 1])
     np.testing.assert_allclose(process.ols.params.values, sm.OLS(y, X).fit().params, rtol=1e-10)
     table = process.table().to_frame()
     np.testing.assert_allclose(table["x"].to_numpy(dtype=float), [*est, sm.OLS(y, X).fit().params[1]], rtol=1e-7)
     pytest.importorskip("matplotlib")
     band = process.plot().panels[1].layers[0]
-    np.testing.assert_allclose(band.lower.to_numpy(), np.array(est) - z * np.array(se), rtol=1e-7)
-    np.testing.assert_allclose(band.upper.to_numpy(), np.array(est) + z * np.array(se), rtol=1e-7)
+    np.testing.assert_allclose(band.lower.to_numpy(), lo, rtol=1e-7)
+    np.testing.assert_allclose(band.upper.to_numpy(), hi, rtol=1e-7)
 
 
 def _separated(seed=1, n=150):
