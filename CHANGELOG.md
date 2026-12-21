@@ -90,7 +90,11 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 - **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
   them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
   `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
-  (Estimate → At risk…, formerly Growth at risk…) keeps its saved steps.
+  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
+  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
+  use `pymetrix.stats.kupiec` and `dynamic_quantile`, which return a `TestResult`, so the next pymetrix-finance needs
+  pymetrix 0.1.0a31. The backtest table's numbers do not change.
 
 ### Changed
 

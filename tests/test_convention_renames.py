@@ -256,16 +256,6 @@ def test_r3_controls():
     assert step.controls == "x"
 
 
-# -- R4: predictors -> regressors ---------------------------------------------------------------------------------------
-
-
-def test_r4_regressors():
-    # growth_at_risk and its predictors= went in 0.1.0a31 (at_risk replaces it outright); the dialog's steps still open
-    step = from_json({"kind": "command", "id": "pymetrix:fit_growth_at_risk", "version": 1,
-                      "fields": {"growth": "g", "predictors": "nfci"}})
-    assert (step.outcome, step.regressors) == ("g", "nfci")
-
-
 # -- I5, I6: test levels -> alpha, diagnostics_alpha --------------------------------------------------------------------
 
 

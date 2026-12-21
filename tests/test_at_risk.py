@@ -387,9 +387,7 @@ def test_the_dialogs():
     assert "Bootstrap('block', draws=99)" in code
     s.run(COMMANDS["BacktestAtRisk"].cls("gar", "2000Q1", "2001Q4"))
     assert s.history[-1].code == "atrisk_backtest = gar.backtest(data, ('2000Q1', '2001Q4'))"
-    # a step saved before at_risk (schema 2: growth) opens under the new name
-    step = from_json({"kind": "command", "id": "pymetrix:fit_growth_at_risk", "version": 2, "fields": {"growth": "g", "regressors": "nfci"}})
-    assert step.outcome == "g"
+    assert type(cmd).command_id == "pymetrix:fit_at_risk" and type(cmd).schema_version == 1
     assert suggested_tail("pch(cpi, 4)") == "both" and suggested_tail("d(urate, 4)") == "upper"
     assert suggested_tail("dlog(gdp)*400") == "lower" and suggested_tail("dlog(house_prices)") == "lower"
     assert COMMANDS["FitAtRisk"].cls.guess_fields({"outcome": "core_pce"}) == {"tail": "both"}

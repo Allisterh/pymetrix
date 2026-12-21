@@ -205,7 +205,6 @@ PROPOSED = [
     ("R2", "dialog GregoryHansenTest", "x", "regressors"),
     ("R3", "dialog FitStaggeredDiD", "covariates", "controls"),
     ("R3", "dialog PropensityWeighting", "covariates", "controls"),
-    ("R4", "dialog FitAtRisk", "predictors", "regressors"),
     ("V1", "dialog FitBilinear", "variable", "series"),
     ("V1", "dialog FitKernelDensity", "variable", "series"),
     ("V1", "dialog LongMemory", "variable", "series"),

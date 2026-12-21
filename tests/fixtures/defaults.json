@@ -721,6 +721,22 @@
   "start": "",
   "trend": "c"
  },
+ "command pymetrix:fit_at_risk (schema 1)": {
+  "bounds": "",
+  "data": "data",
+  "draws": 0,
+  "end": "",
+  "fit": "skewt",
+  "future": "average",
+  "horizons": "1, 4",
+  "name": "gar",
+  "outcome": "<required>",
+  "quantiles": "0.05, 0.25, 0.5, 0.75, 0.95",
+  "regressors": "<required>",
+  "restrictions": "",
+  "start": "",
+  "tail": "lower"
+ },
  "command pymetrix:fit_bilinear (schema 1)": {
   "data": "data",
   "end": "",
@@ -962,22 +978,6 @@
   "observed": "<required>",
   "panel": "<required>",
   "slow": ""
- },
- "command pymetrix:fit_growth_at_risk (schema 3)": {
-  "bounds": "",
-  "data": "data",
-  "draws": 0,
-  "end": "",
-  "fit": "skewt",
-  "future": "average",
-  "horizons": "1, 4",
-  "name": "gar",
-  "outcome": "<required>",
-  "quantiles": "0.05, 0.25, 0.5, 0.75, 0.95",
-  "regressors": "<required>",
-  "restrictions": "",
-  "start": "",
-  "tail": "lower"
  },
  "command pymetrix:fit_interactive_fe (schema 1)": {
   "bias_correction": false,
