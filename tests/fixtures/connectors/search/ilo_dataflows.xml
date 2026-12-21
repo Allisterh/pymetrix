@@ -8,11 +8,11 @@
   </message:Header>
   <message:Structures>
     <structure:Dataflows>
-      <structure:Dataflow id="DF_UNE_DEA_SEX_AGE_RT" agencyID="ILO" version="1.0" isFinal="true">
-        <common:Name xml:lang="en">Unemployment rate by sex and age (%)</common:Name>
-        <common:Description xml:lang="en">The unemployment rate is the number of persons who are unemployed as a percent of the total number of persons in the labour force.</common:Description>
+      <structure:Dataflow id="DF_UNE_2EAP_SEX_AGE_RT" agencyID="ILO" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">Unemployment rate by sex and age -- ILO modelled estimates, Nov. 2026</common:Name>
+        <common:Description xml:lang="en">This series is based on the 13th ICLS definitions. The unemployment rate conveys the number of persons who are unemployed as a percent of the labour force (i.e., the employed plus the unemployed).</common:Description>
         <structure:Structure>
-          <Ref id="UNE_DEA_SEX_AGE_RT" version="1.0" agencyID="ILO" package="datastructure" class="DataStructure" />
+          <Ref id="UNE_2EAP_SEX_AGE_RT" version="1.0" agencyID="ILO" package="datastructure" class="DataStructure" />
         </structure:Structure>
       </structure:Dataflow>
       <structure:Dataflow id="DF_EAP_DWAP_SEX_AGE_RT" agencyID="ILO" version="1.0" isFinal="true">

@@ -22,8 +22,11 @@ from .equation_tests import (
     diagnostics,
 )
 from .forecast import forecast_accuracy
+from .calibration import crps_quantiles, knuppel, pit_histogram, pit_uniformity, rossi_sekhposyan
+from .predictive import Predictive
 from .density import berkowitz, crps_mixture, crps_normal, crps_sample, log_score_mixture, log_score_normal, log_score_sample, pit_mixture, pit_normal, pit_sample
-from .evaluation import (binary_log_score, binary_scores, brier_score, christoffersen, clark_west, encompassing, giacomini_white, kuipers_score,
+from .evaluation import (binary_log_score, binary_scores, brier_score, christoffersen, clark_west, dynamic_quantile, encompassing, giacomini_white,
+                         kuipers_score, kupiec,
                          linex_loss, linlin_loss, mincer_zarnowitz, model_confidence_set, murphy_decomposition, pesaran_timmermann, roc_auc, roc_curve,
                          spa, stepm)
 from .signals import (ClassificationTable, EarlyWarning, ROCAnalysis, ThresholdChoice, choose_threshold, classification_table, early_warning, event_windows,
@@ -40,7 +43,8 @@ __all__ = [
     "JarqueBera", "LjungBox", "Sargan", "Test", "TestResult", "Wald", "White", "available_tests", "compare",
     "OrderSelection", "acf", "diagnostics", "forecast_accuracy", "pacf", "register", "run_test", "select_order",
     "berkowitz", "crps_mixture", "crps_normal", "crps_sample", "log_score_mixture", "log_score_normal", "log_score_sample", "pit_mixture",
-    "pit_normal", "pit_sample", "christoffersen", "clark_west", "encompassing", "giacomini_white", "mincer_zarnowitz", "model_confidence_set", "spa",
+    "pit_normal", "pit_sample", "Predictive", "crps_quantiles", "knuppel", "pit_histogram", "pit_uniformity", "rossi_sekhposyan",
+    "christoffersen", "clark_west", "kupiec", "dynamic_quantile", "encompassing", "giacomini_white", "mincer_zarnowitz", "model_confidence_set", "spa",
     "binary_log_score", "binary_scores", "brier_score", "kuipers_score", "linex_loss", "linlin_loss", "murphy_decomposition", "pesaran_timmermann", "roc_auc",
     "roc_curve", "stepm", "ClassificationTable", "EarlyWarning", "ROCAnalysis", "ThresholdChoice", "choose_threshold", "classification_table",
     "early_warning", "event_windows", "roc_analysis", "roc_compare", "roc_test", "wilson_interval", "NgPerron", "ERSPointOptimal", "PerronBreak", "omitted_variables",

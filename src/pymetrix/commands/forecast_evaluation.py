@@ -1,6 +1,6 @@
 """Forecast-evaluation dialogs beside Compare many forecasts: Hansen's test for superior predictive ability against a
-benchmark backtest, the scores of probability forecasts of a 0/1 outcome, and the evaluation of early-warning signals of
-events (crises, recessions)."""
+benchmark backtest, the scores of probability forecasts of a 0/1 outcome, the calibration tests and tail-weighted scores
+of density forecasts, and the evaluation of early-warning signals of events (crises, recessions)."""
 
 from __future__ import annotations
 
@@ -62,7 +62,7 @@ class SuperiorPredictiveAbility(Command):
     variable: Annotated[str, Widget("text", help="the variable they all forecast")]
     horizon: Annotated[int, Widget("number", min=1, max=400, help="which horizon to compare; also the shortest default bootstrap block"
                                                                      + _NOWCAST_HORIZON)] = 1
-    loss: Annotated[_LOSS, Widget("choice", help="the loss to compare; CRPS and log score need density forecasts")] = "squared"
+    loss: Annotated[_LOSS, Widget("choice", help="the loss to compare; the CRPS (and its tail-weighted versions) and log score need density forecasts")] = "squared"
     tau: Annotated[float, _TAU] = 0.5
     linex_a: Annotated[float, _LINEX] = 1.0
     name: str = "spa_test"
@@ -262,6 +262,107 @@ class EvaluateProbabilityForecasts(Command):
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+_INTERVALS = {"the whole unit interval": (0.0, 1.0), "the lower tail (0 to 0.25)": (0.0, 0.25),
+              "the centre (0.25 to 0.75)": (0.25, 0.75), "the upper tail (0.75 to 1)": (0.75, 1.0)}
+
+
+@command(menu="Forecast/Density calibration tests...")
+@dataclass(frozen=True)
+class DensityCalibration(Command):
+    """Are a backtest's density forecasts calibrated, and how good are they in the tails? Tests of the probability
+    integral transforms (PITs) and tail-weighted scores, by variable and horizon.
+
+    A density forecast is calibrated when outcomes fall where it says they will: below its 10% quantile one time in
+    ten, and so on, so that the PITs (the forecast probability of a value at or below what happened) are uniform. The
+    Calibration tests table gives p-values of five tests of that: a chi-squared test on the PIT histogram's bins; Rossi
+    and Sekhposyan's (2019) Kolmogorov-Smirnov and Cramér-von Mises tests, over the whole unit interval or a part of it
+    (the lower tail, to ask whether bad outcomes are as frequent as forecast); Knüppel's (2015) test of the first four
+    raw moments of the standardised PITs; and Berkowitz's test. Forecasts more than one step ahead have correlated
+    PITs even when the model is right: Rossi and Sekhposyan's critical values then come from a block bootstrap and
+    Knüppel's covariance allows for the correlation, while the chi-squared and Berkowitz tests do not and overstate
+    the evidence. With a few dozen forecasts every test has little power, and the bootstrapped tests reject somewhat
+    too often beyond one step (the help gives the Monte Carlo figures).
+
+    The Weighted CRPS table scores the densities with Gneiting and Ranjan's (2011) quantile-weighted CRPS, which
+    weights the quantile scores towards the lower tail, the upper tail, the centre or both tails; with a threshold, it
+    adds the threshold-weighted CRPS of outcomes below (or above) it, for normal and skewed-t densities. Compare
+    backtests then tests the difference between two models on one of the weighted scores (loss: crps left, ...).
+
+    Nowcast backtests of a quantile bridge are taken through their skewed-t densities, with the horizon the days from
+    the quarter's end; their tests allow for the quarters ahead. The backtest window's PIT histogram shades the band a
+    calibrated forecast's bars fall in.
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = """
+        from pymetrix import Dataset, Equation, backtest
+
+        data = Dataset.example("sample_macro")
+        bt = backtest(Equation("c ~ c[-1] + y[-1]").fit(data), data, ("2010Q1", "2022Q4"), horizon=4)
+        bt.density_calibration(interval=(0, 0.25))      # p-values of the calibration tests, Rossi-Sekhposyan in the lower tail
+        bt.weighted_accuracy(threshold=0.0)             # CRPS weighted towards each tail, and below a threshold
+        bt.knuppel("c", horizon=4), bt.rossi_sekhposyan("c", horizon=4, statistic="cvm")
+        bt.plot_pit(["c"], horizon=1)                   # the PIT histogram with its 90% bands
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("calibration tests", "p-values: chi-squared on the bins, Rossi-Sekhposyan KS and CvM, Knüppel, Berkowitz"),
+        ("weighted CRPS", "the CRPS and its left-tail, right-tail, centre and two-tail weighted versions; lower is better"),
+    )
+    topics: ClassVar[tuple[str, ...]] = ("density-evaluation", "forecast-workflow")
+
+    form_order: ClassVar[tuple[str, ...]] = ("backtest", "table", "variables")
+
+    backtest: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", required=True,
+                                    help="a backtest with density forecasts (standard errors, draws, a pool or a quantile bridge's skewed t)")] = ""
+    table: Annotated[Literal["calibration tests", "weighted CRPS"], Widget("choice", help="the tests of the PITs, or the tail-weighted scores")] = "calibration tests"
+    variables: Annotated[str, Widget("text", help="the variables, separated by commas; empty = all")] = ""
+    interval: Annotated[Literal["the whole unit interval", "the lower tail (0 to 0.25)", "the centre (0.25 to 0.75)", "the upper tail (0.75 to 1)"],
+                        Widget("choice", show_if=("table", ("calibration tests",)),
+                               help="where Rossi and Sekhposyan's tests compare the PITs' distribution with the uniform")] = "the whole unit interval"
+    threshold: Annotated[float | None, Widget("number", show_if=("table", ("weighted CRPS",)),
+                                              help="also score outcomes beyond this value alone (threshold-weighted CRPS); empty = none")] = None
+    tail: Annotated[Literal["lower", "upper"], Widget("choice", show_if=("table", ("weighted CRPS",)),
+                                                      help="the threshold-weighted CRPS of outcomes below the threshold, or above it")] = "lower"
+    bins: Annotated[int, Widget("number", min=2, max=50, advanced=True, show_if=("table", ("calibration tests",)),
+                                help="equal bins of the PITs for the chi-squared test")] = 10
+    draws: Annotated[int, Widget("number", min=99, max=100_000, step=100, advanced=True, show_if=("table", ("calibration tests",)),
+                                 help="bootstrap draws for Rossi and Sekhposyan's critical values beyond one step or in a part of the interval")] = 999
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, show_if=("table", ("calibration tests",)),
+                                help="random seed for the bootstrap")] = 0
+    name: str = "density_calibration"
+
+    def _variables(self) -> list[str] | None:
+        return _names(self.variables) or None
+
+    def validate(self, session: Session) -> list[str]:
+        problems = _backtests(session, self.backtest, least=1)
+        if problems:
+            return problems
+        from .forecasting import _backtest_of
+
+        bt = _backtest_of(session, self.backtest)
+        if not bt._has_density():
+            return [f"{self.backtest} has no density forecasts: backtest a fit with standard errors or draws, or a quantile bridge"]
+        missing = [v for v in self._variables() or [] if v not in set(bt.errors["variable"])]
+        return [f"{self.backtest} has no forecasts of {', '.join(missing)}"] if missing else []
+
+    def to_call(self, session: Session | None = None) -> Any:
+        from ..calls import make_call
+
+        if self.table == "weighted CRPS":
+            return make_call("pymetrix:backtest.weighted_accuracy", _backtest_ref(session, self.backtest), output=self.name,
+                             recorded_by=self.command_id, variables=self._variables(), threshold=self.threshold, tail=self.tail)
+        return make_call("pymetrix:backtest.density_calibration", _backtest_ref(session, self.backtest), output=self.name,
+                         recorded_by=self.command_id, variables=self._variables(), bins=self.bins,
+                         interval=list(_INTERVALS[self.interval]), draws=self.draws, seed=self.seed)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call(session).run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()

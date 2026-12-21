@@ -120,13 +120,269 @@
   deviation at its 90% quantile, as dbarts), not stochtree's improper default, under which a bootstrap sample that
   repeats a few periods let the variance fall to zero and stopped the fit. Experimental.
 
+- **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
+  whether a backtest's density forecasts are calibrated and scores them where it matters. Calibration tests
+  (`Backtest.density_calibration`) gives p-values by variable and horizon. It has a chi-squared test on the PIT
+  histogram, Rossi and Sekhposyan's (2019) Kolmogorov–Smirnov and Cramér–von Mises tests over the unit interval or
+  a tail of it, Knüppel's (2015) test of the first four raw moments of the standardised PITs, and Berkowitz's test.
+  Rossi and Sekhposyan's critical values are asymptotic one step ahead and from a block multiplier bootstrap beyond,
+  and Knüppel's covariance allows for the overlap of h-step forecasts. Weighted CRPS (`weighted_accuracy`) gives
+  Gneiting and Ranjan's (2011) CRPS weighted towards the lower tail, the upper tail, the centre or both tails, and
+  with a threshold the threshold-weighted CRPS of outcomes below (or above) it. Each backtest keeps the weighted
+  scores, so Compare backtests and the other comparisons take `loss="crps left"` and the like. The PIT histogram
+  (`plot_pit`, `pit_histogram`) shades each bin's 90% band under calibration. A logit or probit backtest gets
+  Czado, Gneiting and Held's non-randomised PIT histogram. An at-risk backtest's predictive distributions
+  (skewed t, skew normal, normal or interpolated) are scored the same way, and a quantile bridge's nowcast backtest
+  carries its skewed-t densities into `as_backtest()`, so the tests and scores apply to quantile nowcasts too. As functions:
+  `pymetrix.stats.knuppel`, `rossi_sekhposyan`, `pit_uniformity`, `pit_histogram`, `crps_quantiles`, and
+  `crps_normal`, `crps_sample` and `crps_mixture` with `weight=` or `threshold=` and `tail=`. Help topic
+  *Evaluating density forecasts*. The scores are checked against SciPy's integration and values recorded from
+  scoringrules, the tests against SciPy and statsmodels, and their size in a Monte Carlo.
+- **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
+  `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
+- **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
+  release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
+  desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
+  holding `pymetrix[all,qt]` in `%LOCALAPPDATA%\Programs\pymetrix`, a Start menu shortcut (and a desktop one if
+  asked) that opens the app with no console window, and an entry in Settings → Apps that uninstalls it. Nothing is
+  added to PATH, and no other Python is touched. The setup is small: it downloads Python (checked against its
+  SHA-256) and pymetrix's libraries as it installs, and says plainly why if that fails, leaving nothing half
+  installed. A newer setup run over an older one upgrades it in place, and the app's own update check updates the
+  same environment with pip, saying so. An add-ins page lists every plugin published on PyPI, all ticked at first,
+  with what each does, the libraries the ticked ones bring in and the estimated download and disk space as they
+  change; run again, it shows what is installed and adds or removes plugins (also silently: `/PLUGINS=`). The
+  sizes and the versions installed are worked out for each setup when it is built, so the page needs no network
+  and the setup installs exactly what it measured. It is built with Inno Setup and tried on a Windows runner (install, start
+  the app, upgrade, uninstall) by the release workflow. It is not yet signed, so Windows SmartScreen warns before it
+  runs; the install page says how to go on.
+- **`reconcile(method="relative")`:** relative least squares, min sum ((y - p) / p)^2 / w, each adjustment's standard
+  deviation proportional to the value: the IMF QNA Manual's balancing step (2017, equation 22), the second step of its
+  two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
+  refused. (`least-squares` stays Stone's variance proportional to the value.)
+- **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
+  `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
+  methods still need three.
+- **SDMX output from the official-statistics plugin.** With `pip install "pymetrix-official-stats[sdmx]"`,
+  `pymetrix_official_stats.sdmx` reads an office's SDMX data structure and code lists (`read_structure`), turns a
+  compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure (`validate`: codes outside
+  their code lists, empty or missing dimensions, observations that are not numbers, periods that do not match the
+  frequency, duplicate keys) and writes SDMX-CSV 1.0 or 2.0 and SDMX-ML 2.1 or 3.0 (`write_sdmx`), through pysdmx
+  (the BIS's library, Apache-2.0). Core's SDMX reading is unchanged; `docs/design/pysdmx-trial.md` compares the two
+  and recommends pysdmx in the plugin only.
+- **At risk: growth, inflation and unemployment (`at_risk`, `AtRisk`; Estimate → At risk…).** Replaces
+  `growth_at_risk` (Removed, below). Quantile projections of a future outcome (averaged over the next h periods,
+  `future="average"`, or its value h periods ahead, `"point"`, or the change to it, `"change"`) on today's conditions,
+  sorted where they cross, and a predictive distribution matched to each period's quantiles (Adrian, Boyarchenko and
+  Giannone 2019): `fit="skewt"` (Azzalini and Capitanio's skewed t, the default), `"skewnormal"`, `"normal"` or
+  `"interpolated"` (a monotone spline through the quantiles with normal tails), matched to any four or more of the
+  quantiles estimated (`matched=`; the IMF's 10/25/75/90 with `quantiles=(0.1, 0.25, 0.5, 0.75, 0.9)`). `tail=`
+  chooses what `at_risk()` reports: the lower tail (growth at risk and expected shortfall), the upper (unemployment at
+  risk and expected longrise) or both (inflation at risk); the dialog suggests the upper tail for unemployment and both
+  for inflation from the outcome's name. `risk()` gives both tails, expected shortfall and longrise and the downside
+  and upside relative entropy against the unconditional distribution; `probability(h, below=, above=)` threshold
+  probabilities; `moments()` mean, standard deviation, skewness and kurtosis; `term_structure()` a measure across
+  horizons (Adrian, Grinberg, Liang and Malik 2018); `knot_gap()` how closely the fit meets the quantiles;
+  `predictive(period, h)` the distribution itself. `restrictions=` and `bounds=` constrain the quantile regressions
+  (inflation at risk's coefficients summing to one, each in [0, 1]), and `mode=` holds a period's mode at a value.
+  `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (the horizon, at least 4)
+  and refits every quantile, giving `bands()`, `coefficient_bands()` and `risk_bands()` (999 draws by default; see
+  docs/defaults.md). `AtRisk.backtest(data, origins, window=)` (Estimate → At-risk backtest…) refits at each origin on
+  the targets known then, expanding or rolling, and returns a `Backtest` whose rows keep each predictive distribution,
+  scored by CRPS, log score and PIT like any density forecast. The help page is *At risk: growth, inflation and
+  unemployment*.
+- **`Predictive` (pymetrix.stats): a fitted predictive distribution** (skewed t, skew normal, normal or interpolated)
+  with `quantile`, `cdf`, `pdf`, `shortfall`, `longrise`, `moments`, `mode`, `crps`, `log_score`, `pit` and `sample`;
+  `Predictive.fit(levels, values, kind)` matches one to quantiles. The quantile nowcasts use the same skewed t.
+- **Exact and constrained quantile regression.** `Quantile(solver="highs")` solves the quantile regression exactly as a
+  linear programme (statsmodels' iterative solver stays the default); `Quantile(restrictions=, bounds=)` adds linear
+  restrictions and bounds on the coefficients, and uses it. The standard errors are statsmodels' (sandwich), not
+  adjusted for the constraints, which the notes say.
+- **`kupiec` and `dynamic_quantile` in pymetrix.stats:** Kupiec's unconditional coverage test and Engle and
+  Manganelli's dynamic quantile test of a quantile's hits (value at risk, growth at risk), as in the finance plugin.
+
+**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
+by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
+methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
+does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
+were left out, or cut to whole numbers when the bounds were known only as the program ran), and leave the loop's
+variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
+`params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
+p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
+`sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
+checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
+ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
+Changed and Fixed.
+
+**Results that change (at risk):** `growth_at_risk` is gone; `at_risk(data, outcome, regressors, ...)` gives the same
+quantile regressions and the same skewed-t fit by default. The skewed t's quantiles, distribution function and expected
+shortfall are now computed more accurately (to about 1e-8 of the scale against R's sn, from a finer grid with a
+Newton step), so heavy-tailed fits move a little: at the 1% and 99% quantiles with few degrees of freedom by up to
+about 1.6% of the scale, at the 5% quantile far less. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
+how-to's numbers are unchanged. The At risk dialog's steps saved with the old Growth at risk dialog open with
+*Growth* as *Outcome*.
+
+### Removed (breaking)
+
+- **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
+  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
+  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
+  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
+  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
+  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
+  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
+  change.
+
+### Changed
+
+- **Get data searches within a DBnomics dataset.** Choosing a dataset in the tree, or a dimension, code or series
+  inside one, or opening a dataset found, sets DBnomics' Source facet to that dataset (`DBnomicsCatalogue.source_of`,
+  which the dialog did not use), so a search then finds the dataset's series rather than every provider's datasets;
+  a provider, or Source All datasets, searches them all again. Before, only code could search one dataset
+  (`search(text, {"source": "IMF/CPI"})`). Tested on recorded responses only.
+- **Every product `a*b` in a formula says what it is.** `a*b` stays one regressor, the product alone; R's `a*b` is
+  `a + b + a:b`. A `FormulaWarning` now says so for every product of two series, not only one whose factors are
+  missing from the formula, and names how to write R's meaning (`a + b + a*b`). The note is kept in each fit's
+  provenance (`fit.provenance.warnings`), so the summary's Warnings line, the result's window in the app and reports
+  show it, as a sum in parentheses `(a + b)` now does too. Estimates are unchanged. The guide has a section on it
+  (Products and sums in a formula).
+- **`params.interval()` follows the summary's distribution, everywhere:** Student's t on the residual degrees of
+  freedom where the summary's p-values use t (least squares, quantile and robust regression, MIDAS, a statsmodels
+  result that reports t), the normal elsewhere. MIDAS used the normal. Checked against statsmodels' `conf_int` for
+  OLS, QuantReg and Logit. The guide's "(normal critical values)" is replaced by the rule.
+- **EViews programs (pymetrix-eviews): `for` loops step as EViews's reference says.** The body runs with the start
+  value unless it is already past the end, and the loop stops once the variable is past the end; after the loop the
+  variable holds one step past the last value, the start value when the loop ran zero times, and its value at
+  `exitloop`. The script sets that value after the loop (`i = 4  # as EViews leaves it after the loop`). Bounds and
+  steps that are not whole numbers are translated (`for !x = 0.5 to 2` runs 0.5 and 1.5; `step 0.25`), known when
+  translating or only as the program runs, with `eviews_loops.Steps(start, end, step)`, which counts start + k × step
+  without rounding drift. `eviews_loops.whole` stays for scripts translated before. Needs pymetrix 0.1.0a31, whose
+  script writer puts that line after the loop's body.
+- **EViews programs (pymetrix-eviews): division by zero gives NA.** In a series made or a statistic taken, `a/b`
+  becomes `iif(b == 0, na, a/b)` (`series q = x/(x > 3)` → `q="iif((x > 3) == 0, na, x/(x > 3))"`), so the
+  translation gives NA where EViews does; a divisor that is a nonzero number stays as written. pymetrix's own
+  expressions are unchanged (`x/0` is inf). An estimated equation's terms keep the note on the difference.
+
 ### Fixed
 
-- **Dynamic forecasts and backtests of penalised fits with a transformed left-hand side.** A `Ridge`, `Lasso` or
-  `ElasticNet` fit of `dlog(c) ~ ...` (any left-hand side the forecast must simulate) raised "no coefficient
-  covariance to draw from" in `forecast(dynamic=True)`, and so in `backtest` and the learner race. Such fits have no
-  coefficient covariance, so their simulated paths now draw the shocks only, as their analytic standard errors
-  already did, and the forecast's `meta.extra` says so ("shock uncertainty only").
+- **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
+  quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
+  on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
+  agree (slightly wider: 1.6500 rather than 1.6449 at 90% with 298 residual degrees of freedom). Checked against statsmodels'
+  `QuantReg.conf_int`.
+- **A superior predictive ability test records its chosen outturn in its provenance.** With Outturn chosen, the
+  result's details said which outturn the losses use but its provenance did not; `provenance.spec["outturn"]` now
+  does, as a backtest rescored on a common outturn records it.
+- **`fred://` reads through FRED's web service when there is an API key, and says what to do when FRED refuses the
+  anonymous download.** Since about 19 December 2026 FRED's site answers its public graph download
+  (`fredgraph.csv`) with "403 Access Denied" to programs, so `Dataset.read("fred://GDPC1")` without a key failed with a
+  bare `HTTP 403 Forbidden`. With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
+  Data → Get data… or one remembered in the keychain) `fred://` now always reads through FRED's official web service
+  (`fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal adjustment and last update,
+  kept as the series' `description`, `units` and `extra["fred"]`); a vintage (`?vintage=`) is ALFRED's real-time period
+  of that day. The values, periods, frequency, missing values, sample limits, names, sources and vintages are the same
+  as by the download. Without a key the download is still tried, and when FRED refuses it (HTTP 403, or an Access
+  Denied page) `fred://` and Get data… raise `FredDownloadRefused`: FRED refused the anonymous download; get a free key
+  and set `FRED_API_KEY` or enter it in Data → Get data… (kept for the session only unless remembered in the keychain).
+  The key is never written to provenance, a cache, a script, a project, a log or an error. ALFRED's vintage download
+  (`alfredgraph.csv`) gets the same treatment. The live FRED checks read with `FRED_API_KEY` and report the anonymous
+  downloads separately, a refusal as skipped.
+- **A data service that stops answering part-way is a failed request, not a crash.** A read that timed out escaped
+  as a bare `TimeoutError`, where every other failed request is a `ConnectionError`; so when the OECD's category
+  schemes timed out (they can take minutes and then fail), Data → Get data… could not list the OECD's dataflows at
+  all. It now says the service did not answer in time, and the dataflows are grouped by name as for a provider with
+  no categories.
+- **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
+  queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
+  own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
+  PySide6 6.6 a plain function's queued call is posted elsewhere); what the app offers is unchanged.
+- **Diebold-Mariano on nowcast backtests allows for overlapping errors.** `scores()` and `compare()` ran the test with
+  horizon 1 at every number of days, so a forecast made in the quarter before its target (2 quarters ahead: with the
+  default `days=(-180, 30)`, every day up to about 90 days before the quarter's end) ignored the overlap of
+  consecutive quarters' errors. The test now uses h, the quarters ahead (at most, at that number of days): h − 1 lags
+  in the variance and h in the Harvey-Leybourne-Newbold correction. `as_backtest().compare(...)` refused every horizon
+  of 0 days or less ("the horizon must be 1 or more") and would have taken a positive number of days as the lags; the
+  `Backtest` it gives now has a `steps` column of quarters ahead, which `compare`'s tests use. `quarters_ahead` is in
+  `pymetrix.nowcast_backtest`.
+- **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
+  `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
+  coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and
+  `backtest` raised "has no coefficient covariance to draw from". The simulated paths now carry the shocks alone: the
+  standard deviation, interval and densities reflect the residual variance only, as with `coefficients=False`, and the
+  forecast's `meta.extra["coefficients"]` says that parameter uncertainty is left out (also on the analytic route, as
+  for `gc ~ gc[-1]`, where it was already left out). A backtest records the same in its provenance
+  (`provenance.spec["parameter uncertainty"]`, with the origins where it applies unless it is all of them), and its
+  evaluation and density-score tables (`summary()`, `evaluation()`, `density_accuracy()`) add it to their notes. No
+  number computed before changes; the backtests of shrinkage fits with a plain left-hand side, which ran before, now
+  carry this provenance entry and note.
+- **The Deutsche Bundesbank's data and structures are read.** Its SDMX-CSV came in German, separated by semicolons,
+  so no observations were found; pymetrix now asks for English (`Accept-Language: en`), which gives commas and the
+  English titles, and still reads an answer separated by semicolons. A dataflow's structure (`structure("BBK/BBEX3")`)
+  is asked for in two steps, the dataflow and then its data structure, without the `/latest` version the Bundesbank
+  answers with 404, because it ignores `references=` on a dataflow.
+- **The ILO's and the UN's examples read again.** The ILO replaced its unemployment-rate dataflow with
+  `DF_UNE_2EAP_SEX_AGE_RT` (the ILO's modelled estimates, measure `UNE_2EAP_RT`), and the UN's SDG database now wants a
+  code or an empty place for each of its 15 dimensions and writes under five years as `Y0T4`
+  (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........`). The guide, the how-to page on Get data
+  and the tests use the new addresses, and the tests read the Bundesbank's, the ILO's and the UN's recorded answers.
+- **The live checks expect what the providers now publish:** the ILO's new dataflow; the UN's 15-dimension key, found
+  by searching for "SDG" (its dataflow is named "SDG Harmonized Global Dataflow"); Papua New Guinea's annual inflation
+  from the Pacific Data Hub, where Fiji has a single value in 2015-2020; the Bundesbank's structure's dimensions and
+  English title; and no units for the IMF's CPI, whose UNIT the IMF leaves empty.
+
+- **Minimum-RSS temporal disaggregation used the wrong criterion.** `chow-lin-minrss` and `litterman-minrss` chose rho
+  by minimising the low-frequency residuals' plain sum of squares, u'u, a criterion no published method uses; on
+  typical data it pushes rho to the bottom of its range (the help said "which often drives it to zero"). They now
+  minimise the GLS-weighted sum of squares u'V^-1 u, as R's tempdisagg does: for Chow-Lin with V from the AR(1)
+  correlation matrix (tempdisagg's `chow-lin-minrss-ecotrim`), for Litterman with its own covariance. Found by the
+  new check against tempdisagg (below): on its test data the old criterion gave rho 0.000002 where tempdisagg's is
+  0.7558. With soft constraints the scale of the residuals cannot be concentrated out, so there is no weighted RSS to
+  minimise: `soft=` with a min-RSS method now needs a fixed `rho` (the dialog hides *soft* for these methods).
+
+### Validation
+
+- **Temporal disaggregation against R's tempdisagg 1.2.0.** `tests/test_disaggregation_tempdisagg.py` compares
+  Chow-Lin (maximum likelihood with one and two indicators, minimum RSS and fixed rho; sums, averages, first and last
+  values; annual to quarterly and quarterly to monthly), Fernández, Litterman (maximum likelihood, minimum RSS, fixed
+  rho) and Denton-Cholette (additive and proportional) with tempdisagg's recorded output: the series (extrapolated
+  quarters included), coefficients, standard errors and rho agree to 1e-7 of the series' level and 1e-5 relative.
+  The data are synthetic and made by `tests/fixtures/reference/tempdisagg_reference.R`, which records only
+  tempdisagg's numbers (GPL-3; nothing is imported or copied). Two of tempdisagg's methods have no counterpart, and
+  the tests say so: `chow-lin-minrss-quilis` (V from the covariance matrix) and the original `denton` (pymetrix's
+  Denton is the Cholette variant).
+- **Reconciliation against the IMF QNA Manual.** `reconcile(method="denton")` reproduces Examples 6.6 and 6.9
+  (three components, their annual benchmarks and an independent quarterly total; the inputs transcribed in
+  `tests/fixtures/reference/imf_qna_2017.json`), and the two-step procedure, univariate Denton then
+  `reconcile(method="relative")`, Examples 6.7 to 6.9.
+- **At risk against R's sn, quantreg and atRisk.** `tests/test_at_risk.py` checks the skewed t's quantiles,
+  distribution function, expected shortfall and longrise and moments against R's sn 2.1.3 at the 188 skewed-t fits
+  atRisk 0.2.0 ships for the US and five more (to 1e-6 of the scale or better), and recovers those fits' quantiles;
+  the skew normal against sn's qsn; the exact quantile regression against quantreg 6.1's `rq` at seven quantiles
+  (objective to 1e-8, coefficients to 1e-6) and, with inflation at risk's constraint, against its `rq.fit.fnc`
+  (objective to 1e-7, ours never larger). The outputs are recorded by `tests/fixtures/reference/at_risk_reference.R`
+  on synthetic data; no NFCI or atRisk data are committed. Where R and atRisk are installed, a further test compares
+  with atRisk's own US example live.
+
+### Plugins
+
+- **pymetrix-r and pymetrix-text are in `[all]`.** Both are on PyPI (0.1.0a1), so `pip install "pymetrix[all]"`
+  now installs them. pymetrix-ha (numba) and pymetrix-official-stats (its QNA round needs this release) stay out for now.
+- **pymetrix-official-stats: reconciliation in the QNA round.** `QNARound(reconcile="two-step")` or `"denton"`, with
+  `compile_qna(..., controls=)` (independent quarterly current-price estimates of totals, a column named after each),
+  makes a total's components add up to its control every quarter while keeping their annual benchmarks, at current
+  prices before deflation: two-step benchmarks each aggregate by its own method then balances by relative least
+  squares (the IMF QNA Manual's Examples 6.7 and 6.8); denton benchmarks and reconciles in one step by multivariate
+  proportional Denton (Example 6.6; the indicators must be on the scale of the values, and the provenance says when
+  one is not). Both reproduce the Manual's examples through `compile_qna`. The round dialog has a *Reconcile with
+  control totals* choice, the compilation dialog *Control totals*, and the result a *Reconciliation* view.
+
+- **pymetrix-official-stats: Cholette-Dagum benchmarking in the QNA round.** `QNAAggregate(method="cholette-dagum")`
+  (and `cholette-dagum` in Compile → QNA round…) benchmarks an aggregate's indicator with core's proportional
+  Cholette-Dagum method: an AR(1) error with the IMF QNA Manual's parameter 0.84 for quarterly data, fixed rather than
+  estimated, and the historical BI ratio as the bias. The round's provenance records rho, that it is fixed, and the
+  bias. Checked through `compile_qna` against the Manual's Example 6.3 (p. 101) to the decimals printed: the sixteen
+  benchmarked quarters (2013 extrapolated), the quarterly BI ratios, the annual sums and the historical BI ratio. The
+  method was left out while the plugin supported pymetrix releases before 0.1.0a26.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

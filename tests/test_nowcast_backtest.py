@@ -65,6 +65,7 @@ def test_the_factor_model_at_fixed_parameters_is_a_direct_fit(growth):
 @pytest.mark.reference("nowcast_backtest", ref="hand calculation", what="errors and RMSE by horizon", tol="1e-12")
 def test_rmse_by_horizon_by_hand(growth):
     from pymetrix import diebold_mariano
+    from pymetrix.nowcast_backtest import quarters_ahead
 
     quarterly, monthly = growth
     bt = nowcast_backtest(Bridge("gy ~ gr + pmi"), quarterly, monthly, "gy", quarters=("2023Q1", "2024Q4"), days=(-90, 20), step=30,
@@ -82,7 +83,10 @@ def test_rmse_by_horizon_by_hand(growth):
         assert row["MAE"] == pytest.approx(np.mean(np.abs(e)), rel=1e-12)
         assert row["benchmark RMSE"] == pytest.approx(np.sqrt(np.mean(b**2)), rel=1e-12)
         assert row["relative RMSE"] == pytest.approx(np.sqrt(np.mean(e**2)) / np.sqrt(np.mean(b**2)), rel=1e-12)
-        test = diebold_mariano(e, b, 1)
+        g = n[n["days"] == d]
+        h = int(quarters_ahead(g["date"], g["quarter"]).max())  # 2 where a nowcast was made in the quarter before
+        assert h == (2 if d == -90 else 1)
+        test = diebold_mariano(e, b, h)
         assert row["DM"] == pytest.approx(test.statistic) and row["DM p-value"] == pytest.approx(test.p_value)
     assert list(scores.index) == [-90, -60, -30, 0] and scores.loc[0, "stage"] == "nowcast"  # day 30: the figure is out (lag 30)
     # the AR(1) benchmark as known on a day, by hand

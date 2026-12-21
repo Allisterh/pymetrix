@@ -13,8 +13,8 @@ Data Hub, the ABS, the Bundesbank, the ILO and the UN Statistics Division); Stat
 
 Written against the Extension API only (an ``io`` reader per URI scheme), so it could be a
 separate package. It reads the providers' public web services with the standard library:
-SDMX-CSV and SDMX-ML (structure-specific) data messages, FRED's CSV download, and the World
-Bank's JSON API. Every series records where it came from; when a provider states when its
+SDMX-CSV and SDMX-ML (structure-specific) data messages, FRED's web service (with an API key)
+or its CSV download, and the World Bank's JSON API. Every series records where it came from; when a provider states when its
 data were released or last updated, that date is the series' vintage (never the download
 time). An institution's own SDMX service (a data warehouse) is one ``register_sdmx_provider``
 call away, which is how institutional data stores are meant to connect to pymetrix.
@@ -169,6 +169,8 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
         raise ConnectionError(f"{message} ({url})") from None
     except urllib.error.URLError as exc:
         raise ConnectionError(f"could not reach {urllib.parse.urlsplit(url).netloc}: {exc.reason}") from None
+    except TimeoutError:  # the answer started but stopped coming (the OECD's category schemes): as any failed request
+        raise ConnectionError(f"{urllib.parse.urlsplit(url).netloc} did not answer within {TIMEOUT} s ({url})") from None
 
 
 def _ident(text: str) -> str:
@@ -250,38 +252,179 @@ def _fred_vintage(in_address: str | None, keyword: Any) -> str | None:
     return found[0][1] if found else None
 
 
+FRED_API = "https://api.stlouisfed.org/fred"
+FRED_KEY_PAGE = "https://fredaccount.stlouisfed.org/apikeys"
+_FRED_PAGE = 100000  # the most observations FRED's web service gives in one answer
+
+
+class FredDownloadRefused(ConnectionError):
+    """FRED (or ALFRED) refused the anonymous graph download (``fredgraph.csv``): an API key reads through FRED's web
+    service instead."""
+
+
+def fred_refused_message(sid: str, vintage: str | None = None) -> str:
+    """What a user is told when FRED refuses the anonymous download: the one message of ``fred://`` and of Data →
+    Get data…, saying how to get a key and where to give it."""
+    what = f"{sid} as of {vintage} (ALFRED)" if vintage else sid
+    return (f"FRED refused the anonymous download of {what} (HTTP 403, Access Denied): FRED's site no longer serves its "
+            "graph download (fredgraph.csv) to programs. With a FRED API key pymetrix reads the series through FRED's "
+            f"official web service instead. Get a free key at {FRED_KEY_PAGE}, then set FRED_API_KEY in the environment "
+            "or enter it in Data → Get data… (or call pymetrix.connectors.set_api_key('fred', ...)): it is kept for this "
+            "session only unless you choose to remember it in the system keychain, and never in a script, project, log "
+            "or cache.")
+
+
+def _refused(exc: ConnectionError | None, body: bytes = b"") -> bool:
+    """Whether FRED's CDN refused the anonymous download: HTTP 403, or a page (Access Denied) where the CSV should be."""
+    if exc is not None:
+        return str(exc).startswith("HTTP 403")
+    head = body[:2048].lstrip().lower()
+    return head.startswith(b"<") or b"access denied" in head
+
+
+def _fred_key() -> str:
+    from ..connectors import api_key
+
+    return api_key("fred")
+
+
+def _fred_csv(sid: str, vintage: str | None) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """A series from FRED's (or, for a vintage, ALFRED's) public graph download, which needs no key."""
+    # a vintage is ALFRED's download: FRED's own ignores vintage_date and gives the latest data
+    url = (f"https://alfred.stlouisfed.org/graph/alfredgraph.csv?id={urllib.parse.quote(sid)}"
+           f"&vintage_date={urllib.parse.quote(str(vintage))}" if vintage else
+           f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={urllib.parse.quote(sid)}")
+    try:
+        body = _get(url)
+    except FredDownloadRefused:
+        raise
+    except ConnectionError as exc:
+        if _refused(exc):
+            raise FredDownloadRefused(fred_refused_message(sid, vintage)) from None
+        raise
+    if _refused(None, body):
+        raise FredDownloadRefused(fred_refused_message(sid, vintage))
+    table = pd.read_csv(io.BytesIO(body), na_values=["."])
+    date_col = table.columns[0]
+    # ALFRED names the column by the vintage's own day, GDPC1_20200130: the day asked for, or the last release
+    # before it when the series was not released that day
+    dated = [c for c in table.columns if vintage and re.fullmatch(rf"{re.escape(sid)}_\d{{8}}", str(c))]
+    if len(dated) == 1 and sid not in table.columns:
+        table = table.rename(columns={dated[0]: sid})
+    if sid not in table.columns:
+        raise SpecificationError(f"FRED did not return {sid}: is the ID right?")
+    return pd.DatetimeIndex(pd.to_datetime(table[date_col])), table[sid].astype(float).to_numpy()
+
+
+def _fred_api(path: str, params: Mapping[str, str], key: str, sid: str) -> dict[str, Any]:
+    """One answer of FRED's web service (JSON). The key is in the request only: never in an error, a log or the
+    dataset (every message is redacted, whatever FRED's answer echoes)."""
+    from ..connectors import _redact_secrets
+
+    url = f"{FRED_API}/{path}?" + urllib.parse.urlencode({**params, "api_key": key, "file_type": "json"})
+    try:
+        body = _get(url)
+    except ConnectionError as exc:
+        said = str(exc)
+        found = re.search(r'"error_message"\s*:\s*"([^"]*)"', said)
+        reason = found.group(1).strip() if found else ""
+        if "does not exist" in reason.lower():
+            raise SpecificationError(f"FRED did not return {sid}: is the ID right? (FRED: {reason})") from None
+        if "api_key" in reason.lower() or said.startswith(("HTTP 401", "HTTP 403")):
+            raise ConnectionError(_redact_secrets(
+                f"FRED's web service refused the API key, reading {sid} ({reason or said.split(' (')[0]}): check the key set as "
+                f"FRED_API_KEY or entered in Data → Get data… (a free key is at {FRED_KEY_PAGE})", values=[key])) from None
+        raise ConnectionError(_redact_secrets(f"FRED's web service could not be read for {sid}: {said}", values=[key])) from None
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        raise ConnectionError(f"FRED's web service did not answer with JSON for {sid}") from None
+    if not isinstance(payload, dict):
+        raise ConnectionError(f"FRED's web service gave an unexpected answer for {sid}")
+    if "error_message" in payload:
+        reason = str(payload["error_message"])
+        if "does not exist" in reason.lower():
+            raise SpecificationError(f"FRED did not return {sid}: is the ID right? (FRED: {reason})")
+        raise ConnectionError(_redact_secrets(f"FRED's web service refused the request for {sid}: {reason}", values=[key]))
+    return payload
+
+
+def _fred_series_info(sid: str, key: str) -> dict[str, Any]:
+    """The series' metadata from FRED's web service (fred/series): title, units, frequency, seasonal adjustment and
+    when it was last updated."""
+    found = _fred_api("series", {"series_id": sid}, key, sid).get("seriess") or []
+    if not found:
+        raise SpecificationError(f"FRED did not return {sid}: is the ID right?")
+    return dict(found[0])
+
+
+def _fred_observations(sid: str, vintage: str | None, key: str) -> tuple[pd.DatetimeIndex, np.ndarray]:
+    """A series' observations from FRED's web service (fred/series/observations), page by page; for a vintage, the
+    data as they stood on that day (ALFRED's real-time period of one day: the last release on or before it, as
+    ALFRED's download gives). FRED's missing value, ".", is NaN, as in the download."""
+    params = {"series_id": sid, "limit": str(_FRED_PAGE)}
+    if vintage:
+        params.update(realtime_start=vintage, realtime_end=vintage)
+    rows: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        payload = _fred_api("series/observations", {**params, "offset": str(offset)}, key, sid)
+        page = list(payload.get("observations") or [])
+        rows += page
+        count = int(payload.get("count") or 0)
+        offset += len(page)
+        if not page or offset >= count:
+            break
+    if not rows:
+        raise SpecificationError(f"FRED did not return {sid}: is the ID right?")
+    dates = pd.DatetimeIndex(pd.to_datetime([r["date"] for r in rows]))
+    values = np.array([np.nan if str(r.get("value", ".")).strip() in (".", "") else float(r["value"]) for r in rows])
+    return dates, values
+
+
+def _fred_extras(info: Mapping[str, Any]) -> dict[str, Any]:
+    """What FRED's web service says of a series besides its data: kept with the series (never the key)."""
+    names = {"frequency": "frequency", "seasonal_adjustment": "seasonal_adjustment", "last_updated": "last_updated",
+             "observation_start": "observation_start", "observation_end": "observation_end"}
+    return {"fred": {mine: str(info[theirs]) for mine, theirs in names.items() if info.get(theirs)}}
+
+
 def read_fred(source: str, **kw: Any) -> Dataset:
     """``fred://ID1,ID2``; ``?vintage=YYYY-MM-DD`` gives the data as they were on that date (ALFRED); ``start=`` and
-    ``end=`` (periods, e.g. 1990Q1) keep the periods between them: FRED's download is the whole history, cut here."""
+    ``end=`` (periods, e.g. 1990Q1) keep the periods between them: FRED's answer is the whole history, cut here.
+
+    With a FRED API key (``set_api_key("fred", ...)``, ``FRED_API_KEY``, or one remembered in the keychain) the series
+    are read through FRED's web service (api.stlouisfed.org), which also gives each series' title, units, frequency,
+    seasonal adjustment and last update; the key is always preferred when there is one. Without a key, FRED's (or
+    ALFRED's) public graph download is tried; when FRED refuses it, ``FredDownloadRefused`` says how to get a key.
+    The data, the series' names, sources and vintages are the same either way; the key is never kept with them."""
     path, query = _parse_uri(source, "fred")
     ids = [i.strip().upper() for i in path.split(",") if i.strip()]
     if not ids:
         raise SpecificationError("give FRED series IDs, e.g. fred://GDPC1,UNRATE")
     vintage = _fred_vintage(query.get("vintage"), kw.get("vintage"))
+    key = _fred_key()
     columns, variables = {}, {}
     freqs = set()
     for sid in ids:
-        # a vintage is ALFRED's download: FRED's own ignores vintage_date and gives the latest data
-        url = (f"https://alfred.stlouisfed.org/graph/alfredgraph.csv?id={urllib.parse.quote(sid)}"
-               f"&vintage_date={urllib.parse.quote(str(vintage))}" if vintage else
-               f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={urllib.parse.quote(sid)}")
-        table = pd.read_csv(io.BytesIO(_get(url)), na_values=["."])
-        date_col = table.columns[0]
-        # ALFRED names the column by the vintage's own day, GDPC1_20200130: the day asked for, or the last release
-        # before it when the series was not released that day
-        dated = [c for c in table.columns if vintage and re.fullmatch(rf"{re.escape(sid)}_\d{{8}}", str(c))]
-        if len(dated) == 1 and sid not in table.columns:
-            table = table.rename(columns={dated[0]: sid})
-        if sid not in table.columns:
-            raise SpecificationError(f"FRED did not return {sid}: is the ID right?")
-        index = _from_dates(pd.DatetimeIndex(pd.to_datetime(table[date_col])))
+        info: dict[str, Any] = {}
+        if key:
+            info = _fred_series_info(sid, key)
+            dates, values = _fred_observations(sid, vintage, key)
+        else:
+            dates, values = _fred_csv(sid, vintage)
+        index = _from_dates(dates)
         freqs.add(index.freqstr)
         name = _ident(sid)
-        columns[name] = pd.Series(table[sid].astype(float).to_numpy(), index=index)
+        columns[name] = pd.Series(values, index=index)
         note = f" (ALFRED vintage as of {vintage})" if vintage else ""
         released = date.fromisoformat(vintage) if vintage else None  # ALFRED: the data as released by that date
+        more: dict[str, Any] = {}
+        if info:
+            more = {"description": str(info.get("title") or ""), "units": str(info.get("units") or ""),
+                    "extra": _fred_extras(info)}
         variables[name] = Variable(name, label=sid, source=f"FRED, Federal Reserve Bank of St. Louis: {sid}{note}", source_key=sid,
-                                   vintage=_vintage(released), retrieved=_now())
+                                   vintage=_vintage(released), retrieved=_now(), **more)
     if len(freqs) > 1:
         raise SpecificationError(f"the series have different frequencies ({', '.join(sorted(freqs))}); read them separately")
     frame = pd.DataFrame(columns)
@@ -372,7 +515,9 @@ _ALIASES = {"EUROSTAT": "ESTAT", "PDH": "SPC", "PACIFICDATA": "SPC", "AUSSTATS":
 # headers a provider's data request sends besides the User-Agent: SDMX-CSV 1.0 by content negotiation (the SDMX 2.1
 # REST standard's media type), for the providers whose URL takes no format parameter
 SDMX_CSV = "application/vnd.sdmx.data+csv;version=1.0.0"
-_HEADERS: dict[str, dict[str, str]] = {"BBK": {"Accept": SDMX_CSV}, "ILO": {"Accept": SDMX_CSV}, "UNSD": {"Accept": SDMX_CSV}}
+# (the Bundesbank answers in German, separated by semicolons, unless asked for English: BBK_TITLE_ENG and commas)
+_HEADERS: dict[str, dict[str, str]] = {"BBK": {"Accept": SDMX_CSV, "Accept-Language": "en"}, "ILO": {"Accept": SDMX_CSV},
+                                       "UNSD": {"Accept": SDMX_CSV}}
 # a provider's licence or terms of use, kept as the dataset's ``meta.license`` (providers not listed: their own sites')
 SDMX_TERMS = {
     "SPC": "Pacific Data Hub terms of use (pacificdata.org/terms-of-use); attribute the Pacific Community (SPC) and the "
@@ -434,7 +579,7 @@ def _sdmx_error(body: bytes) -> str | None:
 # The Bundesbank names them BBK_UNIT and BBK_UNIT_MULT, and a series' English title BBK_TITLE_ENG.
 _UNIT_ATTRIBUTES = ("UNIT_MEASURE", "UNIT", "BBK_UNIT")
 _MULT_ATTRIBUTES = ("UNIT_MULT", "BBK_UNIT_MULT")
-_TITLE_ATTRIBUTES = ("TITLE", "BBK_TITLE_ENG")
+_TITLE_ATTRIBUTES = ("TITLE", "BBK_TITLE_ENG", "BBK_TITLE")  # BBK_TITLE: the Bundesbank's German answer
 
 
 def _attribute(names: tuple[str, ...], *levels: Mapping[str, Any]) -> str:
@@ -487,7 +632,10 @@ def _units(s: dict[str, Any], noun: str) -> tuple[str, int]:
 
 
 def _series_from_csv(body: bytes, n_dims: int | None) -> tuple[list[dict[str, Any]], date | None]:
-    rows = list(csv.DictReader(io.StringIO(body.decode("utf-8-sig"))))
+    text = body.decode("utf-8-sig")
+    first = text.split("\n", 1)[0]
+    delimiter = ";" if first.count(";") > first.count(",") else ","  # the Bundesbank's SDMX-CSV is separated by semicolons
+    rows = list(csv.DictReader(io.StringIO(text), delimiter=delimiter))
     if not rows or "TIME_PERIOD" not in rows[0] or "OBS_VALUE" not in rows[0]:
         raise SpecificationError("the response is not SDMX-CSV data (no TIME_PERIOD and OBS_VALUE columns)")
     header = list(rows[0])

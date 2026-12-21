@@ -10,6 +10,7 @@ from scipy import integrate
 from scipy import stats as sps
 
 from pymetrix import Dataset
+from pymetrix.stats import dynamic_quantile, kupiec
 from pymetrix_finance import RiskForecast, value_at_risk
 from pymetrix_finance import risk
 
@@ -51,7 +52,8 @@ def test_the_backtests_by_hand():
     hits = rng.random(1000) < 0.02  # too many violations for 1% VaR
     p = 0.01
     n, x = len(hits), int(hits.sum())
-    lr, pval = risk.kupiec(hits, p)
+    pof = kupiec(hits, p)
+    lr, pval = pof.statistic, pof.p_value
     by_hand = -2 * ((n - x) * np.log(1 - p) + x * np.log(p) - (n - x) * np.log(1 - x / n) - x * np.log(x / n))
     assert lr == pytest.approx(by_hand, rel=1e-12) and pval < 0.05
     ch = risk.christoffersen(hits, p)
@@ -69,7 +71,8 @@ def test_the_backtests_by_hand():
                    - xl(counts[0, 0], 1 - pi01) - xl(counts[0, 1], pi01) - xl(counts[1, 0], 1 - pi11) - xl(counts[1, 1], pi11))
     assert ch["LR_ind"] == pytest.approx(lr_ind, rel=1e-10)
     var = np.abs(rng.normal(2, 0.3, 1000))
-    dq, p_dq, k = risk.dynamic_quantile(hits, var, p)
+    dqt = dynamic_quantile(hits, var, p)
+    dq, p_dq, k = dqt.statistic, dqt.p_value, dqt.df
     import statsmodels.api as sm
 
     hit = hits.astype(float) - p

@@ -46,7 +46,8 @@ see [Get data](pymetrix:topic/get-data). (Until 0.1.0a30 these steps were in Bro
    same way.
 7. DBnomics (Source: DBnomics) gathers other providers' series. Search finds datasets; double-click one (or open it
    in the tree, under its provider) to list its series, such as those of `IMF/CPI`. Its dimensions in the tree
-   (Reference Area › Fiji) narrow the series listed.
+   (Reference Area › Fiji) narrow the series listed. Choosing a dataset (or anything inside it) sets Source to that
+   dataset, so a search such as `fiji all items` finds its series; Source All datasets searches every dataset again.
 8. The Source facet ABS (the Australian Bureau of Statistics), BBK (the Deutsche Bundesbank), ILO (ILOSTAT) or UNSD
    (the UN Statistics Division: the SDG Global Database and UNdata) lists that provider's dataflows in the same way.
 
@@ -68,7 +69,7 @@ fx = Dataset.read(address)                                           # monthly: 
 A code you know is read directly, and periods and options go after `?`:
 
 ```python
-gdp = Dataset.read("fred://GDPC1")                                   # quarterly; no key needed to read by ID
+gdp = Dataset.read("fred://GDPC1")                                   # quarterly; with FRED_API_KEY set, by FRED's web service
 wb = Dataset.read("worldbank://NY.GDP.MKTP.CD?country=WSM;TON")         # a panel by country and year
 found = connectors.search("worldbank", "gdp")                        # NY.GDP.MKTP.CD first
 connectors.to_frame(found)[["code", "title"]]
@@ -87,7 +88,7 @@ Australia's CPI comes from the Australian Bureau of Statistics, and unemployment
 
 ```python
 au_cpi = Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")              # all groups CPI, eight capital cities, quarterly
-une = Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")
+une = Dataset.read("sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15")
 une.names                                                            # ['aus', 'nzl']: named by the country
 au_cpi.meta.license                                                  # CC BY 4.0: attribute the Australian Bureau of Statistics
 ```

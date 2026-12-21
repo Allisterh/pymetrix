@@ -88,7 +88,7 @@ fit = Equation("c ~ y + c[-1]").fit(data)
 fit.params.values, fit.params.se, fit.params.cov   # arrays, in fit.params.names order
 fit.params["y"]                                    # one coefficient
 fit.params.to_frame()                              # coefficients and standard errors (DataFrame)
-fit.params.interval(0.05)                          # 95% intervals (normal critical values)
+fit.params.interval(0.05)                          # 95% intervals, on the summary's distribution (below)
 fit.summary().to_frame()                           # the summary table as a DataFrame
 fit.stats["r2"], fit.stats["aic"]                  # statistics: see fit.stats.keys()
 fit.resid, fit.fitted                              # Series indexed by period (and entity)
@@ -107,6 +107,13 @@ hd = var.historical_decomposition()                # each shock's contribution t
 hd.contributions["y"], hd.baseline, hd.shocks; hd.plot(["y"])
 data = data.with_series(u=fit.resid)               # keep a result as a series
 ```
+
+`params.interval(alpha)` is the estimate plus or minus a critical value times the standard error, and the critical
+value comes from the distribution the summary's p-values use: Student's t on the fit's residual degrees of freedom
+(`fit.stats["df_resid"]`) for least squares (OLS, WLS, IV, NLS, Cochrane-Orcutt, Prais-Winsten, panel least squares),
+quantile and robust regression, MIDAS and a statsmodels result that reports t; the normal elsewhere (maximum
+likelihood: Logit, Probit, Poisson, ARMA, GARCH, state space). For least squares this is statsmodels' `conf_int()`.
+Posterior and bootstrap draws give the quantiles of the draws.
 
 Any `Table` converts with `.to_frame()`; any `Dataset` has `.frame`.
 
@@ -313,6 +320,23 @@ Its standard errors are statsmodels' own: its HAC covariance, for one, has no sm
 unless `use_correction=True`, while pymetrix's has (they agree when it is on). To match statsmodels'
 default instead, `OLS(cov="hac", hac_correction=False)` (and `IV(...)`) leaves the n / (n - k) factor out.
 
+### Products and sums in a formula
+
+In a formula, `a*b` is one regressor, the product of `a` and `b`, as Stata's `c.a#c.b`. R and patsy read `a*b` as
+`a + b + a:b`, the main effects and the product; for that meaning write `a + b + a*b` (pymetrix has no `:`, the
+product is `*`). Every product of two series in a formula gives a note saying so, a `FormulaWarning`: in a script it is
+printed as a warning when the equation is made, and each fit keeps it in its provenance
+(`fit.provenance.warnings`), so the summary's **Warnings** line, the result's window in the app and reports show it
+too. With the main effects already in the formula (`y ~ a + b + a*b`) the note says only that the fit is R's. In the
+same way, `(a + b)` in parentheses is one regressor, their sum, with one coefficient, and says so. A number times a
+series (`2*a`) is one series and gives no note.
+
+```python
+fit = Equation("y ~ a*b").fit(data)        # FormulaWarning: a*b ... is one regressor, the product ... write a + b + a*b
+fit = Equation("y ~ a + b + a*b").fit(data)  # R's y ~ a*b, that is y ~ a + b + a:b
+fit.provenance.warnings                     # the note, kept with the fit
+```
+
 ### Regressions without a formula
 
 Code that runs many small regressions (in a loop, a simulation, a model-building routine) can skip the formula and
@@ -360,11 +384,14 @@ HAC only on time series) and the same provenance on the arrays themselves.
 ### Breusch-Godfrey without a constant
 
 `fit.test("breusch_godfrey", lags=p)` regresses the residuals on the equation's own regressors and their lags 1 to p
-over all n observations, with the lags before the first one set to zero, and reports n R-squared, R-squared measured
-about the residuals' mean (Breusch 1978; Godfrey 1978; Greene, *Econometric Analysis*, 8th ed., chapter 20). When the
-equation has a constant, statsmodels gives the same number. When it has none they differ:
-statsmodels' `acorr_breusch_godfrey` always adds a constant to the auxiliary regression. `auxiliary_constant=True`
-does the same, and matches statsmodels; with a constant in the equation it changes nothing. In the app: Test → Run
+over all n observations, with the lags before the first one set to zero, and reports n R-squared (Breusch 1978;
+Godfrey 1978; Greene, *Econometric Analysis*, 8th ed., chapter 20). With a constant in the equation, R-squared is
+measured about the residuals' mean, and statsmodels gives the same number. Without one, the auxiliary regression has
+no constant either and R-squared is uncentred (1 − e'e / u'u): the score form of the LM test, and what Stata's
+`estat bgodfrey` gives after `regress, noconstant` (since 0.1.0a30; before, R-squared was measured about the mean
+there too: on `sample_macro`, `dc ~ dy - 1` with 4 lags gives 22.92, where it gave 20.97). statsmodels'
+`acorr_breusch_godfrey` always adds a constant to the auxiliary regression. `auxiliary_constant=True` does the same,
+and matches statsmodels; with a constant in the equation it changes nothing. In the app: Test → Run
 test, Breusch-Godfrey, **Add a constant to the auxiliary regression** under Test settings.
 
 The result's details give the F form too (`res.details["F"]`, `"F df"`, `"F p-value"`): the F test that the lags'
@@ -898,6 +925,31 @@ model_confidence_set({n: b.losses("gdp", 1, "crps") for n, b in backtests.items(
 forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Evaluate → Compare many forecasts…)
 bt.estimation_samples()                    # each origin's refit: first and last period, rows used
 ```
+
+**Calibration and the tails.** A calibrated density forecast's PITs are uniform. Forecasts h steps ahead overlap, so
+their PITs are correlated up to h − 1 lags even when the model is right, and tests that assume independence
+(chi-squared, Berkowitz) then overstate the evidence. **Forecast → Evaluate → Density calibration tests…** gives the
+tests that allow for it and the tail-weighted scores (help topic *Evaluating density forecasts*):
+
+```python
+bt.plot_pit(["gdp"], horizon=4)            # the PIT histogram with each bin's 90% band if calibrated
+bt.pit_histogram("gdp", 4)                 # counts, heights and bands (binomial one step ahead, long-run variance beyond)
+bt.density_calibration()                   # p-values: chi-squared, Rossi-Sekhposyan KS and CvM, Knüppel, Berkowitz
+bt.density_calibration(interval=(0, 0.25)) # Rossi-Sekhposyan over the lower tail of the PITs (bootstrapped)
+bt.knuppel("gdp", 4)                       # Knüppel (2015): the first four raw moments of sqrt(12)(PIT - 1/2)
+bt.rossi_sekhposyan("gdp", 4, statistic="cvm")   # block multiplier bootstrap beyond one step
+bt.weighted_accuracy(threshold=0.0)        # Gneiting-Ranjan quantile-weighted CRPS (left, right, centre, tails) and below 0
+bt.compare(other, "gdp", 4, loss="crps left")    # which model forecasts the lower tail better
+```
+
+The same functions take any PITs and densities: `pymetrix.stats.knuppel(pit, horizon=4)`, `rossi_sekhposyan`,
+`pit_uniformity`, `pit_histogram`, and the weighted CRPS as `crps_normal(y, mean, sd, weight="left")`,
+`crps_sample(y, draws, threshold=0.0)`, `crps_mixture(...)` or `crps_quantiles(y, quantiles)`. An at-risk
+backtest's predictive distributions (any `fit=`) are scored the same way, and a quantile bridge's nowcast backtest
+carries its skewed-t densities into `as_backtest()`, so the same tests apply to quantile nowcasts, allowing for the
+quarters ahead. A logit or probit backtest's PIT histogram is Czado, Gneiting and Held's
+non-randomised PIT of the 0/1 outcomes. With a few dozen forecasts the tests have little power, and the bootstrapped
+ones reject somewhat too often beyond one step ([validation](validation.md) gives the Monte Carlo).
 
 Backtests compared, pooled or ranked must score each target against the same outturn. If one was scored against
 the first release and another against the latest data, `compare`, `encompasses`, `spa`, `combine_forecasts` and
@@ -1465,9 +1517,21 @@ Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                      # the Pacific
 Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX,M.FJ.PCPI_PC_CP_A_PT")  # DBnomics: PROVIDER/DATASET/SERIES
 Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")                     # the Australian Bureau of Statistics: the CPI
 Dataset.read("sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01")               # the Deutsche Bundesbank: US dollars per euro
-Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
-Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.<5Y")  # the UN's SDG Global Database
+Dataset.read("sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
+Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........")  # the UN's SDG database: all 15 dimensions
 ```
+
+**FRED and an API key.** With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
+Data → Get data…, or one remembered in the system keychain) `fred://` reads through FRED's official web service
+(`api.stlouisfed.org`: `fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal
+adjustment and last update, kept as each series' `description`, `units` and `extra["fred"]`). A key, when there is one,
+is always used: the web service is FRED's supported route and gives the metadata. The data, names, sources and vintages
+are the same as by the download; a vintage (`?vintage=`) is ALFRED's real-time period of that one day. Without a key
+pymetrix tries FRED's public graph download (`fredgraph.csv`; ALFRED's `alfredgraph.csv` for a vintage). Since
+December 2026 FRED's site refuses that download to programs (HTTP 403, Access Denied); `fred://` then raises
+`FredDownloadRefused` (a `ConnectionError`) saying so: get a free key at fredaccount.stlouisfed.org/apikeys and set
+`FRED_API_KEY` or enter it in Data → Get data… (kept for the session only, unless **Remember in the system keychain** is
+ticked). The key is never written to a dataset's provenance, a cache, a script, a project, a log or an error message.
 
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the
 provider's titles, and record their source. When the provider says when the data were
@@ -1539,14 +1603,19 @@ publishes none, or they put nearly everything in one folder, the dataflows are g
 (Eurostat's `nama_`, `prc_`), else listed by name. A long World Bank topic or source has a folder for each
 indicator-code prefix (`NY.`, `SL.`, `SP.`…), and the World Bank's countries are chosen in their own list (none: all
 of them). DBnomics browses its providers, their folders and datasets, then a dataset's dimensions (a code of one
-narrows the series listed); double-clicking a dataset lists its series. Once a dataflow is chosen, the box above its
+narrows the series listed); double-clicking a dataset lists its series. Choosing a dataset in the tree, or any node
+inside one (a dimension, a code, a series), or opening a dataset found, points DBnomics' **Source** facet at that
+dataset ("Series of Consumer Price Index (CPI) (IMF/CPI)"), so a search then finds its series by DBnomics' own search
+of the dataset, as `connectors.search("dbnomics", ..., source="IMF/CPI")` does; choosing a provider, or Source **All
+datasets**, searches every provider's datasets again. Once a dataflow is chosen, the box above its
 dimensions finds codes by the words of their names and descriptions (`united states`, `current account`), each list
 keeping only its codes that hold them and the codes chosen. A dimension whose codes cannot be loaded says why and
 takes codes typed with `+` between them. (Browse series…, in File until 0.1.0a30, did this.)
 
 FRED's search uses its web service, which needs a free API key: set `FRED_API_KEY`, or type it
-in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID needs
-none. A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
+in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID
+uses the key too, through FRED's web service; without one it tries FRED's public download, which FRED now refuses to
+programs (see above). A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
 the project and a result's provenance leave it out, so replaying the step (or opening the project elsewhere) uses
 `FRED_API_KEY` or `connectors.set_api_key` there. Typed code that holds a key as text is recorded with `None` in its
 place, and errors and problem reports show `***` for any key, `api_key=`/`token=` value or Authorization header. Searches are kept for a day and lists of categories, indicators, dataflows and
@@ -1569,11 +1638,11 @@ Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesb
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
 Real-Time Data Set (`philly://`), and those plugins add, such as a PSETS database (`pymetrix-psets`); Statistics
 Canada and the Bank of Canada have none yet and are read by code. The dialog holds a source picker, a tree to browse
-(for stores with one), a search box with the source's facets and their counts, a results table a page at a time
-(**More results**), a metadata pane, and a basket of the series chosen. Selecting a series shows what `Dataset.read`
-would bring before anything is read: title, units, frequency, first and last observation, last update, the source and
-its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX dataflow shows its dimensions instead;
-choose codes for each and **Add key to basket**.
+(for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
+results table a page at a time (**More results**), a metadata pane, and a basket of the series chosen. Selecting a
+series shows what `Dataset.read` would bring before anything is read: title, units, frequency, first and last
+observation, last update, the source and its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX
+dataflow shows its dimensions instead; choose codes for each and **Add key to basket**.
 
 Each series in the basket has a short name made from its code (`PCPI_LOC.M` → `pcpi_loc_m`), which can be edited
 before reading. **Read** records one ordinary `Dataset.read` step for each address, as File → Load from connector…
@@ -1732,6 +1801,22 @@ make (a model an add-in reads, the series a database fills) is given with `objec
 expects it under that name, and steps mode puts it in the session. A `while` loop in steps mode stops after 10,000
 passes (`run(while_cap=...)`).
 
+A loop over numbers steps as EViews's Command and Programming Reference describes it (Control of Execution, the FOR
+loop): the body runs with the start value unless that is already past the end, then the control variable grows by the
+step, and the loop stops once it is past the end. So after the loop the variable holds one step past the last value
+(`!i` is 4 after `for !i = 1 to 3`), the start value when the loop ran zero times (`for !i = 3 to 1` leaves 3), and
+its value at `exitloop` when the loop was left. Bounds and steps need not be whole numbers: `for !x = 0.5 to 2` runs
+0.5 and 1.5, `step 0.25` works, and a bound known only when the program runs is used as it is. Whole numbers known
+when translating give `for i in range(1, 4):` and `i = 4` after it; anything else counts with
+`eviews_loops.Steps(start, end, step)`, which computes start + k × step (no rounding error builds up, so
+`for !x = 0 to 0.3 step 0.1` runs four times; EViews adds the step each pass, and its reference warns that such a step
+can stop a loop a pass early).
+
+In a series made or a statistic taken (`series`, `genr`, `frml`, `@mean(...)`), a division gives NA where its divisor
+is 0, as in EViews: `series q = x/(x > 3)` becomes `q="iif((x > 3) == 0, na, x/(x > 3))"`. pymetrix's own
+expressions are unchanged (`x/0` is inf there, 0/0 NaN), so only the translation writes the `iif`. A divisor that is a
+nonzero number is left as it is; in an estimated equation's terms the report notes the difference instead.
+
 In the app (with `pymetrix-eviews`), **File → Translate EViews program…** asks for the program, the workfile data its `wfopen` opens and its
 arguments. The translation opens in the **EViews translation** panel (View → EViews translation):
 
@@ -1859,7 +1944,8 @@ TemporalDisaggregation("gdp ~ 1", method="denton").fit(annual, quarterly)   # sm
 
 Methods:
 
-- `chow-lin` (rho by maximum likelihood) and `chow-lin-minrss`
+- `chow-lin` (rho by maximum likelihood) and `chow-lin-minrss` (rho minimising the GLS-weighted residual sum of
+  squares, R tempdisagg's `chow-lin-minrss-ecotrim`; exact constraints only, unless rho is fixed)
 - `fernandez`
 - `litterman` and `litterman-minrss` (a random walk with AR(1) increments)
 - `denton` and `denton-additive`
@@ -1905,7 +1991,11 @@ rec.diagnostics()        # each component's adjustments, and the gaps before and
 quarterly = quarterly.with_series(cons=rec.series["cons"], inv=rec.series["inv"])
 ```
 
-`method="least-squares"` moves each value in proportion to its size. `method="weighted"` instead gives each
+`method="least-squares"` moves each value in proportion to its size. `method="relative"` moves each value by about
+the same percentage (its adjustment's standard deviation is proportional to its size, so large components take most
+of each gap): it is the IMF QNA Manual's balancing step, the second of its two-step reconciliation, applied to
+components first benchmarked one by one with `TemporalDisaggregation(method="denton")` (Examples 6.7 and 6.8).
+`method="weighted"` instead gives each
 component's adjustments a constant variance, its weight, whatever its level and sign: a component that enters with a
 negative sign, such as imports, moves as one with a positive sign would, and `weights=` says what share of each gap
 a component takes (equal weights give the smallest adjustments in the ordinary sense, the minimum-norm one):
@@ -2038,7 +2128,11 @@ revised, so the evaluation is pseudo-real-time. `nowcast_tracking` chains the mo
 news from day to day (a factor model's, a bridge equation's or a MIDAS model's), so
 every change in the nowcast is accounted for by the figures published in between,
 revisions and, on days the model is re-estimated, the new parameters; the parts add up
-to the change exactly. `plot_news_flow` draws that
+to the change exactly. Diebold-Mariano in `bt.scores()` and `bt.compare()` (and `bt.as_backtest().compare(...)`)
+counts how many quarters ahead each nowcast is (1 for a nowcast inside its quarter or a backcast after it, 2 for a
+forecast made in the quarter before, ...): errors h quarters ahead overlap from one quarter to the next, so the variance
+allows for h − 1 lags and the Harvey-Leybourne-Newbold correction uses that h; `as_backtest()` keeps it in a `steps`
+column, since its horizon counts days. `plot_news_flow` draws that
 news flow by group, indicator, component or kind (`by=`), the parts beyond the largest
 `top=` as "other", so each day's bars add up to its step; `plot_waterfall` goes from
 the first nowcast to the last, and `contributions_table` gives the numbers.
@@ -2172,8 +2266,9 @@ jobs:
           git push
 ```
 
-Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Reading data from FRED by
-ID needs no key; `read_vintages` and FRED's search do.
+Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Give the job
+`FRED_API_KEY` (as above): `read_vintages` and FRED's search need it, and reading FRED series by ID uses it, since FRED's
+site refuses its public download to programs such as a CI runner.
 
 #### More nowcasting models: quantiles, targeted predictors, weekly data, a mixed-frequency BVAR
 
@@ -2205,7 +2300,7 @@ each of `quantiles` (which must include 0.05, 0.25, 0.75 and 0.95); the indicato
 with `form="umidas"` as each month of the quarter (`gr_m1`, `gr_m2`, `gr_m3`), the missing months forecast first by
 AR models as a bridge does. Put financial conditions in as any indicator (a weekly index such as the NFCI through
 `weekly_to_monthly`). Each quarter's quantiles are sorted where they cross and matched by a skewed t, as
-`growth_at_risk` does (Adrian, Boyarchenko and Giannone 2019): `at_risk()` gives growth at risk and the expected
+`at_risk` does (Adrian, Boyarchenko and Giannone 2019): `at_risk()` gives growth at risk and the expected
 shortfall, `density()` the density, `knot_gap` how closely the skewed t meets the quantiles. In `nowcast_backtest`
 each nowcast keeps its quantiles and skewed t (`densities`); `quantile_scores`, `density_scores` and `pit` score them.
 
@@ -2939,18 +3034,38 @@ lp.fit_smooth(data, penalty=0)          # no penalty: the ordinary local project
 All horizons are estimated together on the periods where every horizon is observed. `order=2` (the default) shrinks
 towards a straight line in the horizon, `order=1` towards a constant.
 
-## Growth at risk
+## At risk: growth, inflation and unemployment
 
 ```python
-gar = growth_at_risk(data, "dlog(gdp)*400", ["nfci", "dlog(gdp)*400"], horizons=(1, 4))
-gar.summary()                      # the quantile regressions: how conditions move each quantile of future growth
+gar = at_risk(data, "dlog(gdp)*400", ["nfci", "dlog(gdp)*400"], horizons=(1, 4))
+gar.summary()                      # the quantile regressions: how conditions move each quantile of the future outcome
 gar.at_risk(4)                     # by period: growth at risk (5%), expected shortfall and the median, a year ahead
-gar.quantiles(4); gar.density("2008Q4", 4); gar.plot()
+gar.risk(4)                        # both tails, expected longrise, downside and upside entropy
+gar.probability(4, below=0)        # the chance of negative average growth over the year
+gar.moments(4); gar.term_structure("at risk"); gar.quantiles(4); gar.density("2008Q4", 4); gar.plot()
+gar.predictive("2008Q4", 4)        # the fitted distribution itself (a Predictive): quantile, cdf, pdf, crps, sample
 ```
 
-Future growth (averaged over the next h periods) is regressed on today's conditions at the 5%, 25%, 50%, 75% and 95%
-quantiles; each period's predicted quantiles are matched by a skewed t (Adrian, Boyarchenko and Giannone 2019), which
-gives the whole predictive distribution. **Estimate → VARs and local projections → Growth at risk…** in the app.
+The future outcome (by default averaged over the next h periods; `future="point"` for its value h periods ahead,
+`"change"` for the change to it) is regressed on today's conditions at the 5%, 25%, 50%, 75% and 95% quantiles, sorted
+where they cross; each period's quantiles are matched by a distribution (Adrian, Boyarchenko and Giannone 2019), which
+gives the whole predictive distribution. `fit=` is the skewed t of Azzalini and Capitanio (the default), `"skewnormal"`,
+`"normal"` or `"interpolated"` (the quantiles joined by a monotone spline with normal tails). The distribution is matched
+to the 5, 25, 75 and 95% quantiles by default, or to any four or more of those estimated (`quantiles=(0.1, 0.25, 0.5,
+0.75, 0.9)` gives the IMF's 10/25/75/90). `tail=` picks what `at_risk()` reports: `"lower"` (growth), `"upper"`
+(unemployment) or `"both"` (inflation).
+
+Inflation at risk usually constrains the regressions: `restrictions="lag + expectations = 1"` and
+`bounds={"lag": (0, 1), "expectations": (0, 1)}` solve each quantile regression exactly as a linear programme with
+those constraints (the standard errors are not adjusted for them; bootstrap for bands). `mode={"latest": 2.0}` holds
+the latest period's mode at a value (a scenario's central path).
+
+`bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (at least the horizon) and
+refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` give percentile bands. `gar.backtest(data,
+("2005Q1", "2019Q4"))` refits at each origin on what was known then (or a rolling `window=`) and scores each predictive
+distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
+the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
+tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
 
 ## Bayesian single equations
 
@@ -6578,6 +6693,8 @@ names that stay put as pymetrix changes:
   server), `Report.ai_use(lines)`, and the `ai_use` group, where `AIUseNote(name, lines)` adds a plugin's sentences
   about how AI was used (`lines(session)`: an assistant's questions, its model and what it was sent), as the
   assistant plugin does
+- (API 1.19) the hit tests of quantile forecasts, `kupiec(hits, level)` and `dynamic_quantile(hits, quantile, level)`,
+  each returning a `TestResult`, as pymetrix-finance's VaR backtests use them
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

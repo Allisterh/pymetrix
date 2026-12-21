@@ -592,7 +592,7 @@ class _Values:
         if name in _STATISTICS:
             text = self.raw_args()
             page = self.tr._page()
-            inner = self.tr.expression(text, self.at, page)
+            inner = self.tr.expression(text, self.at, page, data=True)
             self.static = False
             fn = _STATISTICS[name]
             note = f"{name} over the page's sample when the line runs, missing values skipped"
@@ -1173,7 +1173,7 @@ class Flow:
             if "$" in re.sub(r'"[^"]*"', "", n.st.text):
                 raise _left(_DOLLAR)
             if n.kind == "for":
-                header, note = self.for_header(n.st)
+                header, note = self.for_header(n.st, n)
             elif n.kind == "while":
                 code, _, kind, notes = tr.program_value(n.st.rest, n.st.rest_at)
                 header, note = While(code), "; ".join(notes)
@@ -1193,7 +1193,8 @@ class Flow:
         tr = self.tr
         assigned = _assigned([n], self.subs)
         self._unknown(assigned)
-        o = Outcome(n.st, NOTE if note else TRANSLATED, note, [header], file=n.file, kind=n.kind)
+        o = Outcome(n.st, NOTE if note else TRANSLATED, note, list(header) if isinstance(header, list) else [header],
+                    file=n.file, kind=n.kind)
         loop = n.kind in ("for", "while")
         self.loops += loop
         with self._runtime():
@@ -1225,7 +1226,41 @@ class Flow:
             o.status = NOTE
         return o
 
-    def for_header(self, st: Statement) -> tuple[Any, str]:
+    def _number_loop(self, var: str, start: tuple[str, Any], end: tuple[str, Any], step: tuple[str, Any] | None,
+                     exits: bool) -> list[Any]:
+        """``for !i = start to end [step k]`` as EViews steps it (EViews's Command and Programming Reference, "Control
+        of Execution"): the body runs with the start value unless it is already past the end, then the control
+        variable grows by the step and the loop stops once it is past the end. So the variable is left one step past
+        the last value (the start value when the loop ran zero times, its value at exitloop when it was left), and the
+        bounds need not be whole numbers (0.5 to 2 runs 0.5 and 1.5). Whole numbers known now give ``range`` and the
+        value after it; anything else counts with ``eviews_loops.Steps`` (start + k * step, no rounding drift)."""
+        from fractions import Fraction
+
+        def literal(b: tuple[str, Any] | None) -> Fraction | None:
+            if b is None:
+                return Fraction(1)
+            code, value = b
+            if re.fullmatch(r"-?\d+(\.\d*)?", code):
+                return Fraction(code)
+            return None
+
+        lo, hi, k = literal(start), literal(end), literal(step)
+        if k == 0:
+            raise _error("a for loop's step is 0")
+        if lo is not None and hi is not None and k is not None and not exits and all(x.denominator == 1 for x in (lo, hi, k)):
+            a, b, d = int(lo), int(hi), int(k)
+            passes = max(0, (b - a) // d + 1)
+            stop = b + (1 if d > 0 else -1)
+            iterable = f"range({a}, {stop})" if d == 1 else f"range({a}, {stop}, {d})"
+            after = a + passes * d
+            why = "one step past the end" if passes else "the start value: the loop runs zero times"
+            return [For(var, iterable), Code(f"{var} = {after}  # as EViews leaves it after the loop: {why}", (var,))]
+        loop = self.tr._name(f"{var}_steps", f"the steps of control {var}")[0]
+        args = [start[0], end[0]] + ([step[0]] if step is not None else [])
+        return [Code(f"{loop} = eviews_loops.Steps({', '.join(args)})", (loop,)), For(var, loop),
+                Code(f"{var} = {loop}.after  # as EViews leaves it: one step past the end, or where exitloop left it", (var,))]
+
+    def for_header(self, st: Statement, node: Node | None = None) -> tuple[Any, str]:
         from .data import _UNKNOWN, _Py
 
         tr = self.tr
@@ -1251,36 +1286,7 @@ class Flow:
             elif v.kind not in ("control", "scalar"):
                 raise _error(f"{m.group(1)} is a {v.kind}, not a number")
             var = tr.py[key].name
-            start, end, step = bounds
-
-            def as_int(b: tuple[str, Any], what: str) -> str:
-                code, value = b
-                if re.fullmatch(r"-?\d+", code):
-                    return code
-                if value is not _UNKNOWN and isinstance(value, (int, float)) and not float(value).is_integer():
-                    raise _left(f"a for loop over numbers that are not whole ({code}) is not translated: Python's range "
-                                "counts in whole numbers")
-                if value is not _UNKNOWN and isinstance(value, (int, float)) and float(value).is_integer():
-                    return f"int({code})" if not re.fullmatch(r"len\(.*\)", code) else code
-                if re.fullmatch(r"len\(.*\)", code):
-                    return code
-                # known only when the program runs: checked then (int() would cut 2.5 to 2)
-                if "a bound known only when the program runs is checked then: it must be a whole number" not in notes:
-                    notes.append("a bound known only when the program runs is checked then: it must be a whole number")
-                return f"eviews_loops.whole({code}, {what!r})"
-
-            s, e = as_int(start, "start"), as_int(end, "end")
-            if step is None:
-                stop = str(int(e) + 1) if re.fullmatch(r"-?\d+", e) else f"{e} + 1"
-                return For(var, f"range({s}, {stop})"), "; ".join(notes)
-            k = as_int(step, "step")
-            if re.fullmatch(r"-?\d+", k):
-                if int(k) == 0:
-                    raise _error("a for loop's step is 0")
-                d = 1 if int(k) > 0 else -1
-                stop = str(int(e) + d) if re.fullmatch(r"-?\d+", e) else f"{e} {'+' if d > 0 else '-'} 1"
-                return For(var, f"range({s}, {stop}, {k})"), "; ".join(notes)
-            return For(var, f"range({s}, {e} + (1 if {k} > 0 else -1), {k})"), "; ".join(notes)
+            return self._number_loop(var, *bounds, exits=_exits(node)), "; ".join(notes)
         m = re.fullmatch(r"\s*(%[A-Za-z_]\w*)\s+(.*)", text, re.S)
         if m:
             key = m.group(1).lower()
@@ -1374,3 +1380,16 @@ def _shared(body: tuple[Any, ...], sub: _Sub) -> tuple[str, ...]:
                     names.append(n)
     return tuple(names)
 
+
+
+def _exits(node: Node | None) -> bool:
+    """Whether a loop's body has an exitloop (in a nested loop too: then the value after it is worked out as it runs)."""
+    if node is None:
+        return True
+    stack = list(node.body) + list(node.orelse)
+    while stack:
+        n = stack.pop()
+        if n.kind == "plain" and n.st.kind == "command" and n.st.word == "exitloop":
+            return True
+        stack += list(n.body) + list(n.orelse)
+    return False

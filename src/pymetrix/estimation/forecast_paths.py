@@ -259,6 +259,11 @@ SIMULATED_POINT_NOTE = ("The forecast is the deterministic path, every future sh
                         "paths' mean; se and the interval are from the same paths.")
 
 
+NO_COVARIANCE_NOTE = ("not drawn: the fit has no coefficient covariance (a shrinkage fit such as Lasso, Ridge or "
+                      "ElasticNet has no standard errors), so parameter uncertainty is left out: the forecast's spread "
+                      "is the shocks' alone")
+
+
 def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float, z: float, uncertainty: str,
                      draws: int | None, seed: int | None, errors: str, coefficients: bool,
                      unseen: str) -> tuple[pd.DataFrame, dict[str, Any]]:
@@ -281,6 +286,8 @@ def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float
             point = fit.predict(data, span, dynamic=True).reindex(point.index)
         about = {"point": "mean", "intervals": "analytic",
                  "uncertainty": SHOCKS_AND_PARAMETERS if uses_cov else SHOCKS_ONLY}
+        if coefficients and not uses_cov:
+            about["coefficients"] = NO_COVARIANCE_NOTE
         return pd.DataFrame({"forecast": point, "se": se, "lower": point - z * se, "upper": point + z * se}), about
     if effects_in:
         raise SpecificationError("a dynamic forecast of an equation with C() or fe() terms needs it linear in the "
@@ -292,8 +299,8 @@ def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float
 
     target = eq.require_dependent()
     n = int(draws or 1000)
-    # coefficients are drawn only where the fit has their covariance: a penalised fit (Ridge, Lasso, ElasticNet) or a
-    # learner has none, and its paths carry the shocks alone, as its analytic standard errors do
+    # a fit without a coefficient covariance (a shrinkage fit: Lasso, Ridge, ElasticNet) has nothing to draw its
+    # coefficients from: its paths carry the shocks alone, and the forecast's meta says so
     solution = Model([fit]).solve(data, span=span, draws=n, seed=seed, errors=errors, coefficients=uses_cov)
     point = solution[target][solution.sample_mask(span)]
     paths = solution.simulation[target]
@@ -302,6 +309,8 @@ def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float
     about = {"point": "deterministic (zero-shock) path", "intervals": "simulation quantiles", "draws": n, "seed": seed,
              "errors": errors, "uncertainty": SHOCKS_AND_PARAMETERS if uses_cov else SHOCKS_ONLY,
              "mean": "mean of the simulated paths", "point_note": SIMULATED_POINT_NOTE}
+    if coefficients and not uses_cov:
+        about["coefficients"] = NO_COVARIANCE_NOTE
     return pd.DataFrame({"forecast": point, "se": np.nanstd(paths, axis=1, ddof=1),
                          "lower": np.nanquantile(paths, alpha / 2, axis=1),
                          "upper": np.nanquantile(paths, 1 - alpha / 2, axis=1),

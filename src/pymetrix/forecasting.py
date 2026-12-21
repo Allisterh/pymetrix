@@ -1314,10 +1314,12 @@ def _probability_row(actual: float, p: float) -> dict[str, Any]:
     return out
 
 
-def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: str | None) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame] | None]:
+def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: str | None,
+                    about: dict[str, Any] | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame] | None]:
     """A fit's forecasts over ``span``: the point forecasts (a column per variable), their predictive standard
     deviations (missing where the forecast gives none), and, for fits that simulate (``predictive_draws``),
-    each variable's draws (periods x draws)."""
+    each variable's draws (periods x draws). ``about``, when given, receives what the forecast's ``meta.extra`` says
+    of its coefficients (``"coefficients"``: e.g. that parameter uncertainty is left out of a shrinkage fit's)."""
     if _probability_fit(fit):  # a logit or probit: the probability of the event, from the regressors in each period
         name = variable or fit.dependent or "forecast"
         p = fit.predict(data, span)
@@ -1333,6 +1335,9 @@ def _forecast_parts(fit: Any, data: Dataset, span: tuple[str, str], variable: st
     except TypeError:
         fc = fit.forecast(data, span)
     frame = fc.frame
+    note = (getattr(getattr(fc, "meta", None), "extra", None) or {}).get("coefficients")
+    if about is not None and isinstance(note, str) and note:
+        about["coefficients"] = note
     if "forecast" in frame.columns:
         # target: what a plugin's fitted model named it before pymetrix's own became dependent
         name = variable or getattr(fit, "dependent", None) or getattr(fit, "target", None) or "forecast"
@@ -1366,8 +1371,10 @@ def _outcomes(data: Dataset, name: str, cache: dict[str, pd.Series]) -> pd.Serie
     return cache[name]
 
 
-def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None) -> dict[str, Any]:
-    """How a forecast's density scored against the outcome: from its draws, or as a normal with its standard deviation."""
+def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None, predictive: Any = None) -> dict[str, Any]:
+    """How a forecast's density scored against the outcome: from its ``predictive`` distribution (a
+    ``pymetrix.stats.predictive.Predictive``: a skewed t, skew normal, normal or interpolated fit), from its draws, or as a
+    normal with its standard deviation."""
     from .stats.density import (
         crps_normal,
         crps_sample,
@@ -1377,23 +1384,56 @@ def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None
         pit_sample,
     )
 
-    out: dict[str, Any] = {"density": "", "log score": np.nan, "crps": np.nan, "pit": np.nan}
-    if draws is not None and np.sum(np.isfinite(draws)) >= 2:
+    out: dict[str, Any] = {"density": "", "log score": np.nan, "crps": np.nan, "pit": np.nan, **dict.fromkeys(_WEIGHTED_COLUMNS, np.nan)}
+    if predictive is not None:
+        out["density"] = predictive.kind
+        if np.isfinite(actual):
+            out.update({"log score": predictive.log_score(actual), "crps": predictive.crps(actual), "pit": predictive.pit(actual),
+                        **_predictive_weighted(actual, predictive)})
+    elif draws is not None and np.sum(np.isfinite(draws)) >= 2:
         out["density"] = "draws"
         if np.isfinite(actual):
-            out.update({"log score": log_score_sample(actual, draws), "crps": crps_sample(actual, draws), "pit": pit_sample(actual, draws)})
+            out.update({"log score": log_score_sample(actual, draws), "crps": crps_sample(actual, draws), "pit": pit_sample(actual, draws),
+                        **{f"crps {w}": crps_sample(actual, draws, weight=w) for w in _WEIGHTS}})
     elif np.isfinite(sd) and sd > 0:
         out["density"] = "normal"
         if np.isfinite(actual):
             out.update({"log score": float(log_score_normal(actual, mean, sd)), "crps": float(crps_normal(actual, mean, sd)),
-                        "pit": float(pit_normal(actual, mean, sd))})
+                        "pit": float(pit_normal(actual, mean, sd)),
+                        **{f"crps {w}": float(crps_normal(actual, mean, sd, weight=w)) for w in _WEIGHTS}})
     return out
 
 
-_LOSSES = ("squared", "absolute", "lin-lin", "linex", "crps", "log score")
+# the quantile weights of the weighted CRPS each density row keeps (Gneiting and Ranjan 2011; pymetrix.stats.calibration)
+_WEIGHTS = ("left", "right", "centre", "tails")
+_WEIGHTED_COLUMNS = tuple(f"crps {w}" for w in _WEIGHTS)
+
+
+_LOSSES = ("squared", "absolute", "lin-lin", "linex", "crps", "log score", *_WEIGHTED_COLUMNS)
 _DENSITY_BASIS = {"normal": "normal densities, from the forecasts' standard errors",
                   "draws": "the simulated draws (a kernel density for the log score)",
-                  "pool": "the linear pool (weighted mixture) of the members' normal densities"}
+                  "pool": "the linear pool (weighted mixture) of the members' normal densities",
+                  "skewt": "Azzalini and Capitanio's skewed t fitted to each forecast's quantiles",
+                  "skewnormal": "the skew normal fitted to each forecast's quantiles",
+                  "interpolated": "each forecast's quantiles joined by a monotone cubic, with normal tails"}
+
+
+def _predictive_weighted(actual: float, predictive: Any, threshold: float | None = None, tail: str = "lower") -> dict[str, float]:
+    """A ``Predictive``'s quantile-weighted CRPS (the columns ``crps left`` and so on), or with ``threshold`` its
+    threshold-weighted CRPS under ``"crps"``: the normal's closed forms, else the quantile weights over the same 2,000
+    levels its CRPS uses (Gneiting and Ranjan 2011)."""
+    from .stats.calibration import crps_quantiles
+    from .stats.density import crps_normal
+    from .stats.predictive import _TAUS
+
+    if predictive.kind == "normal":
+        if threshold is not None:
+            return {"crps": float(crps_normal(actual, *predictive.params, threshold=threshold, tail=tail))}
+        return {f"crps {w}": float(crps_normal(actual, *predictive.params, weight=w)) for w in _WEIGHTS}
+    q = np.asarray(predictive.quantile(_TAUS), float)
+    if threshold is not None:
+        return {"crps": crps_quantiles(actual, q, _TAUS, threshold=threshold, tail=tail)}
+    return {f"crps {w}": crps_quantiles(actual, q, _TAUS, weight=w) for w in _WEIGHTS}
 
 
 def _outturn_series(outturn: Any, variable: str) -> pd.Series:
@@ -1581,6 +1621,15 @@ class Backtest:
             raise NotFoundError(f"no forecasts of {variable} at horizon {horizon} in {self.label or 'this backtest'}")
         return e.set_index("target")
 
+    def _steps(self, other: Backtest, variable: str, horizon: int) -> int:
+        """The steps ahead the tests of ``compare`` allow for (h - 1 lags): the horizon, or, where the errors carry
+        ``steps`` (a nowcast backtest's, whose horizon counts days from the quarter's end: ``as_backtest``), the most
+        steps ahead at that horizon in either."""
+        steps = [bt._rows(variable, horizon)["steps"] for bt in (self, other) if "steps" in bt.errors.columns]
+        if not steps:
+            return horizon
+        return int(max(int(s.max()) for s in steps))
+
     def _has_density(self) -> bool:
         return "crps" in self.errors.columns and bool(self.errors["crps"].notna().any())
 
@@ -1623,7 +1672,9 @@ class Backtest:
     def losses(self, variable: str, horizon: int, loss: str = "squared", tau: float = 0.5, a: float = 1.0) -> pd.Series:
         """The loss of each forecast of ``variable`` at ``horizon``, by target period: the ``"squared"`` or
         ``"absolute"`` error, the asymmetric ``"lin-lin"`` (with ``tau``) or ``"linex"`` (with ``a``) loss of the error,
-        the ``"crps"``, or the negative ``"log score"`` (so that lower is better for all of them)."""
+        the ``"crps"``, a weighted CRPS (``"crps left"``, ``"crps right"``, ``"crps centre"``, ``"crps tails"``: Gneiting and
+        Ranjan's quantile weights, for comparing forecasts in a tail), or the negative ``"log score"`` (so that lower is
+        better for all of them)."""
         if loss not in _LOSSES:
             raise SpecificationError(f"loss must be one of {', '.join(repr(x) for x in _LOSSES)}")
         e = self._rows(variable, horizon)
@@ -1638,13 +1689,15 @@ class Backtest:
         else:
             if not self._has_density():
                 raise SpecificationError(f"{self.label or 'these forecasts'} have no densities to score ({loss}): no standard errors or draws")
-            out = e["crps"] if loss == "crps" else -e["log score"]
+            if loss in _WEIGHTED_COLUMNS and loss not in e.columns:
+                raise SpecificationError(f"{self.label or 'this backtest'} keeps no weighted CRPS (made before 0.1.0a31): run it again")
+            out = -e["log score"] if loss == "log score" else e[loss]
         return out.dropna().rename(self.label or "loss")
 
     def with_outturn(self, outturn: Any) -> Backtest:
         """These forecasts scored against ``outturn`` (a dataset, a series by period, or a mapping of variable to series):
         each row's actual and error are recomputed, and its density scores where they can be (normal densities and
-        probabilities; those from draws or a pool are left blank). The provenance records the outturn as given.
+        probabilities and predictive distributions fitted to quantiles; those from draws or a pool are left blank). The provenance records the outturn as given.
         Use it, or ``outturn=`` in ``compare`` and ``combine_forecasts``, to evaluate backtests scored against different
         releases on one common outturn."""
         e = self.errors.copy()
@@ -1661,16 +1714,20 @@ class Backtest:
         if "density" in e.columns:
             for i, r in enumerate(e.itertuples(index=False)):
                 kind = getattr(r, "density", "")
+                predictive = getattr(r, "predictive", None)
                 if kind == "probability":
                     update = _probability_row(actual[i], float(r.forecast))
+                elif predictive is not None and not (isinstance(predictive, float) and np.isnan(predictive)):
+                    update = _density_row(actual[i], float(r.forecast), np.nan, None, predictive)
                 elif kind == "normal":
                     update = _density_row(actual[i], float(r.forecast), float(r.sd), None)
-                elif kind:
-                    update = {"log score": np.nan, "crps": np.nan, "pit": np.nan}  # draws or a pool: not kept to rescore
+                elif kind:  # draws or a pool: not kept to rescore
+                    update = {"log score": np.nan, "crps": np.nan, "pit": np.nan, **dict.fromkeys(_WEIGHTED_COLUMNS, np.nan)}
                 else:
                     continue
-                for k in ("log score", "crps", "pit"):
-                    e.iloc[i, e.columns.get_loc(k)] = update[k]
+                for k in ("log score", "crps", "pit", *_WEIGHTED_COLUMNS):
+                    if k in e.columns and k in update:
+                        e.iloc[i, e.columns.get_loc(k)] = update[k]
         prov = self.provenance
         text = _outturn_text(outturn)
         if prov is not None and hasattr(prov, "spec"):
@@ -1705,6 +1762,7 @@ class Backtest:
         return replace(result, details={**dict(result.details), **record}) if record else result
 
     def _compare(self, other: Backtest, variable: str, horizon: int, loss: str, test: str, tau: float, a: float) -> TestResult:
+        steps = self._steps(other, variable, horizon)  # the steps ahead: h - 1 lags
         if test == "clark-west":
             from .stats.evaluation import clark_west
 
@@ -1712,7 +1770,7 @@ class Backtest:
             both = pd.concat([a["actual"].rename("y"), a["forecast"].rename("small"), b["forecast"].rename("large")], axis=1, join="inner").dropna()
             if len(both) < 5:
                 raise SpecificationError("fewer than five common forecast targets to compare")
-            return clark_west(both["y"], both["small"], both["large"], horizon)
+            return clark_west(both["y"], both["small"], both["large"], steps)
         both = pd.concat([self.losses(variable, horizon, loss, tau, a).rename("a"), other.losses(variable, horizon, loss, tau, a).rename("b")],
                          axis=1).dropna()
         if len(both) < 3:
@@ -1720,13 +1778,13 @@ class Backtest:
         if test == "giacomini-white":
             from .stats.evaluation import giacomini_white
 
-            return giacomini_white(both["a"], both["b"], horizon)
+            return giacomini_white(both["a"], both["b"], steps)
         if test != "diebold-mariano":
             raise SpecificationError("test must be 'diebold-mariano', 'giacomini-white' or 'clark-west'")
         from ._calendar import calendar_positions
 
         both = both.sort_index()
-        return _dm_result((both["a"] - both["b"]).to_numpy(), horizon, loss, positions=calendar_positions(both.index))
+        return _dm_result((both["a"] - both["b"]).to_numpy(), steps, loss, positions=calendar_positions(both.index))
 
     @api()
     def encompasses(self, other: Backtest, variable: str, horizon: int = 1, outturn: Any = None) -> TestResult:
@@ -1760,7 +1818,13 @@ class Backtest:
         base = scored.pop(next(iter(scored)))
         result = spa(base.losses(variable, horizon, loss, tau, a),
                      {k: m.losses(variable, horizon, loss, tau, a) for k, m in scored.items()}, horizon, draws, block, seed)
-        return replace(result, details={**dict(result.details), "outturn": _outturn_text(outturn)}) if outturn is not None else result
+        if outturn is None:
+            return result
+        text = _outturn_text(outturn)
+        prov = result.provenance
+        if prov is not None:
+            prov = replace(prov, spec={**dict(prov.spec or {}), "outturn": text})
+        return replace(result, details={**dict(result.details), "outturn": text}, provenance=prov)
 
     def efficiency(self, variable: str, horizon: int = 1) -> TestResult:
         """Mincer-Zarnowitz test that the forecasts are efficient: outcome = a + b forecast, with a = 0 and b = 1."""
@@ -1796,6 +1860,7 @@ class Backtest:
                  "outcomes inside the central predictive intervals."]
         if kinds:
             notes.append("Densities: " + "; ".join(_DENSITY_BASIS.get(k, k) for k in kinds) + ".")
+            notes += self._parameter_notes()
         return Table(["n", "log score", "CRPS", "in 50%", "in 90%"], rows, index=[f"{v}, h={h}" for v, h in frame.index],
                      title=f"Density forecast scores{': ' + self.label if self.label else ''}", notes=notes)
 
@@ -2054,6 +2119,183 @@ class Backtest:
         result = christoffersen(hits, coverage)
         return replace(result, details={**dict(result.details), "variable": variable, "horizon": int(horizon)})
 
+    def _pit_steps(self, variable: str, horizon: int) -> int:
+        """How many steps ahead the PITs of ``variable`` at ``horizon`` are, for the correlation the calibration tests
+        allow for: the horizon, or, where the errors carry ``steps`` (a nowcast backtest's), the most steps there."""
+        if "steps" in self.errors.columns:
+            return int(max(int(self._rows(variable, horizon)["steps"].max()), 1))
+        return int(horizon)
+
+    def _nonrandomised_pit(self, variable: str, horizon: int, bins: int) -> pd.DataFrame:
+        """A probability backtest's PIT histogram: Czado, Gneiting and Held's (2009) non-randomised PIT of each 0/1
+        outcome, uniform on (0, 1 - p) for a 0 and on (1 - p, 1) for a 1, averaged into the bins."""
+        rows = self._rows(variable, horizon).dropna(subset=["actual", "forecast"])
+        p, y = rows["forecast"].to_numpy(float), rows["actual"].to_numpy(float)
+        lo, hi = np.where(y == 1, 1 - p, 0.0), np.where(y == 1, 1.0, 1 - p)
+        edges = np.linspace(0, 1, bins + 1)
+        cdf = np.array([np.mean(np.clip((e - lo) / np.maximum(hi - lo, 1e-300), 0, 1)) for e in edges])
+        share = np.diff(cdf)
+        n = len(rows)
+        frame = pd.DataFrame({"from": edges[:-1], "to": edges[1:], "count": share * n, "share": share, "height": share * bins,
+                              "band low": np.nan, "band high": np.nan},
+                             index=pd.Index(np.round((edges[:-1] + edges[1:]) / 2, 6), name="bin"))
+        frame.attrs.update({"n": n, "coverage": np.nan, "band": "none (non-randomised PIT of 0/1 outcomes)", "horizon": int(horizon)})
+        return frame
+
+    def pit_histogram(self, variable: str, horizon: int = 1, bins: int = 10, coverage: float = 0.9) -> pd.DataFrame:
+        """The PITs of the forecasts of ``variable`` at ``horizon`` in ``bins`` equal bins, with each bin's count, share,
+        height (1 throughout when calibrated) and the band a calibrated forecast's height falls in with probability
+        ``coverage`` (``pymetrix.stats.pit_histogram``: binomial one step ahead, from the bins' long-run variances
+        beyond). A logit or probit backtest's is of Czado, Gneiting and Held's non-randomised PIT, without a band."""
+        from .stats.calibration import pit_histogram
+
+        if self._is_probability():
+            if int(bins) < 2:
+                raise SpecificationError("give at least two bins")
+            return self._nonrandomised_pit(variable, horizon, int(bins))
+        return pit_histogram(self.pit(variable, horizon), bins, coverage, self._pit_steps(variable, horizon))
+
+    def pit_uniformity(self, variable: str, horizon: int = 1, bins: int = 10) -> Table:
+        """Chi-squared, Kolmogorov-Smirnov and Cramér-von Mises tests that the PITs of ``variable`` at ``horizon`` are
+        uniform (``pymetrix.stats.pit_uniformity``), for one-step forecasts: they take the PITs as independent."""
+        from .stats.calibration import pit_uniformity
+
+        table = pit_uniformity(self.pit(variable, horizon), bins)
+        notes = list(table.notes)
+        if self._pit_steps(variable, horizon) > 1:
+            notes.insert(0, f"These forecasts are {self._pit_steps(variable, horizon)} steps ahead: their PITs are correlated, so "
+                            "these tests overstate the evidence. Knüppel's and Rossi and Sekhposyan's tests allow for it.")
+        return replace(table, title=f"Uniformity of the PITs of {variable}, h={horizon} ({table.title.split('(')[-1]}", notes=tuple(notes))
+
+    def knuppel(self, variable: str, horizon: int = 1, moments: Sequence[int] = (1, 2, 3, 4), transform: str = "uniform",
+                lags: int | None = None) -> TestResult:
+        """Knüppel's (2015) raw-moments test that the densities of ``variable`` at ``horizon`` are calibrated
+        (``pymetrix.stats.knuppel``), allowing for the correlation of h-step PITs."""
+        from .stats.calibration import knuppel
+
+        result = knuppel(self.pit(variable, horizon), moments, transform, self._pit_steps(variable, horizon), lags)
+        return replace(result, details={**dict(result.details), "variable": variable})
+
+    def rossi_sekhposyan(self, variable: str, horizon: int = 1, statistic: str = "ks", interval: tuple[float, float] = (0.0, 1.0),
+                         critical_values: str = "auto", draws: int = 999, block: int | None = None, seed: int = 0) -> TestResult:
+        """Rossi and Sekhposyan's (2019) Kolmogorov-Smirnov (``"ks"``) or Cramér-von Mises (``"cvm"``) test of correct
+        calibration of the densities of ``variable`` at ``horizon``, over the unit interval or a part of it such as the
+        lower tail (``interval=(0, 0.25)``); ``pymetrix.stats.rossi_sekhposyan`` says how the critical values are made."""
+        from .stats.calibration import rossi_sekhposyan
+
+        result = rossi_sekhposyan(self.pit(variable, horizon), self._pit_steps(variable, horizon), statistic, interval, critical_values,
+                                  draws, block, seed)
+        return replace(result, details={**dict(result.details), "variable": variable})
+
+    @api("pymetrix:backtest.density_calibration")
+    def density_calibration(self, variables: Sequence[str] | None = None, bins: int = 10, interval: tuple[float, float] = (0.0, 1.0),
+                            draws: int = 999, seed: int = 0) -> Table:
+        """The calibration tests of the densities of each variable and horizon at a glance (p-values): chi-squared on
+        ``bins`` bins of the PITs, Rossi and Sekhposyan's Kolmogorov-Smirnov and Cramér-von Mises tests over
+        ``interval`` (bootstrapped with ``draws`` and ``seed`` beyond one step or for a part of the unit interval),
+        Knüppel's test of the first four raw moments, and Berkowitz's test (Forecast > Evaluate > Density calibration
+        tests)."""
+        if not self._has_density():
+            raise SpecificationError(f"{self.label or 'these forecasts'} have no densities: no standard errors or draws")
+        e = self.errors.dropna(subset=["pit"])
+        names = list(variables) if variables else list(dict.fromkeys(e["variable"]))
+        a, b = (float(x) for x in interval)
+        whole = a == 0 and b == 1
+
+        def p(make: Callable[[], Any]) -> float:
+            try:
+                return float(make().p_value)
+            except (SpecificationError, NotFoundError, np.linalg.LinAlgError):
+                return float("nan")  # too few forecasts for the test
+
+        def chi(v: str, h: int) -> float:
+            try:
+                return float(self.pit_uniformity(v, h, bins).rows[0][3])
+            except (SpecificationError, NotFoundError):
+                return float("nan")
+
+        rows, index, steps = [], [], []
+        for v in names:
+            for h in sorted(e.loc[e["variable"] == v, "horizon"].unique()):
+                h = int(h)
+                k = self._pit_steps(v, h)
+                steps.append(k)
+                rows.append([int(((e["variable"] == v) & (e["horizon"] == h)).sum()), k,
+                             chi(v, h) if whole else float("nan"),
+                             p(lambda: self.rossi_sekhposyan(v, h, "ks", (a, b), draws=draws, seed=seed)),  # noqa: B023 (called in this iteration)
+                             p(lambda: self.rossi_sekhposyan(v, h, "cvm", (a, b), draws=draws, seed=seed)),  # noqa: B023
+                             p(lambda: self.knuppel(v, h)),  # noqa: B023
+                             p(lambda: self.pit_test(v, h))])  # noqa: B023
+                index.append(f"{v}, h={h}")
+        part = "" if whole else f" over [{a:g}, {b:g}]"
+        columns = ["n", "steps", f"uniform, {int(bins)} bins (chi-squared)", f"Rossi-Sekhposyan KS{part}", f"Rossi-Sekhposyan CvM{part}",
+                   "Knüppel (4 moments)", "Berkowitz"]
+        notes = ["p-values: small values reject calibrated densities (uniform PITs). Blank: too few forecasts"
+                 + ("" if whole else ", or a test of the whole interval") + ".",
+                 "Rossi-Sekhposyan: asymptotic critical values one step ahead over (0, 1); otherwise a block multiplier bootstrap "
+                 f"({int(draws)} draws, seed {int(seed)}), which allows for the correlation of h-step PITs. Knüppel: the first four raw "
+                 "moments of the standardised PITs, with a Newey-West covariance (lags at least h - 1).",
+                 "Chi-squared and Berkowitz take the PITs as independent: read them with care beyond one step ahead."]
+        if any(k > 1 for k in steps) and "steps" in self.errors.columns:
+            notes.append("Steps: the most quarters ahead at that horizon, which the tests allow for (the horizon counts days).")
+        return Table(columns, rows, index=index, title=f"Density calibration tests{': ' + self.label if self.label else ''}",
+                     notes=self._status_notes(notes, densities=True))
+
+    def weighted_scores(self, variables: Sequence[str] | None = None, threshold: float | None = None, tail: str = "lower") -> pd.DataFrame:
+        """By variable and horizon: n, the average CRPS and the averages of Gneiting and Ranjan's (2011) quantile-weighted
+        CRPS: ``left`` ((1 - tau)^2, the lower tail), ``right`` (tau^2), ``centre`` (tau (1 - tau)) and ``tails``
+        ((2 tau - 1)^2). With ``threshold``, also the threshold-weighted CRPS over the ``tail`` below (or above) it,
+        for normal densities and those fitted to quantiles (every ``Predictive`` kind; those from draws or a pool are not kept to score again: blank). Lower is
+        better."""
+        from .stats.calibration import check_weighting
+        from .stats.density import crps_normal
+
+        check_weighting(None, threshold, tail)
+        columns = ["n", "CRPS", *_WEIGHTS] + (["threshold"] if threshold is not None else [])
+        if not self._has_density():
+            return pd.DataFrame(columns=columns)
+        e = self.errors.dropna(subset=["crps"])
+        if variables:
+            e = e[e["variable"].isin(variables)]
+        e = e.copy()
+        for w in _WEIGHTS:
+            if f"crps {w}" not in e.columns:
+                e[f"crps {w}"] = np.nan
+        if threshold is not None:
+            normal = (e["density"] == "normal").to_numpy() if "density" in e.columns else np.zeros(len(e), bool)
+            tw = np.full(len(e), np.nan)
+            if normal.any():
+                tw[normal] = crps_normal(e["actual"].to_numpy(float)[normal], e["forecast"].to_numpy(float)[normal],
+                                         e["sd"].to_numpy(float)[normal], threshold=float(threshold), tail=tail)
+            if "predictive" in e.columns:  # distributions fitted to quantiles (at_risk, quantile nowcasts): every kind
+                for j, dist in enumerate(e["predictive"]):
+                    if hasattr(dist, "quantile") and np.isfinite(float(e["actual"].iloc[j])):
+                        tw[j] = _predictive_weighted(float(e["actual"].iloc[j]), dist, float(threshold), tail)["crps"]
+            e["threshold"] = tw
+        g = e.groupby(["variable", "horizon"])
+        out = pd.DataFrame({"n": g.size(), "CRPS": g["crps"].mean(), **{w: g[f"crps {w}"].mean() for w in _WEIGHTS}})
+        if threshold is not None:
+            out["threshold"] = g["threshold"].mean()
+        return out[columns]
+
+    @api("pymetrix:backtest.weighted_accuracy")
+    def weighted_accuracy(self, variables: Sequence[str] | None = None, threshold: float | None = None, tail: str = "lower") -> Table:
+        """``weighted_scores`` as a table (Forecast > Evaluate > Density calibration tests, Weighted CRPS)."""
+        frame = self.weighted_scores(variables, threshold, tail)
+        cols = list(frame.columns)
+        names = {"left": "left tail", "right": "right tail", "centre": "centre", "tails": "both tails"}
+        if threshold is not None:
+            names["threshold"] = f"{'below' if tail == 'lower' else 'above'} {float(threshold):g}"
+        rows = [[int(r["n"]), *[r[c] for c in cols[1:]]] for _, r in frame.iterrows()]
+        notes = ["Lower is better, in the variable's units. CRPS: Gneiting and Ranjan's (2011) quantile-weighted CRPS, "
+                 "2 int QS_tau w(tau) dtau, with w = 1; left tail (1 - tau)^2; right tail tau^2; centre tau (1 - tau); both "
+                 "tails (2 tau - 1)^2. Compare models on one weight with Compare backtests (loss: a weighted CRPS)."]
+        if threshold is not None:
+            notes.append(f"{names['threshold'].capitalize()}: the threshold-weighted CRPS, int (F(z) - 1{{y <= z}})^2 dz over z "
+                         f"{names['threshold']}; for normal and skewed-t densities only (draws and pools are not kept to score again).")
+        return Table([cols[0], *[names.get(c, c) for c in cols[1:]]], rows, index=[f"{v}, h={h}" for v, h in frame.index],
+                     title=f"Weighted CRPS{': ' + self.label if self.label else ''}", notes=self._status_notes(notes, densities=True))
+
     def summary(self) -> Table:
         """The backtest's evaluation table, as ``evaluation()`` gives it: what every result answers."""
         return self.evaluation()
@@ -2098,7 +2340,8 @@ class Backtest:
 
     def _status_notes(self, notes: Sequence[str], densities: bool = False) -> list[str]:
         """A table's ``notes`` with how the refits ended (a caution first when an origin's did not converge) and, for
-        density scores, what the densities are (normal from standard errors, or simulated draws)."""
+        density scores, what the densities are (normal from standard errors, or simulated draws) and whether parameter
+        uncertainty is left out of them (``provenance.spec["parameter uncertainty"]``)."""
         from .metadata import NOT_CONVERGED
 
         prov = getattr(self, "provenance", None)
@@ -2110,7 +2353,15 @@ class Backtest:
             kinds = [k for k in dict.fromkeys(self.errors["density"].dropna()) if k]
             if kinds:
                 out.append("Densities: " + "; ".join(_DENSITY_BASIS.get(k, k) for k in kinds) + ".")
+            out += self._parameter_notes()
         return out
+
+    def _parameter_notes(self) -> list[str]:
+        """Whether the densities leave parameter uncertainty out (a shrinkage fit's: it has no coefficient covariance
+        to draw from), as the backtest's provenance records it: a note for a table, or none."""
+        spec = getattr(getattr(self, "provenance", None), "spec", None)
+        left_out = spec.get("parameter uncertainty") if isinstance(spec, Mapping) else None
+        return [f"Coefficients {left_out}."] if left_out else []
 
     def weights_table(self) -> Table:
         """A combination's average weight on each member, by variable and horizon."""
@@ -2122,21 +2373,35 @@ class Backtest:
         return Table(members, rows, index=[f"{v}, h={h}" for v, h in frame.index], title="Average combination weights",
                      notes=("Weights are estimated at each origin from the outcomes known then; equal until there is enough history.",))
 
-    def plot_pit(self, variables: Sequence[str] | None = None, horizon: int = 1, bins: int = 10) -> Any:
+    def plot_pit(self, variables: Sequence[str] | None = None, horizon: int = 1, bins: int = 10, bands: bool = True,
+                 coverage: float = 0.9) -> Any:
         """Histograms of the PITs at ``horizon``, as densities (1 throughout for well-calibrated forecasts): a hump
-        means the predictive densities are too wide, a U too narrow, a slope a biased forecast."""
-        from .figures import Bars, Figure, Panel, Rule
+        means the predictive densities are too wide, a U too narrow, a slope a biased forecast. With ``bands``, each
+        bin's ``coverage`` band under calibration (``pit_histogram``) is shaded: a bar outside it is unusual by chance
+        (pointwise: about one bin in ten falls outside a 90% band). A logit or probit backtest's histogram is of the
+        non-randomised PIT, without bands."""
+        from .figures import Band, Bars, Figure, Panel, Rule
 
-        if not self._has_density():
+        prob = self._is_probability()
+        if not self._has_density() and not prob:
             raise SpecificationError(f"{self.label or 'these forecasts'} have no densities: no standard errors or draws")
-        e = self.errors[self.errors["horizon"] == int(horizon)].dropna(subset=["pit"])
+        e = self.errors[self.errors["horizon"] == int(horizon)]
+        e = e.dropna(subset=["actual"] if prob else ["pit"])
         names = list(variables) if variables else list(dict.fromkeys(e["variable"]))
-        edges = np.linspace(0, 1, bins + 1)
         panels = []
         for v in names:
-            u = e.loc[e["variable"] == v, "pit"].to_numpy(float)
-            heights = pd.Series(np.histogram(u, bins=edges)[0] * bins / max(len(u), 1), index=np.round((edges[:-1] + edges[1:]) / 2, 3))
-            panels.append(Panel((Bars(heights, "PIT"), Rule(1.0, "--")), title=f"{v}, h={horizon} ({len(u)} forecasts)", xlabel="PIT", legend=False))
+            frame = self.pit_histogram(v, horizon, bins, coverage)
+            heights = pd.Series(frame["height"].to_numpy(float), index=np.round(frame.index.to_numpy(float), 3))
+            layers: list[Any] = []
+            if bands and frame["band low"].notna().all():
+                at = np.append(frame["from"].to_numpy(float), 1.0)
+                layers.append(Band(pd.Series(np.append(frame["band low"], frame["band low"].iloc[-1]), index=at),
+                                   pd.Series(np.append(frame["band high"], frame["band high"].iloc[-1]), index=at),
+                                   f"{coverage:.0%} band if calibrated", color="#888888", step=True))
+            layers += [Bars(heights, "PIT"), Rule(1.0, "--")]
+            what = " (non-randomised)" if prob else ""
+            panels.append(Panel(tuple(layers), title=f"{v}, h={horizon} ({frame.attrs['n']} forecasts){what}", xlabel="PIT",
+                                legend=False))
         return Figure(tuple(panels), title="PIT histograms", columns=2 if len(panels) > 3 else 1)
 
     def plot(self, variable: str | None = None, horizon: int = 1, title: str = "") -> Figure:
@@ -2201,6 +2466,7 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
 
     origins = pd.period_range(start, end, freq=freq)
     fits: dict[str, Any] = {}  # origin -> the fit made there, for the backtest's provenance
+    coefficient_notes: dict[str, list[str]] = {}  # what the forecasts say of their coefficients -> the origins
     for k, origin in enumerate(origins):
         report(k / max(len(origins), 1), f"forecast origin {origin} ({k + 1} of {len(origins)})")  # Cancel stops here
         d = vint.get(origin, data)
@@ -2209,7 +2475,10 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
         fit = refit(d, origin)
         fits[str(origin)] = fit
         span = (str(origin + 1), str(origin + horizon))
-        means, sds, draws = _forecast_parts(fit, d, span, variable)
+        about: dict[str, Any] = {}
+        means, sds, draws = _forecast_parts(fit, d, span, variable, about)
+        if "coefficients" in about:
+            coefficient_notes.setdefault(about["coefficients"], []).append(str(origin))
         probability = _probability_fit(fit)
         for v in _variables(means):
             for period, value in means[v].items():
@@ -2244,6 +2513,10 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
     samples = _effective_samples(fits)
     if samples:
         spec["estimation samples"] = samples
+    if coefficient_notes:  # e.g. a shrinkage fit's: no coefficient covariance, so the densities leave parameter uncertainty out
+        spec["parameter uncertainty"] = "; ".join(
+            text if len(where) == len(origins) else f"{text} (origin{'s' if len(where) > 1 else ''} {', '.join(where)})"
+            for text, where in coefficient_notes.items())
     prov = Provenance(data_vintages={n: data.variables[n].vintage for n in measured if n in data.variables},
                       spec=spec,
                       method={"type": "pseudo out-of-sample backtest", "vintages": len(vintages or {}), **refits["method"]},
@@ -2594,13 +2867,14 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
             mean, actual = float(F[r] @ w), float(A[r])
             row = {"origin": str(g["origin"].iloc[r]), "target": targets[r], "horizon": int(horizon), "variable": variable,
                    "forecast": mean, "actual": actual, "error": actual - mean, "sd": np.nan, "density": "",
-                   "log score": np.nan, "crps": np.nan, "pit": np.nan}
+                   "log score": np.nan, "crps": np.nan, "pit": np.nan, **dict.fromkeys(_WEIGHTED_COLUMNS, np.nan)}
             if np.all(w >= 0) and np.all(np.isfinite(S[r])) and np.all(S[r] > 0):
                 row["sd"] = float(np.sqrt(max(np.sum(w * (S[r] ** 2 + F[r] ** 2)) - mean**2, 0.0)))
                 row["density"] = "pool"
                 if np.isfinite(actual):
                     row.update({"log score": log_score_mixture(actual, w, F[r], S[r]), "crps": crps_mixture(actual, w, F[r], S[r]),
-                                "pit": pit_mixture(actual, w, F[r], S[r])})
+                                "pit": pit_mixture(actual, w, F[r], S[r]),
+                                **{f"crps {x}": crps_mixture(actual, w, F[r], S[r], weight=x) for x in _WEIGHTS}})
             rows.append(row)
             weight_rows += [{"origin": row["origin"], "variable": variable, "horizon": int(horizon), "member": names[i],
                              "weight": float(w[i]), "history": used,

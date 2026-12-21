@@ -88,6 +88,14 @@
   "steps": -1,
   "tab": "Graph"
  },
+ "command pymetrix:backtest_at_risk (schema 1)": {
+  "data": "data",
+  "first": "<required>",
+  "last": "<required>",
+  "model": "<required>",
+  "name": "atrisk_backtest",
+  "window": 0
+ },
  "command pymetrix:backtest_nowcasts (schema 1)": {
   "after": 30,
   "before": 180,
@@ -440,6 +448,18 @@
   "syntax": "pymetrix",
   "text": "<required>"
  },
+ "command pymetrix:density_calibration (schema 1)": {
+  "backtest": "",
+  "bins": 10,
+  "draws": 999,
+  "interval": "the whole unit interval",
+  "name": "density_calibration",
+  "seed": 0,
+  "table": "calibration tests",
+  "tail": "lower",
+  "threshold": null,
+  "variables": ""
+ },
  "command pymetrix:derive_each (schema 2)": {
   "data": "data",
   "formula": "<required>",
@@ -722,6 +742,22 @@
   "start": "",
   "trend": "c"
  },
+ "command pymetrix:fit_at_risk (schema 1)": {
+  "bounds": "",
+  "data": "data",
+  "draws": 0,
+  "end": "",
+  "fit": "skewt",
+  "future": "average",
+  "horizons": "1, 4",
+  "name": "gar",
+  "outcome": "<required>",
+  "quantiles": "0.05, 0.25, 0.5, 0.75, 0.95",
+  "regressors": "<required>",
+  "restrictions": "",
+  "start": "",
+  "tail": "lower"
+ },
  "command pymetrix:fit_bilinear (schema 1)": {
   "data": "data",
   "end": "",
@@ -963,16 +999,6 @@
   "observed": "<required>",
   "panel": "<required>",
   "slow": ""
- },
- "command pymetrix:fit_growth_at_risk (schema 2)": {
-  "data": "data",
-  "end": "",
-  "growth": "<required>",
-  "horizons": "1, 4",
-  "name": "gar",
-  "quantiles": "0.05, 0.25, 0.5, 0.75, 0.95",
-  "regressors": "<required>",
-  "start": ""
  },
  "command pymetrix:fit_interactive_fe (schema 1)": {
   "bias_correction": false,
@@ -2852,8 +2878,11 @@
  "methods quantile": {
   "backend_options": "{}",
   "bandwidth": "hsheather",
+  "bounds": null,
   "kernel": "epa",
   "q": 0.5,
+  "restrictions": "()",
+  "solver": "statsmodels",
   "vcov": "robust"
  },
  "methods robust": {

@@ -1,0 +1,357 @@
+name: windows installer
+
+# Builds PyMetrix's setup for Windows (pymetrix-setup-<version>.exe, installer/windows/pymetrix.iss) for a pymetrix
+# version already on PyPI, then tries it on the Windows runner the way a person would use it. First the add-ins page's
+# data is worked out (installer/windows/plugins.py, with the setup's own Python: the plugins on PyPI, what each brings
+# in, their sizes, and the versions the setup installs), so it is as current as the setup it goes into. Then: a
+# silent install with one plugin left out, a newer setup run over it (it stays out), the setup again adding it and
+# removing another (with what only that one needed); the installed versions are the measured ones and the size
+# estimate is within 20% of the folder's size. It checks the folder, shortcuts and Apps entry, starts the app
+# (offscreen) from the environment the shortcut runs, uninstalls it and checks that nothing is left, clicks through
+# the wizard to the add-ins page (its estimate must follow the ticks), and keeps the setup as the artifact
+# "windows-installer". It publishes nothing.
+# release.yml calls it (workflow_call) for package pymetrix once PyPI has the release, and attaches the setup to the
+# GitHub release beside the sdist and wheel. Started by hand (Actions > windows installer > Run workflow) it builds
+# the version given, or src/pymetrix/_version.py's.
+# Every download is pinned and checked: Inno Setup (to build) here, and the standalone Python the setup itself
+# downloads at install time (its URL and SHA-256 are written into the setup, which refuses any other file). To move
+# to a newer Python, take the x86_64-pc-windows-msvc install_only_stripped archive and its SHA-256 from
+# python-build-standalone's release page; keep it to a Python version tests.yml runs on Windows.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "pymetrix version on PyPI"
+        type: string
+        required: true
+      previous:
+        description: "an older pymetrix version on PyPI to install first and upgrade from (empty: no upgrade test)"
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "pymetrix version on PyPI (empty: src/pymetrix/_version.py's)"
+        type: string
+        default: ""
+      previous:
+        description: "an older version to install first and upgrade from (empty: no upgrade test)"
+        type: string
+        default: "0.1.0a29"
+
+permissions:
+  contents: read
+
+env:
+  INNO_SETUP_URL: https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe
+  INNO_SETUP_SHA256: a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c
+  # CPython 3.13 (tests.yml's installed-wheel job runs 3.13 on Windows), python-build-standalone's 20261215 build
+  PYTHON_TAG: "3.13.18+20261215"
+  PYTHON_URL: https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-x86_64-pc-windows-msvc-install_only_stripped.tar.gz
+  PYTHON_SHA256: 8eeb270d51cc9cd544cb6c314719f170b251859b61016ec7915494d016ef5932
+  APP_ID: "{6E0C7B52-3F1A-4C8D-9B2E-5A7D1F04C3B9}_is1"  # pymetrix.iss's AppId: the Apps entry's registry key
+
+jobs:
+  setup:
+    name: build and try the Windows setup
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION_INPUT: ${{ inputs.version }}
+      PREVIOUS: ${{ inputs.previous }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Which version
+        id: which
+        run: |
+          $version = $env:VERSION_INPUT
+          if (-not $version) { $version = (Select-String -Path src\pymetrix\_version.py -Pattern '__version__ = "(.+)"').Matches[0].Groups[1].Value }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Output "pymetrix $version (upgrade from: $(if ($env:PREVIOUS) { $env:PREVIOUS } else { 'none' }))"
+          # just published (release.yml): PyPI's index can take a minute to list it, and the setup pip-installs it
+          foreach ($v in @($version, $env:PREVIOUS) | Where-Object { $_ }) {
+            for ($try = 1; $try -le 10; $try++) {
+              python -m pip download --no-deps --quiet -d "$env:RUNNER_TEMP\probe" "pymetrix==$v"
+              if ($LASTEXITCODE -eq 0) { break }
+              if ($try -eq 10) { throw "pymetrix $v is not on PyPI" }
+              Start-Sleep -Seconds 30
+            }
+          }
+          $global:LASTEXITCODE = 0
+      - name: Inno Setup ${{ env.INNO_SETUP_URL }}
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest -Uri $env:INNO_SETUP_URL -OutFile $exe
+          $hash = (Get-FileHash -Algorithm SHA256 $exe).Hash.ToLower()
+          if ($hash -ne $env:INNO_SETUP_SHA256) { throw "Inno Setup's SHA-256 is $hash, not $env:INNO_SETUP_SHA256" }
+          $p = Start-Process -Wait -PassThru $exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=$env:RUNNER_TEMP\inno"
+          if ($p.ExitCode -ne 0) { throw "Inno Setup's installer exited with $($p.ExitCode)" }
+          "$env:RUNNER_TEMP\inno" >> $env:GITHUB_PATH
+      - name: The Python the setup downloads is the one pinned
+        # the setup checks the SHA-256 itself; checked here too, so a wrong pin fails the build rather than an install
+        run: |
+          $file = "$env:RUNNER_TEMP\python.tar.gz"
+          Invoke-WebRequest -Uri $env:PYTHON_URL -OutFile $file
+          $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
+          if ($hash -ne $env:PYTHON_SHA256) { throw "the Python archive's SHA-256 is $hash, not $env:PYTHON_SHA256" }
+          tar -tzf $file python/python.exe python/pythonw.exe
+      - name: The add-ins page's data
+        id: data
+        # what each plugin on PyPI adds and its size, resolved with the setup's own Python for win_amd64 and measured
+        # (installer/windows/plugins.py); baked into the setup, so it is as current as the setup itself
+        run: |
+          tar -xzf "$env:RUNNER_TEMP\python.tar.gz" -C $env:RUNNER_TEMP
+          # Python's own share of the estimate: the archive, and its files unpacked (before anything runs in it)
+          "python_download_kb=$([int64]((Get-Item "$env:RUNNER_TEMP\python.tar.gz").Length / 1024))" >> $env:GITHUB_OUTPUT
+          "python_installed_kb=$([int64]((Get-ChildItem -Recurse -File "$env:RUNNER_TEMP\python" | Measure-Object -Sum Length).Sum / 1024))" >> $env:GITHUB_OUTPUT
+          $py = "$env:RUNNER_TEMP\python\python.exe"
+          foreach ($v in @('${{ steps.which.outputs.version }}', $env:PREVIOUS) | Where-Object { $_ }) {
+            Write-Output "== pymetrix $v"
+            & $py -I installer\windows\plugins.py $v "$env:RUNNER_TEMP\data-$v"
+            if ($LASTEXITCODE -ne 0) { throw "plugins.py failed for $v" }
+          }
+          $data = Get-Content "$env:RUNNER_TEMP\data-${{ steps.which.outputs.version }}\plugins.json" | ConvertFrom-Json
+          $rows = $data.plugins | ForEach-Object { "| $($_.name) $($_.version) | $([math]::Round($_.installed_kb / 1024)) MB | $(($_.packages | Select-Object -Skip 1) -join ', ') |" }
+          "### Add-ins in the setup for pymetrix $($data.pymetrix)`n`nBase (always): about $([math]::Round($data.base.installed_kb / 1024)) MB installed`n`n| plugin | adds (installed) | brings in |`n|---|---|---|`n$($rows -join "`n")`n" >> $env:GITHUB_STEP_SUMMARY
+      - name: Build the setup
+        run: |
+          $versions = @('${{ steps.which.outputs.version }}', $env:PREVIOUS) | Where-Object { $_ }
+          foreach ($v in $versions) {
+            $out = if ($v -eq '${{ steps.which.outputs.version }}') { "$PWD\dist" } else { "$env:RUNNER_TEMP\older" }
+            ISCC.exe "/O$out" "/DAppVersion=$v" "/DPythonUrl=$env:PYTHON_URL" "/DPythonSha256=$env:PYTHON_SHA256" "/DPythonTag=$env:PYTHON_TAG" "/DDataDir=$env:RUNNER_TEMP\data-$v" "/DPythonDownloadKB=${{ steps.data.outputs.python_download_kb }}" "/DPythonInstalledKB=${{ steps.data.outputs.python_installed_kb }}" installer\windows\pymetrix.iss
+            if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $v" }
+          }
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Install it with add-ins chosen, upgrade it, and add and remove add-ins
+        # 1. the older setup (or this one) with every plugin but X; 2. this setup, run over it as is: X stays out, the
+        # rest stay in; 3. this setup again with every plugin but Y: X is added, Y and what only Y needed are removed
+        run: |
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $version = '${{ steps.which.outputs.version }}'
+          $first = if ($env:PREVIOUS) { $env:PREVIOUS } else { $version }
+          $now = (Get-Content "$env:RUNNER_TEMP\data-$version\plugins.json" | ConvertFrom-Json)
+          $before = (Get-Content "$env:RUNNER_TEMP\data-$first\plugins.json" | ConvertFrom-Json)
+          $both = @($now.plugins.name | Where-Object { $before.plugins.name -contains $_ })
+          if ($both.Count -lt 2) { throw "fewer than two plugins in both setups: $($both -join ', ')" }
+          $x = $both[0]; $y = $both[-1]
+          Write-Output "X (left out, then added): $x; Y (removed): $y"
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          function Installed { (& "$dir\env\Scripts\python.exe" -m pip list --format=json | ConvertFrom-Json).name | ForEach-Object { $_.ToLower().Replace('_', '-') } }
+          function Setup($exe, $log, [string[]]$extra) {
+            Write-Output "== $(Split-Path -Leaf $exe) $($extra -join ' ')"
+            $started = Get-Date
+            $p = Start-Process -Wait -PassThru $exe -ArgumentList (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', "/LOG=$env:RUNNER_TEMP\$log") + $extra)
+            Write-Output "exit code $($p.ExitCode) after $([int]((Get-Date) - $started).TotalSeconds) s"
+            Select-String -Path "$env:RUNNER_TEMP\$log" -Pattern 'Plugins: |Estimated|bring in: |pip uninstall' | ForEach-Object { $_.Line }
+            if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\$log" -Tail 80; throw "the setup failed" }
+          }
+          $older = if ($env:PREVIOUS) { "$env:RUNNER_TEMP\older\pymetrix-setup-$env:PREVIOUS.exe" } else { "dist\pymetrix-setup-$version.exe" }
+          $current = (Get-Item "dist\pymetrix-setup-$version.exe").FullName
+
+          Setup $older 'setup-1.log' @("/PLUGINS=$(($before.plugins.name | Where-Object { $_ -ne $x }) -join ',')")
+          $have = Installed
+          if ($have -contains $x) { throw "$x was installed though it was not chosen" }
+          foreach ($n in $before.plugins.name | Where-Object { $_ -ne $x }) { if ($have -notcontains $n) { throw "$n was chosen but not installed" } }
+
+          Setup $current 'setup-2.log' @()
+          $have = Installed
+          if ($have -contains $x) { throw "the upgrade added $x, which had been left out" }
+          foreach ($n in $now.plugins.name | Where-Object { $_ -ne $x }) { if ($have -notcontains $n) { throw "the upgrade lost $n" } }
+
+          Setup $current 'setup-3.log' @("/PLUGINS=$(($now.plugins.name | Where-Object { $_ -ne $y }) -join ',')")
+          $have = Installed
+          if ($have -notcontains $x) { throw "$x was not added" }
+          if ($have -contains $y) { throw "$y was not removed" }
+          $others = @($now.plugins | Where-Object { $_.name -ne $y } | ForEach-Object { $_.packages }) + @($now.base.packages)
+          foreach ($n in $now.plugins | Where-Object { $_.name -eq $y } | ForEach-Object { $_.packages }) {
+            if ($others -notcontains $n -and $have -contains $n) { throw "$n, needed only by $y, was not removed" }
+          }
+          $pins = @{}; Get-Content "$env:RUNNER_TEMP\data-$version\constraints.txt" | ForEach-Object { $k, $v = $_ -split '=='; $pins[$k] = $v }
+          $odd = (& "$dir\env\Scripts\python.exe" -m pip list --format=json | ConvertFrom-Json) | Where-Object { $k = $_.name.ToLower().Replace('_', '-'); $pins.ContainsKey($k) -and $pins[$k] -ne $_.version -and $k -ne 'pip' }
+          if ($odd) { $odd | Format-Table; throw "installed versions differ from the setup's constraints" }
+
+          $estimate = [int64]((Select-String -Path "$env:RUNNER_TEMP\setup-3.log" -Pattern 'Estimated installed size: (\d+) KB').Matches[-1].Groups[1].Value)
+          $actual = [int64]((Get-ChildItem -Recurse -File $dir | Measure-Object -Sum Length).Sum / 1024)
+          $ratio = $estimate / $actual
+          Write-Output ("estimated {0:N0} MB, installed {1:N0} MB (ratio {2:N2})" -f ($estimate / 1024), ($actual / 1024), $ratio)
+          "Estimate check: estimated $([math]::Round($estimate / 1024)) MB, installed $([math]::Round($actual / 1024)) MB" >> $env:GITHUB_STEP_SUMMARY
+          if ($ratio -lt 0.8 -or $ratio -gt 1.25) { throw "the setup's size estimate is off by more than 20%" }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $userPath) { throw "the setup changed the user's PATH" }
+      - name: What it installed
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          $version = '${{ steps.which.outputs.version }}'
+          foreach ($f in 'python\python.exe', 'python\pymetrix-python.txt', 'env\Scripts\python.exe', 'env\Scripts\pythonw.exe', 'env\pymetrix-setup.txt', 'pymetrix.ico', 'unins000.exe') {
+            if (-not (Test-Path "$dir\$f")) { throw "no $dir\$f" }
+          }
+          if ((Get-Content "$dir\python\pymetrix-python.txt") -ne $env:PYTHON_TAG) { throw "the Python marker is not $env:PYTHON_TAG" }
+          & "$dir\env\Scripts\python.exe" -c "import sys, pymetrix, PySide6; print(sys.version); print(sys.prefix); assert pymetrix.__version__ == '$version', pymetrix.__version__; print('pymetrix', pymetrix.__version__, 'PySide6', PySide6.__version__)"
+          if ($LASTEXITCODE -ne 0) { throw "the environment does not import pymetrix $version" }
+          & "$dir\env\Scripts\python.exe" -m pip list --format=freeze | Select-String -Pattern '^(pymetrix|PySide6)'
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID"
+          $entry = Get-ItemProperty $key
+          Write-Output "Apps: $($entry.DisplayName) $($entry.DisplayVersion), $($entry.UninstallString)"
+          if ($entry.DisplayVersion -ne $version) { throw "the Apps entry says $($entry.DisplayVersion)" }
+          Write-Output "Apps: estimated size $($entry.EstimatedSize) KB"
+          if ($entry.EstimatedSize -lt 100000) { throw "the Apps entry's size is $($entry.EstimatedSize) KB" }
+          if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID") { throw "an entry for all users" }
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($lnk in "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PyMetrix.lnk", "$([Environment]::GetFolderPath('Desktop'))\PyMetrix.lnk") {
+            if (-not (Test-Path $lnk)) { throw "no shortcut $lnk" }
+            $s = $shell.CreateShortcut($lnk)
+            Write-Output "$lnk -> $($s.TargetPath) $($s.Arguments)"
+            if ($s.TargetPath -ne "$dir\env\Scripts\pythonw.exe" -or $s.Arguments -ne '-m pymetrix_app') { throw "the shortcut runs $($s.TargetPath) $($s.Arguments)" }
+          }
+          $bytes = (Get-ChildItem -Recurse -File $dir | Measure-Object -Sum Length).Sum
+          $setup = (Get-Item "dist\pymetrix-setup-$version.exe").Length
+          $sizes = "setup: {0:N1} MB; installed: {1:N0} MB" -f ($setup / 1MB), ($bytes / 1MB)
+          Write-Output $sizes
+          "### Windows setup for pymetrix $version`n`n$sizes" >> $env:GITHUB_STEP_SUMMARY
+      - name: The app starts from the shortcut's environment
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYMETRIX_NO_UPDATE_CHECK: "1"
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          # the launcher's main() as the shortcut runs it, the main window checked once it is up, then the app quit
+          $check = @'
+          import sys
+          from PySide6.QtCore import QTimer
+          from PySide6.QtWidgets import QApplication
+          import pymetrix_app
+
+          app = QApplication(sys.argv[:1])
+          seen = []
+
+          def look():
+              seen.extend(w.windowTitle() for w in app.topLevelWidgets() if w.isVisible() and w.objectName() != "pymetrix-splash")
+              print("windows:", seen, flush=True)
+              app.quit()
+
+          QTimer.singleShot(20000, look)
+          try:
+              pymetrix_app.main([])
+          except SystemExit as stop:
+              print("exit", stop.code, flush=True)
+          assert seen, "no main window"
+          print("the app opened", pymetrix_app.version(), flush=True)
+          '@
+          Set-Content -Path "$env:RUNNER_TEMP\check_app.py" -Value $check -Encoding utf8
+          & "$dir\env\Scripts\python.exe" "$env:RUNNER_TEMP\check_app.py"
+          if ($LASTEXITCODE -ne 0) { throw "the app did not open" }
+          # and the shortcut's own command, pythonw (no console): still running after 20 s, then stopped
+          $p = Start-Process -PassThru "$dir\env\Scripts\pythonw.exe" -ArgumentList '-m', 'pymetrix_app' -WorkingDirectory ([Environment]::GetFolderPath('MyDocuments'))
+          Start-Sleep -Seconds 20
+          $running = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" }
+          $running | Format-Table ProcessId, ExecutablePath, CommandLine -AutoSize
+          if (-not $running) { throw "pythonw -m pymetrix_app is not running after 20 s (exit code $($p.ExitCode))" }
+          $running | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          for ($t = 0; $t -lt 30 -and (Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" }); $t++) { Start-Sleep -Seconds 1 }
+      - name: Uninstall it
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\pymetrix"
+          $p = Start-Process -Wait -PassThru "$dir\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\uninstall.log"
+          Write-Output "exit code $($p.ExitCode)"
+          Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$dir\*" } | Format-Table ProcessId, ExecutablePath
+          # the uninstaller runs from a copy of itself in the temp folder: wait for the folder to go
+          for ($t = 0; $t -lt 120 -and (Test-Path $dir); $t += 5) { Start-Sleep -Seconds 5 }
+          $left = @($dir, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\PyMetrix.lnk", "$([Environment]::GetFolderPath('Desktop'))\PyMetrix.lnk",
+                    "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$env:APP_ID") | Where-Object { Test-Path $_ }
+          if ($left) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -ErrorAction SilentlyContinue; Get-ChildItem -Recurse $dir -ErrorAction SilentlyContinue | Select-Object -First 20 FullName; throw "left behind: $($left -join ', ')" }
+          Write-Output "nothing left"
+      - name: The add-ins page, clicked through
+        # the wizard as a person sees it (on a first install, after the uninstall above): through the welcome, licence,
+        # folder and tasks pages to the add-ins page by window messages (Inno Setup's controls are plain Win32
+        # windows), where the estimate must change when the largest plugin is unticked and come back when it is ticked
+        # again; then setup is closed without installing anything
+        run: |
+          Add-Type -TypeDefinition @'
+          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+          public static class Win {
+            delegate bool EnumProc(IntPtr h, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+            [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, EnumProc f, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
+            [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            public static IntPtr Wizard() { return FindWindow("TWizardForm", null); }
+            public static string Text(IntPtr h) {
+              int n = (int)SendMessage(h, 0x0E, IntPtr.Zero, IntPtr.Zero);
+              var b = new StringBuilder(n + 1); SendMessage(h, 0x0D, (IntPtr)(n + 1), b); return b.ToString();
+            }
+            public static string Class(IntPtr h) { var b = new StringBuilder(256); GetClassName(h, b, 256); return b.ToString(); }
+            public static List<IntPtr> Visible(IntPtr p) {
+              var found = new List<IntPtr>();
+              EnumChildWindows(p, (h, l) => { if (IsWindowVisible(h)) found.Add(h); return true; }, IntPtr.Zero);
+              return found;
+            }
+            public static void Click(IntPtr h) { SendMessage(h, 0xF5, IntPtr.Zero, IntPtr.Zero); }
+            public static void Key(IntPtr h, int vk) { SendMessage(h, 0x100, (IntPtr)vk, IntPtr.Zero); SendMessage(h, 0x101, (IntPtr)vk, IntPtr.Zero); }
+            public static void Char(IntPtr h, int c) { SendMessage(h, 0x102, (IntPtr)c, IntPtr.Zero); }
+          }
+          '@
+          function Find($w, $class, $like) { [Win]::Visible($w) | Where-Object { [Win]::Class($_) -eq $class -and ([Win]::Text($_) -replace '&', '') -like $like } | Select-Object -First 1 }
+          function Total($w) { $h = Find $w 'TNewStaticText' 'Estimated: about*'; if ($h) { [Win]::Text($h) } }
+          $setup = Start-Process -PassThru (Get-Item "dist\pymetrix-setup-${{ steps.which.outputs.version }}.exe").FullName -ArgumentList "/LOG=$env:RUNNER_TEMP\setup-ui.log"
+          try {
+            for ($t = 0; $t -lt 60 -and [Win]::Wizard() -eq [IntPtr]::Zero; $t++) { Start-Sleep -Seconds 1 }
+            $w = [Win]::Wizard()
+            if ($w -eq [IntPtr]::Zero) { throw "no setup window" }
+            $first = $null
+            for ($step = 0; $step -lt 10; $step++) {
+              Start-Sleep -Seconds 2
+              $first = Total $w
+              if ($first) { break }
+              $texts = ([Win]::Visible($w) | ForEach-Object { [Win]::Text($_) } | Where-Object { $_ }) -join ' | ' -replace '\s+', ' '
+              Write-Output "page $step`: $($texts.Substring(0, [Math]::Min(160, $texts.Length)))"
+              $accept = Find $w 'TNewRadioButton' 'I accept*'
+              if ($accept) { [Win]::Click($accept) }
+              $next = Find $w 'TNewButton' 'Next*'
+              if (-not $next) { [Win]::Visible($w) | ForEach-Object { "  $([Win]::Class($_)) '$([Win]::Text($_))'" }; throw "no Next button" }
+              [Win]::Click($next)
+            }
+            if (-not $first) { throw "the add-ins page did not come" }
+            Write-Output "all ticked: $first"
+            $list = [Win]::Visible($w) | Where-Object { [Win]::Class($_) -eq 'TNewCheckListBox' } | Select-Object -First 1
+            if (-not $list) { throw "no add-ins list" }
+            $plugins = @((Get-Content "$env:RUNNER_TEMP\data-${{ steps.which.outputs.version }}\plugins.json" | ConvertFrom-Json).plugins)
+            $big = 0; for ($i = 1; $i -lt $plugins.Count; $i++) { if ($plugins[$i].installed_kb -gt $plugins[$big].installed_kb) { $big = $i } }
+            Write-Output "unticking $($plugins[$big].name)"
+            [Win]::Key($list, 0x24)  # Home: the always-installed line; the plugins follow it
+            for ($i = 0; $i -le $big; $i++) { [Win]::Key($list, 0x28) }
+            function Toggle { $before = Total $w; [Win]::Key($list, 0x20); Start-Sleep -Milliseconds 500; if ((Total $w) -eq $before) { [Win]::Char($list, 0x20); Start-Sleep -Milliseconds 500 } }
+            Toggle
+            $second = Total $w
+            Write-Output "one unticked: $second"
+            Toggle
+            $third = Total $w
+            Write-Output "ticked again: $third"
+            if ($second -eq $first -or $third -ne $first) { throw "the estimate does not follow the ticks" }
+          } finally {
+            Get-Process | Where-Object { $_.Id -eq $setup.Id -or $_.Path -like "$env:TEMP\is-*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+          }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\pymetrix\env") { throw "the cancelled setup installed something" }
+      - name: Collect the logs
+        if: always()
+        run: Copy-Item "$env:TEMP\pymetrix-setup-log.txt" $env:RUNNER_TEMP -ErrorAction SilentlyContinue
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-installer-logs
+          path: |
+            ${{ runner.temp }}/setup-*.log
+            ${{ runner.temp }}/data-*/plugins.json
+            ${{ runner.temp }}/uninstall.log
+            ${{ runner.temp }}/setup-ui.log
+            ${{ runner.temp }}/pymetrix-setup-log.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-installer
+          path: dist/pymetrix-setup-${{ steps.which.outputs.version }}.exe
+          if-no-files-found: error

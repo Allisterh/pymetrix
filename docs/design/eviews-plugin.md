@@ -293,7 +293,7 @@ coefficient map, EViews's `c(i)` against pymetrix's term or parameter. Later lin
 
 | EViews | Script | Steps mode |
 | --- | --- | --- |
-| `for !i = 1 to n [step k] ... next` | `for i in range(1, n + 1, k):` | the loop run in Python; each statement inside a step |
+| `for !i = 1 to n [step k] ... next` | `for i in range(1, n + 1, k):` and the value EViews leaves after it (`i = n + 1`); bounds that are not whole or known only as it runs: `for i in eviews_loops.Steps(1, n, k)` (start + k·step) | the loop run in Python; each statement inside a step |
 | `for %s a b c ... next` | `for s in ["a", "b", "c"]:` | as above |
 | `while ... wend` | `while ...:` | as above, with a cap on iterations that the user can change |
 | `if ... then ... else ... endif` | `if ...: ... else: ...` | decided as it runs |

@@ -147,7 +147,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Proxy SVARs (external instruments) | `var.proxy_svar` | beta | *Proxy SVARs* |
 | Panel VARs (GMM on forward orthogonal deviations) | `VAR(..., by=entity)` | beta | *Panel VARs* |
 | Local projections, smooth local projections, LP-IV | `LocalProjection`, `fit_smooth`, `instruments=` | beta | *Local projections* |
-| Growth at risk: quantile local projections with skewed-t densities | `growth_at_risk` | beta | *Growth at risk* |
+| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests | `at_risk`; Estimate → VARs and local projections → At risk… | beta | *At risk* |
 | State space written as equations; unobserved components | `StateSpace` | beta | *State space and the Kalman filter* |
 | Filters: HP (and one-sided), Baxter-King, Christiano-Fitzgerald, Hamilton | `ds.filter(...)` | stable | *Trend-cycle filters* |
 | Seasonal adjustment: STL, classical, X-13ARIMA-SEATS and TRAMO-SEATS (plugin), calendar regressors | `ds.seasonal_adjust(...)` | beta | *Seasonal adjustment and calendar effects* |
@@ -194,6 +194,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Forecasts with standard errors, static and dynamic (analytic or simulated), with `C()` and `fe()` terms | `fit.forecast(..., dynamic=True)` | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | ARMA and GARCH forecasts with intervals; variance forecasts | `fit.forecast` | stable | *Volatility models (GARCH)* |
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |
+| Density calibration tests and tail-weighted scores: PIT histograms with bands, chi-squared, Kolmogorov-Smirnov and Cramér-von Mises uniformity tests, Knüppel's raw-moments test, Rossi and Sekhposyan's tests of correct calibration (over the unit interval or a tail, bootstrapped beyond one step), Gneiting and Ranjan's quantile- and threshold-weighted CRPS | `Backtest.density_calibration`, `weighted_accuracy`, `knuppel`, `rossi_sekhposyan`, `pit_histogram`, `plot_pit`; `pymetrix.stats.knuppel`, `rossi_sekhposyan`, `crps_normal(weight=, threshold=)`; Forecast → Evaluate → Density calibration tests… | beta | [guide](guide.md#evaluating-forecasts) |
 | Density scores for nowcasts and quantile nowcasts (pinball loss, CRPS, PIT) | `quantile_scores`, `density_scores`, `pit` | beta | *Nowcast backtests and tracking* |
 
 ## Inference and model selection

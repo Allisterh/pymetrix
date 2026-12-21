@@ -232,6 +232,7 @@ def test_the_email_link(session, tmp_path):
 # --- the app ----------------------------------------------------------------------------------------------------
 
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+QtCore = pytest.importorskip("PySide6.QtCore")
 
 
 @pytest.fixture
@@ -349,6 +350,13 @@ def test_the_main_window_has_the_menu_line_and_failed_steps_offer_a_report(app, 
         window.deleteLater()
 
 
+def _deliver(restore):
+    """Deliver the offers the hooks queued, and nothing else: app.processEvents() would also run whatever earlier tests
+    left pending in the application's event queue (a timer, a redraw), and an error raised there reaches the hooks
+    under test as one more uncaught error, so these tests failed or passed by the order the tests ran in."""
+    QtCore.QCoreApplication.sendPostedEvents(restore.relay, 0)
+
+
 def test_the_excepthooks_offer_a_report_and_are_put_back(app, monkeypatch):
     from pymetrix.ui.feedback_qt import install_excepthook
 
@@ -356,6 +364,7 @@ def test_the_excepthooks_offer_a_report_and_are_put_back(app, monkeypatch):
     monkeypatch.setattr(sys, "excepthook", lambda *a: printed.append("sys"))
     monkeypatch.setattr(threading, "excepthook", lambda a: printed.append("thread"))
     before_sys, before_thread = sys.excepthook, threading.excepthook
+    QtCore.QTimer.singleShot(0, lambda: 1 / 0)  # as another test may leave pending: it must not count as one of ours
     owner = QtWidgets.QWidget()
     offered = []
     restore = install_excepthook(owner, offer=offered.append)
@@ -365,7 +374,7 @@ def test_the_excepthooks_offer_a_report_and_are_put_back(app, monkeypatch):
             raise ValueError("nothing caught this")
         except ValueError:
             sys.excepthook(*sys.exc_info())
-        app.processEvents()
+        _deliver(restore)
         assert printed == ["sys"] and len(offered) == 1 and "ValueError: nothing caught this" in offered[0]
 
         def work():
@@ -374,18 +383,20 @@ def test_the_excepthooks_offer_a_report_and_are_put_back(app, monkeypatch):
         thread = threading.Thread(target=work)
         thread.start()
         thread.join()
-        app.processEvents()
+        _deliver(restore)
         assert printed == ["sys", "thread"] and len(offered) == 2 and "KeyError: 'in a thread'" in offered[1]
         try:
             raise KeyboardInterrupt
         except KeyboardInterrupt:
             sys.excepthook(*sys.exc_info())
-        app.processEvents()
+        _deliver(restore)
         assert len(offered) == 2  # Ctrl+C is not a problem to report
     finally:
         restore()
         owner.deleteLater()
     assert sys.excepthook is before_sys and threading.excepthook is before_thread
+    app.processEvents()  # the pending error runs now, with the hooks put back: printed, never offered
+    assert len(offered) == 2 and printed[-1] == "sys"
 
 
 def test_a_report_that_fails_is_not_offered_again_in_a_loop(app, monkeypatch):
@@ -405,8 +416,8 @@ def test_a_report_that_fails_is_not_offered_again_in_a_loop(app, monkeypatch):
             raise ValueError("first")
         except ValueError:
             sys.excepthook(*sys.exc_info())
-        app.processEvents()
-        app.processEvents()
+        _deliver(restore)
+        _deliver(restore)
         assert len(calls) == 1
     finally:
         restore()

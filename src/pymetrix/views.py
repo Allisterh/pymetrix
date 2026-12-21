@@ -858,13 +858,25 @@ def _register_late() -> None:
     from .statespace import FittedStateSpace
     from .projections import FittedLocalProjection
 
-    from .growth_at_risk import GrowthAtRisk
+    from .quantile_risk import AtRisk
 
-    @register_view(GrowthAtRisk)
-    def _(obj: GrowthAtRisk) -> list[Section]:
-        return [("Summary", obj.summary()), *_figure(obj.plot),
-                *[(f"At risk, h={h}", _frame_table(obj.at_risk(h), f"Growth at risk and expected shortfall, {h} periods ahead")) for h in obj.horizons],
-                *[(f"Quantiles, h={h}", _frame_table(obj.quantiles(h), f"Predicted quantiles, {h} periods ahead")) for h in obj.horizons], *_provenance(obj)]
+    @register_view(AtRisk)
+    def _(obj: AtRisk) -> list[Section]:
+        side = {"lower": "Lower tail", "upper": "Upper tail", "both": "Both tails"}[obj.tail]
+        out = [("Summary", obj.summary()), *_figure(obj.plot),
+               *[(f"At risk, h={h}", _frame_table(obj.at_risk(h), f"{side}: at-risk quantile (5%) and the mean beyond it, {h} periods ahead"))
+                 for h in obj.horizons],
+               *[(f"Risk, h={h}", _frame_table(obj.risk(h), f"Both tails and relative entropy, {h} periods ahead")) for h in obj.horizons],
+               *[(f"Quantiles, h={h}", _frame_table(obj.quantiles(h), f"Predicted quantiles, {h} periods ahead")) for h in obj.horizons],
+               *[(f"Moments, h={h}", _frame_table(obj.moments(h), f"Mean, standard deviation, skewness and kurtosis, {h} periods ahead"))
+                 for h in obj.horizons]]
+        if len(obj.horizons) > 1:
+            out.append(("Term structure", _frame_table(obj.term_structure(), "The tail's at-risk quantile (5%) by horizon")))
+        out += [(f"Fit, h={h}", _frame_table(obj.knot_gap(h), f"How far the fitted distribution misses the matched quantiles, {h} periods ahead"))
+                for h in obj.horizons]
+        if obj.bootstrap is not None:
+            out.append(("Bootstrap", _frame_table(obj.coefficient_bands().reset_index(), "Coefficients with bootstrap bands")))
+        return [*out, *_provenance(obj)]
 
     from .smooth_lp import FittedSmoothLocalProjection
 
@@ -1155,7 +1167,8 @@ def _register_late() -> None:
         out: list[Section] = [("Accuracy", obj.accuracy()), *[("Forecasts and outturns", f) for _, f in _figure(obj.plot)],
                               *_figure(obj.plot_accuracy)]  # Graph: the RMSE by horizon
         if obj._has_density():
-            out += [("Density scores", obj.density_accuracy()), *[("PIT", f) for _, f in _figure(obj.plot_pit)]]
+            out += [("Density scores", obj.density_accuracy()), ("Weighted CRPS", obj.weighted_accuracy()),
+                    *[("PIT", f) for _, f in _figure(obj.plot_pit)], ("Calibration tests", obj.density_calibration())]
         if obj._is_probability():
             out += [("Probability scores", obj.probability_accuracy()), ("Brier decomposition", obj.brier_decomposition()),
                     ("Event forecasts", obj.event_forecasts()), *[("ROC", f) for _, f in _figure(obj.plot_roc)],
@@ -1763,6 +1776,9 @@ def _register_nowcast_evaluation() -> None:
         if obj.densities is not None:  # a quantile model's nowcasts: quantile and density scores
             out += [("Quantile scores", _frame_table(obj.quantile_scores(), "Pinball loss and coverage of each quantile, by days")),
                     ("Density scores", _frame_table(obj.density_scores(), "The skewed t's CRPS, log score and PITs, by days"))]
+            scored = obj.as_backtest()  # the skewed-t densities as a backtest's: tail-weighted scores and calibration tests
+            if scored._has_density():
+                out += [("Weighted CRPS", scored.weighted_accuracy()), ("Calibration tests", scored.density_calibration())]
         if "selected" in obj.nowcasts.columns:
             chosen = obj.selected()
             out.append(("Selected", Table.from_frame(chosen, "The series kept at each estimation")))

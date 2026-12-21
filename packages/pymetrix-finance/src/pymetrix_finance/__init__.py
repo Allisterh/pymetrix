@@ -17,7 +17,7 @@ from pymetrix.extension import PluginInfo
 PLUGIN = PluginInfo(
     name="pymetrix-finance",
     version=__version__,
-    api="1.15",  # the oldest it works with: the trading calendar (1.15)
+    api="1.19",  # the oldest it works with: kupiec and dynamic_quantile (1.19)
     license="BSD-3-Clause",
     maintainer="Geoffrey Heenan",
     description="Financial econometrics: value at risk and expected shortfall with backtests; multivariate GARCH; "

@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 from ._lazy import stats as sps
 
-from pymetrix.extension import api
+from pymetrix.extension import api, dynamic_quantile, kupiec
 from pymetrix.errors import SpecificationError
 from pymetrix.output import Table
 from pymetrix.extension import plugin_context
@@ -137,17 +137,6 @@ def _fit_garch(r: pd.Series, dist: str = "normal", asymmetric: bool = False) -> 
 
 # -- the forecasts and their backtests ---------------------------------------------------------------------------------
 
-def kupiec(hits: np.ndarray, p: float) -> tuple[float, float]:
-    """Kupiec's likelihood ratio for the share of violations: chi-squared(1)."""
-    n, x = len(hits), int(hits.sum())
-
-    def ll(q: float) -> float:  # the binomial log likelihood of x violations in n, with 0 log 0 = 0
-        return _xlogy(n - x, 1 - q) + _xlogy(x, q)
-
-    lr = max(-2 * (ll(p) - ll(x / n)), 0.0)
-    return float(lr), float(sps.chi2.sf(lr, 1))
-
-
 def _xlogy(a: float, b: float) -> float:
     return float(a * np.log(b)) if a > 0 else 0.0
 
@@ -166,23 +155,10 @@ def christoffersen(hits: np.ndarray, p: float) -> dict[str, float]:
     restricted = xlogy(n00 + n10, 1 - pi) + xlogy(n01 + n11, pi)
     unrestricted = xlogy(n00, 1 - pi01) + xlogy(n01, pi01) + xlogy(n10, 1 - pi11) + xlogy(n11, pi11)
     lr_ind = float(-2 * (restricted - unrestricted))
-    lr_pof, _ = kupiec(h[1:], p)  # on the same periods as the transitions
+    lr_pof = kupiec(h[1:], p).statistic  # on the same periods as the transitions
     lr_cc = lr_pof + lr_ind
     return {"LR_ind": lr_ind, "p_ind": float(sps.chi2.sf(lr_ind, 1)), "LR_cc": float(lr_cc), "p_cc": float(sps.chi2.sf(lr_cc, 2)),
             "n00": n00, "n01": n01, "n10": n10, "n11": n11}
-
-
-def dynamic_quantile(hits: np.ndarray, var: np.ndarray, p: float, lags: int = 4) -> tuple[float, float, int]:
-    """Engle and Manganelli's DQ test: hit - p regressed on a constant, its own lags and VaR, all zero under a
-    correct model; DQ = b'X'X b / (p (1 - p)), chi-squared with as many degrees of freedom as regressors."""
-    hit = hits.astype(float) - p
-    rows = np.arange(lags, len(hit))
-    X = np.column_stack([np.ones(len(rows))] + [hit[rows - j] for j in range(1, lags + 1)] + [var[rows]])
-    y = hit[rows]
-    b = np.linalg.lstsq(X, y, rcond=None)[0]
-    dq = float(b @ X.T @ X @ b / (p * (1 - p)))
-    k = X.shape[1]
-    return dq, float(sps.chi2.sf(dq, k)), k
 
 
 def shortfall_test(losses: np.ndarray, es: np.ndarray, hits: np.ndarray) -> tuple[float, float, int]:
@@ -227,9 +203,11 @@ class RiskForecast:
         f = self.frame
         hits = f["violation"].to_numpy(bool)
         n, x = len(f), int(hits.sum())
-        lr, p_pof = kupiec(hits, self.p)
+        pof = kupiec(hits, self.p)
+        lr, p_pof = pof.statistic, pof.p_value
         ch = christoffersen(hits, self.p)
-        dq, p_dq, k = dynamic_quantile(hits, f["var"].to_numpy(float), self.p)
+        dqt = dynamic_quantile(hits, f["var"].to_numpy(float), self.p)
+        dq, p_dq, k = dqt.statistic, dqt.p_value, dqt.df
         t, p_es, m = shortfall_test(-f["return"].to_numpy(float), f["es"].to_numpy(float), hits)
         rows = [["violations", float(x), None, f"{x} of {n} ({x / n:.2%}; expected {self.p:.2%}, {self.p * n:.1f})"],
                 ["Kupiec: proportion of failures", lr, p_pof, "chi-squared(1)"],

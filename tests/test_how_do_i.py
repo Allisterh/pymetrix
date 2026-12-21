@@ -74,7 +74,7 @@ ROUTES = [  # (a pattern in the URL, the recorded response): the first that matc
     ("pacificdata.org/rest/data/DF_CPI/A.FJ.INF._T", "pdh_cpi.csv"),
     ("api.db.nomics.world/v22/series?series_ids=IMF/CPI/M.FJ.PCPI_IX&", "dbnomics/series_observations.json"),
     ("data.api.abs.gov.au/rest/data/CPI/1.10001.10.50.Q", "abs_cpi.csv"),
-    ("sdmx.ilo.org/rest/data/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15", "ilo_une.csv"),
+    ("sdmx.ilo.org/rest/data/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15", "ilo_une.csv"),
 ]
 
 
@@ -1180,7 +1180,7 @@ def test_nowcast_gdp(ran):
     # growth at risk now: each quantile against statsmodels' QuantReg on the complete quarters' averages
     from statsmodels.regression.quantile_regression import QuantReg
 
-    from pymetrix.growth_at_risk import skewt_quantiles
+    from pymetrix.stats.predictive import skewt_quantiles
 
     qb, now, risk, bt = s["qb"], s["now"], s["risk"], s["bt"]
     m = s["feb"].frame[["gr", "gip", "pmi"]]

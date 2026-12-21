@@ -54,6 +54,17 @@ __all__ = ["NowcastBacktest", "NowcastBacktestError", "nowcast_backtest"]
 _REESTIMATE = ("each", "quarter", "year", "once")
 
 
+def quarters_ahead(dates: Any, quarters: Any) -> np.ndarray:
+    """How many quarters ahead each nowcast is, for the overlap of the errors: the target quarter less the quarter of
+    the day it was made, plus 1, and at least 1 (a nowcast within its quarter or a backcast after it is 1 ahead, a
+    forecast made in the quarter before 2). Errors h quarters ahead overlap with h - 1 neighbours (an MA(h - 1)), the
+    lags Diebold-Mariano's variance allows for."""
+    made = pd.PeriodIndex(pd.to_datetime(pd.Series(dates)).dt.to_period("Q"))
+    target = pd.PeriodIndex([pd.Period(str(q), freq="Q") for q in quarters])
+    ahead = np.asarray([t.ordinal - m.ordinal + 1 for t, m in zip(target, made)], dtype=int)
+    return np.maximum(ahead, 1)
+
+
 class NowcastBacktestError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
     """A nowcast backtest that cannot be run as asked (no days to evaluate, a model that gives no nowcast)."""
 
@@ -602,7 +613,10 @@ class NowcastBacktest:
     def scores(self) -> pd.DataFrame:
         """By days from the quarter's end: the stage, n, RMSE, MAE and mean error of the nowcasts and, with a
         benchmark, its RMSE and MAE, the ratio of RMSEs (below 1: the model is more accurate) and Diebold-Mariano's
-        statistic and p-value (squared errors, Harvey-Leybourne-Newbold correction; negative favours the model)."""
+        statistic and p-value (squared errors, Harvey-Leybourne-Newbold correction; negative favours the model). The
+        test's horizon h is the quarters ahead (``quarters_ahead``: 1 for a nowcast or backcast, 2 for a forecast made
+        in the quarter before, ...), the most at that number of days: consecutive quarters' errors h quarters ahead
+        overlap, so the variance allows for h - 1 lags, and the correction uses the same h."""
         from .forecasting import diebold_mariano
 
         e = self._scored()
@@ -615,8 +629,9 @@ class NowcastBacktest:
                 row.update({"benchmark RMSE": _rmse(both["benchmark error"]), "benchmark MAE": float(both["benchmark error"].abs().mean()),
                             "relative RMSE": _rmse(both["error"]) / _rmse(both["benchmark error"]) if len(both) else np.nan,
                             "DM": np.nan, "DM p-value": np.nan})
-                if len(both) >= 3 and np.any(both["error"].to_numpy() != both["benchmark error"].to_numpy()):
-                    test = diebold_mariano(both["error"].to_numpy(float), both["benchmark error"].to_numpy(float), 1)
+                h = int(quarters_ahead(both["date"], both["quarter"]).max()) if len(both) else 1
+                if len(both) >= 3 and h < len(both) and np.any(both["error"].to_numpy() != both["benchmark error"].to_numpy()):
+                    test = diebold_mariano(both["error"].to_numpy(float), both["benchmark error"].to_numpy(float), h)
                     row.update({"DM": float(test.statistic), "DM p-value": float(test.p_value)})
             rows[int(d)] = row
         frame = pd.DataFrame.from_dict(rows, orient="index")
@@ -630,7 +645,7 @@ class NowcastBacktest:
                  "days: from the end of the quarter nowcast (negative: before it ends)"]
         if self.benchmark_label:
             notes.append(f"Benchmark: {self.benchmark_label}; relative RMSE below 1 favours the model; Diebold-Mariano on squared "
-                         "errors (HLN), negative favours the model")
+                         "errors (HLN), negative favours the model, with h - 1 lags for nowcasts h quarters ahead")
         if self.provenance is not None and self.provenance.spec.get("outturn"):
             notes.append(f"Scored against: {self.provenance.spec['outturn']}")
         return Table.from_frame(frame, title=f"Nowcast accuracy by horizon{': ' + self.label if self.label else ''}", notes=notes)
@@ -643,7 +658,8 @@ class NowcastBacktest:
         cols = ["stage", "n", "RMSE", "benchmark RMSE", "relative RMSE", "DM", "DM p-value"]
         return Table.from_frame(frame[cols], title=f"Against the benchmark ({self.benchmark_label})",
                                 notes=["Diebold-Mariano with the Harvey-Leybourne-Newbold correction; negative favours the model",
-                                       "the errors at one horizon are one quarter apart (horizon 1 in the test)"])
+                                       "the errors at one horizon are one quarter apart; the test's horizon is the quarters ahead "
+                                       "(1 from inside the quarter or after it, 2 from the quarter before, ...): h - 1 lags"])
 
     def table(self) -> pd.DataFrame:
         """The nowcasts as a quarter-by-days table (rows: quarters; columns: days from the quarter's end)."""
@@ -660,13 +676,19 @@ class NowcastBacktest:
     @api()
     def as_backtest(self) -> Any:
         """The nowcasts as a ``Backtest`` (origin: the day; horizon: days from the quarter's end), for the forecast
-        evaluation tools (``compare``, ``losses``, ``combine_forecasts``)."""
+        evaluation tools (``compare``, ``losses``, ``combine_forecasts``). Its ``steps`` column is each nowcast's
+        quarters ahead (``quarters_ahead``), which ``compare``'s tests use for the overlap of the errors, since the
+        horizon counts days. A quantile model's nowcasts carry their skewed-t densities (``density`` "skewt", each a
+        ``Predictive`` in the column ``predictive``) and their scores (log score, CRPS, PIT and the weighted CRPS), so
+        the density tools (``density_accuracy``, ``density_calibration``, ``weighted_accuracy``, ``plot_pit``) apply."""
         from .forecasting import Backtest
 
         n = self.nowcasts
         errors = pd.DataFrame({"origin": n["date"].dt.strftime("%Y-%m-%d"), "target": n["quarter"], "horizon": n["days"].astype(int),
                                "variable": self.variable, "forecast": n["nowcast"], "actual": n["actual"], "error": n["error"],
-                               "sd": np.nan})
+                               "sd": np.nan, "steps": quarters_ahead(n["date"], n["quarter"])})
+        if self.densities is not None:
+            errors = errors.join(_skewt_scores(n["actual"], self._densities()))
         return Backtest(errors.reset_index(drop=True), self.label, self.provenance)
 
     def summary(self) -> Table:
@@ -711,6 +733,23 @@ class NowcastBacktest:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _skewt_scores(actual: pd.Series, densities: pd.DataFrame) -> pd.DataFrame:
+    """Each nowcast's skewed t as a ``Predictive`` (``density`` "skewt", the column ``predictive``) and its scores
+    against the actual value (``forecasting._density_row``: log score, CRPS, PIT and the weighted CRPS)."""
+    from .forecasting import _density_row
+    from .nowcast_quantile import SKEWT
+    from .stats.predictive import Predictive
+
+    rows = {}
+    for i, y in actual.items():
+        p = [float(densities.loc[i, k]) for k in SKEWT]
+        if not np.all(np.isfinite(p)):
+            continue
+        dist = Predictive("skewt", tuple(p))
+        rows[i] = {**_density_row(float(y), np.nan, np.nan, None, dist), "predictive": dist}
+    return pd.DataFrame.from_dict(rows, orient="index")
 
 
 def _calendar_text(calendar: Any) -> str:

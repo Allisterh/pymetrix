@@ -397,6 +397,24 @@ def test_searching_fred_without_a_key_points_to_the_key_box(net, qapp):
     assert "API key above" in g.last_error and "Series browser" not in g.last_error
 
 
+def test_a_refused_fred_download_says_how_to_get_a_key(net, qapp, monkeypatch):
+    """Without a key, FRED's CDN refusing the anonymous download (HTTP 403) shows the same message as fred:// does in
+    code: get a free key, and give it in the key box or as FRED_API_KEY."""
+    from pymetrix.ext import connectors as ext
+
+    def refused(url):
+        net.append(url)
+        raise ConnectionError(f"HTTP 403 Forbidden ({url})")
+
+    monkeypatch.setattr(ext, "_get", refused)
+    s = Session()
+    g = _dialog(s)
+    g.add([K.Description("fred", "GDPC1", title="Real Gross Domestic Product", frequency="Quarterly")])
+    assert g.read() == []
+    assert g.last_error == ext.fred_refused_message("GDPC1") and "Data → Get data…" in g.last_error
+    assert any("fredgraph.csv?id=GDPC1" in u for u in net)
+
+
 def test_a_long_title_leaves_the_codes_in_view(net, qapp):
     g = _dialog()
     g.dialog.show()

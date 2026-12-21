@@ -339,7 +339,7 @@ def test_litterman_against_gls_and_its_likelihood(economy):
     assert free.info["loglike"] == pytest.approx(loglike(free.rho), rel=1e-9)
     assert free.check < 1e-9 and "maximum likelihood" in str(free.summary())
     minrss = TemporalDisaggregation("gdp ~ ip", "litterman-minrss").fit(annual, quarterly)
-    assert 0 <= minrss.rho <= 0.999 and "minimum residual sum of squares" in str(minrss.summary())
+    assert 0 <= minrss.rho <= 0.999 and "minimum weighted residual sum of squares" in str(minrss.summary())
 
 
 # -- rho's search range ----------------------------------------------------------------------------------------------

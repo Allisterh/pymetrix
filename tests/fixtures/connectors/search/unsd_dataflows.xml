@@ -8,23 +8,23 @@
   </message:Header>
   <message:Structures>
     <structure:Dataflows>
-      <structure:Dataflow id="DF_SDG_GLH" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
-        <common:Name xml:lang="en">SDG Global Database: global, regional and country data</common:Name>
-        <common:Description xml:lang="en">Data for the Sustainable Development Goals' indicators, compiled by the UN Statistics Division from the custodian agencies.</common:Description>
+      <structure:Dataflow id="DF_SDG_GLH" agencyID="IAEG-SDGs" version="1.26" isFinal="true">
+        <common:Name xml:lang="en">SDG Harmonized Global Dataflow</common:Name>
+        <common:Description xml:lang="en">Reporting and dissemination dataflow for harmonized global SDG indicators.</common:Description>
         <structure:Structure>
-          <Ref id="SDG" version="1.0" agencyID="IAEG-SDGs" package="datastructure" class="DataStructure" />
+          <Ref id="SDG" version="1.26" agencyID="IAEG-SDGs" package="datastructure" class="DataStructure" />
         </structure:Structure>
       </structure:Dataflow>
-      <structure:Dataflow id="DF_UNDATA_ENERGY" agencyID="UNSD" version="1.0" isFinal="true">
-        <common:Name xml:lang="en">UNdata: Energy Statistics Database</common:Name>
+      <structure:Dataflow id="DF_UNDATA_ENERGY" agencyID="UNSD" version="1.2" isFinal="true">
+        <common:Name xml:lang="en">UNSD Energy Statistics</common:Name>
         <structure:Structure>
-          <Ref id="ENERGY" version="1.0" agencyID="UNSD" package="datastructure" class="DataStructure" />
+          <Ref id="DSD_ENERGY" version="1.2" agencyID="UNSD" package="datastructure" class="DataStructure" />
         </structure:Structure>
       </structure:Dataflow>
-      <structure:Dataflow id="DF_UNDATA_WPP" agencyID="UNSD" version="1.0" isFinal="true">
-        <common:Name xml:lang="en">UNdata: World Population Prospects</common:Name>
+      <structure:Dataflow id="DF_UNDATA_WDI" agencyID="WB" version="1.0" isFinal="true">
+        <common:Name xml:lang="en">WB World Development Indicators</common:Name>
         <structure:Structure>
-          <Ref id="WPP" version="1.0" agencyID="UNSD" package="datastructure" class="DataStructure" />
+          <Ref id="WDI" version="1.0" agencyID="WB" package="datastructure" class="DataStructure" />
         </structure:Structure>
       </structure:Dataflow>
     </structure:Dataflows>
