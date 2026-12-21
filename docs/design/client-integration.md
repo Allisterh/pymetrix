@@ -1,9 +1,9 @@
 # Client applications: what they can rely on
 
-> **Status (21 December 2026).** Draft for the owner's review; questions 1 and 2 answered. Nothing here is built yet beyond what is marked
-> *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned macro workbench, a separate application
+> **Status (21 December 2026).** Draft for the owner's review; questions 1 to 3 answered. Nothing here is built yet beyond what is marked
+> *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned client application, a separate program
 > that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
-> build them in. The workbench is the first client in view; the rules are for any.
+> build them in. That client is the first in view; the rules are for any.
 
 ## Why a note first
 
@@ -19,28 +19,28 @@ plugins mostly do not:
 
 The issues ask for these, case by case. Doing them case by case risks fourteen slightly different conventions.
 
-## How the workbench calls pymetrix (decided)
+## How the client calls pymetrix (decided)
 
-*Owner, 21 December 2026:* the workbench imports pymetrix directly in Python, through an integration layer of its
+*Owner, 21 December 2026:* the client imports pymetrix directly in Python, through an integration layer of its
 own, and uses a `Session` for recording and replay. So:
 
-- **The integration layer is the workbench's.** It is the one place the workbench imports pymetrix, and it imports
+- **The integration layer is the client's.** It is the one place the client imports pymetrix, and it imports
   only the stable surface (R1). pymetrix does not ship a facade for it; if the layer finds it needs something
   outside `STABLE`, that is a gap to add to pymetrix's public surface, not a private import to work around.
-- **Every call the workbench relies on is a recorded call.** Functions decorated `@api("prefix:name")` (*exists*:
+- **Every call the client relies on is a recorded call.** Functions decorated `@api("prefix:name")` (*exists*:
   `pymetrix._api`, exposed to plugins as `pymetrix.extension.api`) are recorded by a session with a stable ID and a
   schema version, and replay through `Session.script()` and saved projects. Each new function from the issues below
   gets an `@api` ID, a schema version and a replay test (record, save, reopen, replay, same numbers), as R8 says.
 - **Changes to a recorded call follow the migration rules.** A renamed argument or changed default goes through
-  `call_migration` / `renamed_arguments` (*exists*) and a schema version bump, so a workbench project recorded with
+  `call_migration` / `renamed_arguments` (*exists*) and a schema version bump, so a client's project recorded with
   one pymetrix version replays, or fails clearly, with the next. A call removed outright (as `growth_at_risk` was in
   a31, by the owner's choice while nobody used it) is reported by name on opening (R5), never silently skipped.
-- **Recording is off the hot path.** Calls made outside a recording session run as plain functions; the workbench
+- **Recording is off the hot path.** Calls made outside a recording session run as plain functions; the client
   chooses when to record.
 
 ## Versions (decided)
 
-*Owner, 21 December 2026:* institutional deployments pin exact, tested versions; during development the workbench
+*Owner, 21 December 2026:* institutional deployments pin exact, tested versions; during development the client
 keeps to a supported compatibility range. So pymetrix has to make both workable:
 
 - **Exact pins need a full, reproducible set.** A deployment pins pymetrix and every first-party plugin it uses, as a
@@ -49,9 +49,9 @@ keeps to a supported compatibility range. So pymetrix has to make both workable:
   that needs a fix without a feature change gets it as a new pinned set, never by loosening the pin.
 - **The development range follows the extension API's version rules (R1).** Within one extension API major version,
   additive changes only: new functions, new optional arguments with today's behaviour as the default, new result
-  fields. The workbench's range is "this major version, at or above the minor version that added what it uses".
+  fields. The client's range is "this major version, at or above the minor version that added what it uses".
   While pymetrix is in alpha (0.1.0aN), a change outside those rules can still happen, but only with a CHANGELOG
-  entry under "Removed (breaking)" or "Results that change", as a31's `growth_at_risk` removal was; the workbench's
+  entry under "Removed (breaking)" or "Results that change", as a31's `growth_at_risk` removal was; the client's
   CI should run against the newest release in its range to catch these before a deployment re-pins.
 - **The installed set is checkable at run time.** `capabilities()` (#21) reports the installed pymetrix and plugin
   versions and the extension API version, so the integration layer can refuse to start outside its range, or tell a
@@ -127,11 +127,13 @@ Order 1 can start after a31 with no dependencies. Order 3's draw-based items wai
 
 ## Questions for the owner
 
-1. ~~How will the workbench call pymetrix?~~ Decided: direct imports through the workbench's integration layer,
+1. ~~How will the client call pymetrix?~~ Decided: direct imports through the client's integration layer,
    with a `Session` for recording and replay (see above).
 2. ~~Pinning?~~ Decided: exact tested versions for institutional deployments, a supported range during
    development (see "Versions" above).
-3. **Public or private?** If the workbench is private, nothing in pymetrix should name it: the API is for any client,
-   and this note calls it "a client".
+3. ~~Public or private?~~ Decided (owner, 21 December 2026): pymetrix is a general-purpose public library; the
+   client is distributed on its own and may stay private. So nothing in pymetrix names it or depends on it, every
+   addition the issues ask for is justified for any user of pymetrix, its tests use pymetrix's own fixtures, not the
+   client's, and pymetrix's licence and release cadence are not tied to the client's.
 4. **Who decides "official"?** R7 assumes the client does. If pymetrix should mark rounds as official itself, that is
    a ForecastStore change to design separately.
