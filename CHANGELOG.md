@@ -231,6 +231,8 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 
 ### Plugins
 
+- **pymetrix-r and pymetrix-text are in `[all]`.** Both are on PyPI (0.1.0a1), so `pip install "pymetrix[all]"`
+  now installs them. pymetrix-ha (numba) and pymetrix-official-stats (its QNA round needs this release) stay out for now.
 - **pymetrix-official-stats: reconciliation in the QNA round.** `QNARound(reconcile="two-step")` or `"denton"`, with
   `compile_qna(..., controls=)` (independent quarterly current-price estimates of totals, a column named after each),
   makes a total's components add up to its control every quarter while keeping their annual benchmarks, at current

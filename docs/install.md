@@ -3,10 +3,11 @@
 pymetrix needs Python 3.11 or later (3.13 is the main test platform) on Windows, macOS or Linux. It
 is on PyPI as a pre-release (0.1.0a30: `pip install --pre pymetrix`, or `"pymetrix[all]"`), and the same builds are
 attached to releases of the GitHub repository. The plugins pymetrix-eviews, pymetrix-seasonal, pymetrix-finance,
-pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-macro are on PyPI too (0.1.0a6 for
+pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal, pymetrix-macro, pymetrix-r and pymetrix-text are on PyPI too (0.1.0a6 for
 pymetrix-finance, 0.1.0a5 for pymetrix-eviews, 0.1.0a4 for pymetrix-macro and pymetrix-guide, 0.1.0a3 for
 pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal: `pip install --pre pymetrix-finance`,
-say), and so are pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text (0.1.0a1, not in `[all]`).
+say; 0.1.0a1 for pymetrix-r and pymetrix-text, in `[all]` from 0.1.0a31), and so are pymetrix-ha and
+pymetrix-official-stats (0.1.0a1, not in `[all]`).
 Install into a virtual environment of its own, so nothing else on your machine changes.
 On Windows without Python, [the setup](#on-windows-without-python-the-setup) brings its own and installs the
 desktop app in one step.
@@ -172,7 +173,7 @@ written before the move work unchanged with the plugin installed; without it, a 
 it.
 
 **R scripts** are translated by the plugin `pymetrix-r`, a package of its own on PyPI: `python -m pip install
-"pymetrix[r]"` installs it (it is not yet in `[all]`). In a clone: `python -m pip install -e packages/pymetrix-r`. It
+"pymetrix[r]"` installs it (it is in `[all]` from 0.1.0a31). In a clone: `python -m pip install -e packages/pymetrix-r`. It
 needs nothing but pymetrix: no R, no native code.
 
 **Debt sustainability analysis** is in the plugin `pymetrix-fiscal`, a package of its own on PyPI:
