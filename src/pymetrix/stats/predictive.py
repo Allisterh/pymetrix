@@ -33,7 +33,7 @@ from typing import Any
 
 import numpy as np
 from scipy import integrate, optimize
-from scipy.special import gammaln, stdtr
+from scipy.special import expit, gammaln, stdtr
 
 from ..errors import SpecificationError
 
@@ -185,7 +185,7 @@ def skewt_moments(xi: float, omega: float, alpha: float, nu: float) -> dict[str,
 
 
 def _nu(p: float) -> float:
-    return 2.0 + 58.0 / (1.0 + np.exp(-p))  # degrees of freedom kept between 2 (finite variance) and 60 (near normal)
+    return 2.0 + 58.0 * float(expit(p))  # (expit: no overflow warning far out) degrees of freedom kept between 2 (finite variance) and 60 (near normal)
 
 
 def _standard_mode(alpha: float, nu: float) -> float:
