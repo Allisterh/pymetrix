@@ -101,6 +101,11 @@ Changed and Fixed.
   The key is never written to provenance, a cache, a script, a project, a log or an error. ALFRED's vintage download
   (`alfredgraph.csv`) gets the same treatment. The live FRED checks read with `FRED_API_KEY` and report the anonymous
   downloads separately, a refusal as skipped.
+- **A data service that stops answering part-way is a failed request, not a crash.** A read that timed out escaped
+  as a bare `TimeoutError`, where every other failed request is a `ConnectionError`; so when the OECD's category
+  schemes timed out (they can take minutes and then fail), Data → Get data… could not list the OECD's dataflows at
+  all. It now says the service did not answer in time, and the dataflows are grouped by name as for a provider with
+  no categories.
 - **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
   queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
   own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
