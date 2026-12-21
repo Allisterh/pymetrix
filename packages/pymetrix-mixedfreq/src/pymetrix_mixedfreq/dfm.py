@@ -44,10 +44,10 @@ from pymetrix import Dataset, Paths, Table
 from pymetrix.errors import DataError, NotFoundError, SpecificationError
 from pymetrix.extension import (TimeVaryingSystem, conversion_for, conversion_matrix, numerical_hessian,
                                 random_number_generator)
-from scipy import linalg, optimize
+from scipy import linalg
 
 from ._provenance import provenance
-from ._system import spans
+from ._system import polished, spans
 
 FORMS = ("levels", "differences")
 RHO_BOUND = 0.99
@@ -535,8 +535,7 @@ class _Problem:
         best = None
         for x0 in self.starts():
             with np.errstate(all="ignore"):
-                res = optimize.minimize(lambda v: -self.loglike(v), x0, method="L-BFGS-B",
-                                        options={"maxiter": 500, "ftol": 1e-13, "gtol": 1e-8})
+                res = polished(lambda v: -self.loglike(v), x0, None)
             ll = -float(res.fun)
             if np.isfinite(ll) and (best is None or ll > best[1]):
                 best = (np.asarray(res.x, dtype=float), ll, bool(res.success))

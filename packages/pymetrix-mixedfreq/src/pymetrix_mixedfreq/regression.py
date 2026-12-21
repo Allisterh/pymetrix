@@ -22,7 +22,7 @@ from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.estimation import Equation
 from pymetrix.expr import evaluate
 from pymetrix.extension import conversion_for, conversion_matrix, numerical_hessian, random_number_generator
-from scipy import optimize, stats
+from scipy import stats
 
 from . import _system
 from ._provenance import provenance
@@ -170,8 +170,7 @@ class _Problem:
         for x0 in starts if starts is not None else self.starts(y):
             x0 = np.array([min(max(x, lo if lo is not None else x), hi if hi is not None else x) for x, (lo, hi) in zip(x0, bounds)])
             with np.errstate(all="ignore"):
-                res = optimize.minimize(lambda x: -self.concentrated(x, y), x0, method="L-BFGS-B", bounds=bounds,
-                                        options={"maxiter": 500, "ftol": 1e-13, "gtol": 1e-8})
+                res = _system.polished(lambda x: -self.concentrated(x, y), x0, bounds)
             ll = -float(res.fun)
             if np.isfinite(ll) and (best is None or ll > best[1]):
                 best = (np.asarray(res.x, dtype=float), ll, bool(res.success))

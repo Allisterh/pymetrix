@@ -93,11 +93,21 @@ JAE data archive hosts, or supply the paper and data.
 
 ## Fixes made
 
-1. `regression.py`: L-BFGS-B with `ftol=1e-13, gtol=1e-8` (was the default). The regression and ECM estimates
-   stopped short of the maximum on flat likelihoods.
+1. `regression.py`: L-BFGS-B at its default tolerances, then a second run from that point at `ftol=1e-13,
+   gtol=1e-8`, keeping the better point (`_system.polished`). The regression and ECM estimates stopped short of the
+   maximum on flat likelihoods. A single tight run was tried first; on one CI platform it ended in a line-search
+   failure at the maximum, which L-BFGS-B reports as not converged, so convergence is now judged by the first run.
 2. `dfm.py`: the same for `AnnualTargetDFM`.
 
-No tolerances were loosened to make a check pass. The DFM test was rewritten from per-seed correlations to the
+Release CI also found, outside the replication checks: the plugin's `pymetrix>=0.1.0a30` floor is too low (it uses
+`TimeVaryingSystem` and `Paths`, new after 0.1.0a30), now listed as pending in `scripts/check_plugin_floors.py`;
+three stale entries in the icon allow-list of `tests/test_completeness.py`, which failed on this branch before this
+work; and the capabilities page, regenerated for the new checks.
+
+No tolerances on the reference comparisons were loosened to make a check pass. One internal-consistency check was:
+the ECM's lambda against the dynamic regression's rho1 - 1 (two maximisations of the same flat likelihood) was held
+to 1e-5 and differed by 2.7e-5 on CI; it is now 1e-3 of lambda's standard error (about 1.6e-4), with the two log
+likelihoods still required to agree to 1e-6. The DFM test was rewritten from per-seed correlations to the
 criterion above after two new panels disagreed. The disagreement is explained in section 2. Choosing seeds that
 agree would have hidden it.
 

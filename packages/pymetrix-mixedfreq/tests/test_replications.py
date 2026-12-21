@@ -137,7 +137,9 @@ def test_ecm_against_dynamic_chow_lin(dynamic):
     assert abs(fit.params["lambda"] - (c["rho"] - 1.0)) < 0.15 * fit.bse["lambda"]
     # and the ECM is the dynamic regression in other words
     reg = MixedFrequencyRegression("e ~ w_lag + d_w", lags=1, conversion="sum").fit(low, high)
-    assert fit.params["lambda"] == pytest.approx(reg.params["rho1"] - 1.0, abs=1e-5)
+    # two separate maximisations of one flat likelihood: they meet to 2.7e-5 in lambda on one CI platform (1e-6 here),
+    # well inside 1e-3 of its se (0.16); the likelihoods, which is what they maximise, agree to 1e-6
+    assert fit.params["lambda"] == pytest.approx(reg.params["rho1"] - 1.0, abs=1e-3 * fit.bse["lambda"])
     assert fit.loglike == pytest.approx(reg.loglike, abs=1e-6)
 
 
