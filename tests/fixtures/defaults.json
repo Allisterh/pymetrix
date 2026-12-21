@@ -434,6 +434,18 @@
   "syntax": "pymetrix",
   "text": "<required>"
  },
+ "command pymetrix:density_calibration (schema 1)": {
+  "backtest": "",
+  "bins": 10,
+  "draws": 999,
+  "interval": "the whole unit interval",
+  "name": "density_calibration",
+  "seed": 0,
+  "table": "calibration tests",
+  "tail": "lower",
+  "threshold": null,
+  "variables": ""
+ },
  "command pymetrix:derive_each (schema 2)": {
   "data": "data",
   "formula": "<required>",

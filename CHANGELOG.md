@@ -4,6 +4,23 @@
 
 ### Added
 
+- **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
+  whether a backtest's density forecasts are calibrated and scores them where it matters. Calibration tests
+  (`Backtest.density_calibration`) gives p-values by variable and horizon. It has a chi-squared test on the PIT
+  histogram, Rossi and Sekhposyan's (2019) Kolmogorov–Smirnov and Cramér–von Mises tests over the unit interval or
+  a tail of it, Knüppel's (2015) test of the first four raw moments of the standardised PITs, and Berkowitz's test.
+  Rossi and Sekhposyan's critical values are asymptotic one step ahead and from a block multiplier bootstrap beyond,
+  and Knüppel's covariance allows for the overlap of h-step forecasts. Weighted CRPS (`weighted_accuracy`) gives
+  Gneiting and Ranjan's (2011) CRPS weighted towards the lower tail, the upper tail, the centre or both tails, and
+  with a threshold the threshold-weighted CRPS of outcomes below (or above) it. Each backtest keeps the weighted
+  scores, so Compare backtests and the other comparisons take `loss="crps left"` and the like. The PIT histogram
+  (`plot_pit`, `pit_histogram`) shades each bin's 90% band under calibration. A logit or probit backtest gets
+  Czado, Gneiting and Held's non-randomised PIT histogram. A quantile bridge's nowcast backtest carries its
+  skewed-t densities into `as_backtest()`, so the same tests and scores apply to quantile nowcasts. As functions:
+  `pymetrix.stats.knuppel`, `rossi_sekhposyan`, `pit_uniformity`, `pit_histogram`, `crps_quantiles`, and
+  `crps_normal`, `crps_sample` and `crps_mixture` with `weight=` or `threshold=` and `tail=`. Help topic
+  *Evaluating density forecasts*. The scores are checked against SciPy's integration and values recorded from
+  scoringrules, the tests against SciPy and statsmodels, and their size in a Monte Carlo.
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
   release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
   desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment

@@ -1228,6 +1228,61 @@ add_topic("fan-charts", "Fan charts and the balance of risks", """
           "Wallis, K. F. (1999). Asymmetric density forecasts of inflation and the Bank of England's fan chart. National Institute Economic Review 167, 106-112.",
           "Wallis, K. F. (2004). An assessment of Bank of England and National Institute inflation forecast uncertainties. National Institute Economic Review 189, 64-71."),
           ("forecast-workflow", "growth-at-risk"))
+add_topic("density-evaluation", "Evaluating density forecasts", """
+    A density forecast says how likely each outcome is, not just which is most likely.
+    Judging it needs a backtest (Forecast → Evaluate → Backtest…) of a model whose
+    forecasts have a distribution: standard errors, simulated draws, a pool of models,
+    or a quantile bridge's skewed t. Two questions follow: is the density calibrated,
+    and is it sharp where it matters?
+
+    **Calibration.** The probability integral transform (PIT) of each forecast is the
+    probability it gave to a value at or below what happened. If the densities are
+    right, PITs are uniform: a tenth fall in each tenth of (0, 1). The PIT histogram
+    (the backtest's PIT tab, `plot_pit`) shows them with a shaded 90% band for each
+    bin: a hump says the densities are too wide, a U too narrow, a slope a biased
+    forecast. About one bin in ten falls outside a 90% band by chance.
+
+    **Density calibration tests…** gives p-values of five tests by variable and
+    horizon (`Backtest.density_calibration`): Pearson's chi-squared on the bins;
+    Rossi and Sekhposyan's (2019) Kolmogorov–Smirnov and Cramér–von Mises tests of the
+    PITs' distribution, over the whole unit interval or one part of it (the lower tail
+    asks whether bad outcomes come as often as forecast); Knüppel's (2015) test of the
+    first four raw moments of the standardised PITs, sqrt(12)(PIT − 1/2), against 0, 1,
+    0 and 9/5; and Berkowitz's likelihood-ratio test. Forecasts h steps ahead overlap, so
+    their PITs are correlated even when the model is right. Rossi and Sekhposyan's
+    critical values then come from a block multiplier bootstrap, and Knüppel's
+    covariance allows for h − 1 lags and more. The chi-squared and Berkowitz tests
+    assume independence and overstate the evidence beyond one step.
+
+    With the few dozen forecasts of a macro backtest these tests have little power.
+    pymetrix's Monte Carlo on calibrated forecasts with overlapping errors (5% tests)
+    gives these rejection rates. Knüppel's four-moment test: 11% (52 forecasts) and 8%
+    (100) one step ahead; conservative four steps ahead (0–5% for 52 to 100 forecasts,
+    9% for 200). Rossi and Sekhposyan's bootstrap four steps ahead: 10–16% for 52 to 200
+    forecasts, and about 5% one step ahead with the asymptotic critical values. Read a
+    p-value near 0.05 beyond one step as weak evidence.
+
+    **Scores that weight the tails.** The CRPS scores the whole density. Gneiting and
+    Ranjan (2011) write it as twice the average quantile score over all levels tau,
+    and weight the levels: (1 − tau)² for the lower tail, tau² for the upper,
+    tau(1 − tau) for the centre and (2 tau − 1)² for both tails (`weighted_accuracy`,
+    the Weighted CRPS tab). A threshold weight scores only outcomes below (or above) a
+    value, such as zero growth. That is the CRPS of the forecast and the outcome, both
+    censored at the threshold. Comparing two models on a weighted score (Compare
+    backtests…, loss "crps left") tests which forecasts the tail better.
+    Lower scores are better, in the variable's units.
+
+    In Python the tests are also functions of any PITs: `pymetrix.stats.knuppel`,
+    `rossi_sekhposyan`, `pit_uniformity`, `pit_histogram`, and the weighted scores are
+    `crps_normal(y, mean, sd, weight="left")`, `crps_sample(y, draws, threshold=0.0)`,
+    `crps_mixture(...)` and `crps_quantiles(y, quantiles)`.
+    """, ("Gneiting, T. and Ranjan, R. (2011). Comparing density forecasts using threshold- and quantile-weighted scoring rules. Journal of Business and Economic Statistics 29(3), 411-422.",
+          "Knüppel, M. (2015). Evaluating the calibration of multi-step-ahead density forecasts using raw moments. Journal of Business and Economic Statistics 33(2), 270-281.",
+          "Rossi, B. and Sekhposyan, T. (2019). Alternative tests for correct specification of conditional predictive densities. Journal of Econometrics 208(2), 638-657.",
+          "Berkowitz, J. (2001). Testing density forecasts, with applications to risk management. Journal of Business and Economic Statistics 19(4), 465-474.",
+          "Czado, C., Gneiting, T. and Held, L. (2009). Predictive model assessment for count data. Biometrics 65(4), 1254-1261.",
+          "Diebold, F. X., Gunther, T. A. and Tay, A. S. (1998). Evaluating density forecasts with applications to financial risk management. International Economic Review 39(4), 863-883."),
+          ("forecast-workflow", "growth-at-risk"))
 add_topic("reports", "Reports", """
     A report collects results for others to read: headings and text, tables and
     figures, in Excel, Word or HTML. Each result adds the tables and graph its window

@@ -422,6 +422,7 @@ Forecasting & forecast evaluation,CompareBacktests,dialog,Forecast → Compare b
 Forecasting & forecast evaluation,CompareManyForecasts,dialog,Forecast → Compare many forecasts…,
 Forecasting & forecast evaluation,CompareRounds,dialog,Forecast → Compare rounds…,
 Forecasting & forecast evaluation,ConditionalForecast,dialog,Forecast → Conditional forecast…,
+Forecasting & forecast evaluation,DensityCalibration,dialog,Forecast → Density calibration tests…,
 Forecasting & forecast evaluation,EvaluateEarlyWarning,dialog,Forecast → Evaluate early-warning signals…,
 Forecasting & forecast evaluation,EvaluateProbabilityForecasts,dialog,Forecast → Evaluate probability forecasts…,
 Forecasting & forecast evaluation,FitGrowthAtRisk,dialog,Estimate → Growth at risk…,

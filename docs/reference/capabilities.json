@@ -3,7 +3,7 @@
   "count_definition": "Functions are the public API's functions and the classes a user sets up or fits (an estimator, a test, a filter, an identification scheme, a solver), each counted once: the names in pymetrix.__all__, the settings classes registered in the plugin registries but not exported (the diagnostic tests that test(...) runs, X-13 and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, -psets, -labbook, -guide, -assistant, -text, -official-stats and -fiscal). Not counted: what calls return (fitted results, test results, tables, figures), the methods of results (.irf, .forecast, .test), exceptions, constants, data and metadata records, session settings and plugin plumbing. Dialogs are the commands in the app's menus, the plugins' menus included (not the buttons and panels that edit a figure or a series).",
   "totals": {
     "functions": 477,
-    "dialogs": 268,
+    "dialogs": 269,
     "groups": 19,
     "validated": 269,
     "public_names": 799
@@ -228,7 +228,7 @@
     {
       "group": "Forecasting & forecast evaluation",
       "functions": 19,
-      "dialogs": 18,
+      "dialogs": 19,
       "validated": 18,
       "basic": {
         "label": "Forecast accuracy (RMSE, MAE, bias)",
