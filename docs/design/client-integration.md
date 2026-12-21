@@ -1,7 +1,8 @@
 # Client applications: what they can rely on
 
-> **Status (21 December 2026).** Draft for the owner's review; all four questions answered. Nothing here is built yet beyond what is marked
-> *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned client application, a separate program
+> **Status (21 December 2026).** The owner's four questions are answered, and R9–R12, the framework stream and the
+> phases are added from the owner's review, which recommends this note as the foundation for client integration.
+> Nothing here is built yet beyond what is marked *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned client application, a separate program
 > that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
 > build them in. That client is the first in view; the rules are for any.
 
@@ -35,6 +36,11 @@ own, and uses a `Session` for recording and replay. So:
   `call_migration` / `renamed_arguments` (*exists*) and a schema version bump, so a client's project recorded with
   one pymetrix version replays, or fails clearly, with the next. A call removed outright (as `growth_at_risk` was in
   a31, by the owner's choice while nobody used it) is reported by name on opening (R5), never silently skipped.
+- **The layer is a package of its own.** The client keeps a small internal analytics package (an engine, a
+  capabilities check, and modules for forecasting, reconciliation, simulation, results, diagnostics and provenance).
+  Only it talks to pymetrix; the rest of the client uses the package's own, application-specific representations of
+  results. That absorbs pymetrix version changes, and leaves room for an institution's own models, external
+  databases and other analytical engines.
 - **Recording is off the hot path.** Calls made outside a recording session run as plain functions; the client
   chooses when to record.
 
@@ -95,12 +101,53 @@ default, and the result records the choice in its provenance (*exists*: every re
 official, and institution-specific rules stay in the client. pymetrix supplies the numbers and the evidence
 (calibration, coverage, failed-draw counts), not the judgement.
 
-**R8. Replay is tested.** Each addition a client uses is an `@api` call with a schema version, and has a test that
+**R8. Replay and tests.** Each addition a client uses is an `@api` call with a schema version, and has a test that
 records it in a session, saves and reopens the project, replays it and gets the same numbers, labels and
-provenance.
-
-**R9. Same tests as the rest.** Each addition gets reference tests where an outside answer exists, joins the
+provenance. Each addition gets reference tests where an outside answer exists, joins the
 validation register, and keeps the existing defaults' results unchanged unless the CHANGELOG says otherwise.
+
+**R9. Analytical results are independently reproducible.** Every material calculation keeps enough to reproduce it
+outside the application that made it: the input data's vintage and fingerprint, the model specification, the
+parameter estimates, external assumptions, expert adjustments, random seeds and shock realisations, package and
+extension versions, and solver settings. That is also what lets an institution restore a historical forecast round
+after upgrading its software. *Exists:* every result's `Provenance` (`pymetrix.metadata`) holds the data vintages and
+a data fingerprint, the specification and method, the seed, the package version, the library backend and its
+options, automatic choices as resolved, convergence and optimiser messages, and the rows used; a saved project
+records the build that made it. *Gaps:* shock realisations are kept only where a result keeps its draws (#24 makes
+them first-class, with draw IDs); expert adjustments and external assumptions are recorded as steps in a session but
+not yet as a named part of a result's provenance; plugin versions are in the project but not in each result; solver
+settings are complete for estimators, less so for model solutions (#22). A reproduction test for each class of
+result: rebuild it from its provenance alone, in a fresh environment, and get the same numbers.
+
+**R10. Economic metadata survives calculations.** Macroeconomic series need more than labels: units (LCU millions,
+USD billions), prices (current, constant, chain-linked), measurement (stock, flow, rate, index), timing (period
+average, end-period), coverage (central government, general government), valuation (market, nominal, face value)
+and status (actual, provisional, estimated, forecast). *Exists:* `Variable` has `units` and `scale`, `prices`
+(current, constant, chained, with `base_period`), `measure` (stock, flow, rate, index, ratio, count), `adjustment`
+and per-observation `Status` (normal, estimated, provisional, forecast, break, missing, edited). *Gaps:* timing,
+coverage and valuation have no fields (only `extra`), and propagation is uneven: the requirement is that
+forecasting, reconciliation, aggregation and simulation carry these through, combine them correctly (a stock is not
+summed over a year; current and constant prices do not add), and refuse or flag a calculation that mixes them. Adding
+the three fields is an additive extension-API change.
+
+**R11. Closure and adjustments are explicit.** Every reconciliation or model solution says which variables were
+fixed, which were allowed to adjust, which relationships were binding, which discrepancies remain unresolved, and
+whether the solution changed an expert assumption. The client decides which adjustments are permitted; pymetrix
+carries them out and reports them. *Exists in part:* `reconcile` and `Constraints` take fixed series, bounds and
+weights, and `Paths.check()` (on the disaggregation branch, PRs #16–#18) reports the largest constraint gap. *Gaps:* a per-solution closure report (fixed,
+adjusted, binding, residual discrepancy, overridden assumption) in one standard form for reconciliation, model
+solutions (#22's plan) and aggregation (#28). This is the main lesson of the owner's four-sector example.
+
+**R12. Long-running calculations support controlled execution.** A client running pymetrix behind a web application
+manages progress, cancellation, timeouts, resource limits, partial failures and reproducible retries. The client owns
+job scheduling and worker processes; pymetrix provides hooks and diagnostics. *Exists:* `pymetrix.progress`: long
+computations call `report(fraction, message)`, which updates a task's progress and raises `Cancelled` when the task
+is cancelled; outside a task it costs almost nothing; a cancelled step leaves the session's results as they were.
+*Gaps:* the task API is shaped for the desktop app, not documented for a client's own workers; no deadline or
+resource budget a computation can check; partial failure (some draws, origins or countries failed) is reported
+differently by each result rather than in one form; a retry with the same seed reproduces a run, but only where the
+result records its seed (R9).
+
 
 ## The issues, in order
 
@@ -121,6 +168,36 @@ validation register, and keeps the existing defaults' results unchanged unless t
 | later | #31 | revision decomposition by grouped reruns | #24 | medium | |
 | later | #32 | reverse stress tests, bounded feedback | #22, #24 | medium | |
 | later | #33 | benchmark joint tails and panel pooling | #24, #29 | research | Adopt only if gains survive validation. |
+
+### A second stream: building macroeconomic frameworks
+
+The issues above are what a client needs to consume pymetrix. The owner's four-sector exercise found a second set of
+needs, about building a macroeconomic framework itself. These go in a separate design note (a macroeconomic
+framework note, to follow) and a separate development stream, alongside #20–#33:
+
+| Addition | Where | Priority |
+|---|---|---|
+| Intertemporal reconciliation constraints | pymetrix | P1 |
+| Reconciliation adjustment attribution (R11) | pymetrix | P1 |
+| Macroeconomic framework specification | pymetrix-macro | P1 |
+| Explicit closure and financing gaps (R11) | pymetrix-macro | P1 |
+| Forecast rules and expert judgement | pymetrix-macro | P1 |
+| Stock-flow consistency validation (R10) | pymetrix-macro | P1 |
+| Stochastic macroframework simulation | pymetrix-macro | P2 |
+
+Stochastic debt sustainability (#25) stays in pymetrix-fiscal.
+
+### Three streams, in phases
+
+| Phase | pymetrix for clients | Macroeconomic frameworks | The client application |
+|---|---|---|---|
+| 1 | a31 compatibility, #23, #26 (and #21, raised by the version decision) | the four-sector reference example | application shell, database adapters |
+| 2 | #21, #22, #29 | intertemporal constraints and closure | framework editor, forecast rounds |
+| 3 | #24, #27, #28 | conditional framework forecasting | reconciliation interface, spreadsheet reproduction |
+| 4 | #25, #31 | joint stochastic simulation | vulnerability and risk module |
+| 5 | #30, #32, #33 | advanced policy and stress analysis | AI-assisted institutional workflows |
+
+The client's work can start at once against the current release; the pymetrix streams mature under it.
 
 Order 1 can start after a31 with no dependencies. Order 3's draw-based items wait for the disaggregation PRs
 (#16–#18) to land, which the owner has kept out of a31.
