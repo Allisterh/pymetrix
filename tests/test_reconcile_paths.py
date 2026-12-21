@@ -172,6 +172,21 @@ def test_reconciled_draws_follow_the_conditional_distribution():
     assert np.trace(got) < np.trace(np.cov(paths.values.T))  # reconciliation reduces the total variance (MinT)
 
 
+def test_soft_rows_draw_their_noise():
+    """A soft row is an observation with noise: each draw is conditioned on its own noisy target (Matheron), so the
+    reconciled draws' covariance is still the conditional one; with the target held, the draws were too narrow."""
+    paths, S = _paths(draws=6000, seed=2)
+    c = Constraints.from_identities(_data(), IDENTITIES).soft({"A = AA + AB": 2.0})
+    rec = reconcile_paths(paths, c, covariance=S)
+    want = reconcile(_data(), constraints=c, covariance=S).cov
+    got = np.cov(_in_c(rec.values).T)
+    assert np.allclose(got, want, atol=0.08 * np.abs(want).max())
+    G = c.G[~c.hard]  # along the soft rows: 0.71 wanted; with the target held, 0.58
+    assert np.allclose(np.var(_in_c(rec.values) @ G.T, axis=0), np.diag(G @ want @ G.T), rtol=0.05)
+    again = reconcile_paths(paths, c, covariance=S)
+    assert np.array_equal(again.values, rec.values)  # the noise follows the paths' seed
+
+
 def test_sample_and_shrunk_covariances_from_the_draws():
     paths, _ = _paths(draws=300, seed=4)
     c = Constraints.from_identities(_data(), IDENTITIES)

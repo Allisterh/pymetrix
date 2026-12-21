@@ -116,6 +116,9 @@ def test_equation_fit_cautions_without_raising(built, macro):
     assert any("IndicatorOverlapWarning" in n for n in fit.summary().notes)
     assert not any("IndicatorOverlap" in w for w in pm.Equation("y ~ c + g").fit(macro).provenance.warnings)
     assert not any("IndicatorOverlap" in w for w in pm.Equation("y ~ g").fit(data).provenance.warnings)
+    odd = pm.Dataset.example()  # a malformed record (an older build, a plugin) cautions; the fit still runs
+    odd.variables["y"].extra["disaggregation"] = {"method": "chow-lin", "indicators": 7}
+    assert any("could not read" in w for w in pm.Equation("y ~ c + g").fit(odd).provenance.warnings)
 
 
 # -- metrics ----------------------------------------------------------------------------------------------------------
@@ -147,6 +150,9 @@ def test_metrics_intervals_and_negative_series(macro):
     d = y.diff().dropna()
     m, notes = pm.disaggregation_metrics(d, d)
     assert m["growth_rmse"] == 0 and any("first difference" in n for n in notes)
+    shifted = d - d.min() + 1  # positive, against an actual that is not: both in first differences, so equal changes
+    m, _ = pm.disaggregation_metrics(shifted, d)
+    assert m["growth_rmse"] == pytest.approx(0, abs=1e-9)
 
 
 # -- pseudo-disaggregation --------------------------------------------------------------------------------------------
