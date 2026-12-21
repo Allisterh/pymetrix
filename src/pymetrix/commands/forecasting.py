@@ -912,8 +912,8 @@ class RaceLearners(Command):
     cross-validation on the periods up to it (Tune by: expanding windows, or the block bootstrap for learners), as in
     Estimate → Settings search…, so the record never uses settings chosen with later data; Re-tune every searches at
     every k-th origin only, keeping the latest choice in between, and Parallel processes runs the searches at once. Every learner is re-estimated at each origin from First origin to
-    Last origin and forecasts up to Horizon periods ahead; they are ranked by RMSE at Horizon on the targets all of
-    them forecast, beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
+    Last origin and forecasts up to Horizon periods ahead; they are ranked at Horizon on the targets all of them
+    forecast (Ranked by: the RMSE, or the mean CRPS or log score of the forecast densities, with both shown), beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
     best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
     Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
     them. A learner that fails to fit or to backtest is reported and left out. The method AR(1) is the outcome's own
@@ -951,6 +951,9 @@ class RaceLearners(Command):
                                          "empty: the method's defaults)")] = _RACE_DEFAULT
     horizon: Annotated[int, Widget("number", min=1, max=40, help="periods ahead forecast; the ranking is at this horizon")] = 1
     benchmark: Annotated[str, Widget("text", help="the learner the RMSE is relative to; empty: ols if there is one, else the first")] = ""
+    score: Annotated[Literal["rmse", "crps", "log_score"], Widget(
+        "choice", help="what ranks them: the RMSE of the point forecasts, or the mean CRPS or log score of the forecast "
+                       "densities (each learner's normal, BART's draws, the pool's mixture)")] = "rmse"
     combine: Annotated[Literal["inverse_mse", "equal", "regression"], Widget("choice", help="the pool's weights, as in Combine forecasts")] = "inverse_mse"
     anchor: Annotated[str, Widget("text", help="a learner to shrink the pool towards (typically ols); empty: none")] = ""
     window: Annotated[int, Widget("number", min=0, max=1000, advanced=True, help="a rolling estimation window of this many periods; 0: expanding")] = 0
@@ -1058,6 +1061,8 @@ class RaceLearners(Command):
         for key, default in (("horizon", 1), ("combine", "inverse_mse"), ("min_history", 4), ("alpha", 0.1), ("mcs", True), ("seed", 0)):
             if getattr(self, key) != default:
                 more[key] = getattr(self, key)
+        if self.score != "rmse":
+            more["score"] = self.score
         for key in ("benchmark", "anchor"):
             if getattr(self, key).strip():
                 more[key] = getattr(self, key).strip()

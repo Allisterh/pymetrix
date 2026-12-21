@@ -997,7 +997,7 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "BaxterKing": {"k": "Lead and lag length (k)"},
     "NearestNeighbours": {"k": "Neighbours (k)"},
     "NearestNeighboursClassifier": {"k": "Neighbours (k)"},
-    "RaceLearners": {"tune_cv": "Tune by", "retune_every": "Re-tune every"},
+    "RaceLearners": {"tune_cv": "Tune by", "retune_every": "Re-tune every", "score": "Ranked by"},
     "TuneLearner": {"formula": "Equation", "grid": "Settings to search", "method": "Learner", "method_settings": "Other settings of the learner",
                     "score": "Ranked by"},
     "SupportVectorMachine": {"C": "Cost of errors (C)", "epsilon": "Tube half-width (epsilon)", "gamma": "Kernel scale (gamma)",
@@ -1232,7 +1232,9 @@ CHOICE_LABELS["families"] = CHOICE_LABELS["family"]
 COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
     "FitBridge": {"fill": {"ar": "each indicator alone (AR)", "var": "indicators together (VAR)"}},
     "LoadExampleCorpus": {"example_name": {"fictional_mpc": "Bank of Meridia (a fictional central bank)"}},  # pymetrix-text
-    "TuneLearner": {"method": {"RandomForest": "random forest", "ExtraTrees": "extra trees", "DecisionTree": "decision tree",
+    "RaceLearners": {"score": {"rmse": "RMSE", "crps": "CRPS", "log_score": "log score"}},
+    "TuneLearner": {"block_rule": {"cube_root": "cube root", "politis_white": "Politis-White"},
+                    "method": {"RandomForest": "random forest", "ExtraTrees": "extra trees", "DecisionTree": "decision tree",
                                "GradientBoosting": "boosted trees", "LightGBM": "LightGBM", "XGBoost": "XGBoost", "NeuralNetwork": "neural network",
                                "NearestNeighbours": "nearest neighbours", "SupportVectorMachine": "support vector machine",
                                "PLS": "partial least squares", "BART": "BART (Bayesian additive regression trees)", "RandomForestClassifier": "random forest classifier", "ExtraTreesClassifier": "extra trees classifier",

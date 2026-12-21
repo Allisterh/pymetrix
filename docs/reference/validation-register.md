@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-484 checks of 280 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+485 checks of 280 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -477,6 +477,7 @@ Each row is one test that checks an estimator or function against something outs
 | `TransferFunction` | statsmodels SARIMAX with the step as a regressor | coefficients and log likelihood | 1e-8 | `tests/test_gets_interventions.py::test_a_step_with_arima_errors_is_sarimax_with_that_column` |  |
 | `treatment_effect` | closed form (subclassification) | IPW estimate | 1e-8 | `tests/test_treatment.py::test_ipw_is_subclassification_with_one_binary_covariate` |  |
 | `tune_learner` | scikit-learn estimators fitted on the same circular block bootstrap samples | block bootstrap cross-validation: each combination's mean out-of-bag RMSE, its standard error and R-squared | 1e-12 | `tests/test_block_bootstrap_cv.py::test_each_combination_is_scored_by_hand_on_the_same_samples` | ml |
+| `tune_learner` | R np::b.star (recorded) | the Politis-White circular block length (block='auto'), unrounded | 1e-9 | `tests/test_block_bootstrap_cv.py::test_the_automatic_block_length_matches_r_b_star` | ml |
 | `tune_learner` | hand computation by refitting | a penalised regression's cross-validated RMSE on the expanding windows | 1e-12 | `tests/test_learner_race.py::test_a_penalised_regression_is_tuned_by_refitting_on_the_expanding_windows` | ml |
 | `tune_learner` | each combination fitted directly (the learner against scikit-learn above) | cross-validated RMSE and log loss of every combination, the choice and its refit | exact | `tests/test_ml_trees_svm_classify.py::test_the_settings_search_is_each_combination_fitted_directly` | ml |
 | `TVPVAR` | least squares VAR (simulation) | posterior mean coefficients | 0.25 | `tests/test_tvpvar.py::test_coefficients_centre_on_least_squares_and_the_dialog` |  |

@@ -112,3 +112,51 @@ def test_the_dialog_records_a_call_that_replays(data):
     assert namespace[record.outputs[0]].results.equals(session[record.outputs[0]].results)
     classifier = TuneLearner("event ~ x1", "max_depth=[1, 2]", method="DecisionTreeClassifier", cv="block_bootstrap")
     assert "the block bootstrap is for regression learners: a classifier is judged on expanding windows" in classifier.validate(session)
+
+
+# R 4.3.3, np::b.star(x)[, "BstarCB"] (round = FALSE), on 400*dlog of sample_macro's c, y and i from 2000Q2: their
+# first n periods, and the cumulated series (no run of insignificant autocorrelations: the last significant lag).
+B_STAR = {("gc", 30, False): 1.7605537953, ("gc", 60, False): 2.0811282785, ("gc", 99, False): 4.9050812599,
+          ("gy", 30, False): 6.5141661220, ("gy", 60, False): 4.9962806543, ("gy", 99, False): 3.5562047494,
+          ("gi", 30, False): 4.3837313074, ("gi", 60, False): 6.6912103914, ("gi", 99, False): 10.0826939138,
+          ("gc", 20, True): 5.0839805582, ("gc", 99, True): 16.1541933081,
+          ("gi", 20, True): 4.4508073956, ("gi", 99, True): 16.1851920867}
+
+
+@pytest.mark.reference("tune_learner", ref="R np::b.star (recorded)", what="the Politis-White circular block length "
+                       "(block='auto'), unrounded", tol="1e-9")
+def test_the_automatic_block_length_matches_r_b_star():
+    from pymetrix.ml_tuning import _circular_block_length
+
+    macro = Dataset.example("sample_macro").derive(gc="400*dlog(c)", gy="400*dlog(y)", gi="400*dlog(i)")
+    frame = macro.frame[["gc", "gy", "gi"]].dropna()
+    for (name, n, cumulated), expected in B_STAR.items():
+        x = frame[name].to_numpy(float)[:n]
+        assert _circular_block_length(np.cumsum(x) if cumulated else x) == pytest.approx(expected, abs=1e-9)
+
+
+def test_block_auto_uses_the_rounded_length_of_the_dependent_variable(data):
+    from pymetrix.ml_tuning import _circular_block_length
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        auto = tune_learner(FORMULA, data, DecisionTree(seed=1), {"max_depth": [2, 4]}, cv="block_bootstrap", draws=10, block="auto")
+        b = round(_circular_block_length(data.frame["y"].to_numpy(float)))
+        given = tune_learner(FORMULA, data, DecisionTree(seed=1), {"max_depth": [2, 4]}, cv="block_bootstrap", draws=10, block=b)
+    assert auto.resampling["block"] == b and auto.resampling["rule"] == "Politis-White"
+    assert auto.results.equals(given.results)
+    assert "by the Politis-White rule" in " ".join(auto._notes())
+    with pytest.raises(SpecificationError, match="'auto'"):
+        tune_learner(FORMULA, data, DecisionTree(), {"max_depth": [2]}, cv="block_bootstrap", block="pw")
+
+
+def test_the_dialog_chooses_the_politis_white_block(data):
+    from pymetrix.commands import Session, TuneLearner
+
+    session = Session()
+    session.objects["data"] = data
+    dialog = TuneLearner(FORMULA, "max_depth=[2, 4]", method="DecisionTree", cv="block_bootstrap", block_rule="politis_white")
+    assert dialog.validate(session) == []
+    assert "block='auto'" in dialog.to_code()
+    assert "block=" not in TuneLearner(FORMULA, "max_depth=[2, 4]", method="DecisionTree", cv="block_bootstrap", block=5,
+                                       block_rule="politis_white").to_code().replace("block=5", "")

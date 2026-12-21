@@ -14,7 +14,9 @@ are ranked by the cross-validated RMSE; classifiers by the log loss (default), t
 With ``cv="block_bootstrap"`` every candidate is instead judged on the same ``draws`` bootstrap samples of the
 periods (``block_bootstrap_splits``): each draws circular blocks of ``block`` consecutive periods with replacement
 until it has as many periods as the sample, trains on them, and is scored on the periods it did not draw (out of
-bag); the score is the mean over the draws, with its standard error. This is the resampling of IMFNow, the IMF's
+bag); the score is the mean over the draws, with its standard error. ``block="auto"`` chooses the block length from
+the dependent variable by the rule of Politis and White (2004), as corrected by Patton, Politis and White (2009),
+as IMFNow does (which also keeps it between 4 and n/4; here between 1 and the rule's own cap). This is the resampling of IMFNow, the IMF's
 nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026). It uses every period for scoring and gives a
 spread, but the out-of-bag periods sit between training blocks, so with persistent errors it scores interpolation
 rather than forecasting and flatters flexible learners more than the expanding windows do.
@@ -85,7 +87,7 @@ class LearnerTuning:
         if self.cv == "block_bootstrap":
             r = self.resampling
             judged = (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {r['used']} circular block "
-                      f"bootstrap samples (blocks of {r['block']} periods, seed {r['seed']}), scored on the periods each left out; "
+                      f"bootstrap samples (blocks of {r['block']} periods{', by the ' + r['rule'] + ' rule' if r.get('rule') else ''}, seed {r['seed']}), scored on the periods each left out; "
                       f"ranked by the {how} mean {self.column} over the samples.")
             caveat = ("Out-of-bag periods sit between training blocks: with persistent errors the score flatters flexible "
                       "learners; check the choice with a backtest.")
@@ -133,6 +135,41 @@ def _candidates(method: Any, grid: dict[str, Any]) -> list[dict[str, Any]]:
     if len(combos) > MAX_CANDIDATES:
         raise SpecificationError(f"{len(combos)} combinations: at most {MAX_CANDIDATES}; search a smaller grid")
     return combos
+
+
+def _circular_block_length(y: np.ndarray) -> float:
+    """The automatic circular block length of Politis and White (2004), as corrected by Patton, Politis and White
+    (2009), with the constants of the authors' ``b.star`` (R package np): autocorrelations up to ceil(sqrt(n)) + K,
+    K = max(5, ceil(log10 n)); m the first lag from which K autocorrelations in a row are inside
+    +-1.96 sqrt(log10(n) / n) (else the last outside, else 1); the flat-top kernel over M = min(2m, the largest lag);
+    b = (2 G^2 / D)^(1/3) n^(1/3) with D = 4/3 (the long-run variance)^2, at most ceil(min(3 sqrt(n), n / 3)).
+    Not rounded."""
+    y = np.asarray(y, float)
+    n = len(y)
+    kn = max(5, int(np.ceil(np.log10(n))))
+    mmax = min(int(np.ceil(np.sqrt(n))) + kn, n - 1)
+    bmax = float(np.ceil(min(3 * np.sqrt(n), n / 3)))
+    e = y - y.mean()
+    acv = np.array([e[k:] @ e[: n - k] / n for k in range(mmax + 1)])
+    if acv[0] <= 0:
+        raise SpecificationError("the series is constant: it has no block length")
+    rho = np.abs(acv[1:] / acv[0])
+    crit = 1.959963984540054 * np.sqrt(np.log10(n) / n)
+    inside = rho < crit
+    starts = [j for j in range(len(rho) - kn + 1) if inside[j:j + kn].all()]
+    if starts:
+        m = starts[0] + 1
+    elif (~inside).any():
+        m = int(np.flatnonzero(~inside)[-1]) + 1
+    else:
+        m = 1
+    big_m = min(2 * m, mmax)
+    k = np.arange(1, big_m + 1)
+    lam = np.where(k / big_m <= 0.5, 1.0, 2 * (1 - k / big_m))
+    g = 2 * np.sum(lam * k * acv[1:big_m + 1])
+    long_run = acv[0] + 2 * np.sum(lam * acv[1:big_m + 1])
+    b = (2 * g**2 / (4 / 3 * long_run**2)) ** (1 / 3) * n ** (1 / 3)
+    return float(min(b, bmax))
 
 
 def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, seed: int = 0) -> list[tuple[np.ndarray, np.ndarray]]:
@@ -228,7 +265,7 @@ def _best_settings(formula: Any, data: Dataset, method: Any, grid: dict[str, Any
 @api("pymetrix:tune_learner")
 def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None = None,
                  where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto",
-                 cv: Literal["expanding", "block_bootstrap"] = "expanding", draws: int = 50, block: int | None = None,
+                 cv: Literal["expanding", "block_bootstrap"] = "expanding", draws: int = 50, block: int | str | None = None,
                  seed: int = 0) -> LearnerTuning:
     """Fit ``method`` with every combination of the settings in ``grid`` (each setting's values to try), judge each by
     its expanding-window cross-validation (the method's ``folds`` and ``seed``, the same for every combination), and
@@ -236,7 +273,7 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
     choose the sample as for ``Equation.fit``. ``score``: ``"rmse"`` for a regression learner (``"auto"``), and for a
     classifier ``"log_loss"`` (``"auto"``), ``"brier"`` or ``"auc"`` (largest best). ``cv="block_bootstrap"`` judges a
     regression learner instead on ``draws`` circular block bootstrap samples (blocks of ``block`` periods, by default
-    round(n^(1/3)); ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). A penalised
+    round(n^(1/3)); ``"auto"``: the Politis-White length of the dependent variable, rounded; ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). A penalised
     regression (``Ridge``, ``Lasso``, ``ElasticNet``) is judged by refitting on the same expanding windows, each window
     estimated on the periods before it and predicting its own (expanding windows only). Returns a ``LearnerTuning``."""
     from .estimation.equation import Equation
@@ -274,11 +311,20 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
         elif cv == "block_bootstrap":
             if splits is None:  # the same samples for every candidate: the sample's periods do not depend on the settings
                 n = len(fit.y)
-                b = max(1, round(n ** (1 / 3))) if block is None else block
+                rule = ""
+                if block == "auto":
+                    if n < 8:
+                        raise SpecificationError(f"{n} periods are too few to choose the block length (at least 8)")
+                    b = max(1, min(n - 1, round(_circular_block_length(fit.y.to_numpy(float)))))
+                    rule = "Politis-White"
+                elif isinstance(block, str):
+                    raise SpecificationError(f"block is a whole number of periods or 'auto'; not {block!r}")
+                else:
+                    b = max(1, round(n ** (1 / 3))) if block is None else block
                 splits = block_bootstrap_splits(n, draws, b, seed)
                 if len(splits) < 2:
                     raise SpecificationError(f"{n} periods in blocks of {b}: the bootstrap samples leave too few periods out to score")
-                resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits)}
+                resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits), **({"rule": rule} if rule else {})}
             values = _bootstrap_scores(fit, candidate, splits)
         elif shrinkage:
             values = _refit_scores(eq, data, where, candidate, fit)

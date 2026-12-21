@@ -58,6 +58,14 @@
   Forecast → Learner race…, the method **AR(1)** adds it for the equation's outcome. On IMFNow's Brazil record its
   one-step forecasts match IMFNow's AR(1) (R's `arima`) to within 1e-4 at 43 of 44 dates; least squares differed by
   up to 1.3 points.
+- **The learner race ranks by forecast densities.** `learner_race(..., score="crps")` or `"log_score"` (**Ranked by**
+  in the dialog) ranks the learners and the combination by the mean CRPS or log score of their forecast densities
+  (each learner's normal, BART's posterior predictive draws, the pool's mixture) on the common targets, with the near
+  ties and the model confidence set on the same score; the table shows both means whenever every entry has a density.
+- **The block bootstrap chooses its own block length.** `tune_learner(..., cv="block_bootstrap", block="auto")` (and
+  **Automatic block: Politis-White** in Estimate → Settings search…) uses the circular block length of Politis and
+  White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;
+  it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size.
 - **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
   combination judged by refitting on the same expanding windows (estimated on the periods before each window,
   predicting its own); the block bootstrap stays for learners.

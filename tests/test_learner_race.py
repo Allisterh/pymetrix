@@ -445,3 +445,42 @@ def test_exponential_smoothing_and_the_theta_method_join_the_race(data):
                                own.errors.query("horizon == 1")["forecast"].to_numpy())
     predicted = race.predict(data, ("2019Q1", "2019Q2"))
     assert predicted["theta"].isna().all() and predicted["ets"].notna().all()  # the theta fit keeps no fitted values
+
+
+def test_ranking_by_the_densities_crps_or_log_score(data):
+    from pymetrix import SARIMA
+    from pymetrix.ext.sklearn import RandomForest
+
+    learners = {"ols": None, "forest": RandomForest(trees=20, seed=1), "AR(1)": SARIMA(series="gc")}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        races = {s: learner_race(FORMULA, data, ("2016Q1", "2019Q4"), learners=learners, score=s, mcs=False)
+                 for s in ("rmse", "crps", "log_score")}
+    plain = races["rmse"]
+    targets = pd.PeriodIndex([pd.Period(t) for t in pd.period_range(*plain.targets, freq="Q")])
+    for name, bt in {**plain.backtests, "combination": plain.combination}.items():  # the means by hand on the common targets
+        rows = bt._rows(plain.variable, 1).reindex(targets)
+        assert plain.table.loc[name, "CRPS"] == pytest.approx(rows["crps"].mean(), rel=1e-12)
+        assert plain.table.loc[name, "log score"] == pytest.approx(rows["log score"].mean(), rel=1e-12)
+    for score, column, lower in (("crps", "CRPS", True), ("log_score", "log score", False)):
+        race = races[score]
+        expected = race.table[column].rank(method="min", ascending=lower).astype(int)
+        pd.testing.assert_series_equal(race.table["rank"], expected, check_names=False)
+        learners_only = race.table.drop(index="combination")[column]
+        assert race.best == (learners_only.idxmin() if lower else learners_only.idxmax())
+        se = race.table[f"se ({column})"]
+        values = race.table.loc[race.best, column]
+        near = race.table[column] <= values + se[race.best] if lower else race.table[column] >= values - se[race.best]
+        assert list(race.table["near tie"]) == list(near & (race.table.index != race.best))
+        assert race.ranking[0] == race.table["rank"].idxmin()
+        assert race.provenance.method["race"]["score"] == score
+    with pytest.raises(SpecificationError, match="'rmse', 'crps' or 'log_score'"):
+        learner_race(FORMULA, data, ("2019Q1", "2019Q2"), learners=learners, score="mae")
+
+
+def test_the_dialog_ranks_by_crps():
+    from pymetrix.commands.forecasting import RaceLearners
+
+    dialog = RaceLearners(formula=FORMULA, start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1)", score="crps")
+    assert "score='crps'" in dialog.to_code()
+    assert "score=" not in RaceLearners(formula=FORMULA, start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1)").to_code()

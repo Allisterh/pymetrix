@@ -29,7 +29,10 @@ R's ``arima`` of the same model). A model's settings are not searched, and ``pre
 predictions within its sample.
 
 **The ranking** is by RMSE at ``horizon`` over the targets every learner forecast, so all are judged on the same
-outcomes. A learner is a **near tie** with the best when its RMSE is within one standard error of the best one's (the
+outcomes; with ``score="crps"`` or ``"log_score"`` it is by the mean CRPS (lower better) or log score (higher better)
+of the forecast densities instead, which judges the spread as well as the centre (each learner's normal density,
+BART's posterior predictive draws, the combination's pool; both means are in the table whenever every entry has a
+density), and the near ties and the model confidence set follow the same score. A learner is a **near tie** with the best when its RMSE is within one standard error of the best one's (the
 one-standard-error rule of Hastie, Tibshirani and Friedman; the standard error by the delta method, sd(e^2) /
 (2 RMSE sqrt(n)), treating the squared errors as independent, which overlapping multi-step errors are not). With the
 arch package, the **model confidence set** (Hansen, Lunde and Nason 2011, ``forecast_confidence_set``) at level
@@ -97,6 +100,10 @@ def _prediction(fit: Any, data: Dataset, span: tuple[Any, Any]) -> pd.Series:
     return fit.predict(data, span)
 
 
+_SCORE_COLUMNS = {"rmse": ("RMSE", True), "crps": ("CRPS", True), "log_score": ("log score", False)}
+_MCS_LOSS = {"rmse": "squared", "crps": "crps", "log_score": "log score"}
+
+
 def _rmse_se(errors: np.ndarray) -> tuple[float, float]:
     """RMSE and its delta-method standard error, sd(e^2) / (2 RMSE sqrt(n))."""
     sq = errors**2
@@ -123,19 +130,21 @@ class LearnerRace:
     provenance: Any = field(default=None, repr=False)
     settings: dict[str, pd.DataFrame] = field(default_factory=dict, repr=False)  # tuned learners: the settings chosen at each origin
     tuning: dict[str, Any] = field(default_factory=dict, repr=False)  # tuned learners: the search on the whole sample (LearnerTuning)
+    score: str = "rmse"  # what ranks them: "rmse", "crps" or "log_score"
 
     stage = "forecast"
 
     @property
     def best(self) -> str:
-        """The learner with the smallest RMSE on the common targets (the combination aside)."""
+        """The best learner on the common targets by the race's ``score`` (the combination aside)."""
         learners = self.table.drop(index="combination", errors="ignore")
-        return str(learners["RMSE"].idxmin())
+        column, lower = _SCORE_COLUMNS[self.score]
+        return str(learners[column].idxmin() if lower else learners[column].idxmax())
 
     @property
     def ranking(self) -> list[str]:
-        """The learners and the combination, best first."""
-        return [str(n) for n in self.table.sort_values("RMSE").index]
+        """The learners and the combination, best first by the race's ``score``."""
+        return [str(n) for n in self.table.sort_values("rank", kind="stable").index]
 
     def predict(self, data: Dataset, span: tuple[Any, Any]) -> pd.DataFrame:
         """Each learner's prediction over ``span`` (its fit on the whole sample, the regressors as observed) and the
@@ -170,10 +179,17 @@ class LearnerRace:
             t["in set"] = t["in set"].map({True: "yes", False: "", None: ""}).fillna("")
         notes = [f"{self.variable} at horizon {self.horizon}: {int(t['n'].iloc[0])} common targets, {self.targets[0]} to {self.targets[1]}; "
                  f"each learner re-estimated at every origin. Best: {self.best}.",
-                 f"relative RMSE: to {self.benchmark}. Near tie: RMSE within one standard error of the best learner's "
-                 "(delta method, errors taken as independent)."]
+                 f"relative RMSE: to {self.benchmark}. " + (
+                     "Near tie: RMSE within one standard error of the best learner's (delta method, errors taken as independent)."
+                     if self.score == "rmse" else
+                     f"Ranked by the mean {_SCORE_COLUMNS[self.score][0]} of the forecast densities "
+                     f"({'lower' if self.score == 'crps' else 'higher'} is better). Near tie: within one standard error of the "
+                     "best learner's (scores taken as independent).")]
+        if "CRPS" in t.columns and self.score == "rmse":
+            notes.append("CRPS and log score: the mean scores of the forecast densities (normal, from draws, or the pool's).")
         if "MCS p-value" in t.columns:
-            notes.append("MCS: the model confidence set of the squared errors (Hansen, Lunde and Nason 2011); 'in set' cannot be told from the best.")
+            lost = {"rmse": "squared errors", "crps": "CRPS", "log_score": "negative log scores"}[self.score]
+            notes.append(f"MCS: the model confidence set of the {lost} (Hansen, Lunde and Nason 2011); 'in set' cannot be told from the best.")
         else:
             notes.append("No model confidence set: it needs the arch package, and at least two entries.")
         for name, chosen in self.settings.items():
@@ -219,13 +235,14 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                  anchor: str | None = None, guard_loss: float | None = None, guard_spread: float | None = None, alpha: float = 0.1,
                  mcs: bool = True, span: tuple[Any, Any] | None = None, seed: int = 0,
                  tune: Mapping[str, Mapping[str, Any]] | None = None, tune_cv: str = "expanding", retune_every: int = 1,
-                 workers: int = 1) -> LearnerRace:
+                 workers: int = 1, score: str = "rmse") -> LearnerRace:
     """Fit each of ``learners`` (name: method; None is least squares; or a forecasting model such as ``SARIMA`` of the
     equation's outcome; default ``default_learners(seed)``) to ``formula`` on ``data`` (over ``span``), backtest each over ``origins`` at up to ``horizon`` periods ahead
     (``window``: a rolling estimation window), rank them by RMSE at ``horizon`` on the targets all forecast, flag near
     ties (within one standard error of the best), run the model confidence set at ``alpha`` (``mcs``, needs arch), and
     pool them with ``combine_forecasts`` (``combine``, ``min_history``, ``anchor``, ``guard_loss``, ``guard_spread``).
-    ``benchmark`` names the learner whose RMSE the others are compared to. A learner that fails is reported and left
+    ``benchmark`` names the learner whose RMSE the others are compared to. ``score``: what ranks them, ``"rmse"``,
+    or the mean ``"crps"`` or ``"log_score"`` of the forecast densities (every learner must have them). A learner that fails is reported and left
     out.
 
     ``tune`` (learner name: grid, as for ``tune_learner``, e.g. ``{"elastic net": {"alpha": [0.01, 0.1, 1]}}``):
@@ -248,6 +265,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     horizon = int(horizon)
     if not 0 < float(alpha) < 1:
         raise SpecificationError("alpha is between 0 and 1")
+    if score not in _SCORE_COLUMNS:
+        raise SpecificationError(f"score is 'rmse', 'crps' or 'log_score'; not {score!r}")
     if benchmark is not None and benchmark not in learners:
         raise SpecificationError(f"the benchmark must be one of the learners ({', '.join(learners)}); not {benchmark!r}")
     if anchor is not None and anchor not in learners:
@@ -304,18 +323,31 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
         rmse, se = _rmse_se(e)
         rows[name] = {"n": len(e), "RMSE": rmse, "se (RMSE)": se, "MAE": float(np.abs(e).mean()), "mean error": float(e.mean())}
     table = pd.DataFrame.from_dict(rows, orient="index")
+    dense = {n: bt._has_density() for n, bt in entries.items()}
+    if all(dense.values()):
+        for column, key in (("CRPS", "crps"), ("log score", "log score")):
+            values = pd.concat({n: bt._rows(variable, horizon)[key] for n, bt in entries.items()}, axis=1).reindex(errors.index)
+            table[column] = values.mean()
+            if _SCORE_COLUMNS[score][0] == column:
+                table[f"se ({column})"] = values.std(ddof=1) / np.sqrt(values.count())
+    elif score != "rmse":
+        raise SpecificationError(f"ranking by {score} needs every learner's forecast densities; none for "
+                                 f"{', '.join(n for n, d in dense.items() if not d)} (no standard errors or draws): use score='rmse'")
     bench = benchmark if benchmark is not None else ("ols" if "ols" in fits else next(iter(fits)))
     if bench not in fits:
         raise SpecificationError(f"the benchmark {bench!r} could not be backtested: {failed.get(bench, '')}")
     table["relative RMSE"] = table["RMSE"] / table.loc[bench, "RMSE"]
-    table["rank"] = table["RMSE"].rank(method="min").astype(int)
+    column, lower = _SCORE_COLUMNS[score]
+    table["rank"] = table[column].rank(method="min", ascending=lower).astype(int)
     learners_only = table.drop(index="combination")
-    best = learners_only["RMSE"].idxmin()
-    table["near tie"] = (table["RMSE"] <= table.loc[best, "RMSE"] + table.loc[best, "se (RMSE)"]) & (table.index != best)
+    best = learners_only[column].idxmin() if lower else learners_only[column].idxmax()
+    margin = table.loc[best, f"se ({column})"]
+    near = table[column] <= table.loc[best, column] + margin if lower else table[column] >= table.loc[best, column] - margin
+    table["near tie"] = near & (table.index != best)
     mcs_note = None
     if mcs:
         try:
-            set_table = forecast_confidence_set(entries, variable, horizon, alpha=alpha, seed=seed)
+            set_table = forecast_confidence_set(entries, variable, horizon, loss=_MCS_LOSS[score], alpha=alpha, seed=seed)
             frame = set_table.to_frame() if hasattr(set_table, "to_frame") else None
             if frame is not None:
                 table["MCS p-value"] = frame["MCS p-value"].reindex(table.index).astype(float)
@@ -334,9 +366,10 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                                           "tune_cv": tune_cv if grids else None,
                                           "retune_every": int(retune_every) if grids else None,
                                           "common targets": list(targets), "benchmark": bench, "best": str(best),
+                                          "score": score,
                                           "combination": pooled.label, "failed": dict(failed) or None,
                                           "model confidence set": None if mcs_note is None else f"not run: {mcs_note}"})
-    return LearnerRace(formula, variable, horizon, table, fits, tests, pooled, failed, bench, targets, prov, chosen, searches)
+    return LearnerRace(formula, variable, horizon, table, fits, tests, pooled, failed, bench, targets, prov, chosen, searches, score)
 
 
 def _is_model(method: Any) -> bool:

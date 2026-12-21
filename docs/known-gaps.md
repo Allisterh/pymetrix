@@ -567,10 +567,14 @@ an audit of the nowcasting workflow against central-bank practice):
   categorical features). The settings search (`tune_learner`) is a full grid (no random or Bayesian search, no
   nested cross-validation to correct the chosen error's optimism; tuning inside the learner race, `tune=`, re-runs it
   at every origin); its block bootstrap (`cv="block_bootstrap"`) is for regression learners only, not penalised
-  regressions, uses a fixed block length (no automatic choice such as Politis and White's), and
-  scores periods next to the training blocks, so it is optimistic with persistent errors.
+  regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`;
+  IMFNow also rounds it up and keeps it between 4 and n/4, pymetrix rounds it as `np::b.star` does), and
+  scores periods next to the training blocks, so it is optimistic with persistent errors (IMFNow instead holds out
+  a few periods of one block and removes every block that touches them; not built).
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
-  with `vintages` one learner at a time), ranks at one horizon. Its near-tie rule treats the squared errors as independent.
+  with `vintages` one learner at a time), ranks at one horizon (by RMSE, or the mean CRPS or log score of the forecast
+  densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. The race's own
+  tuning with the block bootstrap (`tune_cv=`) uses the cube-root block, not `block="auto"`.
   Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `workers`
   cut it); the record judges the tuned learner honestly, but the search's own chosen errors (`race.tuning`) are
   optimistic as in `tune_learner`. `workers` parallelises the searches only, not the learners' backtests.
