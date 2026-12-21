@@ -1,6 +1,6 @@
 # Client applications: what they can rely on
 
-> **Status (21 December 2026).** Draft for the owner's review; questions 1 to 3 answered. Nothing here is built yet beyond what is marked
+> **Status (21 December 2026).** Draft for the owner's review; all four questions answered. Nothing here is built yet beyond what is marked
 > *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned client application, a separate program
 > that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
 > build them in. That client is the first in view; the rules are for any.
@@ -135,5 +135,6 @@ Order 1 can start after a31 with no dependencies. Order 3's draw-based items wai
    client is distributed on its own and may stay private. So nothing in pymetrix names it or depends on it, every
    addition the issues ask for is justified for any user of pymetrix, its tests use pymetrix's own fixtures, not the
    client's, and pymetrix's licence and release cadence are not tied to the client's.
-4. **Who decides "official"?** R7 assumes the client does. If pymetrix should mark rounds as official itself, that is
-   a ForecastStore change to design separately.
+4. ~~Who decides "official"?~~ Decided (owner, 21 December 2026): the client alone decides which forecast is
+   official; pymetrix keeps the analytical results and their provenance, and has no notion of "official". This
+   confirms R7. `ForecastStore` gets no official flag; the client picks the rounds it scores with `rounds=` (#26).
