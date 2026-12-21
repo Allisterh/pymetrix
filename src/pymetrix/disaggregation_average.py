@@ -55,11 +55,14 @@ def _bic(fit: Any) -> float:
     return -2 * float(info["loglike"]) + np.log(m) * df
 
 
-def _validation(spec: Any, low: Dataset, high: Dataset, target: str, origins: Sequence[Any]) -> np.ndarray:
-    """One-step errors predicting each origin's low-frequency value from the values before it and the indicators."""
+def _validation(spec: Any, low: Dataset, high: Dataset, target: str, origins: Sequence[Any],
+                used: pd.PeriodIndex) -> np.ndarray:
+    """One-step errors predicting each origin's low-frequency value from the values before it and the indicators:
+    only the low-frequency values the averaged fits use (``used``, within their span)."""
     from .aggregation import conversion_matrix
 
     y = low[target].astype(float).dropna()
+    y = y[y.index.isin(used)]
     out = []
     for p in origins:
         before = y.index[y.index < p]
@@ -252,7 +255,11 @@ def average_disaggregations(specs: Any, low: Dataset, high: Dataset, weights: An
                 at = list(used[-k:])
             else:
                 at = [pd.Period(p, freq=used.freq) for p in origins]
-            errors = {n: _validation(s, low, high, target, at) for n, s in zip(names, items, strict=True)}
+                for p in at:
+                    if p not in set(used) or int((used < p).sum()) < 3:
+                        raise SpecificationError(f"origin {p} needs a low-frequency value the fits use, with three or more "
+                                                 f"before it (the fits use {used[0]} to {used[-1]})")
+            errors = {n: _validation(s, low, high, target, at, used) for n, s in zip(names, items, strict=True)}
             validation = pd.DataFrame(errors, index=[str(p) for p in at])
             mse = np.array([np.nanmean(e ** 2) if np.isfinite(e).any() else np.nan for e in errors.values()])
             if not np.isfinite(mse).all() or np.any(mse <= 0):

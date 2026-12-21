@@ -329,7 +329,12 @@ class Equation:
         if getattr(fit, "provenance", None) is not None and _reconstructed(self, data):  # D11: a caution, not an error
             from ..disaggregation_study import overlap_warnings
 
-            new = tuple(w for w in overlap_warnings(self, data) if w not in fit.provenance.warnings)
+            try:
+                found = overlap_warnings(self, data)
+            except Exception as exc:  # noqa: BLE001 - a malformed record (older build, a plugin) must not fail the fit
+                found = (f"IndicatorOverlapWarning: the overlap check could not read the series' construction records "
+                         f"({type(exc).__name__}: {exc})",)
+            new = tuple(w for w in found if w not in fit.provenance.warnings)
             if new:
                 object.__setattr__(fit, "provenance", replace(fit.provenance, warnings=(*fit.provenance.warnings, *new)))
         converged = (getattr(fit, "extra", None) or {}).get("converged")
