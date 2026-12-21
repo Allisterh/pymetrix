@@ -35,6 +35,7 @@ import pandas as pd
 
 from pymetrix._lazy import stats as sps
 
+from .._random import generator as make_rng
 from ..errors import SpecificationError
 
 __all__ = ["CRPS_WEIGHTS", "crps_quantiles", "knuppel", "pit_histogram", "pit_uniformity", "rossi_sekhposyan"]
@@ -469,7 +470,7 @@ def rossi_sekhposyan(pit: Any, horizon: int = 1, statistic: str = "ks", interval
         centred = ind - ind.mean(axis=0)
         csum = np.vstack([np.zeros(len(grid)), np.cumsum(centred, axis=0)])
         blocks = (csum[l_:] - csum[:-l_]) / np.sqrt(l_)  # (n - l + 1) x grid
-        rng = np.random.default_rng(seed)
+        rng = make_rng(seed)
         boot = np.empty(int(draws))
         for start in range(0, int(draws), 200):
             eta = rng.standard_normal((min(200, int(draws) - start), len(blocks)))

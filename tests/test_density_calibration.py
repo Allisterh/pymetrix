@@ -67,7 +67,7 @@ def test_rossi_sekhposyan_over_part_of_the_interval_by_brute_force():
     r = np.linspace(a, b, 200_001)
     psi = np.sqrt(len(U)) * (np.searchsorted(np.sort(U), r, side="right") / len(U) - r)
     assert ks == pytest.approx(np.max(np.abs(psi)), abs=1e-4)
-    assert cvm == pytest.approx(np.trapezoid(psi**2, r), abs=1e-6)
+    assert cvm == pytest.approx(getattr(np, 'trapezoid', getattr(np, 'trapz', None))(psi**2, r), abs=1e-6)
     result = rossi_sekhposyan(U, interval=(a, b))
     assert result.details["block length"] == 1 and 0 < result.p_value <= 1  # a part of the interval: bootstrapped
     with pytest.raises(SpecificationError, match="whole unit interval"):
