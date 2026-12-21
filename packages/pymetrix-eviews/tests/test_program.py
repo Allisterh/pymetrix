@@ -111,7 +111,7 @@ def test_hand_program_values_by_hand():
     assert (out["s"], out["x"], out["half"], out["two"]) == ("abc", "abcd", 0.5, 2)
     np.testing.assert_array_equal(f["a1"], [1.0] * 8)  # for !i = 1 to 2: series a{!i} = !i, over all rows
     np.testing.assert_array_equal(f["a2"], [2.0] * 8)
-    assert out["i"] == 2
+    assert out["i"] == 3  # after the loop EViews leaves !i one step past the end (Command Reference, Control of Execution)
     assert q.sample is None  # smpl @all last
 
 
@@ -127,7 +127,8 @@ def test_hand_program_report():
     assert rows[37].status == "left out" and "graphs are not translated" in rows[37].reason
     assert rows[38].status == "translated" and rows[38].python == 'eq = Equation("y ~ t", name="eq").fit(q)'
     assert "@date" in rows[39].reason and "gap" in rows[39].reason
-    assert rows[40].status == "translated" and rows[40].python == "for i in range(1, 3):"
+    assert rows[40].status == "translated"
+    assert rows[40].python == "for i in range(1, 3):\ni = 3  # as EViews leaves it after the loop: one step past the end"
     assert rows[41].status == "translated with a note" and "made from a value known when the program runs" in rows[41].reason
     assert rows[41].python == 'q = q.with_series(**{f"a{i}": f"({i})"}, within=q.sample)'
     assert rows[42].reason == "the end of the for loop at line 40"

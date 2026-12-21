@@ -8,6 +8,47 @@ pymetrix-finance, 0.1.0a5 for pymetrix-eviews, 0.1.0a4 for pymetrix-macro and py
 pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal: `pip install --pre pymetrix-finance`,
 say), and so are pymetrix-ha, pymetrix-official-stats, pymetrix-r and pymetrix-text (0.1.0a1, not in `[all]`).
 Install into a virtual environment of its own, so nothing else on your machine changes.
+On Windows without Python, [the setup](#on-windows-without-python-the-setup) brings its own and installs the
+desktop app in one step.
+
+## On Windows, without Python: the setup
+
+[:fontawesome-brands-windows: Download PyMetrix for Windows](https://github.com/GeoffHeenan/pymetrix/releases){ .md-button .md-button--primary data-pmx-setup="windows" }
+
+The button downloads `pymetrix-setup-<version>.exe` from the newest release on GitHub (or opens the releases page, where
+it is listed under each release's files). The setup installs the desktop app and pymetrix, with `[all]`, for your
+Windows account only: it needs no administrator rights and leaves any Python you already have alone.
+
+- It puts a private Python 3.13 and an environment holding pymetrix and the add-ins you choose in `%LOCALAPPDATA%\Programs\pymetrix`, adds
+  **PyMetrix** to the Start menu (and to the desktop, if you tick the box), and adds an entry to **Settings → Apps →
+  Installed apps** to uninstall it. Nothing is added to PATH, and no other program sees that Python.
+- The setup itself is small (about 2 MB): it downloads Python (from github.com) and pymetrix and its libraries (from
+  pypi.org) as it installs, so it needs the internet and takes a few minutes. Installed, it takes about 1.5 GB.
+  If a download fails, the setup says why and changes nothing; run it again once you are online (behind a proxy, set
+  `HTTPS_PROXY` first).
+- It needs 64-bit Windows 10 (version 1809 or later) or Windows 11.
+- **Add-ins:** a page lists the plugins published on PyPI (finance, DSGE models, seasonal adjustment and the others),
+  each with what it does and its size, all ticked to start with. As you tick and untick them it shows the libraries
+  they bring in and the estimated download and disk space (estimates, measured when the setup was built). PyMetrix,
+  the desktop app and the libraries of `[all]` that are not plugins are always installed. Run the setup again to see
+  what is installed and to add or remove plugins.
+
+**Windows SmartScreen will warn you.** The setup is not yet signed with a code-signing certificate (pymetrix is an
+alpha), so when you open it Windows says *"Windows protected your PC"*. Click **More info**, check that the app is
+`pymetrix-setup-<version>.exe` (the publisher shows as *Unknown publisher*), then click **Run anyway**. Your browser
+may first say the file *"isn't commonly downloaded"*: keep it (in Edge: **…** → **Keep** → **Show more** → **Keep
+anyway**). To check the file, compare `Get-FileHash pymetrix-setup-<version>.exe` (in PowerShell) with the SHA-256
+the release page shows for it.
+
+**Updating.** The app offers new versions itself (**Help → Check for updates…**), and installs them into the setup's
+own environment. Running a newer setup over the installed one does the same, in the same folder.
+
+**Uninstalling.** **Settings → Apps → Installed apps → PyMetrix → Uninstall** removes the folder (with anything
+added to its environment since) and the shortcuts. Your projects and data, saved elsewhere, are not touched.
+
+**Scripts and plugins** can use the setup's Python too: `%LOCALAPPDATA%\Programs\pymetrix\env\Scripts\python.exe`
+runs a script, and `...\python.exe -m pip install --pre pymetrix-text` adds a plugin to it. For notebooks, an IDE
+or another platform, install pymetrix into your own Python as the rest of this page describes.
 
 ## System requirements
 
