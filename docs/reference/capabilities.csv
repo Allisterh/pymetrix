@@ -61,19 +61,25 @@ Data & connectors,ToLong,dialog,Data → Wide to panel…,
 Data & connectors,ToWide,dialog,Data → Panel to wide…,
 Transformations & seasonal adjustment,aggregation_matrix,function,pymetrix,
 Transformations & seasonal adjustment,apply_tcodes,function,pymetrix,
+Transformations & seasonal adjustment,average_disaggregations,function,pymetrix,
 Transformations & seasonal adjustment,BaxterKing,class,pymetrix,yes
 Transformations & seasonal adjustment,chain_link,function,pymetrix,yes
 Transformations & seasonal adjustment,ChristianoFitzgerald,class,pymetrix,yes
 Transformations & seasonal adjustment,Classical,class,pymetrix,yes
 Transformations & seasonal adjustment,contributions_to_growth,function,pymetrix,yes
 Transformations & seasonal adjustment,deflate,function,pymetrix,yes
+Transformations & seasonal adjustment,disaggregation_metrics,function,pymetrix,
 Transformations & seasonal adjustment,Hamilton,class,pymetrix,yes
 Transformations & seasonal adjustment,HP,class,pymetrix,yes
 Transformations & seasonal adjustment,implicit_deflator,function,pymetrix,yes
+Transformations & seasonal adjustment,indicator_overlap,function,pymetrix,
+Transformations & seasonal adjustment,JointDisaggregation,class,pymetrix,
 Transformations & seasonal adjustment,link_factor,function,pymetrix,yes
 Transformations & seasonal adjustment,MovingAverage,class,pymetrix,yes
+Transformations & seasonal adjustment,PathSensitivity,class,pymetrix,
 Transformations & seasonal adjustment,price_index,function,pymetrix,yes
 Transformations & seasonal adjustment,price_update_weights,function,pymetrix,yes
+Transformations & seasonal adjustment,pseudo_disaggregation,function,pymetrix,
 Transformations & seasonal adjustment,pymetrix_seasonal.run_x13,function,pymetrix-seasonal,
 Transformations & seasonal adjustment,pymetrix_seasonal.x13_notes,function,pymetrix-seasonal,
 Transformations & seasonal adjustment,pymetrix_seasonal.x13_program,function,pymetrix-seasonal,
@@ -81,6 +87,9 @@ Transformations & seasonal adjustment,quantity_index,function,pymetrix,yes
 Transformations & seasonal adjustment,real_time,function,pymetrix,yes
 Transformations & seasonal adjustment,rebase,function,pymetrix,yes
 Transformations & seasonal adjustment,reconcile,function,pymetrix,yes
+Transformations & seasonal adjustment,reconcile_paths,function,pymetrix,yes
+Transformations & seasonal adjustment,Scarcity,class,pymetrix,
+Transformations & seasonal adjustment,shrinkage_covariance,function,pymetrix,yes
 Transformations & seasonal adjustment,splice,function,pymetrix,yes
 Transformations & seasonal adjustment,STL,class,pymetrix,yes
 Transformations & seasonal adjustment,tcode_transform,function,pymetrix,yes
@@ -315,6 +324,7 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",SmoothTransitionAR,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",spectrum,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",StateSpace,class,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",stationarity_table,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",STLForecast,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",TARCH,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",terasvirta,function,pymetrix,yes
@@ -346,6 +356,7 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",LongMemory,dialog,Estimate → Long memory…,
 "Time series: ARIMA, volatility, state space, local projections",SelectOrder,dialog,Estimate → ARMA order selection…,
 "Time series: ARIMA, volatility, state space, local projections",SpectralAnalysis,dialog,Test → Spectrum…,
+"Time series: ARIMA, volatility, state space, local projections",UnitRootTable,dialog,Test → Stationarity table…,
 VARs & structural identification,AB,class,pymetrix,
 VARs & structural identification,Bounds,class,pymetrix,
 VARs & structural identification,Cholesky,class,pymetrix,
@@ -544,11 +555,15 @@ Large models & policy simulation,PolicyRuleBenchmarks,dialog,Model → Policy ru
 Large models & policy simulation,SolveModel,dialog,Model → Solve model…,
 Large models & policy simulation,SolveOptimalPolicy,dialog,Model → Optimal policy…,
 Machine learning,Bagging,class,pymetrix,yes
+Machine learning,BART,class,pymetrix,yes
+Machine learning,block_bootstrap_splits,function,pymetrix,
+Machine learning,block_holdout_splits,function,pymetrix,
 Machine learning,causal_forest,function,pymetrix,yes
 Machine learning,classification_scores,function,pymetrix,yes
 Machine learning,conformal,function,pymetrix,yes
 Machine learning,DecisionTree,class,pymetrix,yes
 Machine learning,DecisionTreeClassifier,class,pymetrix,yes
+Machine learning,default_learners,function,pymetrix,
 Machine learning,dml_sensitivity,function,pymetrix,yes
 Machine learning,double_ml,function,pymetrix,yes
 Machine learning,ElasticNet,class,pymetrix,yes
@@ -560,12 +575,15 @@ Machine learning,GradientBoostingClassifier,class,pymetrix,yes
 Machine learning,kmeans,function,pymetrix,yes
 Machine learning,kmeans_k,function,pymetrix,yes
 Machine learning,Lasso,class,pymetrix,yes
+Machine learning,learner_race,function,pymetrix,yes
 Machine learning,LightGBM,class,pymetrix,yes
 Machine learning,LightGBMClassifier,class,pymetrix,yes
 Machine learning,NearestNeighbours,class,pymetrix,yes
 Machine learning,NearestNeighboursClassifier,class,pymetrix,yes
 Machine learning,NeuralNetwork,class,pymetrix,yes
 Machine learning,PCA,class,pymetrix,yes
+Machine learning,PLS,class,pymetrix,yes
+Machine learning,posterior_draws,function,pymetrix,yes
 Machine learning,RandomForest,class,pymetrix,yes
 Machine learning,RandomForestClassifier,class,pymetrix,yes
 Machine learning,Ridge,class,pymetrix,yes
@@ -584,6 +602,7 @@ Machine learning,FitCausalForest,dialog,Estimate → Causal forest…,
 Machine learning,FitFactorModel,dialog,Estimate → Factor analysis…,
 Machine learning,FitKMeans,dialog,Estimate → K-means clusters…,
 Machine learning,FitPCA,dialog,Estimate → Principal components…,
+Machine learning,RaceLearners,dialog,Forecast → Learner race…,
 Machine learning,TuneLearner,dialog,Estimate → Settings search…,
 Finance (plugin),pymetrix_finance.abnormal_returns,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.backtest_strategy,function,pymetrix-finance,
@@ -691,6 +710,15 @@ Text as data (plugin),TextTone,dialog,Text → Tone…,
 Text as data (plugin),TextTopicModel,dialog,Text → Topic model…,
 Text as data (plugin),TextTopicShares,dialog,Text → Topic shares…,
 Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.aggregate_arma,function,pymetrix-mixedfreq,yes
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.aggregate_var,function,pymetrix-mixedfreq,yes
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.arma_autocovariances,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_data,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyECM,class,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyRegression,class,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.recovery_experiment,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",FitMixedFrequencyECM,dialog,Mixed frequency → Error-correction model…,
+"Mixed-frequency econometrics (plugin, experimental)",FitMixedFrequencyRegression,dialog,Mixed frequency → Dynamic regression…,
 "Reporting, reproducibility & translation",clear_usage,function,pymetrix,
 "Reporting, reproducibility & translation",coefficient_figure,function,pymetrix,
 "Reporting, reproducibility & translation",count_usage,function,pymetrix,

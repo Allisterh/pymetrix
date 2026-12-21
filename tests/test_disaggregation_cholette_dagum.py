@@ -187,11 +187,11 @@ def test_the_dialog_runs_it_and_its_script_replays_the_same_numbers(data):
     api = TemporalDisaggregation("gdp ~ ip", method="cholette-dagum", rho=0.9, lambda_=0.5, bias="additive").fit(low, high)
     assert np.array_equal(fit.series, api.series)
     script = s.script()
-    assert ("TemporalDisaggregation(formula='gdp ~ ip', method='cholette-dagum', rho=0.9, lambda_=0.5, bias='additive')"
+    assert ("TemporalDisaggregation(formula='gdp ~ ip', method='cholette-dagum', conversion='sum', rho=0.9, lambda_=0.5, bias='additive')"
             ".fit(annual, data)") in script
     ns = {"annual": low, "data": high}
     exec(script, ns)  # noqa: S102 - the session's own script
     assert np.array_equal(ns["cd"].series, fit.series)
     default = s.run(Disaggregate("gdp ~ ip", "annual", method="cholette-dagum", name="plain"))
     assert np.array_equal(default.series, TemporalDisaggregation("gdp ~ ip", method="cholette-dagum").fit(low, high).series)
-    assert "method='cholette-dagum')" in s.script()
+    assert "method='cholette-dagum', conversion='sum')" in s.script()

@@ -65,7 +65,9 @@ def _spec(case: dict) -> TemporalDisaggregation:
     if case["method"].startswith("denton"):  # the original Denton has no counterpart: its case is fitted as the Cholette variant
         method = "denton" if "proportional" in case["name"] else "denton-additive"
     rho = case["rho"] if case["method"].endswith("-fixed") else None
-    return TemporalDisaggregation(_datasets(case)[2], method=method, conversion=case["conversion"], rho=rho)
+    differences = "second" if "second differences" in case["name"] else "first"  # tempdisagg's h = 2
+    return TemporalDisaggregation(_datasets(case)[2], method=method, conversion=case["conversion"], rho=rho,
+                                  differences=differences)
 
 
 def _fit(case: dict):
@@ -76,7 +78,7 @@ def _fit(case: dict):
 @pytest.mark.reference("TemporalDisaggregation", ref="R tempdisagg 1.2.0 (recorded output, tempdisagg_reference.R)",
                        what="the disaggregated series (extrapolation included), coefficients, standard errors and rho: "
                             "chow-lin-maxlog, chow-lin-minrss-ecotrim, chow-lin-fixed, fernandez, litterman-maxlog, "
-                            "litterman-minrss, litterman-fixed, denton-cholette (additive and proportional); sum, average, "
+                            "litterman-minrss, litterman-fixed, denton-cholette (additive and proportional, first and second differences); sum, average, "
                             "first and last; annual to quarterly and quarterly to monthly",
                        tol="series 1e-7 of its largest value; coefficients and standard errors 1e-5 relative; rho 1e-5")
 @pytest.mark.parametrize("name", MATCHED)

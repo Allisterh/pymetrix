@@ -76,6 +76,13 @@ for (crit in c("additive", "proportional")) {
         "sum", "sum", list("x1"), "Q")
   }
 }
+# Denton-Cholette in second differences (h = 2)
+for (crit in c("additive", "proportional")) {
+  add(paste0("denton-cholette, second differences, ", crit),
+      td(a ~ 0 + q1_in, conversion = "sum", to = "quarterly", method = "denton-cholette", criterion = crit, h = 2),
+      sprintf('td(annual ~ 0 + x1, conversion = "sum", to = "quarterly", method = "denton-cholette", criterion = "%s", h = 2)', crit),
+      "sum", "sum", list("x1"), "Q")
+}
 # quarterly from monthly
 for (m in c("chow-lin-maxlog", "fernandez")) {
   add(paste0(m, ", monthly from quarterly"), td(quarterly ~ m1_ts, conversion = "sum", to = "monthly", method = m),

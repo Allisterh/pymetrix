@@ -254,6 +254,7 @@ everyone, so a plugin joins `[all]` only after its first release. Not in `[all]`
 `NOT_IN_ALL`, lists the same):
 - **pymetrix-official-stats**: on PyPI (0.1.0a1, published 21 December 2026), but its QNA round's two-step reconcile
   needs pymetrix 0.1.0a31; add it to `[all]` once a release of it with that floor is published;
+- **pymetrix-mixedfreq** (experimental, 0.1.0a1): not published; it needs the pymetrix release with extension API 1.22;
 - **pymetrix-psets**: not published, since PSETS, which it reads, is private (0.1.0a1 in the repository);
 - **pymetrix-ha**: on PyPI (0.1.0a1, published 21 December 2026), and kept out of `[all]`, as it
   brings numba (which supports new Python versions late), unless that is decided otherwise.

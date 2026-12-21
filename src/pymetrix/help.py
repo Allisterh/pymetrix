@@ -1440,10 +1440,13 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     at an end of the range is noted in the summary: often a sign that the data say little
     about rho. Denton (in Cholette's form) moves a preliminary series, the indicator or a
     constant, as little as possible in first differences (proportional or additive) to meet
-    the totals: no regression, just benchmarking. In seasonal differences (lag 4 or 12) it
+    the totals: no regression, just benchmarking. In second differences it keeps the
+    adjustment's growth steady rather than its level. In seasonal differences (lag 4 or 12) it
     keeps the indicator's seasonal pattern, with a light weight on first differences to pin
     what seasonal differences leave free. Where the indicators continue past the last year,
-    the regression methods extrapolate, giving early estimates for the current year.
+    the regression methods extrapolate, giving early estimates for the current year. The
+    series is written into the data with those quarters flagged as forecasts and the others
+    as estimated; the result's Diagnostics compare each year with the indicator's sum.
 
     Cholette-Dagum benchmarking (the IMF Quarterly National Accounts Manual's
     recommendation for extrapolation) first corrects the indicator's bias, by default
@@ -1455,6 +1458,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     bias-corrected indicator rather than carrying the last ratio forever, as Denton does.
     Rho 0.84 (the default for quarterly data) leaves half of the last quarter's error
     after a year; the Manual suggests 0.71 to 0.93. Near 1 the result approaches Denton's.
+
+    The conversion follows the annual series' measure unless it is given: flows and counts
+    add up, stocks are the last value, rates, indices and ratios the average. A series with
+    no measure is summed, and the result's provenance records which rule applied. The
+    dialog writes its choice (sum by default) into the script.
 
     An aggregation matrix replaces the conversion when the totals are not all of one kind:
     calendar-year and fiscal-year totals together, overlapping or not, or quarters for the
@@ -1473,6 +1481,81 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     every gap set by its weight, whatever its level or sign (imports, entered as negative
     values, move as any other component). Its summary gives the size of each component's
     adjustment.
+
+    The regression methods and Cholette-Dagum give intervals for each quarter
+    (fit.intervals(0.9, parameters=True)) and simulated histories that each meet the annual
+    values (fit.draws(1000, seed=1)), to carry the uncertainty of a disaggregated series into
+    what is done with it. Rho is taken as known. Denton, a smoothing rule, has none.
+
+    In code, Constraints.from_identities reconciles any linear identities among series (gdp =
+    cons + inv + gov + x - m, inv = gfcf + stocks) with their annual values, each row hard or
+    soft (met to about a standard deviation), and reconcile(..., covariance=) uses the series'
+    error covariance instead of a criterion: the conditional mean given the constraints, with
+    its conditional covariance. Chain-linked volumes do not add up, so an identity adding them
+    is refused. Given the components' fits as the covariance (covariance=fits), each
+    component is reconciled with what its own disaggregation knows: the most uncertain
+    quarters move most, and the annual values hold without being imposed again.
+
+    Bounds keep reconciled values within limits: reconcile(..., bounds={"imports": (0, None)})
+    (or one (lower, upper) for all series; by period with a series). Nothing is bounded
+    unless asked: inventories and discrepancies can be negative. The bounded problem is
+    solved exactly; bounds that cannot hold with the identities are reported with the
+    least relaxation that would let them, and Constraints.report(bounds=...) checks them
+    beforehand. smoothness=1600 adds Ando's (2024) penalty on each reconciled series'
+    second differences (lambda on the Hodrick-Prescott scale).
+
+    Forecasts reconcile the same way: a dataset of forecasts with reconcile, or simulated
+    paths with reconcile_paths(paths, constraints, covariance="shrink"), which moves every
+    draw (Paths.from_draws wraps draws made elsewhere). shrinkage_covariance(errors) is
+    MinT(Shrink)'s covariance of forecast errors (Wickramasuriya, Athanasopoulos and
+    Hyndman 2019): with it, reconcile is minimum-trace reconciliation.
+
+    JointDisaggregation(["cons ~ retail", "inv ~ capgoods", "gov ~ 1"], identity="gdp =
+    cons + inv + gov").fit(annual, quarterly) estimates the components together (Di Fonzo
+    1990, Proietti 2011): their residuals correlated (Sigma), a common random walk or AR(1),
+    and quarterly GDP observed, so GDP's quarters inform every component's coefficients
+    and path rather than only being imposed afterwards.
+
+    TemporalDisaggregation("gdp ~ ip", engine="state-space") computes Chow-Lin or Fernandez
+    by the Kalman filter and smoother on the state-space form (Proietti 2006: the residual,
+    the coefficients as diffuse states, a cumulator for the annual sums): the same
+    estimates, rho, likelihood and covariances as GLS, and draws from Durbin and Koopman's
+    (2002) simulation smoother.
+
+    With many indicators and few years, a penalty keeps the regression stable:
+    TemporalDisaggregation("gdp ~ ip + emp + credit + ...", penalty="lasso") (or "ridge",
+    "elastic-net") penalises the coefficients of the GLS-whitened annual regression, not
+    the constant or deterministic terms, with its strength chosen by BIC, AIC or rolling
+    one-step predictions of the next annual value (tuning=). method="sparse-chow-lin" is the
+    published sparse estimator (Mosley, Eckley and Gibberd 2022), as R DisaggregateTS computes
+    it: the lasso path, each step refitted by least squares, the step and rho chosen by BIC.
+    Penalised coefficients have no standard errors. average_disaggregations(specs,
+    annual, quarterly, weights="validation") averages several specifications (indicator sets,
+    residual models, methods) with equal, validation or BIC weights; the average still meets
+    every annual value. A good annual fit does not prove good quarters: compare the methods
+    with pseudo_disaggregation.
+
+    How good is a method on your data? pseudo_disaggregation(quarterly, [methods]) takes a
+    series observed every quarter, aggregates it to years, withholds the quarters from every
+    method and compares each reconstruction with them: level and growth errors, bias,
+    correlation and volatility of growth rates, turning points, autocorrelation and spectral
+    distortion (left blank on a short sample, with a note), interval coverage and score.
+    Scarcity(years=10), Scarcity(noise=0.02) and Scarcity(withhold=2) give the methods fewer
+    years, noisy indicators or the last years kept back (extrapolation and its revision).
+    Annual fit is not quarterly accuracy: judge methods on the withheld quarters.
+    disaggregation_metrics(estimate, actual) gives the same statistics for any two series.
+
+    A disaggregated series carries its indicators. A regression of quarterly GDP, built from
+    credit, on credit partly recovers the interpolation, not behaviour. The series written by
+    fit.to_dataset records its indicators, their lags and transformations (and a reconciled
+    one, the series it was reconciled with), and Equation.fit says so in its warnings when a
+    regressor overlaps them; indicator_overlap("y ~ credit", data) lists every overlap:
+    direct, lagged, transformed, shared, through an accounting identity or a common input.
+    Each is possible circularity to look at, not proof that the regression is wrong.
+    study.recovery("y ~ g") compares a regression on the reconstructions with the same one on
+    the withheld quarters; paths.propagate("y ~ credit", data) estimates it on each simulated
+    history. It applies Rubin's rules only when the draws include the parameters and every
+    regressor was an indicator; otherwise it is labelled a sensitivity analysis.
     """, ("Chow, G. C. and Lin, A.-L. (1971). Best linear unbiased interpolation, distribution, and extrapolation of time series by related series. Review of Economics and Statistics 53(4), 372-375. doi:10.2307/1928739",
           "Fernández, R. B. (1981). A methodological note on the estimation of time series. Review of Economics and Statistics 63(3), 471-476. doi:10.2307/1924371",
           "Denton, F. T. (1971). Adjustment of monthly or quarterly series to annual totals: an approach based on quadratic minimization. Journal of the American Statistical Association 66(333), 99-102. doi:10.1080/01621459.1971.10482227",
@@ -1482,7 +1565,25 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
           "Litterman, R. B. (1983). A random walk, Markov model for the distribution of time series. Journal of Business & Economic Statistics 1(2), 169-173. doi:10.1080/07350015.1983.10509336",
           "Di Fonzo, T. and Marini, M. (2011). Simultaneous and two-step reconciliation of systems of time series: methodological and practical issues. Journal of the Royal Statistical Society, Series C (Applied Statistics) 60(2), 143-164. doi:10.1111/j.1467-9876.2010.00733.x",
           "Stone, R., Champernowne, D. G. and Meade, J. E. (1942). The precision of national income estimates. Review of Economic Studies 9(2), 111-125. doi:10.2307/2967664",
-          "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028"),
+          "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028",
+          "Mosley, L., Eckley, I. A. and Gibberd, A. (2022). Sparse temporal disaggregation. Journal of the Royal Statistical Society, Series A 185(4), 2203-2233. doi:10.1111/rssa.12952",
+          "Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. Journal of the Royal Statistical Society, Series B 58(1), 267-288. doi:10.1111/j.2517-6161.1996.tb02080.x",
+          "Zou, H. and Hastie, T. (2005). Regularization and variable selection via the elastic net. Journal of the Royal Statistical Society, Series B 67(2), 301-320. doi:10.1111/j.1467-9868.2005.00503.x",
+          "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle regression. Annals of Statistics 32(2), 407-499. doi:10.1214/009053604000000067",
+          "Zou, H. (2006). The adaptive lasso and its oracle properties. Journal of the American Statistical Association 101(476), 1418-1429. doi:10.1198/016214506000000735",
+          "Rubin, D. B. (1987). Multiple Imputation for Nonresponse in Surveys. Wiley. doi:10.1002/9780470316696",
+          "Gneiting, T. and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 359-378. doi:10.1198/016214506000001437",
+          "Di Fonzo, T. (1990). The estimation of M disaggregate time series when contemporaneous and temporal aggregates are known. Review of Economics and Statistics 72(1), 178-182. doi:10.2307/2109757",
+          "Proietti, T. (2011). Multivariate temporal disaggregation with cross-sectional constraints. Journal of Applied Statistics 38(7), 1455-1466. doi:10.1080/02664763.2010.505952",
+          "Ando, S. (2024). Smooth forecast reconciliation. IMF Working Paper WP/24/66. International Monetary Fund",
+          "Wickramasuriya, S. L., Athanasopoulos, G. and Hyndman, R. J. (2019). Optimal forecast reconciliation for hierarchical and grouped time series through trace minimization. Journal of the American Statistical Association 114(526), 804-819. doi:10.1080/01621459.2018.1448825",
+          "Schafer, J. and Strimmer, K. (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. Statistical Applications in Genetics and Molecular Biology 4(1), article 32. doi:10.2202/1544-6115.1175",
+          "Proietti, T. (2006). Temporal disaggregation by state space methods: dynamic regression methods revisited. Econometrics Journal 9(3), 357-372. doi:10.1111/j.1368-423X.2006.00189.x",
+          "de Jong, P. (1991). The diffuse Kalman filter. Annals of Statistics 19(2), 1073-1083. doi:10.1214/aos/1176348139",
+          "Durbin, J. and Koopman, S. J. (2002). A simple and efficient simulation smoother for state space time series analysis. Biometrika 89(3), 603-616.",
+          "Panagiotelis, A., Gamakumara, P., Athanasopoulos, G. and Hyndman, R. J. (2023). Probabilistic forecast reconciliation: properties, evaluation and score optimisation. European Journal of Operational Research 306(2), 693-706. doi:10.1016/j.ejor.2022.07.040",
+          "Nocedal, J. and Wright, S. J. (2006). Numerical Optimization, 2nd edition. Springer. doi:10.1007/978-0-387-40065-5",
+          "Rodriguez-Yam, G., Davis, R. A. and Scharf, L. L. (2004). Efficient Gibbs sampling of truncated multivariate normal with application to constrained linear regression. Technical report, Colorado State University"),
           ("seasonal-adjustment",))
 add_topic("midas", "MIDAS: mixed-frequency regression", """
     Monthly indicators (industrial production, retail sales, surveys) arrive long before

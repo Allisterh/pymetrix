@@ -582,7 +582,7 @@ class _Volumes:
 
     def _complete(self) -> None:
         """The years with every period and every value: their annual totals and average prices exist."""
-        from .disaggregation import conversion_matrix
+        from .aggregation import conversion_matrix
 
         ok = ~np.isnan(self.V).any(axis=1)
         self.complete = []

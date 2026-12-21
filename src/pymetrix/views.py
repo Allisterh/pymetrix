@@ -941,14 +941,49 @@ def _register_late() -> None:
     @register_view(FittedDisaggregation)
     def _(obj: FittedDisaggregation) -> list[Section]:
         frame = obj.series.to_frame()
-        return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(frame, f"{obj.series.name}, disaggregated"))]
+        if obj.info.get("preliminary") is not None:  # fits from before December 2026 have the series only
+            frame = frame.assign(preliminary=obj.preliminary, adjustment=obj.adjustment, status=obj.status)
+            parts = [("Diagnostics", obj.diagnostics()), ("Contributions", _frame_table(obj.contributions(), "The series in parts that add up to it"))]
+            if not obj.spec.method.startswith("denton") and (obj.spec.method != "cholette-dagum" or "indicator" in obj.info):
+                bands, caption = None, ""
+                for parameters, caption in ((True, "the coefficients' error included (rho taken as known)"),
+                                            (False, "the coefficients taken as known, as a penalised fit's are")):
+                    try:
+                        bands = obj.intervals(0.9, parameters=parameters)
+                        break
+                    except Exception:  # noqa: BLE001 - a fit whose covariance cannot be formed shows no intervals
+                        bands = None
+                if bands is not None:
+                    parts.append(("Intervals", _frame_table(bands, f"90% intervals, {caption}")))
+        else:
+            parts = []
+        return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(frame, f"{obj.series.name}, disaggregated")),
+                *parts, *_provenance(obj)]
+
+    from .paths import Paths
+
+    @register_view(Paths)
+    def _(obj: Paths) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot), ("Mean", _frame_table(obj.mean(), "The draws' mean")),
+                *_provenance(obj)]
 
     from .reconciliation import Reconciliation
 
     @register_view(Reconciliation)
     def _(obj: Reconciliation) -> list[Section]:
+        bounds = []
+        if getattr(obj, "lower", None) is not None and not obj.binding().empty:
+            bounds = [("Bounds", _frame_table(obj.binding(), "Values held at a bound, with the bound's multiplier"))]
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(obj.frame, "Reconciled components and the total")),
-                ("Adjustments", _frame_table(obj.adjustments, "Reconciled minus preliminary")), *_provenance(obj)]
+                ("Adjustments", _frame_table(obj.adjustments, "Reconciled minus preliminary")), *bounds, *_provenance(obj)]
+
+    from .disaggregation_joint import FittedJointDisaggregation
+
+    @register_view(FittedJointDisaggregation)
+    def _(obj: FittedJointDisaggregation) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot), ("Series", _frame_table(obj.series, "The components, disaggregated jointly")),
+                ("Diagnostics", obj.diagnostics()), ("Sigma", _frame_table(obj.correlation(), "The residuals' correlations")),
+                *_provenance(obj)]
 
     @register_view(ForecastRound)
     def _(obj: ForecastRound) -> list[Section]:

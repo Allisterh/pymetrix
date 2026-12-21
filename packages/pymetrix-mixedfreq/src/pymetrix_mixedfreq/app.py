@@ -1,0 +1,212 @@
+"""The plugin's help topic and its results' views (the tabs of an object window)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
+
+import pandas as pd
+from pymetrix.extension import Command, Ref, Widget, add_help_topic, api, command, frame_table, make_call, register_view
+
+from .aggregation import AggregatedARMA, AggregatedVAR
+from .experiment import RecoveryExperiment
+from .regression import BootstrapResult, FittedMixedFrequency, MixedFrequencyECM, MixedFrequencyRegression
+
+if TYPE_CHECKING:
+    from pymetrix.commands import Session
+
+REFERENCES = (
+    "Proietti, T. (2006). Temporal disaggregation by state space methods: dynamic regression methods revisited. Econometrics Journal 9(3), 357-372. doi:10.1111/j.1368-423X.2006.00189.x",
+    "Harvey, A. C. (1989). Forecasting, Structural Time Series Models and the Kalman Filter. Cambridge University Press. doi:10.1017/CBO9781107049994",
+    "Zadrozny, P. A. (1988). Gaussian likelihood of continuous-time ARMAX models when data are stocks and flows at different frequencies. Econometric Theory 4(1), 108-124. doi:10.1017/S0266466600011890",
+    "Seong, B., Ahn, S. K. and Zadrozny, P. A. (2013). Estimation of vector error correction models with mixed-frequency data. Journal of Time Series Analysis 34(2), 194-205. doi:10.1111/j.1467-9892.2012.00825.x",
+    "Amemiya, T. and Wu, R. Y. (1972). The effect of aggregation on prediction in the autoregressive model. Journal of the American Statistical Association 67(339), 628-632. doi:10.1080/01621459.1972.10481260",
+    "Brewer, K. R. W. (1973). Some consequences of temporal aggregation and systematic sampling for ARMA and ARMAX models. Journal of Econometrics 1(2), 133-154. doi:10.1016/0304-4076(73)90015-8",
+    "Lutkepohl, H. (1987). Forecasting Aggregated Vector ARMA Processes. Springer. doi:10.1007/978-3-642-61584-9",
+    "Marcellino, M. (1999). Some consequences of temporal aggregation in empirical analysis. Journal of Business & Economic Statistics 17(1), 129-136. doi:10.1080/07350015.1999.10524802",
+    "Durbin, J. and Koopman, S. J. (2002). A simple and efficient simulation smoother for state space time series analysis. Biometrika 89(3), 603-616.",
+    "de Jong, P. (1991). The diffuse Kalman filter. Annals of Statistics 19(2), 1073-1083. doi:10.1214/aos/1176348139",
+)
+
+add_help_topic("mixed-frequency-regression", "Mixed-frequency regression and ECMs (pymetrix-mixedfreq)", """
+    A quarterly consumption equation for a country that publishes consumption only annually is usually estimated on
+    a series interpolated first (Chow-Lin on income, say), as if the interpolated quarters had been observed. The
+    plugin estimates the quarterly equation from the likelihood of what was observed instead: the annual sums its
+    quarters imply, and any noisy quarterly indicators of it. Install it with `pip install -e
+    packages/pymetrix-mixedfreq` (experimental; not yet on PyPI).
+
+    **The models.** `MixedFrequencyRegression("cons ~ income + remit", lags=1)` is y[t] = rho y[t-1] + x[t]'b +
+    u[t], u white or AR(1) (`errors="ar1"`), with distributed lags (`income[-1]`), trends (`obsnum()`), fixed
+    parameters (`fixed={"rho1": 0.7, "income": 0.9}`) and indicators (`indicators=["retail"]`: z[t] = a + l y[t] +
+    v[t], each with its own intercept, loading and variance, missing wherever it is). `MixedFrequencyECM("cons ~
+    income", short_run="d(income) + d(remit)")` is d y[t] = c + lambda (y[t-1] - beta'x[t-1]) + gamma'w[t] + u[t],
+    with the long-run coefficients estimated (as -theta/lambda, delta-method standard errors) or fixed
+    (`long_run={"income": 1}`). Both are linear Gaussian state-space models with a cumulator: an annual value is the
+    sum (or average, or last quarter, by the series' measure or `conversion=`) of its quarters, never the fourth
+    quarter's value. The coefficients and the indicators' intercepts are diffuse states, estimated by GLS within
+    the Kalman filter, so the likelihood is maximised over the dynamics and the indicators' loadings and variances
+    only. Without lags and with AR(1) errors it is Chow-Lin, and gives Chow-Lin's numbers exactly.
+
+    **Is it identified?** Quarterly dynamics are estimated from annual sums, so they may not be. `fit.identification()`
+    gives each dynamic parameter's profile likelihood interval and a verdict (`weak` when the interval reaches a
+    bound or the likelihood hardly falls); `fit.profile("rho1")` gives the profile itself. `fit.bootstrap(199)` is a
+    parametric bootstrap (histories simulated from the fit, aggregated and re-estimated) with bias, standard
+    deviations and percentile intervals that do not rely on the likelihood's curvature. For an ECM on annual data,
+    standard inference on lambda is not established: use the bootstrap. `fit.draws()` gives quarterly paths given
+    the data (the simulation smoother), each meeting the annual values.
+
+    **What the evidence says.** `recovery_experiment()` runs the brief's experiment: a quarterly y[t] = 1 + 0.6 y[t-1]
+    + 0.5 x[t] + e[t], 30 years, observed as annual sums and, in the last half of the sample, through an indicator
+    with noise half the size of e; estimated by Chow-Lin then OLS, by OLS on annual data, by OLS on Chow-Lin draws
+    with Rubin's rules, by the direct likelihood, and jointly with the indicator. In 200 replications (seed 20261220)
+    the interpolate-then-estimate and draws approaches were biased (rho by -0.09 and -0.27) and their 95% intervals
+    covered the truth 28-43% of the time; the direct likelihood was nearly unbiased with 92-95% coverage but its rho
+    was noisy (RMSE 0.25, against 0.13 for interpolation); with the indicator, the joint estimate was best on every
+    count (rho RMSE 0.08, coverage 95%). One design, one set of parameters: run the experiment on yours.
+
+    **Temporal aggregation of processes.** `aggregate_arma(ar=[0.8], k=4)` gives the annual ARMA a quarterly AR(1)
+    summed to years implies (ARMA(1, 1) with AR 0.8^4), `aggregate_var([A], Sigma, k=3, conversion="last")` the
+    quarterly process a monthly VAR implies (for a VAR(1), the exact VARMA(1, 1); `projection(p)` the best VAR(p)):
+    for checking what annual estimates of quarterly models can show.
+    """, REFERENCES, see_also=("temporal-disaggregation",))
+
+
+def _fitted(fit: FittedMixedFrequency) -> list[tuple[str, Any]]:
+    return [("Summary", fit.summary()), ("Series", frame_table(fit.intervals(), "Smoothed series with 90% bounds"))]
+
+
+register_view(FittedMixedFrequency, _fitted)
+register_view(BootstrapResult, lambda b: [("Summary", b.summary())])
+register_view(RecoveryExperiment, lambda r: [("Summary", r.summary())])
+register_view(AggregatedARMA, lambda a: [("Summary", a.summary()), ("Autocovariances", frame_table(a.autocovariance_frame()))])
+register_view(AggregatedVAR, lambda v: [("Projection VAR(1)", frame_table(pd.DataFrame(v.projection(1)[0][0]),
+                                                                         "The best VAR(1) of the aggregate"))])
+
+
+# -- the dialogs' calls ------------------------------------------------------------------------------------------------
+
+
+def _names(text: str) -> list[str] | None:
+    names = [n.strip() for n in text.replace(";", ",").split(",") if n.strip()]
+    return names or None
+
+
+@api("mixedfreq:regression")
+def fit_mixed_frequency(low: Any, high: Any, formula: str, *, lags: int = 1, errors: str = "white",
+                        indicators: Any = None, conversion: str | None = None) -> FittedMixedFrequency:
+    """A mixed-frequency dynamic regression (the dialog's call): ``MixedFrequencyRegression(...).fit(low, high)``."""
+    return MixedFrequencyRegression(formula, lags=lags, errors=errors, indicators=indicators, conversion=conversion).fit(low, high)
+
+
+@api("mixedfreq:ecm")
+def fit_mixed_frequency_ecm(low: Any, high: Any, formula: str, *, short_run: str | None = None, constant: bool = True,
+                            errors: str = "white", indicators: Any = None, conversion: str | None = None) -> FittedMixedFrequency:
+    """A mixed-frequency error-correction model (the dialog's call): ``MixedFrequencyECM(...).fit(low, high)``."""
+    return MixedFrequencyECM(formula, short_run=short_run, constant=constant, errors=errors, indicators=indicators,
+                             conversion=conversion).fit(low, high)
+
+
+_CONVERSION = Literal["from the series' measure", "sum", "average", "first", "last"]
+_RESULTS = (("Summary", "the dynamics, coefficients, indicators' loadings and variances, with the experimental note"),
+            ("Series", "the smoothed quarterly series with 90% bounds; it adds up to the annual values"))
+
+
+@command(menu="Mixed frequency/Dynamic regression...", id="mixedfreq:regression_dialog")
+@dataclass(frozen=True)
+class FitMixedFrequencyRegression(Command):
+    """Estimate a quarterly (or monthly) dynamic regression from annual (or quarterly) values of its dependent
+    variable, without interpolating it first.
+
+    The equation y = rho y(-1) + the regressors + an error is estimated from the likelihood of the low-frequency
+    values its quarters add up to (sums for flows, averages, or the first or last quarter), and of any noisy
+    high-frequency indicators of y, which may be missing anywhere. Experimental: read the identification
+    diagnostics (fit.identification()) and a bootstrap (fit.bootstrap()) before relying on the dynamics.
+    """
+
+    dialog_title: ClassVar[str] = "Mixed-frequency dynamic regression"
+    maturity: ClassVar[str] = "experimental"
+    topics: ClassVar[tuple[str, ...]] = ("mixed-frequency-regression",)
+    example: ClassVar[str] = """
+        from pymetrix_mixedfreq import MixedFrequencyRegression, example_data
+
+        annual, quarterly = example_data()
+
+        fit = MixedFrequencyRegression("cons ~ income + remit", lags=1, indicators=["retail"]).fit(annual, quarterly)
+        fit.summary(); fit.identification(points=11)
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = _RESULTS
+
+    formula: Annotated[str, Widget("formula", help="the dependent variable on high-frequency regressors, e.g. cons ~ income + remit")]
+    low: Annotated[str, Widget("object", source="Dataset", label="Low-frequency data", help="the dependent variable's annual values")]
+    high: Annotated[str, Widget("object", source="Dataset", label="High-frequency data",
+                                help="the regressors and indicators, quarterly or monthly")] = "data"
+    lags: Annotated[int, Widget("number", min=0, max=2, label="Lags of y", help="0, 1 or 2 lags of the dependent variable")] = 1
+    errors: Annotated[Literal["white", "ar1"], Widget("choice", label="Errors", help="white noise or AR(1)")] = "white"
+    indicators: Annotated[str, Widget("text", label="Indicators",
+                                      help="high-frequency series that measure y with error, separated by commas (empty: none)")] = ""
+    conversion: Annotated[_CONVERSION, Widget("choice", advanced=True, label="Aggregation",
+                                              help="how the annual values add up the quarters")] = "from the series' measure"
+    name: str = "mf"
+
+    def to_call(self) -> Any:
+        return make_call("mixedfreq:regression", output=self.name, recorded_by=self.command_id, low=Ref(self.low),
+                         high=Ref(self.high), formula=self.formula, lags=int(self.lags), errors=self.errors,
+                         indicators=_names(self.indicators),
+                         conversion=None if self.conversion.startswith("from") else self.conversion)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Mixed frequency/Error-correction model...", id="mixedfreq:ecm_dialog")
+@dataclass(frozen=True)
+class FitMixedFrequencyECM(Command):
+    """Estimate a quarterly error-correction model from annual values of its dependent variable.
+
+    d y = c + lambda (y(-1) - beta x(-1)) + the short-run terms + an error, estimated from the likelihood of the
+    annual values (and any indicators), the long-run coefficients beta as -theta/lambda. Experimental: whether annual
+    data identify the quarterly adjustment speed depends on the data, and standard inference on it is not established;
+    read fit.identification() and fit.bootstrap().
+    """
+
+    dialog_title: ClassVar[str] = "Mixed-frequency error-correction model"
+    maturity: ClassVar[str] = "experimental"
+    topics: ClassVar[tuple[str, ...]] = ("mixed-frequency-regression",)
+    example: ClassVar[str] = """
+        from pymetrix_mixedfreq import MixedFrequencyECM, example_data
+
+        annual, quarterly = example_data()
+
+        ecm = MixedFrequencyECM("cons ~ income", short_run="d(income) + d(remit)").fit(annual, quarterly)
+        ecm.summary(); ecm.identification(); ecm.bootstrap(49).summary()
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = _RESULTS
+
+    formula: Annotated[str, Widget("formula", help="the dependent variable on its long-run regressors, e.g. cons ~ income")]
+    low: Annotated[str, Widget("object", source="Dataset", label="Low-frequency data", help="the dependent variable's annual values")]
+    high: Annotated[str, Widget("object", source="Dataset", label="High-frequency data",
+                                help="the regressors and indicators, quarterly or monthly")] = "data"
+    short_run: Annotated[str, Widget("text", label="Short-run terms",
+                                     help="e.g. d(income) + d(remit); empty: the long-run terms' differences")] = ""
+    constant: Annotated[bool, Widget("checkbox", label="Constant", help="a constant in the short run")] = True
+    errors: Annotated[Literal["white", "ar1"], Widget("choice", label="Errors", help="white noise or AR(1)")] = "white"
+    indicators: Annotated[str, Widget("text", label="Indicators",
+                                      help="high-frequency series that measure y with error, separated by commas (empty: none)")] = ""
+    conversion: Annotated[_CONVERSION, Widget("choice", advanced=True, label="Aggregation",
+                                              help="how the annual values add up the quarters")] = "from the series' measure"
+    name: str = "ecm"
+
+    def to_call(self) -> Any:
+        return make_call("mixedfreq:ecm", output=self.name, recorded_by=self.command_id, low=Ref(self.low),
+                         high=Ref(self.high), formula=self.formula, short_run=self.short_run.strip() or None,
+                         constant=bool(self.constant), errors=self.errors, indicators=_names(self.indicators),
+                         conversion=None if self.conversion.startswith("from") else self.conversion)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
