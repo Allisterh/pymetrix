@@ -356,7 +356,7 @@ def test_ar_benchmark_unchanged_without_gaps(mixed):
     assert result.nowcasts["benchmark"].iloc[0] == pytest.approx(c + phi * known[-1])
 
 
-# -- 6. growth at risk and other period-on-period operations count calendar periods --------------------------------------
+# -- 6. at risk and other period-on-period operations count calendar periods --------------------------------------
 
 
 @pytest.fixture(scope="module")
@@ -370,11 +370,11 @@ def quarterly_gap():
     return frame, blank, frame.drop(index=gap), gap
 
 
-def test_growth_at_risk_future_average_is_missing_across_an_absent_quarter(quarterly_gap):
-    from pymetrix.growth_at_risk import growth_at_risk
+def test_at_risk_future_average_is_missing_across_an_absent_quarter(quarterly_gap):
+    from pymetrix import at_risk
 
     _, blank, omitted, gap = quarterly_gap
-    a, b = [growth_at_risk(Dataset.from_frame(f), "g", ["f"], horizons=(4,)) for f in (blank, omitted)]
+    a, b = [at_risk(Dataset.from_frame(f), "g", ["f"], horizons=(4,)) for f in (blank, omitted)]
     for q in (0.05, 0.5, 0.95):
         pd.testing.assert_index_equal(a.fits[(4, q)].resid.index, b.fits[(4, q)].resid.index)
         np.testing.assert_allclose(a.fits[(4, q)].params.values, b.fits[(4, q)].params.values)

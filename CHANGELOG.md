@@ -4,6 +4,8 @@
 
 ### Added
 
+- **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
+  `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
   release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
   desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
@@ -45,6 +47,56 @@ p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred
 checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
 ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
 Changed and Fixed.
+- **At risk: growth, inflation and unemployment (`at_risk`, `AtRisk`; Estimate → At risk…).** Replaces
+  `growth_at_risk` (Removed, below). Quantile projections of a future outcome (averaged over the next h periods,
+  `future="average"`, or its value h periods ahead, `"point"`, or the change to it, `"change"`) on today's conditions,
+  sorted where they cross, and a predictive distribution matched to each period's quantiles (Adrian, Boyarchenko and
+  Giannone 2019): `fit="skewt"` (Azzalini and Capitanio's skewed t, the default), `"skewnormal"`, `"normal"` or
+  `"interpolated"` (a monotone spline through the quantiles with normal tails), matched to any four or more of the
+  quantiles estimated (`matched=`; the IMF's 10/25/75/90 with `quantiles=(0.1, 0.25, 0.5, 0.75, 0.9)`). `tail=`
+  chooses what `at_risk()` reports: the lower tail (growth at risk and expected shortfall), the upper (unemployment at
+  risk and expected longrise) or both (inflation at risk); the dialog suggests the upper tail for unemployment and both
+  for inflation from the outcome's name. `risk()` gives both tails, expected shortfall and longrise and the downside
+  and upside relative entropy against the unconditional distribution; `probability(h, below=, above=)` threshold
+  probabilities; `moments()` mean, standard deviation, skewness and kurtosis; `term_structure()` a measure across
+  horizons (Adrian, Grinberg, Liang and Malik 2018); `knot_gap()` how closely the fit meets the quantiles;
+  `predictive(period, h)` the distribution itself. `restrictions=` and `bounds=` constrain the quantile regressions
+  (inflation at risk's coefficients summing to one, each in [0, 1]), and `mode=` holds a period's mode at a value.
+  `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (the horizon, at least 4)
+  and refits every quantile, giving `bands()`, `coefficient_bands()` and `risk_bands()` (999 draws by default; see
+  docs/defaults.md). `AtRisk.backtest(data, origins, window=)` (Estimate → At-risk backtest…) refits at each origin on
+  the targets known then, expanding or rolling, and returns a `Backtest` whose rows keep each predictive distribution,
+  scored by CRPS, log score and PIT like any density forecast. The help page is *At risk: growth, inflation and
+  unemployment*.
+- **`Predictive` (pymetrix.stats): a fitted predictive distribution** (skewed t, skew normal, normal or interpolated)
+  with `quantile`, `cdf`, `pdf`, `shortfall`, `longrise`, `moments`, `mode`, `crps`, `log_score`, `pit` and `sample`;
+  `Predictive.fit(levels, values, kind)` matches one to quantiles. The quantile nowcasts use the same skewed t.
+- **Exact and constrained quantile regression.** `Quantile(solver="highs")` solves the quantile regression exactly as a
+  linear programme (statsmodels' iterative solver stays the default); `Quantile(restrictions=, bounds=)` adds linear
+  restrictions and bounds on the coefficients, and uses it. The standard errors are statsmodels' (sandwich), not
+  adjusted for the constraints, which the notes say.
+- **`kupiec` and `dynamic_quantile` in pymetrix.stats:** Kupiec's unconditional coverage test and Engle and
+  Manganelli's dynamic quantile test of a quantile's hits (value at risk, growth at risk), as in the finance plugin.
+**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
+by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
+methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
+does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
+were left out, or cut to whole numbers when the bounds were known only as the program ran), and leave the loop's
+variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
+`params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
+p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
+`sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
+checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
+ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
+Changed and Fixed.
+
+**Results that change (at risk):** `growth_at_risk` is gone; `at_risk(data, outcome, regressors, ...)` gives the same
+quantile regressions and the same skewed-t fit by default. The skewed t's quantiles, distribution function and expected
+shortfall are now computed more accurately (to about 1e-8 of the scale against R's sn, from a finer grid with a
+Newton step), so heavy-tailed fits move a little: at the 1% and 99% quantiles with few degrees of freedom by up to
+about 1.6% of the scale, at the 5% quantile far less. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
+how-to's numbers are unchanged. The At risk dialog's steps saved with the old Growth at risk dialog open with
+*Growth* as *Outcome*.
 
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
@@ -61,7 +113,7 @@ Changed and Fixed.
   series with no variance does not move, and a fixed series informs correlated ones without moving. With
   components and a total, or with constraints.
 - **`solve_balancing(None, constraints, initial, covariance=S)`**, and a `Constraints` (soft rows included) as its
-  constraints (extension API 1.19).
+  constraints (extension API 1.20).
 - **Intervals and simulated paths for a disaggregated series.** `FittedDisaggregation.covariance(parameters=)`,
   `intervals(coverage=0.9, parameters=)` and `draws(draws=1000, parameters=, seed=0)` for the regression methods and
   Cholette-Dagum: the series' error given the low-frequency values, zero in the directions they pin down and widening
@@ -178,7 +230,6 @@ Changed and Fixed.
   (still matched to tempdisagg), with Litterman over 360 months about twice as fast and half the memory.
 **Results that change:** `reconcile` refuses components or a total that are chain-linked volumes
 (`Variable.prices` chained), which do not add up; reconcile at current or previous-year prices, then chain-link.
-
 **Results that change:** `TemporalDisaggregation(conversion=)` now defaults to `None`, the conversion from the
 low-frequency series' `Variable.measure`: a stock is disaggregated so its last month (or quarter) equals the value,
 a rate, index or ratio so its average does, where before every series was summed unless told otherwise. A series with
@@ -213,6 +264,11 @@ methods are refused unless rho is fixed.
   The key is never written to provenance, a cache, a script, a project, a log or an error. ALFRED's vintage download
   (`alfredgraph.csv`) gets the same treatment. The live FRED checks read with `FRED_API_KEY` and report the anonymous
   downloads separately, a refusal as skipped.
+- **A data service that stops answering part-way is a failed request, not a crash.** A read that timed out escaped
+  as a bare `TimeoutError`, where every other failed request is a `ConnectionError`; so when the OECD's category
+  schemes timed out (they can take minutes and then fail), Data → Get data… could not list the OECD's dataflows at
+  all. It now says the service did not answer in time, and the dataflows are grouped by name as for a provider with
+  no categories.
 - **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
   queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
   own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
@@ -283,6 +339,14 @@ methods are refused unless rho is fixed.
   (three components, their annual benchmarks and an independent quarterly total; the inputs transcribed in
   `tests/fixtures/reference/imf_qna_2017.json`), and the two-step procedure, univariate Denton then
   `reconcile(method="relative")`, Examples 6.7 to 6.9.
+- **At risk against R's sn, quantreg and atRisk.** `tests/test_at_risk.py` checks the skewed t's quantiles,
+  distribution function, expected shortfall and longrise and moments against R's sn 2.1.3 at the 188 skewed-t fits
+  atRisk 0.2.0 ships for the US and five more (to 1e-6 of the scale or better), and recovers those fits' quantiles;
+  the skew normal against sn's qsn; the exact quantile regression against quantreg 6.1's `rq` at seven quantiles
+  (objective to 1e-8, coefficients to 1e-6) and, with inflation at risk's constraint, against its `rq.fit.fnc`
+  (objective to 1e-7, ours never larger). The outputs are recorded by `tests/fixtures/reference/at_risk_reference.R`
+  on synthetic data; no NFCI or atRisk data are committed. Where R and atRisk are installed, a further test compares
+  with atRisk's own US example live.
 
 ### Plugins
 
@@ -306,6 +370,18 @@ methods are refused unless rho is fixed.
   independent quarterly GDP at current prices through `Constraints` (imports with a minus sign) and the fits'
   covariances, keeping every annual value; then chain-linked, where the components no longer add up and the identity
   is refused. See the package README.
+
+### Removed (breaking)
+
+- **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
+  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
+  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
+  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
+  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
+  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
+  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
+  change.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

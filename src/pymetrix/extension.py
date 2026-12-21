@@ -1,4 +1,4 @@
-"""The extension API (1.18): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
+"""The extension API (1.19): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
 
 A plugin registers its calls, dialogs, results' views, help, report templates, example datasets, workspace, menu and
 panels through this module alone, so pymetrix can change its internals without breaking plugins:
@@ -158,6 +158,9 @@ proposed one; both are saved with the project and noted in the script. ``ExportR
 from them (``Report.ai_use``), and an ``AIUseNote`` adds a plugin's own lines to it.
 It also lists ``pymetrix.ext.connectors`` among the stable modules, so a plugin that downloads files itself caps
 them at the limit the core's connectors use (``download_limit``, ``DownloadTooLarge``: both there since 0.1.0a29).
+
+1.19 adds the hit tests of quantile forecasts, ``kupiec`` and ``dynamic_quantile`` (each returns a ``TestResult``),
+which at risk's backtests and pymetrix-finance's VaR backtests share.
 """
 
 from __future__ import annotations
@@ -384,6 +387,9 @@ _PUBLIC = {
     "CatalogueFacet": ("pymetrix.catalogues", "Facet"),  # a way to narrow a search: values with counts
     "catalogue_page": ("pymetrix.catalogues", "page_of"),  # a page of a list found whole
     "short_name": ("pymetrix.catalogues", "short_name"),  # a series name made from a store's code (PCPI_LOC.M -> pcpi_loc_m)
+    # 1.19: the hit tests of quantile forecasts (value at risk, growth at risk)
+    "kupiec": ("pymetrix.stats.evaluation", "kupiec"),  # Kupiec's proportion of failures: kupiec(hits, level) -> TestResult
+    "dynamic_quantile": ("pymetrix.stats.evaluation", "dynamic_quantile"),  # Engle and Manganelli's DQ test -> TestResult
 }
 
 __all__ = ["STABLE", "AIUseNote", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]  # noqa: PLE0604 (_PUBLIC is a dict of names)

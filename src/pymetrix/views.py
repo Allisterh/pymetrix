@@ -858,13 +858,25 @@ def _register_late() -> None:
     from .statespace import FittedStateSpace
     from .projections import FittedLocalProjection
 
-    from .growth_at_risk import GrowthAtRisk
+    from .quantile_risk import AtRisk
 
-    @register_view(GrowthAtRisk)
-    def _(obj: GrowthAtRisk) -> list[Section]:
-        return [("Summary", obj.summary()), *_figure(obj.plot),
-                *[(f"At risk, h={h}", _frame_table(obj.at_risk(h), f"Growth at risk and expected shortfall, {h} periods ahead")) for h in obj.horizons],
-                *[(f"Quantiles, h={h}", _frame_table(obj.quantiles(h), f"Predicted quantiles, {h} periods ahead")) for h in obj.horizons], *_provenance(obj)]
+    @register_view(AtRisk)
+    def _(obj: AtRisk) -> list[Section]:
+        side = {"lower": "Lower tail", "upper": "Upper tail", "both": "Both tails"}[obj.tail]
+        out = [("Summary", obj.summary()), *_figure(obj.plot),
+               *[(f"At risk, h={h}", _frame_table(obj.at_risk(h), f"{side}: at-risk quantile (5%) and the mean beyond it, {h} periods ahead"))
+                 for h in obj.horizons],
+               *[(f"Risk, h={h}", _frame_table(obj.risk(h), f"Both tails and relative entropy, {h} periods ahead")) for h in obj.horizons],
+               *[(f"Quantiles, h={h}", _frame_table(obj.quantiles(h), f"Predicted quantiles, {h} periods ahead")) for h in obj.horizons],
+               *[(f"Moments, h={h}", _frame_table(obj.moments(h), f"Mean, standard deviation, skewness and kurtosis, {h} periods ahead"))
+                 for h in obj.horizons]]
+        if len(obj.horizons) > 1:
+            out.append(("Term structure", _frame_table(obj.term_structure(), "The tail's at-risk quantile (5%) by horizon")))
+        out += [(f"Fit, h={h}", _frame_table(obj.knot_gap(h), f"How far the fitted distribution misses the matched quantiles, {h} periods ahead"))
+                for h in obj.horizons]
+        if obj.bootstrap is not None:
+            out.append(("Bootstrap", _frame_table(obj.coefficient_bands().reset_index(), "Coefficients with bootstrap bands")))
+        return [*out, *_provenance(obj)]
 
     from .smooth_lp import FittedSmoothLocalProjection
 

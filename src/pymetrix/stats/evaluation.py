@@ -6,6 +6,8 @@ and comparisons of many forecasts.
     giacomini_white(loss1, loss2, horizon=1)             # conditional predictive ability
     clark_west(actual, small, large, horizon=1)          # nested models: does the larger one forecast better?
     christoffersen(hits, coverage=0.9)                   # interval forecasts: right coverage, hits independent
+    kupiec(hits, level=0.05)                             # a quantile's hit rate (value at risk, growth at risk)
+    dynamic_quantile(hits, quantile, level=0.05)         # hits unpredictable from their past and the quantile (Engle-Manganelli)
     spa(benchmark_losses, {"a": la, "b": lb})            # does any model beat the benchmark? (Hansen; White's Reality Check)
     model_confidence_set({"a": la, "b": lb, "c": lc})    # the set of best models (Hansen, Lunde, Nason)
     stepm(benchmark_losses, {"a": la, "b": lb})          # which models beat the benchmark? (Romano-Wolf)
@@ -39,7 +41,8 @@ from .._api import api, renamed_arguments
 from ..errors import SpecificationError
 from .base import TestResult
 
-__all__ = ["binary_log_score", "binary_scores", "brier_score", "christoffersen", "clark_west", "encompassing", "giacomini_white", "kuipers_score",
+__all__ = ["binary_log_score", "binary_scores", "brier_score", "christoffersen", "clark_west", "dynamic_quantile", "encompassing", "giacomini_white",
+           "kuipers_score", "kupiec",
            "linex_loss", "linlin_loss", "mincer_zarnowitz", "model_confidence_set", "murphy_decomposition", "pesaran_timmermann", "roc_auc",
            "roc_curve", "spa", "stepm"]
 
@@ -354,6 +357,49 @@ def christoffersen(hits: Any, coverage: float = 0.9) -> TestResult:
                       details={"misses": n1, "observations": n, "miss rate": pi, "expected miss rate": p,
                                "coverage (Kupiec) statistic": lr_uc, "coverage p-value": float(sps.chi2.sf(lr_uc, 1)),
                                "independence statistic": lr_ind, "independence p-value": float(sps.chi2.sf(lr_ind, 1))})
+
+
+def _hits(hits: Any, level: float, what: str, at_least: int) -> np.ndarray:
+    if not 0 < float(level) < 1:
+        raise SpecificationError(f"level is the quantile's probability, between 0 and 1; got {level}")
+    (h,) = _aligned(hits)
+    if not set(np.unique(h)) <= {0, 1}:
+        raise SpecificationError("hits must be 0 (the outcome at or above the quantile) or 1 (below it)")
+    if len(h) < at_least:
+        raise SpecificationError(f"{what} needs at least {at_least} forecasts")
+    return h.astype(float)
+
+
+def kupiec(hits: Any, level: float = 0.05) -> TestResult:
+    """Kupiec's (1995) proportion-of-failures test: is the share of hits (1 when the outcome fell below the forecast
+    ``level`` quantile: a value-at-risk violation, growth below growth at risk) equal to ``level``? A likelihood ratio,
+    chi-squared with 1 degree of freedom. For an upper quantile, give hits above it and its tail probability."""
+    h = _hits(hits, level, "Kupiec's test", 2)
+    n, x = len(h), int(h.sum())
+    lr = max(-2 * (_xlogy(n - x, 1 - level) + _xlogy(x, level) - _xlogy(n - x, 1 - x / n) - _xlogy(x, x / n)), 0.0)
+    return TestResult("Kupiec", f"the share of hits is {level:g}", float(lr), 1, float(sps.chi2.sf(lr, 1)), "chi2",
+                      details={"hits": x, "observations": n, "hit rate": x / n, "expected hit rate": float(level)})
+
+
+def dynamic_quantile(hits: Any, quantile: Any, level: float = 0.05, lags: int = 4) -> TestResult:
+    """Engle and Manganelli's (2004) dynamic quantile test: the demeaned hits, hit_t - ``level``, regressed on a constant,
+    ``lags`` of themselves and the forecast ``quantile``, have every coefficient zero when the quantile forecasts are
+    right (the hits are unpredictable). DQ = b'X'X b / (level (1 - level)), chi-squared with as many degrees of freedom
+    as regressors. Hits and quantiles are aligned on their index (or positions)."""
+    h, q = _aligned(hits, quantile)
+    h = _hits(h, level, "the dynamic quantile test", lags + 6)
+    lags = int(lags)
+    if lags < 0:
+        raise SpecificationError("lags is 0 or more")
+    hit = h - level
+    rows = np.arange(lags, len(hit))
+    X = np.column_stack([np.ones(len(rows))] + [hit[rows - j] for j in range(1, lags + 1)] + [np.asarray(q, float)[rows]])
+    y = hit[rows]
+    b = np.linalg.lstsq(X, y, rcond=None)[0]
+    dq = float(b @ X.T @ X @ b / (level * (1 - level)))
+    k = X.shape[1]
+    return TestResult("Dynamic quantile", "the hits are independent of their past and of the quantile (the quantile is correct)",
+                      dq, k, float(sps.chi2.sf(dq, k)), "chi2", details={"lags": lags, "observations": len(rows), "hits": int(h.sum())})
 
 
 def _loss_frame(losses: Mapping[str, Any]) -> pd.DataFrame:
