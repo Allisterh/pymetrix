@@ -1,6 +1,6 @@
 # Client applications: what they can rely on
 
-> **Status (21 December 2026).** Draft for the owner's review; question 1 answered. Nothing here is built yet beyond what is marked
+> **Status (21 December 2026).** Draft for the owner's review; questions 1 and 2 answered. Nothing here is built yet beyond what is marked
 > *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned macro workbench, a separate application
 > that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
 > build them in. The workbench is the first client in view; the rules are for any.
@@ -37,6 +37,28 @@ own, and uses a `Session` for recording and replay. So:
   a31, by the owner's choice while nobody used it) is reported by name on opening (R5), never silently skipped.
 - **Recording is off the hot path.** Calls made outside a recording session run as plain functions; the workbench
   chooses when to record.
+
+## Versions (decided)
+
+*Owner, 21 December 2026:* institutional deployments pin exact, tested versions; during development the workbench
+keeps to a supported compatibility range. So pymetrix has to make both workable:
+
+- **Exact pins need a full, reproducible set.** A deployment pins pymetrix and every first-party plugin it uses, as a
+  set that release CI has tested together. Each pymetrix release states that set (the plugin versions on PyPI at the
+  release, which the plugin-floors job already checks), so a deployment can pin it as one lock file. A deployment
+  that needs a fix without a feature change gets it as a new pinned set, never by loosening the pin.
+- **The development range follows the extension API's version rules (R1).** Within one extension API major version,
+  additive changes only: new functions, new optional arguments with today's behaviour as the default, new result
+  fields. The workbench's range is "this major version, at or above the minor version that added what it uses".
+  While pymetrix is in alpha (0.1.0aN), a change outside those rules can still happen, but only with a CHANGELOG
+  entry under "Removed (breaking)" or "Results that change", as a31's `growth_at_risk` removal was; the workbench's
+  CI should run against the newest release in its range to catch these before a deployment re-pins.
+- **The installed set is checkable at run time.** `capabilities()` (#21) reports the installed pymetrix and plugin
+  versions and the extension API version, so the integration layer can refuse to start outside its range, or tell a
+  pinned deployment that what is installed is not what was tested. This raises #21's priority.
+- **Recorded projects carry their versions.** A saved project already records the build it was made with (the version and source of
+  pymetrix and its first-party plugins, *exists*: `commands/project.py`); replaying it under another version within the range goes through the call migrations (R8), and
+  outside it is reported, not attempted.
 
 ## The rules
 
@@ -89,7 +111,7 @@ validation register, and keeps the existing defaults' results unchanged unless t
 | 1 | #26 | `ForecastStore.scores(rounds=, outcomes=)`, `errors()` | — | small | A stress round saved beside the baseline changes its scores today. |
 | 1 | #23 | audit `to_frame` views against charts; `plot_data` for the gaps | — | medium | Document the mapping first; most charts already have their data. |
 | 2 | #22 | `model.plan(...)`; standard `solution.convergence`; `ModelError.code/details` | — | medium | Core model engine and pymetrix-macro. |
-| 2 | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | Builds on the trust check and the saved-call registry. |
+| 1 | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | Raised to order 1 by the version decision: the integration layer checks the installed set against its range or pin. |
 | 2 | #29 | calibration evidence for heat maps and at-risk forecasts | density evaluation (landing) | medium | Much exists after a31 (`at_risk` backtests, Kupiec, dynamic quantile, PIT tests); document, then fill gaps such as `heatmap.diagnostics()`. |
 | 3 | #27 | nowcast refresh with frozen parameters | — | large | Start with one bridge and one factor model. Anything learnt from IMFNow is clean-room only (GPL). |
 | 3 | #24 | joint innovations with stable draw IDs | `Paths` on main (PRs #16–#18) | large | |
@@ -107,8 +129,8 @@ Order 1 can start after a31 with no dependencies. Order 3's draw-based items wai
 
 1. ~~How will the workbench call pymetrix?~~ Decided: direct imports through the workbench's integration layer,
    with a `Session` for recording and replay (see above).
-2. **Pinning.** Will the workbench pin an exact pymetrix version, or a range? A range makes R1's version rules the
-   contract; a pin makes #21's `capabilities()` less urgent.
+2. ~~Pinning?~~ Decided: exact tested versions for institutional deployments, a supported range during
+   development (see "Versions" above).
 3. **Public or private?** If the workbench is private, nothing in pymetrix should name it: the API is for any client,
    and this note calls it "a client".
 4. **Who decides "official"?** R7 assumes the client does. If pymetrix should mark rounds as official itself, that is
