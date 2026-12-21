@@ -281,7 +281,7 @@ jobs:
         shell: bash
         run: |
           python -m pip wheel . --no-deps -w dist
-          for p in finance labbook guide assistant seasonal eviews fiscal macro; do python -m pip wheel "packages/pymetrix-$p" --no-deps -w dist/plugins; done
+          for p in finance labbook guide assistant seasonal eviews fiscal macro r text; do python -m pip wheel "packages/pymetrix-$p" --no-deps -w dist/plugins; done
       - name: Install them in a fresh environment
         shell: bash
         run: |
@@ -383,7 +383,7 @@ jobs:
           done
           exit 1
       - name: Install with every dependency at its floor
-        run: python -m pip install -e ".[all]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e packages/pymetrix-seasonal -e packages/pymetrix-eviews -e packages/pymetrix-fiscal -e packages/pymetrix-macro "pytest>=9.0.3" "pytest-xdist>=3.5" -c .github/oldest-supported.txt
+        run: python -m pip install -e ".[all]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e packages/pymetrix-seasonal -e packages/pymetrix-eviews -e packages/pymetrix-fiscal -e packages/pymetrix-macro -e packages/pymetrix-r -e packages/pymetrix-text "pytest>=9.0.3" "pytest-xdist>=3.5" -c .github/oldest-supported.txt
       - name: Show what was installed
         run: python -m pip list
       # Dynare's fs2000 example (GPL, so not in the repository), which packages/pymetrix-macro/tests/test_dynare_fs2000.py
