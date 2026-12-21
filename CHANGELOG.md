@@ -63,8 +63,8 @@
   two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
   refused. (`least-squares` stays Stone's variance proportional to the value.)
 - **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
-  `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
-  methods still need three.
+  `"denton-additive"` need one covered low-frequency period (or one row of an aggregation matrix), not three, since
+  they estimate nothing; the regression methods still need three.
 - **SDMX output from the official-statistics plugin.** With `pip install "pymetrix-official-stats[sdmx]"`,
   `pymetrix_official_stats.sdmx` reads an office's SDMX data structure and code lists (`read_structure`), turns a
   compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure (`validate`: codes outside
@@ -106,7 +106,7 @@
 by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
 methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
 does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
-were left out, or cut to whole numbers when the bounds were known only as the program ran), and leave the loop's
+were left out, or refused when the program ran if a bound known only then was not whole), and leave the loop's
 variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
 `params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
 p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
@@ -123,8 +123,9 @@ dropped from, is refused with the reason. See Changed and Fixed.
 **Results that change (at risk):** `growth_at_risk` is gone; `at_risk(data, outcome, regressors, ...)` gives the same
 quantile regressions and the same skewed-t fit by default. The skewed t's quantiles, distribution function and expected
 shortfall are now computed more accurately (to about 1e-8 of the scale against R's sn, from a finer grid with a
-Newton step), so heavy-tailed fits move a little: at the 1% and 99% quantiles with few degrees of freedom by up to
-about 1.6% of the scale, at the 5% quantile far less. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
+Newton step), so heavy-tailed fits move: at the 1% and 99% quantiles by up to about 11% of the scale at 2 degrees
+of freedom (the fit's lower bound; -9.92 where 0.1.0a30 gave -9.81 with shape -10), 2.5% at 2.3 and under 1% from
+2.5, and at the 5% quantile by under 1% of the scale. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
 how-to's numbers are unchanged. The At risk dialog's steps saved with the old Growth at risk dialog open with
 *Growth* as *Outcome*.
 
@@ -271,6 +272,19 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   Carlo: over 200 replications interpolating first gave rho and beta biases of -0.09 and +0.16 with 95% coverage of
   0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
   has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.22).
+
+### Removed (breaking)
+
+- **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
+  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. `AtRisk.at_risk()` names its
+  quantile column `at risk` (`GrowthAtRisk.at_risk()` said `growth at risk`; the quantile nowcasts' still does). A saved project holding a
+  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
+  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
+  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
+  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
+  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
+  change.
 
 ### Changed
 
@@ -446,18 +460,6 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   independent quarterly GDP at current prices through `Constraints` (imports with a minus sign) and the fits'
   covariances, keeping every annual value; then chain-linked, where the components no longer add up and the identity
   is refused. See the package README.
-
-### Removed (breaking)
-
-- **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
-  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
-  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
-  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
-  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
-- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
-  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
-  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
-  change.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 

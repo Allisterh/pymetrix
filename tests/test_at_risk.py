@@ -47,6 +47,17 @@ def test_the_skewed_t():
     assert g.skewt_shortfall(0.05, *p) == pytest.approx(tail, rel=1e-7)
 
 
+@pytest.mark.parametrize("alpha, nu", [(-10.0, 2.0), (-2.0, 2.0), (0.0, 2.0), (10.0, 2.0), (-5.0, 2.2)])
+def test_the_skewed_t_tail_quantiles_at_the_fits_lowest_degrees_of_freedom(alpha, nu):
+    """At nu = 2, the fit's lower bound, the 1% and 99% quantiles lie far out (to about -10 scales); 0.1.0a30's
+    trapezoid grid put them up to 0.11 of the scale away (-9.8142 for -9.9238 at alpha -10). Checked by quadrature."""
+    p = (0.0, 1.0, alpha, nu)
+    for q in (0.01, 0.05, 0.99):
+        x = g.skewt_quantiles([q], *p)[0]
+        below = integrate.quad(lambda u: g.skewt_pdf(u, *p), -np.inf, x, epsabs=1e-12, limit=500)[0]
+        assert below == pytest.approx(q, abs=1e-8)
+
+
 @pytest.mark.reference("at_risk", ref="R sn 2.1.3 (qst, pst, st.cumulants) at atRisk 0.2.0's recorded fits",
                        what="quantiles, distribution function, shortfall, longrise, moments", tol="1e-6")
 def test_the_skewed_t_against_sn_at_atrisks_recorded_fits():

@@ -90,7 +90,7 @@ q = q.with_series(cons=rec.series["cons"], inv=rec.series["inv"])
   have values; a quarter at either end without them is left out, the Summary says so ("2023Q4 skipped because gdp
   is missing. The 2023 annual benchmarks were not applied."), and its values are kept as they are when the
   components are replaced in the data.
-- **Proportional Denton needs components without zeros.** For a series that is zero, or changes sign (changes in
+- **Proportional Denton and relative least squares need components without zeros.** For a series that is zero, or changes sign (changes in
   inventories, net exports), choose Denton (additive), or Weighted least squares (in proportion to the weights) with
   a weight for each component (Component weights, under Advanced settings).
 - **The conversion must match the data.** Sum (flows) for flows such as GDP; Average (rates) for rates and indices;
