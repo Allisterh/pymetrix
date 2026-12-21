@@ -142,7 +142,7 @@ draw.
 
 | Step | What | Depends on |
 |---|---|---|
-| 0 | land the disaggregation PRs #16–#18 (after a31), with #20 fixed | owner's decision on their timing |
+| 0 | land the disaggregation PRs #16–#18 after a31 (owner, 21 December 2026), with #20 fixed | a31 released |
 | 1 | the four-sector example in the repository as a reference test (current behaviour, two stages) | 0 |
 | 2 | F1 intertemporal constraints; F4 conflict and adjustment reports | 0 |
 | 3 | F2 framework plan; F6 generated checks | 2 |
@@ -153,8 +153,7 @@ This is the "macroeconomic frameworks" column of the phased plan in `client-inte
 
 ## Questions for the owner
 
-1. **The disaggregation PRs.** Land #16–#18 soon after a31, so this stream can start? They carry `Constraints`,
-   bounds and smoothing, and `Paths`.
+1. ~~The disaggregation PRs?~~ Decided (owner, 21 December 2026): land #16–#18 after a31, which starts this stream.
 2. **The example in the repository.** May its code and synthetic data join the repository as a reference example
    and test (without the spreadsheet builder, which needs an outside tool)?
 3. **Gap variables.** Should a financing gap be an ordinary series in the result (so charts and checks see it) or a
