@@ -41,7 +41,21 @@
   provider checks have a `rates` group. pymetrix-finance's `treasury_yields` example points to `treasury://par` for
   the latest curve (the bundled data stay).
 
-- **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
+- **Emerging markets: three central banks' connectors and a Get data group.** Keyless connectors to central banks' own
+  statistics services (`pymetrix.ext.emerging`): `bcb://` (the Banco Central do Brasil's SGS by series number:
+  `bcb://432,11` the Selic target and the Selic, `bcb://433` the IPCA; a daily series is read ten years a request, as
+  the SGS has required since March 2025; titles and frequencies from the SGS's OData service, units from the Bank's
+  open-data portal; ODbL), `bcrp://` (the Banco Central de Reserva del Perú's BCRPData API by code: `bcrp://PD04637PD`,
+  the interbank exchange rate; one series a request; reproduction allowed with the source cited) and `hkma://` (the
+  Hong Kong Monetary Authority's open API: HIBOR fixings and HONIA, Exchange Fund Bills and Notes yields, the Monetary
+  Base, the Base Rate, HKD exchange rates and the effective exchange rate index, from its Monthly Statistical
+  Bulletin's daily tables; the HKMA's terms allow non-commercial use only, which each series' source line says). Each
+  series carries the bank's title, units where given and terms; none of the banks states a release time, so no
+  vintage is set. Data → Get data… lists them as one source, **Emerging markets**, after Rates and markets: a tree of
+  each bank's main series, and with the Source facet set to the Brazilian or Peruvian bank a search of every series it
+  publishes (the SGS's OData service; BCRPData's metadata file). The weekly live provider checks have an `emerging`
+  group.
+ `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
   `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
   release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the

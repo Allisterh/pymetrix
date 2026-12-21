@@ -1597,6 +1597,52 @@ Short-term Funding Monitor datasets and eleven of the Bank of Japan's databases 
 searched with the Source facet set to them. Auction results have one value on each auction's date, none between.
 The Bank of Japan's daily series come with every calendar day: days with no value in any series read are left out.
 
+### Emerging markets
+
+Three more connectors read central banks' own statistics services, none needing a key (`pymetrix.ext.emerging`), and
+Data → Get data… lists them together as **Emerging markets**, after Rates and markets:
+
+```python
+Dataset.read("bcb://432,11?start=2020-01-01")             # Banco Central do Brasil (SGS): Selic target, Selic, daily
+Dataset.read("bcb://433,4189?start=2000-01")              # SGS: IPCA (monthly change), Selic in the month annualised
+Dataset.read("bcrp://PD04637PD,PD04638PD?start=2024-01")  # Banco Central de Reserva del Perú: interbank USD/PEN, daily
+Dataset.read("bcrp://PN01273PM,PD04722MM")                # BCRPData: CPI inflation over 12 months, the policy rate
+Dataset.read("hkma://hibor_overnight,hibor_3m,efb_91d")   # Hong Kong Monetary Authority: HIBOR fixings, EFB yields
+Dataset.read("hkma://mb,fx_usd")                          # the HKMA's Monetary Base (whole table) and HKD per USD
+```
+
+As with Rates and markets, a read takes codes of one frequency (`start` and `end` as for `statcan://`) and names each
+series as Get data's short name does: an SGS number becomes `s_432`, a BCRPData code `pd04637pd`, the HKMA's codes keep
+their names. Each series is labelled with the bank's own title (in Portuguese for the SGS, in Spanish for BCRPData;
+units where the bank gives them) and a source line with the bank's terms; none of the three states when a value was
+released or keeps earlier releases, so no vintage is set and `vintage=` is refused.
+
+- **bcb://** reads the SGS's JSON API (api.bcb.gov.br) by series number. Since March 2025 the SGS serves a daily series
+  at most ten years a request, so a longer span (or none) is read ten years at a time from the end back, to `start`
+  or, with none, until a span holds nothing. Titles and frequencies come from the SGS's OData service, units from the
+  Bank's open-data portal where it lists the series (about a fifth of them: the IPCA, 433, has none there). The
+  portal states the Open Data Commons Open Database License (ODbL) for the SGS datasets; cite the Banco Central do
+  Brasil. The Selic target (432) runs to the next Copom meeting, so its last values are dated ahead of today.
+- **bcrp://** reads BCRPData's API one series a request (the API returns several in the order of their codes, not as
+  asked, and drops those of another frequency). The code's last letter is its frequency (D, M, Q, A). Days with no
+  value ("n.d.") are left out. BCRPData's terms allow reproduction in whole or in part without express authorisation,
+  provided the source is cited.
+- **hkma://** reads the HKMA's open API: from its Monthly Statistical Bulletin's daily tables, the HIBOR fixings
+  (`hibor_overnight` … `hibor_12m`; `hibor` all of them) and HONIA, Exchange Fund Bills and Notes yields (`efb_7d` …
+  `efn_15y`; `efbn`), the Monetary Base (`mb_total`, `mb_aggregate_balance`…; `mb`), the Base Rate and the Liquidity
+  Adjustment Window offer rate (`base_rate`, `law_offer_rate`), HKD exchange rates (`fx_usd`, `fx_cny`, `fx_eur`…)
+  and the nominal effective exchange rate index (`neer`), 1000 rows a request. The Bulletin's tables are updated
+  monthly, so the latest weeks are not there yet. **The HKMA's Terms and Conditions of Use allow its information to be
+  used for non-commercial purposes only**, reproduced accurately, with the HKMA named as the source; the HIBOR fixings
+  are the Hong Kong Association of Banks' and HONIA the Treasury Markets Association's. Each series' source line and
+  the dataset's `meta.license` say so.
+
+The group's tree is pymetrix's list of each bank's main series (policy rates, inflation, exchange rates, reserves,
+activity), so browsing and searching it asks nothing; with the Source facet set to the Banco Central do Brasil a
+search asks the SGS's OData service and finds any of its about 19,600 series (in Portuguese, accents as the SGS writes
+them: `ipca`, `câmbio`), and set to the BCRP it searches BCRPData's metadata file (7 MB, read once and kept in the
+cache; accents need not be typed there: `inflacion` finds *inflación*).
+
 ### Finding series
 
 ```python
@@ -1667,7 +1713,8 @@ reader (`pymetrix.catalogues`), and reads the ones chosen. The stores with one a
 Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
 Real-Time Data Set (`philly://`), Rates and markets (the U.S. Treasury, the New York Fed, the Board's GSW curves, the
-OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), and those plugins
+OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), Emerging markets
+(the Banco Central do Brasil, the Banco Central de Reserva del Perú and the Hong Kong Monetary Authority), and those plugins
 add, such as a PSETS database (`pymetrix-psets`); Statistics Canada has none yet and is read by code, as are Bank of
 Canada series beyond the group's. The dialog holds a source picker, a tree to browse
 (for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
