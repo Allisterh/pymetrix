@@ -46,7 +46,8 @@ see [Get data](pymetrix:topic/get-data). (Until 0.1.0a30 these steps were in Bro
    same way.
 7. DBnomics (Source: DBnomics) gathers other providers' series. Search finds datasets; double-click one (or open it
    in the tree, under its provider) to list its series, such as those of `IMF/CPI`. Its dimensions in the tree
-   (Reference Area › Fiji) narrow the series listed.
+   (Reference Area › Fiji) narrow the series listed. Choosing a dataset (or anything inside it) sets Source to that
+   dataset, so a search such as `fiji all items` finds its series; Source All datasets searches every dataset again.
 8. The Source facet ABS (the Australian Bureau of Statistics), BBK (the Deutsche Bundesbank), ILO (ILOSTAT) or UNSD
    (the UN Statistics Division: the SDG Global Database and UNdata) lists that provider's dataflows in the same way.
 

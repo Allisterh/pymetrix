@@ -1573,7 +1573,11 @@ publishes none, or they put nearly everything in one folder, the dataflows are g
 (Eurostat's `nama_`, `prc_`), else listed by name. A long World Bank topic or source has a folder for each
 indicator-code prefix (`NY.`, `SL.`, `SP.`…), and the World Bank's countries are chosen in their own list (none: all
 of them). DBnomics browses its providers, their folders and datasets, then a dataset's dimensions (a code of one
-narrows the series listed); double-clicking a dataset lists its series. Once a dataflow is chosen, the box above its
+narrows the series listed); double-clicking a dataset lists its series. Choosing a dataset in the tree, or any node
+inside one (a dimension, a code, a series), or opening a dataset found, points DBnomics' **Source** facet at that
+dataset ("Series of Consumer Price Index (CPI) (IMF/CPI)"), so a search then finds its series by DBnomics' own search
+of the dataset, as `connectors.search("dbnomics", ..., source="IMF/CPI")` does; choosing a provider, or Source **All
+datasets**, searches every provider's datasets again. Once a dataflow is chosen, the box above its
 dimensions finds codes by the words of their names and descriptions (`united states`, `current account`), each list
 keeping only its codes that hold them and the codes chosen. A dimension whose codes cannot be loaded says why and
 takes codes typed with `+` between them. (Browse series…, in File until 0.1.0a30, did this.)

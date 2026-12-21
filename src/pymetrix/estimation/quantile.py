@@ -246,19 +246,20 @@ class QuantileProcess:
         return Table(["quantile", *names], rows, title="Coefficients by quantile")
 
     def plot(self, coefficients: Sequence[str] | None = None) -> Any:
-        """Each coefficient across quantiles with a (1 - alpha) band, and the OLS estimate as a dashed line."""
-        from scipy import stats as sps
-
+        """Each coefficient across quantiles with a (1 - alpha) band, and the OLS estimate as a dashed line. The band
+        at each quantile is that fit's ``params.interval(alpha)``: Student's t on the residual degrees of freedom, as
+        the quantile regression's summary, so the plot and the table agree."""
         from ..figures import Band, Figure, Line, Panel, Rule
 
         names = list(coefficients) if coefficients else list(self.ols.params.names)
-        z = sps.norm.ppf(1 - self.alpha / 2)
         qs = pd.Index(list(self.fits), name="quantile")
+        bounds = [f.params.interval(self.alpha) for f in self.fits.values()]
         panels = []
         for n in names:
             est = pd.Series([f.params[n] for f in self.fits.values()], index=qs)
-            se = pd.Series([f.params.se[list(f.params.names).index(n)] for f in self.fits.values()], index=qs)
-            panels.append(Panel((Band(est - z * se, est + z * se, f"{1 - self.alpha:.0%}"), Line(est, "quantile regression"),
+            lower = pd.Series([b.loc[n, "lower"] for b in bounds], index=qs)
+            upper = pd.Series([b.loc[n, "upper"] for b in bounds], index=qs)
+            panels.append(Panel((Band(lower, upper, f"{1 - self.alpha:.0%}"), Line(est, "quantile regression"),
                                  Rule(float(self.ols.params[n]), style="--", color="#D55E00")), title=n, xlabel="quantile"))
         return Figure(tuple(panels), columns=2 if len(panels) > 1 else 1)
 

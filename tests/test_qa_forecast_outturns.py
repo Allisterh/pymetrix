@@ -133,11 +133,45 @@ def test_superior_predictive_ability_dialog_takes_an_outturn(releases):
     session.run(step)
     result = session["spa_test"]
     assert result.details["outturn"] == "given (outturn=): a dataset, first release"
+    assert result.provenance.spec["outturn"] == "given (outturn=): a dataset, first release"
     code = step.to_code()
-    assert code.endswith("outturn=first_release)")
+    assert code == ("spa_test = ar_first.spa({'arx_latest': arx_latest}, 'gdp', horizon=4, draws=200, "
+                    "outturn=first_release)")
+    assert code in session.script()
     namespace = dict(session.namespace)
     exec(code, namespace)
     assert namespace["spa_test"].p_value == result.p_value
+    assert namespace["spa_test"].provenance.spec["outturn"] == result.provenance.spec["outturn"]
+    without = session["ar_first"].spa({"arx_latest": session["arx_latest"].with_outturn(releases["first_release"])},
+                                      "gdp", horizon=4, draws=200)
+    assert "outturn" not in without.details and "outturn" not in (without.provenance.spec or {})
+
+
+def test_superior_predictive_ability_dialog_shows_the_outturn_field(releases):
+    """The Outturn field is in the dialog's advanced section, offering the session's datasets and starting blank (each
+    backtest's own outturns); choosing one carries it into the command and the session's script."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    pytest.importorskip("arch")
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from pymetrix.commands import SuperiorPredictiveAbility
+    from pymetrix.ui.qt import command_dialog
+
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    session = _session(releases)
+    dialog = command_dialog(SuperiorPredictiveAbility, session)
+    editor = dialog.editors["outturn"]
+    assert editor.get() == ""
+    offered = [editor.widget.itemText(i) for i in range(editor.widget.count())]
+    assert "first_release" in offered and "latest_release" in offered and "ar_first" not in offered
+    for name, value in (("benchmark", "ar_first"), ("models", "arx_latest"), ("variable", "gdp"), ("horizon", 4),
+                        ("draws", 200), ("outturn", "first_release")):
+        dialog.editors[name].set(value)
+    dialog.findChild(QtWidgets.QDialogButtonBox).accepted.emit()
+    assert dialog.command.outturn == "first_release"
+    assert session.script().splitlines()[-1].endswith("outturn=first_release)")
+    assert session["spa_test"].details["outturn"] == "given (outturn=): a dataset, first release"
 
 
 def test_backtests_on_the_same_outturn_need_no_choice(releases):
