@@ -257,7 +257,7 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
 @api("pymetrix:reconcile_paths", positional=("constraints",))
 def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
                     fixed: str | Sequence[str] = (), weights: Mapping[str, float] | None = None, bounds: Any = None,
-                    smoothness: float | Mapping[str, float] | None = None) -> Any:
+                    smoothness: float | Mapping[str, float] | None = None, seed: int | None = None) -> Any:
     """Reconcile simulated paths (a ``Paths``: forecast draws, disaggregation draws, scenarios) to ``constraints`` (on
     the paths' series and periods): each draw moved as ``reconcile`` would move it, so every draw meets the hard rows
     (Panagiotelis et al., 2023; Girolimetto et al., 2024, reconcile sample paths this way). The point is reconciled
@@ -270,7 +270,9 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     draws from ``N(point, covariance)``, each reconciled draw is a draw from the distribution given the constraints
     (Matheron's rule), so their quantiles are the conditional ones. ``fixed`` series keep each draw's own values (a
     total forecast held, say); ``bounds`` and ``smoothness`` as for ``reconcile`` (with bounds, each draw is solved
-    on its own: the draws are then projected, not drawn from a truncated distribution)."""
+    on its own: the draws are then projected, not drawn from a truncated distribution). With a covariance, soft rows
+    and smoothness are observations with noise, so each draw is conditioned on its own noisy target, drawn with
+    ``seed`` (default the paths' seed), as Matheron's rule needs."""
     from .constraints import Constraints
     from .paths import Paths
 
@@ -307,7 +309,11 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
         E = V - point
         covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
     w = _weights(weights, list(c.names))
-    y, _, info = _solve(c, P, held, method, w, covariance, "the constraints contradict each other", bounds, smoothness, V)
+    from ._random import generator
+
+    rng = generator(paths.seed if seed is None else seed)
+    y, _, info = _solve(c, P, held, method, w, covariance, "the constraints contradict each other", bounds, smoothness, V,
+                        rng)
     values = paths.values.copy()
     values[:, cols] = info.draws
     new_point = paths.point.copy()
@@ -567,14 +573,14 @@ def _smoothing_rows(lam: Mapping[str, float], c: Constraints, scale_of: Mapping[
 
 
 def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w: Mapping[str, float], covariance: Any,
-           why: str, bounds: Any = None, smoothness: Any = None, draws: np.ndarray | None = None
-           ) -> tuple[np.ndarray, np.ndarray | None, _Extras]:
+           why: str, bounds: Any = None, smoothness: Any = None, draws: np.ndarray | None = None,
+           rng: np.random.Generator | None = None) -> tuple[np.ndarray, np.ndarray | None, _Extras]:
     """The reconciled stacked vector (fixed series included), with a covariance its conditional covariance, and what
     bounds and smoothness added; with ``draws`` (draws by stacked values), each reconciled by the same criterion (or
     covariance), a fixed series held at each draw's own values."""
     from dataclasses import replace
 
-    from ._conditional import bounded, condition, condition_many, minimum, minimum_many
+    from ._conditional import _factor, bounded, condition, condition_many, minimum, minimum_many
 
     p = c.vector(P)
     N = c.size
@@ -622,7 +628,11 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         if draws is not None:
             V = np.asarray(draws, dtype=float)
             B = np.vstack([np.repeat(c.b.reshape(-1, 1), len(V), axis=1), V[:, fixed_at].T]) if fixed_at.any() else c.b
-            Y, gap = condition_many(V.T, S, A, B, H, d, R)
+            Dv = d
+            if len(d):  # Matheron's rule: each draw is conditioned on the soft rows' target plus its own noise from R
+                gen = rng if rng is not None else np.random.default_rng(0)
+                Dv = d[:, None] + _factor(np.atleast_2d(R)) @ gen.standard_normal((len(d), len(V)))
+            Y, gap = condition_many(V.T, S, A, B, H, Dv, R)
             if gap > 1e-8 * scale:
                 raise SpecificationError(f"the draws cannot be reconciled (by up to {gap:.4g}): they need a value the covariance "
                                          "gives no variance to move")

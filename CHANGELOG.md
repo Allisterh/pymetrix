@@ -17,7 +17,9 @@
   reconciled series' second differences on the Hodrick-Prescott scale. Checked against Ando's closed form.
 - **Forecast and path reconciliation.** `reconcile_paths(paths, constraints, method= | covariance=)` reconciles every
   draw of a `Paths` (`covariance="sample"` or `"shrink"` from the draws themselves; fixed series keep each draw's
-  values); `Paths.from_draws({series: draws})` wraps draws made elsewhere; `shrinkage_covariance(errors)` is
+  values); with a covariance, soft rows and smoothness are drawn as observations with noise
+  (`seed=`, default the paths'), so the draws stay conditional ones; `Paths.from_draws({series: draws})` wraps draws
+  made elsewhere; `shrinkage_covariance(errors)` is
   MinT(Shrink)'s covariance (Schafer-Strimmer shrinkage to the diagonal). Matched to R's FoReco
   (`tests/fixtures/reference/foreco_reconciliation.R`).
 - **`JointDisaggregation`**: joint multivariate temporal disaggregation (Di Fonzo 1990; Proietti 2011). Components with

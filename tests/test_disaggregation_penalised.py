@@ -201,6 +201,11 @@ def test_average_meets_the_benchmarks_under_every_weighting(macro):
     assert val.validation.shape == (4, 4)
     mse = (val.validation ** 2).mean()
     np.testing.assert_allclose(val.weights, (1 / mse) / (1 / mse).sum())
+    years = annual["y"].dropna().index
+    span = (str(years[4]), str(years[-1]))  # validation refits use only the values the averaged fits use
+    inside = pm.average_disaggregations(specs, annual, macro, weights="validation", origins=3, span=span)
+    trimmed = pm.average_disaggregations(specs, annual.select(span=span), macro, weights="validation", origins=3, span=span)
+    pd.testing.assert_frame_equal(inside.validation, trimmed.validation)
     bic = pm.average_disaggregations(specs[:3], annual, macro, weights="bic")
     assert bic.weights.idxmax() in bic.fits
     with pytest.raises(pm.errors.NotSupportedError, match="no likelihood"):
@@ -215,6 +220,10 @@ def test_average_meets_the_benchmarks_under_every_weighting(macro):
 
 def test_average_refuses_what_it_cannot_average(macro):
     annual = macro.to_freq("Y")
+    specs = [T("y ~ c"), T("y ~ c", method="denton")]
+    first = str(annual["y"].dropna().index[0])
+    with pytest.raises(pm.SpecificationError, match="three or more"):
+        pm.average_disaggregations(specs, annual, macro, weights="validation", origins=[first])
     with pytest.raises(pm.SpecificationError, match="two or more"):
         pm.average_disaggregations([T("y ~ c")], annual, macro)
     with pytest.raises(pm.SpecificationError, match="soft"):
