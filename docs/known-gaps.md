@@ -439,7 +439,10 @@ an audit of the nowcasting workflow against central-bank practice):
   time is asked for). The OECD's revisions database is read a series at a time, by its key, and is not listed in
   Data → Get data… (its dataflow is, under SDMX, OECD, read as `sdmx://` with the edition as a dimension); the OECD
   names an edition by its month alone, so each is dated its month's last day, which can be some weeks after it was
-  published, and an index's base year is each edition's own, not restated to one base. The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
+  published, and an index's base year is each edition's own, not restated to one base. Japan has no reader of its
+  own: the Bank of Japan publishes no real-time database, and the Cabinet Office's archive of past GDP releases (one
+  set of tables per release) is not read; Japan's vintages come from the OECD's revisions database
+  (`oecd-rev://JPN.Q.B1GQ_Q`), dated by monthly edition, not by release day. The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
   `Dataset.read` asks for one vintage); Data → Get data… lists the dataflow under SDMX, BBK as `BBK/BBKRT`, with no
   English name (the Bundesbank gives it a German one only, so a search for "real-time" does not find it), and reading
   it as `sdmx://` gives each vintage as a series of its own, not a vintage table. The Bundesbank's documentation names

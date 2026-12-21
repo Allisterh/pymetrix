@@ -2180,7 +2180,9 @@ month, the first day it is sure to have been out: a real-time backtest then neve
 of using it up to a few weeks late (this month's edition, read before the month ends, is dated the day it was read).
 Indexes are on each edition's own base year. All the editions come in one answer of a few seconds, cached for a day
 with the units and the OECD's terms; `Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")` reads the edition
-in force on a day.
+in force on a day. It is also the way to vintages for countries without a real-time database of their own that
+pymetrix reads: Japan's GDP is `oecd-rev://JPN.Q.B1GQ_Q` (the Bank of Japan publishes none; its statistics are
+current figures only).
 `read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")` reads the Deutsche Bundesbank's real-time data for Germany (its
 dataflow `BBKRT`), with no key, into the same `VintageTable`: Germany's national accounts, industrial production,
 orders and turnover, labour market and price series as published, many from 1995. A series is named by its key in
