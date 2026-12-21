@@ -143,10 +143,13 @@ without an intercept. See Changed and Fixed.
   out; `Dataset.read("oecd-rev://...?vintage=2009-03-31")` reads the edition in force on a day. Cached for a day like
   ALFRED's answers; Vintages from ALFRED… takes an `oecd-rev://` address without a FRED key.
 
-- **UK GDP vintages from the ONS's revisions triangles.** `read_vintages("ons-rt://ABMI")` reads UK quarterly GDP
+- **UK vintages from the ONS's revisions triangles.** `read_vintages("ons-rt://ABMI")` reads UK quarterly GDP
   growth as published every month since 1992, `ons-rt://ABMI_ANNUAL` its annual growth, and `ons-rt://MGDP` and
   `ons-rt://MGDP_3M` monthly GDP's growth (month on month, three months on three) since July 2018, with no key, into
-  the same `VintageTable`. The latest edition's workbook, which holds every vintage, is found from the dataset's page;
+  the same `VintageTable`; and the ONS's other triangles by name (57 in `pymetrix.ext.ons_rt.TRIANGLES`): GDP per
+  head and nominal GDP, the expenditure and income components, business investment, the balance of payments,
+  production, manufacturing and services, the unemployment and employment rates, the claimant count, average weekly
+  earnings and migration, triangles of one dataset sharing one download. The latest edition's workbook, which holds every vintage, is found from the dataset's page;
   each vintage is dated the last day of the month it was published. `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")`
   reads the vintage in force on a day; cached for a day; Vintages from ALFRED… takes an `ons-rt://` address.
 

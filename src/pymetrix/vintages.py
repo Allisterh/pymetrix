@@ -70,9 +70,9 @@ has several). Each edition is a whole snapshot; the OECD names it by its month o
 that month, the first day it is sure to have been out (this month's, read before the month ends: the day it was read).
 No key is needed; every edition comes in one answer, kept in the same cache for a day with the units and the OECD's terms.
 
-The ONS's revisions triangles for UK GDP (``pymetrix.ext.ons_rt``) are read by name: ``read_vintages("ons-rt://ABMI")``
-gives quarterly GDP growth as published every month since 1992 (``ABMI_ANNUAL``, ``MGDP`` and ``MGDP_3M`` the annual
-and monthly triangles). The latest edition's workbook holds every vintage, a row each, named by the month it was
+The ONS's revisions triangles (``pymetrix.ext.ons_rt``) are read by name: ``read_vintages("ons-rt://ABMI")``
+gives quarterly GDP growth as published every month since 1992 (``ABMI_ANNUAL``, ``MGDP``, ``IOP``,
+``UNEMPLOYMENT_RATE``, ``AWE_TOTAL`` and the others in ``ons_rt.TRIANGLES``). The latest edition's workbook holds every vintage, a row each, named by the month it was
 published and dated that month's last day (the latest, read before its month ends: the day it was read). No key is
 needed; the workbook's vintages are kept in the same cache for a day, with the edition read and the ONS's terms.
 
@@ -553,7 +553,7 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     gives no day), named by the key (q_de_y_a_ag1_ca010_a_i), with the latest vintage's units and the Bundesbank's
     terms. An address ``oecd-rev://KEY`` (e.g. "oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions database, with no key: every monthly edition since 1999,
     each dated the last day of its month, named by the key (usa_q_b1gq_q). An address ``ons-rt://NAME`` (ABMI,
-    ABMI_ANNUAL, MGDP, MGDP_3M) reads the ONS's GDP revisions triangles, with no key: each vintage dated the last day
+    MGDP, IOP, CA_BALANCE, ... as in ``ons_rt.TRIANGLES``) reads the ONS's revisions triangles, with no key: each vintage dated the last day
     of the month it was published, named as the triangle (abmi). A list may mix FRED IDs and addresses."""
     if not isinstance(series, str):
         ids = [str(s) for s in series]
@@ -899,7 +899,7 @@ def _read_oecd_rev(source: str, vintages: Sequence[Any] | None, start: Any, end:
 
 def _read_ons_rt(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
                  refresh: bool) -> tuple[VintageTable, bool]:
-    """One of the ONS's GDP revisions triangles (``ons-rt://ABMI``), and whether the ONS was asked (not a cached copy).
+    """One of the ONS's revisions triangles (``ons-rt://ABMI``), and whether the ONS was asked (not a cached copy).
 
     The latest edition's workbook holds every vintage, so its observations (vintage month, period, value) are cached
     as ALFRED's answers are, for a day; the vintages chosen (``vintages``) are taken from them, each the one in force on
@@ -921,7 +921,7 @@ def _read_ons_rt(source: str, vintages: Sequence[Any] | None, start: Any, end: A
     else:
         try:
             edition = ons_rt.latest_edition(name)
-            rows = ons_rt.parse_triangle(ons_rt.download(edition["url"]), name)
+            rows = ons_rt.parse_triangle(ons_rt.edition_file(edition["url"], fresh=refresh), name)
         except ConnectionError as exc:
             raise VintageError(f"the ONS's revisions triangles could not be read for {name}: {exc}") from None
         fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True

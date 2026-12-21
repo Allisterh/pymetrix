@@ -2204,11 +2204,18 @@ kept in the variable's `extra` (`bbk_release`).
 `read_vintages("ons-rt://ABMI")` reads the ONS's revisions triangle for UK GDP, with no key: quarter-on-quarter growth
 of GDP in chained volume measures (ABMI) as published every month since 1992. `ons-rt://ABMI_ANNUAL` is the annual
 growth, `ons-rt://MGDP` monthly GDP's growth on the previous month and `ons-rt://MGDP_3M` its growth of three months
-on the three before, both since the first monthly estimate in July 2018 (`pymetrix.ext.ons_rt.TRIANGLES`). The ONS
+on the three before, both since the first monthly estimate in July 2018. The ONS's other triangles are read the same
+way, by the names in `pymetrix.ext.ons_rt.TRIANGLES` (57 in all): GDP per head (IHXW), nominal GDP (YBGB), the
+expenditure components (household spending ABJR, government NMRY, investment NPQT, exports IKBK, imports IKBL and
+others; CAFU, inventories, in £ million), the income components (compensation of employees DTWM and others), business
+investment (KG7P), the balance of payments (CA_BALANCE, TIG_CREDITS and so on, in £ million), production (IOP and
+IOP_3M), manufacturing and services (IOS), the unemployment and employment rates and the claimant count, average
+weekly earnings' growth (AWE_TOTAL, AWE_REGULAR and their real counterparts) and migration (MIGRATION_IN, _OUT,
+_NET, year-ending estimates by quarter). Triangles of one dataset share a workbook, fetched once for ten minutes. The ONS
 publishes each triangle in editions, one per release, and the latest holds every vintage, so pymetrix finds it from
 the dataset's page and reads its workbook (a zip of workbooks; openpyxl, `pymetrix[excel]`). A vintage is a row of
 the triangle, named by the month it was published; the ONS gives no day, so it is dated the last day of that month, as
-the OECD's editions are. The values are growth rates in percent as the ONS rounds them (one decimal), not levels; the
+the OECD's editions are. The values are as the ONS rounds them (GDP's growth to one decimal), each triangle's units given; the
 triangles' summary rows, revisions and significance tests are left out, since `revision_analysis` gives them. Cached
 for a day with the edition read; `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")` reads the vintage in force on a day.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and

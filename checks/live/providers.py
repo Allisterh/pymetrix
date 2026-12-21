@@ -289,6 +289,16 @@ def ons_rt_read() -> str:
     return msg
 
 
+def ons_rt_labour() -> str:
+    data = _read("ons-rt://UNEMPLOYMENT_RATE?vintage=2020-06-30")  # a labour-market triangle: its own layout, monthly
+    msg = expect_series(data, names=["unemployment_rate"], freq="M", low=2, high=10, min_obs=100, fields=("label", "source", "units"))
+    month = data.variables["unemployment_rate"].extra.get("ons_vintage")
+    expect(month == "2020-06", f"the vintage in force on 2020-06-30 was published in {month}, expected 2020-06")
+    last = str(data.frame["unemployment_rate"].dropna().index.max())
+    expect(last == "2020-04", f"the vintage of June 2020 ends in {last}, expected 2020-04")
+    return msg
+
+
 def philly_catalogue() -> str:
     found = _search("philly", "real output")
     expect_found(found, "ROUTPUT", "the RTDSM catalogue's search for 'real output'")
@@ -315,6 +325,7 @@ CHECKS: list[Check] = [
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
     Check("ons", "ONS", "read ons-rt://ABMI?vintage=2009-01-31", ons_rt_read),
+    Check("ons", "ONS", "read ons-rt://UNEMPLOYMENT_RATE?vintage=2020-06-30", ons_rt_labour),
 ]
 
 # which group covers each bundled connector (URI scheme), SDMX provider and catalogue (tests/test_live_checks.py)

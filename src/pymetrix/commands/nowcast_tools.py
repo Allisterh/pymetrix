@@ -382,7 +382,7 @@ class ReadVintages(_Runs, Command):
     dataflow, listed in Data → Get data… under SDMX, ECB), oecd-rev://USA.Q.B1GQ_Q the OECD's revisions database
     (monthly editions since 1999, each dated its month's last day), bbk-rt://Q.DE.Y.A.AG1.CA010.A.I the Bundesbank's
     for Germany (a series' key in its BBKRT dataflow, without the release), ons-rt://ABMI the ONS's revisions triangle
-    for UK GDP growth (ABMI_ANNUAL, MGDP, MGDP_3M the others). Next ▸ Revision analysis describes the revisions; the table
+    for UK GDP growth (MGDP, IOP, UNEMPLOYMENT_RATE and the others in ons_rt.TRIANGLES). Next ▸ Revision analysis describes the revisions; the table
     makes a nowcast backtest real-time (vintages=, in code) and its first releases the outturns it is scored against
     (outturn="first").
     """
