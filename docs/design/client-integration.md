@@ -1,0 +1,93 @@
+# Client applications: what they can rely on
+
+> **Status (21 December 2026).** Draft for the owner's review. Nothing here is built yet beyond what is marked
+> *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned macro workbench, a separate application
+> that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
+> build them in. The workbench is the first client in view; the rules are for any.
+
+## Why a note first
+
+A client application is not a plugin. A plugin runs inside pymetrix and imports only `pymetrix.extension` and the
+stable modules (`STABLE` in `src/pymetrix/extension.py`; the extension API is 1.19). A client sits outside: it
+calls pymetrix, keeps the results, shows them in its own way and decides what is official. It needs four things
+plugins mostly do not:
+
+1. results it can read as data, not as formatted text;
+2. failures it can act on without parsing an error message;
+3. inputs and outputs matched by label, never by position;
+4. a way to tell, before running anything, whether a saved project or result will work with what is installed.
+
+The issues ask for these, case by case. Doing them case by case risks fourteen slightly different conventions.
+
+## The rules
+
+**R1. Reach pymetrix through the stable surface.** A client imports `pymetrix` and the stable modules, as a plugin
+does, or drives a `Session` (the recorded steps that the app, scripts, notebooks and the MCP server share,
+*exists*). New things a client needs join that surface under the extension API's version rules: additive changes
+raise the minor version; anything else waits for a major one and is listed in the CHANGELOG.
+
+**R2. Every number a result reports is readable as labelled data.** Results already keep their own numbers
+(`docs/design/results-record.md`, *exists*) and most have `to_frame(view=...)` (*exists*). A chart's numbers come from
+the same place the renderer takes them, with units, series roles and transformations named (#23). A view that does
+not exist is a gap to fill, not a reason to parse `summary()`.
+
+**R3. Failures carry a code and details.** Errors stay in the `pymetrix.errors` hierarchy (*exists*:
+`SpecificationError`, `ModelError`, `NotFoundError`, `PluginUnavailable`, …). Where a client must act on the
+reason, the error gains a stable `code` and a `details` mapping (#22: determinacy counts, the failing equation and
+period). Wording can then change freely. A missing diagnostic never reads as success.
+
+**R4. Labels, not positions.** Inputs with labels (periods, draw IDs, series names) are matched by them; inputs
+without (plain arrays) are positional and documented as such; a mix is refused rather than guessed. #20 is the first
+case (`Paths.from_draws`, fixed on `tempdisagg/pr2-p9-p11`, 9ba6266). Draw IDs, once given, are kept through
+selection, reconciliation and export, and a failed draw keeps its ID (#24).
+
+**R5. Inspection never executes.** Reading what a project, a model file or a saved result needs (#21, #30) does
+not run its steps, load its data from the network or change its bytes. It reports what is missing by name: a
+plugin, a version, a removed call (a31's `growth_at_risk`, replaced by `at_risk` with no compatibility layer, is the
+first such case).
+
+**R6. Choices stay explicit.** What is scored, which rounds and which outcome vintage (#26), whether parameters are
+frozen on a refresh (#27), how partial years aggregate (#28): each is an argument with today's behaviour as the
+default, and the result records the choice in its provenance (*exists*: every result has one).
+
+**R7. The client keeps policy.** Thresholds, colour bands, house styles, spreadsheet templates, which forecast is
+official, and institution-specific rules stay in the client. pymetrix supplies the numbers and the evidence
+(calibration, coverage, failed-draw counts), not the judgement.
+
+**R8. Same tests as the rest.** Each addition gets reference tests where an outside answer exists, joins the
+validation register, and keeps the existing defaults' results unchanged unless the CHANGELOG says otherwise.
+
+## The issues, in order
+
+| Order | Issue | What | Depends on | Size | Notes |
+|---|---|---|---|---|---|
+| done | #20 | `Paths.from_draws` aligns by label | — | small | Fixed on PR #17's branch; lands with it. Not an a31 blocker: `Paths` is not on main. |
+| a31 | #21 (part) | an a30 project with a removed step gives a clear, read-only message | — | small | In the a31 end-to-end QA. The rest of #21 is below. |
+| 1 | #26 | `ForecastStore.scores(rounds=, outcomes=)`, `errors()` | — | small | A stress round saved beside the baseline changes its scores today. |
+| 1 | #23 | audit `to_frame` views against charts; `plot_data` for the gaps | — | medium | Document the mapping first; most charts already have their data. |
+| 2 | #22 | `model.plan(...)`; standard `solution.convergence`; `ModelError.code/details` | — | medium | Core model engine and pymetrix-macro. |
+| 2 | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | Builds on the trust check and the saved-call registry. |
+| 2 | #29 | calibration evidence for heat maps and at-risk forecasts | density evaluation (landing) | medium | Much exists after a31 (`at_risk` backtests, Kupiec, dynamic quantile, PIT tests); document, then fill gaps such as `heatmap.diagnostics()`. |
+| 3 | #27 | nowcast refresh with frozen parameters | — | large | Start with one bridge and one factor model. Anything learnt from IMFNow is clean-room only (GPL). |
+| 3 | #24 | joint innovations with stable draw IDs | `Paths` on main (PRs #16–#18) | large | |
+| 3 | #28 | aggregation with coverage, fiscal years | `Paths` on main | medium | Audit `Constraints`, `reconcile_paths` first. |
+| 3 | #25 | stochastic DSA over joint paths | #24 | large | pymetrix-fiscal. |
+| later | #30 | inspect IRIS and Dynare files without running them | #22 | medium | Raise if a pilot needs legacy QPM models. |
+| later | #31 | revision decomposition by grouped reruns | #24 | medium | |
+| later | #32 | reverse stress tests, bounded feedback | #22, #24 | medium | |
+| later | #33 | benchmark joint tails and panel pooling | #24, #29 | research | Adopt only if gains survive validation. |
+
+Order 1 can start after a31 with no dependencies. Order 3's draw-based items wait for the disaggregation PRs
+(#16–#18) to land, which the owner has kept out of a31.
+
+## Questions for the owner
+
+1. **How will the workbench call pymetrix?** In the same Python process (import), through a `Session` and its
+   recorded steps, or through the MCP server from another process. The rules hold for all three, but the last two
+   need the session's commands to expose what the issues add.
+2. **Pinning.** Will the workbench pin an exact pymetrix version, or a range? A range makes R1's version rules the
+   contract; a pin makes #21's `capabilities()` less urgent.
+3. **Public or private?** If the workbench is private, nothing in pymetrix should name it: the API is for any client,
+   and this note calls it "a client".
+4. **Who decides "official"?** R7 assumes the client does. If pymetrix should mark rounds as official itself, that is
+   a ForecastStore change to design separately.
