@@ -46,6 +46,9 @@
   later data (IMFNow chooses them once on the whole sample). `race.settings` gives the choice at each origin,
   `race.tuning` the whole-sample search, and the summary counts the choices. In the dialog, a setting given as a
   list (`alpha=[0.01, 0.1, 1]`) is searched; **Tune by** chooses expanding windows or the block bootstrap.
+  `retune_every=k` (**Re-tune every**) searches at every k-th origin only and refits with the latest choice in
+  between, and `jobs=n` (**Processes**) runs the searches in n processes with the same results; inside the race a
+  learner's candidates are scored on the cross-validation's fits alone, without fitting each on the whole window.
 - **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
   combination judged by refitting on the same expanding windows (estimated on the periods before each window,
   predicting its own); the block bootstrap stays for learners.

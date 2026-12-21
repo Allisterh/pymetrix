@@ -198,6 +198,33 @@ def _refit_scores(eq: Any, data: Dataset, where: str | None, method: Any, fit: A
     return {"cross-validated RMSE": rmse, "cross-validated R-squared": r2, "in-sample RMSE": float(np.sqrt(np.mean(u**2)))}
 
 
+def _best_settings(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None, cv: str,
+                   seed: int) -> dict[str, Any]:
+    """The settings ``tune_learner`` would choose, for a regression learner on expanding windows found without fitting
+    every combination on the whole sample (only the cross-validation's fits, the same ones, in the same order): what
+    the learner race needs at each origin. Anything else is ``tune_learner``'s own search."""
+    from .estimation import Equation
+    from .ext.sklearn import _design, refit_errors, time_series_folds
+
+    if getattr(method, "kind", "") != "learner" or not hasattr(method, "_model") or cv != "expanding":
+        return dict(tune_learner(formula, data, method, grid, span=span, cv=cv, seed=seed).best)
+    eq = formula if isinstance(formula, Equation) else Equation(formula)
+    combos = _candidates(method, grid)
+    d, regressors = _design(eq, data, span, None, None, "drop", method.label)
+    X, y = d.X[:, regressors], d.y
+    splits = time_series_folds(len(y), method.folds)
+    keys = []
+    for combo in combos:
+        errors = refit_errors(replace(method, **combo), X, y, splits)
+        e = np.concatenate(errors)
+        keys.append(float(np.sqrt(np.mean(e**2))))
+    key = np.where(np.isnan(keys), np.inf, keys)
+    best = int(np.argsort(key, kind="stable")[0])
+    if not np.isfinite(key[best]):
+        raise SpecificationError("no combination has a cross-validated RMSE")
+    return dict(combos[best])
+
+
 @api("pymetrix:tune_learner")
 def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None = None,
                  where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto",

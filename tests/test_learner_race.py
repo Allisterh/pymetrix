@@ -302,3 +302,59 @@ def test_a_penalised_regression_is_tuned_by_refitting_on_the_expanding_windows(d
     assert search.results["rank"].tolist() == list(search.results["cross-validated RMSE"].rank(method="first").astype(int))
     with pytest.raises(SpecificationError, match="expanding windows"):
         tune_learner(FORMULA, data, ElasticNet(), {"alpha": [1.0]}, cv="block_bootstrap")
+
+
+def test_retuning_every_k_origins_keeps_the_latest_choice_in_between(data):
+    from pymetrix import tune_learner
+    from pymetrix.ext.sklearn import RandomForest
+
+    learners = {"ols": None, "forest": RandomForest(trees=30, seed=3, folds=3)}
+    grid = {"min_leaf": [2, 8], "max_features": [0.5, 1.0]}
+    start = str(data.frame.index[0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2019Q1", "2020Q2"), learners=learners, tune={"forest": grid}, retune_every=3, mcs=False)
+        searched = {o: tune_learner(FORMULA, data, learners["forest"], grid, span=(start, o)).best for o in ("2019Q1", "2019Q4")}
+    settings = race.settings["forest"]
+    for origin, used in (("2019Q1", "2019Q1"), ("2019Q2", "2019Q1"), ("2019Q3", "2019Q1"), ("2019Q4", "2019Q4"), ("2020Q2", "2019Q4")):
+        assert settings.loc[origin].to_dict() == searched[used]
+    from dataclasses import replace
+
+    own = Equation(FORMULA).fit(data, span=(start, "2020Q1"), method=replace(learners["forest"], **searched["2019Q4"]))
+    row = race.backtests["forest"].errors.query("origin == '2020Q1' and horizon == 1")
+    assert row["forecast"].iloc[0] == pytest.approx(own.forecast(data, ("2020Q2", "2020Q2"), dynamic=True).frame["forecast"].iloc[0], abs=1e-12)
+
+
+def test_searches_in_several_processes_give_the_same_race(data, tuned):
+    from pymetrix.ext.sklearn import ElasticNet, RandomForest
+
+    race, _, grids = tuned
+    learners = {"ols": None, "enet": ElasticNet(folds=4), "forest": RandomForest(trees=30, seed=3, folds=4)}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        parallel = learner_race(FORMULA, data, TUNED_ORIGINS, learners=learners, tune=grids, mcs=False, jobs=2)
+    pd.testing.assert_frame_equal(parallel.table, race.table)
+    for name in grids:
+        pd.testing.assert_frame_equal(parallel.settings[name], race.settings[name])
+        assert parallel.tuning[name].best == race.tuning[name].best
+
+
+def test_a_learner_whose_search_fails_is_left_out(data, learners):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2021Q1", "2021Q2"), learners=learners, tune={"forest": {"min_leaf": [0]}}, mcs=False)
+    assert "forest" not in race.fits and race.failed["forest"].startswith("SpecificationError: the settings search")
+    for bad in ({"retune_every": 0}, {"jobs": 1.5}, {"retune_every": True}):
+        with pytest.raises(SpecificationError, match="whole number"):
+            learner_race(FORMULA, data, ORIGINS, learners=learners, tune={"forest": {"min_leaf": [2]}}, **bad)
+
+
+def test_the_dialog_passes_retuning_and_processes():
+    from pymetrix.commands.forecasting import RaceLearners
+
+    dialog = RaceLearners(formula=FORMULA, start="2019Q1", end="2020Q4", retune_every=4, jobs=3,
+                          learners="ols: OLS; forest: RandomForest, min_leaf=[2, 8]")
+    code = dialog.to_code()
+    assert "tune={'forest': {'min_leaf': [2, 8]}}, retune_every=4, jobs=3" in code
+    plain = RaceLearners(formula=FORMULA, start="2019Q1", end="2020Q4", retune_every=4, learners="ols: OLS; forest: RandomForest")
+    assert "retune_every" not in plain.to_code()  # nothing to tune: nothing to re-tune
