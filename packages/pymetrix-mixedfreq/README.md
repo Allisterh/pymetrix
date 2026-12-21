@@ -29,7 +29,7 @@ From a clone of the pymetrix repository:
 pip install -e packages/pymetrix-mixedfreq
 ```
 
-It needs the pymetrix release with extension API 1.21.
+It needs the pymetrix release with extension API 1.22.
 
 ## Licence
 

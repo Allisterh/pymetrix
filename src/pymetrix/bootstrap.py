@@ -46,7 +46,7 @@ from ._random import generator as make_rng
 from .errors import DataError, SpecificationError
 
 __all__ = ["Bootstrap", "BootstrapError", "BootstrapReport", "CoefficientBootstrap", "Regression", "block_indices",
-           "bootstrap_equation", "default_block_length", "interval", "kilian_bias", "recursive_var", "regression_bands",
+           "bootstrap_equation", "default_block_length", "interval", "QuantileProblem", "quantile_draws", "kilian_bias", "recursive_var", "regression_bands",
            "regression_draws", "resample_errors", "studentized", "var_draws", "wild_multipliers"]
 
 KINDS = ("residual", "wild", "block", "parametric", "pairs")
@@ -633,6 +633,80 @@ def regression_draws(regs: Sequence[Regression], setting: Bootstrap, pairs_block
                      f"pairs bootstrap ({setting.block_type} blocks of {length} rows of the data)")
         report = replace(report, procedure=procedure, block_length=length)
     return np.stack([b for b, _ in draws]), np.stack([s for _, s in draws]), report
+
+
+@dataclass(frozen=True)
+class QuantileProblem:
+    """One set of quantile regressions for the bootstrap: the left-hand side ``y`` and regressors ``X`` (rows in time
+    order), the quantile ``levels``, whether they are the exact linear programme (``exact``, with restrictions ``R b = r``
+    and the coefficient ``bounds``) or statsmodels' QuantReg, and the block length of its draws."""
+
+    y: np.ndarray
+    X: np.ndarray
+    levels: tuple[float, ...]
+    exact: bool = False
+    R: np.ndarray | None = None
+    r: np.ndarray | None = None
+    bounds: tuple[tuple[float | None, float | None], ...] | None = None
+    block_length: int = 4
+
+
+def _quantile_fit(p: QuantileProblem, idx: np.ndarray) -> np.ndarray:
+    y, X = p.y[idx], p.X[idx]
+    out = np.empty((len(p.levels), X.shape[1]))
+    if p.exact:
+        from .estimation.quantile import quantile_lp
+
+        for i, q in enumerate(p.levels):
+            out[i] = quantile_lp(y, X, q, p.R, p.r, p.bounds)[0]
+        return out
+    import warnings
+
+    from statsmodels.regression.quantile_regression import QuantReg
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")  # IRLS's iteration and convergence warnings on a resample: the draw is kept
+        for i, q in enumerate(p.levels):
+            out[i] = np.asarray(QuantReg(y, X).fit(q=q).params, float)
+    return out
+
+
+def _quantile_chunk(problems: Sequence[QuantileProblem], inputs: Sequence[Any]) -> list[Any]:
+    """For each input (one array of row positions per problem): each problem's coefficients (levels x k), or the error's
+    message."""
+    out: list[Any] = []
+    for positions in inputs:
+        try:
+            out.append([_quantile_fit(p, idx) for p, idx in zip(problems, positions)])
+        except Exception as exc:  # noqa: BLE001 - a failed re-estimation is recorded and redrawn
+            out.append(f"{type(exc).__name__}: {exc}")
+    return out
+
+
+def quantile_draws(problems: Sequence[QuantileProblem], setting: Bootstrap) -> tuple[list[list[np.ndarray]], BootstrapReport]:
+    """Bootstrap draws of quantile regressions' coefficients: each problem's rows (y with its regressors) resampled in
+    moving or stationary blocks of its ``block_length`` (``kind="block"``) or one by one (``"pairs"``), and every
+    quantile re-estimated. All problems' positions come from one stream seeded by ``setting.seed``, drawn in order, so the
+    draws do not depend on ``workers``. Returns, for each kept draw, the problems' coefficient arrays (levels x k)."""
+    if setting.kind not in ("block", "pairs"):
+        raise SpecificationError(f"quantile regressions are bootstrapped by resampling their rows: kind 'block' or 'pairs', not {setting.kind!r}")
+    setting = replace(setting, design="fixed")  # rows resampled with their regressors
+    rng = make_rng(int(setting.seed or 0))
+    stationary = setting.block_type == "stationary"
+
+    def make_inputs(n: int) -> list[Any]:
+        out = []
+        for _ in range(n):
+            draw = []
+            for p in problems:
+                T = len(p.y)
+                L = int(setting.block_length or p.block_length) if setting.kind == "block" else 1
+                draw.append(rng.integers(0, T, T) if L <= 1 else block_indices(T, L, rng, stationary=stationary))
+            out.append(draw)
+        return out
+
+    length = int(setting.block_length or max(p.block_length for p in problems)) if setting.kind == "block" else None
+    return run_draws(setting, _quantile_chunk, (list(problems),), make_inputs, block_length=length)
 
 
 def studentized(point: np.ndarray, se: np.ndarray, sims: np.ndarray, sims_se: np.ndarray, alpha: float) -> tuple[np.ndarray, np.ndarray]:

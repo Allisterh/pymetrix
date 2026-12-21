@@ -36,7 +36,7 @@ PLUGIN = PluginInfo(
                 "quarterly process observed annually, identification diagnostics, temporal aggregation of ARMA and VAR "
                 "processes, and Monte Carlo comparisons with interpolate-then-estimate",
     install="pip install -e packages/pymetrix-mixedfreq",
-    api="1.21",  # TimeVaryingSystem and conversion_for (1.21)
+    api="1.22",  # TimeVaryingSystem and conversion_for (1.22)
 )
 
 with plugin_context(PLUGIN):

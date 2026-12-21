@@ -11,7 +11,7 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE"]  # in the sdist and the wheel (*.dist-info/licenses/)
 requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
-# extension API 1.21 (pymetrix.extension.TimeVaryingSystem), in the pymetrix release after 0.1.0a30
+# extension API 1.22 (pymetrix.extension.TimeVaryingSystem), in the pymetrix release after 0.1.0a30
 dependencies = ["pymetrix>=0.1.0a30", "numpy>=1.26", "pandas>=2.2", "scipy>=1.11"]
 
 [project.urls]

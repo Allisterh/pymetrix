@@ -29,7 +29,7 @@ try:  # the DSGE layer, the pymetrix-macro plugin's (without it, the tests that 
 except (ImportError, LookupError):  # the plugin is not installed
     OccasionallyBinding = missing("OccasionallyBinding")
 from pymetrix.commands.panel import PanelStatistics
-from pymetrix.commands.projections import FitGrowthAtRisk, FitLocalProjection
+from pymetrix.commands.projections import FitAtRisk, FitLocalProjection
 from pymetrix.commands.report import ExportReport
 from pymetrix.commands.samples import CheckData, NewSample
 from pymetrix.commands.statespace import FitStateSpace
@@ -50,7 +50,7 @@ def _session(**objects):
     (ProxySVARCommand("v", "z", block=4, coverage=0.9, seed=3), "block=4, coverage=0.9, seed=3"),
     (FitKernelDensity("y", points=512, cut=1.0), "points=512, cut=1.0"),
     *([(OccasionallyBinding("m", "e[1]=1", horizon=200, max_iter=50), "horizon=200, max_iter=50")] if OccasionallyBinding else []),
-    (FitGrowthAtRisk("g", "x", quantiles="0.1, 0.5, 0.9"), "quantiles=[0.1, 0.5, 0.9]"),
+    (FitAtRisk("g", "x", quantiles="0.1, 0.5, 0.9"), "quantiles=[0.1, 0.5, 0.9]"),
     (CheckData(strict=True, outlier=4.0), "strict=True, outlier=4.0"),
     (FitEventStudy("y", "d", reference=-2), "reference=-2"),
     (FitStaggeredDiD("y", "d", first=-3, last=4, seed=7), "window=(-3, 4), seed=7"),
@@ -72,7 +72,7 @@ def test_each_setting_reaches_its_call(cmd, text):
 
 def test_defaults_add_nothing_to_the_code():
     for cmd in (FitCointegratingRegression("y", "x"), FitTVPVAR("a, b"), FitKernelDensity("y"), CheckData(), FitSyntheticDiD("y", "d"),
-                FitStaggeredDiD("y", "d"), FitGrowthAtRisk("g", "x"), FitSARIMA("y"), FitLocalProjection("y", "s")):
+                FitStaggeredDiD("y", "d"), FitAtRisk("g", "x"), FitSARIMA("y"), FitLocalProjection("y", "s")):
         code = cmd.to_call().to_code()
         for word in ("bandwidth", "kq", "points", "strict", "placebos", "window", "quantiles", "backend_options", "alpha"):
             assert f"{word}=" not in code, (cmd, code)
@@ -91,7 +91,7 @@ def test_settings_change_the_results(ts):
 def test_validation_of_the_new_text_settings():
     assert FitStaggeredDiD("y", "d", first=-3).validate(_session())
     with pytest.raises(SpecificationError, match="quantiles"):
-        FitGrowthAtRisk("g", "x", quantiles="0.1, low").to_call()
+        FitAtRisk("g", "x", quantiles="0.1, low").to_call()
     with pytest.raises(SpecificationError, match="name=value"):
         FitSARIMA("y", backend_options="80").to_call()
     with pytest.raises(SpecificationError, match="rho's range"):
