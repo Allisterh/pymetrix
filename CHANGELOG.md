@@ -117,6 +117,16 @@ without an intercept. See Changed and Fixed.
 
 ### Added
 
+- **German vintages from the Bundesbank's real-time data.** `read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")`
+  reads every vintage of a series in the Bundesbank's BBKRT dataflow (German real GDP: 115 since May 2005; production
+  in industry: 382 since June 1995), with no key, into the same `VintageTable` as ALFRED's;
+  `Dataset.read("bbk-rt://...?vintage=2020-01-31")` reads the vintage in force on a day. Each vintage is the series as
+  the Bundesbank published it, dated that day: the early vintages' moving windows of recent years are kept as
+  published, not carried forward, and a release whose day the Bundesbank did not record (day 40 or 41) is dated the
+  first of the next month, as its `endVintage` places it. The table's units are the latest vintage's, and its source
+  lists when the index base changed (1991=100 to 2020=100). Cached for a day like ALFRED's answers; Vintages from
+  ALFRED… takes a `bbk-rt://` address without a FRED key.
+
 - **Euro area vintages from the ECB's Real-Time Database.** `read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")`
   reads every vintage of an RTD series since January 2001 (euro area GDP: about 210), with no key, into the same
   `VintageTable` as ALFRED's, so revision analysis and real-time backtests work on euro area data;

@@ -1724,7 +1724,12 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the euro area (no
     key): every vintage since January 2001 of a series named by its key in the ECB's RTD dataflow (euro area real
     GDP here), each dated the day the ECB published it; Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")
-    reads the vintage in force that day. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
+    reads the vintage in force that day. read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I") reads the Deutsche
+    Bundesbank's real-time data for Germany (no key): each vintage of a series named by its key in the Bundesbank's
+    BBKRT dataflow (German real GDP here) as published, dated that day (the first of the next month where the
+    Bundesbank did not record the day); the early vintages cover a few recent years only and the index base changes
+    with the vintages. Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31") reads the vintage in force
+    that day. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
     Mankiw and Shapiro's two views of them: news (the first release is an efficient forecast, so the revision is
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
@@ -2094,7 +2099,8 @@ add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), philly:// for the Philadelphia Fed's
     Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), ecb-rtd:// for the ECB's
-    Real-Time Database for the euro area (ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31), worldbank:// for the World Bank's
+    Real-Time Database for the euro area (ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31), bbk-rt:// for the
+    Bundesbank's real-time data for Germany (bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
     Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
     Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the
