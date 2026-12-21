@@ -120,7 +120,7 @@ markers = ["timing: a wall-clock check, with generous slack (best of three runs)
            "slow: over about 20 seconds; skipped unless --run-slow or PYMETRIX_SLOW=1 (CI runs them nightly)",
            "macro: uses the DSGE layer (the pymetrix-macro plugin); skipped where the plugin is not installed",
            "without_macro: simulates the pymetrix-macro plugin's absence, so a failure naming the plugin is a failure, not a skip",
-           "network: the test may reach hosts other than this machine (tests/network_guard.py refuses them otherwise); none does today",
+           "network: the test may reach hosts other than this machine (tests/network_guard.py refuses them otherwise); only tests that also need a key, such as FRED_API_KEY",
            "release_gate: an end-to-end workflow run through the commands, its script and a reopened project, which must agree before any release (docs/releasing.md)"]
 
 # Ruff finds bugs here, not style: the rules below are the bug-finding ones (CI's lint job runs `ruff check`; the version

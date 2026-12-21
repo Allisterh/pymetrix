@@ -91,6 +91,7 @@ def test_freds_errors_never_show_the_key(fred, monkeypatch):
         ReleaseCalendar.from_fred(["PAYEMS"])
 
 
+@pytest.mark.network  # reads FRED itself: the network guard would refuse it whenever a key is set
 @pytest.mark.skipif(not os.environ.get("FRED_API_KEY"), reason="reads FRED: needs FRED_API_KEY")
 def test_freds_live_release_calendar():
     cal = ReleaseCalendar.from_fred({"emp": "PAYEMS", "gdp": "GDPC1"}, start="2024-01-01")
