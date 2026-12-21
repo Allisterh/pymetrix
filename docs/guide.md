@@ -3042,6 +3042,33 @@ entity) and `gar.fixed_effects(4)`. The bootstrap draws the same blocks of perio
 distributions costs about a tenth of a second per entity and period; `workers=4` spreads the entities over four
 processes with the same numbers. The dialog's Fixed effects and Penalty are under Advanced.
 
+`gar.contributions(4)` splits each period's tail quantile (the 5% one by default; `quantile=` for another) into each
+regressor's coefficient times its value beside the intercept (on a panel, `entity=` and its fixed effect), summing to
+the regression's prediction; `centred=True` measures each regressor from its mean, and `gar.plot_contributions(4)`
+draws the bars (the window's Contributions tabs).
+
+### Financial conditions indices
+
+```python
+fci = partitions(panel, {"price_of_risk": ["corp_spread", "bank_spread", "equity_vol"], "leverage": ["credit_gap", "house_gap"]},
+                 sign={"price_of_risk": "corp_spread", "leverage": "credit_gap"})
+fci.indices; fci.loadings; fci.explained; fci.observed     # each group's index, its weights, its share, the series behind it
+data = fci.add_to(panel)                                    # the indices as series, for at_risk
+world = global_index(data, "price_of_risk")                 # the first component across the entities: a Global FCI
+```
+
+Each group of indicators becomes one index, its first principal component of the standardized series, scaled to mean 0
+and standard deviation 1: the IMF's partitions. Series that start late or end early are filled by the EM algorithm for
+principal components (Stock and Watson 2002; statsmodels' `PCA(missing="fill-em")` is the same), so an index covers
+every period with any of its series, and `observed` counts the series behind each one (`fill="balanced"` keeps only
+complete periods). `sign` names the series each index rises with ("-name": falls with it); without it the largest
+loading is positive. On a panel each entity's groups are reduced on its own data, and a series an entity lacks is left
+out of its groups (`dropped`). `global_index(data, variable)` takes the first component of one series across a panel's
+entities, signed so the loadings sum to a positive number. In the app: **Estimate → Factors → Financial conditions
+indices…** and **Global index…**, then **Data → Add results to dataset…** (items `index:<group>`). An NFCI-style
+dynamic factor index is `DynamicFactor(monthly=[...], factors=1, full_sample=True).fit(None, monthly)`; the task page
+*Build a financial conditions index* has it, with the adjusted form purged of current activity and inflation.
+
 ## Bayesian single equations
 
 ```python

@@ -135,3 +135,139 @@ class FitFactorModel(Command):
 
     def to_code(self) -> str:
         return self.to_call().to_code()
+
+
+def _pairs(text: str, what: str) -> dict[str, str]:
+    """"a: x, y; b: z" -> {"a": "x, y", "b": "z"}."""
+    from ..errors import SpecificationError
+
+    out: dict[str, str] = {}
+    for part in text.split(";"):
+        if not part.strip():
+            continue
+        name, sep, rest = part.partition(":")
+        if not sep or not name.strip() or not rest.strip():
+            raise SpecificationError(f"{what} are written name: ...; separated by semicolons, not {part.strip()!r}")
+        out[name.strip()] = rest.strip()
+    return out
+
+
+@command(menu="Estimate/Financial conditions indices...")
+@dataclass(frozen=True)
+class BuildPartitions(Command):
+    """Financial conditions indices, one per group of indicators: each group's first principal component, as the IMF's
+    growth-at-risk methodology builds its partitions (the price of risk, leverage, external conditions).
+
+    Write the groups as name: series, series; separated by semicolons. Each index is scaled to mean 0 and standard
+    deviation 1. Series that start late or end early are filled by the EM algorithm for principal components, so an
+    index covers every period with at least one of its series; the Observed tab shows how many series lie behind each
+    period, and early periods resting on one or two series deserve less weight. Set each index's sign with a series
+    it should rise with (a spread, say; -name: fall with it), so that higher always means tighter. On a panel, each
+    entity's indices are built from its own data. Next ▸ adds an index to the dataset, ready as a regressor in Estimate
+    → VARs and local projections → At risk….
+    """
+
+    topics: ClassVar[tuple[str, ...]] = ("financial-conditions", "factor-analysis")
+
+    groups: Annotated[str, Widget("text", help="e.g. price_of_risk: vix, hy_spread; leverage: credit_gap, house_gap")]
+    data: Annotated[str, Widget("object", source="Dataset", help="a time series, or a panel of entities over time")] = "data"
+    sign: Annotated[str, Widget("text", help="the series each index rises with, e.g. price_of_risk: hy_spread; leverage: -equity (empty: the largest loading)")] = ""
+    standardize: Annotated[bool, Widget("checkbox", help="scale each series to unit variance first, so each counts equally whatever its units")] = True
+    fill: Annotated[Literal["em", "balanced"], Widget("choice", advanced=True, help="em: fill missing values by EM for principal components; balanced: only periods with every series")] = "em"
+    start: Annotated[str, Widget("period", group="Sample")] = ""
+    end: Annotated[str, Widget("period", group="Sample")] = ""
+    name: str = "fci"
+
+    def _groups(self) -> dict[str, list[str]]:
+        return {g: _names(members) for g, members in _pairs(self.groups, "groups").items()}
+
+    def validate(self, session: Session) -> list[str]:
+        from ..data import Dataset
+
+        obj = session.objects.get(self.data)
+        if not isinstance(obj, Dataset):
+            return [f"no dataset named {self.data!r}"]
+        try:
+            groups, signs = self._groups(), _pairs(self.sign, "signs")
+        except Exception as exc:
+            return [str(exc)]
+        if not groups:
+            return ["give at least one group: name: series, series"]
+        errors = [f"no series {n!r} in {self.data}" for members in groups.values() for n in members if n not in obj.names]
+        errors += [f"{g!r} cannot name a series: use letters, digits and underscores" for g in groups if not g.isidentifier()]
+        errors += [f"the sign names {g!r}, which is not a group" for g in signs if g not in groups]
+        return errors
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        extra: dict[str, Any] = {}
+        signs = _pairs(self.sign, "signs")
+        if signs:
+            extra["sign"] = signs
+        if not self.standardize:
+            extra["standardize"] = False
+        if self.fill != "em":
+            extra["fill"] = self.fill
+        return make_call("pymetrix:partitions", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
+                         groups=self._groups(), span=_span(self.start, self.end), **extra)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Estimate/Global index...")
+@dataclass(frozen=True)
+class BuildGlobalIndex(Command):
+    """A global index from a panel: the first principal component of one series across its entities, as the IMF's
+    Global FCI is built from its countries' financial conditions indices.
+
+    Entities whose data start late or end early are filled by EM, as partitions are. The index rises when the
+    entities' series do (the loadings' sum is positive), or with a named entity. It is a series by period: add it to a
+    time series, or to a panel (the same in every entity) with ``add_to`` in code.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = ("financial-conditions",)
+
+    variable: Annotated[str, Widget("series", depends_on="data", help="the series to combine across entities, e.g. each country's fci")]
+    data: Annotated[str, Widget("object", source="Dataset", help="a panel of entities over time")] = "data"
+    sign: Annotated[str, Widget("text", help="mean: rises when the entities' series do; or an entity it rises with (-name: falls)")] = "mean"
+    series_name: Annotated[str, Widget("text", help="the index's name as a series")] = "global"
+    start: Annotated[str, Widget("period", group="Sample")] = ""
+    end: Annotated[str, Widget("period", group="Sample")] = ""
+    name: str = "global_fci"
+
+    def validate(self, session: Session) -> list[str]:
+        from ..data import Dataset
+
+        obj = session.objects.get(self.data)
+        if not isinstance(obj, Dataset):
+            return [f"no dataset named {self.data!r}"]
+        errors = [] if obj.kind == "panel" else [f"{self.data} is not a panel: a global index combines a series across entities"]
+        if self.variable not in obj.names:
+            errors.append(f"no series {self.variable!r} in {self.data}")
+        if not self.series_name.isidentifier():
+            errors.append(f"{self.series_name!r} is not a valid series name")
+        return errors
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        extra: dict[str, Any] = {}
+        if (self.sign or "mean") != "mean":
+            extra["sign"] = self.sign
+        if self.series_name != "global":
+            extra["name"] = self.series_name
+        return make_call("pymetrix:global_index", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
+                         variable=self.variable, span=_span(self.start, self.end), **extra)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-496 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+502 checks of 277 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -34,6 +34,7 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | R quantreg 6.1 rq.fit.lasso, lambda zero except on the entity dummies | Koenker's penalised fixed effects | objective 1e-8 relative; common coefficients 1e-6 | `tests/test_at_risk_panel.py::test_the_koenker_penalty_against_rq_fit_lasso` |  |
 | `at_risk` | a simulated panel with known conditional quantiles | panel block-bootstrap bands: Monte Carlo coverage of the common slope and the effects | 90% bands cover 0.78 to 0.98 (30 panels each) | `tests/test_at_risk_panel.py::test_the_panel_bootstrap_bands_cover_near_nominal` |  |
 | `at_risk` | by construction | panel quantile regressions: dummies, penalty and Canay's two-step | 1e-9 | `tests/test_at_risk_panel.py::test_the_panel_programmes_by_construction` |  |
+| `at_risk` | by construction | at-risk contributions: beta_j(q) x_j,t summing to the predicted quantile | 1e-12 | `tests/test_fci.py::test_the_contributions_add_up_to_the_predicted_quantile` |  |
 | `backtest` | hand calculation | probability bins: forecasts of exactly 0.3, 0.6 and 0.7 fall in the bins they begin (calibration, murphy_decomposition) | 1e-12 | `tests/test_probability_backtests.py::test_forecasts_on_a_bin_edge_fall_in_the_bin_they_begin` |  |
 | `backtest` | hand calculation | Murphy's decomposition of the Brier score (murphy_decomposition, brier_decomposition): reliability, resolution and uncertainty of seven forecasts in two groups | 1e-12 | `tests/test_probability_backtests.py::test_murphys_decomposition_by_hand` |  |
 | `backtest` | hand calculation | Pesaran-Timmermann test undefined when every event forecast is the same (a threshold no forecast crosses) | exact | `tests/test_probability_backtests.py::test_pesaran_timmermann_is_blank_when_every_forecast_is_the_same` |  |
@@ -191,6 +192,7 @@ Each row is one test that checks an estimator or function against something outs
 | `GaussSeidel` | the data the model was built from | solved paths and identities | default | `tests/test_models.py::test_solve_reproduces_the_data` |  |
 | `GaussSeidel` | the joint (unblocked) solution | solved paths | 1e-10 | `tests/test_solver_options.py::test_blocks_give_the_joint_solution` |  |
 | `gets` | simulation (known data-generating processes) | potency and gauge | Monte Carlo error | `tests/test_gets_interventions.py::test_potency_and_gauge_on_simulated_dgps` |  |
+| `global_index` | by construction: partitions of the entities as columns | the global index: the first component across entities | 1e-12 | `tests/test_fci.py::test_the_global_index_is_the_first_component_across_entities` |  |
 | `GLP` | numerical integration on a grid | posterior of the hyperparameters | Monte Carlo error | `tests/test_bvar_hierarchical.py::test_mcmc_over_the_hyperparameters_matches_their_posterior_on_a_grid` |  |
 | `GMM` | linearmodels IVGMM | two-step coefficients, standard errors, J statistic | 1e-8 (s.e. 1e-6) | `tests/test_gmm.py::test_two_step_gmm_matches_linearmodels` | panel |
 | `GMM` | Bartlett sandwich on dated pairs (by hand) | exactly identified GMM with HAC weighting and calendar holes | 1e-8 | `tests/test_sweep_numerical.py::test_gmm_hac_uses_calendar_lags` |  |
@@ -317,6 +319,10 @@ Each row is one test that checks an estimator or function against something outs
 | `partially_linear` | Robinson's estimator by hand, and recovery | coefficients | 1e-12 | `tests/test_nonparametric.py::test_partially_linear` |  |
 | `particle_filter` | the Kalman filter | filtered means | 0.15 s.d. | `packages/pymetrix-macro/tests/test_particle_filter.py::test_first_order_filtered_means_match_kalman` |  |
 | `particle_filter` | a grid filter (numerical integration) | filtered means | Monte Carlo error | `packages/pymetrix-macro/tests/test_particle_filter.py::test_nonlinear_measurement_against_a_grid_filter` |  |
+| `partitions` | by construction: each entity alone | panel partitions entity by entity | 1e-12 | `tests/test_fci.py::test_a_panel_is_each_entity_alone` |  |
+| `partitions` | by construction: pymetrix PCA | partitions of complete data | 1e-10 | `tests/test_fci.py::test_complete_data_give_the_first_principal_component` |  |
+| `partitions` | statsmodels 0.15 PCA(ncomp=1, missing='fill-em') | EM fill of series that start late or end early, and the first component | 1e-10 | `tests/test_fci.py::test_the_em_fill_is_statsmodels` |  |
+| `partitions` | a simulated factor with known path | EM-filled index recovers the factor | 0.95 correlation | `tests/test_fci.py::test_the_em_index_follows_the_factor_through_the_filled_periods` |  |
 | `PCA` | hand SVD | factors and loadings | 1e-10 | `tests/test_nowcast.py::test_principal_components_by_hand` |  |
 | `PCA` | scikit-learn PCA | eigenvalues, explained shares, loadings and scores (up to sign), standardised and not | 1e-10 | `tests/test_outside_references.py::test_principal_components_are_scikit_learns` | ml |
 | `PerfectForesight` | Newton period by period on a backward-looking model | solved path | default | `packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_equals_newton_on_a_backward_model` |  |

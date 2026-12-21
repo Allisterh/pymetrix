@@ -82,7 +82,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
                              "FitTargetedPredictors", "FitMixedFrequencyBVAR", "FitComponentBridge", "NowcastComponents", SEPARATOR,
                              "WeeklyToMonthly", SEPARATOR, "CombineNowcasts",
                              "BacktestNowcasts", "TrackNowcast", "NowcastBands"]),
-        ("Factors", ["FitPCA", "FitFactorModel"]),
+        ("Factors", ["FitPCA", "FitFactorModel", SEPARATOR, "BuildPartitions", "BuildGlobalIndex"]),
         ("Clusters", ["FitKMeans", "ChooseKMeansClusters"]),
         ("Treatment effects", ["DifferenceInDifferences", "FitEventStudy", "FitStaggeredDiD", "BaconDecompose",
                                "RegressionDiscontinuity", "PropensityWeighting", "FitSyntheticControl", "FitSyntheticDiD"]),

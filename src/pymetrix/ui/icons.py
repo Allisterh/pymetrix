@@ -52,7 +52,7 @@ _GROUPS = {
                  "TopicModel", "FittedTopicModel"),  # the text plugin's (pymetrix-text)
     "system": ("System", "FittedSystem", "VAR", "FittedVAR", "FittedBVAR", "FittedBVARSV", "FittedVECM", "FittedVARMA",
                "FittedPanelVAR", "FittedQuantileVAR", "FittedTVPVAR", "FittedThresholdVAR", "FittedMSVAR", "FittedFAVAR",
-               "FittedDSGEVAR", "FittedDynamicFactor", "FittedMixedFrequencyBVAR", "FittedComponentBridge", "FittedFactorModel", "FittedLocalProjection",
+               "FittedDSGEVAR", "FittedDynamicFactor", "FittedMixedFrequencyBVAR", "FittedComponentBridge", "FittedFactorModel", "Partitions", "FittedLocalProjection",
                "FittedSmoothLocalProjection", "IRF", "GeneralisedIRF", "FEVD", "ImpulseResponse", "VarianceDecomposition",
                "HistoricalDecomposition", "LagSelection", "VARLagOrder", "VECMLagOrder"),
     "model": ("Model", "Template", "DynareModel", "ModelSystem", "FittedModel", "Solution", "LinearSolution", "LinearModel",

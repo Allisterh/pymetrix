@@ -745,3 +745,7 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",ExportReport,dialog,File → Export report…,
 "Reporting, reproducibility & translation",OpenResult,dialog,File → Open result…,
 "Reporting, reproducibility & translation",TranslateEViewsProgram,dialog,File → Translate EViews program…,
+(none),global_index,function,pymetrix,yes
+(none),partitions,function,pymetrix,yes
+(none),BuildGlobalIndex,dialog,Estimate → Global index…,
+(none),BuildPartitions,dialog,Estimate → Financial conditions indices…,

@@ -91,6 +91,28 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   assumption failing, not the bootstrap). The penalty is left out: it shrinks the effects by design, so its bands
   are not meant to cover the unpenalised truth.
 
+**Phase 4 implementation choices (21 December 2026, for the owner to confirm).**
+
+- (p) **PCA only; LDA refused.** `partitions(method="lda")` raises, saying why: WP 19/36's appendix, which says how
+  the outcome classes are formed, was still unreachable (the IMF's pages answered 404 and its e-library is not
+  reachable from the build environment), so the owner's answer to question 7 holds.
+- (q) **The EM fill is statsmodels' algorithm.** Standardize each series over its observed periods, put missing values
+  at the mean, replace them by the first component's (uncentred) fit until the filled values change by less than
+  `tol` (5e-8) relative to their size, then take the first component of the filled data standardized afresh; the test
+  matches statsmodels' `PCA(ncomp=1, missing="fill-em")` to 1e-10. Periods with none of a group's series are left
+  out, and `observed` records how many series lie behind each period.
+- (r) **Indices scaled to mean 0 and standard deviation 1**, signed by a named series (`sign={group: "series"}` or
+  "-series"), else the largest loading positive as `PCA` does; `global_index` makes the loadings' sum positive.
+- (s) **Panels entity by entity**, a series an entity lacks altogether left out of its groups (`dropped`), the sign then
+  set by the largest loading if the naming series is the one missing.
+- (t) **The recipe and exercise are a task page.** The core ships no exercise packs (they are plugins'), so the
+  NFCI-style index and its adjusted form are in the help topic `financial-conditions` and the tested task page
+  *Build a financial conditions index*, on two simulated datasets (`fci_panel`, `fci_monthly`), NFCI data not being
+  committed (question 9).
+- (u) **Contributions** are beta_j(q) x_j,t of the regression's prediction before rearrangement, with the intercept (an
+  entity's fixed effect on a panel); `centred=True` measures each regressor from its mean over the periods shown.
+  `AtRisk` keeps the regressors' values (`design`) for them.
+
 ## The question
 
 Growth at risk, from Adrian, Boyarchenko and Giannone (2019, "ABG"), turned the question "what will growth be?"

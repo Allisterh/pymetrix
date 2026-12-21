@@ -157,7 +157,7 @@ ORDER = ["estimate-and-test-an-equation", "load-data-with-browse-series", "estim
          "nowcast-gdp", "estimate-the-effect-of-a-policy-change", "check-whether-a-result-survives", "make-a-surveillance-heatmap",
          "evaluate-early-warning-signals",
          "assess-debt-sustainability", "build-a-qpm-forecast", "estimate-a-policy-effect-with-treated-and-comparison-groups",
-         "take-potential-output-into-a-qpm-round", "measure-central-bank-communication"]
+         "take-potential-output-into-a-qpm-round", "measure-central-bank-communication", "build-a-financial-conditions-index"]
 
 
 def test_the_pages_are_there_in_the_plans_order():
@@ -865,6 +865,59 @@ def test_evaluate_early_warning_signals(ran):
         assert roc_auc_score(w.loc[keep, "target"], s["panel"].frame.loc[keep, "credit_gap"]) == pytest.approx(cg["AUROC"], abs=1e-12)
 
 
+def test_build_a_financial_conditions_index(ran):
+    """The numbers the page quotes; the EM fill against statsmodels' PCA(missing="fill-em"), the contributions adding
+    up, and the adjusted index purged of current activity."""
+    text = _flat(PAGES["build-a-financial-conditions-index"].text)
+    s = ran["build-a-financial-conditions-index"]
+    fci, world, gar, panel = s["fci"], s["world"], s["gar"], s["panel"]
+    share = fci.explained.round(2)
+    assert (share.loc["price_of_risk"].min(), share.loc["price_of_risk"].idxmin(), share.loc["price_of_risk"].max(),
+            share.loc["price_of_risk"].idxmax()) == (0.76, "C02", 0.83, "C01")
+    assert (share.loc["leverage"].min(), share.loc["leverage"].max()) == (0.88, 0.95)
+    assert "the price of risk: 0.76 (C02) to 0.83 (C01) of the variance; leverage 0.88 to 0.95" in text
+    assert (round(fci.explained.min().min(), 2), round(fci.explained.max().max(), 2)) == (0.76, 0.95) and "(0.76 to 0.95 here)" in text
+    load = fci.loadings["C05"].loc["price_of_risk"].round(3)
+    assert tuple(load) == (0.469, 0.459, 0.468, 0.452, -0.382)
+    assert "corp_spread 0.469, bank_spread 0.459, equity_vol 0.468, sov_spread 0.452, equity_ret -0.382" in text
+    seen = fci.observed.xs("C05", level=0)["price_of_risk"]
+    assert set(seen.loc[:"1999Q4"]) == {4} and set(seen.loc["2000Q1":]) == {5}
+    assert set(fci.observed.xs("C08", level=0)["leverage"].loc[:"2004Q4"]) == {1}
+    assert round(float(world.explained.iloc[0, 0]), 3) == 0.741 and "0.741: one global financial cycle" in text
+    w = world.loadings["loading"].round(2)
+    assert (w.min(), w.max()) == (0.34, 0.36) and "(0.34 to 0.36)" in text
+    vix = panel.frame.xs("C01", level=0)["vix"]
+    assert round(np.corrcoef(world.indices["global"].to_numpy(), vix.to_numpy())[0, 1], 2) == 0.87 and "(correlation 0.87)" in text
+    b = {q: gar.fits[(1, q)].params.values[0] for q in gar.levels}
+    assert (round(b[0.05], 2), round(b[0.5], 2), round(b[0.95], 2)) == (-1.09, -1.01, -0.67)
+    assert "-1.09 at the 5% quantile, -1.01 at the median, -0.67 at the 95%" in text
+    assert round(b[0.25], 1) == -1.2 and round(b[0.05], 1) == -1.1 and "fall by 1.1 to 1.2" in text
+    row = s["c"].loc["2024Q4"].round(3)
+    assert tuple(row) == (0.549, -0.311, 0.022, -0.145, 0.116)
+    assert "effect 0.549, price_of_risk -0.311, leverage 0.022, external -0.145: quantile 0.116" in text
+    assert row["quantile"] == round(gar.quantiles(1, entity="C03").loc["2024Q4", 0.05], 3)  # no crossing to rearrange here
+    # the EM fill: statsmodels' PCA(missing="fill-em") on one country's price-of-risk series
+    from statsmodels.multivariate.pca import PCA as SMPCA
+
+    from pymetrix.fci import _first_component
+
+    cols = ["corp_spread", "bank_spread", "equity_vol", "sov_spread", "equity_ret"]
+    raw = panel.frame.xs("C05", level=0)[cols]
+    sm = SMPCA(raw.to_numpy(), ncomp=1, missing="fill-em", tol_em=5e-8, max_em_iter=500)
+    np.testing.assert_allclose(_first_component(raw, True, "em", None, 500, 5e-8, "C05").filled.to_numpy(), sm._adjusted_data, atol=1e-10)
+    # the NFCI-style index
+    nfci, index, adjusted, monthly = s["nfci"], s["index"], s["adjusted"], s["monthly"]
+    assert (nfci.loadings["factor 1"] > 0).all() and round(nfci.loadings.loc["corp_spread", "factor 1"], 3) == 0.328
+    ip = monthly.frame["ip_growth"]
+    assert (round(index.corr(ip), 2), round(adjusted.corr(ip), 2)) == (-0.69, -0.03) and "-0.69 and -0.03" in text
+    pca = s["partitions"](monthly, {"nfci_pca": s["names"]}, sign={"nfci_pca": "hy_spread"})
+    assert round(np.corrcoef(index.to_numpy(), pca.indices["nfci_pca"].to_numpy())[0, 1], 2) == 1.0
+    from pymetrix.views import sections
+
+    assert [t for t, _ in sections(fci)][:6] == ["Summary", "Graph", "Indices", "Loadings", "Variance explained", "Observed"]
+    assert "Contributions graph, h=1" in [t for t, _ in sections(gar)]
+
+
 def test_check_whether_a_result_survives(ran):
     """The grid's numbers as the page quotes them; each cell against its VAR fitted directly; the shares by hand."""
     from pymetrix import VAR, Cholesky
@@ -1286,7 +1339,7 @@ def test_nowcast_gdp_with_your_own_vintage_archive(ran):
 from pymetrix.howto.steps import DEFAULTS, STEPS, field_values, run_raw  # noqa: E402
 
 # what the pages say is under Advanced settings (Newton's Convergence and Refresh are, in the Solver settings section)
-ADVANCED = {"Maximum lags", "Other parameters", "Ordering", "Fallback", "Convergence", "Refresh", "Bootstrap draws"}
+ADVANCED = {"Maximum lags", "Other parameters", "Ordering", "Fallback", "Convergence", "Refresh", "Bootstrap draws", "Estimated model", "Keep each series' full history"}
 def _said(label: str, shown, text: str) -> None:
     """The page names the field as the dialog shows it: "Label: value", or "Label ticked"."""
     if shown is True:

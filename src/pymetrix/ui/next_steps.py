@@ -101,6 +101,7 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
     "FittedPCA": (("Add components to a dataset…", "AddToDataset", "source", "explore"),),
     "KMeansClusters": (("Surveillance heatmap with these clusters…", "MakeSurveillanceHeatmap", "clusters", "explore"),),
     "FittedFactorModel": (("Add factor scores to a dataset…", "AddToDataset", "source", "explore"),),
+    "Partitions": (("Add an index to a dataset…", "AddToDataset", "source", "explore"),),
 }
 
 

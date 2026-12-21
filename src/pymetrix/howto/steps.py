@@ -236,6 +236,22 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
                                   "Horizon (periods)": "8", "Post-event periods left out": "4", "Weight on missed events (mu)": "0.9",
                                   "Save as": "ew"}, {}),
     ],
+    "build-a-financial-conditions-index": [
+        ("LoadExample", {"Example dataset": "fci_panel", "Save as": "panel"}, {}),
+        ("BuildPartitions", {"Groups": "price_of_risk: corp_spread, bank_spread, equity_vol, sov_spread, equity_ret; leverage: credit_gap, "
+                                       "house_gap; external: vix, fx_vol", "Data": "panel",
+                             "Sign": "price_of_risk: corp_spread; leverage: credit_gap; external: vix", "Save as": "fci"}, {}),
+        ("AddToDataset", {"From": "fci", "Result to add": "index:price_of_risk", "Add to": "panel", "Name of the new series": "price_of_risk"}, {}),
+        ("AddToDataset", {"From": "fci", "Result to add": "index:leverage", "Add to": "panel", "Name of the new series": "leverage"}, {}),
+        ("AddToDataset", {"From": "fci", "Result to add": "index:external", "Add to": "panel", "Name of the new series": "external"}, {}),
+        ("BuildGlobalIndex", {"Series": "price_of_risk", "Data": "panel", "Save as": "world"}, {}),
+        ("FitAtRisk", {"Variable at risk": "growth", "Predictors": "price_of_risk, leverage, external", "Data": "panel",
+                       "Horizons (periods)": "1, 4", "Estimated model": "Interpolated", "Save as": "gar"}, {}),
+        ("LoadExample", {"Example dataset": "fci_monthly", "Save as": "monthly"}, {}),
+        ("FitDynamicFactor", {"Monthly series": "corp_spread, hy_spread, ted_spread, mortgage_spread, equity_vol, vix, cp_spread, bank_cds, "
+                                                "repo_spread, broker_leverage", "Monthly data": "monthly", "Keep each series' full history": True,
+                              "Save as": "nfci"}, {}),
+    ],
     "check-whether-a-result-survives": [
         EXAMPLE,
         ("GenerateSeries", {"Data": "data", "New series name": "er", "Formula": "0.5*normrnd(seed=1)", "Keep up to date": False}, {}),

@@ -872,6 +872,12 @@ def _register_late() -> None:
                      for h in obj.horizons],
                    *[(f"Fixed effects, h={h}", _frame_table(obj.fixed_effects(h), f"Each entity's intercept by quantile, {h} periods ahead"))
                      for h in obj.horizons]]
+            if obj.design is not None:  # the first entity's (contributions(h, entity=...) for another)
+                first = obj.entities[0]
+                for h in obj.horizons:
+                    out += [(f"Contributions graph, h={h}", fig) for _, fig in _figure(lambda h=h: obj.plot_contributions(h, entity=first))]
+                    out.append((f"Contributions, h={h}", _frame_table(obj.contributions(h, entity=first),
+                                                                     f"What makes up {first}'s predicted tail quantile, {h} periods ahead")))
             if obj.bootstrap is not None:
                 out.append(("Bootstrap", _frame_table(obj.coefficient_bands().reset_index(), "Coefficients and effects with bootstrap bands")))
             return [*out, *_provenance(obj)]
@@ -886,9 +892,25 @@ def _register_late() -> None:
             out.append(("Term structure", _frame_table(obj.term_structure(), "The tail's at-risk quantile (5%) by horizon")))
         out += [(f"Fit, h={h}", _frame_table(obj.knot_gap(h), f"How far the fitted distribution misses the matched quantiles, {h} periods ahead"))
                 for h in obj.horizons]
+        if obj.design is not None:
+            q = obj.levels[-1] if obj.tail == "upper" else obj.levels[0]
+            for h in obj.horizons:
+                out += [(f"Contributions graph, h={h}", fig) for _, fig in _figure(lambda h=h: obj.plot_contributions(h))]
+                out.append((f"Contributions, h={h}", _frame_table(obj.contributions(h), f"What makes up the predicted {q:g} quantile, "
+                                                                 f"{h} periods ahead: each regressor's coefficient times its value")))
         if obj.bootstrap is not None:
             out.append(("Bootstrap", _frame_table(obj.coefficient_bands().reset_index(), "Coefficients with bootstrap bands")))
         return [*out, *_provenance(obj)]
+
+    from .fci import Partitions
+
+    @register_view(Partitions)
+    def _(obj: Partitions) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot), ("Indices", _frame_table(obj.indices, "Each group's index, period by period")),
+                ("Loadings", _frame_table(obj.loadings, "Each series' weight in its group's index")),
+                ("Variance explained", _frame_table(obj.explained, "The share of each group's variance its index explains")),
+                ("Observed", _frame_table(obj.observed, "The series observed behind each period's index (the rest filled by EM)")),
+                *_provenance(obj)]
 
     from .smooth_lp import FittedSmoothLocalProjection
 

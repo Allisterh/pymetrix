@@ -4,6 +4,17 @@
 
 ### Added
 
+- **Financial conditions indices (growth at risk, phase 4).** `partitions(data, {"price_of_risk": [...], "leverage":
+  [...]}, sign={...})` makes one index per group of indicators, its first principal component, as the IMF's
+  growth-at-risk methodology builds its partitions: series that start late or end early are filled by the EM algorithm
+  for principal components (Stock and Watson; statsmodels' `PCA(missing="fill-em")`, which the tests match), each index
+  is signed by a named series, and on a panel each country's indices come from its own data. `global_index` takes the
+  first component of one series across a panel's countries (the IMF's Global FCI). `AtRisk.contributions` and
+  `plot_contributions` split a tail quantile into each regressor's part, and the at-risk window gains Contributions
+  tabs. Dialogs: Estimate → Factors → Financial conditions indices… and Global index…; Data → Add results to dataset…
+  takes the indices. A help topic and a task page (*Build a financial conditions index and see what moves growth at
+  risk*, with an NFCI-style dynamic factor index) use two new simulated example datasets, `fci_panel` and
+  `fci_monthly`. LDA partitions are left out until their construction can be checked.
 - **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
   `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix

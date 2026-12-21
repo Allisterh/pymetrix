@@ -210,6 +210,7 @@ class AtRisk:
     effects_method: str | None = None  # a panel's fixed effects: "dummies" or "canay"
     penalty: float = 0.0  # Koenker's penalty on the dummies' coefficients
     entity_name: Any = None  # the entity of one entity's result (``entity``)
+    design: pd.DataFrame | None = field(default=None, repr=False)  # the regressors at each predicted period (``contributions``)
     _cache: dict[Any, Any] = field(default_factory=dict, repr=False)
 
     stage = "forecast"
@@ -245,7 +246,7 @@ class AtRisk:
         view = replace(self, predicted={h: d.xs(key, level=0) for h, d in self.predicted.items()},
                        parameters={h: d.xs(key, level=0) for h, d in self.parameters.items()},
                        unconditional={h: self.unconditional[(key, h)] for h in self.horizons}, bootstrap=boot, entities=(),
-                       entity_name=key, _cache={})
+                       entity_name=key, design=None if self.design is None else self.design.xs(key, level=0), _cache={})
         self._cache[("entity", key)] = view
         return view
 
@@ -476,6 +477,51 @@ class AtRisk:
         lo, hi = np.quantile(values, [(1 - cov) / 2, (1 + cov) / 2], axis=0)
         est = [point.quantile(level), point.shortfall(level), point.quantile(1 - level), point.longrise(level), point.quantile(0.5)]
         return pd.DataFrame({"estimate": est, "lower": lo, "upper": hi}, index=pd.Index(names, name=f"{p}, h={h}"))
+
+    @_per_entity
+    def contributions(self, horizon: int | None = None, quantile: float | None = None, centred: bool = False) -> pd.DataFrame:
+        """What drives a predicted quantile (default: the tail's outermost level) at ``horizon``, period by period: each
+        regressor's coefficient times its value, beta_j(q) x_j,t, beside the intercept (on a panel, the entity's
+        effect); the columns sum to "quantile", the regression's prediction before rearrangement. ``centred`` measures
+        each regressor from its mean over the periods shown, the intercept then holding the quantile at average
+        conditions: the IMF's bars of which partition moves the tail."""
+        h = self._h(horizon)
+        q = (self.levels[-1] if self.tail == "upper" else self.levels[0]) if quantile is None else float(quantile)
+        if q not in self.levels:
+            raise SpecificationError(f"the {q:g} quantile was not estimated; quantiles: {', '.join(f'{v:g}' for v in self.levels)}")
+        if self.design is None:
+            raise SpecificationError("this result has no regressor values (it predates contributions): estimate it again")
+        fit = self.fits[(h, q)]
+        X = self.design.reindex(self.predicted[h].index)
+        k = len(self.regressors)
+        b = np.asarray(fit.params.values, float)
+        if self.entity_name is not None:  # one entity of a panel: the common slopes and its effect
+            first, slopes, label = float(fit.effects[self.entity_name]), b[:k], "effect"
+        else:
+            first, slopes, label = float(b[0]), b[1:k + 1], "constant"
+        parts = X.to_numpy(float) * slopes
+        if centred:
+            means = np.nanmean(parts, axis=0)
+            parts, first = parts - means, first + float(means.sum())
+        out = pd.DataFrame(parts, index=X.index, columns=list(self.regressors))
+        out.insert(0, "average conditions" if centred else label, first)
+        out["quantile"] = out.sum(axis=1)
+        out.columns.name = f"{q:g} quantile, h={h}"
+        return out
+
+    @_per_entity
+    def plot_contributions(self, horizon: int | None = None, quantile: float | None = None) -> Figure:
+        """Each regressor's contribution to the tail quantile, measured from its mean (stacked bars), and the quantile's
+        distance from its value at average conditions (the line)."""
+        from .figures import Bars, Figure, Line, Panel, Rule
+
+        c = self.contributions(horizon, quantile, centred=True)
+        base = c.iloc[:, 0]
+        layers: list[Any] = [Bars(c[r], r, stacked=True) for r in self.regressors]
+        layers += [Line(c["quantile"] - base, "quantile minus average conditions"), Rule(0.0)]
+        who = f" ({self.entity_name})" if self.entity_name is not None else ""
+        return Figure((Panel(tuple(layers), title=f"What moves the {c.columns.name.split(',')[0]} of {self.dependent}{who}, "
+                                                  f"{c.columns.name.split('h=')[-1]} periods ahead"),))
 
     # -- tables and figures
 
@@ -790,7 +836,7 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
     prov = fit_provenance(spec, data, names_in(data, outcome, *regressors), used, method, span=span,
                           seed=boot.report.seed if boot is not None and boot.report is not None else None, wraps="pymetrix.at_risk")
     return AtRisk(outcome, tuple(regressors), horizons, levels, fits, predicted, params, future, tail, fit, matched, uncond,
-                  modes_used, restrictions, bounds, boot, prov)
+                  modes_used, restrictions, bounds, boot, prov, design=full)
 
 
 def _panel_at_risk(data: Dataset, outcome: str, regressors: list[str], safe: list[str], horizons: tuple[int, ...],
@@ -915,7 +961,7 @@ def _panel_at_risk(data: Dataset, outcome: str, regressors: list[str], safe: lis
     prov = fit_provenance(spec, data, names_in(data, outcome, *regressors), used, method, span=span,
                           seed=boot.report.seed if boot is not None and boot.report is not None else None, wraps="pymetrix.at_risk")
     return AtRisk(outcome, tuple(regressors), horizons, levels, fits, predicted, params, future, tail, fit, matched, uncond,
-                  {}, restrictions, bounds, boot, prov, entities, fixed_effects, penalty)
+                  {}, restrictions, bounds, boot, prov, entities, fixed_effects, penalty, design=full)
 
 
 def _panel_bootstrap(problems: list[tuple[Any, ...]], levels: tuple[float, ...], horizons: tuple[int, ...], full: pd.DataFrame,

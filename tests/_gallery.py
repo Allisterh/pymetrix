@@ -535,6 +535,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedSystem": lambda: __import__("pymetrix").System([__import__("pymetrix").Equation("c ~ y"), __import__("pymetrix").Equation("i ~ y")]).fit(_macro(), method=__import__("pymetrix").SUR()),
     "FittedStateSpace": lambda: __import__("pymetrix").UnobservedComponents("y", trend="local linear trend", cycle=0).fit(_macro()),
     "FittedPCA": lambda: __import__("pymetrix").PCA(["c", "y", "i", "g"]).fit(_macro()),
+    "Partitions": lambda: __import__("pymetrix").partitions(_macro(), {"demand": ["c", "i", "g"]}, sign={"demand": "c"}),
     "FittedFactorModel": lambda: __import__("pymetrix").FactorModel(["educ", "motheduc", "fatheduc", "huseduc", "age", "exper"], 2,
                                                                      rotation="promax").fit(__import__("pymetrix").Dataset.example("mroz")),
     "RollingFit": lambda: __import__("pymetrix").Equation("c ~ y").fit_rolling(_macro(), 40),
