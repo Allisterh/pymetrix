@@ -2107,6 +2107,8 @@ ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")       # the ECB's Real-Time
 Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # the vintage in force that day; none: the latest
 us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")               # the OECD's revisions database: monthly editions since 1999
 Dataset.read("oecd-rev://DEU.M.CP?vintage=2009-03-31")      # the edition in force that day (March 2009's)
+de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")      # the Bundesbank's real-time data: German real GDP (no key)
+Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # the vintage in force that day; none: the latest
 uk = read_vintages("ons-rt://ABMI")                         # the ONS's revisions triangle: UK quarterly GDP growth
 Dataset.read("ons-rt://MGDP?vintage=2020-06-30")            # monthly GDP growth as published in June 2020
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
@@ -2179,6 +2181,26 @@ of using it up to a few weeks late (this month's edition, read before the month 
 Indexes are on each edition's own base year. All the editions come in one answer of a few seconds, cached for a day
 with the units and the OECD's terms; `Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")` reads the edition
 in force on a day.
+`read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")` reads the Deutsche Bundesbank's real-time data for Germany (its
+dataflow `BBKRT`), with no key, into the same `VintageTable`: Germany's national accounts, industrial production,
+orders and turnover, labour market and price series as published, many from 1995. A series is named by its key in
+BBKRT without the release, eight codes (frequency, area, adjustment, account system, the indicator's category and
+identifier, price basis, calculation basis): `Q.DE.Y.A.AG1.CA010.A.I` is GDP, price-adjusted, an index, calendar and
+seasonally adjusted (`Q.DE.N...` unadjusted); `M.DE.Y.I.IP1.AA020.C.I` is production in industry. The address is named
+as `ecb-rtd://` is, the agency and its real-time dataflow (BBKRT: BBK and RT). In BBKRT each vintage is a series of its
+own, three more key codes naming the day it was published (`...A.I.2026.09.30`); the table's columns are those days,
+each the series exactly as the Bundesbank gives it for that day, nothing carried from one vintage to the next. Two
+things to know: the vintages to about 2005 cover a moving window of recent years only (that of September 1995 has GDP
+from 1992), so a period outside one is missing from it rather than withdrawn; and the index base or currency changes
+with the vintages (GDP: 1991=100 to 2020=100, DEM to EUR), so compare growth rates across vintages, not levels. The
+table's `units` are the latest vintage's and its source lists when they changed. Before about 2000 the Bundesbank did
+not record a release's day (it codes the day 40, "exact date unknown", or 41, the month's first such release): such a
+vintage is dated the first day of the next month, where the Bundesbank's own `endVintage` puts it, so it is never
+used before it was published. German real GDP has 115 vintages since May 2005, production in industry 382 since June
+1995; the answer is a second or a few, cached for a day by ALFRED's rules, with the Bundesbank's terms (`license`).
+`Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")` reads the vintage in force on a day (one vintage
+asked for, `endVintage` and `lastNVintages=1`), without one the latest; the release as the Bundesbank codes it is
+kept in the variable's `extra` (`bbk_release`).
 `read_vintages("ons-rt://ABMI")` reads the ONS's revisions triangle for UK GDP, with no key: quarter-on-quarter growth
 of GDP in chained volume measures (ABMI) as published every month since 1992. `ons-rt://ABMI_ANNUAL` is the annual
 growth, `ons-rt://MGDP` monthly GDP's growth on the previous month and `ons-rt://MGDP_3M` its growth of three months
@@ -2199,7 +2221,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://` or `ons-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://` or `ons-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).

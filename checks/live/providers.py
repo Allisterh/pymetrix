@@ -243,6 +243,31 @@ def ecb_rtd_read() -> str:
     return msg
 
 
+def bbk_rt_read() -> str:
+    data = _read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # German real GDP as it stood that day
+    name = "q_de_y_a_ag1_ca010_a_i"
+    msg = expect_series(data, names=[name], freq="Q", low=50, high=150, min_obs=100, fields=("label", "source", "units"))
+    var = data.variables[name]
+    released = str(var.vintage.released)
+    expect(released == "2019-11-14", f"the vintage in force on 2020-01-31 is of {released}, expected 2019-11-14")
+    expect(var.units == "2015=100", f"the vintage of 2019-11-14 is in {var.units!r}, expected '2015=100'")
+    last = str(data.frame[name].dropna().index.max())
+    expect(last == "2019Q3", f"the vintage of 2019-11-14 ends in {last}, expected 2019Q3")
+    return msg
+
+
+def bbk_rt_vintages() -> str:
+    from pymetrix import read_vintages
+
+    table = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I", vintages=["2020-01-31", "2024-01-31"], cache=False)
+    late, early = table.values.iloc[:, 1], table.values.iloc[:, 0]
+    expect(table.units.endswith("=100"), f"the vintages' units are {table.units!r}, expected an index (base=100)")
+    expect(early.last_valid_index() is not None and str(early.last_valid_index()) == "2019Q3",
+           f"the vintage in force on 2020-01-31 ends in {early.last_valid_index()}, expected 2019Q3")
+    expect(late.count() > early.count(), "the vintage of January 2024 has no more quarters than that of January 2020")
+    return f"two vintages, {early.count()} and {late.count()} quarters; units {table.units}"
+
+
 def oecd_rev_read() -> str:
     data = _read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")  # US real GDP in the OECD's edition of March 2009
     name = "usa_q_b1gq_q"
@@ -284,6 +309,8 @@ CHECKS: list[Check] = [
     Check("canada", "Statistics Canada", "read statcan://v41690973 (CPI, 2023)", statcan_read),
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
     Check("ecb", "ECB", "read ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31", ecb_rtd_read),
+    Check("bbk", "Bundesbank", "read bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31", bbk_rt_read),
+    Check("bbk", "Bundesbank", "read_vintages of bbk-rt://Q.DE.Y.A.AG1.CA010.A.I on two days", bbk_rt_vintages),
     Check("oecd", "OECD", "read oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31", oecd_rev_read),
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
@@ -294,6 +321,6 @@ CHECKS: list[Check] = [
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
                 "boc": "canada", "philly": "philly", "ecb-rtd": "ecb",
-                "oecd-rev": "oecd", "ons-rt": "ons"},
+                "bbk-rt": "bbk", "oecd-rev": "oecd", "ons-rt": "ons"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly"},
 }

@@ -5,8 +5,9 @@
     tables = read_vintages(["GDPC1", "PAYEMS"])          # several series in one call: {"gdpc1": ..., "payems": ...}
     rgdp = read_vintages("philly://ROUTPUT")             # the Philadelphia Fed's real-time data set (no key)
     ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") # the ECB's Real-Time Database: euro area real GDP (no key)
-    us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")        # the OECD's revisions database: monthly editions (no key)
-    uk = read_vintages("ons-rt://ABMI")                  # the ONS's revisions triangle: UK quarterly GDP growth (no key)
+    de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I") # the Bundesbank's real-time data: German real GDP (no key)
+    us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")         # the OECD's revisions database: monthly editions (no key)
+    uk = read_vintages("ons-rt://ABMI")                   # the ONS's revisions triangle: UK quarterly GDP growth (no key)
     read_vintages("GDPC1", refresh=True)                 # ask ALFRED again rather than use the cached copy (cache=False: no cache)
     vintage_cache_info()                                 # what is kept: series, window, when fetched, size
     clear_vintage_cache(older_than=30)                   # forget copies fetched over 30 days ago (series=: one series')
@@ -53,6 +54,14 @@ series named by its key in the ECB's RTD dataflow. The ECB's data service gives 
 the time it was published and the time it was deleted; the table's columns are the days of those publications. No key
 is needed; the ECB sends the whole history in one answer (a minute or two for a long series), kept in the same cache
 for a day, with the series' units and the ECB's terms (``units``, ``license``).
+
+The Deutsche Bundesbank's real-time data for Germany (its dataflow BBKRT; ``pymetrix.ext.bbk_rt``) is read the same
+way: ``read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")`` gives every vintage of German real GDP since 2005 (from 1995
+for other series), a series named by its key in BBKRT without the release. Each vintage is a series of its own there,
+named by the day it was published; the table's columns are those days, each the series exactly as published then (the
+early vintages cover a few recent years only, and the index base changes with the vintages). A release whose day the
+Bundesbank did not record is dated the first of the next month. No key is needed; the answer is kept in the same cache
+for a day, with the latest vintage's units and the Bundesbank's terms (``units``, ``license``).
 
 The OECD's revisions database (short-term economic statistics revisions; ``pymetrix.ext.oecd_rev``) is read by an
 address too: ``read_vintages("oecd-rev://USA.Q.B1GQ_Q")`` gives every monthly edition since February 1999 of US real
@@ -538,8 +547,11 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     named as ``philly://`` names it (routput), with the RTDSM's units and the Bank's terms (``units``, ``license``).
     An address ``ecb-rtd://KEY`` (e.g. "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the
     euro area, with no key: every vintage since 2001, its columns the days the ECB published them, named by the key
-    (q_s0_s_g_gdpm_to_c_e), with the ECB's units and terms. An address ``oecd-rev://KEY`` (e.g.
-    "oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions database, with no key: every monthly edition since 1999,
+    (q_s0_s_g_gdpm_to_c_e), with the ECB's units and terms. An address ``bbk-rt://KEY`` (e.g.
+    "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I") reads the Deutsche Bundesbank's real-time data for Germany (its dataflow BBKRT),
+    with no key: each vintage as the Bundesbank published it, dated that day (the first of the next month where it
+    gives no day), named by the key (q_de_y_a_ag1_ca010_a_i), with the latest vintage's units and the Bundesbank's
+    terms. An address ``oecd-rev://KEY`` (e.g. "oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions database, with no key: every monthly edition since 1999,
     each dated the last day of its month, named by the key (usa_q_b1gq_q). An address ``ons-rt://NAME`` (ABMI,
     ABMI_ANNUAL, MGDP, MGDP_3M) reads the ONS's GDP revisions triangles, with no key: each vintage dated the last day
     of the month it was published, named as the triangle (abmi). A list may mix FRED IDs and addresses."""
@@ -567,6 +579,8 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
         return _read_philly(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("ecb-rtd://"):
         return _read_ecb_rtd(str(series).strip(), vintages, start, end, cache, refresh)
+    if str(series).strip().lower().startswith("bbk-rt://"):
+        return _read_bbk_rt(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("oecd-rev://"):
         return _read_oecd_rev(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("ons-rt://"):
@@ -756,6 +770,68 @@ def _read_ecb_rtd(source: str, vintages: Sequence[Any] | None, start: Any, end: 
              f"every vintage, {days[0]} to {days[-1]}")
     note = f"{ecb_rtd.SOURCE}: {key} ({which}; each vintage dated the day the ECB published it)"
     return VintageTable(_ident(key), values, note, fetched, cached, units, ecb_rtd.TERMS), asked
+
+
+# the Deutsche Bundesbank's real-time data for Germany
+
+
+def _read_bbk_rt(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
+                 refresh: bool) -> tuple[VintageTable, bool]:
+    """One BBKRT series' vintages (``bbk-rt://Q.DE.Y.A.AG1.CA010.A.I``), and whether the Bundesbank was asked (not a
+    cached copy).
+
+    The Bundesbank gives every vintage of a series in one answer; its vintages (each the series as published that day)
+    are cached as ALFRED's answers are, for a day; the vintages chosen (``vintages``) are taken from them, each the one
+    in force on that day. The table's units are the latest vintage's; the source says when they changed."""
+    from .ext import bbk_rt
+    from .ext.connectors import _ident
+
+    key, _query = bbk_rt.address(source)
+    canonical = f"bbk-rt://{key}"
+    window = (EARLIEST, LATEST)  # every vintage: the Bundesbank answers them all for a key without the release
+    url = bbk_rt.HISTORY.format(key=key)
+    cache_key = canonical.upper()
+    use = _cache_on(cache)
+    found = _from_cache(cache_key, window, url) if use and not refresh else None
+    if found is not None:
+        releases, fetched = found
+        cached = f"a cached copy of the Bundesbank's answer (fetched {fetched}; {_cache_path(cache_key, window).name})"
+        asked = False
+    else:
+        try:
+            content = bbk_rt.download(url)
+        except ConnectionError as exc:
+            raise VintageError(f"the Bundesbank's real-time data could not be read for {key}: {exc}") from None
+        releases = bbk_rt.history_releases(content, key)
+        fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True
+        if use and releases:
+            _to_cache(cache_key, window, url, releases, fetched, "", series=canonical)
+    try:
+        values = bbk_rt.history_table(releases, key)
+    except Exception as exc:  # noqa: BLE001 - no vintages: said as a VintageError, as for ALFRED
+        raise VintageError(str(exc)) from None
+    chosen = sorted({_day(v) for v in vintages}) if vintages else []
+    if chosen:  # each day: the vintage then in force (all missing before the first)
+        cols = {}
+        for day in chosen:
+            live = [c for c in values.columns if c <= day]
+            cols[day] = values[live[-1]] if live else pd.Series(np.nan, index=values.index)
+        values = pd.DataFrame(cols)
+    if start is not None or end is not None:
+        periods = values.index
+        lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
+        values = values.loc[(values.index >= lo) & (values.index <= hi)]
+    days = sorted(str(r["day"]) for r in releases)
+    which = (f"vintages in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
+             f"every vintage, {days[0]} to {days[-1]}")
+    changes = bbk_rt.unit_changes(releases)
+    units = changes[-1][0] if changes else ""
+    based = ("; units by vintage: " + ", ".join(f"{u or 'none given'} from {d}" for u, d in changes)) if len(changes) > 1 else ""
+    note = (f"{bbk_rt.SOURCE}: {key} ({which}; each vintage dated the day the Bundesbank published it, the first of the "
+            f"next month where it gives no day{based})")
+    return VintageTable(_ident(key), values, note, fetched, cached, units, bbk_rt.TERMS), asked
 
 
 # ---------------------------------------------------------------------------------------------------------------------
