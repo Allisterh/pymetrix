@@ -1586,6 +1586,15 @@ class Backtest:
             raise NotFoundError(f"no forecasts of {variable} at horizon {horizon} in {self.label or 'this backtest'}")
         return e.set_index("target")
 
+    def _steps(self, other: Backtest, variable: str, horizon: int) -> int:
+        """The steps ahead the tests of ``compare`` allow for (h - 1 lags): the horizon, or, where the errors carry
+        ``steps`` (a nowcast backtest's, whose horizon counts days from the quarter's end: ``as_backtest``), the most
+        steps ahead at that horizon in either."""
+        steps = [bt._rows(variable, horizon)["steps"] for bt in (self, other) if "steps" in bt.errors.columns]
+        if not steps:
+            return horizon
+        return int(max(int(s.max()) for s in steps))
+
     def _has_density(self) -> bool:
         return "crps" in self.errors.columns and bool(self.errors["crps"].notna().any())
 
@@ -1710,6 +1719,7 @@ class Backtest:
         return replace(result, details={**dict(result.details), **record}) if record else result
 
     def _compare(self, other: Backtest, variable: str, horizon: int, loss: str, test: str, tau: float, a: float) -> TestResult:
+        steps = self._steps(other, variable, horizon)  # the steps ahead: h - 1 lags
         if test == "clark-west":
             from .stats.evaluation import clark_west
 
@@ -1717,7 +1727,7 @@ class Backtest:
             both = pd.concat([a["actual"].rename("y"), a["forecast"].rename("small"), b["forecast"].rename("large")], axis=1, join="inner").dropna()
             if len(both) < 5:
                 raise SpecificationError("fewer than five common forecast targets to compare")
-            return clark_west(both["y"], both["small"], both["large"], horizon)
+            return clark_west(both["y"], both["small"], both["large"], steps)
         both = pd.concat([self.losses(variable, horizon, loss, tau, a).rename("a"), other.losses(variable, horizon, loss, tau, a).rename("b")],
                          axis=1).dropna()
         if len(both) < 3:
@@ -1725,13 +1735,13 @@ class Backtest:
         if test == "giacomini-white":
             from .stats.evaluation import giacomini_white
 
-            return giacomini_white(both["a"], both["b"], horizon)
+            return giacomini_white(both["a"], both["b"], steps)
         if test != "diebold-mariano":
             raise SpecificationError("test must be 'diebold-mariano', 'giacomini-white' or 'clark-west'")
         from ._calendar import calendar_positions
 
         both = both.sort_index()
-        return _dm_result((both["a"] - both["b"]).to_numpy(), horizon, loss, positions=calendar_positions(both.index))
+        return _dm_result((both["a"] - both["b"]).to_numpy(), steps, loss, positions=calendar_positions(both.index))
 
     @api()
     def encompasses(self, other: Backtest, variable: str, horizon: int = 1, outturn: Any = None) -> TestResult:

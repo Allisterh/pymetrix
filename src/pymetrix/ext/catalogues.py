@@ -321,7 +321,8 @@ class DBnomicsCatalogue(Catalogue):
         return _paged(lambda limit: searcher.search(text, fetch=fetch, limit=min(limit, 1000), source=source), page, size)
 
     def facets(self, chosen: Mapping[str, str] | None = None) -> tuple[Facet, ...]:
-        # every provider's datasets; a provider (IMF) or a dataset (IMF/CPI) is typed, or a dataset opened becomes it
+        # every provider's datasets; in code, search(text, {"source": "IMF/CPI"}) searches one dataset's series (Get data
+        # lists a dataset's series when it is opened or double-clicked, not by this facet)
         return (Facet("source", "Source", (("", "All datasets", None),)),)
 
     @staticmethod

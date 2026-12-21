@@ -4114,7 +4114,8 @@ add_topic("diagnostic-tests", "Specification and diagnostic tests", """
     normality (Jarque-Bera), functional form (RESET) and stability (Chow, CUSUM).
 
     Breusch-Godfrey's auxiliary regression uses the equation's own regressors, so an
-    equation without a constant has none there either; statsmodels always adds one.
+    equation without a constant has none there either, and its R-squared is uncentred
+    (the score form, as Stata after regress, noconstant); statsmodels always adds one.
     Tick "Add a constant to the auxiliary regression" (auxiliary_constant=True) for
     statsmodels' number; with a constant in the equation the two agree. Its result gives
     the F form beside n R-squared (the lags' coefficients jointly zero in the auxiliary

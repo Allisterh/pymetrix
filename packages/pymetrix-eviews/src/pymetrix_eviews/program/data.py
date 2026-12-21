@@ -322,10 +322,13 @@ class Translator(Estimation, Models, ProgramValues):
                 merged.append(p)
         return Text(tuple(merged))
 
-    def expression(self, text: str, at: int, page: _Page, coefs: bool = False) -> Text:
+    def expression(self, text: str, at: int, page: _Page, coefs: bool = False, data: bool = False) -> Text:
         """A series expression as pymetrix's text, with the program's numbers in it by name; with ``coefs``, an
-        estimated equation's right-hand side, its coefficients ``c(i)`` as ``c_i``."""
+        estimated equation's right-hand side, its coefficients ``c(i)`` as ``c_i``. With ``data`` (a series made or
+        a statistic taken), a division gives NA where its divisor is 0, as EViews (``_na_division``)."""
         tree = self._tree(text, at, comparison=True, coefs=coefs)  # EViews: series d = x > 3, 1 where it holds
+        if data:  # every division by something that can be 0 gives NA there, so there is nothing to note
+            tree, _ = _na_division(tree)
         scalars = self._scalars()
         try:
             seeds: list[int] = []
@@ -337,7 +340,7 @@ class Translator(Estimation, Models, ProgramValues):
             raise _error(exc.message) from None
         except Exception as exc:  # the frequency of @pchy and the like
             raise _error(str(exc)) from None
-        self._data_notes(tree, page, seeds)
+        self._data_notes(tree, page, seeds, data)
         allowed = frozenset(f"{n.vector}_{n.index}" for n in walk_eviews_expression(tree) if isinstance(n, EViewsCoefficient)) if coefs else frozenset()
         return self._names_in(rendered, page, scalars, allowed)
 
@@ -349,7 +352,7 @@ class Translator(Estimation, Models, ProgramValues):
         seeds.append(seed)
         return seed
 
-    def _data_notes(self, tree: Any, page: _Page, seeds: list[int]) -> None:
+    def _data_notes(self, tree: Any, page: _Page, seeds: list[int], divided: bool = False) -> None:
         """What the report says of an expression's random draws, and of statistics EViews takes over the sample."""
         fns = {n.fn for n in walk_eviews_expression(tree) if isinstance(n, EViewsCall)}
         if seeds:
@@ -360,7 +363,7 @@ class Translator(Estimation, Models, ProgramValues):
             if self.runtime:
                 note += "; inside a loop or subroutine every pass draws the same numbers (the seed is in the text)"
             self.expression_notes.append(note)
-        if any(isinstance(n, EViewsBinary) and n.op == "/" for n in walk_eviews_expression(tree)):
+        if not divided and any(isinstance(n, EViewsBinary) and n.op == "/" for n in walk_eviews_expression(tree)):
             self.expression_notes.append("a division: where the divisor is 0, pymetrix gives inf (or -inf, or NaN for 0/0), "
                                          "EViews gives NA")
         stats = sorted(fns & {"@cumsum", "@sumsby", "@meansby", "@minsby", "@maxsby"})
@@ -951,7 +954,7 @@ class Translator(Estimation, Models, ProgramValues):
         if rhs.strip().lower() == "na":
             value: Any = None
         else:
-            value = self.expression(rhs, at, page)
+            value = self.expression(rhs, at, page, data=True)
         args: list[Arg] = [Arg("exprs", {series: value}, "varkw")]
         own = value is not None and _uses(str(value), series)
         within = page.sample
@@ -989,7 +992,7 @@ class Translator(Estimation, Models, ProgramValues):
             raise _error("frml names a series and its formula: frml y = x")
         page = self._page()
         series = _py_name(m.group(1))
-        value = self.expression(m.group(2), st.rest_at + m.start(2), page)
+        value = self.expression(m.group(2), st.rest_at + m.start(2), page, data=True)
         self._made_series(page, series)
         return [Step("pymetrix:dataset.derive", page.var, page.var, f"{page.var}.derive", (Arg("recipes", {series: value}, "varkw"),))], \
             "a derived series: it follows its inputs (Keep updated), over all rows, as a formula series ignores the sample"
@@ -1096,7 +1099,7 @@ class Translator(Estimation, Models, ProgramValues):
         if stat and stat.group(1).lower() in STATISTICS and _balanced(stat.group(2)):
             page = self._page()
             fn = STATISTICS[stat.group(1).lower()]
-            inner = self.expression(stat.group(2), at + stat.start(2), page)
+            inner = self.expression(stat.group(2), at + stat.start(2), page, data=True)
             self.py[key] = _Py(var, kind, _UNKNOWN)
             code = f"{var} = float({page.var}.eval({inner.code()})[{page.var}.sample_mask()].{fn}())"
             why = (f"{stat.group(1).lower()} over the page's sample, missing values skipped"
@@ -1445,6 +1448,34 @@ def _option_map(options: str | None) -> dict[str, str]:
 def is_opener(st: Statement) -> str:
     """The block a statement opens (``for``, ``if``, ``while``, ``subroutine``), or ''."""
     return st.word if st.kind == "command" and st.word in _OPENERS else ""
+
+
+def _na_division(node: Any) -> tuple[Any, bool]:
+    """The tree with each division ``a/b`` as ``@iif(b = 0, NA, a/b)``, so that the translated series is NA where EViews's
+    is (EViews gives NA for x/0; pymetrix's expressions give inf, or NaN for 0/0, and stay so). A divisor that is a
+    nonzero number is left as it is. Returns the tree and whether it changed. ``series q = x/(x > 3)`` becomes
+    ``q = iif((x > 3) == 0, na, x/(x > 3))``."""
+    changed = False
+
+    def visit(n: Any) -> Any:
+        nonlocal changed
+        if isinstance(n, EViewsBinary):
+            left, right = visit(n.left), visit(n.right)
+            n = replace(n, left=left, right=right) if (left is not n.left or right is not n.right) else n
+            if n.op == "/" and not (isinstance(right, EViewsNumber) and float(right.text) != 0):
+                changed = True
+                return EViewsCall("@iif", (EViewsBinary("=", right, EViewsNumber("0", n.at), n.at),
+                                           EViewsCall("na", (), n.at, 2), n), n.at, 1)
+            return n
+        if isinstance(n, EViewsCall):
+            args = tuple(visit(a) for a in n.args)
+            return replace(n, args=args) if any(a is not b for a, b in zip(args, n.args)) else n
+        if isinstance(n, (EViewsNegative, EViewsBrackets)):
+            x = visit(n.x)
+            return replace(n, x=x) if x is not n.x else n
+        return n
+
+    return visit(node), changed
 
 
 def is_closer(st: Statement) -> bool:

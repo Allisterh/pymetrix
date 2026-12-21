@@ -181,10 +181,14 @@ class _Writer:
             return out
         if o.reason:
             out.append(pad + f"#   note: {o.reason}")
-        for op in o.ops:
+        at = next((i for i, op in enumerate(o.ops) if isinstance(op, (For, While, If))), len(o.ops))
+        after = o.ops[at + 1:]  # ops after a block's own op run after its body (the value a loop leaves its variable)
+        for op in o.ops[:at + 1]:
             for line in op_code(op, returns).split("\n"):
                 out.append(pad + line)
         block = [op for op in o.ops if isinstance(op, (For, While, If))]
+        if not block:
+            after = []
         if block:
             inner: list[str] = []
             for c in o.children:
@@ -203,6 +207,9 @@ class _Writer:
         if getattr(o, "closer", None) is not None:
             out += self.pending(o.file, o.closer.statement.line, pad + _PAD, blanks=False)
             out.append(self._comment(o.closer, pad))
+        for op in after:
+            for line in op_code(op, returns).split("\n"):
+                out.append(pad + line)
         self._end(o)
         return out
 

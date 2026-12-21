@@ -23,16 +23,36 @@ def _warnings(text):
     return [str(w.message) for w in caught if issubclass(w.category, FormulaWarning)]
 
 
-def test_a_product_without_its_main_effects_warns():
+def test_every_product_notes_rs_meaning():
+    """Since 0.1.0a31 every product a*b says it is the product alone and what R's a*b is (a + b + a:b), and how to
+    write that here; before, only a product without its main effects did."""
     (message,) = _warnings("y ~ a*b")
-    assert "one regressor, the product, without a and b" in message and "a + b + a*b" in message
+    assert "one regressor, the product, without a and b" in message
+    assert "in R, a*b means a + b + a:b" in message and "write a + b + a*b" in message
     (message,) = _warnings("y ~ a + a*b")
     assert "without b on its own" in message
     (message,) = _warnings("y ~ z + (1 - z) + x*(1 - z)")
     assert "without x on its own" in message and "x + (1 - z) + x*(1 - z)" in message
-    assert _warnings("y ~ a + b + a*b") == []
+    (message,) = _warnings("y ~ a + b + a*b")
+    assert "the product alone" in message and "in R, a*b means a + b + a:b" in message and "the fit is the same" in message
     assert _warnings("y ~ 2*a") == []  # a number times a series is one series
     assert _warnings("y ~ a*b", ) and Equation("y ~ a*b").terms[0].label == "a*b"  # still a warning, not an error
+
+
+def test_the_note_is_kept_with_the_fit_for_the_app_and_scripts():
+    """The note is a FormulaWarning in a script and is kept in the fit's provenance, so the summary, the app's result
+    window and reports say it too, with the warning filters as the user set them."""
+    data = Dataset.example("sample_macro")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", FormulaWarning)
+        fit = Equation("c ~ y*i").fit(data)
+        plain = Equation("c ~ y + i").fit(data)
+    (kept,) = fit.provenance.warnings
+    assert kept.startswith("FormulaWarning: y*i in 'c ~ y*i' is one regressor") and "y + i + y:i" in kept
+    assert any("Warnings: FormulaWarning: y*i" in n for n in fit.summary().notes)
+    assert plain.provenance.warnings == ()
+    again = Equation("c ~ y*i").fit(data)  # every fit keeps it, not only the first
+    assert again.provenance.warnings == fit.provenance.warnings
 
 
 def test_a_sum_in_parentheses_warns():
@@ -52,7 +72,9 @@ def test_a_state_dependent_projection_does_not_warn():
     data = Dataset.from_frame(frame)
     with warnings.catch_warnings():
         warnings.simplefilter("error", FormulaWarning)
-        LocalProjection(response="100*log(y)", shock="dlog(g)", horizons=1, lags=1, state="z").fit(data)
+        lp = LocalProjection(response="100*log(y)", shock="dlog(g)", horizons=1, lags=1, state="z").fit(data)
+    fits = list(lp.fits.values()) if hasattr(lp.fits, "values") else list(lp.fits)
+    assert fits and not any("FormulaWarning" in w for f in fits for w in f.provenance.warnings)
 
 
 def test_minus_one_first():

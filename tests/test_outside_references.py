@@ -4,8 +4,8 @@ implements the same thing: statsmodels and scikit-learn (the latter skipped with
 - ``ols`` (the array interface): statsmodels OLS and WLS with each covariance (classic, HC0 to HC3, Newey-West with and
   without the small-sample correction, one- and two-way clusters) and the fit statistics.
 - ``quantile_process``: statsmodels QuantReg at each quantile and OLS beside them; the plotted band is the estimate
-  plus and minus the normal quantile times QuantReg's standard error (``params.interval`` uses the normal, as for every
-  estimator, where statsmodels' ``conf_int`` uses Student's t).
+  plus and minus the normal quantile times QuantReg's standard error (``params.interval`` uses Student's t, as the
+  summary's p-values and statsmodels' ``conf_int``: tests/test_interval_critical_values.py).
 - ``kmeans_k``: scikit-learn KMeans and silhouette_score on the standardised data. pymetrix standardises with the sample
   standard deviation (n - 1), scikit-learn's StandardScaler with n, so its sums of squares are n / (n - 1) times
   ours on the same partition; the silhouette, a ratio of distances, is the same.

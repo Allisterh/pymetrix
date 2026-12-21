@@ -1,0 +1,194 @@
+"""Get data, provider by provider: each store the guide says has a catalogue browses, searches (with its facets, a page
+at a time) and, for SDMX dataflows, gives its dimensions, as docs/guide.md says ("Get data: browsing every store").
+
+Nothing here uses the network. Requests are answered from the recorded responses test_catalogues' ``net`` uses, plus
+the Eurostat, IMF, Pacific Data Hub and Bundesbank dataflows and structures already under
+tests/fixtures/connectors/search. The OECD's and the BIS's dataflow lists have no recorded answer, so their browsing
+and search are not checked here (their place in the Source list is).
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from pymetrix import catalogues as K
+from pymetrix import connectors as C
+from pymetrix.commands import Session
+from pymetrix.ext import connectors as ext
+from test_catalogues import KEY, SEARCH, net  # noqa: F401 - requests answered from fixtures
+from test_get_data_dialog import _dialog, _first_source  # noqa: F401 - each dialog opens on the first source
+
+MORE = [  # (a pattern in the URL, the fixture), asked before test_catalogues' routes
+    ("eurostat/api/dissemination/sdmx/2.1/dataflow/ESTAT", SEARCH / "estat_dataflows.xml"),
+    ("api.imf.org/external/sdmx/2.1/dataflow/IMF.STA/CPI/latest", SEARCH / "imf_cpi_structure.xml"),
+    ("api.imf.org/external/sdmx/2.1/dataflow/IMF.RES/WEO/latest", SEARCH / "imf_weo_structure.xml"),
+    ("api.imf.org/external/sdmx/2.1/codelist/SDMX/CL_FREQ/2.1", SEARCH / "sdmx_cl_freq.xml"),
+    ("api.imf.org/external/sdmx/2.1/dataflow/all", SEARCH / "imf_dataflows.xml"),
+    ("pacificdata.org/rest/dataflow/SPC/DF_CPI/latest?references=all", SEARCH / "pdh_cpi_structure.xml"),
+    ("pacificdata.org/rest/dataflow/SPC", SEARCH / "pdh_dataflows.xml"),
+    ("bundesbank.de/rest/metadata/dataflow/BBK/BBEX3", SEARCH / "bbk_bbex3_dataflow.xml"),
+    ("bundesbank.de/rest/metadata/datastructure/BBK/BBK_ERX", SEARCH / "bbk_erx_structure.xml"),
+]
+SDMX_RECORDED = ["ECB", "ESTAT", "IMF", "SPC", "ABS", "BBK", "ILO", "UNSD"]
+
+
+@pytest.fixture()
+def recorded(net, monkeypatch):  # noqa: F811 - test_catalogues' fixture, extended
+    """``net`` with the other SDMX providers' recorded dataflows and structures."""
+    answer = ext._get
+
+    def fake(url, *args, **kwargs):
+        for pattern, path in MORE:
+            if pattern in url:
+                net.append(url)
+                return path.read_bytes()
+        return answer(url, *args, **kwargs)
+
+    monkeypatch.setattr(ext, "_get", fake)
+    return net
+
+
+@pytest.fixture()
+def qapp():
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+
+
+def _tables(cat, key):
+    """Every table and series under a node, opening its folders."""
+    out = []
+    for node in cat.children(key):
+        out += _tables(cat, node.key) if node.kind == "folder" else [node]
+    return out
+
+
+@pytest.mark.parametrize(("scheme", "questions"), [
+    ("sdmx", {"children", "search", "facets", "describe", "dimensions", "key_address"}),
+    ("fred", {"children", "search", "facets", "describe"}),
+    ("worldbank", {"children", "search", "facets", "describe"}),
+    ("dbnomics", {"children", "search", "facets", "describe", "dimensions"}),
+    ("philly", {"children", "search", "facets", "describe"}),
+])
+def test_each_store_answers_the_questions_the_guide_names(scheme, questions):
+    assert questions <= K.offers(K.catalogue(scheme))
+    assert not {"statcan", "boc"} & set(K.catalogues())  # Statistics Canada and the Bank of Canada: none yet
+
+
+def test_the_sdmx_providers_are_those_the_guide_lists():
+    providers = K.catalogue("sdmx").providers()
+    assert providers[:10] == ["ECB", "ESTAT", "OECD", "IMF", "BIS", "SPC", "ABS", "BBK", "ILO", "UNSD"]
+    assert [v for v, _label, _n in K.catalogue("sdmx").facets()[0].values][:10] == providers[:10]
+
+
+@pytest.mark.parametrize("provider", SDMX_RECORDED)
+def test_an_sdmx_provider_browses_and_searches_its_dataflows(recorded, provider):
+    sdmx = K.catalogue("sdmx")
+    flows = _tables(sdmx, provider)
+    assert flows and all(n.kind == "table" and n.code.startswith(f"{provider}/") for n in flows)
+    page = sdmx.search(flows[0].label.split()[0], {"source": provider})
+    assert page.items and all(d.kind == "table" for d in page.items)
+    assert page.items[0].licence == sdmx.terms(provider) and page.items[0].source == provider
+    d = sdmx.describe(flows[0].code)
+    assert (d.kind, d.source, d.licence) == ("table", provider, sdmx.terms(provider)) and d.title
+
+
+def test_an_sdmx_search_comes_a_page_at_a_time(recorded):
+    sdmx = K.catalogue("sdmx")
+    first = sdmx.search("gdp", {"source": "ESTAT"}, size=2)
+    second = sdmx.search("gdp", {"source": "ESTAT"}, page=1, size=2)
+    assert len(first.items) == 2 and first.more and first.total is None
+    assert second.page == 1 and second.items and not {d.code for d in first.items} & {d.code for d in second.items}
+
+
+@pytest.mark.parametrize(("flow", "first"), [
+    ("ECB/EXR", "FREQ"),
+    ("IMF/IMF.STA,CPI", "COUNTRY"),
+    ("IMF/IMF.RES,WEO", "COUNTRY"),
+    ("SPC/DF_CPI", "FREQ"),
+    ("BBK/BBEX3", "BBK_STD_FREQ"),
+])
+def test_an_sdmx_dataflow_gives_its_dimensions_and_builds_a_key(recorded, flow, first):
+    sdmx = K.catalogue("sdmx")
+    dims = sdmx.dimensions(flow)
+    assert dims[0].id == first and any(d.codes for d in dims)
+    choices = {d.id: [d.codes[0][0]] for d in dims if d.codes}
+    code = sdmx.key_address(flow, choices)
+    assert code.startswith(f"{flow}/") and len(code.split("/")[2].split(".")) == len(dims)
+    series = sdmx.describe(code)
+    assert series.address == f"sdmx://{code}" and series.licence == sdmx.terms(flow.split("/")[0])
+
+
+def test_fred_browsing_and_metadata_need_the_key_as_search_does(net):  # noqa: F811
+    fred = K.catalogue("fred")
+    for method, arg in (("children", ""), ("describe", "UNRATE")):
+        with pytest.raises(Exception, match="FRED's search needs an API key"):
+            getattr(fred, method)(arg)
+    assert net == []
+    C.set_api_key("fred", KEY)
+    assert [n.kind for n in fred.children("32447")] == ["series", "series"]
+    assert [f.name for f in fred.facets()] == ["frequency"]
+
+
+def test_the_world_bank_browses_topics_and_sources_and_pages_its_search(net):  # noqa: F811
+    wb = K.catalogue("worldbank")
+    assert all(n.kind == "series" for n in wb.children("topic/3"))
+    assert "NY.GDP.MKTP.CD" in [n.code for n in wb.children("source/2")]
+    first, second = wb.search("gdp", size=2), wb.search("gdp", page=1, size=2)
+    assert first.more and not second.more and second.total == 4
+    assert [d.code for d in first.items + second.items] == ["NY.GDP.MKTP.CD", "NY.GDP.PCAP.CD", "NY.GDP.PCAP.KD.ZG",
+                                                            "BX.TRF.PWKR.DT.GD.ZS"]
+
+
+def test_dbnomics_in_the_dialog_providers_datasets_dimensions_and_series(net, qapp):  # noqa: F811
+    g = _dialog(Session())
+    g.set_source("dbnomics")
+    g.wait()
+    box = g.facet_boxes["source"]
+    assert [box.itemText(i) for i in range(box.count())] == ["All datasets"]
+    assert "IMF" in [g.tree.topLevelItem(i).data(0, 0x0100) for i in range(g.tree.topLevelItemCount())]
+    g.open_node("IMF")
+    g.wait()
+    g.open_node("IMF/CPI")  # a dataset: its dimensions, then its series
+    g.wait()
+    under = [(i.data(0, 0x0101), i.data(0, 0x0100)) for i in g.tree_items() if str(i.data(0, 0x0100)).startswith("IMF/CPI/")]
+    assert ("folder", "IMF/CPI/REF_AREA") in under and any(kind == "series" for kind, _key in under)
+    g.open_node("IMF/CPI/REF_AREA")
+    g.wait()
+    assert g.find_item("IMF/CPI/REF_AREA=FJ") is not None
+    g.open_node("IMF/CPI/REF_AREA=FJ")  # a code of one dimension narrows the series listed
+    g.wait()
+    fj = g.find_item("IMF/CPI/REF_AREA=FJ")
+    narrowed = [fj.child(j).data(0, 0x0102) for j in range(fj.childCount()) if fj.child(j).data(0, 0x0101) == "series"]
+    assert narrowed and all(".FJ." in code for code in narrowed)
+    g.search("consumer prices")
+    g.wait()
+    assert g.results and g.results[0].kind == "table"
+    g._show([K.catalogue("dbnomics").describe("IMF/CPI")], None)  # the dataset whose series are recorded, as a result
+    assert g.results[0].kind == "table"
+    g._result_activated(0)  # double-clicking a dataset lists its series
+    g.wait()
+    assert g.results and all(d.kind == "series" and d.code.startswith("IMF/CPI/") for d in g.results)
+    g.describe("IMF/CPI/M.FJ.PCPI_IX")
+    g.wait()
+    text = g.details.toPlainText()
+    assert "via DBnomics" in text and "terms of use" in text and "2025-01 to 2025-06" in text
+
+
+@pytest.mark.parametrize(("provider", "flow", "dims"), [
+    ("IMF", "IMF/IMF.STA,CPI", ["COUNTRY", "INDEX_TYPE", "COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY"]),
+    ("SPC", "SPC/DF_CPI", ["FREQ", "GEO_PICT", "INDICATOR", "COMMODITY"]),
+])
+def test_another_providers_dataflow_shows_its_dimensions_in_the_dialog(recorded, qapp, provider, flow, dims):
+    g = _dialog(Session())
+    g.set_facet("source", provider)
+    g.wait()
+    for item in list(g.tree_items()):  # open the folders the dataflows are in
+        if item.data(0, 0x0101) == "folder":
+            g.open_node(item.data(0, 0x0100))
+            g.wait()
+    g._tree_clicked(g.find_item(flow))
+    g.wait()
+    assert list(g.pickers) == dims and g.key_box.isVisibleTo(g.dialog) and g.last_error == ""

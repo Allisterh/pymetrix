@@ -378,7 +378,8 @@ def _r_stata_text() -> str:
 
     - **`a*b` is the product alone.** R and patsy expand `a*b` to `a + b + a:b`; pymetrix reads it as one
       regressor, the product, as in Stata's `c.a#c.b`. Write `a + b + a*b` for the interaction with its main
-      effects. A product whose factors are not also terms on their own gives a `FormulaWarning`.
+      effects (R's `a + b + a:b`). Every product gives a `FormulaWarning` saying so, kept in the fit's provenance
+      and so in its summary's Warnings line.
     - **`(a + b)` in parentheses is one regressor, their sum,** with one coefficient, as `I(a + b)` is in R.
       Without the parentheses, `a + b` is two regressors. A sum in parentheses gives a `FormulaWarning`.
     - **Levels of `C(g)` in order:** numbers by value (2, 9, 10, so 2 is the base), anything else by its text, as
