@@ -445,6 +445,23 @@ def _working_folder_kept():
 
 
 @pytest.fixture(autouse=True)
+def _no_fred_key():
+    """Every test starts with no FRED API key (none in the environment, none given this session): with one, fred://
+    reads through FRED's web service rather than the recorded graph downloads most tests answer with. A test that
+    wants a key gives it. (Not with monkeypatch: requested here, it would be undone after the tests' own fixtures.)"""
+    import os
+
+    import pymetrix.connectors as C
+
+    kept = os.environ.pop("FRED_API_KEY", None)
+    C._KEYS.pop("fred", None)
+    yield
+    C._KEYS.pop("fred", None)
+    if kept is not None:
+        os.environ["FRED_API_KEY"] = kept
+
+
+@pytest.fixture(autouse=True)
 def _code_notation():
     """Every test starts and ends in code notation, whatever a desktop setting or another test chose."""
     from pymetrix.notation import set_notation

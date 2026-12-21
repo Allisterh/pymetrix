@@ -42,7 +42,9 @@ Statistics Canada and the Bank of Canada, the Philadelphia Fed) makes one or two
 public API and asserts the shape, frequency, a plausible range of values and the metadata, and for the catalogues a
 search that finds a known dataflow or series and a structure with its dimensions (`checks/live/providers.py`); the
 summary job's table lists every check as ok, failed or skipped. FRED's search, its metadata and ALFRED's vintages
-need the repository secret `FRED_API_KEY` and are skipped without it. The checks are outside pytest's `testpaths`, so
+need the repository secret `FRED_API_KEY` and are skipped without it, as are FRED's reads by ID and by vintage (through
+FRED's web service). The anonymous downloads (`fredgraph.csv`, `alfredgraph.csv`) are checked on their own: FRED's
+refusal (HTTP 403, since December 2026) is shown as skipped with its message, not as a failure. The checks are outside pytest's `testpaths`, so
 the normal suite never touches the network; `tests/test_live_checks.py` tests their logic offline and fails when a
 connector or SDMX provider is added without a check. When a check fails, read its message in the table and the
 responses' first KB in the group's `live-responses-` artifact, then run that group again by hand: a provider down for

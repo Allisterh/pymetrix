@@ -33,6 +33,20 @@ methods are refused unless rho is fixed.
 
 ### Fixed
 
+- **`fred://` reads through FRED's web service when there is an API key, and says what to do when FRED refuses the
+  anonymous download.** Since about 19 December 2026 FRED's site answers its public graph download
+  (`fredgraph.csv`) with "403 Access Denied" to programs, so `Dataset.read("fred://GDPC1")` without a key failed with a
+  bare `HTTP 403 Forbidden`. With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
+  Data → Get data… or one remembered in the keychain) `fred://` now always reads through FRED's official web service
+  (`fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal adjustment and last update,
+  kept as the series' `description`, `units` and `extra["fred"]`); a vintage (`?vintage=`) is ALFRED's real-time period
+  of that day. The values, periods, frequency, missing values, sample limits, names, sources and vintages are the same
+  as by the download. Without a key the download is still tried, and when FRED refuses it (HTTP 403, or an Access
+  Denied page) `fred://` and Get data… raise `FredDownloadRefused`: FRED refused the anonymous download; get a free key
+  and set `FRED_API_KEY` or enter it in Data → Get data… (kept for the session only unless remembered in the keychain).
+  The key is never written to provenance, a cache, a script, a project, a log or an error. ALFRED's vintage download
+  (`alfredgraph.csv`) gets the same treatment. The live FRED checks read with `FRED_API_KEY` and report the anonymous
+  downloads separately, a refusal as skipped.
 - **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
   `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
   coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and

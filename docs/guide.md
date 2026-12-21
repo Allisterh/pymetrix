@@ -1464,6 +1464,18 @@ Dataset.read("sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_
 Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........")  # the UN's SDG database: all 15 dimensions
 ```
 
+**FRED and an API key.** With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
+Data → Get data…, or one remembered in the system keychain) `fred://` reads through FRED's official web service
+(`api.stlouisfed.org`: `fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal
+adjustment and last update, kept as each series' `description`, `units` and `extra["fred"]`). A key, when there is one,
+is always used: the web service is FRED's supported route and gives the metadata. The data, names, sources and vintages
+are the same as by the download; a vintage (`?vintage=`) is ALFRED's real-time period of that one day. Without a key
+pymetrix tries FRED's public graph download (`fredgraph.csv`; ALFRED's `alfredgraph.csv` for a vintage). Since
+December 2026 FRED's site refuses that download to programs (HTTP 403, Access Denied); `fred://` then raises
+`FredDownloadRefused` (a `ConnectionError`) saying so: get a free key at fredaccount.stlouisfed.org/apikeys and set
+`FRED_API_KEY` or enter it in Data → Get data… (kept for the session only, unless **Remember in the system keychain** is
+ticked). The key is never written to a dataset's provenance, a cache, a script, a project, a log or an error message.
+
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the
 provider's titles, and record their source. When the provider says when the data were
 released or updated (the World Bank, Eurostat, the IMF), that date is the series'
@@ -1540,8 +1552,9 @@ keeping only its codes that hold them and the codes chosen. A dimension whose co
 takes codes typed with `+` between them. (Browse series…, in File until 0.1.0a30, did this.)
 
 FRED's search uses its web service, which needs a free API key: set `FRED_API_KEY`, or type it
-in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID needs
-none. A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
+in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID
+uses the key too, through FRED's web service; without one it tries FRED's public download, which FRED now refuses to
+programs (see above). A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
 the project and a result's provenance leave it out, so replaying the step (or opening the project elsewhere) uses
 `FRED_API_KEY` or `connectors.set_api_key` there. Typed code that holds a key as text is recorded with `None` in its
 place, and errors and problem reports show `***` for any key, `api_key=`/`token=` value or Authorization header. Searches are kept for a day and lists of categories, indicators, dataflows and
@@ -2168,8 +2181,9 @@ jobs:
           git push
 ```
 
-Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Reading data from FRED by
-ID needs no key; `read_vintages` and FRED's search do.
+Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Give the job
+`FRED_API_KEY` (as above): `read_vintages` and FRED's search need it, and reading FRED series by ID uses it, since FRED's
+site refuses its public download to programs such as a CI runner.
 
 #### More nowcasting models: quantiles, targeted predictors, weekly data, a mixed-frequency BVAR
 
