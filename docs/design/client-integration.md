@@ -1,6 +1,6 @@
 # Client applications: what they can rely on
 
-> **Status (21 December 2026).** Draft for the owner's review. Nothing here is built yet beyond what is marked
+> **Status (21 December 2026).** Draft for the owner's review; question 1 answered. Nothing here is built yet beyond what is marked
 > *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned macro workbench, a separate application
 > that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
 > build them in. The workbench is the first client in view; the rules are for any.
@@ -18,6 +18,25 @@ plugins mostly do not:
 4. a way to tell, before running anything, whether a saved project or result will work with what is installed.
 
 The issues ask for these, case by case. Doing them case by case risks fourteen slightly different conventions.
+
+## How the workbench calls pymetrix (decided)
+
+*Owner, 21 December 2026:* the workbench imports pymetrix directly in Python, through an integration layer of its
+own, and uses a `Session` for recording and replay. So:
+
+- **The integration layer is the workbench's.** It is the one place the workbench imports pymetrix, and it imports
+  only the stable surface (R1). pymetrix does not ship a facade for it; if the layer finds it needs something
+  outside `STABLE`, that is a gap to add to pymetrix's public surface, not a private import to work around.
+- **Every call the workbench relies on is a recorded call.** Functions decorated `@api("prefix:name")` (*exists*:
+  `pymetrix._api`, exposed to plugins as `pymetrix.extension.api`) are recorded by a session with a stable ID and a
+  schema version, and replay through `Session.script()` and saved projects. Each new function from the issues below
+  gets an `@api` ID, a schema version and a replay test (record, save, reopen, replay, same numbers), as R8 says.
+- **Changes to a recorded call follow the migration rules.** A renamed argument or changed default goes through
+  `call_migration` / `renamed_arguments` (*exists*) and a schema version bump, so a workbench project recorded with
+  one pymetrix version replays, or fails clearly, with the next. A call removed outright (as `growth_at_risk` was in
+  a31, by the owner's choice while nobody used it) is reported by name on opening (R5), never silently skipped.
+- **Recording is off the hot path.** Calls made outside a recording session run as plain functions; the workbench
+  chooses when to record.
 
 ## The rules
 
@@ -54,7 +73,11 @@ default, and the result records the choice in its provenance (*exists*: every re
 official, and institution-specific rules stay in the client. pymetrix supplies the numbers and the evidence
 (calibration, coverage, failed-draw counts), not the judgement.
 
-**R8. Same tests as the rest.** Each addition gets reference tests where an outside answer exists, joins the
+**R8. Replay is tested.** Each addition a client uses is an `@api` call with a schema version, and has a test that
+records it in a session, saves and reopens the project, replays it and gets the same numbers, labels and
+provenance.
+
+**R9. Same tests as the rest.** Each addition gets reference tests where an outside answer exists, joins the
 validation register, and keeps the existing defaults' results unchanged unless the CHANGELOG says otherwise.
 
 ## The issues, in order
@@ -82,9 +105,8 @@ Order 1 can start after a31 with no dependencies. Order 3's draw-based items wai
 
 ## Questions for the owner
 
-1. **How will the workbench call pymetrix?** In the same Python process (import), through a `Session` and its
-   recorded steps, or through the MCP server from another process. The rules hold for all three, but the last two
-   need the session's commands to expose what the issues add.
+1. ~~How will the workbench call pymetrix?~~ Decided: direct imports through the workbench's integration layer,
+   with a `Session` for recording and replay (see above).
 2. **Pinning.** Will the workbench pin an exact pymetrix version, or a range? A range makes R1's version rules the
    contract; a pin makes #21's `capabilities()` less urgent.
 3. **Public or private?** If the workbench is private, nothing in pymetrix should name it: the API is for any client,
