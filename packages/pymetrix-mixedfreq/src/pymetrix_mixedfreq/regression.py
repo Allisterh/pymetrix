@@ -166,15 +166,14 @@ class _Problem:
         if not free:
             return np.zeros(0), self.concentrated(np.zeros(0), y), True
         bounds = [self.bounds(n) for n in free]
-        best: tuple[np.ndarray, float, bool] | None = None
+        runs: list[tuple[np.ndarray, float, bool]] = []
         for x0 in starts if starts is not None else self.starts(y):
             x0 = np.array([min(max(x, lo if lo is not None else x), hi if hi is not None else x) for x, (lo, hi) in zip(x0, bounds)])
             with np.errstate(all="ignore"):
                 res = optimize.minimize(lambda x: -self.concentrated(x, y), x0, method="L-BFGS-B", bounds=bounds,
                                         options={"maxiter": 500})
-            ll = -float(res.fun)
-            if np.isfinite(ll) and (best is None or ll > best[1]):
-                best = (np.asarray(res.x, dtype=float), ll, bool(res.success))
+            runs.append((np.asarray(res.x, dtype=float), -float(res.fun), bool(res.success)))
+        best = _system.best_run(runs)
         if best is None:
             raise SpecificationError("the likelihood could not be evaluated at any starting value: check that the "
                                      "low-frequency values and the regressors cover the same periods")

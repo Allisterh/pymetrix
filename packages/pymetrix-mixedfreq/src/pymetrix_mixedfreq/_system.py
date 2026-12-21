@@ -180,3 +180,15 @@ def concentrated(system: TimeVaryingSystem, y: np.ndarray) -> tuple[float, float
     if not np.isfinite(sigma2) or sigma2 <= 0:
         return -np.inf, sigma2, n
     return -n / 2 * (np.log(2 * np.pi * sigma2) + 1) - logdet / 2, sigma2, n
+
+
+def best_run(runs: list[tuple[np.ndarray, float, bool]]) -> tuple[np.ndarray, float, bool] | None:
+    """The run with the highest log likelihood, from ``(x, loglike, success)`` per start, converged if any run that
+    reached that maximum (to a relative 1e-6) converged: starts that end at the same maximum differ only in far
+    decimals, and which of them comes out on top should not decide whether the estimate converged."""
+    runs = [r for r in runs if np.isfinite(r[1])]
+    if not runs:
+        return None
+    x, ll, _ = max(runs, key=lambda r: r[1])
+    near = ll - 1e-6 * max(1.0, abs(ll))
+    return x, ll, any(ok for _, value, ok in runs if value >= near)

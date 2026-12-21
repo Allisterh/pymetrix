@@ -146,3 +146,14 @@ def test_refusals() -> None:
         MixedFrequencyECM("y ~ x", long_run={"w": 1}).fit(low, high)
     with pytest.raises(SpecificationError, match="lambda_bounds"):
         MixedFrequencyECM("y ~ x", lambda_bounds=(-1, 1)).fit(low, high)
+
+
+def test_convergence_is_judged_at_the_maximum_not_by_which_start_tops_it() -> None:
+    """Starts that reach the same maximum differ in far decimals; a converged one among them makes the fit converged
+    (with SciPy 1.17 on Python 3.11, a non-converged start came out on top by 1e-9 and the fit was reported as not)."""
+    from pymetrix_mixedfreq._system import best_run
+
+    a, b = np.array([0.1]), np.array([0.2])
+    assert best_run([(a, -107.4673167, True), (b, -107.4673166, False)])[1:] == (-107.4673166, True)
+    assert best_run([(a, -110.0, True), (b, -107.0, False)])[1:] == (-107.0, False)  # a lower maximum does not count
+    assert best_run([(a, float("-inf"), True)]) is None
