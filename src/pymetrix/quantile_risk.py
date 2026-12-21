@@ -694,7 +694,7 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
         raise SpecificationError(f"the matched levels {', '.join(f'{m:g}' for m in missing)} are not among the quantiles estimated")
     need = _NPARAMS[fit] - (1 if mode is not None and fit != "interpolated" else 0)
     if len(matched) < need:
-        raise SpecificationError(f"the {_FIT_WORDS[fit]} needs at least {need} matched quantiles; got {len(matched)}"
+        raise SpecificationError(f"{_FIT_WORDS[fit]} needs at least {need} matched quantiles; got {len(matched)}"
                                  + (" (the median is left out by default: give matched=)" if 0.5 in levels else ""))
     if data.time_axis is None or data.kind not in ("time_series", "panel"):
         raise SpecificationError("at_risk needs time series, or a panel of entities over time")
