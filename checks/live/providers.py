@@ -309,6 +309,16 @@ def boc_rt_read() -> str:
     return msg
 
 
+def statcan_rt_read() -> str:
+    data = _read("statcan-rt://GDP?vintage=2020-06-30")  # Canada's real GDP as released on 29 May 2020
+    msg = expect_series(data, names=["gdp"], freq="Q", low=200_000, high=3_000_000, min_obs=200, fields=("label", "source", "units"))
+    day = data.variables["gdp"].extra.get("statcan_release")
+    expect(day == "2020-05-29", f"the release in force on 2020-06-30 is of {day}, expected 2020-05-29")
+    last = str(data.frame["gdp"].dropna().index.max())
+    expect(last == "2020Q1", f"the release of 29 May 2020 ends in {last}, expected 2020Q1")
+    return msg
+
+
 def philly_catalogue() -> str:
     found = _search("philly", "real output")
     expect_found(found, "ROUTPUT", "the RTDSM catalogue's search for 'real output'")
@@ -329,6 +339,7 @@ CHECKS: list[Check] = [
     Check("canada", "Statistics Canada", "read statcan://v41690973 (CPI, 2023)", statcan_read),
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
     Check("canada", "Bank of Canada", "read boc-rt://GDP?vintage=2009-06-30", boc_rt_read),
+    Check("canada", "Statistics Canada", "read statcan-rt://GDP?vintage=2020-06-30", statcan_rt_read),
     Check("ecb", "ECB", "read ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31", ecb_rtd_read),
     Check("bbk", "Bundesbank", "read bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31", bbk_rt_read),
     Check("bbk", "Bundesbank", "read_vintages of bbk-rt://Q.DE.Y.A.AG1.CA010.A.I on two days", bbk_rt_vintages),
@@ -343,6 +354,6 @@ CHECKS: list[Check] = [
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
                 "boc": "canada", "philly": "philly", "ecb-rtd": "ecb",
-                "bbk-rt": "bbk", "oecd-rev": "oecd", "ons-rt": "ons", "boc-rt": "canada"},
+                "bbk-rt": "bbk", "oecd-rev": "oecd", "ons-rt": "ons", "boc-rt": "canada", "statcan-rt": "canada"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly"},
 }

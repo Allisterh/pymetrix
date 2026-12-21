@@ -2113,6 +2113,8 @@ uk = read_vintages("ons-rt://ABMI")                         # the ONS's revision
 Dataset.read("ons-rt://MGDP?vintage=2020-06-30")            # monthly GDP growth as published in June 2020
 ca = read_vintages("boc-rt://GDP")                          # the Bank of Canada's real-time data: Canada's real GDP
 Dataset.read("boc-rt://PCPI?vintage=2009-03-31")            # the CPI as the Bank's staff had it in 2009Q1
+sc = read_vintages("statcan-rt://GDP")                      # Statistics Canada's GDP vintages: every release since 2012
+Dataset.read("statcan-rt://GDP_MONTHLY?vintage=2020-06-30") # monthly GDP as released on 30 June 2020
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
 clear_vintage_cache(older_than=30)            # forget copies over 30 days old (series="GDPC1": one series')
 configure_vintage_cache(max_mb=200)           # a size limit for the session, the oldest copies going first
@@ -2233,6 +2235,17 @@ is dated the quarter's last day (2009Q2's, with history to 2009Q1, on 2009-06-30
 may differ slightly from Statistics Canada's releases: levels in millions of dollars at annual rates, deflators and
 indexes on each vintage's base, rates as fractions (0.056 is 5.6 percent). Cached for a day;
 `Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day.
+`read_vintages("statcan-rt://GDP")` reads Statistics Canada's GDP vintages, with no key: its tables of every release,
+36-10-0431-01 (expenditure-based GDP and its components, quarterly, since 30 November 2012), 36-10-0430-01
+(income-based, the same releases) and 36-10-0491-01 (monthly GDP at basic prices by industry, since 3 March 2015).
+Each release is a vintage, dated the day it came out (StatCan names it so). `pymetrix.ext.statcan_rt.SERIES` names
+the usual series (GDP, GDP_NOMINAL, HOUSEHOLD_CONSUMPTION, INVESTMENT, EXPORTS, GDP_INCOME, COMPENSATION, GDP_MONTHLY,
+INDUSTRIAL_PRODUCTION and others); any series of the three tables is read by its table and its coordinate without the
+release, the members' numbers in the order of the table's dimensions (`statcan-rt://36100431/1.1.1.10`, gross fixed
+capital formation in chained dollars, SAAR; read under the name `statcan_36100431_1_1_1_10`). Values in chained
+dollars are on each release's base year (2007, 2012, then 2017), as published. Two requests (the table's description,
+then every release at once), cached for a day; `Dataset.read("statcan-rt://GDP?vintage=2020-06-30")` reads the
+release in force on a day.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and
 `configure_vintage_cache(max_mb=)` keeps the cache under a size limit for the session (none by default). A `VintageTable` gives each period's first, k-th and latest
 release; with `vintages=` a backtest uses on each day the vintage in force then, recomputing series derived from
@@ -2243,7 +2256,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://` or `boc-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://`, `boc-rt://` or `statcan-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).

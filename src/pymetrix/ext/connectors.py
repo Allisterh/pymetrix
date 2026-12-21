@@ -632,4 +632,5 @@ from . import bbk_rt  # noqa: E402,F401  (bbk-rt://: the Bundesbank's real-time 
 from . import oecd_rev  # noqa: E402,F401  (oecd-rev://: the OECD's revisions database, monthly editions since 1999)
 from . import ons_rt  # noqa: E402,F401  (ons-rt://: the ONS's revisions triangles)
 from . import boc_rt  # noqa: E402,F401  (boc-rt://: the Bank of Canada's real-time data, its staff projections' history)
+from . import statcan_rt  # noqa: E402,F401  (statcan-rt://: Statistics Canada's GDP vintages)
 from . import catalogues  # noqa: E402,F401  (their catalogues, for Data → Get data…: pymetrix.catalogues)

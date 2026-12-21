@@ -159,6 +159,12 @@ without an intercept. See Changed and Fixed.
   or 1980s. Each projection's forecasts are left out and it is dated its quarter's last day.
   `Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day; cached for a day; Vintages from
   ALFRED… takes a `boc-rt://` address.
+- **Statistics Canada's GDP vintages.** `read_vintages("statcan-rt://GDP")` reads every release of Canada's GDP
+  since November 2012 from StatCan's vintage tables (expenditure-based and income-based, quarterly; monthly GDP by
+  industry since March 2015), with no key, into the same `VintageTable`, each release dated the day it came out: the
+  usual series by name (`statcan_rt.SERIES`: GDP, GDP_NOMINAL, the components, GDP_INCOME, GDP_MONTHLY, ...), any
+  other by its table and coordinate (`statcan-rt://36100431/1.1.1.10`). `Dataset.read("statcan-rt://GDP?vintage=2020-06-30")`
+  reads the release in force on a day; cached for a day; Vintages from ALFRED… takes a `statcan-rt://` address.
 
 - **A newer version, in the app:** once a day, when it opens, the desktop app asks pypi.org in the background whether
   a newer pymetrix or installed plugin is out (only the plain request for each package's page: nothing about you or
