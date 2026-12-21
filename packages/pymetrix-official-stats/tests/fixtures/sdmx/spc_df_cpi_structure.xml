@@ -1,0 +1,295 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--NSI Web Service v10.11.6.0--><message:Structure xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:structure="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure" xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common">
+  <message:Header>
+    <message:ID>IDREF43118</message:ID>
+    <message:Test>false</message:Test>
+    <message:Prepared>2026-12-20T19:34:38.0104815+00:00</message:Prepared>
+    <message:Sender id="Unknown"/>
+    <message:Receiver id="Unknown"/>
+  </message:Header>
+  <message:Structures>
+    <structure:Dataflows>
+      <structure:Dataflow id="DF_CPI" agencyID="SPC" version="3.2" isFinal="false">
+        <common:Name xml:lang="en">Consumer Price Index (Inflation rate and Index)</common:Name>
+        <common:Description xml:lang="en">The Consumer Price Index (CPI) measures the prices of a representative basket of goods and services purchased by typical households. The fixed basket is weighted to reflect typical spending patterns and is updated periodically to account for changes in household consumption habits. The CPI is commonly used as a social and economic indicator and measure of inflation
+by governments, as well as businesses and other organisations.</common:Description>
+        <structure:Structure>
+          <Ref id="DSD_CPI" version="3.2" agencyID="SPC" package="datastructure" class="DataStructure"/>
+        </structure:Structure>
+      </structure:Dataflow>
+    </structure:Dataflows>
+    <structure:Codelists>
+      <structure:Codelist id="CL_COM_FREQ" agencyID="SPC" version="1.0" isFinal="false">
+        <common:Name xml:lang="en">Common codelist for data frequencies</common:Name>
+        <structure:Code id="A">
+          <common:Name xml:lang="en">Annual</common:Name>
+          </structure:Code>
+        <structure:Code id="Q">
+          <common:Name xml:lang="en">Quarterly</common:Name>
+          </structure:Code>
+        <structure:Code id="M">
+          <common:Name xml:lang="en">Monthly</common:Name>
+          </structure:Code>
+        </structure:Codelist>
+      <structure:Codelist id="CL_COM_GEO_AREA" agencyID="SPC" version="3.0" isFinal="false">
+        <common:Name xml:lang="en">Common flat codelist for geographical areas</common:Name>
+        <structure:Code id="FJ">
+          <common:Name xml:lang="en">Fiji</common:Name>
+          </structure:Code>
+        <structure:Code id="PG">
+          <common:Name xml:lang="en">Papua New Guinea</common:Name>
+          </structure:Code>
+        <structure:Code id="WS">
+          <common:Name xml:lang="en">Samoa</common:Name>
+          </structure:Code>
+        <structure:Code id="TO">
+          <common:Name xml:lang="en">Tonga</common:Name>
+          </structure:Code>
+        </structure:Codelist>
+      <structure:Codelist id="CL_COM_OBS_STATUS" agencyID="SPC" version="1.1" isFinal="false">
+        <common:Name xml:lang="en">Common codelist for observation statuses</common:Name>
+        <structure:Code id="A">
+          <common:Name xml:lang="en">Normal value</common:Name>
+          </structure:Code>
+        <structure:Code id="E">
+          <common:Name xml:lang="en">Estimated value</common:Name>
+          </structure:Code>
+        <structure:Code id="P">
+          <common:Name xml:lang="en">Provisional value</common:Name>
+          </structure:Code>
+        </structure:Codelist>
+      <structure:Codelist id="CL_COM_PACCOICOP20" agencyID="SPC" version="1.0" isFinal="false">
+        <common:Name xml:lang="en">Codelist for PACCOICOP 2020 classification</common:Name>
+        <structure:Code id="_T">
+          <common:Name xml:lang="en">Total</common:Name>
+          </structure:Code>
+        <structure:Code id="01">
+          <common:Name xml:lang="en">Food and non-alcoholic beverages</common:Name>
+          </structure:Code>
+        <structure:Code id="02">
+          <common:Name xml:lang="en">Alcoholic beverages, tobacco and narcotics</common:Name>
+          </structure:Code>
+        </structure:Codelist>
+      <structure:Codelist id="CL_COM_UNIT_MEASURE" agencyID="SPC" version="1.0" isFinal="false">
+        <common:Name xml:lang="en">Common codelist for units of measure</common:Name>
+        <structure:Code id="PERCENT">
+          <common:Name xml:lang="en">percent</common:Name>
+          </structure:Code>
+        <structure:Code id="INDEX">
+          <common:Name xml:lang="en">index</common:Name>
+          </structure:Code>
+        </structure:Codelist>
+      <structure:Codelist id="CL_COM_UNIT_MULT" agencyID="SPC" version="1.1" isFinal="false">
+        <common:Name xml:lang="en">Common codelist for unit multipliers</common:Name>
+        <structure:Code id="0">
+          <common:Name xml:lang="en">Units</common:Name>
+          </structure:Code>
+        <structure:Code id="3">
+          <common:Name xml:lang="en">Thousands</common:Name>
+          </structure:Code>
+        </structure:Codelist>
+      <structure:Codelist id="CL_CPI_INDICATORS" agencyID="SPC" version="3.0" isFinal="false">
+        <common:Name xml:lang="en">Codelist for consumer prices indicators</common:Name>
+        <structure:Code id="INF">
+          <common:Name xml:lang="en">Inflation rate</common:Name>
+          </structure:Code>
+        <structure:Code id="IDX">
+          <common:Name xml:lang="en">Index</common:Name>
+          </structure:Code>
+        <structure:Code id="WGT">
+          <common:Name xml:lang="en">Weight</common:Name>
+          </structure:Code>
+      </structure:Codelist>
+    </structure:Codelists>
+    <structure:Concepts>
+      <structure:ConceptScheme id="CS_COMMON" agencyID="SPC" version="2.0" isFinal="false">
+        <common:Name xml:lang="en">Common concepts for SPC .Stat data</common:Name>
+        <structure:Concept id="TIME_PERIOD">
+          <common:Name xml:lang="en">Time</common:Name>
+          </structure:Concept>
+        <structure:Concept id="FREQ">
+          <common:Name xml:lang="en">Frequency</common:Name>
+          </structure:Concept>
+        <structure:Concept id="OBS_VALUE">
+          <common:Name xml:lang="en">Observation value</common:Name>
+          </structure:Concept>
+        <structure:Concept id="OBS_SATUS">
+          <common:Name xml:lang="en">Observation Status</common:Name>
+          </structure:Concept>
+        <structure:Concept id="UNIT_MEASURE">
+          <common:Name xml:lang="en">Unit of measure</common:Name>
+          </structure:Concept>
+        <structure:Concept id="UNIT_MULT">
+          <common:Name xml:lang="en">Unit multiplier</common:Name>
+          </structure:Concept>
+        <structure:Concept id="BASE_PER">
+          <common:Name xml:lang="en">Base period</common:Name>
+          </structure:Concept>
+        <structure:Concept id="COMMENT">
+          <common:Name xml:lang="en">Comment</common:Name>
+          </structure:Concept>
+        <structure:Concept id="GEO_PICT">
+          <common:Name xml:lang="en">Pacific Island Countries and territories</common:Name>
+          </structure:Concept>
+        <structure:Concept id="INDICATOR">
+          <common:Name xml:lang="en">Indicator</common:Name>
+          </structure:Concept>
+        <structure:Concept id="COMMODITY">
+          <common:Name xml:lang="en">Commodity</common:Name>
+          </structure:Concept>
+        </structure:ConceptScheme>
+    </structure:Concepts>
+    <structure:DataStructures>
+      <structure:DataStructure id="DSD_CPI" agencyID="SPC" version="3.2" isFinal="false">
+        <common:Name xml:lang="en">Data structure definition for consummer prices</common:Name>
+        <structure:DataStructureComponents>
+          <structure:DimensionList id="DimensionDescriptor">
+            <structure:Dimension id="FREQ" position="1">
+              <structure:ConceptIdentity>
+                <Ref id="FREQ" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_COM_FREQ" version="1.0" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+              </structure:LocalRepresentation>
+            </structure:Dimension>
+            <structure:Dimension id="GEO_PICT" position="2">
+              <structure:ConceptIdentity>
+                <Ref id="GEO_PICT" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_COM_GEO_AREA" version="3.0" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+                <structure:EnumerationFormat textType="String"/>
+              </structure:LocalRepresentation>
+            </structure:Dimension>
+            <structure:Dimension id="INDICATOR" position="3">
+              <structure:ConceptIdentity>
+                <Ref id="INDICATOR" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_CPI_INDICATORS" version="3.0" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+              </structure:LocalRepresentation>
+            </structure:Dimension>
+            <structure:Dimension id="COMMODITY" position="4">
+              <structure:ConceptIdentity>
+                <Ref id="COMMODITY" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_COM_PACCOICOP20" version="1.0" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+              </structure:LocalRepresentation>
+            </structure:Dimension>
+            <structure:TimeDimension id="TIME_PERIOD" position="5">
+              <structure:ConceptIdentity>
+                <Ref id="TIME_PERIOD" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:TextFormat textType="ObservationalTimePeriod"/>
+              </structure:LocalRepresentation>
+            </structure:TimeDimension>
+          </structure:DimensionList>
+          <structure:AttributeList id="AttributeDescriptor">
+            <structure:Attribute id="OBS_STATUS" assignmentStatus="Conditional">
+              <structure:ConceptIdentity>
+                <Ref id="OBS_SATUS" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_COM_OBS_STATUS" version="1.1" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+                <structure:EnumerationFormat textType="String"/>
+              </structure:LocalRepresentation>
+              <structure:AttributeRelationship>
+                <structure:PrimaryMeasure>
+                  <Ref id="OBS_VALUE"/>
+                </structure:PrimaryMeasure>
+              </structure:AttributeRelationship>
+            </structure:Attribute>
+            <structure:Attribute id="UNIT_MULT" assignmentStatus="Conditional">
+              <structure:ConceptIdentity>
+                <Ref id="UNIT_MULT" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_COM_UNIT_MULT" version="1.1" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+                <structure:EnumerationFormat textType="String"/>
+              </structure:LocalRepresentation>
+              <structure:AttributeRelationship>
+                <structure:Dimension>
+                  <Ref id="GEO_PICT"/>
+                </structure:Dimension>
+                <structure:Dimension>
+                  <Ref id="INDICATOR"/>
+                </structure:Dimension>
+              </structure:AttributeRelationship>
+            </structure:Attribute>
+            <structure:Attribute id="UNIT_MEASURE" assignmentStatus="Conditional">
+              <structure:ConceptIdentity>
+                <Ref id="UNIT_MEASURE" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:Enumeration>
+                  <Ref id="CL_COM_UNIT_MEASURE" version="1.0" agencyID="SPC" package="codelist" class="Codelist"/>
+                </structure:Enumeration>
+              </structure:LocalRepresentation>
+              <structure:AttributeRelationship>
+                <structure:Dimension>
+                  <Ref id="INDICATOR"/>
+                </structure:Dimension>
+                <structure:Dimension>
+                  <Ref id="GEO_PICT"/>
+                </structure:Dimension>
+              </structure:AttributeRelationship>
+            </structure:Attribute>
+            <structure:Attribute id="BASE_PER" assignmentStatus="Conditional">
+              <structure:ConceptIdentity>
+                <Ref id="BASE_PER" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:TextFormat textType="String" maxLength="30"/>
+              </structure:LocalRepresentation>
+              <structure:AttributeRelationship>
+                <structure:Dimension>
+                  <Ref id="GEO_PICT"/>
+                </structure:Dimension>
+                <structure:Dimension>
+                  <Ref id="INDICATOR"/>
+                </structure:Dimension>
+              </structure:AttributeRelationship>
+            </structure:Attribute>
+            <structure:Attribute id="OBS_COMMENT" assignmentStatus="Conditional">
+              <structure:ConceptIdentity>
+                <Ref id="COMMENT" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:TextFormat textType="String" maxLength="500"/>
+              </structure:LocalRepresentation>
+              <structure:AttributeRelationship>
+                <structure:PrimaryMeasure>
+                  <Ref id="OBS_VALUE"/>
+                </structure:PrimaryMeasure>
+              </structure:AttributeRelationship>
+            </structure:Attribute>
+          </structure:AttributeList>
+          <structure:MeasureList id="MeasureDescriptor">
+            <structure:PrimaryMeasure id="OBS_VALUE">
+              <structure:ConceptIdentity>
+                <Ref id="OBS_VALUE" maintainableParentID="CS_COMMON" maintainableParentVersion="2.0" agencyID="SPC" package="conceptscheme" class="Concept"/>
+              </structure:ConceptIdentity>
+              <structure:LocalRepresentation>
+                <structure:TextFormat textType="Double"/>
+              </structure:LocalRepresentation>
+            </structure:PrimaryMeasure>
+          </structure:MeasureList>
+        </structure:DataStructureComponents>
+      </structure:DataStructure>
+    </structure:DataStructures>
+    </message:Structures>
+</message:Structure>

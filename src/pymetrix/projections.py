@@ -70,7 +70,9 @@ def _equation(text: str) -> Equation:
     stand without ``x``, and the shock may be a sum in parentheses, as meant."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", FormulaWarning)
-        return Equation(text)
+        equation = Equation(text)
+    object.__setattr__(equation, "_formula_notes", ())  # nor in its fits' provenance
+    return equation
 
 
 def _term(text: str, lag: int = 0) -> str:

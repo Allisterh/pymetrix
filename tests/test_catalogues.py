@@ -48,6 +48,9 @@ ROUTES = [  # (a pattern in the URL, the fixture): the first that matches answer
     ("fred/series/search", lambda url: CAT / "fred_series_search_page2.json" if "offset=2&" in url else SEARCH / "fred_series_search.json"),
     ("fred/series/vintagedates?series_id=UNRATE&", CAT / "fred_vintagedates_unrate.json"),
     ("fred/series?series_id=UNRATE&", CAT / "fred_series_unrate.json"),
+    ("fred/series/observations?series_id=UNRATE&", FIX / "fred_api_unrate_observations.json"),  # fred:// with a key
+    ("fred/series/observations?series_id=GDPC1&", FIX / "fred_api_gdpc1_observations.json"),
+    ("fred/series?series_id=GDPC1&", FIX / "fred_api_gdpc1_series.json"),
     ("fred/category/children?category_id=0&", SEARCH / "fred_category_children_0.json"),
     ("fred/category/children?category_id=32447&", SEARCH / "fred_category_children_32447.json"),
     ("fred/category/series?category_id=32447&", SEARCH / "fred_category_series_32447.json"),
@@ -464,8 +467,9 @@ def test_a_key_is_kept_only_in_the_keychain_never_in_the_cache_or_the_project(ne
             assert KEY not in path.read_text(encoding="utf-8", errors="replace"), path
     assert all(KEY not in str(e) for e in C.cache_entries())
     s = Session()
-    s.run(LoadFromConnector("fred", "UNRATE", name="u"))
-    assert KEY not in s.script()
+    s.run(LoadFromConnector("fred", "UNRATE", name="u"))  # with a key: through FRED's web service
+    assert any("fred/series/observations?series_id=UNRATE&" in url for url in net)
+    assert KEY not in s.script() and KEY not in repr(s["u"].variables) and KEY not in repr(s["u"].meta)
     project = save_project(s, tmp_path / "p.pymetrix")
     assert KEY.encode() not in project.read_bytes()
     C.forget_api_key("fred")

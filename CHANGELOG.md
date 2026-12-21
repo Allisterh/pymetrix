@@ -179,6 +179,13 @@
 - **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
   `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
   methods still need three.
+- **SDMX output from the official-statistics plugin.** With `pip install "pymetrix-official-stats[sdmx]"`,
+  `pymetrix_official_stats.sdmx` reads an office's SDMX data structure and code lists (`read_structure`), turns a
+  compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure (`validate`: codes outside
+  their code lists, empty or missing dimensions, observations that are not numbers, periods that do not match the
+  frequency, duplicate keys) and writes SDMX-CSV 1.0 or 2.0 and SDMX-ML 2.1 or 3.0 (`write_sdmx`), through pysdmx
+  (the BIS's library, Apache-2.0). Core's SDMX reading is unchanged; `docs/design/pysdmx-trial.md` compares the two
+  and recommends pysdmx in the plugin only.
 
 - **`benchmarks/disaggregation_speed.py`:** time and peak memory of every disaggregation method for 20 years over 80
   quarters and 30 years over 360 months.
@@ -199,10 +206,83 @@ says which rule applied. Scripts written by the dialog keep `conversion='sum'` e
 refusing a series with no measure; that would have broken nearly every call, so it is summed, with the reason
 recorded.) `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
 by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
-methods are refused unless rho is fixed.
+methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
+does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
+were left out, or cut to whole numbers when the bounds were known only as the program ran), and leave the loop's
+variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
+`params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
+p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
+`sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
+checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
+ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
+Changed and Fixed.
+
+### Changed
+
+- **Get data searches within a DBnomics dataset.** Choosing a dataset in the tree, or a dimension, code or series
+  inside one, or opening a dataset found, sets DBnomics' Source facet to that dataset (`DBnomicsCatalogue.source_of`,
+  which the dialog did not use), so a search then finds the dataset's series rather than every provider's datasets;
+  a provider, or Source All datasets, searches them all again. Before, only code could search one dataset
+  (`search(text, {"source": "IMF/CPI"})`). Tested on recorded responses only.
+- **Every product `a*b` in a formula says what it is.** `a*b` stays one regressor, the product alone; R's `a*b` is
+  `a + b + a:b`. A `FormulaWarning` now says so for every product of two series, not only one whose factors are
+  missing from the formula, and names how to write R's meaning (`a + b + a*b`). The note is kept in each fit's
+  provenance (`fit.provenance.warnings`), so the summary's Warnings line, the result's window in the app and reports
+  show it, as a sum in parentheses `(a + b)` now does too. Estimates are unchanged. The guide has a section on it
+  (Products and sums in a formula).
+- **`params.interval()` follows the summary's distribution, everywhere:** Student's t on the residual degrees of
+  freedom where the summary's p-values use t (least squares, quantile and robust regression, MIDAS, a statsmodels
+  result that reports t), the normal elsewhere. MIDAS used the normal. Checked against statsmodels' `conf_int` for
+  OLS, QuantReg and Logit. The guide's "(normal critical values)" is replaced by the rule.
+- **EViews programs (pymetrix-eviews): `for` loops step as EViews's reference says.** The body runs with the start
+  value unless it is already past the end, and the loop stops once the variable is past the end; after the loop the
+  variable holds one step past the last value, the start value when the loop ran zero times, and its value at
+  `exitloop`. The script sets that value after the loop (`i = 4  # as EViews leaves it after the loop`). Bounds and
+  steps that are not whole numbers are translated (`for !x = 0.5 to 2` runs 0.5 and 1.5; `step 0.25`), known when
+  translating or only as the program runs, with `eviews_loops.Steps(start, end, step)`, which counts start + k × step
+  without rounding drift. `eviews_loops.whole` stays for scripts translated before. Needs pymetrix 0.1.0a31, whose
+  script writer puts that line after the loop's body.
+- **EViews programs (pymetrix-eviews): division by zero gives NA.** In a series made or a statistic taken, `a/b`
+  becomes `iif(b == 0, na, a/b)` (`series q = x/(x > 3)` → `q="iif((x > 3) == 0, na, x/(x > 3))"`), so the
+  translation gives NA where EViews does; a divisor that is a nonzero number stays as written. pymetrix's own
+  expressions are unchanged (`x/0` is inf). An estimated equation's terms keep the note on the difference.
 
 ### Fixed
 
+- **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
+  quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
+  on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
+  agree (slightly wider: 1.6500 rather than 1.6449 at 90% with 298 residual degrees of freedom). Checked against statsmodels'
+  `QuantReg.conf_int`.
+- **A superior predictive ability test records its chosen outturn in its provenance.** With Outturn chosen, the
+  result's details said which outturn the losses use but its provenance did not; `provenance.spec["outturn"]` now
+  does, as a backtest rescored on a common outturn records it.
+- **`fred://` reads through FRED's web service when there is an API key, and says what to do when FRED refuses the
+  anonymous download.** Since about 19 December 2026 FRED's site answers its public graph download
+  (`fredgraph.csv`) with "403 Access Denied" to programs, so `Dataset.read("fred://GDPC1")` without a key failed with a
+  bare `HTTP 403 Forbidden`. With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
+  Data → Get data… or one remembered in the keychain) `fred://` now always reads through FRED's official web service
+  (`fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal adjustment and last update,
+  kept as the series' `description`, `units` and `extra["fred"]`); a vintage (`?vintage=`) is ALFRED's real-time period
+  of that day. The values, periods, frequency, missing values, sample limits, names, sources and vintages are the same
+  as by the download. Without a key the download is still tried, and when FRED refuses it (HTTP 403, or an Access
+  Denied page) `fred://` and Get data… raise `FredDownloadRefused`: FRED refused the anonymous download; get a free key
+  and set `FRED_API_KEY` or enter it in Data → Get data… (kept for the session only unless remembered in the keychain).
+  The key is never written to provenance, a cache, a script, a project, a log or an error. ALFRED's vintage download
+  (`alfredgraph.csv`) gets the same treatment. The live FRED checks read with `FRED_API_KEY` and report the anonymous
+  downloads separately, a refusal as skipped.
+- **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
+  queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
+  own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
+  PySide6 6.6 a plain function's queued call is posted elsewhere); what the app offers is unchanged.
+- **Diebold-Mariano on nowcast backtests allows for overlapping errors.** `scores()` and `compare()` ran the test with
+  horizon 1 at every number of days, so a forecast made in the quarter before its target (2 quarters ahead: with the
+  default `days=(-180, 30)`, every day up to about 90 days before the quarter's end) ignored the overlap of
+  consecutive quarters' errors. The test now uses h, the quarters ahead (at most, at that number of days): h − 1 lags
+  in the variance and h in the Harvey-Leybourne-Newbold correction. `as_backtest().compare(...)` refused every horizon
+  of 0 days or less ("the horizon must be 1 or more") and would have taken a positive number of days as the lags; the
+  `Backtest` it gives now has a `steps` column of quarters ahead, which `compare`'s tests use. `quarters_ahead` is in
+  `pymetrix.nowcast_backtest`.
 - **Backtests and dynamic forecasts of a shrinkage fit with a transformed left-hand side.** A `Lasso`, `Ridge` or
   `ElasticNet` fit of an equation such as `dlog(c) ~ dlog(c)[-1]` is forecast dynamically by simulation, which drew the
   coefficients from their covariance; a shrinkage fit has none (no standard errors), so its dynamic forecasts and

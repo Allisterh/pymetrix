@@ -2237,7 +2237,10 @@ add_topic("data-connectors", "Data connectors", """
 
     FRED's search needs an API key (free from FRED): set FRED_API_KEY, or type it in Get
     data, where it is kept for the session (or, ticked, in the system keychain). Reading
-    FRED series by ID needs none.
+    FRED series by ID uses the key too, through FRED's web service, which also gives each
+    series' title, units and frequency. Without a key pymetrix tries FRED's public
+    download, which FRED's site now refuses to programs (HTTP 403, Access Denied): the
+    error then says to get a free key and set FRED_API_KEY or enter it here.
     Searches are kept on disk for a day and lists of categories, indicators, dataflows
     and structures for a week (in ~/.pymetrix/cache/connectors), so browsing again is
     quick; tick "Ask again" to skip them. A key is never written there.
@@ -4212,7 +4215,8 @@ add_topic("diagnostic-tests", "Specification and diagnostic tests", """
     normality (Jarque-Bera), functional form (RESET) and stability (Chow, CUSUM).
 
     Breusch-Godfrey's auxiliary regression uses the equation's own regressors, so an
-    equation without a constant has none there either; statsmodels always adds one.
+    equation without a constant has none there either, and its R-squared is uncentred
+    (the score form, as Stata after regress, noconstant); statsmodels always adds one.
     Tick "Add a constant to the auxiliary regression" (auxiliary_constant=True) for
     statsmodels' number; with a constant in the equation the two agree. Its result gives
     the F form beside n R-squared (the lags' coefficients jointly zero in the auxiliary

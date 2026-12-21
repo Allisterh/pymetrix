@@ -53,32 +53,48 @@ def _shown(e: Expr) -> str:
     return f"({e})" if isinstance(e, BinOp) and e.op not in "*/^" else str(e)
 
 
-def _formula_warnings(text: str, terms: Sequence[Term]) -> None:
-    """Warn of the two terms a linear-form equation reads unlike R's formulas (``FormulaWarning``): a product
-    ``a*b`` is that one regressor, without ``a`` and ``b`` (R's ``a*b`` adds them), and ``(a + b)`` in parentheses is
-    one regressor, their sum, with one coefficient. Neither is an error: both are sometimes what is meant."""
-    import warnings
-
-    from ..errors import FormulaWarning
-
+def _formula_notes(text: str, terms: Sequence[Term]) -> list[str]:
+    """The notes on terms a linear-form equation reads unlike R's formulas: every product ``a*b`` is that one
+    regressor, the product alone (R's ``a*b`` is ``a + b + a:b``, which pymetrix writes ``a + b + a*b``), and
+    ``(a + b)`` in parentheses is one regressor, their sum, with one coefficient. Neither is an error: both are
+    sometimes what is meant. Warned when the equation is made and kept in each fit's provenance (``Equation.fit``)."""
+    notes = []
     labels = {t.label for t in terms}
     for t in terms:
         e = t.expr
         if isinstance(e, BinOp) and e.op == "*":
             factors = [f for f in _factors(e) if f.variables()]
+            if len(factors) < 2:  # a number times a series is one series
+                continue
+            shown = list(dict.fromkeys(_shown(f) for f in factors))
             missing = [_shown(f) for f in factors if str(f) not in labels]
-            if len(factors) > 1 and missing:
+            r_meaning = f"{' + '.join(shown)} + {':'.join(shown)}"
+            if missing:
                 named = missing[0] if len(missing) == 1 else f"{', '.join(missing[:-1])} and {missing[-1]}"
-                warnings.warn(
+                notes.append(
                     f"{t.label} in {text!r} is one regressor, the product, without {named} on "
-                    f"{'its' if len(missing) == 1 else 'their'} own (R's a*b also adds a + b): to estimate the "
-                    f"interaction with its main effects, write {' + '.join(dict.fromkeys(_shown(f) for f in factors))} "
-                    f"+ {t.label}", FormulaWarning, stacklevel=5)
+                    f"{'its' if len(missing) == 1 else 'their'} own; in R, {t.label} means {r_meaning} (the main "
+                    f"effects and the product): for that, write {' + '.join(shown)} + {t.label}")
+            else:
+                notes.append(f"{t.label} in {text!r} is one regressor, the product alone (in R, {t.label} means "
+                             f"{r_meaning}; here the main effects are already in the formula, so the fit is the same)")
         elif isinstance(e, BinOp) and e.op in "+-" and e.grouped and not e.source and e.left.variables() \
                 and e.right.variables() and f"({t.label})".replace(" ", "") in text.replace(" ", ""):  # as written
-            warnings.warn(f"({t.label}) in {text!r} is one regressor, the {'sum' if e.op == '+' else 'difference'}, "
-                          f"with one coefficient: write {t.label} without the parentheses to give each its own",
-                          FormulaWarning, stacklevel=5)
+            notes.append(f"({t.label}) in {text!r} is one regressor, the {'sum' if e.op == '+' else 'difference'}, "
+                         f"with one coefficient: write {t.label} without the parentheses to give each its own")
+    return notes
+
+
+def _formula_warnings(text: str, terms: Sequence[Term]) -> tuple[str, ...]:
+    """Warn of each of ``_formula_notes`` (``FormulaWarning``) and return them, for the fits to keep."""
+    import warnings
+
+    from ..errors import FormulaWarning
+
+    notes = tuple(_formula_notes(text, terms))
+    for note in notes:
+        warnings.warn(note, FormulaWarning, stacklevel=5)
+    return notes
 
 
 @dataclass(frozen=True, eq=False)
@@ -197,7 +213,7 @@ class Equation:
         labels = [t.label for t in terms]
         if len(set(labels)) != len(labels):
             raise ExpressionError(f"repeated terms in {self.text!r}")
-        _formula_warnings(self.text, terms)
+        object.__setattr__(self, "_formula_notes", _formula_warnings(self.text, terms))  # kept in each fit's provenance
         object.__setattr__(self, "terms", tuple(terms))
         object.__setattr__(self, "intercept", intercept and not fes)
         object.__setattr__(self, "fixed_effects", tuple(fes))
@@ -305,6 +321,8 @@ class Equation:
             from .forecast_paths import store_levels
 
             store_levels(fit, data)
+        notes = tuple(f"FormulaWarning: {n}" for n in getattr(self, "_formula_notes", ()))  # how the formula reads (a*b)
+        caught = [*notes, *(w for w in caught if w not in notes)]
         if caught and getattr(fit, "provenance", None) is not None:  # warnings belong to the result, not just the console
             new = tuple(w for w in caught if w not in fit.provenance.warnings)  # a backend adapter may have recorded some already
             object.__setattr__(fit, "provenance", replace(fit.provenance, warnings=(*fit.provenance.warnings, *new)))
