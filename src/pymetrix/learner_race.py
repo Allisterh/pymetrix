@@ -11,6 +11,8 @@ for equal accuracy, and pooled.
                  combine="inverse_mse", anchor="ols", guard_loss=3)
     learner_race(formula, data, origins, tune={"elastic net": {"alpha": [0.01, 0.1, 1], "l1_ratio": [0.2, 0.8]}})
     race.settings["elastic net"]    # the settings chosen at each origin, on the data up to it only
+    learner_race("gdp ~ ...", data, origins, learners={**default_learners(), "AR(1)": SARIMA(series="gdp")},
+                 benchmark="AR(1)", anchor="AR(1)")   # an AR(1) by maximum likelihood as benchmark and anchor
 
 **The race.** Each learner (a name and an estimation method; None is least squares) is fitted on ``data`` with the
 same equation, then backtested over ``origins`` (``backtest``: re-estimated at each origin on the periods up to it,
@@ -18,6 +20,13 @@ then forecasting ``horizon`` periods ahead; with ``window``, on the last ``windo
 re-estimation runs the learner afresh, so settings the method chooses for itself (a penalty left to cross-validation)
 are chosen again on that origin's periods: the record is what the learner would have forecast at the time, given the
 data as they are now (pseudo-real time; ``backtest`` with ``vintages`` is the real-time form, one learner at a time).
+
+**Forecasting models** join the race beside the learners: an entry with its own ``fit(data, span)`` (``SARIMA``,
+exponential smoothing, the theta method) is fitted to the series the equation explains, which must then be the
+equation's left-hand side as written, and backtested on the same origins. ``SARIMA(series=...)`` with its default
+order (1, 0, 0) is the AR(1) with a constant by exact maximum likelihood, the usual benchmark and anchor (IMFNow's is
+R's ``arima`` of the same model). A model's settings are not searched, and ``predict`` gives its one-step
+predictions within its sample.
 
 **The ranking** is by RMSE at ``horizon`` over the targets every learner forecast, so all are judged on the same
 outcomes. A learner is a **near tie** with the best when its RMSE is within one standard error of the best one's (the
@@ -56,7 +65,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import SpecificationError
+from .errors import NotSupportedError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -72,6 +81,20 @@ def default_learners(seed: int = 0) -> dict[str, Any]:
 
     return {"ols": None, "elastic net": ElasticNet(), "random forest": RandomForest(seed=seed), "boosted trees": GradientBoosting(seed=seed),
             "nearest neighbours": NearestNeighbours()}
+
+
+def _prediction(fit: Any, data: Dataset, span: tuple[Any, Any]) -> pd.Series:
+    """A race entry's predictions over ``span``: an equation's with the regressors as observed; a forecasting model's
+    one-step-ahead predictions within its sample (``fitted``), missing beyond it and for a model without them."""
+    if hasattr(fit, "spec") and not hasattr(fit, "equation"):
+        freq = data.frame.index.freq
+        periods = pd.period_range(pd.Period(str(span[0]), freq=freq), pd.Period(str(span[1]), freq=freq), freq=freq)
+        try:
+            fitted = pd.Series(fit.fitted)
+        except NotSupportedError:
+            return pd.Series(np.nan, index=periods)
+        return fitted.reindex(periods)
+    return fit.predict(data, span)
 
 
 def _rmse_se(errors: np.ndarray) -> tuple[float, float]:
@@ -117,7 +140,7 @@ class LearnerRace:
     def predict(self, data: Dataset, span: tuple[Any, Any]) -> pd.DataFrame:
         """Each learner's prediction over ``span`` (its fit on the whole sample, the regressors as observed) and the
         combination's: the learners' predictions with the weights of the latest origin at ``horizon``."""
-        frame = pd.DataFrame({name: fit.predict(data, span) for name, fit in self.fits.items()})
+        frame = pd.DataFrame({name: _prediction(fit, data, span) for name, fit in self.fits.items()})
         if self.combination is not None and self.combination.weights is not None and len(self.combination.weights):
             w = self.combination.weights
             w = w[(w["variable"] == self.variable) & (w["horizon"] == self.horizon)]
@@ -197,8 +220,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                  mcs: bool = True, span: tuple[Any, Any] | None = None, seed: int = 0,
                  tune: Mapping[str, Mapping[str, Any]] | None = None, tune_cv: str = "expanding", retune_every: int = 1,
                  workers: int = 1) -> LearnerRace:
-    """Fit each of ``learners`` (name: method; None is least squares; default ``default_learners(seed)``) to
-    ``formula`` on ``data`` (over ``span``), backtest each over ``origins`` at up to ``horizon`` periods ahead
+    """Fit each of ``learners`` (name: method; None is least squares; or a forecasting model such as ``SARIMA`` of the
+    equation's outcome; default ``default_learners(seed)``) to ``formula`` on ``data`` (over ``span``), backtest each over ``origins`` at up to ``horizon`` periods ahead
     (``window``: a rolling estimation window), rank them by RMSE at ``horizon`` on the targets all forecast, flag near
     ties (within one standard error of the best), run the model confidence set at ``alpha`` (``mcs``, needs arch), and
     pool them with ``combine_forecasts`` (``combine``, ``min_history``, ``anchor``, ``guard_loss``, ``guard_spread``).
@@ -251,6 +274,10 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                     refit = _tuned_refit(formula, method, by_origin, span, window, data, picks)
                     tests[name] = backtest(refit, data, origins, horizon=horizon, label=name)
                     chosen[name] = pd.DataFrame.from_dict(picks, orient="index").rename_axis("origin")
+                elif _is_model(method):
+                    fit = method.fit(data, **kw)
+                    _check_model_target(formula, name, fit)
+                    tests[name] = backtest(fit, data, origins, horizon=horizon, window=window, label=name)
                 else:
                     fit = Equation(formula).fit(data, **kw) if method is None else Equation(formula).fit(data, method=method, **kw)
                     tests[name] = backtest(fit, data, origins, horizon=horizon, window=window, label=name)
@@ -312,6 +339,24 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     return LearnerRace(formula, variable, horizon, table, fits, tests, pooled, failed, bench, targets, prov, chosen, searches)
 
 
+def _is_model(method: Any) -> bool:
+    """Whether a race entry is a forecasting model specification with its own ``fit(data, span)`` (``SARIMA``,
+    exponential smoothing, ...) rather than a method for the race's equation."""
+    return method is not None and callable(getattr(method, "fit", None))
+
+
+def _check_model_target(formula: str, name: str, fit: Any) -> None:
+    """A model in the race must forecast what the equation explains: the equation's left-hand side is that series."""
+    from .estimation import Equation
+
+    lhs = Equation(formula).lhs
+    series = getattr(fit, "dependent", None)
+    if getattr(lhs, "id", None) != series or getattr(lhs, "lag", 0) != 0:
+        raise SpecificationError(f"{name!r} forecasts {series!r}, but the race's equation explains {formula.split('~')[0].strip()!r}: "
+                                 "a model joins the race when the equation's left-hand side is its series (derive a "
+                                 "transformed series first)")
+
+
 def _tune_grids(tune: Mapping[str, Mapping[str, Any]] | None, learners: Mapping[str, Any]) -> dict[str, dict[str, list[Any]]]:
     """The grids of the learners to tune, checked: each a learner of the race with a method (not least squares), each
     setting with at least one value."""
@@ -321,6 +366,9 @@ def _tune_grids(tune: Mapping[str, Mapping[str, Any]] | None, learners: Mapping[
             raise SpecificationError(f"tune names a learner that is not in the race: {name!r} (the learners: {', '.join(learners)})")
         if learners[name] is None:
             raise SpecificationError(f"{name!r} is least squares: it has no settings to tune")
+        if _is_model(learners[name]):
+            raise SpecificationError(f"{name!r} is a forecasting model ({type(learners[name]).__name__}), not a learner: "
+                                     "its settings are not searched in the race")
         if not isinstance(grid, Mapping) or not grid:
             raise SpecificationError(f"tune[{name!r}] is a grid: each setting with its values, e.g. {{'alpha': [0.1, 1.0]}}")
         values = {str(k): list(v) if isinstance(v, (list, tuple, range, np.ndarray)) else [v] for k, v in grid.items()}

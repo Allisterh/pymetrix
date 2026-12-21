@@ -375,3 +375,73 @@ def test_searches_in_processes_need_no_main_guard_in_the_calling_script(tmp_path
     out = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=600)
     assert out.returncode == 0, out.stderr[-2000:]
     assert out.stdout.strip().endswith("ok [] 2")
+
+
+R_AR1 = {  # R 4.3.3: arima(gc[1:n], order = c(1, 0, 0), method = "ML"); predict(n.ahead = 1), gc = 400*dlog(c) from 2000Q2
+    "2019Q1": 2.5042138294, "2019Q2": 3.4648070916, "2019Q3": 3.1307534105,
+    "2019Q4": 3.7968085461, "2020Q1": 5.1835647008, "2020Q2": 4.9627153299,
+}
+
+
+@pytest.mark.reference("learner_race", ref="R arima (recorded)", what="an AR(1) entry's one-step forecasts by exact maximum "
+                       "likelihood, refitted at each origin", tol="1e-3")
+def test_an_ar1_by_maximum_likelihood_runs_in_the_race_as_benchmark_and_anchor(data):
+    from pymetrix import SARIMA
+
+    learners = {"ols": None, "AR(1)": SARIMA(series="gc")}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2019Q1", "2020Q2"), learners=learners, benchmark="AR(1)", anchor="AR(1)", mcs=False)
+        own = backtest(SARIMA(series="gc").fit(data), data, ("2019Q1", "2020Q2"), horizon=1, label="AR(1)")
+    assert race.failed == {}
+    errors = race.backtests["AR(1)"].errors.query("horizon == 1").set_index("origin")["forecast"]
+    for origin, value in R_AR1.items():
+        assert errors[origin] == pytest.approx(value, abs=1e-3)
+    pd.testing.assert_series_equal(errors, own.errors.query("horizon == 1").set_index("origin")["forecast"])
+    assert race.table.loc["AR(1)", "relative RMSE"] == 1.0
+    predicted = race.predict(data, ("2019Q1", "2019Q4"))
+    fitted = race.fits["AR(1)"].fitted
+    for period in ("2019Q1", "2019Q4"):
+        assert predicted.loc[pd.Period(period), "AR(1)"] == pytest.approx(float(fitted.loc[pd.Period(period)]))
+
+
+def test_a_model_must_forecast_the_equations_outcome_and_is_not_tuned(data, learners):
+    from pymetrix import SARIMA
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2021Q1", "2021Q2"), learners={**learners, "AR(1) of gy": SARIMA(series="gy")}, mcs=False)
+    assert "'gy'" in race.failed["AR(1) of gy"] and "left-hand side" in race.failed["AR(1) of gy"]
+    with pytest.raises(SpecificationError, match="forecasting model"):
+        learner_race(FORMULA, data, ("2021Q1", "2021Q2"), learners={"ols": None, "AR(1)": SARIMA(series="gc")},
+                     tune={"AR(1)": {"trend": ["c", "n"]}})
+
+
+def test_the_dialog_adds_an_ar1_of_the_outcome(data):
+    from pymetrix.commands.forecasting import RaceLearners
+    from pymetrix.commands.session import Session
+
+    session = Session()
+    session.objects["data"] = data
+    dialog = RaceLearners(formula=FORMULA, start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1)", benchmark="AR(1)")
+    assert dialog.validate(session) == []
+    assert "learners={'ols': None, 'AR(1)': SARIMA(series='gc')}, benchmark='AR(1)'" in dialog.to_code()
+    transformed = RaceLearners(formula="400*dlog(c) ~ gy[-1]", start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1)")
+    assert any("outcome to be a series" in e for e in transformed.validate(session))
+    with_settings = RaceLearners(formula=FORMULA, start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1), trend=n")
+    assert any("takes no settings" in e for e in with_settings.validate(session))
+
+
+def test_exponential_smoothing_and_the_theta_method_join_the_race(data):
+    from pymetrix import ExponentialSmoothing, Theta
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2019Q1", "2019Q4"), learners={"ols": None, "ets": ExponentialSmoothing("gc"), "theta": Theta("gc")},
+                            mcs=False)
+        own = backtest(Theta("gc").fit(data), data, ("2019Q1", "2019Q4"), horizon=1)
+    assert race.failed == {}
+    np.testing.assert_allclose(race.backtests["theta"].errors.query("horizon == 1")["forecast"].to_numpy(),
+                               own.errors.query("horizon == 1")["forecast"].to_numpy())
+    predicted = race.predict(data, ("2019Q1", "2019Q2"))
+    assert predicted["theta"].isna().all() and predicted["ets"].notna().all()  # the theta fit keeps no fitted values

@@ -51,6 +51,13 @@
   learner's candidates are scored on the cross-validation's fits alone, without fitting each on the whole window.
   The searches run in pymetrix's own worker processes (as the real-time study's), so a script needs no
   `if __name__ == "__main__":` guard.
+- **Forecasting models race beside the learners, and the AR(1) by maximum likelihood is one.** An entry of
+  `learner_race(learners=...)` may be a model with its own fit, such as `SARIMA`, `ExponentialSmoothing` or `Theta`, of
+  the series the equation explains. It is backtested on the same origins, ranked, and can be the `benchmark` or
+  the `anchor`: `"AR(1)": SARIMA(series="gdp")` is the AR(1) with a constant by exact maximum likelihood. In
+  Forecast → Learner race…, the method **AR(1)** adds it for the equation's outcome. On IMFNow's Brazil record its
+  one-step forecasts match IMFNow's AR(1) (R's `arima`) to within 1e-4 at 43 of 44 dates; least squares differed by
+  up to 1.3 points.
 - **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
   combination judged by refitting on the same expanding windows (estimated on the periods before each window,
   predicting its own); the block bootstrap stays for learners.

@@ -574,6 +574,9 @@ an audit of the nowcasting workflow against central-bank practice):
   Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `workers`
   cut it); the record judges the tuned learner honestly, but the search's own chosen errors (`race.tuning`) are
   optimistic as in `tune_learner`. `workers` parallelises the searches only, not the learners' backtests.
+  A forecasting model in the race (`SARIMA`, exponential smoothing, the theta method) must forecast the equation's
+  left-hand side as written (derive a transformed outcome first), is never tuned, and its `predict` column holds
+  in-sample one-step predictions only (none for the theta method). The dialog offers the AR(1) only.
 - **Missing learners.** No Cubist, and partial least squares (`PLS`) is plain, not sparse. Cubist is GPL-3 and could
   only be a separate plugin, not scheduled; sparse PLS has no library chosen
   ([design note](design/pls-bart-cubist.md)). `PLS` gives no standard errors for its coefficients.

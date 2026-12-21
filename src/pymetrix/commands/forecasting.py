@@ -885,7 +885,7 @@ class CombineForecasts(Command):
 
 
 _RACE_METHODS = ("OLS", "Ridge", "Lasso", "ElasticNet", "RandomForest", "ExtraTrees", "DecisionTree", "GradientBoosting", "LightGBM",
-                 "XGBoost", "NeuralNetwork", "NearestNeighbours", "SupportVectorMachine", "PLS", "BART")
+                 "XGBoost", "NeuralNetwork", "NearestNeighbours", "SupportVectorMachine", "PLS", "BART", "AR(1)")
 _RACE_DEFAULT = ("ols: OLS; elastic net: ElasticNet; random forest: RandomForest; boosted trees: GradientBoosting; "
                  "nearest neighbours: NearestNeighbours")
 
@@ -916,7 +916,9 @@ class RaceLearners(Command):
     them forecast, beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
     best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
     Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
-    them. A learner that fails to fit or to backtest is reported and left out.
+    them. A learner that fails to fit or to backtest is reported and left out. The method AR(1) is the outcome's own
+    first-order autoregression with a constant, by exact maximum likelihood (Estimate → Seasonal ARIMA… with order
+    1, 0, 0), backtested on the same origins: the usual benchmark, and the usual anchor.
 
     The scores are pseudo-real-time forecast errors on the data as they are now.
     """
@@ -986,8 +988,24 @@ class RaceLearners(Command):
         out: dict[str, Any] = {}
         for label, method, settings in self._rows():
             fixed, _ = _split_settings(settings)
-            out[label] = None if method == "OLS" and not settings else registry("methods").get(method).build(**fixed)
+            if method == "AR(1)":
+                from ..arima import SARIMA
+
+                if settings:
+                    raise SpecificationError(f"{label}: the AR(1) takes no settings (a constant and one lag, by maximum likelihood)")
+                out[label] = SARIMA(series=self._outcome(), order=(1, 0, 0))
+            else:
+                out[label] = None if method == "OLS" and not settings else registry("methods").get(method).build(**fixed)
         return out
+
+    def _outcome(self) -> str:
+        """The series the equation explains, for an AR(1) row: its left-hand side, which must be a plain series."""
+        from ..estimation import Equation
+
+        lhs = Equation(self.formula).lhs
+        if getattr(lhs, "lag", None) != 0 or not getattr(lhs, "id", None):
+            raise SpecificationError("an AR(1) row needs the equation's outcome to be a series (derive a transformed one first)")
+        return str(lhs.id)
 
     def _tune(self) -> dict[str, dict[str, list[Any]]]:
         """The learners with settings given as lists: those settings, searched at every origin."""
@@ -1006,6 +1024,8 @@ class RaceLearners(Command):
         if len(set(labels)) < len(labels) or "" in labels or "combination" in labels:
             errors.append("give each learner its own name (not 'combination')")
         for label, method, _ in rows:
+            if method == "AR(1)":
+                continue
             entry = registry("methods").find(method) if method else None
             if entry is None:
                 errors.append(f"{label}: unknown method {method!r}")
