@@ -1,0 +1,138 @@
+{
+"REPO-DVP_AR_OO-P": {
+"timeseries": {
+"aggregation": [
+[
+"2026-12-10",
+4.17
+],
+[
+"2026-12-11",
+4.14
+],
+[
+"2026-12-14",
+4.14
+],
+[
+"2026-12-15",
+4.21
+],
+[
+"2026-12-16",
+4.19
+],
+[
+"2026-12-17",
+4.19
+]
+]
+},
+"metadata": {
+"mnemonic": "REPO-DVP_AR_OO-P",
+"description": {
+"vintage_approach": "Preliminary",
+"vintage": "Preliminary",
+"notes": "The interest rate information published in this release is provided for informational purposes only. In particular, the rate information is not administered to International Organization of Securities Commissions (IOSCO) standards and is not intended to be referenced in contracts. Missing values in this series represent observation periods in which either no trading took place or in which disclosure edits were applied to protect business-confidential information.",
+"description": "Volume-weighted mean interest rate of overnight and open repurchase agreements in the Fixed Income Clearing Corporation's DVP Service",
+"subsetting": "Tenor",
+"subtype": "Interest Rate",
+"name": "DVP Service Average Rate: Overnight/Open (Preliminary)"
+},
+"rights": {
+"description": ""
+},
+"schedule": {
+"observation_period": "Single Day",
+"seasonal_adjustment": "None",
+"observation_frequency": "Daily",
+"start_date": "2018-05-07",
+"last_update": "2026-12-18 14:49:47"
+},
+"parents": [
+"REPO-DVP_AR_TOT-P"
+],
+"release": {
+"long_name": "OFR U.S. Repo Markets Data Release",
+"href": "/short-term-funding-monitor/datasets/repo/",
+"frequency": "Daily",
+"short_name": "U.S. Repo Markets"
+},
+"children": [],
+"unit": {
+"type": "Rate",
+"magnitude": 0,
+"display_magnitude": 0,
+"name": "Percent",
+"precision": 2
+}
+}
+},
+"FNYR-SOFR-A": {
+"timeseries": {
+"aggregation": [
+[
+"2026-12-10",
+4.15
+],
+[
+"2026-12-11",
+4.13
+],
+[
+"2026-12-14",
+4.14
+],
+[
+"2026-12-15",
+4.2
+],
+[
+"2026-12-16",
+4.18
+],
+[
+"2026-12-17",
+4.17
+]
+]
+},
+"metadata": {
+"mnemonic": "FNYR-SOFR-A",
+"description": {
+"vintage_approach": "Current vintage, as of last update",
+"vintage": "",
+"notes": "It is possible that revisions to the rates could occur after the data are retrieved by the OFR, or that other errors could be introduced, so parties seeking to use these data in contracts should retrieve them directly from the Federal Reserve Bank of New York. Users of these rates are subject to the New York Fed’s <a href='https://www.newyorkfed.org/markets/reference-rates-terms-of-use'>terms of use.</a>",
+"name": "Secured Overnight Financing Rate",
+"subsetting": "None",
+"subtype": "Interest Rate",
+"description": "The volume-weighted median, which is the rate associated with transactions at the 50th percentile of transaction volume. Volume is calculated as the sum of overnight transaction volume used to calculate each reference rate, rounded to the nearest $1 billion."
+},
+"schedule": {
+"observation_period": "Single Day",
+"seasonal_adjustment": "None",
+"observation_frequency": "Daily",
+"start_date": "2018-04-02",
+"last_update": "2026-12-18 13:05:00"
+},
+"rights": {
+"description": "Use of this data is subject to the terms included on the Federal Reserve Bank of New York’s website: https://www.newyorkfed.org/markets/reference-rates-terms-of-use"
+},
+"parents": [],
+"release": {
+"long_name": "Federal Reserve Bank of New York Reference Rates",
+"href": "/short-term-funding-monitor/datasets/fnyr/",
+"frequency": "Daily",
+"short_name": "Reference Rates"
+},
+"children": [],
+"unit": {
+"display_magnitude": 0,
+"magnitude": 0,
+"type": "Rate",
+"name": "Percent",
+"precision": 2
+}
+}
+}
+}

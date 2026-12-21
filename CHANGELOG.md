@@ -4,6 +4,24 @@
 
 ### Added
 
+- **Rates and markets: six connectors and a Get data group.** Official, free sources of interest rates, yield curves
+  and money-market data, none needing a key (`pymetrix.ext.rates`): `treasury://` (the U.S. Treasury's daily par and
+  real yield curves, bill rates and long-term rates from home.treasury.gov, and from its Fiscal Data API Debt to the
+  Penny, average interest rates on Treasury securities and auction results), `nyfed://` (the New York Fed's Markets
+  Data API: SOFR, EFFR, OBFR, TGCR and BGCR with their percentiles and volumes, EFFR's target range, SOFR averages and
+  index, repo and reverse repo operations, SOMA holdings), `gsw://` (the Federal Reserve Board's Gürkaynak-Sack-Wright
+  nominal and TIPS curves, by the Board's mnemonics), `ofr://` (the Office of Financial Research's Financial Stress
+  Index and its Short-term Funding Monitor API), `mof://` (Japan's Ministry of Finance JGB benchmark yields, 1 to 40
+  years, since 1974) and `boj://` (the Bank of Japan's Time-Series Data Search API, opened in February 2026:
+  `boj://FM01'STRDCLUCON`). Each series is labelled with its source's title, units and source line, and each dataset
+  carries its source's terms (the New York Fed's reference-rate notice and the Bank of Japan's credit line among
+  them); a series' vintage is the source's stated release time where it gives one. Data → Get data… lists them as one
+  source, **Rates and markets**, with ready-made ECB series (€STR, the euro-area AAA and all-issuer yield curves,
+  spot and forward, MFI interest rates, M1 to M3, reference exchange rates, the CISS) and Bank of Canada ones (the
+  policy rate, CORRA, Government of Canada benchmark yields, USD/CAD), each read by its own connector. The weekly live
+  provider checks have a `rates` group. pymetrix-finance's `treasury_yields` example points to `treasury://par` for
+  the latest curve (the bundled data stay).
+
 - **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
   `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix

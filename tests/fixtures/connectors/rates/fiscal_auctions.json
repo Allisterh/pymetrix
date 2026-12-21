@@ -1,0 +1,48 @@
+{
+"data": [
+{
+"auction_date": "2026-06-10",
+"high_yield": "4.5380"
+},
+{
+"auction_date": "2026-07-08",
+"high_yield": "4.5800"
+},
+{
+"auction_date": "2026-08-12",
+"high_yield": "4.6830"
+},
+{
+"auction_date": "2026-09-09",
+"high_yield": "4.8340"
+},
+{
+"auction_date": "2026-10-07",
+"high_yield": "5.3000"
+}
+],
+"meta": {
+"count": 5,
+"labels": {
+"auction_date": "Auction Date",
+"high_yield": "High Yield"
+},
+"dataTypes": {
+"auction_date": "DATE",
+"high_yield": "NUMBER"
+},
+"dataFormats": {
+"auction_date": "YYYY-MM-DD",
+"high_yield": "10.2"
+},
+"total-count": 5,
+"total-pages": 1
+},
+"links": {
+"self": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+"first": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+"prev": null,
+"next": null,
+"last": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000"
+}
+}
