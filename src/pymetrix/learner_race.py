@@ -91,6 +91,8 @@ class LearnerRace:
     benchmark: str = ""
     targets: tuple[str, str] = ("", "")  # the first and last common target
     provenance: Any = field(default=None, repr=False)
+    settings: dict[str, pd.DataFrame] = field(default_factory=dict, repr=False)  # tuned learners: the settings chosen at each origin
+    tuning: dict[str, Any] = field(default_factory=dict, repr=False)  # tuned learners: the search on the whole sample (LearnerTuning)
 
     stage = "forecast"
 
@@ -144,6 +146,12 @@ class LearnerRace:
             notes.append("MCS: the model confidence set of the squared errors (Hansen, Lunde and Nason 2011); 'in set' cannot be told from the best.")
         else:
             notes.append("No model confidence set: it needs the arch package, and at least two entries.")
+        for name, chosen in self.settings.items():
+            grid = self.tuning[name].grid if name in self.tuning else {}
+            counts = "; ".join(f"{k}: " + ", ".join(f"{v} ({n})" for v, n in chosen[k].astype(str).value_counts().items())
+                               for k in chosen.columns)
+            notes.append(f"Tuned: {name}, its settings ({', '.join(grid) or ', '.join(chosen.columns)}) chosen again at every origin "
+                         f"by cross-validation on the periods up to it; chosen (origins): {counts}.")
         if self.combination is not None:
             notes.append(f"combination: {self.combination.label}, weights estimated in real time (combine_forecasts).")
         for name, why in self.failed.items():
@@ -179,16 +187,24 @@ class LearnerRace:
 def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners: Mapping[str, Any] | None = None, horizon: int = 1,
                  window: int | None = None, benchmark: str | None = None, combine: str = "inverse_mse", min_history: int = 4,
                  anchor: str | None = None, guard_loss: float | None = None, guard_spread: float | None = None, alpha: float = 0.1,
-                 mcs: bool = True, span: tuple[Any, Any] | None = None, seed: int = 0) -> LearnerRace:
+                 mcs: bool = True, span: tuple[Any, Any] | None = None, seed: int = 0,
+                 tune: Mapping[str, Mapping[str, Any]] | None = None, tune_cv: str = "expanding") -> LearnerRace:
     """Fit each of ``learners`` (name: method; None is least squares; default ``default_learners(seed)``) to
     ``formula`` on ``data`` (over ``span``), backtest each over ``origins`` at up to ``horizon`` periods ahead
     (``window``: a rolling estimation window), rank them by RMSE at ``horizon`` on the targets all forecast, flag near
     ties (within one standard error of the best), run the model confidence set at ``alpha`` (``mcs``, needs arch), and
     pool them with ``combine_forecasts`` (``combine``, ``min_history``, ``anchor``, ``guard_loss``, ``guard_spread``).
     ``benchmark`` names the learner whose RMSE the others are compared to. A learner that fails is reported and left
-    out."""
+    out.
+
+    ``tune`` (learner name: grid, as for ``tune_learner``, e.g. ``{"elastic net": {"alpha": [0.01, 0.1, 1]}}``):
+    those learners' settings are searched again at every origin, by ``tune_learner`` (``cv=tune_cv``, ``seed``) on the
+    periods up to it only (the last ``window`` with a rolling window), so the record never uses settings chosen with
+    later data; the settings in the method are the rest. Their fits on the whole sample are tuned the same way.
+    ``settings`` gives the choice at each origin, ``tuning`` the whole-sample searches."""
     from .estimation import Equation
     from .forecasting import backtest, combine_forecasts, forecast_confidence_set
+    from .ml_tuning import tune_learner
 
     if learners is None:
         learners = default_learners(seed)
@@ -204,18 +220,31 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
         raise SpecificationError(f"the benchmark must be one of the learners ({', '.join(learners)}); not {benchmark!r}")
     if anchor is not None and anchor not in learners:
         raise SpecificationError(f"the anchor must be one of the learners ({', '.join(learners)}); not {anchor!r}")
-    fits, tests, failed = {}, {}, {}
+    grids = _tune_grids(tune, learners)
+    if tune_cv not in ("expanding", "block_bootstrap"):
+        raise SpecificationError(f"tune_cv is 'expanding' or 'block_bootstrap'; not {tune_cv!r}")
+    fits, tests, failed, chosen, searches = {}, {}, {}, {}, {}
     for name, method in learners.items():
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # each learner's warnings are in its fit's provenance
                 kw = {"span": span} if span is not None else {}
-                fit = Equation(formula).fit(data, **kw) if method is None else Equation(formula).fit(data, method=method, **kw)
-                tests[name] = backtest(fit, data, origins, horizon=horizon, window=window, label=name)
+                if name in grids:
+                    search = tune_learner(formula, data, method, grids[name], span=span, cv=tune_cv, seed=seed)
+                    fit, searches[name] = search.fit, search
+                    picks: dict[str, dict[str, Any]] = {}
+                    refit = _tuned_refit(formula, method, grids[name], tune_cv, seed, span, window, data, picks)
+                    tests[name] = backtest(refit, data, origins, horizon=horizon, label=name)
+                    chosen[name] = pd.DataFrame.from_dict(picks, orient="index").rename_axis("origin")
+                else:
+                    fit = Equation(formula).fit(data, **kw) if method is None else Equation(formula).fit(data, method=method, **kw)
+                    tests[name] = backtest(fit, data, origins, horizon=horizon, window=window, label=name)
             fits[name] = fit
         except Exception as exc:  # noqa: BLE001 - one learner's failure is reported, the race goes on
             failed[name] = f"{type(exc).__name__}: {exc}"
             tests.pop(name, None)
+            chosen.pop(name, None)
+            searches.pop(name, None)
     if len(fits) < 2:
         raise SpecificationError("fewer than two learners could be backtested: " + "; ".join(f"{n}: {w}" for n, w in failed.items()))
     if anchor is not None and anchor not in fits:
@@ -259,7 +288,44 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     prov = derived_provenance(base, race={"formula": formula, "learners": {n: (type(m).__name__ if m is not None else "least squares")
                                                                          for n, m in learners.items()},
                                           "origins": [str(o) for o in origins], "horizon": horizon, "window": window,
+                                          "tuned": {n: {k: list(v) for k, v in g.items()} for n, g in grids.items()} or None,
+                                          "tune_cv": tune_cv if grids else None,
                                           "common targets": list(targets), "benchmark": bench, "best": str(best),
                                           "combination": pooled.label, "failed": dict(failed) or None,
                                           "model confidence set": None if mcs_note is None else f"not run: {mcs_note}"})
-    return LearnerRace(formula, variable, horizon, table, fits, tests, pooled, failed, bench, targets, prov)
+    return LearnerRace(formula, variable, horizon, table, fits, tests, pooled, failed, bench, targets, prov, chosen, searches)
+
+
+def _tune_grids(tune: Mapping[str, Mapping[str, Any]] | None, learners: Mapping[str, Any]) -> dict[str, dict[str, list[Any]]]:
+    """The grids of the learners to tune, checked: each a learner of the race with a method (not least squares), each
+    setting with at least one value."""
+    out: dict[str, dict[str, list[Any]]] = {}
+    for name, grid in dict(tune or {}).items():
+        if name not in learners:
+            raise SpecificationError(f"tune names a learner that is not in the race: {name!r} (the learners: {', '.join(learners)})")
+        if learners[name] is None:
+            raise SpecificationError(f"{name!r} is least squares: it has no settings to tune")
+        if not isinstance(grid, Mapping) or not grid:
+            raise SpecificationError(f"tune[{name!r}] is a grid: each setting with its values, e.g. {{'alpha': [0.1, 1.0]}}")
+        values = {str(k): list(v) if isinstance(v, (list, tuple, range, np.ndarray)) else [v] for k, v in grid.items()}
+        empty = [k for k, v in values.items() if not v]
+        if empty:
+            raise SpecificationError(f"tune[{name!r}]: give at least one value for {', '.join(empty)}")
+        out[name] = values
+    return out
+
+
+def _tuned_refit(formula: str, method: Any, grid: dict[str, list[Any]], cv: str, seed: int, span: tuple[Any, Any] | None,
+                 window: int | None, data: Dataset, picks: dict[str, dict[str, Any]]) -> Any:
+    """A backtest's refit for a tuned learner: the settings searched (``tune_learner``) on the periods up to each
+    origin only (the last ``window`` with a rolling window), the best fitted there; each origin's choice in ``picks``."""
+    from .ml_tuning import tune_learner
+
+    first = str(span[0]) if span is not None and span[0] is not None else str(data.frame.index[0])
+
+    def refit(d: Dataset, origin: Any) -> Any:
+        start = str(origin - (int(window) - 1)) if window else first
+        search = tune_learner(formula, d, method, grid, span=(start, str(origin)), cv=cv, seed=seed)
+        picks[str(origin)] = dict(search.best)
+        return search.fit
+    return refit

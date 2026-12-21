@@ -1933,6 +1933,8 @@ def _register_realtime() -> None:
         out += [(f"Backtest: {n}", _frame_table(bt.errors, f"{n}: forecasts and errors by origin")) for n, bt in obj.backtests.items()]
         if obj.combination is not None and obj.combination.weights is not None:
             out.append(("Weights", _frame_table(obj.combination.weights, "The combination's weights by origin")))
+        out += [(f"Settings: {n}", _frame_table(s.reset_index(), f"{n}: the settings chosen at each origin"))
+                for n, s in obj.settings.items()]
         return [*out, *_provenance(obj)]
 
     from .nowcast_refresh import NowcastRefresh

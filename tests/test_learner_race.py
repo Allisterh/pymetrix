@@ -191,3 +191,114 @@ def test_a_penalised_learner_races_on_a_transformed_left_hand_side():
     race = learner_race("dlog(c) ~ dlog(c)[-1] + dlog(y)[-1]", data, ORIGINS, learners={"ols": None, "lasso": Lasso()}, mcs=False)
     assert race.failed == {} and set(race.table.index) == {"ols", "lasso", "combination"}
     assert race.variable == "c" and race.table["RMSE"].notna().all()
+
+
+TUNED_ORIGINS = ("2019Q1", "2020Q4")
+
+
+@pytest.fixture(scope="module")
+def tuned(data):
+    from pymetrix.ext.sklearn import ElasticNet, RandomForest
+
+    learners = {"ols": None, "enet": ElasticNet(folds=4), "forest": RandomForest(trees=30, seed=3, folds=4)}
+    grids = {"enet": {"alpha": [0.01, 0.3, 3.0], "l1_ratio": [0.2, 0.9]}, "forest": {"min_leaf": [2, 8]}}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return learner_race(FORMULA, data, TUNED_ORIGINS, learners=learners, tune=grids, mcs=False), learners, grids
+
+
+def test_a_tuned_learner_is_searched_again_at_every_origin_on_the_past_only(data, tuned):
+    from pymetrix import tune_learner
+
+    race, learners, grids = tuned
+    start = str(data.frame.index[0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for name in ("enet", "forest"):
+            settings = race.settings[name]
+            assert list(settings.index) == [str(p) for p in pd.period_range(*TUNED_ORIGINS, freq="Q")]
+            for origin in ("2019Q1", "2020Q2"):  # the search run by hand on the periods up to the origin
+                own = tune_learner(FORMULA, data, learners[name], grids[name], span=(start, origin))
+                assert settings.loc[origin].to_dict() == own.best
+                forecast = own.fit.forecast(data, (str(pd.Period(origin) + 1),) * 2, dynamic=True).frame["forecast"].iloc[0]
+                row = race.backtests[name].errors.query("origin == @origin and horizon == 1")
+                assert row["forecast"].iloc[0] == pytest.approx(forecast, abs=1e-12)
+            whole = tune_learner(FORMULA, data, learners[name], grids[name])
+            assert race.tuning[name].best == whole.best
+            assert race.fits[name].predict(data).equals(whole.fit.predict(data))
+    assert "Tuned: enet, its settings (alpha, l1_ratio) chosen again at every origin" in str(race.summary())
+    from pymetrix.views import sections
+
+    assert {"Settings: enet", "Settings: forest"} <= {s[0] for s in sections(race)}
+
+
+def test_a_tuned_rolling_window_searches_the_last_periods(data):
+    from pymetrix import tune_learner
+    from pymetrix.ext.sklearn import RandomForest
+
+    learners = {"ols": None, "forest": RandomForest(trees=30, seed=3, folds=3)}
+    grid = {"min_leaf": [2, 8]}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2020Q1", "2020Q2"), learners=learners, tune={"forest": grid}, window=40, mcs=False)
+        own = tune_learner(FORMULA, data, learners["forest"], grid, span=("2010Q3", "2020Q2"))
+    assert race.settings["forest"].loc["2020Q2"].to_dict() == own.best
+    row = race.backtests["forest"].errors.query("origin == '2020Q2' and horizon == 1")
+    assert row["forecast"].iloc[0] == pytest.approx(own.fit.forecast(data, ("2020Q3", "2020Q3"), dynamic=True).frame["forecast"].iloc[0], abs=1e-12)
+
+
+def test_tuning_settings_are_refused(data, learners):
+    for tune, match in (({"nobody": {"k": [1]}}, "not in the race"), ({"ols": {"alpha": [1.0]}}, "least squares"),
+                        ({"forest": {}}, "is a grid"), ({"forest": {"min_leaf": []}}, "at least one value")):
+        with pytest.raises(SpecificationError, match=match):
+            learner_race(FORMULA, data, ORIGINS, learners=learners, tune=tune)
+    with pytest.raises(SpecificationError, match="tune_cv"):
+        learner_race(FORMULA, data, ORIGINS, learners=learners, tune={"forest": {"min_leaf": [2]}}, tune_cv="kfold")
+
+
+def test_settings_given_as_lists_are_tuned_by_the_dialog(data, tuned):
+    from pymetrix.commands import Session
+    from pymetrix.commands.forecasting import RaceLearners
+
+    race = tuned[0]
+    session = Session()
+    session.objects["data"] = data
+    dialog = RaceLearners(formula=FORMULA, start=TUNED_ORIGINS[0], end=TUNED_ORIGINS[1], mcs=False,
+                          learners="ols: OLS; enet: ElasticNet, folds=4, alpha=[0.01, 0.3, 3.0], l1_ratio=[0.2, 0.9]; "
+                                   "forest: RandomForest, trees=30, seed=3, folds=4, min_leaf=[2, 8]")
+    assert dialog.validate(session) == []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        session.run(dialog)
+    code = session.history[-1].code
+    assert "tune={'enet': {'alpha': [0.01, 0.3, 3.0], 'l1_ratio': [0.2, 0.9]}, 'forest': {'min_leaf': [2, 8]}}" in code
+    assert "'enet': ElasticNet(folds=4)" in code
+    pd.testing.assert_frame_equal(session["race"].table, race.table)
+    bad = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: ElasticNet, alpha=[0.1, 1]",
+                       tune_cv="block_bootstrap")
+    assert bad.validate(session) == ["b: a penalised regression is tuned on expanding windows, not the block bootstrap"]
+
+
+@pytest.mark.reference("tune_learner", ref="hand computation by refitting", what="a penalised regression's cross-validated RMSE "
+                       "on the expanding windows", tol="1e-12")
+def test_a_penalised_regression_is_tuned_by_refitting_on_the_expanding_windows(data):
+    from pymetrix import tune_learner
+    from pymetrix.ext.sklearn import ElasticNet, time_series_folds
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        search = tune_learner(FORMULA, data, ElasticNet(folds=4), {"alpha": [0.05, 2.0], "l1_ratio": [0.5]})
+        fit = Equation(FORMULA).fit(data, method=ElasticNet(alpha=2.0, l1_ratio=0.5, folds=4))
+        periods = fit.resid.index
+        y = fit.resid + fit.fitted
+        errors = []
+        for train, test in time_series_folds(len(periods), 4):
+            sub = Equation(FORMULA).fit(data, span=(str(periods[train[0]]), str(periods[train[-1]])),
+                                        method=ElasticNet(alpha=2.0, l1_ratio=0.5, folds=4))
+            errors.append(y.iloc[test] - sub.predict(data, (str(periods[test[0]]), str(periods[test[-1]]))))
+    e = pd.concat(errors).to_numpy(float)
+    row = search.results.set_index("alpha").loc[2.0]
+    assert row["cross-validated RMSE"] == pytest.approx(float(np.sqrt(np.mean(e**2))), abs=1e-12)
+    assert search.results["rank"].tolist() == list(search.results["cross-validated RMSE"].rank(method="first").astype(int))
+    with pytest.raises(SpecificationError, match="expanding windows"):
+        tune_learner(FORMULA, data, ElasticNet(), {"alpha": [1.0]}, cv="block_bootstrap")

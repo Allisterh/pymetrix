@@ -890,13 +890,27 @@ _RACE_DEFAULT = ("ols: OLS; elastic net: ElasticNet; random forest: RandomForest
                  "nearest neighbours: NearestNeighbours")
 
 
+def _split_settings(settings: str) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+    """A learner's settings text split into the fixed settings and those given as a list of values to search."""
+    from ..forms import parse_options
+
+    args, kw = parse_options(settings)
+    if args:
+        raise SpecificationError(f"settings are name=value: {', '.join(map(str, args))}")
+    fixed = {k: v for k, v in kw.items() if not isinstance(v, list)}
+    return fixed, {k: v for k, v in kw.items() if isinstance(v, list)}
+
+
 @command(menu="Forecast/Learner race...", id="pymetrix:learner_race")
 @dataclass(frozen=True)
 class RaceLearners(Command):
     """Race several learners on one equation: fit each, backtest each over the same origins, rank them, and pool them.
 
     Each row of Learners names a learner, its method and, optionally, its settings (e.g. trees=200, seed=1); least
-    squares (OLS) with no settings is the plain fit. Every learner is re-estimated at each origin from First origin to
+    squares (OLS) with no settings is the plain fit. A setting given a list of values (alpha=[0.01, 0.1, 1],
+    l1_ratio=[0.2, 0.8]) is searched instead: at every origin the learner's settings are chosen again by
+    cross-validation on the periods up to it (Tune by: expanding windows, or the block bootstrap for learners), as in
+    Estimate → Settings search…, so the record never uses settings chosen with later data. Every learner is re-estimated at each origin from First origin to
     Last origin and forecasts up to Horizon periods ahead; they are ranked by RMSE at Horizon on the targets all of
     them forecast, beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
     best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
@@ -921,6 +935,7 @@ class RaceLearners(Command):
         ("Graph", "the best learner's, the benchmark's and the pool's forecasts against the outturns"),
         ("Backtest", "each learner's forecasts and errors by origin"),
         ("Weights", "the pool's weights by origin"),
+        ("Settings", "each tuned learner's settings chosen at each origin"),
     )
     topics: ClassVar[tuple[str, ...]] = (*_TOPICS, "learner-tuning")
 
@@ -943,7 +958,11 @@ class RaceLearners(Command):
                                           help="leave out a forecast more than this many times the range of past outcomes from the median forecast (0: none)")] = 0.0
     alpha: Annotated[float, Widget("number", min=0.01, max=0.5, step=0.01, advanced=True, help="the model confidence set's level")] = 0.1
     mcs: Annotated[bool, Widget("checkbox", advanced=True, help="run the model confidence set (needs the arch package)")] = True
-    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, help="the seed of the confidence set's bootstrap")] = 0
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True,
+                                help="the seed of the confidence set's bootstrap and of the settings searches")] = 0
+    tune_cv: Annotated[Literal["expanding", "block_bootstrap"], Widget("choice", advanced=True,
+                       help="how learners with settings given as lists are judged at each origin: expanding windows, or the "
+                            "circular block bootstrap (learners only)")] = "expanding"
     name: str = "race"
 
     def _rows(self) -> list[tuple[str, str, str]]:
@@ -956,13 +975,17 @@ class RaceLearners(Command):
         return rows
 
     def _learners(self) -> dict[str, Any]:
-        from ..forms import build
         from ..plugins import registry
 
         out: dict[str, Any] = {}
         for label, method, settings in self._rows():
-            out[label] = None if method == "OLS" and not settings else build(registry("methods").get(method), settings)
+            fixed, _ = _split_settings(settings)
+            out[label] = None if method == "OLS" and not settings else registry("methods").get(method).build(**fixed)
         return out
+
+    def _tune(self) -> dict[str, dict[str, list[Any]]]:
+        """The learners with settings given as lists: those settings, searched at every origin."""
+        return {label: grid for label, _, settings in self._rows() for grid in [_split_settings(settings)[1]] if grid}
 
     def validate(self, session: Session) -> list[str]:
         from ..plugins import registry
@@ -993,6 +1016,12 @@ class RaceLearners(Command):
                 errors.append(f"the {field_name} {value} is not one of the learners")
         if 0 < self.guard_loss < 1:
             errors.append("the loss guard is at least 1 (or 0 for none)")
+        if not errors:
+            for label, method, settings in self._rows():
+                if _split_settings(settings)[1] and method == "OLS":
+                    errors.append(f"{label}: least squares has no settings to search")
+                elif _split_settings(settings)[1] and self.tune_cv == "block_bootstrap" and method in ("Ridge", "Lasso", "ElasticNet"):
+                    errors.append(f"{label}: a penalised regression is tuned on expanding windows, not the block bootstrap")
         return errors
 
     def to_call(self) -> Any:
@@ -1012,6 +1041,10 @@ class RaceLearners(Command):
             more["guard_loss"] = self.guard_loss
         if self.guard_spread:
             more["guard_spread"] = self.guard_spread
+        if self._tune():
+            more["tune"] = self._tune()
+            if self.tune_cv != "expanding":
+                more["tune_cv"] = self.tune_cv
         return make_call("pymetrix:learner_race", output=self.name, recorded_by=self.command_id, formula=self.formula.strip(),
                          data=Ref(self.data), origins=(self.start, self.end), learners=self._learners(), **more)
 

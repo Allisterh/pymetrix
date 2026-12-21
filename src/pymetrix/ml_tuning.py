@@ -176,6 +176,28 @@ def _bootstrap_scores(fit: Any, method: Any, splits: list[tuple[np.ndarray, np.n
             "cross-validated R-squared": float(np.mean(r2)), "in-sample RMSE": fit.stats["rmse"]}
 
 
+def _refit_scores(eq: Any, data: Dataset, where: str | None, method: Any, fit: Any) -> dict[str, float]:
+    """A penalised regression's expanding-window cross-validation, by refitting: the sample's periods split as the
+    learners' are (``time_series_folds`` with the method's ``folds``), each window estimated on the periods before it
+    (a penalty left to cross-validation chosen again there) and predicting its own periods from their regressors."""
+    from .ext.sklearn import time_series_folds
+
+    periods = fit.resid.index
+    y = (fit.resid + fit.fitted).to_numpy(float)
+    errors, outcomes = [], []
+    for train, test in time_series_folds(len(periods), int(method.folds)):
+        sub = eq.fit(data, span=(str(periods[train[0]]), str(periods[train[-1]])), where=where, method=method)
+        p = sub.predict(data, span=(str(periods[test[0]]), str(periods[test[-1]]))).reindex(periods[test]).to_numpy(float)
+        errors.append(y[test] - p)
+        outcomes.append(y[test])
+    e, o = np.concatenate(errors), np.concatenate(outcomes)
+    ok = np.isfinite(e)
+    rmse = float(np.sqrt(np.mean(e[ok] ** 2))) if ok.any() else float("nan")
+    r2 = float(1 - e[ok] @ e[ok] / np.sum((o[ok] - o[ok].mean()) ** 2)) if ok.sum() > 1 else float("nan")
+    u = fit.resid.to_numpy(float)
+    return {"cross-validated RMSE": rmse, "cross-validated R-squared": r2, "in-sample RMSE": float(np.sqrt(np.mean(u**2)))}
+
+
 @api("pymetrix:tune_learner")
 def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None = None,
                  where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto",
@@ -187,16 +209,20 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
     choose the sample as for ``Equation.fit``. ``score``: ``"rmse"`` for a regression learner (``"auto"``), and for a
     classifier ``"log_loss"`` (``"auto"``), ``"brier"`` or ``"auc"`` (largest best). ``cv="block_bootstrap"`` judges a
     regression learner instead on ``draws`` circular block bootstrap samples (blocks of ``block`` periods, by default
-    round(n^(1/3)); ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). Returns a
-    ``LearnerTuning``."""
+    round(n^(1/3)); ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). A penalised
+    regression (``Ridge``, ``Lasso``, ``ElasticNet``) is judged by refitting on the same expanding windows, each window
+    estimated on the periods before it and predicting its own (expanding windows only). Returns a ``LearnerTuning``."""
     from .estimation.equation import Equation
     from .ext.classifiers import FittedClassifier
 
     eq = Equation(formula) if isinstance(formula, str) else formula
     kind = getattr(method, "kind", "")
-    if kind not in ("learner", "classifier") or not hasattr(method, "_model"):
-        raise SpecificationError(f"the settings search is for machine-learning methods (random forests, boosted trees, classifiers, ...), "
-                                 f"not {type(method).__name__}")
+    shrinkage = kind == "shrinkage" and hasattr(method, "folds")
+    if not shrinkage and (kind not in ("learner", "classifier") or not hasattr(method, "_model")):
+        raise SpecificationError(f"the settings search is for machine-learning methods (random forests, boosted trees, classifiers, ...) "
+                                 f"and penalised regressions (Ridge, Lasso, ElasticNet), not {type(method).__name__}")
+    if shrinkage and cv != "expanding":
+        raise SpecificationError("a penalised regression is judged on expanding windows: the block bootstrap is for learners")
     classify = kind == "classifier"
     score = ("log_loss" if classify else "rmse") if score == "auto" else score
     if score not in _SCORES or (score == "rmse") == classify:
@@ -227,6 +253,8 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
                     raise SpecificationError(f"{n} periods in blocks of {b}: the bootstrap samples leave too few periods out to score")
                 resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits)}
             values = _bootstrap_scores(fit, candidate, splits)
+        elif shrinkage:
+            values = _refit_scores(eq, data, where, candidate, fit)
         else:
             st = fit.stats
             values = {"cross-validated RMSE": st["cv_rmse"], "cross-validated R-squared": st["cv_r2"], "in-sample RMSE": st["rmse"]}
