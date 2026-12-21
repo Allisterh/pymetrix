@@ -581,6 +581,7 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
     from dataclasses import replace
 
     from ._conditional import _factor, bounded, condition, condition_many, minimum, minimum_many
+    from ._random import generator as _generator
 
     p = c.vector(P)
     N = c.size
@@ -630,7 +631,7 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
             B = np.vstack([np.repeat(c.b.reshape(-1, 1), len(V), axis=1), V[:, fixed_at].T]) if fixed_at.any() else c.b
             Dv = d
             if len(d):  # Matheron's rule: each draw is conditioned on the soft rows' target plus its own noise from R
-                gen = rng if rng is not None else np.random.default_rng(0)
+                gen = rng if rng is not None else _generator(0)
                 Dv = d[:, None] + _factor(np.atleast_2d(R)) @ gen.standard_normal((len(d), len(V)))
             Y, gap = condition_many(V.T, S, A, B, H, Dv, R)
             if gap > 1e-8 * scale:
