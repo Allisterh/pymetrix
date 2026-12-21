@@ -1775,7 +1775,13 @@ class Backtest:
         base = scored.pop(next(iter(scored)))
         result = spa(base.losses(variable, horizon, loss, tau, a),
                      {k: m.losses(variable, horizon, loss, tau, a) for k, m in scored.items()}, horizon, draws, block, seed)
-        return replace(result, details={**dict(result.details), "outturn": _outturn_text(outturn)}) if outturn is not None else result
+        if outturn is None:
+            return result
+        text = _outturn_text(outturn)
+        prov = result.provenance
+        if prov is not None:
+            prov = replace(prov, spec={**dict(prov.spec or {}), "outturn": text})
+        return replace(result, details={**dict(result.details), "outturn": text}, provenance=prov)
 
     def efficiency(self, variable: str, horizon: int = 1) -> TestResult:
         """Mincer-Zarnowitz test that the forecasts are efficient: outcome = a + b forecast, with a = 0 and b = 1."""

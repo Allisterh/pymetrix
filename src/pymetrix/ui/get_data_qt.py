@@ -5,7 +5,9 @@ Philadelphia Fed's real-time data) and any plugin that registers a catalogue (PS
 
 - a source picker (the registered catalogues; it opens on the source chosen last, kept in the app's settings, key
   ``dialogs/get_data/source``) and, for a source that needs one, its API key;
-- a tree to browse (for stores with one), a search box, and the source's facets;
+- a tree to browse (for stores with one), a search box, and the source's facets; for a catalogue that says which
+  dataset a node is in (``source_of``: DBnomics), choosing a node of a dataset, or opening a dataset found, points the
+  Source facet at that dataset, so a search finds its series (``search_within``);
 - a results table, a page at a time (More results asks for the next page);
 - a metadata pane (``describe``), with a key builder for a table whose dimensions make series keys (SDMX), and a box
   that finds codes in it by the words of their names and descriptions (``find_codes``);
@@ -492,6 +494,26 @@ class GetData:
             raise SpecificationError(f"{name} has no value {value!r}")
         box.setCurrentIndex(index)
 
+    def search_within(self, key: str, title: str = "") -> str:
+        """Point the Source facet at the dataset ``key`` is in, for a catalogue that says which (``source_of``:
+        DBnomics' ``IMF/CPI`` for ``IMF/CPI``, ``IMF/CPI/REF_AREA=FJ`` or ``IMF/CPI/M.FJ.PCPI_IX``), so that a search
+        then finds that dataset's series; a node in no dataset (a provider or its folder) puts it back on every
+        dataset. The dataset's entry joins the facet's list, named by its ``title`` where given. Returns the dataset,
+        or "" when the search looks everywhere or the catalogue says nothing."""
+        source_of = getattr(self.cat(), "source_of", None)
+        box = self.facet_boxes.get("source")
+        if source_of is None or box is None or getattr(self.cat(), "browse_by_source", False):
+            return ""
+        source = str(source_of(key) or "")
+        index = box.findData(source)
+        if index < 0:
+            box.addItem(f"Series of {title} ({source})" if title and title != source else f"Series of {source}", source)
+            index = box.count() - 1
+        box.setCurrentIndex(index)
+        if source:
+            self._ok(f"searching within {source}: Source {box.itemText(0)!r} searches them all")
+        return source
+
     def _facet_changed(self, name: str) -> None:
         if name == "source" and getattr(self.cat(), "browse_by_source", False):
             self._forget_table()
@@ -586,6 +608,8 @@ class GetData:
 
     def _tree_clicked(self, item: Any) -> None:
         kind, code = item.data(0, KIND_ROLE), item.data(0, CODE_ROLE)
+        if item.data(0, KEY_ROLE):
+            self.search_within(str(item.data(0, KEY_ROLE)), item.text(0) if kind == "table" else "")
         if kind == "series" and code:
             self.describe(code)
         elif kind == "table" and code:
@@ -683,6 +707,7 @@ class GetData:
         if d.kind == "series":
             self.add([d])
         elif "key_address" not in self.offers() and "children" in self.offers():  # a dataset: list its series
+            self.search_within(d.code, d.title)  # and search within it next
             self._ask("children", d.code, then=lambda nodes: self._list_children(d, nodes), channel="search")
 
     def _list_children(self, table: K.Description, nodes: list[K.Node]) -> None:
