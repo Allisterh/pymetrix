@@ -193,7 +193,7 @@ def polished(fun, x0: np.ndarray, bounds) -> optimize.OptimizeResult:
     first = optimize.minimize(fun, x0, method="L-BFGS-B", bounds=bounds, options={"maxiter": 500})
     if not np.isfinite(first.fun):
         return first
-    second = optimize.minimize(fun, first.x, method="L-BFGS-B", bounds=bounds,
+    second = optimize.minimize(fun, first.x, method="L-BFGS-B", bounds=bounds, jac="3-point",
                                options={"maxiter": 500, "ftol": 1e-13, "gtol": 1e-8})
     if np.isfinite(second.fun) and second.fun <= first.fun:
         return optimize.OptimizeResult(x=second.x, fun=second.fun, success=bool(first.success or second.success))
