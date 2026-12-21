@@ -268,6 +268,17 @@ def bbk_rt_vintages() -> str:
     return f"two vintages, {early.count()} and {late.count()} quarters; units {table.units}"
 
 
+def oecd_rev_read() -> str:
+    data = _read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")  # US real GDP in the OECD's edition of March 2009
+    name = "usa_q_b1gq_q"
+    msg = expect_series(data, names=[name], freq="Q", low=1e12, high=2e13, min_obs=150, fields=("label", "source", "units"))
+    edition = data.variables[name].extra.get("oecd_edition")
+    expect(edition == "200903", f"the edition in force on 2009-03-31 is {edition}, expected 200903")
+    last = str(data.frame[name].dropna().index.max())
+    expect(last == "2008Q4", f"the edition of March 2009 ends in {last}, expected 2008Q4")
+    return msg
+
+
 def philly_catalogue() -> str:
     found = _search("philly", "real output")
     expect_found(found, "ROUTPUT", "the RTDSM catalogue's search for 'real output'")
@@ -290,6 +301,7 @@ CHECKS: list[Check] = [
     Check("ecb", "ECB", "read ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31", ecb_rtd_read),
     Check("bbk", "Bundesbank", "read bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31", bbk_rt_read),
     Check("bbk", "Bundesbank", "read_vintages of bbk-rt://Q.DE.Y.A.AG1.CA010.A.I on two days", bbk_rt_vintages),
+    Check("oecd", "OECD", "read oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31", oecd_rev_read),
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
 ]
@@ -298,6 +310,6 @@ CHECKS: list[Check] = [
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
                 "boc": "canada", "philly": "philly", "ecb-rtd": "ecb",
-                "bbk-rt": "bbk"},
+                "bbk-rt": "bbk", "oecd-rev": "oecd"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly"},
 }

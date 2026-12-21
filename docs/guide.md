@@ -2105,6 +2105,8 @@ emp = read_vintages("philly://EMPLOY?vintages=monthly")     # its monthly vintag
 Dataset.read("philly://ROUTPUT?vintage=1998Q4")             # one vintage (dated 15 November 1998); none: the latest
 ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")       # the ECB's Real-Time Database: euro area real GDP (no key)
 Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # the vintage in force that day; none: the latest
+us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")               # the OECD's revisions database: monthly editions since 1999
+Dataset.read("oecd-rev://DEU.M.CP?vintage=2009-03-31")      # the edition in force that day (March 2009's)
 de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")      # the Bundesbank's real-time data: German real GDP (no key)
 Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # the vintage in force that day; none: the latest
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
@@ -2163,6 +2165,20 @@ publications (the ECB gives the time in UTC); euro area GDP has about 210 vintag
 can take a minute or two; it is cached for a day by ALFRED's rules, with the series' units (`units`) and the ECB's terms
 (`license`). `Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")` reads the vintage in force on a day
 (`vintage=` does the same), without one the latest.
+`read_vintages("oecd-rev://USA.Q.B1GQ_Q")` reads the OECD's revisions database (short-term economic statistics
+revisions, formerly the MEI original release data and revisions database), with no key: every monthly edition since
+February 1999 of GDP and its expenditure components, the GDP deflator, industrial production, retail trade, the
+composite leading indicator, consumer prices, unemployment, employment, earnings, unit labour costs, M3, the current
+account and merchandise trade, for the OECD's members and some other economies (`pymetrix.ext.oecd_rev.MEASURES`). A
+series is named by its key in the OECD's dataflow `DSD_STES_REVISIONS@DF_STES_REVISIONS` without the edition: area,
+frequency and measure, then the unit and activity where the measure has several (`USA.Q.B1GQ_Q` is US GDP in volume;
+a key naming several series is refused with their full keys). Each edition is a whole snapshot, so a vintage is the
+series in that edition. The OECD names an edition by its month only, so its vintage is dated the last day of that
+month, the first day it is sure to have been out: a real-time backtest then never uses an edition early, at the cost
+of using it up to a few weeks late (this month's edition, read before the month ends, is dated the day it was read).
+Indexes are on each edition's own base year. All the editions come in one answer of a few seconds, cached for a day
+with the units and the OECD's terms; `Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")` reads the edition
+in force on a day.
 `read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")` reads the Deutsche Bundesbank's real-time data for Germany (its
 dataflow `BBKRT`), with no key, into the same `VintageTable`: Germany's national accounts, industrial production,
 orders and turnover, labour market and price series as published, many from 1995. A series is named by its key in
@@ -2193,7 +2209,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code; a `philly://`, `ecb-rtd://` or `bbk-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://` or `bbk-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).

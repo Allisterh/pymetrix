@@ -338,12 +338,13 @@ def test_a_workbook_with_excels_comments_reads():
 
 @pytest.mark.parametrize("address", ["sdmx://ABS/CPI/1.10001.10.50.Q", "sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01",
                                      "sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS.A", "sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A",
-                                     "philly://ROUTPUT", "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E", "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I"])
+                                     "philly://ROUTPUT", "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E",
+                                     "oecd-rev://USA.Q.B1GQ_Q", "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I"])
 def test_new_providers_are_not_asked_from_a_project_that_is_not_trusted(answer, address):
-    from pymetrix.ext import bbk_rt, ecb_rtd, philly
+    from pymetrix.ext import bbk_rt, ecb_rtd, oecd_rev, philly
 
     sent = answer(b"never")
-    reader = {"philly": philly.read_philly, "ecb-rtd": ecb_rtd.read_ecb_rtd,
+    reader = {"philly": philly.read_philly, "ecb-rtd": ecb_rtd.read_ecb_rtd, "oecd-rev": oecd_rev.read_oecd_rev,
               "bbk-rt": bbk_rt.read_bbk_rt}.get(address.split("://")[0], ext.read_sdmx)
     with confined_to_project():
         with pytest.raises(ReadOutsideProject):
@@ -363,6 +364,9 @@ def test_philly_vintages_are_not_asked_from_a_project_that_is_not_trusted(answer
     assert sent == []
     with confined_to_project(), pytest.raises(ReadOutsideProject):
         read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("oecd-rev://USA.Q.B1GQ_Q", cache=False)
     assert sent == []
     with confined_to_project(), pytest.raises(ReadOutsideProject):
         read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I", cache=False)

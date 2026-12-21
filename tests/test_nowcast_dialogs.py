@@ -303,4 +303,6 @@ def test_vintages_from_the_philadelphia_fed_need_no_fred_key(monkeypatch):
     s = _session()
     assert ReadVintages("philly://ROUTPUT").validate(s) == []
     assert ReadVintages(" PHILLY://RUC?vintages=monthly").validate(s) == []
+    assert ReadVintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E").validate(s) == []
+    assert ReadVintages("oecd-rev://USA.Q.B1GQ_Q").validate(s) == []
     assert ReadVintages("GDPC1").validate(s)[0].startswith("ALFRED needs a FRED API key")

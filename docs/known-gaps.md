@@ -421,9 +421,10 @@ an audit of the nowcasting workflow against central-bank practice):
   statistical office's own closures are given as `holidays=`), and Release calendar… with Source: rules offers
   each of the three or none.
 - **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key), the Philadelphia Fed's Real-Time Data
-  Set for Macroeconomists (`philly://ROUTPUT`, no key) and the ECB's Real-Time Database for the euro area
-  (`ecb-rtd://Q.S0.S.G_GDPM_TO_C.E`, no key) and the Bundesbank's real-time data for Germany
-  (`bbk-rt://Q.DE.Y.A.AG1.CA010.A.I`, no key), several series in turn and with an on-disk cache (a day for
+  Set for Macroeconomists (`philly://ROUTPUT`, no key), the ECB's Real-Time Database for the euro area
+  (`ecb-rtd://Q.S0.S.G_GDPM_TO_C.E`, no key), the OECD's revisions database (`oecd-rev://USA.Q.B1GQ_Q`, no key) and
+  the Bundesbank's real-time data for Germany (`bbk-rt://Q.DE.Y.A.AG1.CA010.A.I`, no key), several series in turn
+  and with an on-disk cache (a day for
   every vintage, for good for past ones; listed and cleared by function, with a size limit for the session only, not a
   saved setting, and nothing in the app). The RTDSM reader was written from the Bank's documentation without
   reaching its site: the workbooks' address (`pymetrix.ext.philly.WORKBOOK`, which can be changed), their layout (a
@@ -435,7 +436,10 @@ an audit of the nowcasting workflow against central-bank practice):
   Load from connector… does not list its variables. The ECB's RTD is read a series at a time, by its key: Data → Get
   data… lists the RTD's series under SDMX, ECB (as `sdmx://` addresses, which read the latest vintage), not as
   `ecb-rtd://` ones, and a series' whole history comes in one answer that can take a minute or two (no window of real
-  time is asked for). The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
+  time is asked for). The OECD's revisions database is read a series at a time, by its key, and is not listed in
+  Data → Get data… (its dataflow is, under SDMX, OECD, read as `sdmx://` with the edition as a dimension); the OECD
+  names an edition by its month alone, so each is dated its month's last day, which can be some weeks after it was
+  published, and an index's base year is each edition's own, not restated to one base. The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
   `Dataset.read` asks for one vintage); Data → Get data… lists the dataflow under SDMX, BBK as `BBK/BBKRT`, with no
   English name (the Bundesbank gives it a German one only, so a search for "real-time" does not find it), and reading
   it as `sdmx://` gives each vintage as a series of its own, not a vintage table. The Bundesbank's documentation names
@@ -445,8 +449,8 @@ an audit of the nowcasting workflow against central-bank practice):
   sends more today (production in industry: 382), and a zipped answer is read, but a series with more vintages may one
   day need reading in parts, which the reader does not do. The BBKRT series' units are kept, their names are not (the
   answer gives none: the label is the key). Old series that stopped (GDP at constant prices, to 2005) are read with their past vintages.
-  There are no other real-time databases (the OECD's revisions database, the ONS's GDP revisions triangles), and no
-  concurrent seasonal adjustment within a real-time loop.
+  There are no other real-time databases (the ONS's GDP revisions triangles), and no concurrent seasonal adjustment
+  within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).
