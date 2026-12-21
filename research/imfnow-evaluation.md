@@ -1,11 +1,12 @@
 # IMFNow: what pymetrix should take from it
 
-Research note, December 2026. This is an evaluation only: nothing in pymetrix's code was changed.
+Research note, December 2026. It began as an evaluation only; what was built from it afterwards is under "What was
+built" in section 4.
 
 ## 1. The paper and its releases
 
 **Citation (best match; see the caveats).** Abdel-Latif, Hany, Samuele Centorrino and Max-Sebastian Dovi (2026),
-*IMFNow: The IMF Nowcasting Framework in R*, IMF Working Paper WP/26/240 (November 2026), International Monetary Fund,
+*IMFNow: The IMF Nowcasting Framework in R*, IMF Working Paper WP/26/240 (October 2026), International Monetary Fund,
 Washington, DC. DOI 10.5089/9798229065092.001. Companion code: <https://github.com/HanomicsIMF/IMFNow>.
 
 Caveats on the citation:
@@ -21,7 +22,10 @@ Caveats on the citation:
   PDF did not turn up, the guessed `wpiea2026240` PDF addresses returned 404, and elibrary.imf.org, doi.org and
   ideas.repec.org are not reachable from this environment. Check the number and add the landing-page URL before
   citing it.
-- **I did not read the paper's PDF.** The method summary below therefore comes from the abstract and from reading
+- **Update, 21 December 2026: the paper's PDF has now been read** (see "The paper itself" at the end of section 4). It
+  confirms the number WP/26/240 and dates the paper **October 2026**, not November; it prints no DOI or landing-page
+  URL, so the DOI above is still from a secondary index. It describes IMFNow **0.0.7.1**, not 0.0.9.9.
+- **Sections 2 and 3 were written before the paper was read.** The method summary below therefore comes from the abstract and from reading
   the released package (version 0.0.9.9, packaged 16 December 2026): its R code, its three vignettes and its NEWS
   file. It does not report the paper's Uganda and Tunisia results. The package itself bundles Uganda and Brazil
   data, not Tunisia's.
@@ -243,11 +247,11 @@ the commits name each. What each covers, and what it leaves out:
 
 | # | Built | Left out (see `docs/known-gaps.md`) |
 |---|---|---|
-| 1 | `learner_race(formula, data, origins)` and **Forecast → Learner race…**: pseudo-real-time backtests of a suite of learners (OLS, elastic net, random forest, boosted trees, nearest neighbours by default; any learner by name), RMSE with its standard error, a one-SE near-tie flag, the MCS, combined weights, SHAP for the leaders | ranks at one horizon on point errors; no tuning inside the race |
+| 1 | `learner_race(formula, data, origins)` and **Forecast → Learner race…**: pseudo-real-time backtests of a suite of learners (OLS, elastic net, random forest, boosted trees, nearest neighbours by default; any learner by name), RMSE with its standard error, a one-SE near-tie flag, the MCS, combined weights, SHAP for the leaders | ranks at one horizon on point errors. Added after: tuning inside the race (`tune=`, settings chosen again at every origin), forecasting models such as an AR(1) by maximum likelihood beside the learners, ranking by the mean CRPS or log score (`score=`) |
 | 2 | `combine_forecasts(anchor=...)`: shrinkage of the combination towards an anchor backtest, the weight chosen on a grid from the errors known at each origin, with a minimum history; guards `guard_loss` and `guard_spread` | not in `nowcast.combine`, which still takes given weights; no minimum-share guard |
 | 3 | `conformal(..., method="expanding")`: each calibration error from a refit on the periods before it, a penalty left to CV chosen again in each window; `exclude=` leaves calibration periods out | `with_past_errors` has no `exclude` (filter the errors given) |
 | 4 | `stationarity_table(data)`: ADF and KPSS for every column, a suggested transformation code, `apply()` to transform, recorded in provenance | — |
-| 5 | `tune_learner(..., cv="block_bootstrap")` and `block_bootstrap_splits`: circular blocks, out-of-bag scoring | the block length is given or a fixed default: no Politis–White choice |
+| 5 | `tune_learner(..., cv="block_bootstrap")` and `block_bootstrap_splits`: circular blocks, out-of-bag scoring | Added after: `block="auto"`, the Politis–White length (checked against R's `np::b.star`); rounded as `b.star` does, not IMFNow's round-up with at least 4 and at most n/4 |
 | 6 | `data.fill_edge_cross()` and **Data → Fill the ragged edge… (Method: cross)**: a regression on the series published in the same period, clipped to the range; `cross_edge_fills` says how each cell was filled | no ragged-edge sensitivity helper |
 | 7 | `PLS` (plain) in `[ml]`; `BART` on stochtree in a new `[bart]` extra (experimental, not in `[all]`), with `posterior_draws`, `predictive_draws` scored as densities by backtests, and posterior intervals in `forecast(uncertainty="simulation")`; the licences in `docs/design/pls-bart-cubist.md` | sparse PLS; Cubist (GPL-3, a separate plugin only, not scheduled) |
 
@@ -382,16 +386,75 @@ Not recommended:
   5. Run IMFNow outside the pymetrix repository and CI, since it is GPL R code. Store only the numbers as an
      external reference in the validation register.
 
+### The paper itself (read 21 December 2026)
+
+The PDF of WP/26/240 (45 pages) was read after everything above. Page numbers are the paper's own.
+
+**It describes an earlier version, 0.0.7.1** (pp. 6, 39), so several things in sections 2 and 3 are 0.0.9.9's, not
+the paper's:
+
+- **No anchor and no guards.** The headline is the best model and the inverse-CV-loss ensemble; poorly performing
+  models "receive smaller weights but are not discarded" (p. 10), and the ensemble exists only where all models
+  predicted (p. 40). The AR-anchored combination and the guards (recommendation 2) are 0.0.9.9's.
+- **Nine default models**, the ninth an ARIMAX with orders chosen by BIC (p. 14); the univariate benchmark is
+  `auto.arima` by BIC, non-seasonal (p. 29), not an AR(1). SHAP is for the best model only (p. 12).
+- **Edge imputation** regresses a missing predictor on all the others, re-estimated inside every resample and
+  calibration window (p. 8); the paper does not mention the range clip.
+- **Mixed frequency** is possible through U-MIDAS-style lags entered as regressors (pp. 4, 15), with no example.
+
+**Confirmed from the text:**
+
+- **The leak.** "Configurations are selected once, on the full sample, and refitted in each window, not
+  re-selected; the usual finite-sample conformal coverage guarantee therefore does not apply exactly" (pp. 39–40).
+  The record that feeds the model confidence set and the coverage checks carries it. The paper's rolling-origin
+  backtest (section 6) is different: tuned once at the earliest origin with later rows dropped, then reused, so its
+  settings see no later data but are not re-tuned (p. 28). pymetrix's `learner_race(tune=...)` re-tunes at every
+  origin.
+- **The block length** is `np::b.star`'s circular length of the target, rounded up, at least 4, at most ⌊n/4⌋
+  (p. 39): 18 for Uganda, capped to 13, and 4 for Tunisia. pymetrix's `block="auto"` gives the same unrounded length
+  (checked against `b.star`) but rounds it as `b.star` does and does not apply the floor or the cap.
+- **The resampling differs from pymetrix's.** Each replication holds out the first min(b, 4) periods of one random
+  block, removes every block that touches them, and trains on n − a rows drawn from the rest (p. 39).
+  `block_bootstrap_splits` instead scores every period a sample left out, with no blocks removed around them, so
+  its training periods sit right next to its scored ones. IMFNow's leakage control is the better design; it is a
+  gap in pymetrix, not built.
+- **Settings in the paper:** 49 resamples and 25 candidates per model from a space-filling design (pp. 18, 40);
+  the model confidence set uses R's `MCS` package with 5,000 seeded block-bootstrap replications (p. 23). The test
+  statistic is not stated.
+- **Conformal details:** the first calibration window is max(10, M + 2) = 11 periods; fewer than five scores give no
+  interval; the ensemble's score is studentised by the spread of the top 10 configurations of every model, with a
+  floor of 1% of the target's standard deviation (pp. 39–40).
+
+**The results** (year-on-year real GDP growth, 53 quarters to 2026Q1, 14 predictors; pp. 17–30):
+
+| | Uganda | Tunisia |
+|---|---|---|
+| Best model by CV (RMSE) | random forest, 2.15 | PLS, 2.43 |
+| Nowcast for 2026Q2 (outturn) | 5.51 best, 5.21 ensemble (6.8) | 2.64 best, 2.38 ensemble (2.3) |
+| 8-origin backtest RMSE: best, ensemble, univariate ARIMA | 1.59, 2.15, 1.83 | 0.83, 0.71, 1.41 |
+| Ensemble's 95% interval, median width | 22.3 points | 351.8 points |
+| Coverage of 80% intervals, 17 dates, best; ensemble | 100; 94 | 88; 82 |
+
+The authors draw the same lesson as the Brazil check above: in a fifty-quarter panel "the ranking of best model
+against ensemble is not stable" (p. 29). Tunisia's very wide ensemble bands come from the pandemic errors left in
+the calibration pool, which the paper leaves to the analyst (pp. 27–31). Eight origins cannot tell nominal from
+conservative coverage, as the paper says. A companion paper, *Nowcasting GDP in a data-poor environment*, studies
+the design by Monte Carlo and across about 60 economies (pp. 6, 34).
+
+**What it changes here.** Recommendation 3, re-tuning inside each window, stands, and the authors' own words now
+support it. Recommendation 2 and the anchor rows describe 0.0.9.9, not the paper. One new gap: the leakage-controlled
+held-out window in the block bootstrap. The paper's results cannot be reproduced: its data come from the IMF's
+NowHub pipeline and Haver (pp. 16, 41–43).
+
 ## 5. Uncertainties to resolve
 
-- **Citation.** The WP number (WP/26/240), the DOI and the publication month are from secondary indexes, and the
-  imf.org landing-page URL is unknown. Confirm them on imf.org or elibrary.
-- **The paper itself.** I read the package, not the paper. The paper's numerical results (Uganda, Tunisia) and any
-  methodological detail found only in the text, such as how its "rolling-origin" evaluation relates to the
-  package's conformal refits, are not covered here.
+- **Citation.** The paper confirms WP/26/240 and October 2026. The DOI is from a secondary index (the paper
+  prints none), and the imf.org landing-page URL is unknown.
+- **The paper itself.** Read on 21 December 2026 (end of section 4); resolved, including how its rolling-origin
+  backtest relates to the conformal refits.
 - **Package licence.** GPL-3+ is declared, but there is no LICENSE file. Treat it as GPL-3+ regardless.
-- **Third-party licences.** The licences of `pymc-bart`, the Python `cubist` wrapper and `rangerts` are from memory
-  or unchecked. Verify each before adding any of them.
-- **Defaults may move.** The package is pre-1.0, and 0.0.9.9 changed several defaults (the headline nowcast, the
-  guards, the default suite from nine models to eight). The paper may describe an earlier configuration.
-- **The R MCS default statistic** (Tmax) is from memory.
+- **Third-party licences.** `pymc-bart` (Apache-2.0) and the Python `cubist` wrapper (GPL-3.0) were checked on 20
+  December 2026 (`docs/design/pls-bart-cubist.md`); `rangerts` is still unchecked. Verify it before adding it.
+- **Defaults move.** Confirmed: the paper describes 0.0.7.1 (nine default models with an ARIMAX, no anchor, no
+  guards), and 0.0.9.9 changed all three.
+- **The R MCS default statistic** (Tmax) is from memory; the paper does not state it.
