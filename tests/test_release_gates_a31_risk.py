@@ -295,7 +295,7 @@ def test_density_by_hand(density):
     assert set(a["nbt"]["density"]) == {"skewt"}
     assert all(0 <= p <= 1 for p in a["nbt"]["pit"] if p is not None)
     script = density["script"]
-    assert "cal_now = nbt.density_calibration(draws=99)" in script or "cal_now = nbt.as_backtest().density_calibration(draws=99)" in script, script
+    assert "cal_now = nbt.as_backtest().density_calibration(interval=[0.0, 1.0], draws=99)" in script, script
 
 
 def test_the_skewed_ts_degrees_of_freedom_never_warn():
