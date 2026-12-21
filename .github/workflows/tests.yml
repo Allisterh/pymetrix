@@ -111,7 +111,7 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install with every optional library
-        run: python -m pip install -e ".[dev,qt,jupyter,excel]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e "packages/pymetrix-seasonal[jdemetra]" -e packages/pymetrix-eviews -e packages/pymetrix-ha -e packages/pymetrix-r -e packages/pymetrix-fiscal -e packages/pymetrix-official-stats -e packages/pymetrix-macro -e "packages/pymetrix-text[test]"
+        run: python -m pip install -e ".[dev,qt,jupyter,excel]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e "packages/pymetrix-seasonal[jdemetra]" -e packages/pymetrix-eviews -e packages/pymetrix-ha -e packages/pymetrix-r -e packages/pymetrix-fiscal -e "packages/pymetrix-official-stats[sdmx]" -e packages/pymetrix-macro -e "packages/pymetrix-text[test]"
       # the documentation site's tools on one job, so that tests/test_docs_site.py and tests/test_api_pages.py run on
       # every push and dispatch rather than only in the docs workflow (on main and pull requests): without MkDocs they
       # skip, which once let a help topic missing from the site's navigation reach main

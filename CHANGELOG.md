@@ -26,6 +26,13 @@
 - **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
   `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
   methods still need three.
+- **SDMX output from the official-statistics plugin.** With `pip install "pymetrix-official-stats[sdmx]"`,
+  `pymetrix_official_stats.sdmx` reads an office's SDMX data structure and code lists (`read_structure`), turns a
+  compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure (`validate`: codes outside
+  their code lists, empty or missing dimensions, observations that are not numbers, periods that do not match the
+  frequency, duplicate keys) and writes SDMX-CSV 1.0 or 2.0 and SDMX-ML 2.1 or 3.0 (`write_sdmx`), through pysdmx
+  (the BIS's library, Apache-2.0). Core's SDMX reading is unchanged; `docs/design/pysdmx-trial.md` compares the two
+  and recommends pysdmx in the plugin only.
 
 **Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
 by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
