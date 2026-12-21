@@ -300,18 +300,27 @@ Sparse PLS was left out (it needs `mixOmics`, from Bioconductor, which this envi
 removed from a local copy's dependencies to install the package, nothing else changed). `difference = "none"` keeps
 the record in year-on-year levels like pymetrix's; `grid_levels = 10` is a tenth of the default tuning grid.
 
-| | IMFNow (tuned) | pymetrix (defaults) |
-|---|---|---|
-| Elastic net | 1.23 | 1.47 |
-| Combination (IMFNow's guarded inverse-loss Ensemble; pymetrix's inverse MSE) | 1.88 | 1.90 |
-| BART (dbarts; stochtree) | 2.07 | 2.01 |
-| XGBoost; boosted trees | 2.31 | 2.18 |
-| AR(1) | 2.71 | 2.79 |
-| Random forest (rangerts block bootstrap; scikit-learn) | 2.75 | 2.84 |
+| | IMFNow (tuned once, whole sample) | pymetrix (defaults) | pymetrix (tuned at each origin) |
+|---|---|---|---|
+| Elastic net | 1.23 | 1.47 | 1.29 |
+| Combination (IMFNow's guarded inverse-loss Ensemble; pymetrix's inverse MSE) | 1.88 | 1.90 | 1.76 |
+| BART (dbarts; stochtree) | 2.07 | 2.01 | 2.05 |
+| XGBoost; boosted trees | 2.31 | 2.18 | 2.17 |
+| AR(1) | 2.71 | 2.79 | |
+| Random forest (rangerts block bootstrap; scikit-learn) | 2.75 | 2.84 | 2.29 |
 
 RMSE over the same 44 quarters (2015Q3 to 2026Q2); the outturns agree exactly. **The ranking is the same** in both,
 learner for learner. IMFNow's tuned elastic net is clearly better than pymetrix's untuned one; the rest are within
-about 0.15. The AR(1)s differ (one-step forecasts up to 1.3 points apart on the first, 10-quarter windows): IMFNow fits
+about 0.15.
+
+**Tuned inside the race** (the last column; `learner_race(..., tune=...)`, added after this comparison, 21 minutes):
+each learner's settings searched again at every origin by expanding-window cross-validation on the quarters up to
+it only, so unlike IMFNow's record no settings were chosen with later data. Grids: elastic net penalty 0.01 to 3 by
+roughly half-decades and mixing 0.1, 0.5, 0.9; forest leaf size 1, 3, 5 and share of regressors 0.3, 0.6, 1; boosted
+trees depth 1 to 3 and learning rate 0.03, 0.1; BART 50 or 200 trees. The elastic net closes most of the gap to
+IMFNow's (1.29 against 1.23, the rest plausibly IMFNow's whole-sample choice); the random forest improves most (2.84
+to 2.29, with a small leaf and a third of the regressors at nearly every origin) and the combination with it; the
+learners keep the same order. The AR(1)s differ (one-step forecasts up to 1.3 points apart on the first, 10-quarter windows): IMFNow fits
 `stats::arima(order = c(1, 0, 0))` by exact maximum likelihood, pymetrix's benchmark here was least squares.
 
 **Exact agreement on IMFNow's own records:**
