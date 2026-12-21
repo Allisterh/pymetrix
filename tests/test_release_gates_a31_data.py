@@ -321,9 +321,12 @@ def test_fred_without_a_key_says_how_to_get_one_every_way(net, tmp_path, vintage
         assert words in expected, words
     # (a) the dialog: its error box says it, plainly, not a traceback
     box = _dialog_error(Session(), step)
-    assert box.text() == expected
+    from pymetrix.ui.messages import titled
+
+    title, text = titled("Load from connector: could not run", expected)  # on a Mac the title leads the text
+    assert box.text() == text
     if sys.platform != "darwin":  # macOS's message boxes have no title (Qt ignores it there)
-        assert box.windowTitle() == "Load from connector: could not run"
+        assert box.windowTitle() == title
     assert "Traceback" not in box.detailedText()
     # Get data says the same
     from pymetrix.ui.get_data_qt import get_data
