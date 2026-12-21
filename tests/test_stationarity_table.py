@@ -97,6 +97,20 @@ def test_the_rules_and_the_limit_on_differences(panel):
     assert bool(logged.frame.loc["rw", "log"]) == bool((panel.frame["rw"] > 0).all())  # log=True: every series with positive values
 
 
+def test_kpss_at_its_tables_top_does_not_reject(panel):
+    """KPSS's p-value stops at 0.10 (any statistic below the 10% critical value): that is not a rejection at
+    alpha = 0.10, or no series would ever be stationary at that level."""
+    from pymetrix.stationarity import _stationary
+
+    assert _stationary("kpss", 0.9, 0.1, 0.1) and _stationary("both", 0.01, 0.1, 0.1)
+    assert not _stationary("kpss", 0.9, 0.08, 0.1) and not _stationary("kpss", 0.9, 0.01, 0.01)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        noise = Dataset.from_frame(pd.DataFrame({"w": np.random.default_rng(1).normal(size=240)}, index=panel.frame.index))
+        table = stationarity_table(noise, ["w"], alpha=0.1)
+    assert table.frame.loc["w", "KPSS p (d=0)"] == 0.1 and table.codes() == {"w": 1}  # was 3: two differences of white noise
+
+
 def test_settings_are_checked(panel):
     for kwargs, message in (({"rule": "pp"}, "rule"), ({"trend": "n"}, "trend"), ({"alpha": 1.5}, "alpha"), ({"max_diff": 3}, "max_diff"),
                             ({"names": ["nope"]}, "no series"), ({"names": ["ar"], "log": ["ar"]}, "at or below zero"),

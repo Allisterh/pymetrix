@@ -187,6 +187,9 @@ class LearnerRace:
                      "best learner's (scores taken as independent).")]
         if "CRPS" in t.columns and self.score == "rmse":
             notes.append("CRPS and log score: the mean scores of the forecast densities (normal, from draws, or the pool's).")
+        if "n (densities)" in t.columns:
+            notes.append(f"CRPS and log score on the {int(t['n (densities)'].iloc[0])} targets where every entry has a forecast "
+                         "density (some have none at this horizon).")
         if "MCS p-value" in t.columns:
             lost = {"rmse": "squared errors", "crps": "CRPS", "log_score": "negative log scores"}[self.score]
             notes.append(f"MCS: the model confidence set of the {lost} (Hansen, Lunde and Nason 2011); 'in set' cannot be told from the best.")
@@ -324,15 +327,26 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
         rows[name] = {"n": len(e), "RMSE": rmse, "se (RMSE)": se, "MAE": float(np.abs(e).mean()), "mean error": float(e.mean())}
     table = pd.DataFrame.from_dict(rows, orient="index")
     dense = {n: bt._has_density() for n, bt in entries.items()}
-    if all(dense.values()):
-        for column, key in (("CRPS", "crps"), ("log score", "log score")):
-            values = pd.concat({n: bt._rows(variable, horizon)[key] for n, bt in entries.items()}, axis=1).reindex(errors.index)
-            table[column] = values.mean()
-            if _SCORE_COLUMNS[score][0] == column:
-                table[f"se ({column})"] = values.std(ddof=1) / np.sqrt(values.count())
-    elif score != "rmse":
-        raise SpecificationError(f"ranking by {score} needs every learner's forecast densities; none for "
-                                 f"{', '.join(n for n, d in dense.items() if not d)} (no standard errors or draws): use score='rmse'")
+    lacking = [n for n, d in dense.items() if not d]
+    if not lacking:
+        # a learner can have densities at one step but not beyond (a dynamic forecast without standard errors), so
+        # the scores are compared on the targets where every entry has both, as the errors are
+        scored = {key: pd.concat({n: bt._rows(variable, horizon)[key] for n, bt in entries.items()}, axis=1).reindex(errors.index)
+                  for key in ("crps", "log score")}
+        common = scored["crps"].notna().all(axis=1) & scored["log score"].notna().all(axis=1)
+        if common.any():
+            for column, key in (("CRPS", "crps"), ("log score", "log score")):
+                values = scored[key][common]
+                table[column] = values.mean()
+                if _SCORE_COLUMNS[score][0] == column:
+                    table[f"se ({column})"] = values.std(ddof=1) / np.sqrt(values.count())
+            if not common.all():
+                table["n (densities)"] = int(common.sum())
+        else:
+            lacking = [n for n in entries if scored["crps"][n].isna().any() or scored["log score"][n].isna().any()]
+    if lacking and score != "rmse":
+        raise SpecificationError(f"ranking by {score} needs every learner's forecast densities at horizon {horizon}; none for "
+                                 f"{', '.join(lacking)} (no standard errors or draws there): use score='rmse'")
     bench = benchmark if benchmark is not None else ("ols" if "ols" in fits else next(iter(fits)))
     if bench not in fits:
         raise SpecificationError(f"the benchmark {bench!r} could not be backtested: {failed.get(bench, '')}")

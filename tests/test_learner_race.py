@@ -478,6 +478,26 @@ def test_ranking_by_the_densities_crps_or_log_score(data):
         learner_race(FORMULA, data, ("2019Q1", "2019Q2"), learners=learners, score="mae")
 
 
+def test_density_scores_beyond_one_step_only_where_every_entry_has_one(data):
+    """A learner's dynamic forecast has no density beyond one step: ranking by CRPS is refused, and the RMSE ranking
+    leaves the density columns out rather than averaging missing scores."""
+    from pymetrix import SARIMA
+    from pymetrix.ext.sklearn import RandomForest
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        with pytest.raises(SpecificationError, match="at horizon 2; none for forest"):
+            learner_race(FORMULA, data, ("2016Q1", "2019Q4"), learners={"ols": None, "forest": RandomForest(trees=20, seed=1)},
+                         horizon=2, score="crps", mcs=False)
+        plain = learner_race(FORMULA, data, ("2016Q1", "2019Q4"), learners={"ols": None, "forest": RandomForest(trees=20, seed=1)},
+                             horizon=2, mcs=False)
+        linear = learner_race(FORMULA, data, ("2016Q1", "2019Q4"), learners={"ols": None, "AR(1)": SARIMA(series="gc")},
+                              horizon=2, score="crps", mcs=False)
+    assert "CRPS" not in plain.table.columns and plain.table["rank"].notna().all()
+    assert linear.table["CRPS"].notna().all() and linear.table["log score"].notna().all()
+    assert sorted(linear.table["rank"]) == sorted(linear.table["CRPS"].rank(method="min").astype(int))
+
+
 def test_the_dialog_ranks_by_crps():
     from pymetrix.commands.forecasting import RaceLearners
 

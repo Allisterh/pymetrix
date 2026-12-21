@@ -54,6 +54,7 @@ __all__ = ["StationarityTable", "stationarity_table"]
 
 RULES = ("kpss", "adf", "both")
 _CODES = {False: {0: 1, 1: 2, 2: 3}, True: {0: 4, 1: 5, 2: 6}}
+_KPSS_TOP = 0.1  # the largest p-value KPSS's table gives
 
 
 @dataclass(frozen=True, eq=False)
@@ -139,11 +140,14 @@ class StationarityTable:
 
 
 def _stationary(rule: str, adf_p: float, kpss_p: float, alpha: float) -> bool:
+    # KPSS's p-value is tabulated from 0.01 to 0.10 and reported as 0.10 for any statistic below the 10% critical
+    # value, so 0.10 means "at least 0.10": not a rejection, even at alpha = 0.10 (p > alpha alone would pass nothing there)
+    kpss_ok = kpss_p > alpha or kpss_p >= _KPSS_TOP
     if rule == "kpss":
-        return kpss_p > alpha
+        return kpss_ok
     if rule == "adf":
         return adf_p < alpha
-    return adf_p < alpha and kpss_p > alpha
+    return adf_p < alpha and kpss_ok
 
 
 def _logged(data: Dataset, names: Sequence[str], log: Any) -> set[str]:
