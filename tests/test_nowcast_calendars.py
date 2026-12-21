@@ -91,9 +91,13 @@ def test_freds_errors_never_show_the_key(fred, monkeypatch):
         ReleaseCalendar.from_fred(["PAYEMS"])
 
 
+_FRED_KEY = os.environ.get("FRED_API_KEY")  # read at import: tests/conftest.py takes it away from every test
+
+
 @pytest.mark.network  # reads FRED itself: the network guard would refuse it whenever a key is set
-@pytest.mark.skipif(not os.environ.get("FRED_API_KEY"), reason="reads FRED: needs FRED_API_KEY")
-def test_freds_live_release_calendar():
+@pytest.mark.skipif(not _FRED_KEY, reason="reads FRED: needs FRED_API_KEY")
+def test_freds_live_release_calendar(monkeypatch):
+    monkeypatch.setenv("FRED_API_KEY", _FRED_KEY)  # given back for this test only, as conftest's _no_fred_key asks
     cal = ReleaseCalendar.from_fred({"emp": "PAYEMS", "gdp": "GDPC1"}, start="2024-01-01")
     assert cal.release_of("emp") == "Employment Situation"
     assert cal.release_date("emp", "2024-06") == pd.Timestamp("2024-07-05")  # the Employment Situation for June 2024
