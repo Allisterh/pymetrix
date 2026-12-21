@@ -2257,9 +2257,15 @@ add_topic("data-connectors", "Data connectors", """
     (UNSD: the SDG Global Database and UNdata) or an institution's own SDMX service, dbnomics:// for DBnomics, which gathers many
     providers' series (dbnomics://IMF/CPI/M.FJ.PCPI_IX), statcan:// for Statistics
     Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
-    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those
-    plugins add. Statistics Canada and the Bank of Canada need no key; their series are
-    read by code (Data → Get data… does not search them). A series read through
+    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), the Rates
+    and markets sources (treasury:// for the U.S. Treasury's yield curves, bill rates, debt
+    and auctions, nyfed:// for the New York Fed's SOFR, EFFR and other reference rates,
+    operations and SOMA holdings, gsw:// for the Federal Reserve Board's Gürkaynak-Sack-Wright
+    curves, ofr:// for the OFR's Financial Stress Index and Short-term Funding Monitor, mof://
+    for Japan's JGB yields and boj:// for the Bank of Japan's API: boj://FM01'STRDCLUCON),
+    and those plugins add. None of these needs a key. Statistics Canada's series are read by
+    code; the Rates and markets sources, with ready-made ECB and Bank of Canada series, are
+    one source in Data → Get data…. A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…

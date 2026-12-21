@@ -138,7 +138,7 @@ average abnormal return around the event, and `car_window=(-1, 1)` tests a three
 ```python
 from pymetrix import yield_curve
 
-treasury = Dataset.example("treasury_yields")       # US Treasury constant-maturity yields, monthly, from FRED
+treasury = Dataset.example("treasury_yields")       # US Treasury constant-maturity yields, monthly, from FRED (a snapshot)
 names = ["m3", "m6", "y1", "y2", "y3", "y5", "y7", "y10", "y20", "y30"]
 years = [0.25, 0.5, 1, 2, 3, 5, 7, 10, 20, 30]
 yc = yield_curve(treasury, names, years)
@@ -149,6 +149,12 @@ sv = yield_curve(treasury, names, years, model="svensson")   # a second hump fit
 simulated = yield_curve(Dataset.example("yield_curves"), names, years)   # made with decay 0.7308
 assert abs(simulated.lam - 0.7308) < 0.05
 ```
+
+The bundled `treasury_yields` is a snapshot, kept so that the examples give the same numbers everywhere. For the
+latest curve, read it from the Treasury itself (no key): `Dataset.read("treasury://par?start=2020-01-01")` gives the
+daily par yield curve, `par_1m` to `par_30y` in percent, and `treasury://real` the real curve; the Federal Reserve
+Board's fitted zero-coupon curve is `gsw://SVENY01,...,SVENY30`. Both are in Data → Get data…, under Rates and
+markets.
 
 Yields are in percent. The 20-year series is missing from 1987 to 1993 and the 30-year from 2002 to 2006, when the
 Treasury did not issue them; each month is fitted on the maturities it has. On the simulated curves the decay comes
