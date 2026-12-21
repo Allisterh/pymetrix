@@ -44,7 +44,7 @@ regression were found or added.
 ## For the owner
 
 - The skewed-t correction moves heavy-tailed fits' 1% and 99% quantiles by up to about 11% of the scale (nu = 2),
-  not the 1.6% accepted in the design note's decision (e). The new numbers are right; the CHANGELOG now says so.
-  Confirm the acceptance stands.
+  not the 1.6% in the design note's decision (e). The new numbers are right; the CHANGELOG now says so. Accepted by
+  the owner, and recorded in the design note.
 - `AtRisk.at_risk()` names its quantile column `at risk` where `GrowthAtRisk.at_risk()` said `growth at risk`; the
   nowcast quantiles' `at_risk()` still says `growth at risk`. Covered by "Removed (breaking)" in spirit, but not named.
