@@ -59,13 +59,19 @@ def _key(monkeypatch, how: str) -> None:
         monkeypatch.setenv("FRED_API_KEY", KEY)
 
 
+def _unclocked(vintage: object) -> object:
+    """A dataset's vintage without the time it was retrieved, which two reads a second apart do not share."""
+    return {k: v for k, v in vintage.items() if k != "retrieved"} if isinstance(vintage, dict) else vintage
+
+
 def _same(a: Dataset, b: Dataset) -> None:
     """The two reads are the same dataset: the values, periods, names, sources, vintages and the dataset's metadata."""
     pd.testing.assert_frame_equal(a.frame, b.frame)
-    assert a.names == b.names and a.kind == b.kind and a.meta.title == b.meta.title and a.meta.vintage == b.meta.vintage
+    assert a.names == b.names and a.kind == b.kind and a.meta.title == b.meta.title
+    assert _unclocked(a.meta.vintage) == _unclocked(b.meta.vintage)  # when each was retrieved is the clock's
     for name in a.names:
         va, vb = a.variables[name], b.variables[name]
-        for field in ("label", "source", "source_key", "retrieved", "adjustment", "scale"):
+        for field in ("label", "source", "source_key", "adjustment", "scale"):  # not retrieved: the clock's
             assert getattr(va, field) == getattr(vb, field), field
         assert (va.vintage and va.vintage.released) == (vb.vintage and vb.vintage.released)  # retrieved: the clock's
 
