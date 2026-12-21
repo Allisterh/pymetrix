@@ -78,8 +78,11 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   is refused on panels.
 - (m) **`workers=`** fits the entities' distributions in processes (identical numbers): the skewed-t fit costs
   about 0.1 s per entity and period, so an 11-country, 170-quarter, 12-horizon panel takes about 35 minutes serially.
-- (n) **pqrfe (check 7) not run**: CRAN is not reachable from the build environment; the penalised effects are checked
-  against quantreg's `rq.fit.lasso` instead.
+- (n) **pqrfe (check 7) for the fixed effects, not the penalty.** pqrfe 1.3's `pqr(effect = "fixed")` minimises the
+  log of the check loss with L-BFGS-B, so it reaches an approximate optimum: the test checks that the exact programme
+  does no worse and is within 1e-3 of it, with common slopes within 0.05 (pqrfe is 3e-6 to 2e-4 above the optimum,
+  its slopes within 0.02). Its `effect = "lasso"` minimises check loss / n + |a| with the weight fixed at 1 and no
+  intercept, which is not Koenker's programme, so the penalty is checked against quantreg's `rq.fit.lasso` only.
 
 ## The question
 

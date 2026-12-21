@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-494 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+495 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -29,6 +29,7 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | R sn 2.1.3 (qst, pst, st.cumulants) at atRisk 0.2.0's recorded fits | quantiles, distribution function, shortfall, longrise, moments | 1e-6 | `tests/test_at_risk.py::test_the_skewed_t_against_sn_at_atrisks_recorded_fits` |  |
 | `at_risk` | by construction | panel at risk: each entity's quantiles from the common coefficients and its effects | 1e-10 | `tests/test_at_risk_panel.py::test_each_entity_quantiles_are_the_common_slope_plus_its_effect` |  |
 | `at_risk` | R quantreg 6.1 rq(y ~ x + z + factor(entity) - 1, method = 'br') | panel quantile regressions with entity dummies | objective 1e-8 relative; coefficients 1e-6 where unique | `tests/test_at_risk_panel.py::test_entity_dummies_against_quantreg` |  |
+| `at_risk` | R pqrfe 1.3 pqr(effect = 'fixed') | panel quantile regressions with fixed effects | objective no worse, within 1e-3 relative; common coefficients 0.05 | `tests/test_at_risk_panel.py::test_fixed_effects_against_pqrfe` |  |
 | `at_risk` | a simulated panel with known conditional quantiles | panel fixed effects recovered (location and scale by entity) | 0.15 at T = 1500 | `tests/test_at_risk_panel.py::test_the_effects_are_recovered` |  |
 | `at_risk` | R quantreg 6.1 rq.fit.lasso, lambda zero except on the entity dummies | Koenker's penalised fixed effects | objective 1e-8 relative; common coefficients 1e-6 | `tests/test_at_risk_panel.py::test_the_koenker_penalty_against_rq_fit_lasso` |  |
 | `at_risk` | by construction | panel quantile regressions: dummies, penalty and Canay's two-step | 1e-9 | `tests/test_at_risk_panel.py::test_the_panel_programmes_by_construction` |  |

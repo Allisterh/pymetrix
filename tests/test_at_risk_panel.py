@@ -1,7 +1,7 @@
 """At risk on a panel (phase 3 of docs/design/growth-at-risk.md): fixed effects as dummies, Koenker's penalty and
 Canay's two-step, each entity's distributions and measures, and the block bootstrap that draws the same periods for
 every entity. quantreg's recorded fits (tests/fixtures/reference/at_risk_panel_reference.R) check the linear
-programmes."""
+programmes, and pqrfe's (at_risk_panel_pqrfe.R) check the fixed effects against a second implementation."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from pymetrix.errors import SpecificationError
 from pymetrix.estimation.quantile import canay_effects, panel_quantile_lp, quantile_lp
 
 REF = json.loads((Path(__file__).parent / "fixtures" / "reference" / "at_risk_panel_reference.json").read_text(encoding="utf-8"))
+PQRFE = json.loads((Path(__file__).parent / "fixtures" / "reference" / "at_risk_panel_pqrfe.json").read_text(encoding="utf-8"))
 LEVELS = (0.05, 0.25, 0.5, 0.75, 0.95)
 
 
@@ -79,6 +80,18 @@ def test_the_koenker_penalty_against_rq_fit_lasso():
         assert obj == pytest.approx(f["objective"], rel=1e-8)
         assert obj <= f["objective"] * (1 + 1e-10)
         np.testing.assert_allclose(b, f["coef"][1:3], atol=1e-6)
+
+
+@pytest.mark.reference("at_risk", ref="R pqrfe 1.3 pqr(effect = 'fixed')", what="panel quantile regressions with fixed effects",
+                       tol="objective no worse, within 1e-3 relative; common coefficients 0.05")
+def test_fixed_effects_against_pqrfe():
+    y, X, g = _ref_arrays()
+    np.testing.assert_array_equal(PQRFE["y"], y)  # the same synthetic panel
+    for f in PQRFE["fixed"]:  # pqrfe's L-BFGS-B reaches an approximate optimum: the exact programme does no worse
+        b, a, obj = panel_quantile_lp(y, X, g, f["tau"])
+        assert obj <= f["objective"] * (1 + 1e-12)
+        assert obj == pytest.approx(f["objective"], rel=1e-3)
+        np.testing.assert_allclose(b, f["coef"][:2], atol=0.05)
 
 
 @pytest.mark.reference("at_risk", ref="by construction", what="panel quantile regressions: dummies, penalty and Canay's two-step", tol="1e-9")
