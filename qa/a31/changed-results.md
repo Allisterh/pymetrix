@@ -47,4 +47,5 @@ regression were found or added.
   not the 1.6% in the design note's decision (e). The new numbers are right; the CHANGELOG now says so. Accepted by
   the owner, and recorded in the design note.
 - `AtRisk.at_risk()` names its quantile column `at risk` where `GrowthAtRisk.at_risk()` said `growth at risk`; the
-  nowcast quantiles' `at_risk()` still says `growth at risk`. Covered by "Removed (breaking)" in spirit, but not named.
+  nowcast quantiles' `at_risk()` still says `growth at risk`. Kept by the owner; now named in the CHANGELOG's
+  Removed (breaking) entry.

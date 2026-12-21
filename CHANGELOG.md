@@ -91,7 +91,8 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 ### Removed (breaking)
 
 - **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
-  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
+  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. `AtRisk.at_risk()` names its
+  quantile column `at risk` (`GrowthAtRisk.at_risk()` said `growth at risk`; the quantile nowcasts' still does). A saved project holding a
   `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
   (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
   under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
