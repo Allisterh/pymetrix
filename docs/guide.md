@@ -1918,7 +1918,8 @@ Methods:
   squares, R tempdisagg's `chow-lin-minrss-ecotrim`; exact constraints only, unless rho is fixed)
 - `fernandez`
 - `litterman` and `litterman-minrss` (a random walk with AR(1) increments)
-- `denton` and `denton-additive`
+- `denton` and `denton-additive` (no estimation, so a single covered low-frequency period is enough; the regression
+  methods need three)
 - `cholette-dagum`: regression-based benchmarking with an AR(1) error (Dagum and Cholette 2006; the IMF QNA
   Manual's Example 6.3): the indicator corrected for its bias, then the GLS series; past the last year the error dies
   away at the rate `rho` (0.84 for quarterly data unless given), so extrapolations return towards the bias-corrected

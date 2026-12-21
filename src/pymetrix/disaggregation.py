@@ -658,7 +658,7 @@ class TemporalDisaggregation:
         C = C_keep[:, first : last + 1]
         if np.any(np.all(C == 0, axis=1)):
             raise SpecificationError(f"constraint {kept[int(np.flatnonzero(np.all(C == 0, axis=1))[0])]!r} has no weights")
-        if len(kept) < 3:
+        if len(kept) < (1 if self.method in ("denton", "denton-additive") else 3):  # Denton estimates nothing
             raise SpecificationError("fewer than three low-frequency values are covered by the indicators")
         rank = np.linalg.matrix_rank(C)
         if rank < C.shape[0]:

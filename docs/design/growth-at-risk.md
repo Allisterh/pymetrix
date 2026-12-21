@@ -59,7 +59,9 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   0.1.0a31 (pending in `scripts/check_plugin_floors.py` until then).
 - (e) **Skewed-t numerics.** The new quantile function (checked against R's sn to about 2e-8 of the scale) moves the
   1% and 99% quantiles of heavy-tailed fits by up to about 1.6% of the scale; the nowcast how-to's numbers do not
-  change. Accepted.
+  change. Accepted. (Pre-release QA for 0.1.0a31: the 1.6% holds from about 2.3 degrees of freedom; at the fit's
+  lower bound of 2 the 1% and 99% quantiles move by up to about 11% of the scale, the 5% by up to about 0.9%. The
+  new values are the right ones, checked by quadrature; the CHANGELOG gives the full range.)
 - (f) **No fixed effects until phase 3** (panels). Accepted.
 - (g) **The bootstrap refits every draw**, so bands are slow on long samples; no comparison with R's `boot.rq` was
   made. Accepted.

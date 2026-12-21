@@ -1385,7 +1385,8 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     at an end of the range is noted in the summary: often a sign that the data say little
     about rho. Denton (in Cholette's form) moves a preliminary series, the indicator or a
     constant, as little as possible in first differences (proportional or additive) to meet
-    the totals: no regression, just benchmarking. In seasonal differences (lag 4 or 12) it
+    the totals: no regression, just benchmarking, so one low-frequency total is enough (the
+    regression methods need three). In seasonal differences (lag 4 or 12) it
     keeps the indicator's seasonal pattern, with a light weight on first differences to pin
     what seasonal differences leave free. Where the indicators continue past the last year,
     the regression methods extrapolate, giving early estimates for the current year.
@@ -1414,7 +1415,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     up to the total disaggregated on its own. Data → Transform → Reconcile components…
     moves them as little as possible, each keeping its own annual totals, so that they add
     up every quarter; components known well can be held fixed. Least squares moves each
-    value in proportion to its size; weighted least squares gives each component a share of
+    value in proportion to its size; relative least squares moves each by about the same
+    percentage (the IMF QNA Manual's balancing step, after benchmarking each component by
+    Denton; components with zeros are refused); weighted least squares gives each component a share of
     every gap set by its weight, whatever its level or sign (imports, entered as negative
     values, move as any other component). Its summary gives the size of each component's
     adjustment.
@@ -1641,7 +1644,9 @@ add_topic("nowcast-evaluation", "Nowcast backtests and tracking", """
     one after it, before the official figure, a backcast. Errors are grouped by days from the quarter's end: their
     RMSE should fall as the quarter's data arrive, and the gain over a benchmark (an autoregression of the quarterly
     series, or its mean) is tested by Diebold and Mariano at each horizon (Harvey, Leybourne and Newbold's version;
-    the errors at one horizon are a quarter apart). The data are not revised, so this is a pseudo-real-time
+    the errors at one horizon are a quarter apart, and a forecast made in the quarter before
+    its target is two quarters ahead, so the test allows for the overlap of consecutive
+    errors: h - 1 lags for h quarters ahead). The data are not revised, so this is a pseudo-real-time
     evaluation: real-time data would give larger errors. With few quarters the tests have little power.
 
     Estimate → Mixed frequency → Track a nowcast… follows one quarter's nowcast day by day. A dynamic factor model's
@@ -2339,9 +2344,10 @@ add_topic("defaults", "Defaults, and other packages' defaults", """
     horizon or 4 periods if longer, 90 per cent percentile bands; Adrian, Grinberg,
     Liang and Malik use 10,000 draws (Bootstrap("block", draws=10000)).
 
-    Coefficient tests: t distributions for single-equation least squares; normal (z)
-    for systems, GMM and maximum likelihood. Intervals and bands are 95 per cent unless
-    stated (fan charts 30, 60 and 90).
+    Coefficient tests: t distributions for single-equation least squares, quantile and
+    robust regression and MIDAS; normal (z) for systems, GMM and maximum likelihood.
+    params.interval() uses the same distribution as the summary's p-values. Intervals
+    and bands are 95 per cent unless stated (fan charts 30, 60 and 90).
     """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var", "at-risk"))
 add_topic("ardl", "ARDL models and the bounds test", """
     An autoregressive distributed lag (ARDL) model regresses a series on its own lags and
