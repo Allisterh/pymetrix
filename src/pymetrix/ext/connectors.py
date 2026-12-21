@@ -628,4 +628,5 @@ from . import canada  # noqa: E402,F401  (statcan:// and boc://: Statistics Cana
 from . import dbnomics  # noqa: E402,F401  (dbnomics://: DBnomics, which keeps each original provider's name and terms)
 from . import philly  # noqa: E402,F401  (philly://: the Philadelphia Fed's Real-Time Data Set for Macroeconomists)
 from . import ecb_rtd  # noqa: E402,F401  (ecb-rtd://: the ECB's Real-Time Database for the euro area)
+from . import oecd_rev  # noqa: E402,F401  (oecd-rev://: the OECD's revisions database, monthly editions since 1999)
 from . import catalogues  # noqa: E402,F401  (their catalogues, for Data → Get data…: pymetrix.catalogues)

@@ -125,6 +125,14 @@ without an intercept. See Changed and Fixed.
   some periods, and values withdrawn and published again, are kept as published. Cached for a day like ALFRED's
   answers; Vintages from ALFRED… takes an `ecb-rtd://` address without a FRED key.
 
+- **Vintages of the OECD's revisions database.** `read_vintages("oecd-rev://USA.Q.B1GQ_Q")` reads every monthly
+  edition since February 1999 of a series of the OECD's short-term economic statistics revisions (formerly the MEI
+  original release data and revisions database: GDP and its components, prices, production, the labour market, money,
+  trade and the composite leading indicator, for the OECD's members and others), with no key, into the same
+  `VintageTable`. Each edition is dated the last day of its month, so a real-time backtest never uses one before it was
+  out; `Dataset.read("oecd-rev://...?vintage=2009-03-31")` reads the edition in force on a day. Cached for a day like
+  ALFRED's answers; Vintages from ALFRED… takes an `oecd-rev://` address without a FRED key.
+
 - **A newer version, in the app:** once a day, when it opens, the desktop app asks pypi.org in the background whether
   a newer pymetrix or installed plugin is out (only the plain request for each package's page: nothing about you or
   your work is sent). A bar at the top of the workspace names the new version and the one you have, with **What's

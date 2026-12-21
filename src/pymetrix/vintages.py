@@ -5,6 +5,7 @@
     tables = read_vintages(["GDPC1", "PAYEMS"])          # several series in one call: {"gdpc1": ..., "payems": ...}
     rgdp = read_vintages("philly://ROUTPUT")             # the Philadelphia Fed's real-time data set (no key)
     ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") # the ECB's Real-Time Database: euro area real GDP (no key)
+    us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")        # the OECD's revisions database: monthly editions (no key)
     read_vintages("GDPC1", refresh=True)                 # ask ALFRED again rather than use the cached copy (cache=False: no cache)
     vintage_cache_info()                                 # what is kept: series, window, when fetched, size
     clear_vintage_cache(older_than=30)                   # forget copies fetched over 30 days ago (series=: one series')
@@ -51,6 +52,13 @@ series named by its key in the ECB's RTD dataflow. The ECB's data service gives 
 the time it was published and the time it was deleted; the table's columns are the days of those publications. No key
 is needed; the ECB sends the whole history in one answer (a minute or two for a long series), kept in the same cache
 for a day, with the series' units and the ECB's terms (``units``, ``license``).
+
+The OECD's revisions database (short-term economic statistics revisions; ``pymetrix.ext.oecd_rev``) is read by an
+address too: ``read_vintages("oecd-rev://USA.Q.B1GQ_Q")`` gives every monthly edition since February 1999 of US real
+GDP, a series named by its key without the edition (area, frequency, measure; the unit and activity where a measure
+has several). Each edition is a whole snapshot; the OECD names it by its month only, so its column is the last day of
+that month, the first day it is sure to have been out (this month's, read before the month ends: the day it was read).
+No key is needed; every edition comes in one answer, kept in the same cache for a day with the units and the OECD's terms.
 
 Revision analysis follows Mankiw and Shapiro (1986) and Aruoba (2008): with ``r = final - first`` the revision,
 "news" says the first release is an efficient forecast of the final value, so ``r`` is unrelated to the first release
@@ -523,7 +531,9 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     named as ``philly://`` names it (routput), with the RTDSM's units and the Bank's terms (``units``, ``license``).
     An address ``ecb-rtd://KEY`` (e.g. "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the
     euro area, with no key: every vintage since 2001, its columns the days the ECB published them, named by the key
-    (q_s0_s_g_gdpm_to_c_e), with the ECB's units and terms. A list may mix FRED IDs and addresses."""
+    (q_s0_s_g_gdpm_to_c_e), with the ECB's units and terms. An address ``oecd-rev://KEY`` (e.g.
+    "oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions database, with no key: every monthly edition since 1999,
+    each dated the last day of its month, named by the key (usa_q_b1gq_q). A list may mix FRED IDs and addresses."""
     if not isinstance(series, str):
         ids = [str(s) for s in series]
         if not ids:
@@ -548,6 +558,8 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
         return _read_philly(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("ecb-rtd://"):
         return _read_ecb_rtd(str(series).strip(), vintages, start, end, cache, refresh)
+    if str(series).strip().lower().startswith("oecd-rev://"):
+        return _read_oecd_rev(str(series).strip(), vintages, start, end, cache, refresh)
     from .connectors import redact
     from .ext.connectors import _from_dates, _ident
 
@@ -733,6 +745,65 @@ def _read_ecb_rtd(source: str, vintages: Sequence[Any] | None, start: Any, end: 
              f"every vintage, {days[0]} to {days[-1]}")
     note = f"{ecb_rtd.SOURCE}: {key} ({which}; each vintage dated the day the ECB published it)"
     return VintageTable(_ident(key), values, note, fetched, cached, units, ecb_rtd.TERMS), asked
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the OECD's revisions database (short-term economic statistics revisions)
+
+
+def _read_oecd_rev(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
+                   refresh: bool) -> tuple[VintageTable, bool]:
+    """One series' editions in the OECD's revisions database (``oecd-rev://USA.Q.B1GQ_Q``), and whether the OECD was
+    asked (not a cached copy).
+
+    The OECD gives every edition in one answer, so its observations (edition, period, value) are cached as ALFRED's
+    answers are, for a day; the vintages chosen (``vintages``) are taken from them, each the edition in force on that
+    day (an edition dated the last day of its month)."""
+    from .ext import oecd_rev
+    from .ext.connectors import _ident
+
+    key, _query = oecd_rev.address(source)
+    canonical = f"oecd-rev://{oecd_rev.short(key)}"
+    window = (EARLIEST, LATEST)  # every edition: the OECD answers with all of them
+    url = oecd_rev.DATA.format(key=key)
+    cache_key = canonical.upper()
+    use = _cache_on(cache)
+    found = _from_cache(cache_key, window, url) if use and not refresh else None
+    if found is not None:
+        rows, fetched = found
+        cached = f"a cached copy of the OECD's answer (fetched {fetched}; {_cache_path(cache_key, window).name})"
+        asked, info = False, {k: str(v) for k, v in _cache_extra(cache_key, window).items()}
+    else:
+        try:
+            content = oecd_rev.download(url)
+        except ConnectionError as exc:
+            raise VintageError(f"the OECD's revisions database could not be read for {oecd_rev.short(key)}: {exc}") from None
+        rows, info = oecd_rev.parse_editions(content, key)
+        fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True
+        if use and rows:
+            _to_cache(cache_key, window, url, rows, fetched, "", series=canonical, extra=info)
+    try:
+        values = oecd_rev.editions_table(rows, key, fetched=fetched)
+    except Exception as exc:  # noqa: BLE001 - no vintages: said as a VintageError, as for ALFRED
+        raise VintageError(str(exc)) from None
+    editions = sorted({str(r["edition"]) for r in rows})
+    chosen = sorted({_day(v) for v in vintages}) if vintages else []
+    if chosen:  # each day: the edition then in force (all missing before the first)
+        cols = {}
+        for day in chosen:
+            live = [c for c in values.columns if c <= day]
+            cols[day] = values[live[-1]] if live else pd.Series(np.nan, index=values.index)
+        values = pd.DataFrame(cols)
+    if start is not None or end is not None:
+        periods = values.index
+        lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
+        values = values.loc[(values.index >= lo) & (values.index <= hi)]
+    which = (f"editions in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
+             f"every edition, {editions[0]} to {editions[-1]}")
+    note = f"{oecd_rev.SOURCE}: {info.get('key', key)} ({which}; each edition dated the last day of its month, or the day it was read if sooner)"
+    return VintageTable(_ident(oecd_rev.short(key)), values, note, fetched, cached, oecd_rev.units(info), oecd_rev.TERMS), asked
 
 
 # ---------------------------------------------------------------------------------------------------------------------
