@@ -133,6 +133,13 @@ without an intercept. See Changed and Fixed.
   out; `Dataset.read("oecd-rev://...?vintage=2009-03-31")` reads the edition in force on a day. Cached for a day like
   ALFRED's answers; Vintages from ALFRED… takes an `oecd-rev://` address without a FRED key.
 
+- **UK GDP vintages from the ONS's revisions triangles.** `read_vintages("ons-rt://ABMI")` reads UK quarterly GDP
+  growth as published every month since 1992, `ons-rt://ABMI_ANNUAL` its annual growth, and `ons-rt://MGDP` and
+  `ons-rt://MGDP_3M` monthly GDP's growth (month on month, three months on three) since July 2018, with no key, into
+  the same `VintageTable`. The latest edition's workbook, which holds every vintage, is found from the dataset's page;
+  each vintage is dated the last day of the month it was published. `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")`
+  reads the vintage in force on a day; cached for a day; Vintages from ALFRED… takes an `ons-rt://` address.
+
 - **A newer version, in the app:** once a day, when it opens, the desktop app asks pypi.org in the background whether
   a newer pymetrix or installed plugin is out (only the plain request for each package's page: nothing about you or
   your work is sent). A bar at the top of the workspace names the new version and the one you have, with **What's

@@ -2107,6 +2107,8 @@ ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")       # the ECB's Real-Time
 Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # the vintage in force that day; none: the latest
 us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")               # the OECD's revisions database: monthly editions since 1999
 Dataset.read("oecd-rev://DEU.M.CP?vintage=2009-03-31")      # the edition in force that day (March 2009's)
+uk = read_vintages("ons-rt://ABMI")                         # the ONS's revisions triangle: UK quarterly GDP growth
+Dataset.read("ons-rt://MGDP?vintage=2020-06-30")            # monthly GDP growth as published in June 2020
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
 clear_vintage_cache(older_than=30)            # forget copies over 30 days old (series="GDPC1": one series')
 configure_vintage_cache(max_mb=200)           # a size limit for the session, the oldest copies going first
@@ -2177,6 +2179,16 @@ of using it up to a few weeks late (this month's edition, read before the month 
 Indexes are on each edition's own base year. All the editions come in one answer of a few seconds, cached for a day
 with the units and the OECD's terms; `Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")` reads the edition
 in force on a day.
+`read_vintages("ons-rt://ABMI")` reads the ONS's revisions triangle for UK GDP, with no key: quarter-on-quarter growth
+of GDP in chained volume measures (ABMI) as published every month since 1992. `ons-rt://ABMI_ANNUAL` is the annual
+growth, `ons-rt://MGDP` monthly GDP's growth on the previous month and `ons-rt://MGDP_3M` its growth of three months
+on the three before, both since the first monthly estimate in July 2018 (`pymetrix.ext.ons_rt.TRIANGLES`). The ONS
+publishes each triangle in editions, one per release, and the latest holds every vintage, so pymetrix finds it from
+the dataset's page and reads its workbook (a zip of workbooks; openpyxl, `pymetrix[excel]`). A vintage is a row of
+the triangle, named by the month it was published; the ONS gives no day, so it is dated the last day of that month, as
+the OECD's editions are. The values are growth rates in percent as the ONS rounds them (one decimal), not levels; the
+triangles' summary rows, revisions and significance tests are left out, since `revision_analysis` gives them. Cached
+for a day with the edition read; `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")` reads the vintage in force on a day.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and
 `configure_vintage_cache(max_mb=)` keeps the cache under a size limit for the session (none by default). A `VintageTable` gives each period's first, k-th and latest
 release; with `vintages=` a backtest uses on each day the vintage in force then, recomputing series derived from
@@ -2187,7 +2199,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code; a `philly://`, `ecb-rtd://` or `oecd-rev://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://` or `ons-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).

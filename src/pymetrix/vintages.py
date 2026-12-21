@@ -6,6 +6,7 @@
     rgdp = read_vintages("philly://ROUTPUT")             # the Philadelphia Fed's real-time data set (no key)
     ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") # the ECB's Real-Time Database: euro area real GDP (no key)
     us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")        # the OECD's revisions database: monthly editions (no key)
+    uk = read_vintages("ons-rt://ABMI")                  # the ONS's revisions triangle: UK quarterly GDP growth (no key)
     read_vintages("GDPC1", refresh=True)                 # ask ALFRED again rather than use the cached copy (cache=False: no cache)
     vintage_cache_info()                                 # what is kept: series, window, when fetched, size
     clear_vintage_cache(older_than=30)                   # forget copies fetched over 30 days ago (series=: one series')
@@ -59,6 +60,12 @@ GDP, a series named by its key without the edition (area, frequency, measure; th
 has several). Each edition is a whole snapshot; the OECD names it by its month only, so its column is the last day of
 that month, the first day it is sure to have been out (this month's, read before the month ends: the day it was read).
 No key is needed; every edition comes in one answer, kept in the same cache for a day with the units and the OECD's terms.
+
+The ONS's revisions triangles for UK GDP (``pymetrix.ext.ons_rt``) are read by name: ``read_vintages("ons-rt://ABMI")``
+gives quarterly GDP growth as published every month since 1992 (``ABMI_ANNUAL``, ``MGDP`` and ``MGDP_3M`` the annual
+and monthly triangles). The latest edition's workbook holds every vintage, a row each, named by the month it was
+published and dated that month's last day (the latest, read before its month ends: the day it was read). No key is
+needed; the workbook's vintages are kept in the same cache for a day, with the edition read and the ONS's terms.
 
 Revision analysis follows Mankiw and Shapiro (1986) and Aruoba (2008): with ``r = final - first`` the revision,
 "news" says the first release is an efficient forecast of the final value, so ``r`` is unrelated to the first release
@@ -533,7 +540,9 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     euro area, with no key: every vintage since 2001, its columns the days the ECB published them, named by the key
     (q_s0_s_g_gdpm_to_c_e), with the ECB's units and terms. An address ``oecd-rev://KEY`` (e.g.
     "oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions database, with no key: every monthly edition since 1999,
-    each dated the last day of its month, named by the key (usa_q_b1gq_q). A list may mix FRED IDs and addresses."""
+    each dated the last day of its month, named by the key (usa_q_b1gq_q). An address ``ons-rt://NAME`` (ABMI,
+    ABMI_ANNUAL, MGDP, MGDP_3M) reads the ONS's GDP revisions triangles, with no key: each vintage dated the last day
+    of the month it was published, named as the triangle (abmi). A list may mix FRED IDs and addresses."""
     if not isinstance(series, str):
         ids = [str(s) for s in series]
         if not ids:
@@ -560,6 +569,8 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
         return _read_ecb_rtd(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("oecd-rev://"):
         return _read_oecd_rev(str(series).strip(), vintages, start, end, cache, refresh)
+    if str(series).strip().lower().startswith("ons-rt://"):
+        return _read_ons_rt(str(series).strip(), vintages, start, end, cache, refresh)
     from .connectors import redact
     from .ext.connectors import _from_dates, _ident
 
@@ -804,6 +815,66 @@ def _read_oecd_rev(source: str, vintages: Sequence[Any] | None, start: Any, end:
              f"every edition, {editions[0]} to {editions[-1]}")
     note = f"{oecd_rev.SOURCE}: {info.get('key', key)} ({which}; each edition dated the last day of its month, or the day it was read if sooner)"
     return VintageTable(_ident(oecd_rev.short(key)), values, note, fetched, cached, oecd_rev.units(info), oecd_rev.TERMS), asked
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# the ONS's revisions triangles for UK GDP
+
+
+def _read_ons_rt(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
+                 refresh: bool) -> tuple[VintageTable, bool]:
+    """One of the ONS's GDP revisions triangles (``ons-rt://ABMI``), and whether the ONS was asked (not a cached copy).
+
+    The latest edition's workbook holds every vintage, so its observations (vintage month, period, value) are cached
+    as ALFRED's answers are, for a day; the vintages chosen (``vintages``) are taken from them, each the one in force on
+    that day (a vintage dated the last day of the month it was published)."""
+    from .ext import ons_rt
+    from .ext.connectors import _ident
+
+    name, _query = ons_rt.address(source)
+    canonical = f"ons-rt://{name}"
+    window = (EARLIEST, LATEST)  # every vintage: the latest edition holds them all
+    cache_key = canonical.upper()
+    use = _cache_on(cache)
+    request = ons_rt.PAGE.format(dataset=ons_rt.TRIANGLES[name].dataset)
+    found = _from_cache(cache_key, window, request) if use and not refresh else None
+    if found is not None:
+        rows, fetched = found
+        cached = f"a cached copy of the ONS's workbook (fetched {fetched}; {_cache_path(cache_key, window).name})"
+        asked, edition = False, {k: str(v) for k, v in _cache_extra(cache_key, window).items()}
+    else:
+        try:
+            edition = ons_rt.latest_edition(name)
+            rows = ons_rt.parse_triangle(ons_rt.download(edition["url"]), name)
+        except ConnectionError as exc:
+            raise VintageError(f"the ONS's revisions triangles could not be read for {name}: {exc}") from None
+        fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True
+        if use and rows:
+            _to_cache(cache_key, window, request, rows, fetched, "", series=canonical, extra=edition)
+    try:
+        values = ons_rt.triangle_table(rows, name, fetched=fetched)
+    except Exception as exc:  # noqa: BLE001 - no vintages: said as a VintageError, as for ALFRED
+        raise VintageError(str(exc)) from None
+    months = sorted({str(r["vintage"]) for r in rows})
+    chosen = sorted({_day(v) for v in vintages}) if vintages else []
+    if chosen:  # each day: the vintage then in force (all missing before the first)
+        cols = {}
+        for day in chosen:
+            live = [c for c in values.columns if c <= day]
+            cols[day] = values[live[-1]] if live else pd.Series(np.nan, index=values.index)
+        values = pd.DataFrame(cols)
+    if start is not None or end is not None:
+        periods = values.index
+        lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
+        values = values.loc[(values.index >= lo) & (values.index <= hi)]
+    which = (f"vintages in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
+             f"every vintage, published {months[0]} to {months[-1]}")
+    note = (f"{ons_rt.SOURCE}: {name}, edition {edition.get('edition', '')} ({which}; each vintage dated the last day "
+            "of the month it was published, or the day it was read if sooner)")
+    tri = ons_rt.TRIANGLES[name]
+    return VintageTable(_ident(name), values, note, fetched, cached, tri.units, ons_rt.TERMS), asked
 
 
 # ---------------------------------------------------------------------------------------------------------------------
