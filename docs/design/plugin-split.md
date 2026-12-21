@@ -391,7 +391,7 @@ heavy dependencies:
 | `pymetrix-labbook` | the research lab book | `[audit]`: mcp | built |
 | `pymetrix-seasonal` | X-13, JDemetra+/TRAMO-SEATS (group A) | `[jdemetra]`: JPype, Java | built |
 | `pymetrix-finance` | as now | `[interactive]`: plotly; `[full]`: the libraries below | built |
-| `pymetrix-ha` | heterogeneous-agent models by sequence-jacobian | none (sequence-jacobian and numba are its dependencies) | built, not yet on PyPI |
+| `pymetrix-ha` | heterogeneous-agent models by sequence-jacobian | none (sequence-jacobian and numba are its dependencies) | built; on PyPI (0.1.0a1, 21 December 2026) |
 | `pymetrix-eviews`, `pymetrix-r`, `pymetrix-psets`, `pymetrix-guide`, `pymetrix-assistant` | EViews workfiles and programs; R scripts translated; PSETS databases; guided case studies; an outside assistant in the app | | built |
 | `pymetrix-macro` | DSGE and rational-expectations solution, OccBin, regimes, model estimation (Kalman, particle, MH, SMC, NUTS), DSGE-VAR, identification, optimal policy and control, sweeps, Dynare and IRIS files (group B, less the engine); then the multivariate filter and a QPM template | `[jax]`; `[full]`: the libraries below | decided: after 0.1.0a24 |
 | `pymetrix-fiscal` | debt sustainability analysis (deterministic and stochastic), cyclically adjusted balances, later financial programming | none | decided: a plugin from the start |
