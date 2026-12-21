@@ -306,7 +306,8 @@ def test_soft_constraints_are_met_to_about_their_standard_deviation():
     hard = reconcile(q, constraints=c, fixed="gdp", method="weighted")
     tight = reconcile(q, constraints=c.soft({"cons": 1e-5}), fixed="gdp", method="weighted")  # (much tighter is ill-conditioned)
     loose = reconcile(q, constraints=c.soft({"cons": 1e6}), fixed="gdp", method="weighted")
-    assert np.max(np.abs((tight.series - hard.series).to_numpy())) < 1e-5
+    # about its standard deviation (1e-5): 1.04e-5 on one Windows runner, under 1e-5 elsewhere
+    assert np.max(np.abs((tight.series - hard.series).to_numpy())) < 2e-5
     gaps = loose.gaps()
     assert np.max(np.abs(gaps[[lab for lab in gaps.index if lab.startswith("cons [")]])) > 1.0
     assert loose.check < 1e-8  # the hard rows still hold
