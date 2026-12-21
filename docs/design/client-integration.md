@@ -172,8 +172,7 @@ result records its seed (R9).
 ### A second stream: building macroeconomic frameworks
 
 The issues above are what a client needs to consume pymetrix. The owner's four-sector exercise found a second set of
-needs, about building a macroeconomic framework itself. These go in a separate design note (a macroeconomic
-framework note, to follow) and a separate development stream, alongside #20–#33:
+needs, about building a macroeconomic framework itself. These go in a separate design note (`macro-frameworks.md`) and a separate development stream, alongside #20–#33:
 
 | Addition | Where | Priority |
 |---|---|---|
