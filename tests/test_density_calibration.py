@@ -391,7 +391,7 @@ def test_the_backtest_window_shows_the_new_views(bt):
     assert "Weighted CRPS" in names and "Calibration tests" in names and "PIT" in names
 
 
-@pytest.mark.reference("Backtest.weighted_scores", ref="direct quadrature of each Predictive kind's quantile function",
+@pytest.mark.reference("at_risk", ref="direct quadrature of each Predictive kind's quantile function",
                        what="the weighted and threshold-weighted CRPS of at-risk backtests' predictive distributions", tol="1e-12")
 def test_predictive_rows_of_every_kind_are_scored_and_rescored():
     from pymetrix.forecasting import Backtest, _density_row
