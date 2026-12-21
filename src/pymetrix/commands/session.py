@@ -1511,7 +1511,9 @@ class Session:
         before = self._snapshot()
         reads = _step_reads(cmd, self, before)
         self.objects.update(objects)
-        record = self._record(cmd, cmd.to_code(), True, None, before, reads, seconds)
+        # the code from the session (as when it ran): a dialog whose call depends on what it names (a nowcast backtest,
+        # taken as nb.as_backtest()) writes it from the objects, not from the step alone
+        record = self._record(cmd, _dialog_code(cmd, self), True, None, before, reads, seconds)
         self.push()
         return record
 

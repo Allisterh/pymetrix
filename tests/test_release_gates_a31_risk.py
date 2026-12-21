@@ -286,9 +286,9 @@ def test_density_by_hand(density):
     a = density["a"]
     hist = a["pit histogram"]
     n = int(sum(hist["count"]))
-    lo, hi = stats.binom.ppf([0.05, 0.95], n, 1 / 5)
-    assert {"lower", "upper"} <= set(hist["columns"]), hist["columns"]
-    assert hist["lower"] == pytest.approx([lo] * 5, abs=1) and hist["upper"] == pytest.approx([hi] * 5, abs=1)
+    lo, hi = stats.binom.ppf([0.05, 0.95], n, 1 / 5) / n * 5  # on the heights' scale (1 is a uniform bar)
+    assert hist["band low"] == pytest.approx([lo] * 5, abs=1e-12) and hist["band high"] == pytest.approx([hi] * 5, abs=1e-12)
+    assert sum(hist["height"]) == pytest.approx(5)
     assert a["cal"]["title"].startswith("Density calibration tests") and a["wcrps"]["columns"][-1] == "above 0"
     for key in ("bt", "nbt"):
         assert {"crps left", "crps right", "crps centre", "crps tails"} <= set(a[key]), key
@@ -335,3 +335,20 @@ def test_the_interpolated_fits_entropies_are_quick_and_right():
         warnings.simplefilter("ignore")
         assert _entropy(f, g, True) == pytest.approx(-np.trapezoid(log_ratio * below, u), abs=1e-4)
         assert _entropy(f, g, False) == pytest.approx(-np.trapezoid(log_ratio * ~below, u), abs=1e-4)
+
+
+def test_a_reopened_projects_saved_results_keep_the_nowcast_backtests_code(density, tmp_path, monkeypatch):
+    """A slow step's results are saved with the project and restored on opening without running it; the restored step's
+    code was written from the step alone, ``nbt.density_calibration(...)``, which fails (a nowcast backtest is taken
+    as ``nbt.as_backtest()``). Restored steps now write their code from the session, as when they ran (0.1.0a31 QA)."""
+    import pymetrix.commands.project as project
+    from pymetrix.nowcast_backtest import NowcastBacktest
+
+    assert not hasattr(NowcastBacktest, "density_calibration")
+    monkeypatch.setattr(project, "EXPENSIVE", 0.0)  # every step's results saved
+    saved = project.save_project(density["session"], tmp_path / "cached.pymx", as_copy=True)
+    opened = project.load_project(saved, trust=True)
+    lines = [line for line in opened.script().splitlines() if line.startswith(("cal_now =", "wcrps_now ="))]
+    assert lines == ["cal_now = nbt.as_backtest().density_calibration(interval=[0.0, 1.0], draws=99)",
+                     "wcrps_now = nbt.as_backtest().weighted_accuracy()"], lines
+    assert opened.script() == density["script"]
