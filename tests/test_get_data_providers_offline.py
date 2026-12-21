@@ -7,6 +7,11 @@ tests/fixtures/connectors/search. The OECD, BIS, Eurostat, ABS, ILO and UN struc
 lists) were recorded on 21 December 2026 and trimmed: English names only, no annotations, seven of the OECD's
 dataflows, and code lists cut to a few codes each (codes the dataflow's constraints allow, so that the constraints
 still narrow them, and the codes the recorded data fixtures' keys use).
+
+FRED's search with each value of the Frequency facet (fred_search_<frequency>.json) and without it
+(fred_search_unfiltered.json) was recorded through pymetrix on 21 December 2026, three series each, as FRED sent it (the
+API key is in the request only). FRED accepts all six values and filters by the base frequency: a series' frequency can
+carry a detail ("Daily, Close", "Weekly, Ending Saturday").
 """
 
 from __future__ import annotations
@@ -22,7 +27,14 @@ from pymetrix.ext import connectors as ext
 from test_catalogues import KEY, SEARCH, net  # noqa: F401 - requests answered from fixtures
 from test_get_data_dialog import _dialog, _first_source  # noqa: F401 - each dialog opens on the first source
 
+FRED_FREQUENCY_SEARCH = {  # the facet's value: the words searched for (each giving three series of it)
+    "Daily": "treasury", "Weekly": "unemployment", "Monthly": "unemployment", "Quarterly": "unemployment",
+    "Semiannual": "consumer price index", "Annual": "unemployment",
+}
 MORE = [  # (a pattern in the URL, the fixture), asked before test_catalogues' routes
+    *((f"filter_value={value}&", SEARCH / f"fred_search_{value.lower()}.json") for value in FRED_FREQUENCY_SEARCH),
+    ("fred/series/search?search_text=unemployment&limit=3&offset=0&order_by=search_rank&sort_order=desc&file_type=",
+     SEARCH / "fred_search_unfiltered.json"),
     ("eurostat/api/dissemination/sdmx/2.1/dataflow/ESTAT/PRC_HICP_MANR/latest?references=descendants",
      SEARCH / "estat_hicp_structure.xml"),
     ("data.api.abs.gov.au/rest/dataflow/ABS/CPI/latest?references=all", SEARCH / "abs_cpi_structure.xml"),
@@ -190,6 +202,53 @@ def test_fred_browsing_and_metadata_need_the_key_as_search_does(net):  # noqa: F
     C.set_api_key("fred", KEY)
     assert [n.kind for n in fred.children("32447")] == ["series", "series"]
     assert [f.name for f in fred.facets()] == ["frequency"]
+
+
+def _base(frequency):
+    """A FRED frequency without its detail: "Weekly, Ending Saturday" is Weekly."""
+    return frequency.partition(",")[0].strip()
+
+
+def test_the_fred_frequency_facet_offers_the_values_fred_filters_by():
+    from pymetrix.ext.catalogues import FRED_FREQUENCIES
+
+    assert FRED_FREQUENCIES == tuple(FRED_FREQUENCY_SEARCH)
+    (facet,) = K.catalogue("fred").facets()
+    assert [v for v, _label, _n in facet.values] == list(FRED_FREQUENCY_SEARCH)
+
+
+@pytest.mark.parametrize("frequency", list(FRED_FREQUENCY_SEARCH))
+def test_a_fred_search_with_a_frequency_gives_only_series_of_it(recorded, frequency):
+    C.set_api_key("fred", KEY)
+    page = K.catalogue("fred").search(FRED_FREQUENCY_SEARCH[frequency], {"frequency": frequency}, size=3)
+    assert "fred/series/search?" in recorded[-1]
+    assert "filter_variable=frequency" in recorded[-1] and f"filter_value={frequency}&" in recorded[-1]
+    assert len(page.items) == 3 and page.more and page.total > 3
+    assert all(_base(d.frequency) == frequency for d in page.items), [d.frequency for d in page.items]
+
+
+def test_a_fred_search_without_the_facet_mixes_frequencies(recorded):
+    C.set_api_key("fred", KEY)
+    page = K.catalogue("fred").search("unemployment", size=3)
+    assert "filter_value" not in recorded[-1]
+    assert len({_base(d.frequency) for d in page.items}) > 1  # what the facet narrows
+
+
+@pytest.mark.parametrize("frequency", list(FRED_FREQUENCY_SEARCH))
+def test_the_get_data_dialog_shows_only_series_of_the_fred_frequency_chosen(recorded, qapp, frequency):
+    C.set_api_key("fred", KEY)
+    try:
+        g = _dialog(Session())
+        g.set_source("fred")
+        g.wait()
+        g.set_facet("frequency", frequency)
+        g.wait()
+        g.search(FRED_FREQUENCY_SEARCH[frequency])
+        g.wait()
+        assert f"filter_value={frequency}&" in recorded[-1] and g.last_error == ""
+        assert len(g.results) == 3 and all(_base(d.frequency) == frequency for d in g.results)
+    finally:
+        C.set_api_key("fred", None)
 
 
 def test_the_world_bank_browses_topics_and_sources_and_pages_its_search(net):  # noqa: F811
