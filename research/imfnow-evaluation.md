@@ -251,13 +251,11 @@ the commits name each. What each covers, and what it leaves out:
 | 6 | `data.fill_edge_cross()` and **Data → Fill the ragged edge… (Method: cross)**: a regression on the series published in the same period, clipped to the range; `cross_edge_fills` says how each cell was filled | no ragged-edge sensitivity helper |
 | 7 | `PLS` (plain) in `[ml]`; `BART` on stochtree in a new `[bart]` extra (experimental, not in `[all]`), with `posterior_draws`, `predictive_draws` scored as densities by backtests, and posterior intervals in `forecast(uncertainty="simulation")`; the licences in `docs/design/pls-bart-cubist.md` | sparse PLS; Cubist (GPL-3, a separate plugin only, not scheduled) |
 
-### Brazil cross-check (pymetrix side, 20 December 2026)
+### Brazil cross-check (20 and 21 December 2026)
 
 IMFNow ships the Brazil frame it documents (`data_example$BRA` in `data/data_example.rda`: 55 quarters, 2013Q1 to
 2026Q3, year-on-year growth, GDP missing in the nowcast quarter), so FRED was not needed. The frame was read from the
-`.rda` with the `rdata` Python package. IMFNow itself was **not run**: installing its R dependencies (tidymodels,
-modeltime, dbarts, xgboost, DALEX, dfms, `rangerts` from GitHub; sparse PLS also needs `mixOmics` from Bioconductor)
-was not done in this environment. So there are no IMFNow numbers to compare rankings against yet.
+`.rda` with the `rdata` Python package.
 
 What was run: `learner_race("gdp ~ <the 14 predictors>", origins=("2015Q2", "2026Q1"), horizon=1)`, the record
 IMFNow uses (an expanding window from its first 10 quarters, max(10, models + 2), each target quarter's predictors
@@ -295,8 +293,36 @@ on the AR(1) is 0 at the last five origins, and the anchored combination's RMSE 
 backtest at the first window; and BART on a window too small for its leaf size gave stochtree's error, not
 pymetrix's.
 
-Still to do: run `IMFNow::macroNowcast` on the same frame with `models_list = .default_models[c("Elast", "RF",
-"XGboost", "BART")]` and `seed = 1234`, outside this repository, and compare the rankings and its own anchor weights.
+**IMFNow on the same frame.** `macroNowcast(gdp ~ ., data = data_example$BRA, models_list =
+.default_models[c("Elast", "RF", "XGboost", "BART")], seed = 1234, grid_levels = 10, compute_shap = FALSE,
+difference = "none")`, on R 4.3.3 with IMFNow 0.0.9.9 (commit `29df6eb`), run outside this repository: 42 minutes.
+Sparse PLS was left out (it needs `mixOmics`, from Bioconductor, which this environment could not reach; `plsmod` was
+removed from a local copy's dependencies to install the package, nothing else changed). `difference = "none"` keeps
+the record in year-on-year levels like pymetrix's; `grid_levels = 10` is a tenth of the default tuning grid.
+
+| | IMFNow (tuned) | pymetrix (defaults) |
+|---|---|---|
+| Elastic net | 1.23 | 1.47 |
+| Combination (IMFNow's guarded inverse-loss Ensemble; pymetrix's inverse MSE) | 1.88 | 1.90 |
+| BART (dbarts; stochtree) | 2.07 | 2.01 |
+| XGBoost; boosted trees | 2.31 | 2.18 |
+| AR(1) | 2.71 | 2.79 |
+| Random forest (rangerts block bootstrap; scikit-learn) | 2.75 | 2.84 |
+
+RMSE over the same 44 quarters (2015Q3 to 2026Q2); the outturns agree exactly. **The ranking is the same** in both,
+learner for learner. IMFNow's tuned elastic net is clearly better than pymetrix's untuned one; the rest are within
+about 0.15. The AR(1)s differ (one-step forecasts up to 1.3 points apart on the first, 10-quarter windows): IMFNow fits
+`stats::arima(order = c(1, 0, 0))` by exact maximum likelihood, pymetrix's benchmark here was least squares.
+
+**Exact agreement on IMFNow's own records:**
+
+- pymetrix's anchor weight (`forecasting._anchor_weight`, the rule behind `combine_forecasts(anchor=...)`), given
+  IMFNow's Ensemble, AR(1) and outturns date by date, reproduces IMFNow's `w_ar` at all 36 dates (weights from 0 to
+  0.5).
+- pymetrix's `conformal_quantile`, given IMFNow's anchored absolute errors, reproduces IMFNow's own
+  `.anchor_half_width` at 50%, 68%, 80%, 90% and 95% for every n from 5 to 36 (160 comparisons).
+
+Only numbers are kept here; no IMFNow code or data is in the repository.
 
 Not recommended:
 
