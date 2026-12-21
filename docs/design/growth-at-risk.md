@@ -83,6 +83,13 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   does no worse and is within 1e-3 of it, with common slopes within 0.05 (pqrfe is 3e-6 to 2e-4 above the optimum,
   its slopes within 0.02). Its `effect = "lasso"` minimises check loss / n + |a| with the weight fixed at 1 and no
   intercept, which is not Koenker's programme, so the penalty is checked against quantreg's `rq.fit.lasso` only.
+- (o) **Panel bootstrap coverage (check 9).** A slow test bootstraps 30 simulated panels (3 entities, 120 periods,
+  99 block draws) per method and counts how often the 90% bands of the common slope and the effects hold the truth at
+  the 0.25, 0.5 and 0.75 quantiles, between 0.78 and 0.98. Dummies run on effects that differ in location and scale;
+  100 panels gave 0.90 (slope) and 0.88 (effects). Canay's two-step runs on effects that differ in location alone,
+  as it assumes; 100 panels gave 0.89 and 0.87 (with differing scales its effects cover 0.62, which is the
+  assumption failing, not the bootstrap). The penalty is left out: it shrinks the effects by design, so its bands
+  are not meant to cover the unpenalised truth.
 
 ## The question
 

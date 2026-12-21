@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-495 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+496 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -32,6 +32,7 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | R pqrfe 1.3 pqr(effect = 'fixed') | panel quantile regressions with fixed effects | objective no worse, within 1e-3 relative; common coefficients 0.05 | `tests/test_at_risk_panel.py::test_fixed_effects_against_pqrfe` |  |
 | `at_risk` | a simulated panel with known conditional quantiles | panel fixed effects recovered (location and scale by entity) | 0.15 at T = 1500 | `tests/test_at_risk_panel.py::test_the_effects_are_recovered` |  |
 | `at_risk` | R quantreg 6.1 rq.fit.lasso, lambda zero except on the entity dummies | Koenker's penalised fixed effects | objective 1e-8 relative; common coefficients 1e-6 | `tests/test_at_risk_panel.py::test_the_koenker_penalty_against_rq_fit_lasso` |  |
+| `at_risk` | a simulated panel with known conditional quantiles | panel block-bootstrap bands: Monte Carlo coverage of the common slope and the effects | 90% bands cover 0.78 to 0.98 (30 panels each) | `tests/test_at_risk_panel.py::test_the_panel_bootstrap_bands_cover_near_nominal` |  |
 | `at_risk` | by construction | panel quantile regressions: dummies, penalty and Canay's two-step | 1e-9 | `tests/test_at_risk_panel.py::test_the_panel_programmes_by_construction` |  |
 | `backtest` | hand calculation | probability bins: forecasts of exactly 0.3, 0.6 and 0.7 fall in the bins they begin (calibration, murphy_decomposition) | 1e-12 | `tests/test_probability_backtests.py::test_forecasts_on_a_bin_edge_fall_in_the_bin_they_begin` |  |
 | `backtest` | hand calculation | Murphy's decomposition of the Brier score (murphy_decomposition, brier_decomposition): reliability, resolution and uncertainty of seven forecasts in two groups | 1e-12 | `tests/test_probability_backtests.py::test_murphys_decomposition_by_hand` |  |

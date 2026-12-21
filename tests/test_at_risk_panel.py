@@ -239,6 +239,51 @@ def test_the_bootstrap_draws_the_same_periods_for_every_entity(panel, monkeypatc
     assert "nfci (90% band)" in str(m.summary())
 
 
+def _coverage_panel(rng, T, scale):
+    """y_i,t+1 = a_i + b x_i,t + s_i e: a common slope at every quantile, and effects a_i + s_i z_q."""
+    rows = []
+    start = pd.Period("1990Q1", freq="Q")
+    for i in range(3):
+        x = np.zeros(T)
+        for t in range(1, T):
+            x[t] = 0.5 * x[t - 1] + rng.normal(0, 0.5)
+        y = np.r_[0.0, 2 + 0.6 * i - 0.5 * x[:-1] + scale[i] * rng.normal(size=T - 1)]
+        rows += [(f"c{i}", start + t, y[t], x[t]) for t in range(1, T)]
+    return Dataset.from_frame(pd.DataFrame(rows, columns=["country", "time", "g", "nfci"]), time="time", entity="country")
+
+
+def _panel_coverage(fixed_effects, scale, reps=30, T=120):
+    from scipy import stats as sps
+
+    slope, effects = [], []
+    for r in range(reps):
+        data = _coverage_panel(np.random.default_rng(1000 + r), T, scale)
+        m = at_risk(data, "g", ["nfci"], horizons=(1,), quantiles=(0.1, 0.25, 0.5, 0.75, 0.9), fit="interpolated",
+                    fixed_effects=fixed_effects, bootstrap=Bootstrap("block", draws=99, block_length=4, seed=r))
+        cb = m.coefficient_bands(0.9)
+        for q in (0.25, 0.5, 0.75):  # the tails of 120 periods are too thin for a percentile band to cover reliably
+            lo, hi = cb.loc[(1, q, "nfci"), ["lower", "upper"]]
+            slope.append(lo <= -0.5 <= hi)
+            for i in range(3):
+                lo, hi = cb.loc[(1, q, f"effect: c{i}"), ["lower", "upper"]]
+                effects.append(lo <= 2 + 0.6 * i + scale[i] * sps.norm.ppf(q) <= hi)
+    return float(np.mean(slope)), float(np.mean(effects))
+
+
+@pytest.mark.slow  # 60 panels bootstrapped 99 times: some 5 minutes
+@pytest.mark.reference("at_risk", ref="a simulated panel with known conditional quantiles",
+                       what="panel block-bootstrap bands: Monte Carlo coverage of the common slope and the effects",
+                       tol="90% bands cover 0.78 to 0.98 (30 panels each)")
+def test_the_panel_bootstrap_bands_cover_near_nominal():
+    # dummies, with effects that differ in location and scale (so by quantile); 100 panels gave 0.90 and 0.88
+    for got in _panel_coverage("dummies", (1.0, 1.4, 0.7)):
+        assert 0.78 < got < 0.98
+    # Canay's two-step assumes the effects shift location alone, so its panels share a scale; 100 gave 0.89 and 0.87
+    # (with the scales above its effects cover 0.62: the assumption the summary states, not the bootstrap, fails)
+    for got in _panel_coverage("canay", (1.0, 1.0, 1.0)):
+        assert 0.78 < got < 0.98
+
+
 def test_workers_give_the_same_numbers():
     data = _panel(N=2, T=40, seed=1)
     one = at_risk(data, "g", ["nfci"], horizons=(1,))
