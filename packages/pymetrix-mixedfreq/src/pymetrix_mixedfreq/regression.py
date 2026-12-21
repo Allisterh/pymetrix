@@ -171,7 +171,7 @@ class _Problem:
             x0 = np.array([min(max(x, lo if lo is not None else x), hi if hi is not None else x) for x, (lo, hi) in zip(x0, bounds)])
             with np.errstate(all="ignore"):
                 res = optimize.minimize(lambda x: -self.concentrated(x, y), x0, method="L-BFGS-B", bounds=bounds,
-                                        options={"maxiter": 500})
+                                        options={"maxiter": 500, "ftol": 1e-13, "gtol": 1e-8})
             ll = -float(res.fun)
             if np.isfinite(ll) and (best is None or ll > best[1]):
                 best = (np.asarray(res.x, dtype=float), ll, bool(res.success))

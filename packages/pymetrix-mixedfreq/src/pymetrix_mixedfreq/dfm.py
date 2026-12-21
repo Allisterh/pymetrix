@@ -535,7 +535,8 @@ class _Problem:
         best = None
         for x0 in self.starts():
             with np.errstate(all="ignore"):
-                res = optimize.minimize(lambda v: -self.loglike(v), x0, method="L-BFGS-B", options={"maxiter": 500})
+                res = optimize.minimize(lambda v: -self.loglike(v), x0, method="L-BFGS-B",
+                                        options={"maxiter": 500, "ftol": 1e-13, "gtol": 1e-8})
             ll = -float(res.fun)
             if np.isfinite(ll) and (best is None or ll > best[1]):
                 best = (np.asarray(res.x, dtype=float), ll, bool(res.success))

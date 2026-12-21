@@ -249,6 +249,11 @@ Changed and Fixed.
 
 ### Fixed
 
+- **`pymetrix-mixedfreq`: the optimisers stopped short of the maximum** (regression, ECM and `AnnualTargetDFM`) on
+  flat likelihoods, at L-BFGS-B's default tolerances: on tempdisagg's two-indicator Chow-Lin case rho was 0.384
+  against the maximum at 0.391 (log likelihood 1.3e-4 lower), and the DFM's three-component example was 2.9e-4
+  short. Tighter tolerances. Replication checks against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and
+  statsmodels' `DynamicFactorMQ` added (research/mixedfreq-replications.md).
 - **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
   quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
   on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
