@@ -22,7 +22,18 @@ a Koopâ€“Korobilis FCI would use is decided in [network-analysis.md](network-ana
 
 ## Decisions
 
-None yet. The open questions are in section 14.
+**Decision 1 (owner, 21 December 2026): the core.** Growth at risk and the other "at risk" models stay in the core,
+not `pymetrix-macro`, for the reasons in section 10.
+
+**Decision 2 (owner, 21 December 2026): `at_risk` replaces `growth_at_risk`.** There are no saved projects to keep
+working, so the general function is the only one: `growth_at_risk`, its recorded call and the `GrowthAtRisk` result
+are renamed, not kept as a preset, and no old pickles or type names need to load. Growth at risk is
+`at_risk(data, "dlog(gdp)*400", ["nfci", ...], tail="lower", target="average")`, shown in the guide and the dialog.
+Where section 3 says `growth_at_risk` keeps its signature or stays as a preset, this decision replaces it. Callers in
+core (quantile nowcasts, the dialog, commands, docs and tests) move to `at_risk` in the same change. The module name
+is settled when phase 1 is built, avoiding a module named like its function.
+
+Questions 3 to 9 in section 14 are still open.
 
 ## The question
 
@@ -624,9 +635,9 @@ forgetting-factor TVP-VAR. MM-QR, if wanted (question 4), about 250 lines and 3â
 
 ## 14. Open questions for the owner
 
-1. **Core or plugin?** *Recommendation:* the core, for the reasons in section 10. Nowcasting (group E) imports it, it
+1. **Core or plugin?** *Decided (owner, 21 December 2026): the core.* *Recommendation:* the core, for the reasons in section 10. Nowcasting (group E) imports it, it
    adds no dependency, and `pymetrix-macro` is the DSGE stack.
-2. **Name of the general function.** `at_risk(...)` beside `growth_at_risk(...)`, or a more descriptive
+2. **Name of the general function.** *Decided (owner, 21 December 2026): `at_risk` replaces `growth_at_risk`; see Decisions.* `at_risk(...)` beside `growth_at_risk(...)`, or a more descriptive
    `quantile_projections(...)`? *Recommendation:* `at_risk`, the literature's and atRisk's name. Keep
    `growth_at_risk` as its preset, keep the module name, and add `risk()` on the result for the full table.
 3. **Upper tail by default for some variables?** *Recommendation:* no automatic choice. `tail="lower"` by default,
