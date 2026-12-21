@@ -338,6 +338,52 @@ processes (`workers=8`), took 5.6 minutes and gave the identical table, settings
 fourth origin as well (`retune_every=4`) took 3.3 minutes, with RMSEs within 0.05 of every-origin tuning: elastic
 net 1.24, combination 1.73, BART 2.02, boosted trees 2.18, random forest 2.29; the same order.
 
+**Tuned as IMFNow tunes: held-out blocks** (21 December 2026). IMFNow chooses each learner's settings on held-out
+blocks of the sample (appendix A; `block_holdout_splits` here), not on expanding windows. The race was run again with
+the tree learners and BART searched that way at every fourth origin, and the elastic net still on expanding windows
+(the race tunes a penalised regression only on those), the AR(1) by maximum likelihood as the benchmark:
+
+| Learner | Expanding windows | Held-out blocks, `tune_block="auto"` | Held-out blocks, `tune_block="imfnow"` | IMFNow |
+|---|---|---|---|---|
+| Elastic net (expanding in every run) | 1.24 | 1.24 | 1.24 | 1.23 |
+| Combination (inverse MSE) | 1.73 | 1.80 | 1.79 | 1.88 |
+| BART | 2.02 | 2.15 | 2.15 | 2.07 |
+| Boosted trees; XGBoost | 2.18 | 2.17 | 2.18 | 2.31 |
+| Random forest | 2.29 | 2.29 | 2.29 | 2.75 |
+| AR(1) | 2.71 | 2.71 | 2.71 | 2.71 |
+
+RMSE over the same 44 quarters. The settings chosen changed (boosted trees of depth 1 at most origins instead of
+about half; the forest using 0.6 of the regressors more often), the errors hardly did: within 0.01 for the trees, and
+the same order of learners as IMFNow's. So on this sample the resampling does not explain why IMFNow's random forest
+(2.75) is worse than pymetrix's (rangerts' block bootstrap inside the forest is the more likely difference). BART is
+0.13 worse than with expanding windows; it is the one learner whose errors moved, and one seed of one chain.
+`"auto"` and `"imfnow"` gave the same block (5 quarters) on the whole sample and nearly the same races; IMFNow's floor
+and cap matter on the first, short windows (2 quarters at 10, a quarter of the sample). Each run took 16.5 to 17
+minutes with `workers=8`: held-out blocks fit every candidate 50 times per search.
+
+Three things this check found and fixed:
+
+- **BART stopped on resampled data.** On a held-out-block sample that repeats a few quarters (4 distinct among 11
+  rows), the trees fit every row, the error variance fell to zero under stochtree's improper default prior (shape and
+  scale 0), and stochtree raised "`global_error_variance` must be a positive scalar" (5 of 100 fits at the 2016Q2
+  origin). BART now has Chipman, George and McCulloch's prior, as dbarts (IMFNow's BART) and R's BART: 3 degrees of
+  freedom, the least-squares residual standard deviation at its 90% quantile.
+- **The race could not pass the block settings.** `learner_race` gains `tune_block` (a number, `"auto"` or
+  `"imfnow"`), `tune_held_out` and `tune_draws`, which reach every search, in worker processes too, and a penalised
+  regression in a block-tuned race is tuned on expanding windows instead of being refused. The first run here needed
+  a script that replaced the race's search in one process: 40 minutes.
+- **IMFNow's block rule.** `block="imfnow"` is IMFNow's `cv_plan_custom`: `np::b.star`'s circular length, rounded,
+  at least 4, at most a quarter of the sample (rounded down). The paper says the length is rounded up (p. 39), and
+  the first run's script did that; IMFNow's code rounds it (`b.star(round = TRUE)`, whose ceiling is of a whole
+  number).
+
+**BART's log score.** In these races BART's mean log score is about −4.8 against −1.7 to −2.9 for the others, though
+its CRPS is the best of the tree learners. Two pandemic quarters decide it: BART's posterior predictive is narrow,
+and it missed 2021Q2 by 9.7 points (log score −70.6) and 2020Q2 by 6.2 (−32.6); the other learners' normal densities,
+with the cross-validated RMSE as standard error, are wider. It is not the new prior: with fixed settings over the same
+quarters, the mean log score is −3.9 with it and −13.1 with stochtree's default (−323 at 2021Q2), and without those
+two quarters about −1.65 against −1.88. On a sample with a pandemic, rank densities by CRPS, not the log score.
+
 **Exact agreement on IMFNow's own records:**
 
 - pymetrix's anchor weight (`forecasting._anchor_weight`, the rule behind `combine_forecasts(anchor=...)`), given
@@ -411,8 +457,9 @@ the paper's:
   settings see no later data but are not re-tuned (p. 28). pymetrix's `learner_race(tune=...)` re-tunes at every
   origin.
 - **The block length** is `np::b.star`'s circular length of the target, rounded up, at least 4, at most ⌊n/4⌋
-  (p. 39): 18 for Uganda, capped to 13, and 4 for Tunisia. pymetrix's `block="auto"` gives the same unrounded length
-  (checked against `b.star`) but rounds it as `b.star` does and does not apply the floor or the cap.
+  (p. 39): 18 for Uganda, capped to 13, and 4 for Tunisia. (IMFNow's code rounds rather than rounds up: see the
+  Brazil cross-check.) pymetrix's `block="auto"` gives the same unrounded length (checked against `b.star`), rounded
+  as `b.star` does, without the floor or the cap; `block="imfnow"` adds them.
 - **The resampling differs from pymetrix's.** Each replication holds out the first min(b, 4) periods of one random
   block, removes every block that touches them, and trains on n − a rows drawn from the rest (p. 39).
   `block_bootstrap_splits` instead scores every period a sample left out, with no blocks removed around them, so
