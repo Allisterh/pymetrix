@@ -59,7 +59,8 @@ scipy,scipy.special.ndtr,Probit (mean); and 6 internal helpers,estimation.limite
 scipy,scipy.special.ndtri,TwoPieceNormal (band); and 4 internal helpers,estimation.weak_iv_robust._tf_curve; estimation.weak_iv_robust._tf_curve.image; expr.functions._normal; fan_charts.two_piece_quantile
 scipy,scipy.special.ndtri_exp,and 1 internal helper,var_conditions.truncated_standard
 scipy,scipy.special.stdtr,and 1 internal helper,growth_at_risk.skewt_pdf
-scipy,scipy.stats._hypotests._cdf_cvm_inf,and 1 internal helper,stats.calibration.rossi_sekhposyan
+scipy,scipy.stats._hypotests._cdf_cvm,and 1 internal helper,stats.calibration._cvm_sf
+scipy,scipy.stats._hypotests._cdf_cvm_inf,and 1 internal helper,stats.calibration._cvm_sf
 scipy,scipy.stats.beta.logpdf,and 1 internal helper,estimation.priors.Beta.logpdf
 scipy,scipy.stats.beta.ppf,and 1 internal helper,estimation.priors.quantile
 scipy,scipy.stats.binom.logpmf,and 1 internal helper,count_series._inar_logpmf

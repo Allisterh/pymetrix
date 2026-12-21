@@ -1,6 +1,6 @@
 # PyMetrix command and function reference
 
-Generated from the code at version 0.1.0a30: 297 dialog commands, 471 API calls, 113 settings classes, 231 other public names and 150 external library functions (`python scripts/make_api_reference.py`).
+Generated from the code at version 0.1.0a30: 297 dialog commands, 471 API calls, 113 settings classes, 231 other public names and 151 external library functions (`python scripts/make_api_reference.py`).
 
 **How to read it.** *UI* means a dialog in the desktop app records it; everything here can also be used headlessly (scripts, notebooks, the MCP server), since every dialog step is recorded as the Python call shown. *Wrapper* means PyMetrix passes the work to one library function, mapping its settings to that function's arguments (the adapter); *PyMetrix* means PyMetrix's own code, with the library functions it calls listed. The library functions are found by scanning the source, following calls up to two steps through PyMetrix's own functions and methods.
 
@@ -1264,6 +1264,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.special.ndtri` | TwoPieceNormal (band); and 4 internal helpers |
 | `scipy.special.ndtri_exp` | and 1 internal helper |
 | `scipy.special.stdtr` | and 1 internal helper |
+| `scipy.stats._hypotests._cdf_cvm` | and 1 internal helper |
 | `scipy.stats._hypotests._cdf_cvm_inf` | and 1 internal helper |
 | `scipy.stats.beta.logpdf` | and 1 internal helper |
 | `scipy.stats.beta.ppf` | and 1 internal helper |
