@@ -215,7 +215,7 @@ GROUPS: dict[str, Group] = {
         commands=("AdjustRound", "RunBacktest", "CombineForecasts", "CompareBacktests",
                   "CompareManyForecasts", "CompareRounds", "ConditionalForecast", "Forecast", "MakeFanChart", "MakeRound", "RoundRevisions", "SaveRound", "ScoreRound",
                   "SuperiorPredictiveAbility", "FitAtRisk", "BacktestAtRisk", "EvaluateEarlyWarning", "PlotBacktests",
-                  "EvaluateProbabilityForecasts"),
+                  "EvaluateProbabilityForecasts", "DensityCalibration"),
         examples=(Example("Forecast accuracy (RMSE, MAE, bias)", "forecast_accuracy", "topic:forecast-workflow"),
                   Example("Diebold-Mariano test of equal accuracy", "diebold_mariano", "topic:forecast-workflow"),
                   Example("Growth, inflation or unemployment at risk: quantile projections with skewed-t densities",

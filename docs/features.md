@@ -194,6 +194,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Forecasts with standard errors, static and dynamic (analytic or simulated), with `C()` and `fe()` terms | `fit.forecast(..., dynamic=True)` | stable | [guide](guide.md#forecast-rounds-and-backtests) |
 | ARMA and GARCH forecasts with intervals; variance forecasts | `fit.forecast` | stable | *Volatility models (GARCH)* |
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |
+| Density calibration tests and tail-weighted scores: PIT histograms with bands, chi-squared, Kolmogorov-Smirnov and Cramér-von Mises uniformity tests, Knüppel's raw-moments test, Rossi and Sekhposyan's tests of correct calibration (over the unit interval or a tail, bootstrapped beyond one step), Gneiting and Ranjan's quantile- and threshold-weighted CRPS | `Backtest.density_calibration`, `weighted_accuracy`, `knuppel`, `rossi_sekhposyan`, `pit_histogram`, `plot_pit`; `pymetrix.stats.knuppel`, `rossi_sekhposyan`, `crps_normal(weight=, threshold=)`; Forecast → Evaluate → Density calibration tests… | beta | [guide](guide.md#evaluating-forecasts) |
 | Density scores for nowcasts and quantile nowcasts (pinball loss, CRPS, PIT) | `quantile_scores`, `density_scores`, `pit` | beta | *Nowcast backtests and tracking* |
 
 ## Inference and model selection
