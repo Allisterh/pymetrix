@@ -197,7 +197,7 @@ class FitAtRisk(Command):
     data: Annotated[str, Widget("object", source="Dataset", help="the time-series dataset holding the outcome and regressors")] = "data"
     horizons: Annotated[str, Widget("text", help="horizons in periods, e.g. 1, 4: one set of quantile regressions for each")] = "1, 4"
     tail: Annotated[Literal["lower", "upper", "both"], Widget("choice", help="the tail at risk: lower for growth and credit, upper for unemployment, both for inflation (suggested from the outcome's name)")] = "lower"
-    target: Annotated[Literal["average", "point", "change"], Widget("choice", help="average: the outcome averaged over the next h periods; point: its value h periods ahead; change: y(t+h) - y(t), for rates")] = "average"
+    future: Annotated[Literal["average", "point", "change"], Widget("choice", help="average: the outcome averaged over the next h periods; point: its value h periods ahead; change: y(t+h) - y(t), for rates")] = "average"
     start: Annotated[str, Widget("period", group="Sample")] = ""
     end: Annotated[str, Widget("period", group="Sample")] = ""
     name: str = "gar"
@@ -248,7 +248,7 @@ class FitAtRisk(Command):
             raise SpecificationError(f"the quantiles are numbers between 0 and 1 separated by commas, not {self.quantiles!r}") from None
         span = (self.start or None, self.end or None) if self.start or self.end else None
         extra: dict[str, Any] = {"quantiles": quantiles} if quantiles != [0.05, 0.25, 0.5, 0.75, 0.95] else {}
-        for key, default in (("tail", "lower"), ("target", "average"), ("fit", "skewt")):
+        for key, default in (("tail", "lower"), ("future", "average"), ("fit", "skewt")):
             if getattr(self, key) != default:
                 extra[key] = getattr(self, key)
         restrictions = [r.strip() for r in self.restrictions.split(";") if r.strip()]

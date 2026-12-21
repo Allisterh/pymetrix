@@ -260,8 +260,8 @@ def test_the_measures_by_period(gar):
 def test_targets_tails_fits_and_matched_levels():
     data = _data(T=90)
     y = data.frame["g"]
-    for target, built in (("point", y.shift(-2)), ("change", y.shift(-2) - y), ("average", (y.shift(-1) + y.shift(-2)) / 2)):
-        r = at_risk(data, "g", ["nfci"], horizons=(2,), target=target, fit="normal")
+    for future, built in (("point", y.shift(-2)), ("change", y.shift(-2) - y), ("average", (y.shift(-1) + y.shift(-2)) / 2)):
+        r = at_risk(data, "g", ["nfci"], horizons=(2,), future=future, fit="normal")
         fit = r.fits[(2, 0.5)]
         assert (fit.fitted + fit.resid).to_numpy() == pytest.approx(built.dropna().reindex(fit.resid.index).to_numpy())
     up = at_risk(data, "g", ["nfci"], horizons=(1,), tail="upper", fit="skewnormal")
@@ -274,8 +274,8 @@ def test_targets_tails_fits_and_matched_levels():
     assert imf.matched == (0.1, 0.25, 0.75, 0.9)
     with pytest.raises(Exception, match="needs at least 4 matched"):
         at_risk(data, "g", ["nfci"], horizons=(1,), quantiles=(0.1, 0.5, 0.9))
-    with pytest.raises(Exception, match="target is one of"):
-        at_risk(data, "g", ["nfci"], target="mean")
+    with pytest.raises(Exception, match="future is one of"):
+        at_risk(data, "g", ["nfci"], future="mean")
 
 
 def test_constraints_and_the_mode():
@@ -407,7 +407,7 @@ def _atrisk_available() -> bool:
 @pytest.mark.skipif(not _atrisk_available(), reason="R with atRisk and jsonlite")
 def test_against_atrisks_us_example_live():
     """atRisk's data_US: one-quarter-ahead growth on the NFCI at the 5/25/75/95% quantiles (its f_compile_quantile and
-    the skew-t fit). Our quantile regressions (exact, target="point" at h = 1) equal quantreg's fitted quantiles, and our
+    the skew-t fit). Our quantile regressions (exact, future="point" at h = 1) equal quantreg's fitted quantiles, and our
     skewed t matches them at least as closely as atRisk's (whose shape is bounded in [-1, 1])."""
     script = """
     library(atRisk); library(jsonlite); data(data_US); data(data_param_histo_US)
@@ -417,7 +417,7 @@ def test_against_atrisks_us_example_live():
     """
     out = json.loads(subprocess.run(["Rscript", "-e", script], capture_output=True, text=True, check=True).stdout)
     frame = pd.DataFrame({"gdp": out["gdp"], "nfci": out["nfci"]}, index=pd.period_range("1973Q1", periods=len(out["gdp"]), freq="Q"))
-    r = at_risk(Dataset.from_frame(frame), "gdp", ["nfci"], horizons=(1,), quantiles=(0.05, 0.25, 0.75, 0.95), target="point",
+    r = at_risk(Dataset.from_frame(frame), "gdp", ["nfci"], horizons=(1,), quantiles=(0.05, 0.25, 0.75, 0.95), future="point",
                 bounds={"const": (None, None)})  # a (vacuous) bound selects the exact linear programme, as quantreg's rq
     ours = r.quantiles(1).iloc[:-1].to_numpy()
     theirs = np.array(out["qt"])

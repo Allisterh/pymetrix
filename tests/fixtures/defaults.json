@@ -969,6 +969,7 @@
   "draws": 0,
   "end": "",
   "fit": "skewt",
+  "future": "average",
   "horizons": "1, 4",
   "name": "gar",
   "outcome": "<required>",
@@ -976,8 +977,7 @@
   "regressors": "<required>",
   "restrictions": "",
   "start": "",
-  "tail": "lower",
-  "target": "average"
+  "tail": "lower"
  },
  "command pymetrix:fit_interactive_fe (schema 1)": {
   "bias_correction": false,

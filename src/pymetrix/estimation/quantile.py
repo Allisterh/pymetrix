@@ -139,7 +139,7 @@ class Quantile:
     backend_options: Annotated[BackendOptions, Widget("", advanced=True, help="other statsmodels arguments; model.x for the constructor")] = field(default_factory=dict)
     solver: Annotated[Literal["statsmodels", "highs"], Widget("choice", advanced=True, help="statsmodels: QuantReg's iteratively reweighted least squares; highs: the exact linear programme (needed for restrictions and bounds)")] = "statsmodels"
     restrictions: Annotated[tuple[str, ...], Widget("text", advanced=True, help="linear equalities in the coefficients, e.g. a + b = 1 (solved as a linear programme)")] = ()
-    bounds: Annotated[Any, Widget("", advanced=True, help="a box for coefficients: {name: (lower, upper)}, None for no bound")] = None
+    bounds: Annotated[Any, Widget("hidden", advanced=True, help="a box for coefficients: {name: (lower, upper)}, None for no bound")] = None
 
     adapter_spec: ClassVar[AdapterSpec] = statsmodels_adapter.QUANTREG
 

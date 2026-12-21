@@ -3133,7 +3133,7 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     The same steps serve any variable: at_risk(data, outcome, regressors, horizons=(1, 4), tail="lower") is growth at
     risk with outcome "dlog(gdp)*400"; inflation at risk looks at both tails (tail="both"), with lagged inflation and
     expectations constrained to sum to one (restrictions="infl_lag + infl_exp = 1", bounds={"infl_lag": (0, 1)}), as
-    López-Salido and Loria do; unemployment at risk at the upper tail (tail="upper", target="change"). The target is
+    López-Salido and Loria do; unemployment at risk at the upper tail (tail="upper", future="change"). future= is
     the outcome averaged over the next h periods ("average"), its value h periods ahead ("point") or its change. The
     tail only chooses what is shown first: the whole distribution is kept either way.
 

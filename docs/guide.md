@@ -3008,7 +3008,7 @@ gar.moments(4); gar.term_structure("at risk"); gar.quantiles(4); gar.density("20
 gar.predictive("2008Q4", 4)        # the fitted distribution itself (a Predictive): quantile, cdf, pdf, crps, sample
 ```
 
-The future outcome (by default averaged over the next h periods; `target="point"` for its value h periods ahead,
+The future outcome (by default averaged over the next h periods; `future="point"` for its value h periods ahead,
 `"change"` for the change to it) is regressed on today's conditions at the 5%, 25%, 50%, 75% and 95% quantiles, sorted
 where they cross; each period's quantiles are matched by a distribution (Adrian, Boyarchenko and Giannone 2019), which
 gives the whole predictive distribution. `fit=` is the skewed t of Azzalini and Capitanio (the default), `"skewnormal"`,

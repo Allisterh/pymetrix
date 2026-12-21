@@ -35,7 +35,7 @@
   and recommends pysdmx in the plugin only.
 - **At risk: growth, inflation and unemployment (`at_risk`, `AtRisk`; Estimate → At risk…).** Replaces
   `growth_at_risk` (Removed, below). Quantile projections of a future outcome (averaged over the next h periods,
-  `target="average"`, or its value h periods ahead, `"point"`, or the change to it, `"change"`) on today's conditions,
+  `future="average"`, or its value h periods ahead, `"point"`, or the change to it, `"change"`) on today's conditions,
   sorted where they cross, and a predictive distribution matched to each period's quantiles (Adrian, Boyarchenko and
   Giannone 2019): `fit="skewt"` (Azzalini and Capitanio's skewed t, the default), `"skewnormal"`, `"normal"` or
   `"interpolated"` (a monotone spline through the quantiles with normal tails), matched to any four or more of the
