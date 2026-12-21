@@ -65,6 +65,22 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   made. Accepted.
 - (h) **`Quantile(bounds=)` is set in code only**: hidden in the dialog's form. Accepted.
 
+**Phase 3 implementation choices (21 December 2026, for the owner to confirm).**
+
+- (i) **`penalty=`, not `fe_penalty=`.** Koenker's penalty is `at_risk(..., penalty=λ)` beside
+  `fixed_effects="dummies"` or `"canay"` (refused with Canay, which has no dummies). With a penalty the design has a
+  constant and every dummy, as in Koenker (2004). quantreg's `rq.fit.lasso` minimises twice the check loss, so its
+  lambda is twice pymetrix's penalty (checked against recorded fits).
+- (j) **Effects are each entity's intercept.** `fixed_effects(h)` gives each entity's intercept by quantile (the
+  constant plus its effect, under every method); `summary()` shows the common coefficients only.
+- (k) **One help topic.** Panels are a paragraph of the `at-risk` topic, not a separate `panel-growth-at-risk` topic.
+- (l) **No panel backtest yet.** `AtRisk.backtest` refuses a panel model (backtest an entity's series alone); `mode=`
+  is refused on panels.
+- (m) **`workers=`** fits the entities' distributions in processes (identical numbers): the skewed-t fit costs
+  about 0.1 s per entity and period, so an 11-country, 170-quarter, 12-horizon panel takes about 35 minutes serially.
+- (n) **pqrfe (check 7) not run**: CRAN is not reachable from the build environment; the penalised effects are checked
+  against quantreg's `rq.fit.lasso` instead.
+
 ## The question
 
 Growth at risk, from Adrian, Boyarchenko and Giannone (2019, "ABG"), turned the question "what will growth be?"
