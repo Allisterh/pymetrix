@@ -44,6 +44,27 @@ to the IMF about its tool (10).
 recommendations in section 14: the skewed t by default with skew normal, normal and interpolated fits in phase 1,
 kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left as scope (8).
 
+**Implementation decisions (owner, 21 December 2026), taken when phases 1 and 2 were built.**
+
+- (a) **`future=`, not `target=`.** The argument that picks the outcome's form (`"average"`, `"point"`,
+  `"change"`) is `future`, because the API conventions forbid an argument or dialog field named `target`. Where this
+  note says `target=`, read `future=`. Accepted.
+- (b) **Entropy split at the unconditional median.** Downside and upside relative entropy compare the conditional
+  fit with the unconditional one (a constant-only quantile regression) below and above the unconditional median.
+  Accepted.
+- (c) **No backward compatibility for the dialog.** Nobody uses it yet: the dialog step is `pymetrix:fit_at_risk`
+  (schema 1), with no migrations from `pymetrix:fit_growth_at_risk` and no aliases.
+- (d) **pymetrix-finance uses the core tests.** Nobody depends on its copies: its VaR backtests call
+  `pymetrix.stats.kupiec` and `dynamic_quantile`, its own copies are removed, and its next release needs pymetrix
+  0.1.0a31 (pending in `scripts/check_plugin_floors.py` until then).
+- (e) **Skewed-t numerics.** The new quantile function (checked against R's sn to about 2e-8 of the scale) moves the
+  1% and 99% quantiles of heavy-tailed fits by up to about 1.6% of the scale; the nowcast how-to's numbers do not
+  change. Accepted.
+- (f) **No fixed effects until phase 3** (panels). Accepted.
+- (g) **The bootstrap refits every draw**, so bands are slow on long samples; no comparison with R's `boot.rq` was
+  made. Accepted.
+- (h) **`Quantile(bounds=)` is set in code only**: hidden in the dialog's form. Accepted.
+
 ## The question
 
 Growth at risk, from Adrian, Boyarchenko and Giannone (2019, "ABG"), turned the question "what will growth be?"
