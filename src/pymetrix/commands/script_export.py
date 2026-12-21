@@ -134,7 +134,7 @@ def build_script(session: Session, code_of: Callable[[CommandRecord], str] | Non
         elif r.deferred:
             lines.append(f"# not computed yet in the session (deferred): {', '.join(r.outputs) or 'the step'}")
         code = code_of(r)
-        lines.append(code if (r.ok or r.pruned or r.deferred) else _not_run(code))
+        lines.append(code if (r.ok or r.pruned or r.deferred) else _not_run(code, r.error))
     body = "\n".join(lines)
     inputs = script_inputs(session, records) if inputs is None else inputs
     block = _inputs_block(inputs)

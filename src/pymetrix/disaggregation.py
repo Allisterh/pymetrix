@@ -423,6 +423,12 @@ def _normalise_soft(soft: Any) -> Any:
     return soft
 
 
+def _too_few(method: str, n: int, what: str) -> str:
+    """Why a regression method refuses fewer than three low-frequency periods (or values), and what needs fewer."""
+    return (f"fewer than three low-frequency {what} are covered by the indicators ({n}): {method} estimates its parameters "
+            "from them; Denton benchmarking (method='denton' or 'denton-additive') needs only one")
+
+
 @dataclass(frozen=True)
 class TemporalDisaggregation:
     """``formula``: the low-frequency series on high-frequency indicators (``gdp ~ ip + emp``; ``gdp ~ 1`` for none).
@@ -568,7 +574,7 @@ class TemporalDisaggregation:
             covered = [p for p in y_low_all.dropna().index if p.start_time >= hi[0].start_time and p.end_time <= hi[-1].end_time]
             if len(covered) < (1 if self.method in ("denton", "denton-additive") else 3):  # Denton estimates nothing
                 raise SpecificationError("no low-frequency period is covered by the indicators" if self.method in ("denton", "denton-additive")
-                                         else "fewer than three low-frequency periods are covered by the indicators")
+                                         else _too_few(self.method, len(covered), "periods"))
             lo = pd.PeriodIndex(covered)
             used_rows: Any = lo
             y_low = y_low_all.loc[lo].to_numpy(float)
@@ -658,8 +664,9 @@ class TemporalDisaggregation:
         C = C_keep[:, first : last + 1]
         if np.any(np.all(C == 0, axis=1)):
             raise SpecificationError(f"constraint {kept[int(np.flatnonzero(np.all(C == 0, axis=1))[0])]!r} has no weights")
-        if len(kept) < 3:
-            raise SpecificationError("fewer than three low-frequency values are covered by the indicators")
+        if len(kept) < (1 if self.method in ("denton", "denton-additive") else 3):  # Denton estimates nothing
+            raise SpecificationError("no low-frequency value is covered by the indicators" if self.method in ("denton", "denton-additive")
+                                     else _too_few(self.method, len(kept), "values"))
         rank = np.linalg.matrix_rank(C)
         if rank < C.shape[0]:
             raise SpecificationError(f"the aggregation constraints are not independent (rank {rank} of {C.shape[0]}): a row repeats or "
