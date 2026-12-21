@@ -361,9 +361,6 @@ def test_kupiec_and_the_dynamic_quantile_test():
     X = np.column_stack([np.ones(296), *[h[4 - j : 300 - j] for j in range(1, 5)], q[4:]])
     b = np.linalg.lstsq(X, h[4:], rcond=None)[0]
     assert dq.statistic == pytest.approx(b @ X.T @ X @ b / (0.05 * 0.95)) and dq.df == 6
-    finance = pytest.importorskip("pymetrix_finance.risk")
-    assert kupiec(hits, 0.05).statistic == pytest.approx(finance.kupiec(hits, 0.05)[0])
-    assert dq.statistic == pytest.approx(finance.dynamic_quantile(hits, q, 0.05)[0])
 
 
 # -- the dialogs ------------------------------------------------------------------------------------------------------
@@ -387,9 +384,7 @@ def test_the_dialogs():
     assert "Bootstrap('block', draws=99)" in code
     s.run(COMMANDS["BacktestAtRisk"].cls("gar", "2000Q1", "2001Q4"))
     assert s.history[-1].code == "atrisk_backtest = gar.backtest(data, ('2000Q1', '2001Q4'))"
-    # a step saved before at_risk (schema 2: growth) opens under the new name
-    step = from_json({"kind": "command", "id": "pymetrix:fit_growth_at_risk", "version": 2, "fields": {"growth": "g", "regressors": "nfci"}})
-    assert step.outcome == "g"
+    assert type(cmd).command_id == "pymetrix:fit_at_risk" and type(cmd).schema_version == 1
     assert suggested_tail("pch(cpi, 4)") == "both" and suggested_tail("d(urate, 4)") == "upper"
     assert suggested_tail("dlog(gdp)*400") == "lower" and suggested_tail("dlog(house_prices)") == "lower"
     assert COMMANDS["FitAtRisk"].cls.guess_fields({"outcome": "core_pce"}) == {"tail": "both"}

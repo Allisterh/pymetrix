@@ -22,6 +22,8 @@
   `crps_normal`, `crps_sample` and `crps_mixture` with `weight=` or `threshold=` and `tail=`. Help topic
   *Evaluating density forecasts*. The scores are checked against SciPy's integration and values recorded from
   scoringrules, the tests against SciPy and statsmodels, and their size in a Monte Carlo.
+- **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
+  `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
   release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
   desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
@@ -108,7 +110,12 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 - **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
   them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
   `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
-  (Estimate → At risk…, formerly Growth at risk…) keeps its saved steps.
+  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
+  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
+  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
+  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
+  change.
 
 ### Changed
 

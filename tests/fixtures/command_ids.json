@@ -112,7 +112,7 @@
   "pymetrix:proxy_svar": 3,
   "pymetrix:identify_ab": 1,
   "pymetrix:fit_smooth_transition_ar": 1,
-  "pymetrix:fit_growth_at_risk": 3,
+  "pymetrix:fit_at_risk": 1,
   "pymetrix:backtest_at_risk": 1,
   "pymetrix:fit_kernel_density": 1,
   "pymetrix:fit_kernel_regression": 2,

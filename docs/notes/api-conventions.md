@@ -466,7 +466,7 @@ The full table (`where` is the module path under `pymetrix`, or `pymetrix_financ
 | R2 | dialog GregoryHansenTest (pymetrix:gregory_hansen_test) | `x` → `regressors` | dialog-step `migration` |
 | R3 | dialog FitStaggeredDiD (pymetrix:fit_staggered_did) | `covariates` → `controls` | dialog-step `migration` |
 | R3 | dialog PropensityWeighting (pymetrix:propensity_weighting) | `covariates` → `controls` | dialog-step `migration` |
-| R4 | dialog FitAtRisk (pymetrix:fit_growth_at_risk) | `predictors` → `regressors` (and, in 0.1.0a31, `growth` → `outcome`; `growth_at_risk` itself was replaced outright by `at_risk`) | dialog-step `migration` |
+| R4 | dialog FitGrowthAtRisk (pymetrix:fit_growth_at_risk) | `predictors` → `regressors`; removed in 0.1.0a31 with `growth_at_risk`, which `at_risk` and the dialog FitAtRisk (pymetrix:fit_at_risk) replaced outright | none (no migration) |
 | V1 | dialog FitBilinear (pymetrix:fit_bilinear) | `variable` → `series` | dialog-step `migration` |
 | V1 | dialog FitKernelDensity (pymetrix:fit_kernel_density) | `variable` → `series` | dialog-step `migration` |
 | V1 | dialog LongMemory (pymetrix:long_memory) | `variable` → `series` | dialog-step `migration` |

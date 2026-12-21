@@ -163,7 +163,7 @@ class FitLocalProjection(Command):
 renamed_fields("pymetrix:fit_local_projection", 1, alpha=("coverage", complement))
 
 
-@command(menu="Estimate/At risk...", id="pymetrix:fit_growth_at_risk")
+@command(menu="Estimate/At risk...")
 @dataclass(frozen=True)
 class FitAtRisk(Command):
     """Any variable at risk: quantile projections of a future outcome on today's conditions, and the distribution they
@@ -189,8 +189,6 @@ class FitAtRisk(Command):
     topics: ClassVar[tuple[str, ...]] = ("at-risk",)
     guess_from: ClassVar[tuple[str, ...]] = ("outcome",)
     guess_over_defaults: ClassVar[bool] = True
-
-    schema_version: ClassVar[int] = 3  # 2: predictors became regressors; 3: growth became outcome (At risk)
 
     outcome: Annotated[str, Widget("text", help="the variable at risk, e.g. dlog(gdp)*400 for annualised growth, pch(cpi, 4) for inflation")]
     regressors: Annotated[str, Widget("series", depends_on="data", multiple=True, help="conditions at t: financial conditions, the outcome itself")]
@@ -267,10 +265,6 @@ class FitAtRisk(Command):
 
     def to_code(self) -> str:
         return self.to_call().to_code()
-
-
-renamed_fields("pymetrix:fit_growth_at_risk", 1, predictors="regressors")
-renamed_fields("pymetrix:fit_growth_at_risk", 2, growth="outcome")
 
 
 @command(menu="Estimate/At-risk backtest...")

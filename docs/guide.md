@@ -6684,6 +6684,8 @@ names that stay put as pymetrix changes:
   server), `Report.ai_use(lines)`, and the `ai_use` group, where `AIUseNote(name, lines)` adds a plugin's sentences
   about how AI was used (`lines(session)`: an assistant's questions, its model and what it was sent), as the
   assistant plugin does
+- (API 1.19) the hit tests of quantile forecasts, `kupiec(hits, level)` and `dynamic_quantile(hits, quantile, level)`,
+  each returning a `TestResult`, as pymetrix-finance's VaR backtests use them
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,
