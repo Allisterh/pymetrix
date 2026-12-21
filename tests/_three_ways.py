@@ -57,12 +57,13 @@ def through_dialog(session, step) -> Any:
     as a difference from ``step``. Error boxes fail the test rather than wait for a click."""
     from PySide6 import QtWidgets
 
+    from pymetrix.commands.session import _dialog_code
     from pymetrix.ui.qt import command_dialog
 
     qt_app()
     dialog = command_dialog(type(step), session, initial=step)
-    try:
-        assert dialog.code_text() == step.to_code(), f"{type(step).__name__}: the dialog's code differs from the step's"
+    try:  # the code the session records for the step (a nowcast backtest's step, through nbt.as_backtest())
+        assert dialog.code_text() == _dialog_code(step, session), f"{type(step).__name__}: the dialog's code differs from the step's"
         before = len(session.history)
         original = QtWidgets.QMessageBox.critical
 
