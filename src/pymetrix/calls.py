@@ -302,7 +302,7 @@ class Call(Command):
                 continue
             # with nothing required, a first number is named (solve(order=2)), anything else is not (example('sample_macro'))
             loose = loose and not isinstance(value, (bool, int, float))
-            if positional and (p.default is p.empty or loose) and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD):
+            if positional and (p.default is p.empty or loose or name in spec.positional) and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD):
                 parts.append(_saved_code(value, top=True))
                 loose = False
             else:
