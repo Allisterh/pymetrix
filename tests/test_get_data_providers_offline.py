@@ -2,10 +2,11 @@
 at a time) and, for SDMX dataflows, gives its dimensions, as docs/guide.md says ("Get data: browsing every store").
 
 Nothing here uses the network. Requests are answered from the recorded responses test_catalogues' ``net`` uses, plus
-the Eurostat, IMF, Pacific Data Hub, Bundesbank, OECD and BIS dataflows and structures under
-tests/fixtures/connectors/search. The OECD and BIS answers were recorded on 21 December 2026 and trimmed: English
-names only, no annotations, seven of the OECD's dataflows, and code lists cut to a few codes each (codes the
-dataflow's constraints allow, so that the constraints still narrow them).
+the Eurostat, IMF, Pacific Data Hub, Bundesbank, OECD, BIS, ABS, ILO and UN dataflows and structures under
+tests/fixtures/connectors/search. The OECD, BIS, Eurostat, ABS, ILO and UN structures (and the OECD and BIS dataflow
+lists) were recorded on 21 December 2026 and trimmed: English names only, no annotations, seven of the OECD's
+dataflows, and code lists cut to a few codes each (codes the dataflow's constraints allow, so that the constraints
+still narrow them, and the codes the recorded data fixtures' keys use).
 """
 
 from __future__ import annotations
@@ -22,6 +23,11 @@ from test_catalogues import KEY, SEARCH, net  # noqa: F401 - requests answered f
 from test_get_data_dialog import _dialog, _first_source  # noqa: F401 - each dialog opens on the first source
 
 MORE = [  # (a pattern in the URL, the fixture), asked before test_catalogues' routes
+    ("eurostat/api/dissemination/sdmx/2.1/dataflow/ESTAT/PRC_HICP_MANR/latest?references=descendants",
+     SEARCH / "estat_hicp_structure.xml"),
+    ("data.api.abs.gov.au/rest/dataflow/ABS/CPI/latest?references=all", SEARCH / "abs_cpi_structure.xml"),
+    ("sdmx.ilo.org/rest/dataflow/ILO/DF_UNE_2EAP_SEX_AGE_RT/latest?references=all", SEARCH / "ilo_une_structure.xml"),
+    ("data.un.org/ws/rest/dataflow/IAEG-SDGs/DF_SDG_GLH/latest?references=all", SEARCH / "unsd_sdg_glh_structure.xml"),
     ("eurostat/api/dissemination/sdmx/2.1/dataflow/ESTAT", SEARCH / "estat_dataflows.xml"),
     ("api.imf.org/external/sdmx/2.1/dataflow/IMF.STA/CPI/latest", SEARCH / "imf_cpi_structure.xml"),
     ("api.imf.org/external/sdmx/2.1/dataflow/IMF.RES/WEO/latest", SEARCH / "imf_weo_structure.xml"),
@@ -143,6 +149,10 @@ def test_an_sdmx_search_comes_a_page_at_a_time(recorded):
     ("BBK/BBEX3", "BBK_STD_FREQ"),
     ("OECD/OECD.SDD.STES,DSD_STES@DF_CLI", "REF_AREA"),
     ("BIS/WS_CBPOL", "FREQ"),
+    ("ESTAT/PRC_HICP_MANR", "freq"),
+    ("ABS/CPI", "MEASURE"),
+    ("ILO/DF_UNE_2EAP_SEX_AGE_RT", "REF_AREA"),
+    ("UNSD/IAEG-SDGs,DF_SDG_GLH", "FREQ"),
 ])
 def test_an_sdmx_dataflow_gives_its_dimensions_and_builds_a_key(recorded, flow, first):
     sdmx = K.catalogue("sdmx")
@@ -153,6 +163,22 @@ def test_an_sdmx_dataflow_gives_its_dimensions_and_builds_a_key(recorded, flow, 
     assert code.startswith(f"{flow}/") and len(code.split("/")[2].split(".")) == len(dims)
     series = sdmx.describe(code)
     assert series.address == f"sdmx://{code}" and series.licence == sdmx.terms(flow.split("/")[0])
+
+
+@pytest.mark.parametrize(("flow", "choices", "key"), [  # the keys the recorded data fixtures are read with
+    ("ESTAT/PRC_HICP_MANR", {"freq": ["M"], "unit": ["RCH_A"], "coicop": ["CP00"], "geo": ["EA"]}, "M.RCH_A.CP00.EA"),
+    ("ABS/CPI", {"MEASURE": ["1"], "INDEX": ["10001"], "TSEST": ["10"], "REGION": ["50"], "FREQ": ["Q"]}, "1.10001.10.50.Q"),
+    ("ILO/DF_UNE_2EAP_SEX_AGE_RT", {"REF_AREA": ["AUS", "NZL"], "FREQ": ["A"], "MEASURE": ["UNE_2EAP_RT"],
+                                    "SEX": ["SEX_T"], "AGE": ["AGE_YTHADULT_YGE15"]},
+     "AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15"),
+    ("UNSD/IAEG-SDGs,DF_SDG_GLH", {"FREQ": ["A"], "REPORTING_TYPE": ["G"], "SERIES": ["SH_DYN_MORT"], "REF_AREA": ["242"],
+                                   "SEX": ["_T"], "AGE": ["Y0T4"]}, "A.G.SH_DYN_MORT.242._T.Y0T4........."),
+])
+def test_a_dataflows_codes_build_the_key_its_data_is_read_with(recorded, flow, choices, key):
+    sdmx = K.catalogue("sdmx")
+    codes = {d.id: {c for c, _label in d.codes} for d in sdmx.dimensions(flow)}
+    assert all(set(v) <= codes[k] for k, v in choices.items())
+    assert sdmx.key_address(flow, choices) == f"{flow}/{key}"
 
 
 def test_fred_browsing_and_metadata_need_the_key_as_search_does(net):  # noqa: F811
@@ -217,6 +243,12 @@ def test_dbnomics_in_the_dialog_providers_datasets_dimensions_and_series(net, qa
     ("OECD", "OECD/OECD.SDD.STES,DSD_STES@DF_CLI", ["REF_AREA", "FREQ", "MEASURE", "UNIT_MEASURE", "ACTIVITY",
                                                    "ADJUSTMENT", "TRANSFORMATION", "TIME_HORIZ", "METHODOLOGY"]),
     ("BIS", "BIS/WS_CBPOL", ["FREQ", "REF_AREA"]),
+    ("ESTAT", "ESTAT/PRC_HICP_MANR", ["freq", "unit", "coicop", "geo"]),
+    ("ABS", "ABS/CPI", ["MEASURE", "INDEX", "TSEST", "REGION", "FREQ"]),
+    ("ILO", "ILO/DF_UNE_2EAP_SEX_AGE_RT", ["REF_AREA", "FREQ", "MEASURE", "SEX", "AGE"]),
+    ("UNSD", "UNSD/IAEG-SDGs,DF_SDG_GLH", ["FREQ", "REPORTING_TYPE", "SERIES", "REF_AREA", "SEX", "AGE", "URBANISATION",
+                                          "INCOME_WEALTH_QUANTILE", "EDUCATION_LEV", "OCCUPATION", "CUST_BREAKDOWN",
+                                          "COMPOSITE_BREAKDOWN", "DISABILITY_STATUS", "ACTIVITY", "PRODUCT"]),
 ])
 def test_another_providers_dataflow_shows_its_dimensions_in_the_dialog(recorded, qapp, provider, flow, dims):
     g = _dialog(Session())

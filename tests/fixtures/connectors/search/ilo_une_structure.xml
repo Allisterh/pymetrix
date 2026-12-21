@@ -1,0 +1,634 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mes:Structure xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <mes:Header>
+    <mes:ID>IDREF125</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-21T17:01:12.4764135+01:00</mes:Prepared>
+    <mes:Sender id="Unknown" />
+    <mes:Receiver id="Unknown" />
+  </mes:Header>
+  <mes:Structures>
+    <str:Dataflows>
+      <str:Dataflow id="DF_UNE_2EAP_SEX_AGE_RT" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Unemployment rate by sex and age -- ILO modelled estimates, Nov. 2026</com:Name>
+        <com:Description xml:lang="en">&lt;p&gt;&lt;strong&gt;Imputed observations are not based on national data, are subject to high uncertainty and should not be used for country comparisons or rankings. &lt;/strong&gt;This series is based on the 13th ICLS definitions. The unemployment rate conveys the number of persons who are unemployed as a percent of the labour force (i.e., the employed plus the unemployed). The unemployed comprise all persons of working age who were: a) without work during the reference period, i.e. were not in paid employment or self-employment; b) currently available for work, i.e. were available for paid employment or self-employment during the reference period; and c) seeking work, i.e. had taken specific steps in a specified recent period to seek paid employment or self-employment. For more information, refer to the &lt;a href="https://ilostat.ilo.org/databases/iloest/description/"&gt;ILO Modelled Estimates (ILOEST) database description&lt;/a&gt;.&lt;/p&gt;</com:Description>
+        <str:Structure>
+          <Ref id="UNE_2EAP_SEX_AGE_RT" version="1.0" agencyID="ILO" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+    </str:Dataflows>
+    <str:Codelists>
+      <str:Codelist id="CL_AGE" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Classification: AGE</com:Name>
+        <str:Code id="AGE_YTHADULT">
+          <com:Name xml:lang="en">Youth and adults</com:Name>
+        </str:Code>
+        <str:Code id="AGE_AGGREGATE">
+          <com:Name xml:lang="en">Aggregate age bands</com:Name>
+        </str:Code>
+        <str:Code id="AGE_10YRBANDS">
+          <com:Name xml:lang="en">10-year age bands</com:Name>
+        </str:Code>
+        <str:Code id="AGE_5YRBANDS">
+          <com:Name xml:lang="en">5-year age bands</com:Name>
+        </str:Code>
+        <str:Code id="AGE_CLDVERSION">
+          <com:Name xml:lang="en">Age</com:Name>
+        </str:Code>
+        <str:Code id="AGE_YTHADULT_YGE15">
+          <com:Name xml:lang="en">15+</com:Name>
+          <str:Parent>
+            <Ref id="AGE_YTHADULT" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="AGE_YTHADULT_Y15-64">
+          <com:Name xml:lang="en">15-64</com:Name>
+          <str:Parent>
+            <Ref id="AGE_YTHADULT" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="AGE_YTHADULT_Y15-24">
+          <com:Name xml:lang="en">15-24</com:Name>
+          <str:Parent>
+            <Ref id="AGE_YTHADULT" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="AGE_YTHADULT_YGE25">
+          <com:Name xml:lang="en">25+</com:Name>
+          <str:Parent>
+            <Ref id="AGE_YTHADULT" />
+          </str:Parent>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_AREA" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Reference Area</com:Name>
+        <str:Code id="DNK">
+          <com:Name xml:lang="en">Denmark</com:Name>
+        </str:Code>
+        <str:Code id="EGY">
+          <com:Name xml:lang="en">Egypt</com:Name>
+        </str:Code>
+        <str:Code id="ERI">
+          <com:Name xml:lang="en">Eritrea</com:Name>
+        </str:Code>
+        <str:Code id="EST">
+          <com:Name xml:lang="en">Estonia</com:Name>
+        </str:Code>
+        <str:Code id="ETH">
+          <com:Name xml:lang="en">Ethiopia</com:Name>
+        </str:Code>
+        <str:Code id="AFG">
+          <com:Name xml:lang="en">Afghanistan</com:Name>
+        </str:Code>
+        <str:Code id="ALB">
+          <com:Name xml:lang="en">Albania</com:Name>
+        </str:Code>
+        <str:Code id="ARE">
+          <com:Name xml:lang="en">United Arab Emirates</com:Name>
+        </str:Code>
+        <str:Code id="AUS">
+          <com:Name xml:lang="en">Australia</com:Name>
+        </str:Code>
+        <str:Code id="NZL">
+          <com:Name xml:lang="en">New Zealand</com:Name>
+        </str:Code>
+        <str:Code id="AGO">
+          <com:Name xml:lang="en">Angola</com:Name>
+        </str:Code>
+        <str:Code id="ARG">
+          <com:Name xml:lang="en">Argentina</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_DECIMALS" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">DECIMALS</com:Name>
+        <str:Code id="0">
+          <com:Name xml:lang="en">0</com:Name>
+        </str:Code>
+        <str:Code id="1">
+          <com:Name xml:lang="en">1</com:Name>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">2</com:Name>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">3</com:Name>
+        </str:Code>
+        <str:Code id="4">
+          <com:Name xml:lang="en">4</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_FREQ" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">FREQ</com:Name>
+        <str:Code id="S">
+          <com:Name xml:lang="en">Bi-annual</com:Name>
+        </str:Code>
+        <str:Code id="A">
+          <com:Name xml:lang="en">Annual</com:Name>
+        </str:Code>
+        <str:Code id="W">
+          <com:Name xml:lang="en">Weekly</com:Name>
+        </str:Code>
+        <str:Code id="D">
+          <com:Name xml:lang="en">Daily</com:Name>
+        </str:Code>
+        <str:Code id="B">
+          <com:Name xml:lang="en">Every 2 years</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_MEASURE" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Measure</com:Name>
+        <str:Code id="XXX_0001_NB">
+          <com:Name xml:lang="en">DEL</com:Name>
+        </str:Code>
+        <str:Code id="XXX_0002_NB">
+          <com:Name xml:lang="en">DEL</com:Name>
+        </str:Code>
+        <str:Code id="XXX_0003_NB">
+          <com:Name xml:lang="en">DEL</com:Name>
+        </str:Code>
+        <str:Code id="XXX_0004_NB">
+          <com:Name xml:lang="en">DEL</com:Name>
+        </str:Code>
+        <str:Code id="XXX_0005_NB">
+          <com:Name xml:lang="en">DEL</com:Name>
+        </str:Code>
+        <str:Code id="UNE_2EAP_RT">
+          <com:Name xml:lang="en">Unemployment rate (ILO modelled estimates)</com:Name>
+          <com:Description xml:lang="en">This series consists of ILO modelled estimates based on the previous international statistical standards and definitions, as established by the 13th International Conference of Labour Statisticians (ILO, 1982). Imputed observations are not based on national data, are subject to high uncertainty and should not be used for country comparisons or rankings. The unemployment rate conveys the number of persons who are unemployed as a percent of the labour force (i.e., the employed plus the unemployed). The unemployed comprise all persons of working age who were: a) without work during the reference period, i.e. were not in paid employment or self-employment; b) currently available for work, i.e. were available for paid employment or self-employment during the reference period; and c) seeking work, i.e. had taken specific steps in a specified recent period to seek paid employment or self-employment.</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_OBS_STATUS" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">OBS_STATUS</com:Name>
+        <str:Code id="B">
+          <com:Name xml:lang="en">Break in series</com:Name>
+        </str:Code>
+        <str:Code id="A">
+          <com:Name xml:lang="en">Adjusted</com:Name>
+        </str:Code>
+        <str:Code id="L">
+          <com:Name xml:lang="en">Computed value</com:Name>
+        </str:Code>
+        <str:Code id="C">
+          <com:Name xml:lang="en">Confidential</com:Name>
+        </str:Code>
+        <str:Code id="E">
+          <com:Name xml:lang="en">Estimate</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_SEX" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Classification: SEX</com:Name>
+        <str:Code id="SEX_T">
+          <com:Name xml:lang="en">Total</com:Name>
+        </str:Code>
+        <str:Code id="SEX_M">
+          <com:Name xml:lang="en">Male</com:Name>
+        </str:Code>
+        <str:Code id="SEX_F">
+          <com:Name xml:lang="en">Female</com:Name>
+        </str:Code>
+        <str:Code id="SEX_O">
+          <com:Name xml:lang="en">Other</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_UNIT_MEASURE" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">UNIT_MEASURE</com:Name>
+        <str:Code id="PS">
+          <com:Name xml:lang="en">Persons</com:Name>
+        </str:Code>
+        <str:Code id="JS">
+          <com:Name xml:lang="en">Jobs</com:Name>
+        </str:Code>
+        <str:Code id="MN">
+          <com:Name xml:lang="en">Minutes</com:Name>
+        </str:Code>
+        <str:Code id="HR">
+          <com:Name xml:lang="en">Hours</com:Name>
+        </str:Code>
+        <str:Code id="DS">
+          <com:Name xml:lang="en">Days</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_UNIT_MEASURE_TYPE" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">UNIT_MEASURE_TYPE</com:Name>
+        <str:Code id="NB">
+          <com:Name xml:lang="en">Number</com:Name>
+        </str:Code>
+        <str:Code id="RT">
+          <com:Name xml:lang="en">Rate</com:Name>
+        </str:Code>
+        <str:Code id="IN">
+          <com:Name xml:lang="en">Index</com:Name>
+        </str:Code>
+        <str:Code id="DT">
+          <com:Name xml:lang="en">Distribution</com:Name>
+        </str:Code>
+        <str:Code id="GR">
+          <com:Name xml:lang="en">Annual growth rate</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_UNIT_MULT" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">UNIT_MULT</com:Name>
+        <str:Code id="0">
+          <com:Name xml:lang="en">Units</com:Name>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">Thousands</com:Name>
+        </str:Code>
+        <str:Code id="6">
+          <com:Name xml:lang="en">Millions</com:Name>
+        </str:Code>
+      </str:Codelist>
+    </str:Codelists>
+    <str:Concepts>
+      <str:ConceptScheme id="CS_CLASSIF_TYPE" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Classification types</com:Name>
+        <str:Concept id="SEX">
+          <com:Name xml:lang="en">Sex</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_SEX" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="AGE">
+          <com:Name xml:lang="en">Age</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_AGE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+      </str:ConceptScheme>
+      <str:ConceptScheme id="CS_ILOSTAT" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">ILOSTAT Concepts</com:Name>
+        <str:Concept id="REF_AREA">
+          <com:Name xml:lang="en">Reference area</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_AREA" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="FREQ">
+          <com:Name xml:lang="en">Frequency</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_FREQ" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="OBS_VALUE">
+          <com:Name xml:lang="en">Observation value</com:Name>
+        </str:Concept>
+        <str:Concept id="TIME_PERIOD">
+          <com:Name xml:lang="en">Time period</com:Name>
+        </str:Concept>
+        <str:Concept id="DECIMALS">
+          <com:Name xml:lang="en">Decimals</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_DECIMALS" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="OBS_STATUS">
+          <com:Name xml:lang="en">Observation status</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_OBS_STATUS" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="UNIT_MEASURE_TYPE">
+          <com:Name xml:lang="en">Unit of measure type</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_UNIT_MEASURE_TYPE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="UNIT_MEASURE">
+          <com:Name xml:lang="en">Unit of measure</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_UNIT_MEASURE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="UNIT_MULT">
+          <com:Name xml:lang="en">Unit multiplier</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_UNIT_MULT" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="MEASURE">
+          <com:Name xml:lang="en">Measure</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref id="CL_MEASURE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="UPPER_BOUND">
+          <com:Name xml:lang="en">Upper bound of Observation Value</com:Name>
+        </str:Concept>
+        <str:Concept id="LOWER_BOUND">
+          <com:Name xml:lang="en">Lower bound of Observation Value</com:Name>
+        </str:Concept>
+      </str:ConceptScheme>
+      <str:ConceptScheme id="CS_NOTE_TYPE" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Note Types</com:Name>
+        <str:Concept id="SOURCE">
+          <com:Name xml:lang="en">Source</com:Name>
+        </str:Concept>
+        <str:Concept id="NOTE_SOURCE">
+          <com:Name xml:lang="en">Source Notes</com:Name>
+        </str:Concept>
+        <str:Concept id="NOTE_INDICATOR">
+          <com:Name xml:lang="en">Indicator Notes</com:Name>
+        </str:Concept>
+        <str:Concept id="NOTE_CLASSIF">
+          <com:Name xml:lang="en">Classification Notes</com:Name>
+        </str:Concept>
+      </str:ConceptScheme>
+    </str:Concepts>
+    <str:DataStructures>
+      <str:DataStructure id="UNE_2EAP_SEX_AGE_RT" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true">
+        <com:Name xml:lang="en">Unemployment rate by sex and age -- ILO modelled estimates, Nov. 2026</com:Name>
+        <com:Description xml:lang="en">&lt;p&gt;&lt;strong&gt;Imputed observations are not based on national data, are subject to high uncertainty and should not be used for country comparisons or rankings. &lt;/strong&gt;This series is based on the 13th ICLS definitions. The unemployment rate conveys the number of persons who are unemployed as a percent of the labour force (i.e., the employed plus the unemployed). The unemployed comprise all persons of working age who were: a) without work during the reference period, i.e. were not in paid employment or self-employment; b) currently available for work, i.e. were available for paid employment or self-employment during the reference period; and c) seeking work, i.e. had taken specific steps in a specified recent period to seek paid employment or self-employment. For more information, refer to the &lt;a href="https://ilostat.ilo.org/databases/iloest/description/"&gt;ILO Modelled Estimates (ILOEST) database description&lt;/a&gt;.&lt;/p&gt;</com:Description>
+        <str:DataStructureComponents>
+          <str:DimensionList id="DimensionDescriptor">
+            <str:Dimension id="REF_AREA" position="1">
+              <str:ConceptIdentity>
+                <Ref id="REF_AREA" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_AREA" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="FREQ" position="2">
+              <str:ConceptIdentity>
+                <Ref id="FREQ" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_FREQ" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="MEASURE" position="3">
+              <str:ConceptIdentity>
+                <Ref id="MEASURE" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_MEASURE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="SEX" position="4">
+              <str:ConceptIdentity>
+                <Ref id="SEX" maintainableParentID="CS_CLASSIF_TYPE" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_SEX" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="AGE" position="5">
+              <str:ConceptIdentity>
+                <Ref id="AGE" maintainableParentID="CS_CLASSIF_TYPE" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_AGE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:TimeDimension id="TIME_PERIOD" position="6">
+              <str:ConceptIdentity>
+                <Ref id="TIME_PERIOD" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="ObservationalTimePeriod" />
+              </str:LocalRepresentation>
+            </str:TimeDimension>
+          </str:DimensionList>
+          <str:AttributeList id="AttributeDescriptor">
+            <str:Attribute id="OBS_STATUS" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="OBS_STATUS" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_OBS_STATUS" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UNIT_MEASURE_TYPE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="UNIT_MEASURE_TYPE" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_UNIT_MEASURE_TYPE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UNIT_MEASURE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="UNIT_MEASURE" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_UNIT_MEASURE" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UNIT_MULT" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="UNIT_MULT" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_UNIT_MULT" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="SOURCE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="SOURCE" maintainableParentID="CS_NOTE_TYPE" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="TIME_PERIOD" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="NOTE_SOURCE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="NOTE_SOURCE" maintainableParentID="CS_NOTE_TYPE" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="TIME_PERIOD" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="NOTE_INDICATOR" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="NOTE_INDICATOR" maintainableParentID="CS_NOTE_TYPE" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="TIME_PERIOD" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="NOTE_CLASSIF" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="NOTE_CLASSIF" maintainableParentID="CS_NOTE_TYPE" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="DECIMALS" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="DECIMALS" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_DECIMALS" version="1.0" agencyID="ILO" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UPPER_BOUND" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="UPPER_BOUND" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="LOWER_BOUND" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="LOWER_BOUND" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+          </str:AttributeList>
+          <str:MeasureList id="MeasureDescriptor">
+            <str:PrimaryMeasure id="OBS_VALUE">
+              <str:ConceptIdentity>
+                <Ref id="OBS_VALUE" maintainableParentID="CS_ILOSTAT" maintainableParentVersion="1.0" agencyID="ILO" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="Double" />
+              </str:LocalRepresentation>
+            </str:PrimaryMeasure>
+          </str:MeasureList>
+        </str:DataStructureComponents>
+      </str:DataStructure>
+    </str:DataStructures>
+    <str:Constraints>
+      <str:ContentConstraint id="CCA_DF_UNE_2EAP_SEX_AGE_RT" agencyID="ILO" version="1.0" isExternalReference="false" isFinal="true" type="Actual">
+        <com:Name xml:lang="en">Content Constraint on dataflow DF_UNE_2EAP_SEX_AGE_RT</com:Name>
+        <str:ConstraintAttachment>
+          <str:Dataflow>
+            <Ref id="DF_UNE_2EAP_SEX_AGE_RT" version="1.0" agencyID="ILO" package="datastructure" class="Dataflow" />
+          </str:Dataflow>
+        </str:ConstraintAttachment>
+        <str:CubeRegion include="true">
+          <com:KeyValue id="REF_AREA">
+            <com:Value>AFG</com:Value>
+            <com:Value>AGO</com:Value>
+            <com:Value>ALB</com:Value>
+            <com:Value>ARE</com:Value>
+            <com:Value>ARG</com:Value>
+            <com:Value>AUS</com:Value>
+            <com:Value>DNK</com:Value>
+            <com:Value>EGY</com:Value>
+            <com:Value>EST</com:Value>
+            <com:Value>ETH</com:Value>
+            <com:Value>NZL</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="FREQ">
+            <com:Value>A</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="MEASURE">
+            <com:Value>UNE_2EAP_RT</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="SEX">
+            <com:Value>SEX_T</com:Value>
+            <com:Value>SEX_M</com:Value>
+            <com:Value>SEX_F</com:Value>
+            <com:Value>SEX_O</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="AGE">
+            <com:Value>AGE_YTHADULT_YGE15</com:Value>
+            <com:Value>AGE_YTHADULT_Y15-64</com:Value>
+            <com:Value>AGE_YTHADULT_Y15-24</com:Value>
+            <com:Value>AGE_YTHADULT_YGE25</com:Value>
+          </com:KeyValue>
+        </str:CubeRegion>
+      </str:ContentConstraint>
+    </str:Constraints>
+  </mes:Structures>
+</mes:Structure>
