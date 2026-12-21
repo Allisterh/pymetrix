@@ -193,8 +193,7 @@ def test_qna2_regression_methods_need_three_years_and_say_so(qna2):
     step = Disaggregate("a ~ ia", low="annual", method="chow-lin", add_to_high=False, name="cl")
     with pytest.raises(SpecificationError, match="fewer than three low-frequency periods"):
         s.run(step)
-    from PySide6 import QtWidgets
-
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
     from pymetrix.ui.qt import command_dialog
 
     qt_app()
