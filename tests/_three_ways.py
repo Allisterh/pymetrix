@@ -54,7 +54,17 @@ def through_dialog(session, step) -> Any:
     """Run ``step`` as its dialog does: opened filled in from it, its code shown as the step's, accepted (OK).
 
     The dialog builds the command from its editors, so a field the dialog cannot hold, or one it changes, shows here
-    as a difference from ``step``. Error boxes fail the test rather than wait for a click."""
+    as a difference from ``step``. Error boxes fail the test rather than wait for a click.
+
+    Without PySide6 (the no-extras jobs) the step is run as the dialog runs it, ``session.run``: the script and the
+    project are still checked against it."""
+    import importlib.util
+
+    if importlib.util.find_spec("PySide6") is None:
+        before = len(session.history)
+        out = session.run(step)
+        assert len(session.history) == before + 1 and session.history[-1].ok, f"{type(step).__name__} was not recorded"
+        return out
     from PySide6 import QtWidgets
 
     from pymetrix.commands.session import _dialog_code

@@ -287,6 +287,7 @@ def test_an_a30_growth_at_risk_project_opens_with_the_step_marked(kind, trust, t
 def test_the_desktop_opens_an_a30_growth_at_risk_project_and_says_why(kind, tmp_path, monkeypatch):
     """File → Open: no error box; one note naming the removed step and at_risk (not "Plugins needed"); the History
     holds the step marked as not run; the file is unchanged."""
+    pytest.importorskip("PySide6.QtWidgets")
     from PySide6 import QtWidgets
 
     from pymetrix.ui import qt as ui

@@ -203,6 +203,7 @@ FRED_STEPS = [LoadFromConnector("fred", "GDPC1", name="gdp"),
 
 
 def test_fred_with_a_key_three_ways(net, tmp_path, caplog):
+    pytest.importorskip("PySide6.QtWidgets")  # Get data's window is part of the journey
     caplog.set_level(logging.DEBUG)
     C.set_api_key("fred", KEY)  # as Get data's key box keeps it: for the session
     view = datasets_summary([s.name for s in FRED_STEPS])
@@ -269,6 +270,7 @@ def test_fred_through_get_data_with_the_key_typed(net, tmp_path, first_source, c
 
 def test_the_key_is_not_in_an_error_or_its_box(net, monkeypatch, caplog):
     """An error whose text holds the request (key and all) is shown without the key, in code and in the dialog's box."""
+    pytest.importorskip("PySide6.QtWidgets")
     caplog.set_level(logging.DEBUG)
     C.set_api_key("fred", KEY)
 
@@ -319,7 +321,9 @@ def test_fred_without_a_key_says_how_to_get_one_every_way(net, tmp_path, vintage
         assert words in expected, words
     # (a) the dialog: its error box says it, plainly, not a traceback
     box = _dialog_error(Session(), step)
-    assert box.windowTitle() == "Load from connector: could not run" and box.text() == expected
+    assert box.text() == expected
+    if sys.platform != "darwin":  # macOS's message boxes have no title (Qt ignores it there)
+        assert box.windowTitle() == "Load from connector: could not run"
     assert "Traceback" not in box.detailedText()
     # Get data says the same
     from pymetrix.ui.get_data_qt import get_data

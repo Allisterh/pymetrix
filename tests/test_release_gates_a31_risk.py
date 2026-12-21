@@ -289,6 +289,8 @@ def test_the_interpolated_fits_entropies_are_quick_and_right():
     with a dense integral in probability space."""
     import warnings
 
+    from scipy import integrate  # np.trapezoid needs NumPy 2
+
     from pymetrix import Dataset, at_risk
     from pymetrix.quantile_risk import _entropy
 
@@ -305,8 +307,8 @@ def test_the_interpolated_fits_entropies_are_quick_and_right():
     below = y < g.quantile(0.5)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        assert _entropy(f, g, True) == pytest.approx(-np.trapezoid(log_ratio * below, u), abs=1e-4)
-        assert _entropy(f, g, False) == pytest.approx(-np.trapezoid(log_ratio * ~below, u), abs=1e-4)
+        assert _entropy(f, g, True) == pytest.approx(-integrate.trapezoid(log_ratio * below, u), abs=1e-4)
+        assert _entropy(f, g, False) == pytest.approx(-integrate.trapezoid(log_ratio * ~below, u), abs=1e-4)
 
 
 def test_a_reopened_projects_saved_results_keep_the_nowcast_backtests_code(density, tmp_path, monkeypatch):
