@@ -66,6 +66,11 @@ Changed and Fixed.
 
 ### Changed
 
+- **Get data searches within a DBnomics dataset.** Choosing a dataset in the tree, or a dimension, code or series
+  inside one, or opening a dataset found, sets DBnomics' Source facet to that dataset (`DBnomicsCatalogue.source_of`,
+  which the dialog did not use), so a search then finds the dataset's series rather than every provider's datasets;
+  a provider, or Source All datasets, searches them all again. Before, only code could search one dataset
+  (`search(text, {"source": "IMF/CPI"})`). Tested on recorded responses only.
 - **Every product `a*b` in a formula says what it is.** `a*b` stays one regressor, the product alone; R's `a*b` is
   `a + b + a:b`. A `FormulaWarning` now says so for every product of two series, not only one whose factors are
   missing from the formula, and names how to write R's meaning (`a + b + a*b`). The note is kept in each fit's
@@ -91,6 +96,14 @@ Changed and Fixed.
 
 ### Fixed
 
+- **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
+  quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
+  on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
+  agree (slightly wider: 1.6500 rather than 1.6449 at 90% with 298 residual degrees of freedom). Checked against statsmodels'
+  `QuantReg.conf_int`.
+- **A superior predictive ability test records its chosen outturn in its provenance.** With Outturn chosen, the
+  result's details said which outturn the losses use but its provenance did not; `provenance.spec["outturn"]` now
+  does, as a backtest rescored on a common outturn records it.
 - **`fred://` reads through FRED's web service when there is an API key, and says what to do when FRED refuses the
   anonymous download.** Since about 19 December 2026 FRED's site answers its public graph download
   (`fredgraph.csv`) with "403 Access Denied" to programs, so `Dataset.read("fred://GDPC1")` without a key failed with a

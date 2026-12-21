@@ -47,6 +47,27 @@ def test_the_process_shows_slopes_rising_with_the_quantile(data):
     assert [p.title for p in fig.panels] == ["const", "x"]
 
 
+def test_the_process_band_is_each_fits_interval(data):
+    """The plotted band follows the summary's distribution (Student's t on the residual degrees of freedom), as
+    params.interval, so the plot and the table agree."""
+    pytest.importorskip("matplotlib")
+    from scipy import stats
+
+    proc = quantile_process(Equation("y ~ x"), data, quantiles=(0.25, 0.5, 0.75), alpha=0.1)
+    fig = proc.plot()
+    for panel, name in zip(fig.panels, ["const", "x"]):
+        band = panel.layers[0]
+        for q, fit in proc.fits.items():
+            ci = fit.params.interval(0.1)
+            assert band.lower[q] == pytest.approx(ci.loc[name, "lower"], rel=1e-12)
+            assert band.upper[q] == pytest.approx(ci.loc[name, "upper"], rel=1e-12)
+    fit = proc.fits[0.5]
+    i = list(fit.params.names).index("x")
+    t = stats.t.ppf(0.95, fit.stats["df_resid"])
+    assert band.upper[0.5] - fit.params["x"] == pytest.approx(t * fit.params.se[i], rel=1e-12)
+    assert t > stats.norm.ppf(0.95)
+
+
 def test_requirements(data):
     with pytest.raises(ValueError, match="between 0 and 1"):
         Quantile(q=1.2)
