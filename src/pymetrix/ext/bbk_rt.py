@@ -39,6 +39,7 @@ import csv
 import io
 import re
 import urllib.parse
+import zipfile
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -70,6 +71,7 @@ _RELEASE = re.compile(r"(\.[0-9]{4}\.[0-9]{2}\.[0-9]{2})$")
 _ADJUSTMENT = {"N": Adjustment.NSA, "S": Adjustment.SA, "Y": Adjustment.SA}  # unadjusted; seasonally; and calendar adjusted
 _MULTIPLIER = {"0": "", "3": "thousands", "6": "millions", "9": "billions", "12": "trillions"}
 _UNKNOWN_DAYS = {"40": 1, "41": 0}  # exact day unknown; unknown, the month's first release (the earlier of the two)
+MAX_ZIP_PARTS = 1000  # the most CSV files a zipped answer may hold
 
 
 def address(source: str) -> tuple[str, dict[str, str]]:
@@ -115,17 +117,40 @@ def _units(unit: str, mult: str) -> str:
     return f"{scale} of {unit}" if scale and unit else unit
 
 
+def _texts(content: bytes, key: str) -> list[str]:
+    """The CSV text of an answer: the answer itself, or each CSV file of a zipped one (the Bundesbank's documentation
+    says CSV answers of more than 200 series come zipped; it has sent BBKRT's 600 vintages of a series unzipped)."""
+    if not content.startswith(b"PK"):
+        return [content.decode("utf-8-sig")]
+    from .connectors import download_limit
+
+    what = f"the Bundesbank's zipped answer for {key or 'the series'}"
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            parts = [p for p in archive.infolist() if p.filename.lower().endswith(".csv")]
+            if len(parts) > MAX_ZIP_PARTS:
+                raise SpecificationError(f"{what} has {len(parts)} files, more than the {MAX_ZIP_PARTS} allowed: not read")
+            if sum(p.file_size for p in parts) > download_limit():
+                raise SpecificationError(f"{what} would unzip to more than the download limit of "
+                                         f"{download_limit() / 2**20:g} MB: not read")
+            return [archive.read(p).decode("utf-8-sig") for p in parts]
+    except (zipfile.BadZipFile, OSError, RuntimeError) as exc:
+        raise SpecificationError(f"{what} could not be unzipped ({exc})") from None
+
+
 def history_releases(content: bytes, key: str = "") -> list[dict[str, Any]]:
-    """The vintages in the Bundesbank's answer (SDMX-CSV), oldest first: {"release" (as the Bundesbank codes it,
-    1996-12-40), "day" (the day it is dated, 1997-01-01), "rank", "units", "periods", "values"}."""
-    text = content.decode("utf-8-sig")
-    reader = csv.DictReader(io.StringIO(text))
+    """The vintages in the Bundesbank's answer (SDMX-CSV, or a zip of such files), oldest first: {"release" (as the
+    Bundesbank codes it, 1996-12-40), "day" (the day it is dated, 1997-01-01), "rank", "units", "periods", "values"}."""
     needed = {"BBK_RTD_REL_YEAR", "BBK_RTD_REL_MONTH", "BBK_RTD_REL_DAY", "TIME_PERIOD", "OBS_VALUE"}
-    if not reader.fieldnames or not needed <= set(reader.fieldnames):
-        raise SpecificationError(f"the Bundesbank's answer for {key or 'the series'} is not of its real-time data "
-                                 f"(columns: {', '.join(reader.fieldnames or [])})")
+    rows: list[dict[str, str]] = []
+    for text in _texts(content, key):
+        reader = csv.DictReader(io.StringIO(text))
+        if not reader.fieldnames or not needed <= set(reader.fieldnames):
+            raise SpecificationError(f"the Bundesbank's answer for {key or 'the series'} is not of its real-time data "
+                                     f"(columns: {', '.join(reader.fieldnames or [])})")
+        rows.extend(reader)
     found: dict[str, dict[str, Any]] = {}
-    for row in reader:
+    for row in rows:
         period = (row.get("TIME_PERIOD") or "").strip()
         if not period:
             continue

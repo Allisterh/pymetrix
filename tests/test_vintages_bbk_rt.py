@@ -99,6 +99,20 @@ def test_of_two_releases_dated_the_same_day_the_later_is_kept():
     assert table.iloc[0, 0] == 2.0  # day 40 after 41, "the month's first release"
 
 
+def test_a_zipped_answer_is_read_as_its_csv_files():
+    import io
+    import zipfile
+
+    lines = HISTORY.decode().splitlines()
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:  # the history in two files, each with its header
+        archive.writestr("a.csv", "\n".join(lines[:200]))
+        archive.writestr("b.csv", "\n".join([lines[0], *lines[200:]]))
+    pd.testing.assert_frame_equal(bbk_rt.parse_history(buffer.getvalue(), KEY), bbk_rt.parse_history(HISTORY, KEY))
+    with pytest.raises(SpecificationError, match="could not be unzipped"):
+        bbk_rt.parse_history(b"PK\x03\x04 not a zip", KEY)
+
+
 def test_the_units_change_with_the_vintages():
     changes = bbk_rt.unit_changes(bbk_rt.history_releases(HISTORY, KEY))
     assert [u for u, _ in changes] == ["1991=100", "1995=100", "2000=100", "2005=100", "2010=100", "2015=100", "2020=100"]

@@ -438,11 +438,13 @@ an audit of the nowcasting workflow against central-bank practice):
   time is asked for). The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
   `Dataset.read` asks for one vintage); Data → Get data… lists the dataflow under SDMX, BBK as `BBK/BBKRT`, with no
   English name (the Bundesbank gives it a German one only, so a search for "real-time" does not find it), and reading
-  it as `sdmx://` gives each vintage as a series of its own, not a vintage table. The reader was written from the
-  Bundesbank's answers, not its documentation (statistiken.bundesbank.de could not be reached when it was written):
-  how the vintages, their days (40 and 41: day unknown) and the moving windows of the early vintages appear was
-  established from real answers; the BBKRT series' units are kept, their names are not (the answer gives none: the
-  label is the key). Old series that stopped (GDP at constant prices, to 2005) are read with their past vintages.
+  it as `sdmx://` gives each vintage as a series of its own, not a vintage table. The Bundesbank's documentation names
+  the vintage parameters (`firstNVintages`, `lastNVintages`, `startVintage`, `endVintage`) but not how vintages appear:
+  their key codes, their days (40 and 41: day unknown) and the moving windows of the early vintages were established
+  from real answers. It also says an SDMX-CSV answer holds at most 200 series (each vintage is one); the Bundesbank
+  sends more today (production in industry: 382), and a zipped answer is read, but a series with more vintages may one
+  day need reading in parts, which the reader does not do. The BBKRT series' units are kept, their names are not (the
+  answer gives none: the label is the key). Old series that stopped (GDP at constant prices, to 2005) are read with their past vintages.
   There are no other real-time databases (the OECD's revisions database, the ONS's GDP revisions triangles), and no
   concurrent seasonal adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
