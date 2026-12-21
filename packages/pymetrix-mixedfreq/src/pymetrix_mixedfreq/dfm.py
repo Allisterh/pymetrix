@@ -47,7 +47,7 @@ from pymetrix.extension import (TimeVaryingSystem, conversion_for, conversion_ma
 from scipy import linalg
 
 from ._provenance import provenance
-from ._system import polished, spans
+from ._system import best_run, polished, spans
 
 FORMS = ("levels", "differences")
 RHO_BOUND = 0.99
@@ -532,13 +532,12 @@ class _Problem:
         return [one, two]
 
     def maximise(self) -> tuple[np.ndarray, float, bool]:
-        best = None
+        runs = []
         for x0 in self.starts():
             with np.errstate(all="ignore"):
                 res = polished(lambda v: -self.loglike(v), x0, None)
-            ll = -float(res.fun)
-            if np.isfinite(ll) and (best is None or ll > best[1]):
-                best = (np.asarray(res.x, dtype=float), ll, bool(res.success))
+            runs.append((np.asarray(res.x, dtype=float), -float(res.fun), bool(res.success)))
+        best = best_run(runs)
         if best is None:
             raise SpecificationError("the likelihood could not be evaluated at the starting values")
         return best

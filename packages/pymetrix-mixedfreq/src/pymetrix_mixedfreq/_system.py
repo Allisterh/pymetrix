@@ -198,3 +198,15 @@ def polished(fun, x0: np.ndarray, bounds) -> optimize.OptimizeResult:
     if np.isfinite(second.fun) and second.fun <= first.fun:
         return optimize.OptimizeResult(x=second.x, fun=second.fun, success=bool(first.success or second.success))
     return first
+
+
+def best_run(runs: list[tuple[np.ndarray, float, bool]]) -> tuple[np.ndarray, float, bool] | None:
+    """The run with the highest log likelihood, from ``(x, loglike, success)`` per start, converged if any run that
+    reached that maximum (to a relative 1e-6) converged: starts that end at the same maximum differ only in far
+    decimals, and which of them comes out on top should not decide whether the estimate converged."""
+    runs = [r for r in runs if np.isfinite(r[1])]
+    if not runs:
+        return None
+    x, ll, _ = max(runs, key=lambda r: r[1])
+    near = ll - 1e-6 * max(1.0, abs(ll))
+    return x, ll, any(ok for _, value, ok in runs if value >= near)
