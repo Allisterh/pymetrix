@@ -88,7 +88,7 @@ fit = Equation("c ~ y + c[-1]").fit(data)
 fit.params.values, fit.params.se, fit.params.cov   # arrays, in fit.params.names order
 fit.params["y"]                                    # one coefficient
 fit.params.to_frame()                              # coefficients and standard errors (DataFrame)
-fit.params.interval(0.05)                          # 95% intervals (normal critical values)
+fit.params.interval(0.05)                          # 95% intervals, on the summary's distribution (below)
 fit.summary().to_frame()                           # the summary table as a DataFrame
 fit.stats["r2"], fit.stats["aic"]                  # statistics: see fit.stats.keys()
 fit.resid, fit.fitted                              # Series indexed by period (and entity)
@@ -107,6 +107,13 @@ hd = var.historical_decomposition()                # each shock's contribution t
 hd.contributions["y"], hd.baseline, hd.shocks; hd.plot(["y"])
 data = data.with_series(u=fit.resid)               # keep a result as a series
 ```
+
+`params.interval(alpha)` is the estimate plus or minus a critical value times the standard error, and the critical
+value comes from the distribution the summary's p-values use: Student's t on the fit's residual degrees of freedom
+(`fit.stats["df_resid"]`) for least squares (OLS, WLS, IV, NLS, Cochrane-Orcutt, Prais-Winsten, panel least squares),
+quantile and robust regression, MIDAS and a statsmodels result that reports t; the normal elsewhere (maximum
+likelihood: Logit, Probit, Poisson, ARMA, GARCH, state space). For least squares this is statsmodels' `conf_int()`.
+Posterior and bootstrap draws give the quantiles of the draws.
 
 Any `Table` converts with `.to_frame()`; any `Dataset` has `.frame`.
 
@@ -313,6 +320,23 @@ Its standard errors are statsmodels' own: its HAC covariance, for one, has no sm
 unless `use_correction=True`, while pymetrix's has (they agree when it is on). To match statsmodels'
 default instead, `OLS(cov="hac", hac_correction=False)` (and `IV(...)`) leaves the n / (n - k) factor out.
 
+### Products and sums in a formula
+
+In a formula, `a*b` is one regressor, the product of `a` and `b`, as Stata's `c.a#c.b`. R and patsy read `a*b` as
+`a + b + a:b`, the main effects and the product; for that meaning write `a + b + a*b` (pymetrix has no `:`, the
+product is `*`). Every product of two series in a formula gives a note saying so, a `FormulaWarning`: in a script it is
+printed as a warning when the equation is made, and each fit keeps it in its provenance
+(`fit.provenance.warnings`), so the summary's **Warnings** line, the result's window in the app and reports show it
+too. With the main effects already in the formula (`y ~ a + b + a*b`) the note says only that the fit is R's. In the
+same way, `(a + b)` in parentheses is one regressor, their sum, with one coefficient, and says so. A number times a
+series (`2*a`) is one series and gives no note.
+
+```python
+fit = Equation("y ~ a*b").fit(data)        # FormulaWarning: a*b ... is one regressor, the product ... write a + b + a*b
+fit = Equation("y ~ a + b + a*b").fit(data)  # R's y ~ a*b, that is y ~ a + b + a:b
+fit.provenance.warnings                     # the note, kept with the fit
+```
+
 ### Regressions without a formula
 
 Code that runs many small regressions (in a loop, a simulation, a model-building routine) can skip the formula and
@@ -360,11 +384,14 @@ HAC only on time series) and the same provenance on the arrays themselves.
 ### Breusch-Godfrey without a constant
 
 `fit.test("breusch_godfrey", lags=p)` regresses the residuals on the equation's own regressors and their lags 1 to p
-over all n observations, with the lags before the first one set to zero, and reports n R-squared, R-squared measured
-about the residuals' mean (Breusch 1978; Godfrey 1978; Greene, *Econometric Analysis*, 8th ed., chapter 20). When the
-equation has a constant, statsmodels gives the same number. When it has none they differ:
-statsmodels' `acorr_breusch_godfrey` always adds a constant to the auxiliary regression. `auxiliary_constant=True`
-does the same, and matches statsmodels; with a constant in the equation it changes nothing. In the app: Test → Run
+over all n observations, with the lags before the first one set to zero, and reports n R-squared (Breusch 1978;
+Godfrey 1978; Greene, *Econometric Analysis*, 8th ed., chapter 20). With a constant in the equation, R-squared is
+measured about the residuals' mean, and statsmodels gives the same number. Without one, the auxiliary regression has
+no constant either and R-squared is uncentred (1 − e'e / u'u): the score form of the LM test, and what Stata's
+`estat bgodfrey` gives after `regress, noconstant` (since 0.1.0a30; before, R-squared was measured about the mean
+there too: on `sample_macro`, `dc ~ dy - 1` with 4 lags gives 22.92, where it gave 20.97). statsmodels'
+`acorr_breusch_godfrey` always adds a constant to the auxiliary regression. `auxiliary_constant=True` does the same,
+and matches statsmodels; with a constant in the equation it changes nothing. In the app: Test → Run
 test, Breusch-Godfrey, **Add a constant to the auxiliary regression** under Test settings.
 
 The result's details give the F form too (`res.details["F"]`, `"F df"`, `"F p-value"`): the F test that the lags'
@@ -1460,9 +1487,21 @@ Dataset.read("sdmx://SPC/DF_CPI/A.FJ.INF._T")                      # the Pacific
 Dataset.read("dbnomics://IMF/CPI/M.FJ.PCPI_IX,M.FJ.PCPI_PC_CP_A_PT")  # DBnomics: PROVIDER/DATASET/SERIES
 Dataset.read("sdmx://ABS/CPI/1.10001.10.50.Q")                     # the Australian Bureau of Statistics: the CPI
 Dataset.read("sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01")               # the Deutsche Bundesbank: US dollars per euro
-Dataset.read("sdmx://ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
-Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.<5Y")  # the UN's SDG Global Database
+Dataset.read("sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15")  # ILOSTAT
+Dataset.read("sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........")  # the UN's SDG database: all 15 dimensions
 ```
+
+**FRED and an API key.** With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
+Data → Get data…, or one remembered in the system keychain) `fred://` reads through FRED's official web service
+(`api.stlouisfed.org`: `fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal
+adjustment and last update, kept as each series' `description`, `units` and `extra["fred"]`). A key, when there is one,
+is always used: the web service is FRED's supported route and gives the metadata. The data, names, sources and vintages
+are the same as by the download; a vintage (`?vintage=`) is ALFRED's real-time period of that one day. Without a key
+pymetrix tries FRED's public graph download (`fredgraph.csv`; ALFRED's `alfredgraph.csv` for a vintage). Since
+December 2026 FRED's site refuses that download to programs (HTTP 403, Access Denied); `fred://` then raises
+`FredDownloadRefused` (a `ConnectionError`) saying so: get a free key at fredaccount.stlouisfed.org/apikeys and set
+`FRED_API_KEY` or enter it in Data → Get data… (kept for the session only, unless **Remember in the system keychain** is
+ticked). The key is never written to a dataset's provenance, a cache, a script, a project, a log or an error message.
 
 Series are named by the dimensions that differ (`usd`, `gbp`), labelled with the
 provider's titles, and record their source. When the provider says when the data were
@@ -1534,14 +1573,19 @@ publishes none, or they put nearly everything in one folder, the dataflows are g
 (Eurostat's `nama_`, `prc_`), else listed by name. A long World Bank topic or source has a folder for each
 indicator-code prefix (`NY.`, `SL.`, `SP.`…), and the World Bank's countries are chosen in their own list (none: all
 of them). DBnomics browses its providers, their folders and datasets, then a dataset's dimensions (a code of one
-narrows the series listed); double-clicking a dataset lists its series. Once a dataflow is chosen, the box above its
+narrows the series listed); double-clicking a dataset lists its series. Choosing a dataset in the tree, or any node
+inside one (a dimension, a code, a series), or opening a dataset found, points DBnomics' **Source** facet at that
+dataset ("Series of Consumer Price Index (CPI) (IMF/CPI)"), so a search then finds its series by DBnomics' own search
+of the dataset, as `connectors.search("dbnomics", ..., source="IMF/CPI")` does; choosing a provider, or Source **All
+datasets**, searches every provider's datasets again. Once a dataflow is chosen, the box above its
 dimensions finds codes by the words of their names and descriptions (`united states`, `current account`), each list
 keeping only its codes that hold them and the codes chosen. A dimension whose codes cannot be loaded says why and
 takes codes typed with `+` between them. (Browse series…, in File until 0.1.0a30, did this.)
 
 FRED's search uses its web service, which needs a free API key: set `FRED_API_KEY`, or type it
-in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID needs
-none. A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
+in Get data (kept for the session, or in the system keychain if ticked; never in a project). Reading FRED series by ID
+uses the key too, through FRED's web service; without one it tries FRED's public download, which FRED now refuses to
+programs (see above). A key is used, never kept: `read_vintages(..., api_key=...)` uses it for that call, but the step, its Python,
 the project and a result's provenance leave it out, so replaying the step (or opening the project elsewhere) uses
 `FRED_API_KEY` or `connectors.set_api_key` there. Typed code that holds a key as text is recorded with `None` in its
 place, and errors and problem reports show `***` for any key, `api_key=`/`token=` value or Authorization header. Searches are kept for a day and lists of categories, indicators, dataflows and
@@ -1564,11 +1608,11 @@ Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesb
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
 Real-Time Data Set (`philly://`), and those plugins add, such as a PSETS database (`pymetrix-psets`); Statistics
 Canada and the Bank of Canada have none yet and are read by code. The dialog holds a source picker, a tree to browse
-(for stores with one), a search box with the source's facets and their counts, a results table a page at a time
-(**More results**), a metadata pane, and a basket of the series chosen. Selecting a series shows what `Dataset.read`
-would bring before anything is read: title, units, frequency, first and last observation, last update, the source and
-its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX dataflow shows its dimensions instead;
-choose codes for each and **Add key to basket**.
+(for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
+results table a page at a time (**More results**), a metadata pane, and a basket of the series chosen. Selecting a
+series shows what `Dataset.read` would bring before anything is read: title, units, frequency, first and last
+observation, last update, the source and its licence or terms, and for FRED the dates of ALFRED's vintages. An SDMX
+dataflow shows its dimensions instead; choose codes for each and **Add key to basket**.
 
 Each series in the basket has a short name made from its code (`PCPI_LOC.M` → `pcpi_loc_m`), which can be edited
 before reading. **Read** records one ordinary `Dataset.read` step for each address, as File → Load from connector…
@@ -1726,6 +1770,22 @@ program's arguments are the script's parameters: `translate_program(prg, args="u
 make (a model an add-in reads, the series a database fills) is given with `objects={"stdver": model}`: the script
 expects it under that name, and steps mode puts it in the session. A `while` loop in steps mode stops after 10,000
 passes (`run(while_cap=...)`).
+
+A loop over numbers steps as EViews's Command and Programming Reference describes it (Control of Execution, the FOR
+loop): the body runs with the start value unless that is already past the end, then the control variable grows by the
+step, and the loop stops once it is past the end. So after the loop the variable holds one step past the last value
+(`!i` is 4 after `for !i = 1 to 3`), the start value when the loop ran zero times (`for !i = 3 to 1` leaves 3), and
+its value at `exitloop` when the loop was left. Bounds and steps need not be whole numbers: `for !x = 0.5 to 2` runs
+0.5 and 1.5, `step 0.25` works, and a bound known only when the program runs is used as it is. Whole numbers known
+when translating give `for i in range(1, 4):` and `i = 4` after it; anything else counts with
+`eviews_loops.Steps(start, end, step)`, which computes start + k × step (no rounding error builds up, so
+`for !x = 0 to 0.3 step 0.1` runs four times; EViews adds the step each pass, and its reference warns that such a step
+can stop a loop a pass early).
+
+In a series made or a statistic taken (`series`, `genr`, `frml`, `@mean(...)`), a division gives NA where its divisor
+is 0, as in EViews: `series q = x/(x > 3)` becomes `q="iif((x > 3) == 0, na, x/(x > 3))"`. pymetrix's own
+expressions are unchanged (`x/0` is inf there, 0/0 NaN), so only the translation writes the `iif`. A divisor that is a
+nonzero number is left as it is; in an estimated equation's terms the report notes the difference instead.
 
 In the app (with `pymetrix-eviews`), **File → Translate EViews program…** asks for the program, the workfile data its `wfopen` opens and its
 arguments. The translation opens in the **EViews translation** panel (View → EViews translation):
@@ -2357,7 +2417,11 @@ revised, so the evaluation is pseudo-real-time. `nowcast_tracking` chains the mo
 news from day to day (a factor model's, a bridge equation's or a MIDAS model's), so
 every change in the nowcast is accounted for by the figures published in between,
 revisions and, on days the model is re-estimated, the new parameters; the parts add up
-to the change exactly. `plot_news_flow` draws that
+to the change exactly. Diebold-Mariano in `bt.scores()` and `bt.compare()` (and `bt.as_backtest().compare(...)`)
+counts how many quarters ahead each nowcast is (1 for a nowcast inside its quarter or a backcast after it, 2 for a
+forecast made in the quarter before, ...): errors h quarters ahead overlap from one quarter to the next, so the variance
+allows for h − 1 lags and the Harvey-Leybourne-Newbold correction uses that h; `as_backtest()` keeps it in a `steps`
+column, since its horizon counts days. `plot_news_flow` draws that
 news flow by group, indicator, component or kind (`by=`), the parts beyond the largest
 `top=` as "other", so each day's bars add up to its step; `plot_waterfall` goes from
 the first nowcast to the last, and `contributions_table` gives the numbers.
@@ -2489,8 +2553,9 @@ jobs:
           git push
 ```
 
-Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Reading data from FRED by
-ID needs no key; `read_vintages` and FRED's search do.
+Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Give the job
+`FRED_API_KEY` (as above): `read_vintages` and FRED's search need it, and reading FRED series by ID uses it, since FRED's
+site refuses its public download to programs such as a CI runner.
 
 #### More nowcasting models: quantiles, targeted predictors, weekly data, a mixed-frequency BVAR
 

@@ -17,6 +17,7 @@ from typing import Any
 
 from livecheck import (
     Check,
+    CheckSkipped,
     expect,
     expect_dimensions,
     expect_found,
@@ -48,8 +49,12 @@ def _search(scheme: str, text: str, source: str = "", **facets: str) -> list[Any
 
 
 def fred_read() -> str:
+    """With FRED_API_KEY set (needs=): fred:// reads through FRED's web service, which also gives the metadata."""
     data = _read("fred://GDPC1?start=2015Q1&end=2019Q4")
     expect(len(data.frame) == 20, f"{len(data.frame)} quarters from 2015Q1 to 2019Q4, expected 20")
+    var = data.variables["gdpc1"]
+    expect("chained" in var.units.lower(), f"GDPC1's units from FRED's web service are {var.units!r}")
+    expect(var.extra.get("fred", {}).get("frequency", "").lower() == "quarterly", "FRED's web service gave no frequency")
     return expect_series(data, names=["gdpc1"], freq="Q", low=10_000, high=40_000, min_obs=20)  # billions of chained dollars
 
 
@@ -64,6 +69,43 @@ def alfred_vintage() -> str:
     expect(abs(value - 19121.112) < 0.01, f"2019Q3 in the vintage of 2020-01-30 is {value}, expected 19121.112")
     expect("ALFRED vintage as of 2020-01-30" in data.variables["gdpc1"].source, "the source does not name the ALFRED vintage")
     return f"{msg}; 2019Q3 = {value}"
+
+
+def _anonymously(run: Any) -> str:
+    """``run()`` with no FRED API key (none in the environment, none given): FRED's (or ALFRED's) public graph
+    download. FRED's CDN has refused it to automated clients since December 2026: that refusal is reported as skipped,
+    with its message, not as a failure (the keyed checks are the ones that must pass)."""
+    import os
+
+    from pymetrix import connectors
+    from pymetrix.ext.connectors import FredDownloadRefused
+
+    kept_env, kept_session = os.environ.pop("FRED_API_KEY", None), connectors._KEYS.pop("fred", None)
+    real_keychain = connectors._keychain_get
+    connectors._keychain_get = lambda provider: ""  # a key remembered on this machine is not used either
+    try:
+        return f"{run()} (anonymous download)"
+    except FredDownloadRefused as exc:
+        raise CheckSkipped(f"refused, as expected (FRED's CDN blocks automated clients): {exc}") from None
+    finally:
+        connectors._keychain_get = real_keychain
+        if kept_env is not None:
+            os.environ["FRED_API_KEY"] = kept_env
+        if kept_session is not None:
+            connectors._KEYS["fred"] = kept_session
+
+
+def fred_read_anonymous() -> str:
+    def run() -> str:
+        data = _read("fred://GDPC1?start=2015Q1&end=2019Q4")
+        expect(len(data.frame) == 20, f"{len(data.frame)} quarters from 2015Q1 to 2019Q4, expected 20")
+        return expect_series(data, names=["gdpc1"], freq="Q", low=10_000, high=40_000, min_obs=20)
+
+    return _anonymously(run)
+
+
+def alfred_vintage_anonymous() -> str:
+    return _anonymously(alfred_vintage)
 
 
 def fred_search() -> str:
@@ -114,16 +156,20 @@ def worldbank_search() -> str:
 
 def _sdmx(provider: str, address: str, search: tuple[str, str], structure: tuple[str, tuple[str, ...]], *, freq: str,
           low: float, high: float, min_obs: int, names: list[str] | None = None, label: str = "",
-          read_kw: dict[str, Any] | None = None) -> list[Check]:
+          read_kw: dict[str, Any] | None = None, min_dims: int = 3,
+          fields: tuple[str, ...] = ("label", "source", "units")) -> list[Check]:
     group = provider.lower()
 
     def read() -> str:
         data = _read(f"sdmx://{address}", **(read_kw or {}))
-        msg = expect_series(data, freq=freq, low=low, high=high, min_obs=min_obs, names=names, fields=("label", "source", "units"))
+        msg = expect_series(data, freq=freq, low=low, high=high, min_obs=min_obs, names=names, fields=fields)
         if label:
             labels = " ".join(v.label for v in data.variables.values())
             expect(label.lower() in labels.lower(), f"the label {labels!r} does not mention {label!r}")
-        expect(data.meta.license, "no licence or terms in the dataset's metadata")
+        from pymetrix.ext.connectors import SDMX_TERMS
+
+        if provider in SDMX_TERMS:  # the providers pymetrix records terms for; the others' are on their own sites
+            expect(data.meta.license, "no licence or terms in the dataset's metadata")
         return msg
 
     text, flow = search
@@ -136,7 +182,7 @@ def _sdmx(provider: str, address: str, search: tuple[str, str], structure: tuple
     code, dims = structure
 
     def struct() -> str:
-        return expect_dimensions(_catalogue("sdmx").dimensions(code), dims, min_count=max(3, len(dims)), what=code)
+        return expect_dimensions(_catalogue("sdmx").dimensions(code), dims, min_count=max(min_dims, len(dims)), what=code)
 
     return [Check(group, provider, f"read {address}", read),
             Check(group, provider, f"search {text!r} finds {flow}", find),
@@ -157,26 +203,29 @@ SDMX_CHECKS = [
            freq="M", low=80, high=120, min_obs=12),
     *_sdmx("IMF", "IMF/IMF.STA,CPI/USA.CPI.CP01.IX.M?startPeriod=2023-01&endPeriod=2023-12",
            ("consumer price index", "IMF/IMF.STA,CPI"), ("IMF/IMF.STA,CPI", ("COUNTRY", "INDEX_TYPE", "FREQUENCY")),
-           freq="M", low=50, high=400, min_obs=12),
+           freq="M", low=50, high=400, min_obs=12,
+           fields=("label", "source")),  # no units: the IMF's CPI sends an empty UNIT for this series (its data, not a bug)
     *_sdmx("BIS", "BIS/WS_CBPOL/M.US?startPeriod=2023-01&endPeriod=2023-12",
            ("policy rates", "BIS/WS_CBPOL"), ("BIS/WS_CBPOL", ("FREQ", "REF_AREA")),
-           freq="M", low=0, high=10, min_obs=12),
-    *_sdmx("SPC", "SPC/DF_CPI/A.FJ.INF._T?startPeriod=2015&endPeriod=2020",
+           freq="M", low=0, high=10, min_obs=12, min_dims=2),  # WS_CBPOL has two dimensions, FREQ and REF_AREA
+    *_sdmx("SPC", "SPC/DF_CPI/A.PG.INF._T?startPeriod=2015&endPeriod=2023",
            ("consumer price index", "SPC/DF_CPI"), ("SPC/DF_CPI", ("FREQ", "GEO_PICT", "INDICATOR")),
-           freq="Y", low=-10, high=20, min_obs=4),
+           freq="Y", low=-10, high=20, min_obs=4),  # Papua New Guinea's annual inflation (%): Fiji has one value then
     *_sdmx("ABS", "ABS/CPI/1.10001.10.50.Q?startPeriod=2023-Q1&endPeriod=2023-Q4",
            ("consumer price index", "ABS/CPI"), ("ABS/CPI", ("MEASURE", "INDEX", "REGION", "FREQ")),
            freq="Q", low=50, high=300, min_obs=4),  # an index, 2011-12 = 100
     *_sdmx("BBK", "BBK/BBEX3/M.USD.EUR.BB.AC.A01?startPeriod=2024-01&endPeriod=2024-06",
-           ("exchange rates", "BBK/BBEX3"), ("BBK/BBEX3", ()),
-           freq="M", low=0.8, high=1.5, min_obs=6),
-    *_sdmx("ILO", "ILO/DF_UNE_DEA_SEX_AGE_RT/AUS+NZL.A.UNE_DEAP_RT.SEX_T.AGE_YTHADULT_YGE15?startPeriod=2018&endPeriod=2022",
-           ("unemployment rate", "ILO/DF_UNE_DEA_SEX_AGE_RT"), ("ILO/DF_UNE_DEA_SEX_AGE_RT", ("REF_AREA", "SEX", "AGE")),
-           freq="Y", low=0, high=30, min_obs=4, names=["aus", "nzl"]),
-    *_sdmx("UNSD", "UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.<5Y?startPeriod=2015&endPeriod=2022",
-           ("sustainable development goals", "UNSD/IAEG-SDGs,DF_SDG_GLH"),
+           ("exchange rates", "BBK/BBEX3"),
+           ("BBK/BBEX3", ("BBK_STD_FREQ", "BBK_STD_CURRENCY", "BBK_ERX_SUFFIX")),  # BBK_ERX, asked for after the dataflow
+           freq="M", low=0.8, high=1.5, min_obs=6, label="EUR 1 = USD"),  # the English title (Accept-Language: en)
+    *_sdmx("ILO", "ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS+NZL.A.UNE_2EAP_RT.SEX_T.AGE_YTHADULT_YGE15?startPeriod=2018&endPeriod=2022",
+           ("unemployment rate", "ILO/DF_UNE_2EAP_SEX_AGE_RT"), ("ILO/DF_UNE_2EAP_SEX_AGE_RT", ("REF_AREA", "SEX", "AGE")),
+           freq="Y", low=0, high=30, min_obs=4, names=["aus", "nzl"]),  # the ILO's modelled estimates (%)
+    # Fiji's under-five mortality (AGE Y0T4), per 1000 live births: the service wants all 15 dimensions in the key
+    *_sdmx("UNSD", "UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........?startPeriod=2015&endPeriod=2022",
+           ("SDG", "UNSD/IAEG-SDGs,DF_SDG_GLH"),  # its name is "SDG Harmonized Global Dataflow"
            ("UNSD/IAEG-SDGs,DF_SDG_GLH", ("REF_AREA", "SERIES")),
-           freq="Y", low=1, high=100, min_obs=4),  # Fiji's under-five mortality, per 1000 live births
+           freq="Y", low=1, high=100, min_obs=4),
 ]
 
 
@@ -231,8 +280,12 @@ def philly_catalogue() -> str:
 
 
 CHECKS: list[Check] = [
-    Check("fred", "FRED", "read fred://GDPC1 (2015Q1 to 2019Q4)", fred_read),
-    Check("fred", "ALFRED", "read the vintage of 2020-01-30 (fred://GDPC1?vintage=)", alfred_vintage),
+    Check("fred", "FRED", "read fred://GDPC1 (2015Q1 to 2019Q4) through FRED's web service", fred_read, needs=FRED_KEY),
+    Check("fred", "ALFRED", "read the vintage of 2020-01-30 (fred://GDPC1?vintage=) through FRED's web service",
+          alfred_vintage, needs=FRED_KEY),
+    Check("fred", "FRED", "read fred://GDPC1 by the anonymous download (no key; refused: skipped)", fred_read_anonymous),
+    Check("fred", "ALFRED", "read the vintage of 2020-01-30 by the anonymous download (no key; refused: skipped)",
+          alfred_vintage_anonymous),
     Check("fred", "FRED", "catalogue search finds UNRATE", fred_search, needs=FRED_KEY),
     Check("fred", "FRED", "catalogue describes UNRATE with its vintages", fred_describe, needs=FRED_KEY),
     Check("fred", "ALFRED", "read_vintages of GDPC1 on two days", alfred_vintages, needs=FRED_KEY),

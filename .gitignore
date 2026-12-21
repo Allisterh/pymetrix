@@ -13,3 +13,6 @@ build/
 dist/
 .ipynb_checkpoints/
 hs_err_pid*.log
+
+# the Windows setup's build-time data (installer/windows/plugins.py)
+installer/windows/build/

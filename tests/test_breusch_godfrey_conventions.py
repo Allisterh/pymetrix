@@ -95,3 +95,28 @@ def test_run_test_dialog_sets_the_option_and_replays(data):
     exec(script, namespace)
     assert namespace["test"].statistic == pytest.approx(api.statistic, rel=1e-12)
     assert result.provenance.method["settings"]["auxiliary_constant"] is True
+
+
+@pytest.mark.reference("OLS", "Equation", ref="statsmodels OLS of the residuals on the regressors and their lags, no constant",
+                       what="LM = n times the uncentred R-squared of the auxiliary regression (the score form) when the "
+                            "equation has no constant; dc ~ dy - 1 on sample_macro, 4 lags = 22.92", tol="1e-10")
+def test_without_a_constant_the_lm_is_n_times_the_uncentred_r_squared(data):
+    """The score form: statsmodels' auxiliary regression without a constant reports the uncentred R-squared, as
+    Stata's ``estat bgodfrey`` after ``regress, noconstant``. The documented case: 22.92 (it was 20.97 about the mean)."""
+    sm = pytest.importorskip("statsmodels.api")
+    growth = data.with_series(dc="dlog(c)", dy="dlog(y)")
+    for text, lags in (("dc ~ dy - 1", 4), ("dc ~ dy - 1", 1), ("c ~ y + c[-1] - 1", 2)):
+        fit = Equation(text).fit(growth)
+        u = fit.resid.to_numpy(float)
+        lagged = np.column_stack([np.r_[np.zeros(j), u[:-j]] for j in range(1, lags + 1)])
+        aux = sm.OLS(u, np.column_stack([fit.design.to_numpy(float), lagged])).fit()
+        assert aux.k_constant == 0  # statsmodels' R-squared is then uncentred
+        ours = fit.test("breusch_godfrey", lags=lags)
+        assert ours.statistic == pytest.approx(len(u) * aux.rsquared, rel=1e-10)
+    known = Equation("dc ~ dy - 1").fit(growth).test("breusch_godfrey", lags=4)
+    assert known.statistic == pytest.approx(22.922980726761736, rel=1e-10)
+    fit = Equation("dc ~ dy - 1").fit(growth)
+    u = fit.resid.to_numpy(float)
+    lagged = np.column_stack([np.r_[np.zeros(j), u[:-j]] for j in range(1, 5)])
+    e = sm.OLS(u, np.column_stack([fit.design.to_numpy(float), lagged])).fit().resid
+    assert len(u) * (1 - e @ e / np.sum((u - u.mean()) ** 2)) == pytest.approx(20.97, abs=0.005)  # the old convention

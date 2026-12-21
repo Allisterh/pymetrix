@@ -170,15 +170,23 @@ def fred(monkeypatch, offline):
     archive = _archive()
     asked = []
 
-    def get(url):
+    def get(url):  # with the key, fred:// asks FRED's web service (ALFRED's day for a vintage); without, the download
+        import json
+        import urllib.parse
+
         asked.append(url)
-        query = dict(pd.Series(dict(p.split("=", 1) for p in url.split("?", 1)[1].split("&"))))
-        sid, day = query["id"], query["vintage_date"]
-        assert "alfredgraph.csv" in url
+        query = dict(urllib.parse.parse_qsl(url.split("?", 1)[1]))
+        sid = query.get("id") or query["series_id"]
+        if url.split("?")[0].endswith("/fred/series"):
+            return json.dumps({"seriess": [{"id": sid, "title": sid, "units": "", "frequency": ""}]}).encode()
+        day = query.get("vintage_date") or query.get("realtime_start")
+        assert day == "2025-07-30" and ("alfredgraph.csv" in url or query.get("realtime_end") == day)
         data = Dataset.example("us_gdp" if sid == "GDPC1" else "us_activity")
-        assert day == "2025-07-30"
         values = data.frame[sid.lower()].dropna()
         dates = values.index.to_timestamp().strftime("%Y-%m-%d")
+        if "alfredgraph.csv" not in url:
+            rows = [{"date": d, "value": f"{v:.10g}"} for d, v in zip(dates, values)]
+            return json.dumps({"count": len(rows), "observations": rows}).encode()
         body = f"observation_date,{sid}_{day.replace('-', '')}\n" + "".join(f"{d},{v:.10g}\n" for d, v in zip(dates, values))
         return body.encode()
 
@@ -210,7 +218,8 @@ def fred(monkeypatch, offline):
 def test_the_live_version_reads_fred_and_alfred_with_the_same_results(fred, built):
     s = demo("gdp_nowcast", live=True)
     assert all(r.ok for r in s.history), [str(getattr(r, "error", "")) for r in s.history if not r.ok]
-    assert sum("alfredgraph.csv" in a and "vintage_date=2025-07-30" in a for a in fred) == 6
+    assert sum("/series/observations?" in a and "realtime_start=2025-07-30" in a for a in fred) == 6  # by the key
+    assert not any("graph.csv" in a for a in fred)  # never the anonymous download when there is a key
     assert sorted(a for a in fred if a.startswith("alfred api")) == sorted(f"alfred api {i.upper()}" for i in [*IDS, "gdpc1"])
     for name in ("monthly", "quarterly"):
         a, b = s[name].frame, built[name].frame

@@ -1,6 +1,6 @@
 """EViews programs translated: the program's own values, function by function, each against what EViews's
-documentation gives (worked out by hand in the comments), run both as the script and as steps; and loops whose
-bounds are not whole numbers, which Python's range cannot count."""
+documentation gives (worked out by hand in the comments), run both as the script and as steps; loops stepped as
+EViews steps them (bounds that are not whole numbers, the control variable after the loop); and division by zero."""
 
 import pytest
 
@@ -71,36 +71,105 @@ def test_loop_bounds(header, iterations):
     assert out["seen"] == expected
 
 
-@pytest.mark.parametrize("header", ["for !x = 0 to 1 step 0.25", "for !x = 0.5 to 2", "for !x = 1 to 2.5", "for !x = 1 to !h"])
-def test_loops_over_numbers_that_are_not_whole_are_left_out(header):
-    # range() counts whole numbers: 0.5 to 2 would run 0, 1, 2 (EViews: 0.5, 1.5) and a step of 0.25 would fail
-    t = translate_program(f"!h = 5/2\n!t = 0\n{header}\n  !t = !t + 1\nnext\n")
-    row = t.report.line(3)
-    assert row.status == "left out" and "not whole" in row.reason
+@pytest.mark.parametrize("header, values, after", [
+    ("for !x = 0 to 1 step 0.25", [0, 0.25, 0.5, 0.75, 1], 1.25),
+    ("for !x = 0.5 to 2", [0.5, 1.5], 2.5),  # EViews: 0.5, then 1.5; 2.5 is past the end
+    ("for !x = 1 to 2.5", [1, 2], 3),
+    ("for !x = 1 to !h", [1, 2], 3),  # !h = 5/2
+    ("for !x = !h to 1 step -0.5", [2.5, 2, 1.5, 1], 0.5),
+    ("for !x = 0 to 0.3 step 0.1", [0, 0.1, 0.2, 0.3], 0.4),  # start + k*step: no drift to 0.30000000000000004 > 0.3
+    ("for !x = 2.5 to 1", [], 2.5),  # zero passes: the start value
+])
+def test_loops_over_numbers_that_are_not_whole_step_as_eviews(header, values, after):
+    # EViews (Command and Programming Reference, "Control of Execution"): the body runs with the start value unless it
+    # is past the end; the variable then grows by the step, and the loop stops once it is past the end
+    out = _values(f"!h = 5/2\n!t = 0\n!n = 0\n{header}\n  !t = !t + !x\n  !n = !n + 1\nnext\n!r = !x\n")
+    assert out["n"] == len(values) and out["t"] == pytest.approx(sum(values), abs=1e-12)
+    assert out["r"] == pytest.approx(after, abs=1e-12)
+
+
+@pytest.mark.parametrize("header, after", [
+    ("for !i = 1 to 3", 4), ("for !i = 3 to 1", 3), ("for !i = 1 to 7 step 3", 10), ("for !i = 6 to 1 step -2", 0),
+    ("for !i = 1 to !n", 3), ("for !i = 5 to !n", 5),
+])
+def test_the_control_variable_after_the_loop(header, after):
+    # one step past the last value, or the start value when the loop runs zero times
+    out = _values(f"!n = 4/2\n!i = 99\n{header}\n  !s = 1\nnext\n!r = !i\n")
+    assert out["r"] == after and type(out["r"]) is int  # whole numbers stay whole (x{!i} is x3, not x3.0)
+
+
+def test_exitloop_leaves_the_control_variable_where_it_was():
+    out = _values("for !i = 1 to 10\n  if !i = 4 then\n    exitloop\n  endif\nnext\n!r = !i\n")
+    assert out["r"] == 4
+    out = _values("for !x = 0.5 to 10\n  if !x > 2 then\n    exitloop\n  endif\nnext\n!r = !x\n")
+    assert out["r"] == 2.5
+
+
+def test_the_translated_loop_reads_plainly():
+    t = translate_program("!t = 0\nfor !i = 1 to 3\n  !t = !t + !i\nnext\n")
+    assert "for i in range(1, 4):" in t.script and "i = 4  # as EViews leaves it after the loop" in t.script
+    t = translate_program("!t = 0\nfor !x = 0.5 to 2\n  !t = !t + !x\nnext\n")
+    assert "x_steps = eviews_loops.Steps(0.5, 2)\nfor x in x_steps:" in t.script and "x = x_steps.after" in t.script
+    assert "import pymetrix_eviews.loops as eviews_loops" in t.script
+    assert t.report.line(2).status == "translated"
 
 
 def _counting(n):
-    return ("subroutine count(scalar n)\n  !t = 0\n  for !x = 1 to n\n    !t = !t + 1\n  next\n  !total = !t\nendsub\n"
+    return ("subroutine count(scalar n)\n  !t = 0\n  for !x = 1 to n\n    !t = !t + !x\n  next\n  !total = !t\n"
+            "  !last = !x\nendsub\n"
             f"call count({n})\n")
 
 
-def test_loop_bounds_known_only_when_the_program_runs_are_checked_then():
-    # a subroutine's argument: not known when the loop is translated, so the script checks it is whole as it runs,
-    # where int() would have cut 2.5 to 2 and counted 1, 2 (EViews: 1, 2 as well, but 0.5 to 2 would differ)
-    from pymetrix.errors import SpecificationError
-
+def test_loop_bounds_known_only_when_the_program_runs():
+    # a subroutine's argument: not known when the loop is translated, so Steps counts it as it runs, where int() would
+    # have cut 2.5 to 2 (and 0.5 to 2 would have run 0, 1, 2 where EViews runs 0.5, 1.5)
     t = translate_program(_counting(3))
-    assert "eviews_loops.whole(n, 'end')" in t.script and "import pymetrix_eviews.loops as eviews_loops" in t.script
-    assert t.report.line(3).status == "translated with a note" and "checked then" in t.report.line(3).reason
-    assert _values(_counting(3))["total"] == 3
-    bad = translate_program(_counting(2.5))
-    with pytest.raises(SpecificationError, match="not a whole number"):
-        exec(compile(bad.script, "<script>", "exec"), {})
-    with pytest.raises(Exception, match="not a whole number"):
-        bad.run()
+    assert "eviews_loops.Steps(1, n)" in t.script and t.report.line(3).status == "translated"
+    out = _values(_counting(3))
+    assert (out["total"], out["last"]) == (6, 4)
+    out = _values(_counting(2.5))
+    assert (out["total"], out["last"]) == (3, 3)
 
 
-def test_a_division_says_how_zero_divisors_differ():
-    t = translate_program("wfcreate a 2001 2003\nseries x = 1\nseries y = x / (x - 1)\nseries z = x * 2\n")
-    assert "EViews gives NA" in t.report.line(3).reason and "inf" in t.report.line(3).reason
-    assert "EViews gives NA" not in t.report.line(4).reason
+def test_a_zero_step_is_refused():
+    from pymetrix.errors import SpecificationError
+    from pymetrix_eviews.loops import Steps
+
+    assert translate_program("for !i = 1 to 3 step 0\nnext\n").report.line(1).status == "error"
+    with pytest.raises(SpecificationError, match="step is 0"):
+        Steps(1, 3, 0)
+    with pytest.raises(SpecificationError, match="not NA"):
+        Steps(1, float("nan"))
+
+
+def test_a_division_by_zero_gives_na_as_in_eviews():
+    import numpy as np
+
+    program = ("wfcreate a 2001 2006\nseries x = @obsnum\nseries q = x/(x > 3)\nseries z = (x - 1)/(x - 1)\n"
+               "series h = x/2\n!m = @sum(1/(x - 2))\n")
+    t = translate_program(program)
+    assert 'q="iif((x > 3) == 0, na, x/(x > 3))"' in t.script  # readable: NA where the divisor is 0
+    assert 'h="x/2"' in t.script  # a divisor that is a nonzero number stays as it is
+    assert "EViews gives NA" not in " ".join(r.reason for r in t.report)
+    out = _values(program)
+    frame = out["session"]["untitled"].frame
+    nan = np.nan
+    np.testing.assert_array_equal(frame["q"], [nan, nan, nan, 4, 5, 6])  # x > 3 is 0 for 1, 2, 3: NA, as EViews
+    np.testing.assert_array_equal(frame["z"], [nan, 1, 1, 1, 1, 1])  # 0/0: NA
+    assert out["m"] == pytest.approx(-1 + 1 + 1 / 2 + 1 / 3 + 1 / 4)  # 1/(x - 2) for x = 1..6; @sum skips the NA at x = 2
+
+
+def test_pymetrix_expressions_keep_their_own_division():
+    import numpy as np
+    import pandas as pd
+    from pymetrix import Dataset
+
+    data = Dataset.from_frame(pd.DataFrame({"x": [0.0, 1.0]}, index=pd.period_range("2001", periods=2, freq="Y")))
+    with np.errstate(divide="ignore"):
+        assert np.isinf(data.eval("1/x").iloc[0])  # unchanged: the translator writes iif(), the language is the same
+
+
+def test_an_estimated_equation_still_says_how_zero_divisors_differ():
+    t = translate_program("wfcreate a 2001 2010\nseries x = @obsnum\nseries y = x + 1\nequation eq.ls y/x c x\n")
+    reasons = " ".join(r.reason for r in t.report)
+    assert "EViews gives NA" in reasons

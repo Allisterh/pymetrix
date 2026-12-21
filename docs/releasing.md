@@ -42,7 +42,9 @@ Statistics Canada and the Bank of Canada, the Philadelphia Fed) makes one or two
 public API and asserts the shape, frequency, a plausible range of values and the metadata, and for the catalogues a
 search that finds a known dataflow or series and a structure with its dimensions (`checks/live/providers.py`); the
 summary job's table lists every check as ok, failed or skipped. FRED's search, its metadata and ALFRED's vintages
-need the repository secret `FRED_API_KEY` and are skipped without it. The checks are outside pytest's `testpaths`, so
+need the repository secret `FRED_API_KEY` and are skipped without it, as are FRED's reads by ID and by vintage (through
+FRED's web service). The anonymous downloads (`fredgraph.csv`, `alfredgraph.csv`) are checked on their own: FRED's
+refusal (HTTP 403, since December 2026) is shown as skipped with its message, not as a failure. The checks are outside pytest's `testpaths`, so
 the normal suite never touches the network; `tests/test_live_checks.py` tests their logic offline and fails when a
 connector or SDMX provider is added without a check. When a check fails, read its message in the table and the
 responses' first KB in the group's `live-responses-` artifact, then run that group again by hand: a provider down for
@@ -182,6 +184,11 @@ the gate in the same commit and say why in the CHANGELOG.
    PyPI. Once the files are on PyPI, its last job attaches the same sdist and wheel to the GitHub release of step 6,
    which `docs/install.md` offers as a download. If that release does not exist yet, the job fails: publish it, then
    re-run the failed job (Actions → the run → Re-run failed jobs).
+   For pymetrix, the same run builds the setup for Windows (`pymetrix-setup-<version>.exe`, from
+   `installer/windows/pymetrix.iss` by `windows-installer.yml`), installs it on a Windows runner, starts the app,
+   upgrades over the previous setup if one is named, uninstalls it, and attaches it to the release; the download
+   buttons on the home page and `docs/install.md` find it there. It is not signed: SmartScreen warns, as
+   `docs/install.md` says.
 9. **Unfreeze.** Open a new "Unreleased" section in the CHANGELOG.
 
 ## Checks by hand on Windows
@@ -223,7 +230,8 @@ PyPI, released when it changes, by the same `release` workflow:
    PyPI. The plugin-floors job (scope `release`, `scripts/check_plugin_floors.py`) installs each plugin's wheel with
    that release from PyPI and runs its tests outside the checkout, with the other first-party plugins its `[test]`
    extra names (pymetrix-ha's names pymetrix-macro), built from the checkout. Its `PENDING` names a plugin that already needs the
-   next pymetrix, which waits for that release (none now; pymetrix-macro, whose MVF lab names Data → Calculate series…,
+   next pymetrix, which waits for that release (now pymetrix-eviews, whose translated loops set the value EViews leaves
+   after them, which the script writes after the loop's body from 0.1.0a31; pymetrix-macro, whose MVF lab names Data → Calculate series…,
    the one formula dialog from 0.1.0a30, left it at 0.1.0a30). pymetrix-macro is released with the pymetrix it needs, the two in step while the extension
    API changes.
 2. Commit, wait for CI, and tag the commit `<plugin>-v<version>` (`pymetrix-seasonal-v0.1.0`, say), as in step 5.

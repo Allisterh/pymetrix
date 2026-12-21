@@ -209,11 +209,12 @@ FRED_FREQUENCIES = ("Daily", "Weekly", "Monthly", "Quarterly", "Semiannual", "An
 
 class FredCatalogue(Catalogue):
     """FRED (and ALFRED's vintages): categories to browse, a search with a frequency facet, a series' metadata and the
-    dates of its vintages. FRED's web service needs an API key; reading a series (``fred://GDPC1``) does not."""
+    dates of its vintages. FRED's web service needs an API key; reading a series (``fred://GDPC1``) uses it too when there is one."""
 
     scheme = "fred"
     label = "FRED and ALFRED (Federal Reserve Bank of St. Louis)"
-    note = "browsing and searching need a FRED API key (free); reading by code needs none"
+    note = ("browsing and searching need a FRED API key (free); reading by code uses it too (FRED refuses its public "
+            "download to programs)")
     key_provider = "fred"
 
     def children(self, node: str = "") -> list[Node]:
@@ -320,7 +321,8 @@ class DBnomicsCatalogue(Catalogue):
         return _paged(lambda limit: searcher.search(text, fetch=fetch, limit=min(limit, 1000), source=source), page, size)
 
     def facets(self, chosen: Mapping[str, str] | None = None) -> tuple[Facet, ...]:
-        # every provider's datasets; a provider (IMF) or a dataset (IMF/CPI) is typed, or a dataset opened becomes it
+        # every provider's datasets; search(text, {"source": "IMF/CPI"}) searches one dataset's series. Get data adds a
+        # dataset to this facet when one of its nodes is chosen, or a dataset found is opened (source_of)
         return (Facet("source", "Source", (("", "All datasets", None),)),)
 
     @staticmethod

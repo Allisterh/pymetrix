@@ -303,8 +303,10 @@ MIN_SPECTRUM = 40  # growth rates needed for a periodogram worth comparing
 MIN_TURNS = 4  # turning points in the actual series needed to score them
 
 
-def _growth(values: np.ndarray) -> tuple[np.ndarray, str]:
-    if np.all(values > 0):
+def _growth(values: np.ndarray, log: bool | None = None) -> tuple[np.ndarray, str]:
+    """Growth rates: 100 x log differences when ``log`` (None: when the series is positive), else first differences.
+    Series compared with each other take one rule, so their rates are in the same units."""
+    if (np.all(values > 0) if log is None else log):
         return 100 * np.diff(np.log(values)), "100 x log difference"
     return np.diff(values), "first difference (the series is not positive)"
 
@@ -350,8 +352,9 @@ def disaggregation_metrics(estimate: Any, actual: Any, *, status: Any = None, in
     err = e - a
     out.update(level_rmse=float(np.sqrt(np.mean(err ** 2))), level_mae=float(np.mean(np.abs(err))), level_bias=float(err.mean()))
     contiguous = bool(ok.all())
-    ge, how = _growth(e)
-    ga, _ = _growth(a)
+    log = bool(np.all(e > 0) and np.all(a > 0))  # one rule for both, or their growth rates are in different units
+    ge, how = _growth(e, log)
+    ga, _ = _growth(a, log)
     if not contiguous:
         notes.append("the actual series has gaps: growth statistics use the periods with values as consecutive")
     gerr = ge - ga
@@ -609,12 +612,13 @@ class DisaggregationStudy:
 
         label = scenario or self.scenarios[0].label
         levels = [Line(self.actual, "actual")]
-        rates = [Line(_rate(self.actual), "actual")]
-        for m in self.methods:
-            fit = self.fits.get((m, label, 0))
-            if fit is not None:
-                levels.append(Line(fit.series, m, style="--"))
-                rates.append(Line(_rate(fit.series), m, style="--"))
+        shown = [(m, self.fits.get((m, label, 0))) for m in self.methods]
+        shown = [(m, f) for m, f in shown if f is not None]
+        log = bool((self.actual.dropna() > 0).all()) and all(bool((f.series > 0).all()) for _, f in shown)
+        rates = [Line(_rate(self.actual, log), "actual")]
+        for m, fit in shown:
+            levels.append(Line(fit.series, m, style="--"))
+            rates.append(Line(_rate(fit.series, log), m, style="--"))
         panels = [Panel(tuple(levels), title=f"{self.variable}: levels ({label})")]
         if growth:
             panels.append(Panel(tuple(rates), title="Growth rates"))
@@ -628,9 +632,9 @@ class DisaggregationStudy:
         return self.summary()._repr_html_()
 
 
-def _rate(s: pd.Series) -> pd.Series:
+def _rate(s: pd.Series, log: bool) -> pd.Series:
     s = s.astype(float)
-    return (100 * np.log(s).diff() if bool((s > 0).all()) else s.diff()).dropna()
+    return (100 * np.log(s).diff() if log else s.diff()).dropna()
 
 
 def _maybe_equation(estimator: Any) -> Any:
