@@ -966,9 +966,9 @@ class RaceLearners(Command):
     mcs: Annotated[bool, Widget("checkbox", advanced=True, help="run the model confidence set (needs the arch package)")] = True
     seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True,
                                 help="the seed of the confidence set's bootstrap and of the settings searches")] = 0
-    tune_cv: Annotated[Literal["expanding", "block_bootstrap"], Widget("choice", advanced=True,
-                       help="how learners with settings given as lists are judged at each origin: expanding windows, or the "
-                            "circular block bootstrap (learners only)")] = "expanding"
+    tune_cv: Annotated[Literal["expanding", "block_bootstrap", "block_holdout"], Widget("choice", advanced=True,
+                       help="how learners with settings given as lists are judged at each origin: expanding windows, the "
+                            "circular block bootstrap, or IMFNow's held-out blocks (the last two for learners only)")] = "expanding"
     retune_every: Annotated[int, Widget("number", min=1, max=100, advanced=True,
                                         help="search the listed settings at every this-many origins, keeping the latest choice in "
                                              "between (1: at every origin)")] = 1
@@ -1049,8 +1049,8 @@ class RaceLearners(Command):
             for label, method, settings in self._rows():
                 if _split_settings(settings)[1] and method == "OLS":
                     errors.append(f"{label}: least squares has no settings to search")
-                elif _split_settings(settings)[1] and self.tune_cv == "block_bootstrap" and method in ("Ridge", "Lasso", "ElasticNet"):
-                    errors.append(f"{label}: a penalised regression is tuned on expanding windows, not the block bootstrap")
+                elif _split_settings(settings)[1] and self.tune_cv != "expanding" and method in ("Ridge", "Lasso", "ElasticNet"):
+                    errors.append(f"{label}: a penalised regression is tuned on expanding windows, not bootstrap blocks")
         return errors
 
     def to_call(self) -> Any:

@@ -569,8 +569,8 @@ an audit of the nowcasting workflow against central-bank practice):
   at every origin); its block bootstrap (`cv="block_bootstrap"`) is for regression learners only, not penalised
   regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`;
   IMFNow also rounds it up and keeps it between 4 and n/4, pymetrix rounds it as `np::b.star` does), and
-  scores periods next to the training blocks, so it is optimistic with persistent errors (IMFNow instead holds out
-  a few periods of one block and removes every block that touches them; not built).
+  scores periods next to the training blocks, so it is optimistic with persistent errors; IMFNow's held-out blocks
+  (`cv="block_holdout"`) keep training blocks off the scored periods, though not off later ones.
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
   with `vintages` one learner at a time), ranks at one horizon (by RMSE, or the mean CRPS or log score of the forecast
   densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. The race's own

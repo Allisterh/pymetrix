@@ -276,7 +276,7 @@ def test_settings_given_as_lists_are_tuned_by_the_dialog(data, tuned):
     pd.testing.assert_frame_equal(session["race"].table, race.table)
     bad = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: ElasticNet, alpha=[0.1, 1]",
                        tune_cv="block_bootstrap")
-    assert bad.validate(session) == ["b: a penalised regression is tuned on expanding windows, not the block bootstrap"]
+    assert bad.validate(session) == ["b: a penalised regression is tuned on expanding windows, not bootstrap blocks"]
 
 
 @pytest.mark.reference("tune_learner", ref="hand computation by refitting", what="a penalised regression's cross-validated RMSE "

@@ -272,8 +272,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     if anchor is not None and anchor not in learners:
         raise SpecificationError(f"the anchor must be one of the learners ({', '.join(learners)}); not {anchor!r}")
     grids = _tune_grids(tune, learners)
-    if tune_cv not in ("expanding", "block_bootstrap"):
-        raise SpecificationError(f"tune_cv is 'expanding' or 'block_bootstrap'; not {tune_cv!r}")
+    if tune_cv not in ("expanding", "block_bootstrap", "block_holdout"):
+        raise SpecificationError(f"tune_cv is 'expanding', 'block_bootstrap' or 'block_holdout'; not {tune_cv!r}")
     for value, what in ((retune_every, "retune_every"), (workers, "workers")):
         if isinstance(value, bool) or int(value) != value or int(value) < 1:
             raise SpecificationError(f"{what} is a whole number, at least 1; not {value!r}")

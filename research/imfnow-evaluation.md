@@ -416,8 +416,8 @@ the paper's:
 - **The resampling differs from pymetrix's.** Each replication holds out the first min(b, 4) periods of one random
   block, removes every block that touches them, and trains on n − a rows drawn from the rest (p. 39).
   `block_bootstrap_splits` instead scores every period a sample left out, with no blocks removed around them, so
-  its training periods sit right next to its scored ones. IMFNow's leakage control is the better design; it is a
-  gap in pymetrix, not built.
+  its training periods sit right next to its scored ones. IMFNow's leakage control is the better design; it was
+  built afterwards as `tune_learner(cv="block_holdout")` and `block_holdout_splits` (also `tune_cv=` in the race).
 - **Settings in the paper:** 49 resamples and 25 candidates per model from a space-filling design (pp. 18, 40);
   the model confidence set uses R's `MCS` package with 5,000 seeded block-bootstrap replications (p. 23). The test
   statistic is not stated.
@@ -442,8 +442,8 @@ conservative coverage, as the paper says. A companion paper, *Nowcasting GDP in 
 the design by Monte Carlo and across about 60 economies (pp. 6, 34).
 
 **What it changes here.** Recommendation 3, re-tuning inside each window, stands, and the authors' own words now
-support it. Recommendation 2 and the anchor rows describe 0.0.9.9, not the paper. One new gap: the leakage-controlled
-held-out window in the block bootstrap. The paper's results cannot be reproduced: its data come from the IMF's
+support it. Recommendation 2 and the anchor rows describe 0.0.9.9, not the paper. One new gap, since built: the leakage-controlled
+held-out window in the block bootstrap (`cv="block_holdout"`). The paper's results cannot be reproduced: its data come from the IMF's
 NowHub pipeline and Haver (pp. 16, 41–43).
 
 ## 5. Uncertainties to resolve

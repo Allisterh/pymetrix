@@ -14,12 +14,18 @@ are ranked by the cross-validated RMSE; classifiers by the log loss (default), t
 With ``cv="block_bootstrap"`` every candidate is instead judged on the same ``draws`` bootstrap samples of the
 periods (``block_bootstrap_splits``): each draws circular blocks of ``block`` consecutive periods with replacement
 until it has as many periods as the sample, trains on them, and is scored on the periods it did not draw (out of
-bag); the score is the mean over the draws, with its standard error. ``block="auto"`` chooses the block length from
-the dependent variable by the rule of Politis and White (2004), as corrected by Patton, Politis and White (2009),
-as IMFNow does (which also keeps it between 4 and n/4; here between 1 and the rule's own cap). This is the resampling of IMFNow, the IMF's
-nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026). It uses every period for scoring and gives a
+bag); the score is the mean over the draws, with its standard error. It uses every period for scoring and gives a
 spread, but the out-of-bag periods sit between training blocks, so with persistent errors it scores interpolation
 rather than forecasting and flatters flexible learners more than the expanding windows do.
+
+With ``cv="block_holdout"`` each draw holds out the first min(``block``, ``held_out``) periods of one circular
+block, removes every block that touches them, and trains on blocks drawn with replacement from the rest
+(``block_holdout_splits``): no training block reaches into the scored periods, though some come after them. This is
+the resampling of IMFNow, the IMF's nowcasting framework in R (Abdel-Latif, Centorrino and Dovi 2026, appendix A).
+
+For both, ``block="auto"`` chooses the block length from the dependent variable by the rule of Politis and White
+(2004), as corrected by Patton, Politis and White (2009), as IMFNow does (which also rounds it up and keeps it
+between 4 and n/4; here it is rounded and kept between 1 and the rule's own cap).
 
 The chosen error is optimistic: it is the smallest of several noisy estimates, so it understates the error of the
 chosen settings on new periods, the more so the larger the grid. Judge a tuned learner on periods the search did
@@ -42,7 +48,7 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
 
-__all__ = ["LearnerTuning", "block_bootstrap_splits", "tune_learner"]
+__all__ = ["LearnerTuning", "block_bootstrap_splits", "block_holdout_splits", "tune_learner"]
 
 MAX_CANDIDATES = 500
 _SCORES = {"rmse": ("cross-validated RMSE", "min"), "log_loss": ("cross-validated log loss", "min"),
@@ -84,13 +90,21 @@ class LearnerTuning:
         how = "smallest" if _SCORES[self.score][1] == "min" else "largest"
         folds = getattr(self.method, "folds", None)
         seed = getattr(self.method, "seed", None)
-        if self.cv == "block_bootstrap":
+        if self.cv in ("block_bootstrap", "block_holdout"):
             r = self.resampling
-            judged = (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {r['used']} circular block "
-                      f"bootstrap samples (blocks of {r['block']} periods{', by the ' + r['rule'] + ' rule' if r.get('rule') else ''}, seed {r['seed']}), scored on the periods each left out; "
-                      f"ranked by the {how} mean {self.column} over the samples.")
-            caveat = ("Out-of-bag periods sit between training blocks: with persistent errors the score flatters flexible "
-                      "learners; check the choice with a backtest.")
+            blocks = f"blocks of {r['block']} periods{', by the ' + r['rule'] + ' rule' if r.get('rule') else ''}, seed {r['seed']}"
+            if self.cv == "block_holdout":
+                judged = (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {r['used']} held-out "
+                          f"windows of {r['held out']} periods ({blocks}), each trained on circular blocks drawn from those "
+                          f"that do not touch it; ranked by the {how} mean {self.column} over the windows.")
+                caveat = ("Training blocks can come after the held-out window: the score is not a forecast's, so check the "
+                          "choice with a backtest.")
+            else:
+                judged = (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {r['used']} circular block "
+                          f"bootstrap samples ({blocks}), scored on the periods each left out; "
+                          f"ranked by the {how} mean {self.column} over the samples.")
+                caveat = ("Out-of-bag periods sit between training blocks: with persistent errors the score flatters flexible "
+                          "learners; check the choice with a backtest.")
             return (judged, f"Chosen: {chosen}, refitted on every period of the sample (the fit).", caveat)
         return (f"{len(self.results)} combinations of {', '.join(self.grid)}, each judged on the same {folds} expanding windows"
                 + (f" with seed {seed}" if seed is not None else "") + f"; ranked by the {how} {self.column}.",
@@ -200,6 +214,44 @@ def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, se
     return out
 
 
+def block_holdout_splits(n: int, draws: int = 50, block: int | None = None, held_out: int = 4,
+                         seed: int = 0) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Held-out block samples of ``n`` ordered periods, as (train, held-out) index arrays, the resampling of IMFNow
+    (Abdel-Latif, Centorrino and Dovi 2026, appendix A): a circular block of ``block`` periods starts at every period;
+    each draw picks one block uniformly and holds out its first a = min(``block``, ``held_out``) periods, removes every
+    block that contains any of them, and trains on blocks drawn uniformly with replacement from the rest, ceil((n - a)
+    / ``block``) of them, keeping the first n - a periods (from the random generator of ``seed``: the held-out block,
+    then the training blocks, one draw after another). No training period is a held-out one, but training periods can
+    come after the held-out ones. ``block`` defaults to round(n^(1/3)), at least 1."""
+    n = int(n)
+    if isinstance(draws, bool) or int(draws) != draws or int(draws) < 2:
+        raise SpecificationError(f"draws is a whole number, at least 2; not {draws!r}")
+    block = max(1, round(n ** (1 / 3))) if block is None else block
+    if isinstance(block, bool) or int(block) != block or int(block) < 1:
+        raise SpecificationError(f"the block is a whole number of periods, at least 1; not {block!r}")
+    if isinstance(held_out, bool) or int(held_out) != held_out or int(held_out) < 1:
+        raise SpecificationError(f"held_out is a whole number of periods, at least 1; not {held_out!r}")
+    block, a = int(block), min(int(block), int(held_out))
+    if n - (a + block - 1) < 1 or n - a < 2:
+        raise SpecificationError(f"{n} periods are too few for blocks of {block} with {a} held out: no block is left to train on")
+    from ._random import generator
+
+    rng = generator(seed)
+    k = -(-(n - a) // block)
+    offsets = np.arange(block)
+    out = []
+    for _ in range(int(draws)):
+        first = int(rng.integers(0, n))
+        test = (first + np.arange(a)) % n
+        # a block starting at s touches the held-out periods when s is within block - 1 periods before one of them
+        touching = {(t - j) % n for t in test for j in range(block)}
+        pool = np.array([s for s in range(n) if s not in touching])
+        starts = pool[rng.integers(0, len(pool), size=k)]
+        train = ((starts[:, None] + offsets[None, :]) % n).ravel()[: n - a]
+        out.append((train, np.sort(test)))
+    return out
+
+
 def _bootstrap_scores(fit: Any, method: Any, splits: list[tuple[np.ndarray, np.ndarray]]) -> dict[str, float]:
     """A candidate's block bootstrap scores: the mean over the samples of each one's out-of-bag RMSE (and its standard
     error) and R-squared."""
@@ -265,15 +317,17 @@ def _best_settings(formula: Any, data: Dataset, method: Any, grid: dict[str, Any
 @api("pymetrix:tune_learner")
 def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None = None,
                  where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto",
-                 cv: Literal["expanding", "block_bootstrap"] = "expanding", draws: int = 50, block: int | str | None = None,
-                 seed: int = 0) -> LearnerTuning:
+                 cv: Literal["expanding", "block_bootstrap", "block_holdout"] = "expanding", draws: int = 50,
+                 block: int | str | None = None, seed: int = 0, held_out: int = 4) -> LearnerTuning:
     """Fit ``method`` with every combination of the settings in ``grid`` (each setting's values to try), judge each by
     its expanding-window cross-validation (the method's ``folds`` and ``seed``, the same for every combination), and
     refit the best on the whole sample. ``formula`` is the equation (text or an ``Equation``); ``span`` and ``where``
     choose the sample as for ``Equation.fit``. ``score``: ``"rmse"`` for a regression learner (``"auto"``), and for a
     classifier ``"log_loss"`` (``"auto"``), ``"brier"`` or ``"auc"`` (largest best). ``cv="block_bootstrap"`` judges a
     regression learner instead on ``draws`` circular block bootstrap samples (blocks of ``block`` periods, by default
-    round(n^(1/3)); ``"auto"``: the Politis-White length of the dependent variable, rounded; ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). A penalised
+    round(n^(1/3)); ``"auto"``: the Politis-White length of the dependent variable, rounded; ``seed``), each scored on the periods it left out (``block_bootstrap_splits``). ``cv="block_holdout"`` is IMFNow's
+    resampling instead: each draw holds out the first min(``block``, ``held_out``) periods of one block, removes every
+    block that touches them and trains on blocks drawn from the rest (``block_holdout_splits``). A penalised
     regression (``Ridge``, ``Lasso``, ``ElasticNet``) is judged by refitting on the same expanding windows, each window
     estimated on the periods before it and predicting its own (expanding windows only). Returns a ``LearnerTuning``."""
     from .estimation.equation import Equation
@@ -286,16 +340,16 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
         raise SpecificationError(f"the settings search is for machine-learning methods (random forests, boosted trees, classifiers, ...) "
                                  f"and penalised regressions (Ridge, Lasso, ElasticNet), not {type(method).__name__}")
     if shrinkage and cv != "expanding":
-        raise SpecificationError("a penalised regression is judged on expanding windows: the block bootstrap is for learners")
+        raise SpecificationError("a penalised regression is judged on expanding windows: the block bootstrap and held-out blocks are for learners")
     classify = kind == "classifier"
     score = ("log_loss" if classify else "rmse") if score == "auto" else score
     if score not in _SCORES or (score == "rmse") == classify:
         allowed = "'log_loss', 'brier' or 'auc'" if classify else "'rmse'"
         raise SpecificationError(f"a {'classifier' if classify else 'regression learner'} is ranked by {allowed}, not {score!r}")
-    if cv not in ("expanding", "block_bootstrap"):
+    if cv not in ("expanding", "block_bootstrap", "block_holdout"):
         raise SpecificationError(f"cv is 'expanding' or 'block_bootstrap', not {cv!r}")
-    if cv == "block_bootstrap" and classify:
-        raise SpecificationError("the block bootstrap is for regression learners: a classifier is judged on expanding windows")
+    if cv != "expanding" and classify:
+        raise SpecificationError("the block bootstrap and held-out blocks are for regression learners: a classifier is judged on expanding windows")
     combos = _candidates(method, grid)
     rows, fits = [], []
     splits: list[tuple[np.ndarray, np.ndarray]] | None = None
@@ -308,7 +362,7 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
             s = fit.scores_of("cv")
             values = {"cross-validated log loss": s["log_loss"], "cross-validated Brier score": s["brier"],
                       "cross-validated ROC area": s["auc"], "cross-validated accuracy": s["accuracy"], "in-sample log loss": fit.scores_of("in-sample")["log_loss"]}
-        elif cv == "block_bootstrap":
+        elif cv in ("block_bootstrap", "block_holdout"):
             if splits is None:  # the same samples for every candidate: the sample's periods do not depend on the settings
                 n = len(fit.y)
                 rule = ""
@@ -321,10 +375,14 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
                     raise SpecificationError(f"block is a whole number of periods or 'auto'; not {block!r}")
                 else:
                     b = max(1, round(n ** (1 / 3))) if block is None else block
-                splits = block_bootstrap_splits(n, draws, b, seed)
+                if cv == "block_holdout":
+                    splits = block_holdout_splits(n, draws, b, held_out, seed)
+                else:
+                    splits = block_bootstrap_splits(n, draws, b, seed)
                 if len(splits) < 2:
                     raise SpecificationError(f"{n} periods in blocks of {b}: the bootstrap samples leave too few periods out to score")
-                resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits), **({"rule": rule} if rule else {})}
+                resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits), **({"rule": rule} if rule else {}),
+                              **({"held out": min(int(b), int(held_out))} if cv == "block_holdout" else {})}
             values = _bootstrap_scores(fit, candidate, splits)
         elif shrinkage:
             values = _refit_scores(eq, data, where, candidate, fit)

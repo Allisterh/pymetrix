@@ -62,6 +62,12 @@
   in the dialog) ranks the learners and the combination by the mean CRPS or log score of their forecast densities
   (each learner's normal, BART's posterior predictive draws, the pool's mixture) on the common targets, with the near
   ties and the model confidence set on the same score; the table shows both means whenever every entry has a density.
+- **IMFNow's held-out blocks in the settings search.** `tune_learner(..., cv="block_holdout", held_out=4)` (and
+  `block_holdout_splits`, **Cross-validation: block_holdout** in Estimate → Settings search…, `tune_cv=` in the learner
+  race) judges each combination as IMFNow's appendix A describes: each draw holds out the first min(block, 4) periods
+  of one circular block, removes every block that touches them, and trains on blocks drawn from the rest, so no
+  training block reaches into the scored periods (the out-of-bag `block_bootstrap` scores periods right next to
+  training blocks).
 - **The block bootstrap chooses its own block length.** `tune_learner(..., cv="block_bootstrap", block="auto")` (and
   **Automatic block: Politis-White** in Estimate → Settings search…) uses the circular block length of Politis and
   White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;

@@ -194,8 +194,9 @@ class TuneLearner(_Call):
     whole sample. With Cross-validation block_bootstrap, every combination is judged instead on the same bootstrap
     samples of the periods (Draws), each made of circular blocks of consecutive periods (Block; when 0, chosen by
     Automatic block: about the cube root of the sample size, or by the Politis-White rule) and scored on the
-    periods it left out, as IMFNow does; it scores every period, but neighbouring periods leak into training, so it
-    flatters flexible learners. The chosen error is the smallest of several noisy estimates and so flatters the chosen settings,
+    periods it left out; it scores every period, but neighbouring periods leak into training, so it flatters flexible
+    learners. With block_holdout, IMFNow's scheme, each sample holds out the first few periods of one block (Held out)
+    and trains only on blocks that do not touch them. The chosen error is the smallest of several noisy estimates and so flatters the chosen settings,
     the more so the larger the grid: judge the tuned learner on periods the search did not see, with a backtest or a
     sample held back.
     """
@@ -233,18 +234,22 @@ class TuneLearner(_Call):
     start: Annotated[str, Widget("period", help="the first period of the sample; empty: the first with data")] = ""
     end: Annotated[str, Widget("period", help="the last period of the sample; empty: the last")] = ""
     where: Annotated[str, Widget("text", advanced=True, help="a condition on the rows, e.g. year >= 1990; empty = all rows")] = ""
-    cv: Annotated[Literal["expanding", "block_bootstrap"], Widget(
+    cv: Annotated[Literal["expanding", "block_bootstrap", "block_holdout"], Widget(
         "choice", label="Cross-validation", help="expanding: the learner's own windows, each scored on later periods; block_bootstrap: "
-                                                 "circular blocks drawn with replacement, scored on the periods left out (regression learners)")] = "expanding"
-    draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("cv", ("block_bootstrap",)),
+                                                 "circular blocks drawn with replacement, scored on the periods left out; block_holdout: "
+                                                 "a few periods of one block held out, trained on blocks that do not touch them, as IMFNow "
+                                                 "(both for regression learners)")] = "expanding"
+    draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
                                  help="the bootstrap samples every combination is judged on")] = 50
-    block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("cv", ("block_bootstrap",)), empty="Automatic",
+    block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")), empty="Automatic",
                                  help="periods in each block; 0: chosen by Automatic block")] = 0
     block_rule: Annotated[Literal["cube_root", "politis_white"], Widget(
-        "choice", label="Automatic block", advanced=True, show_if=("cv", ("block_bootstrap",)),
+        "choice", label="Automatic block", advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
         help="with Block 0: about the cube root of the sample size, or the Politis-White length of the dependent "
              "variable (as IMFNow)")] = "cube_root"
-    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, show_if=("cv", ("block_bootstrap",)),
+    held_out: Annotated[int, Widget("number", min=1, max=100, advanced=True, show_if=("cv", ("block_holdout",)),
+                                    help="periods held out at the start of the drawn block (at most a block)")] = 4
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
                                 help="seed of the bootstrap draws")] = 0
     name: str = "tuning"
 
@@ -257,8 +262,8 @@ class TuneLearner(_Call):
             return errors + [f"unknown method {self.method!r}"]
         if not entry.available:
             errors.append(f"{self.method}: {entry.problem}")
-        if self.cv == "block_bootstrap" and self.method.endswith("Classifier"):
-            errors.append("the block bootstrap is for regression learners: a classifier is judged on expanding windows")
+        if self.cv != "expanding" and self.method.endswith("Classifier"):
+            errors.append("the block bootstrap and held-out blocks are for regression learners: a classifier is judged on expanding windows")
         if not self.formula.strip():
             errors.append("give the equation")
         try:
@@ -295,4 +300,6 @@ class TuneLearner(_Call):
             out.update({k: getattr(self, k) for k, default in (("draws", 50), ("block", 0), ("seed", 0)) if getattr(self, k) != default})
             if not self.block and self.block_rule == "politis_white":
                 out["block"] = "auto"
+            if self.cv == "block_holdout" and self.held_out != 4:
+                out["held_out"] = self.held_out
         return out
