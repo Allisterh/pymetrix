@@ -308,3 +308,30 @@ def test_the_skewed_ts_degrees_of_freedom_never_warn():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert (_nu(-1000.0), _nu(0.0), _nu(1000.0)) == (2.0, 31.0, 60.0)
+
+
+def test_the_interpolated_fits_entropies_are_quick_and_right():
+    """risk() of an interpolated fit (the At risk window's Risk view) took about a minute for 80 periods, rebuilding the
+    spline at each of the integrand's evaluations and leaving quad to find the density's kinks (0.1.0a31 QA): the
+    spline is now made once per distribution and the integral broken at the quantiles. The relative entropies agree
+    with a dense integral in probability space."""
+    import warnings
+
+    from pymetrix import Dataset, at_risk
+    from pymetrix.quantile_risk import _entropy
+
+    data = Dataset.from_frame(risk_values().iloc[:40])
+    r = at_risk(data, "g", ["nfci"], horizons=(1,), fit="interpolated")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        risk = r.risk(1)
+    assert risk[["downside entropy", "upside entropy"]].notna().all().all()
+    f, g = r.predictives(1).iloc[0], r.unconditional[1]
+    u = np.linspace(1e-9, 1 - 1e-9, 400001)
+    y = f.quantile(u)
+    log_ratio = np.log(np.maximum(g.pdf(y), 1e-300)) - np.log(np.maximum(f.pdf(y), 1e-300))
+    below = y < g.quantile(0.5)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        assert _entropy(f, g, True) == pytest.approx(-np.trapezoid(log_ratio * below, u), abs=1e-4)
+        assert _entropy(f, g, False) == pytest.approx(-np.trapezoid(log_ratio * ~below, u), abs=1e-4)
