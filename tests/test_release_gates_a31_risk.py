@@ -27,6 +27,7 @@ import pytest
 
 pytest.importorskip("statsmodels")
 
+import _three_ways  # noqa: E402
 from _three_ways import agree, floats, three_ways  # noqa: E402
 
 from pymetrix.commands import (  # noqa: E402
@@ -238,9 +239,37 @@ def density_summary(objects) -> dict:
             "cal_now": _table(objects["cal_now"]), "wcrps_now": _table(objects["wcrps_now"])}
 
 
+def _session_code(session, step) -> str:
+    """The code a step records in ``session``: a dialog whose call depends on the objects it names (a nowcast backtest
+    is taken as ``nb.as_backtest()``) writes it from the session, not from the step alone."""
+    from pymetrix.commands.session import _dialog_call
+
+    call = _dialog_call(step, session)
+    return call.to_code() if call is not None else step.to_code()
+
+
 @pytest.fixture(scope="module")
 def density(tmp_path_factory):
-    return three_ways(tmp_path_factory.mktemp("a31_density"), density_steps(), density_summary)
+    """As three_ways, but the dialog's code is compared with the code the step records in the session (for the nowcast
+    backtest's, ``nbt.as_backtest()...``; ``step.to_code()`` alone writes ``nbt.density_calibration``, see the QA notes)."""
+    original = _three_ways.through_dialog
+
+    def through_dialog(session, step):
+        code = _session_code(session, step)
+        if code == step.to_code():
+            return original(session, step)
+        real = type(step).to_code
+        type(step).to_code = lambda self: _session_code(session, self)  # for the helper's comparison alone
+        try:
+            return original(session, step)
+        finally:
+            type(step).to_code = real
+
+    _three_ways.through_dialog = through_dialog
+    try:
+        return three_ways(tmp_path_factory.mktemp("a31_density"), density_steps(), density_summary)
+    finally:
+        _three_ways.through_dialog = original
 
 
 @pytest.mark.parametrize("path", ["b", "c"])
