@@ -199,8 +199,11 @@ class LearnerRace:
             grid = self.tuning[name].grid if name in self.tuning else {}
             counts = "; ".join(f"{k}: " + ", ".join(f"{v} ({n})" for v, n in chosen[k].astype(str).value_counts().items())
                                for k in chosen.columns)
+            by = (self.provenance.method.get("race", {}).get("tuned by") or {}).get(name, "expanding") if self.provenance is not None else "expanding"
+            how = {"expanding": "expanding-window cross-validation", "block_bootstrap": "the circular block bootstrap",
+                   "block_holdout": "held-out blocks"}.get(by, by)
             notes.append(f"Tuned: {name}, its settings ({', '.join(grid) or ', '.join(chosen.columns)}) chosen again at every origin "
-                         f"by cross-validation on the periods up to it; chosen (origins): {counts}.")
+                         f"by {how} on the periods up to it; chosen (origins): {counts}.")
         if self.combination is not None:
             notes.append(f"combination: {self.combination.label}, weights estimated in real time (combine_forecasts).")
         for name, why in self.failed.items():
@@ -238,7 +241,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                  anchor: str | None = None, guard_loss: float | None = None, guard_spread: float | None = None, alpha: float = 0.1,
                  mcs: bool = True, span: tuple[Any, Any] | None = None, seed: int = 0,
                  tune: Mapping[str, Mapping[str, Any]] | None = None, tune_cv: str = "expanding", retune_every: int = 1,
-                 workers: int = 1, score: str = "rmse") -> LearnerRace:
+                 workers: int = 1, score: str = "rmse", tune_block: int | str | None = None, tune_held_out: int = 4,
+                 tune_draws: int = 50) -> LearnerRace:
     """Fit each of ``learners`` (name: method; None is least squares; or a forecasting model such as ``SARIMA`` of the
     equation's outcome; default ``default_learners(seed)``) to ``formula`` on ``data`` (over ``span``), backtest each over ``origins`` at up to ``horizon`` periods ahead
     (``window``: a rolling estimation window), rank them by RMSE at ``horizon`` on the targets all forecast, flag near
@@ -251,7 +255,12 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     ``tune`` (learner name: grid, as for ``tune_learner``, e.g. ``{"elastic net": {"alpha": [0.01, 0.1, 1]}}``):
     those learners' settings are searched again at every origin, by ``tune_learner`` (``cv=tune_cv``, ``seed``) on the
     periods up to it only (the last ``window`` with a rolling window), so the record never uses settings chosen with
-    later data; the settings in the method are the rest. Their fits on the whole sample are tuned the same way.
+    later data; the settings in the method are the rest. Their fits on the whole sample are tuned the same way. With
+    ``tune_cv="block_bootstrap"`` or ``"block_holdout"`` the learners' searches use ``tune_draws`` samples of blocks of
+    ``tune_block`` periods (a number; ``"auto"``, the Politis-White length of the outcome over each search's periods;
+    None, about the cube root of their number), ``tune_held_out`` periods held out with ``"block_holdout"``; a
+    penalised regression (Ridge, Lasso, ElasticNet) is still searched on expanding windows, as ``tune_learner``
+    requires, and ``provenance`` records each learner's.
     ``settings`` gives the choice at each origin, ``tuning`` the whole-sample searches. ``retune_every=k`` searches at
     every k-th origin only (the first, the (k + 1)-th, ...) and refits with the latest choice in between: still from
     past data only, about k times less searching. ``workers``: run the searches in that many processes (the results are
@@ -277,10 +286,22 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     grids = _tune_grids(tune, learners)
     if tune_cv not in ("expanding", "block_bootstrap", "block_holdout"):
         raise SpecificationError(f"tune_cv is 'expanding', 'block_bootstrap' or 'block_holdout'; not {tune_cv!r}")
-    for value, what in ((retune_every, "retune_every"), (workers, "workers")):
+    for value, what in ((retune_every, "retune_every"), (workers, "workers"), (tune_held_out, "tune_held_out"), (tune_draws, "tune_draws")):
         if isinstance(value, bool) or int(value) != value or int(value) < 1:
             raise SpecificationError(f"{what} is a whole number, at least 1; not {value!r}")
-    found = _run_searches(formula, data, learners, grids, origins, span, window, tune_cv, seed, int(retune_every), int(workers))
+    if tune_block is not None and tune_block != "auto" and (isinstance(tune_block, bool) or not isinstance(tune_block, (int, np.integer))
+                                                            or int(tune_block) < 1):
+        raise SpecificationError(f"tune_block is a whole number of periods, at least 1, or 'auto' (Politis-White); not {tune_block!r}")
+    if tune_cv == "expanding" and (tune_block is not None or int(tune_held_out) != 4 or int(tune_draws) != 50):
+        raise SpecificationError("tune_block, tune_held_out and tune_draws are for tune_cv='block_bootstrap' or 'block_holdout'")
+    if tune_cv == "block_bootstrap" and int(tune_held_out) != 4:
+        raise SpecificationError("tune_held_out is for tune_cv='block_holdout'")
+    options: dict[str, Any] = {}
+    if tune_cv != "expanding":
+        options = {"draws": int(tune_draws), "block": tune_block if tune_block in (None, "auto") else int(tune_block),
+                   **({"held_out": int(tune_held_out)} if tune_cv == "block_holdout" else {})}
+    cv_of = {name: _learner_cv(learners[name], tune_cv) for name in grids}
+    found = _run_searches(formula, data, learners, grids, origins, span, window, cv_of, seed, int(retune_every), int(workers), options)
     fits, tests, failed, chosen, searches = {}, {}, {}, {}, {}
     for name, method in learners.items():
         try:
@@ -378,6 +399,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                                           "origins": [str(o) for o in origins], "horizon": horizon, "window": window,
                                           "tuned": {n: {k: list(v) for k, v in g.items()} for n, g in grids.items()} or None,
                                           "tune_cv": tune_cv if grids else None,
+                                          "tuned by": dict(cv_of) or None,
+                                          "tune options": dict(options) or None,
                                           "retune_every": int(retune_every) if grids else None,
                                           "common targets": list(targets), "benchmark": bench, "best": str(best),
                                           "score": score,
@@ -426,8 +449,14 @@ def _tune_grids(tune: Mapping[str, Mapping[str, Any]] | None, learners: Mapping[
     return out
 
 
+def _learner_cv(method: Any, cv: str) -> str:
+    """The resampling a race searches a learner's settings by: ``cv``, but expanding windows for a penalised
+    regression, which ``tune_learner`` judges only on those."""
+    return "expanding" if getattr(method, "kind", "") == "shrinkage" else cv
+
+
 def _search(formula: str, data: Dataset, kind: str, name: str, key: str, method: Any, grid: dict[str, list[Any]],
-            span: tuple[Any, Any] | None, cv: str, seed: int) -> tuple[str, str, Any]:
+            span: tuple[Any, Any] | None, cv: str, seed: int, options: dict[str, Any] | None = None) -> tuple[str, str, Any]:
     """One search of a race, in a worker process or here: ``kind="whole"`` the whole-sample ``tune_learner``,
     ``"origin"`` the settings chosen on the periods up to an origin; an error is returned as text, to be reported."""
     from .ml_tuning import _best_settings, tune_learner
@@ -436,19 +465,20 @@ def _search(formula: str, data: Dataset, kind: str, name: str, key: str, method:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             if kind == "whole":
-                return name, key, tune_learner(formula, data, method, grid, span=span, cv=cv, seed=seed)
-            return name, key, _best_settings(formula, data, method, grid, span, cv, seed)
+                return name, key, tune_learner(formula, data, method, grid, span=span, cv=cv, seed=seed, **(options or {}))
+            return name, key, _best_settings(formula, data, method, grid, span, cv, seed, **(options or {}))
     except Exception as exc:  # noqa: BLE001 - reported as the learner's failure
         return name, key, f"{type(exc).__name__}: {exc}"
 
 
 def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grids: dict[str, dict[str, list[Any]]],
-                  origins: tuple[Any, Any], span: tuple[Any, Any] | None, window: int | None, cv: str, seed: int, every: int,
-                  workers: int) -> dict[str, Any]:
+                  origins: tuple[Any, Any], span: tuple[Any, Any] | None, window: int | None, cv: Mapping[str, str], seed: int,
+                  every: int, workers: int, options: dict[str, Any] | None = None) -> dict[str, Any]:
     """Every search the tuned learners need: on the whole sample, and at every ``every``-th origin on the periods up to
     it (the last ``window`` with a rolling window), in ``workers`` processes (``pymetrix._processes``, which needs no
     ``if __name__ == "__main__":`` in the calling script; here when the learners cannot be sent to one). learner -> (the whole-sample search, {origin:
-    the settings chosen there}); a learner whose search failed -> the error, raised when its backtest runs."""
+    the settings chosen there}); a learner whose search failed -> the error, raised when its backtest runs. ``cv``:
+    each learner's resampling; ``options`` (draws, block, held out) go to the block resamplings only."""
     if not grids:
         return {}
     freq = data.frame.index.freq
@@ -456,10 +486,11 @@ def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grid
     first = str(span[0]) if span is not None and span[0] is not None else str(data.frame.index[0])
     tasks = []
     for name, grid in grids.items():
-        tasks.append(("whole", name, "", learners[name], grid, span, cv, seed))
+        extra = dict(options or {}) if cv[name] != "expanding" else {}
+        tasks.append(("whole", name, "", learners[name], grid, span, cv[name], seed, extra))
         for origin in points:
             start = str(origin - (int(window) - 1)) if window else first
-            tasks.append(("origin", name, str(origin), learners[name], grid, (start, str(origin)), cv, seed))
+            tasks.append(("origin", name, str(origin), learners[name], grid, (start, str(origin)), cv[name], seed, extra))
     results = None
     if workers > 1 and len(tasks) > 1:
         from ._processes import run_in_pool

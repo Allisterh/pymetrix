@@ -10,7 +10,8 @@ import pytest
 
 sklearn_tree = pytest.importorskip("sklearn.tree")
 
-from pymetrix import Dataset, DecisionTree, DecisionTreeClassifier, block_bootstrap_splits, block_holdout_splits, tune_learner  # noqa: E402
+from pymetrix import (Dataset, DecisionTree, DecisionTreeClassifier, block_bootstrap_splits, block_holdout_splits, learner_race,  # noqa: E402
+                      tune_learner)
 from pymetrix.errors import SpecificationError  # noqa: E402
 
 FORMULA = "y ~ x1 + x2 + x3"
@@ -222,3 +223,53 @@ def test_held_out_blocks_in_the_dialog_and_the_race(data):
                                cv="block_holdout")
     assert race.settings["tree"].loc["2010Q1"].to_dict() == by_hand.best
     assert race.tuning["tree"].cv == "block_holdout"
+
+
+def test_the_race_passes_its_block_settings_to_every_search(data):
+    """tune_block, tune_held_out and tune_draws reach each origin's search (in worker processes too), and a penalised
+    regression in the same race is searched on expanding windows, as tune_learner requires."""
+    from pymetrix import ElasticNet
+
+    learners = {"ols": None, "tree": DecisionTree(seed=1), "enet": ElasticNet(folds=3)}
+    tune = {"tree": {"max_depth": [1, 2, 4]}, "enet": {"alpha": [0.01, 1.0]}}
+    settings = {"tune_cv": "block_holdout", "tune_block": 3, "tune_held_out": 2, "tune_draws": 10, "seed": 4}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        race = learner_race(FORMULA, data, ("2010Q1", "2010Q3"), learners=learners, tune=tune, mcs=False, **settings)
+        pooled = learner_race(FORMULA, data, ("2010Q1", "2010Q3"), learners=learners, tune=tune, mcs=False, workers=2, **settings)
+        auto = learner_race(FORMULA, data, ("2010Q1", "2010Q1"), learners=learners, tune=tune, mcs=False, tune_cv="block_bootstrap",
+                            tune_block="auto")
+        first = str(data.frame.index[0])
+        for origin in ("2010Q1", "2010Q2", "2010Q3"):
+            tree = tune_learner(FORMULA, data, DecisionTree(seed=1), tune["tree"], span=(first, origin), cv="block_holdout",
+                                block=3, held_out=2, draws=10, seed=4)
+            enet = tune_learner(FORMULA, data, ElasticNet(folds=3), tune["enet"], span=(first, origin), seed=4)
+            assert race.settings["tree"].loc[origin].to_dict() == tree.best
+            assert race.settings["enet"].loc[origin].to_dict() == enet.best
+        tree_auto = tune_learner(FORMULA, data, DecisionTree(seed=1), tune["tree"], span=(first, "2010Q1"), cv="block_bootstrap", block="auto")
+    assert auto.settings["tree"].loc["2010Q1"].to_dict() == tree_auto.best
+    assert auto.tuning["tree"].resampling["rule"] == "Politis-White"
+    for one, other in zip(race.settings.values(), pooled.settings.values()):
+        pd.testing.assert_frame_equal(one, other)
+    by = race.provenance.method["race"]
+    assert by["tuned by"] == {"tree": "block_holdout", "enet": "expanding"}
+    assert by["tune options"] == {"draws": 10, "block": 3, "held_out": 2}
+    notes = " ".join(race.summary().notes)
+    assert "Tuned: tree, its settings (max_depth) chosen again at every origin by held-out blocks" in notes
+    assert "Tuned: enet, its settings (alpha) chosen again at every origin by expanding-window cross-validation" in notes
+    for bad, message in (({"tune_block": 3}, "for tune_cv='block_bootstrap' or 'block_holdout'"),
+                         ({"tune_cv": "block_holdout", "tune_block": 0}, "tune_block is a whole number"),
+                         ({"tune_cv": "block_bootstrap", "tune_held_out": 2}, "tune_held_out is for tune_cv='block_holdout'")):
+        with pytest.raises(SpecificationError, match=message):
+            learner_race(FORMULA, data, ("2010Q1", "2010Q1"), learners=learners, tune=tune, **bad)
+
+
+def test_the_race_dialog_records_its_block_settings():
+    from pymetrix.commands.forecasting import RaceLearners
+
+    dialog = RaceLearners(formula=FORMULA, start="2010Q1", end="2010Q2", learners="ols: OLS; tree: DecisionTree, max_depth=[2, 4]",
+                          tune_cv="block_holdout", tune_block_rule="politis_white", tune_held_out=3, tune_draws=20)
+    assert "tune_cv='block_holdout', tune_block='auto', tune_held_out=3, tune_draws=20" in dialog.to_code()
+    fixed = RaceLearners(formula=FORMULA, start="2010Q1", end="2010Q2", learners="ols: OLS; tree: DecisionTree, max_depth=[2, 4]",
+                         tune_cv="block_bootstrap", tune_block=5, tune_held_out=3)
+    assert "tune_block=5" in fixed.to_code() and "tune_held_out" not in fixed.to_code()  # held out only for held-out blocks

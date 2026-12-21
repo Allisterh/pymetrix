@@ -1750,7 +1750,11 @@
   "score": "rmse",
   "seed": 0,
   "start": "",
+  "tune_block": 0,
+  "tune_block_rule": "cube_root",
   "tune_cv": "expanding",
+  "tune_draws": 50,
+  "tune_held_out": 4,
   "window": 0,
   "workers": 1
  },

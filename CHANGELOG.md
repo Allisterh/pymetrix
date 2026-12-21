@@ -72,6 +72,12 @@
   **Automatic block: Politis-White** in Estimate → Settings search…) uses the circular block length of Politis and
   White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;
   it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size.
+- **The learner race takes the block settings.** `learner_race(..., tune_cv="block_holdout", tune_block="auto",
+  tune_held_out=4, tune_draws=50)` (and **Block**, **Automatic block**, **Held out** and **Draws** under Tune by in
+  Forecast → Learner race…) passes the block length (a number, or Politis-White on each search's periods), the
+  periods held out and the draws to every settings search, in worker processes too. A penalised regression in a
+  block-tuned race is searched on expanding windows instead of being refused; the provenance (`tuned by`) and the
+  summary say which each learner used. Setting them with expanding-window tuning is an error, not ignored.
 - **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
   combination judged by refitting on the same expanding windows (estimated on the periods before each window,
   predicting its own); the block bootstrap stays for learners.

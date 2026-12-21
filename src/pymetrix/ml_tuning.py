@@ -288,15 +288,16 @@ def _refit_scores(eq: Any, data: Dataset, where: str | None, method: Any, fit: A
 
 
 def _best_settings(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None, cv: str,
-                   seed: int) -> dict[str, Any]:
+                   seed: int, **options: Any) -> dict[str, Any]:
     """The settings ``tune_learner`` would choose, for a regression learner on expanding windows found without fitting
     every combination on the whole sample (only the cross-validation's fits, the same ones, in the same order): what
-    the learner race needs at each origin. Anything else is ``tune_learner``'s own search."""
+    the learner race needs at each origin. Anything else is ``tune_learner``'s own search (with ``options``: draws,
+    block, held_out)."""
     from .estimation import Equation
     from .ext.sklearn import _design, refit_errors, time_series_folds
 
     if getattr(method, "kind", "") != "learner" or not hasattr(method, "_model") or cv != "expanding":
-        return dict(tune_learner(formula, data, method, grid, span=span, cv=cv, seed=seed).best)
+        return dict(tune_learner(formula, data, method, grid, span=span, cv=cv, seed=seed, **options).best)
     eq = formula if isinstance(formula, Equation) else Equation(formula)
     combos = _candidates(method, grid)
     d, regressors = _design(eq, data, span, None, None, "drop", method.label)

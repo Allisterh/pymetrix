@@ -274,9 +274,10 @@ def test_settings_given_as_lists_are_tuned_by_the_dialog(data, tuned):
     assert "tune={'enet': {'alpha': [0.01, 0.3, 3.0], 'l1_ratio': [0.2, 0.9]}, 'forest': {'min_leaf': [2, 8]}}" in code
     assert "'enet': ElasticNet(folds=4)" in code
     pd.testing.assert_frame_equal(session["race"].table, race.table)
-    bad = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: ElasticNet, alpha=[0.1, 1]",
-                       tune_cv="block_bootstrap")
-    assert bad.validate(session) == ["b: a penalised regression is tuned on expanding windows, not bootstrap blocks"]
+    mixed = RaceLearners(formula=FORMULA, start="2017Q1", end="2022Q4", learners="a: OLS; b: ElasticNet, alpha=[0.1, 1]",
+                         tune_cv="block_bootstrap")
+    assert mixed.validate(session) == []  # a penalised regression is tuned on expanding windows in a block race
+    assert "tune_cv='block_bootstrap'" in mixed.to_code() and "tune_block" not in mixed.to_code()
 
 
 @pytest.mark.reference("tune_learner", ref="hand computation by refitting", what="a penalised regression's cross-validated RMSE "

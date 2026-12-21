@@ -997,7 +997,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "BaxterKing": {"k": "Lead and lag length (k)"},
     "NearestNeighbours": {"k": "Neighbours (k)"},
     "NearestNeighboursClassifier": {"k": "Neighbours (k)"},
-    "RaceLearners": {"tune_cv": "Tune by", "retune_every": "Re-tune every", "score": "Ranked by"},
+    "RaceLearners": {"tune_cv": "Tune by", "retune_every": "Re-tune every", "score": "Ranked by", "tune_block": "Block",
+                     "tune_block_rule": "Automatic block", "tune_held_out": "Held out", "tune_draws": "Draws"},
     "TuneLearner": {"formula": "Equation", "grid": "Settings to search", "method": "Learner", "method_settings": "Other settings of the learner",
                     "score": "Ranked by"},
     "SupportVectorMachine": {"C": "Cost of errors (C)", "epsilon": "Tube half-width (epsilon)", "gamma": "Kernel scale (gamma)",
@@ -1232,7 +1233,8 @@ CHOICE_LABELS["families"] = CHOICE_LABELS["family"]
 COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
     "FitBridge": {"fill": {"ar": "each indicator alone (AR)", "var": "indicators together (VAR)"}},
     "LoadExampleCorpus": {"example_name": {"fictional_mpc": "Bank of Meridia (a fictional central bank)"}},  # pymetrix-text
-    "RaceLearners": {"score": {"rmse": "RMSE", "crps": "CRPS", "log_score": "log score"}},
+    "RaceLearners": {"score": {"rmse": "RMSE", "crps": "CRPS", "log_score": "log score"},
+                     "tune_block_rule": {"cube_root": "cube root", "politis_white": "Politis-White"}},
     "TuneLearner": {"block_rule": {"cube_root": "cube root", "politis_white": "Politis-White"},
                     "method": {"RandomForest": "random forest", "ExtraTrees": "extra trees", "DecisionTree": "decision tree",
                                "GradientBoosting": "boosted trees", "LightGBM": "LightGBM", "XGBoost": "XGBoost", "NeuralNetwork": "neural network",

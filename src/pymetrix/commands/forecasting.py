@@ -909,8 +909,9 @@ class RaceLearners(Command):
     Each row of Learners names a learner, its method and, optionally, its settings (e.g. trees=200, seed=1); least
     squares (OLS) with no settings is the plain fit. A setting given a list of values (alpha=[0.01, 0.1, 1],
     l1_ratio=[0.2, 0.8]) is searched instead: at every origin the learner's settings are chosen again by
-    cross-validation on the periods up to it (Tune by: expanding windows, or the block bootstrap for learners), as in
-    Estimate → Settings search…, so the record never uses settings chosen with later data; Re-tune every searches at
+    cross-validation on the periods up to it (Tune by: expanding windows, the circular block bootstrap, or IMFNow's
+    held-out blocks, with Block, Automatic block, Held out and Draws as in Estimate → Settings search…; a penalised
+    regression is still tuned on expanding windows), so the record never uses settings chosen with later data; Re-tune every searches at
     every k-th origin only, keeping the latest choice in between, and Parallel processes runs the searches at once. Every learner is re-estimated at each origin from First origin to
     Last origin and forecasts up to Horizon periods ahead; they are ranked at Horizon on the targets all of them
     forecast (Ranked by: the RMSE, or the mean CRPS or log score of the forecast densities, with both shown), beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
@@ -969,6 +970,16 @@ class RaceLearners(Command):
     tune_cv: Annotated[Literal["expanding", "block_bootstrap", "block_holdout"], Widget("choice", advanced=True,
                        help="how learners with settings given as lists are judged at each origin: expanding windows, the "
                             "circular block bootstrap, or IMFNow's held-out blocks (the last two for learners only)")] = "expanding"
+    tune_block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
+                                      empty="Automatic", help="periods in each block; 0: chosen by Automatic block")] = 0
+    tune_block_rule: Annotated[Literal["cube_root", "politis_white"], Widget(
+        "choice", advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
+        help="with Block 0: about the cube root of each search's periods, or the Politis-White length of the outcome over them "
+             "(as IMFNow)")] = "cube_root"
+    tune_held_out: Annotated[int, Widget("number", min=1, max=100, advanced=True, show_if=("tune_cv", ("block_holdout",)),
+                                         help="periods held out at the start of the drawn block (at most a block)")] = 4
+    tune_draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
+                                      help="the bootstrap samples each combination of settings is judged on")] = 50
     retune_every: Annotated[int, Widget("number", min=1, max=100, advanced=True,
                                         help="search the listed settings at every this-many origins, keeping the latest choice in "
                                              "between (1: at every origin)")] = 1
@@ -1049,8 +1060,6 @@ class RaceLearners(Command):
             for label, method, settings in self._rows():
                 if _split_settings(settings)[1] and method == "OLS":
                     errors.append(f"{label}: least squares has no settings to search")
-                elif _split_settings(settings)[1] and self.tune_cv != "expanding" and method in ("Ridge", "Lasso", "ElasticNet"):
-                    errors.append(f"{label}: a penalised regression is tuned on expanding windows, not bootstrap blocks")
         return errors
 
     def to_call(self) -> Any:
@@ -1076,6 +1085,14 @@ class RaceLearners(Command):
             more["tune"] = self._tune()
             if self.tune_cv != "expanding":
                 more["tune_cv"] = self.tune_cv
+                if self.tune_block:
+                    more["tune_block"] = self.tune_block
+                elif self.tune_block_rule == "politis_white":
+                    more["tune_block"] = "auto"
+                if self.tune_cv == "block_holdout" and self.tune_held_out != 4:
+                    more["tune_held_out"] = self.tune_held_out
+                if self.tune_draws != 50:
+                    more["tune_draws"] = self.tune_draws
             if self.retune_every != 1:
                 more["retune_every"] = self.retune_every
             if self.workers != 1:
