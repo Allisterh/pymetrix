@@ -114,7 +114,7 @@ class Disaggregate(Command):
         extra: dict[str, Any] = {"rho": self.rho} if self.rho is not None else {}
         if bounds != (0.0, 0.999):
             extra["rho_bounds"] = bounds
-        if self.soft is not None and self.method != "cholette-dagum":  # hidden for Cholette-Dagum: a value left in it is not used
+        if self.soft is not None and self.method in _SOFT_METHODS:  # hidden for the other methods: a value left in it is not used
             extra["soft"] = self.soft
         if self.method == "cholette-dagum":
             if self.lambda_ != 1.0:

@@ -53,18 +53,6 @@
   frequency, duplicate keys) and writes SDMX-CSV 1.0 or 2.0 and SDMX-ML 2.1 or 3.0 (`write_sdmx`), through pysdmx
   (the BIS's library, Apache-2.0). Core's SDMX reading is unchanged; `docs/design/pysdmx-trial.md` compares the two
   and recommends pysdmx in the plugin only.
-**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
-by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
-methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
-does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
-were left out, or cut to whole numbers when the bounds were known only as the program ran), and leave the loop's
-variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
-`params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
-p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
-`sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
-checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
-ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
-Changed and Fixed.
 - **At risk: growth, inflation and unemployment (`at_risk`, `AtRisk`; Estimate → At risk…).** Replaces
   `growth_at_risk` (Removed, below). Quantile projections of a future outcome (averaged over the next h periods,
   `future="average"`, or its value h periods ahead, `"point"`, or the change to it, `"change"`) on today's conditions,
@@ -106,7 +94,12 @@ p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred
 `sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
 checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
 ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter. See
-Changed and Fixed.
+Temporal disaggregation takes its conversion from the low-frequency series' measure when `conversion=` is not given
+(a stock's last period, a rate's or index's average; flows and series with no measure are still summed): a script
+written by 0.1.0a30's dialog left `conversion` out when it was "sum", so run on a stock or a rate it now gives a
+different series; add `conversion="sum"` to keep the old one (saved projects replay with it). `reconcile` refuses
+chain-linked volumes, and a disaggregation formula with `seasonal()`, `C()` or `fe()`, which those terms were silently
+dropped from, is refused with the reason. See Changed and Fixed.
 
 **Results that change (at risk):** `growth_at_risk` is gone; `at_risk(data, outcome, regressors, ...)` gives the same
 quantile regressions and the same skewed-t fit by default. The skewed t's quantiles, distribution function and expected
@@ -246,17 +239,16 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   expressions are unchanged (`x/0` is inf). An estimated equation's terms keep the note on the difference.
 - **Fernández and Litterman build their covariance in closed form**, without inverting a matrix: the same results
   (still matched to tempdisagg), with Litterman over 360 months about twice as fast and half the memory.
-**Results that change:** `reconcile` refuses components or a total that are chain-linked volumes
-(`Variable.prices` chained), which do not add up; reconcile at current or previous-year prices, then chain-link.
-**Results that change:** `TemporalDisaggregation(conversion=)` now defaults to `None`, the conversion from the
-low-frequency series' `Variable.measure`: a stock is disaggregated so its last month (or quarter) equals the value,
-a rate, index or ratio so its average does, where before every series was summed unless told otherwise. A series with
-no measure (and flows and counts) is still summed, so most calls are unchanged; `provenance.resolved["conversion"]`
-says which rule applied. Scripts written by the dialog keep `conversion='sum'` explicitly. (The design note proposed
-refusing a series with no measure; that would have broken nearly every call, so it is summed, with the reason
-recorded.) `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
-by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
-methods are refused unless rho is fixed.
+- **`reconcile` refuses chain-linked volumes.** Components or a total that are chain-linked volumes
+  (`Variable.prices` chained) do not add up; reconcile at current or previous-year prices, then chain-link.
+- **`TemporalDisaggregation(conversion=)` now defaults to `None`,** the conversion from the
+  low-frequency series' `Variable.measure`: a stock is disaggregated so its last month (or quarter) equals the value,
+  a rate, index or ratio so its average does, where before every series was summed unless told otherwise. A series with
+  no measure (and flows and counts) is still summed, so most calls are unchanged; `provenance.resolved["conversion"]`
+  says which rule applied. Scripts the dialog writes from now on keep `conversion='sum'` explicitly. (The design note proposed
+  refusing a series with no measure; that would have broken nearly every call, so it is summed, with the reason
+  recorded.) Scripts from 0.1.0a30's dialog left `conversion` out when it was "sum"; on a stock or a rate they
+  now give a different series unless `conversion="sum"` is added.
 
 ### Fixed
 
