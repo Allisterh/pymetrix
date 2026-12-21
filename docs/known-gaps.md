@@ -423,8 +423,8 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key), the Philadelphia Fed's Real-Time Data
   Set for Macroeconomists (`philly://ROUTPUT`, no key), the ECB's Real-Time Database for the euro area
   (`ecb-rtd://Q.S0.S.G_GDPM_TO_C.E`, no key), the OECD's revisions database (`oecd-rev://USA.Q.B1GQ_Q`, no key),
-  the Bundesbank's real-time data for Germany (`bbk-rt://Q.DE.Y.A.AG1.CA010.A.I`, no key) and the ONS's revisions
-  triangles (`ons-rt://ABMI`, no key), several series in turn and with an on-disk cache (a day for
+  the Bundesbank's real-time data for Germany (`bbk-rt://Q.DE.Y.A.AG1.CA010.A.I`, no key), the ONS's revisions
+  triangles (`ons-rt://ABMI`, no key) and the Bank of Canada's real-time data (`boc-rt://GDP`, no key), several series in turn and with an on-disk cache (a day for
   every vintage, for good for past ones; listed and cleared by function, with a size limit for the session only, not a
   saved setting, and nothing in the app). The RTDSM reader was written from the Bank's documentation without
   reaching its site: the workbooks' address (`pymetrix.ext.philly.WORKBOOK`, which can be changed), their layout (a
@@ -458,7 +458,10 @@ an audit of the nowcasting workflow against central-bank practice):
   .xls workbooks only (workforce jobs, unit labour costs, labour productivity, regional household income), are not
   read. Only the latest edition is read (an older one, some of them .xls workbooks, is not), found as the first the
   dataset's page lists; the values are as the ONS rounds them, mostly growth rates, and each vintage is dated its
-  month's last day. A triangle's layout was learnt from its latest workbook; one the ONS changes may need its
+  month's last day. The Bank of Canada's real-time data are its staff's, kept with each quarterly projection and
+  published with a five-year lag (to 2019Q4 now): its forecasts are not read (only each projection's history is),
+  the day of a projection is not given (its quarter's last day is used), and the values are as the staff kept them,
+  not converted (rates as fractions, each vintage's base). A triangle's layout was learnt from its latest workbook; one the ONS changes may need its
   `Triangle` (workbook, sheet) changed. There is no concurrent seasonal adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is

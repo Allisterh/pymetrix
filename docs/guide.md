@@ -2111,6 +2111,8 @@ de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")      # the Bundesbank's re
 Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # the vintage in force that day; none: the latest
 uk = read_vintages("ons-rt://ABMI")                         # the ONS's revisions triangle: UK quarterly GDP growth
 Dataset.read("ons-rt://MGDP?vintage=2020-06-30")            # monthly GDP growth as published in June 2020
+ca = read_vintages("boc-rt://GDP")                          # the Bank of Canada's real-time data: Canada's real GDP
+Dataset.read("boc-rt://PCPI?vintage=2009-03-31")            # the CPI as the Bank's staff had it in 2009Q1
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
 clear_vintage_cache(older_than=30)            # forget copies over 30 days old (series="GDPC1": one series')
 configure_vintage_cache(max_mb=200)           # a size limit for the session, the oldest copies going first
@@ -2220,6 +2222,17 @@ the triangle, named by the month it was published; the ONS gives no day, so it i
 the OECD's editions are. The values are as the ONS rounds them (GDP's growth to one decimal), each triangle's units given; the
 triangles' summary rows, revisions and significance tests are left out, since `revision_analysis` gives them. Cached
 for a day with the edition read; `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")` reads the vintage in force on a day.
+`read_vintages("boc-rt://GDP")` reads the Bank of Canada's real-time data, with no key: after each quarterly release
+of the national accounts the Bank's staff project the economy, and each projection keeps the historical data they had
+then (its Staff Economic Projections database, published through Valet a year at a time with a five-year lag). The 22
+variables (`pymetrix.ext.boc_rt.VARIABLES`) are real and nominal GDP and its components, their deflators, the output
+gap, the CPI and core CPI, the unemployment rate, the US dollar exchange rate and the policy and five-year bond rates,
+each from its first projection (GDP 1986Q4, the CPI 1973Q3) to 2019Q4. A projection's periods before its quarter are
+its vintage and its forecasts are left out; the Bank names it by its quarter, prepared around the quarter's end, so it
+is dated the quarter's last day (2009Q2's, with history to 2009Q1, on 2009-06-30). The values are the staff's, which
+may differ slightly from Statistics Canada's releases: levels in millions of dollars at annual rates, deflators and
+indexes on each vintage's base, rates as fractions (0.056 is 5.6 percent). Cached for a day;
+`Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and
 `configure_vintage_cache(max_mb=)` keeps the cache under a size limit for the session (none by default). A `VintageTable` gives each period's first, k-th and latest
 release; with `vintages=` a backtest uses on each day the vintage in force then, recomputing series derived from
@@ -2230,7 +2243,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://` or `ons-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://` or `boc-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).

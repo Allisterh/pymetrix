@@ -8,6 +8,7 @@
     de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I") # the Bundesbank's real-time data: German real GDP (no key)
     us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")         # the OECD's revisions database: monthly editions (no key)
     uk = read_vintages("ons-rt://ABMI")                   # the ONS's revisions triangle: UK quarterly GDP growth (no key)
+    ca = read_vintages("boc-rt://GDP")                    # the Bank of Canada's real-time data: Canada's real GDP (no key)
     read_vintages("GDPC1", refresh=True)                 # ask ALFRED again rather than use the cached copy (cache=False: no cache)
     vintage_cache_info()                                 # what is kept: series, window, when fetched, size
     clear_vintage_cache(older_than=30)                   # forget copies fetched over 30 days ago (series=: one series')
@@ -76,6 +77,12 @@ gives quarterly GDP growth as published every month since 1992 (``ABMI_ANNUAL``,
 published and dated that month's last day (the latest, read before its month ends: the day it was read). No key is
 needed; the workbook's vintages are kept in the same cache for a day, with the edition read and the ONS's terms.
 
+The Bank of Canada's real-time data (``pymetrix.ext.boc_rt``) are the historical data kept with each of its staff's
+quarterly projections, published with a five-year lag: ``read_vintages("boc-rt://GDP")`` gives Canada's real GDP as
+the staff had it each quarter since 1986 (``PCPI``, ``URATE`` and the others in ``boc_rt.VARIABLES``). A projection's
+periods before its quarter are its vintage (the forecasts are left out), dated the quarter's last day. No key is
+needed; the answer is kept in the same cache for a day, with the Bank's terms.
+
 Revision analysis follows Mankiw and Shapiro (1986) and Aruoba (2008): with ``r = final - first`` the revision,
 "news" says the first release is an efficient forecast of the final value, so ``r`` is unrelated to the first release
 (``r = a + b*first + e``, a = b = 0); "noise" says the first release is the final value measured with error, so ``r``
@@ -100,7 +107,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
-from .errors import DataError, SpecificationError
+from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
 
 if TYPE_CHECKING:
@@ -554,7 +561,10 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     terms. An address ``oecd-rev://KEY`` (e.g. "oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions database, with no key: every monthly edition since 1999,
     each dated the last day of its month, named by the key (usa_q_b1gq_q). An address ``ons-rt://NAME`` (ABMI,
     MGDP, IOP, CA_BALANCE, ... as in ``ons_rt.TRIANGLES``) reads the ONS's revisions triangles, with no key: each vintage dated the last day
-    of the month it was published, named as the triangle (abmi). A list may mix FRED IDs and addresses."""
+    of the month it was published, named as the triangle (abmi). An address ``boc-rt://CODE`` (GDP, PCPI, URATE, ... as in
+    ``boc_rt.VARIABLES``) reads the Bank of Canada's real-time data, with no key: the history kept with each of its
+    staff's quarterly projections, dated the quarter's last day, named as the variable (gdp). A list may mix FRED IDs
+    and addresses."""
     if not isinstance(series, str):
         ids = [str(s) for s in series]
         if not ids:
@@ -572,6 +582,65 @@ def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = 
     return _read_one(series, vintages, start, end, api_key, cache, refresh)[0]
 
 
+def _read_boc_rt(source: str, vintages: Sequence[Any] | None, start: Any, end: Any, cache: bool,
+                 refresh: bool) -> tuple[VintageTable, bool]:
+    """One variable's vintages in the Bank of Canada's staff projections (``boc-rt://GDP``), and whether the Bank was
+    asked (not a cached copy).
+
+    The Bank gives every projection in one answer, so their historical data (vintage, period, value) are cached as
+    ALFRED's answers are, for a day; the vintages chosen (``vintages``) are taken from them, each the projection in
+    force on that day (a projection dated its quarter's last day)."""
+    from .ext import boc_rt
+    from .ext.connectors import _ident
+
+    code, _query = boc_rt.address(source)
+    canonical = f"boc-rt://{code}"
+    window = (EARLIEST, LATEST)  # every vintage: the Bank answers with all of them
+    url = boc_rt.GROUP.format(code=code.lower())
+    cache_key = canonical.upper()
+    use = _cache_on(cache)
+    found = _from_cache(cache_key, window, url) if use and not refresh else None
+    if found is not None:
+        rows, fetched = found
+        cached = f"a cached copy of the Bank of Canada's answer (fetched {fetched}; {_cache_path(cache_key, window).name})"
+        asked = False
+    else:
+        try:
+            content = boc_rt.download(url)
+        except ConnectionError as exc:
+            raise VintageError(f"the Bank of Canada's staff projections could not be read for {code}: {exc}") from None
+        try:
+            rows = boc_rt.parse_projections(content, code)
+        except NotFoundError as exc:
+            raise VintageError(str(exc)) from None
+        fetched, cached, asked = datetime.now().isoformat(timespec="seconds"), "", True
+        if use and rows:
+            _to_cache(cache_key, window, url, rows, fetched, "", series=canonical)
+    try:
+        values = boc_rt.projections_table(rows, code)
+    except Exception as exc:  # noqa: BLE001 - no vintages: said as a VintageError, as for ALFRED
+        raise VintageError(str(exc)) from None
+    quarters = sorted({str(r["vintage"]) for r in rows}, key=lambda q: pd.Period(q, freq="Q"))
+    chosen = sorted({_day(v) for v in vintages}) if vintages else []
+    if chosen:  # each day: the projection then in force (all missing before the first)
+        cols = {}
+        for day in chosen:
+            live = [c for c in values.columns if c <= day]
+            cols[day] = values[live[-1]] if live else pd.Series(np.nan, index=values.index)
+        values = pd.DataFrame(cols)
+    if start is not None or end is not None:
+        periods = values.index
+        lo = pd.Period(str(start), freq=periods.freq) if start is not None else periods[0]
+        from ._calendar import span_end
+        hi = span_end(end, periods.freq) if end is not None else periods[-1]
+        values = values.loc[(values.index >= lo) & (values.index <= hi)]
+    which = (f"projections in force on {', '.join(str(c.date()) for c in chosen)}" if chosen else
+             f"every projection, {quarters[0]} to {quarters[-1]}")
+    note = (f"{boc_rt.SOURCE}: {code} ({which}; each projection's history, its forecasts left out, dated its "
+            f"quarter's last day)")
+    return VintageTable(_ident(code), values, note, fetched, cached, boc_rt.VARIABLES[code].units, boc_rt.TERMS), asked
+
+
 def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any, api_key: str | None, cache: bool,
               refresh: bool) -> tuple[VintageTable, bool]:
     """One series' vintages, and whether ALFRED was asked (not a cached copy)."""
@@ -585,6 +654,8 @@ def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any,
         return _read_oecd_rev(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("ons-rt://"):
         return _read_ons_rt(str(series).strip(), vintages, start, end, cache, refresh)
+    if str(series).strip().lower().startswith("boc-rt://"):
+        return _read_boc_rt(str(series).strip(), vintages, start, end, cache, refresh)
     from .connectors import redact
     from .ext.connectors import _from_dates, _ident
 

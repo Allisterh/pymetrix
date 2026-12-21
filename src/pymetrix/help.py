@@ -1736,7 +1736,9 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     growth as published every month since 1992 (ABMI_ANNUAL annual growth, MGDP and MGDP_3M monthly GDP's growth since
     2018; the ONS's other triangles, from GDP's components and the balance of payments to production, the labour
     market, earnings and migration, by the names in pymetrix.ext.ons_rt.TRIANGLES), each vintage dated the last day of
-    the month it was published. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
+    the month it was published. read_vintages("boc-rt://GDP") reads the Bank of Canada's real-time data (no key):
+    the history kept with each of its staff's quarterly projections, five years behind (GDP, the CPI, the
+    unemployment rate and others in pymetrix.ext.boc_rt.VARIABLES), each dated its quarter's last day. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
     Mankiw and Shapiro's two views of them: news (the first release is an efficient forecast, so the revision is
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
@@ -2109,7 +2111,8 @@ add_topic("data-connectors", "Data connectors", """
     Real-Time Database for the euro area (ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31), oecd-rev:// for the
     OECD's revisions database (oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31), bbk-rt:// for the Bundesbank's
     real-time data for Germany (bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31), ons-rt:// for
-    the ONS's revisions triangles (ons-rt://ABMI?vintage=2009-01-31), worldbank:// for the World Bank's
+    the ONS's revisions triangles (ons-rt://ABMI?vintage=2009-01-31), boc-rt:// for the Bank of
+    Canada's real-time data (boc-rt://GDP?vintage=2009-06-30), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
     Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
     Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the

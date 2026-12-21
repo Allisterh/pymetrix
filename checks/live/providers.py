@@ -299,6 +299,16 @@ def ons_rt_labour() -> str:
     return msg
 
 
+def boc_rt_read() -> str:
+    data = _read("boc-rt://GDP?vintage=2009-06-30")  # Canada's real GDP as the Bank's staff had it in 2009Q2
+    msg = expect_series(data, names=["gdp"], freq="Q", low=300_000, high=2_000_000, min_obs=100, fields=("label", "source", "units"))
+    quarter = data.variables["gdp"].extra.get("boc_projection")
+    expect(quarter == "2009Q2", f"the projection in force on 2009-06-30 is {quarter}, expected 2009Q2")
+    last = str(data.frame["gdp"].dropna().index.max())
+    expect(last == "2009Q1", f"the projection of 2009Q2 has history to {last}, expected 2009Q1 (its forecasts left out)")
+    return msg
+
+
 def philly_catalogue() -> str:
     found = _search("philly", "real output")
     expect_found(found, "ROUTPUT", "the RTDSM catalogue's search for 'real output'")
@@ -318,6 +328,7 @@ CHECKS: list[Check] = [
     Check("dbnomics", "DBnomics", "catalogue search and dimensions of ECB/EXR", dbnomics_search),
     Check("canada", "Statistics Canada", "read statcan://v41690973 (CPI, 2023)", statcan_read),
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
+    Check("canada", "Bank of Canada", "read boc-rt://GDP?vintage=2009-06-30", boc_rt_read),
     Check("ecb", "ECB", "read ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31", ecb_rtd_read),
     Check("bbk", "Bundesbank", "read bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31", bbk_rt_read),
     Check("bbk", "Bundesbank", "read_vintages of bbk-rt://Q.DE.Y.A.AG1.CA010.A.I on two days", bbk_rt_vintages),
@@ -332,6 +343,6 @@ CHECKS: list[Check] = [
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
                 "boc": "canada", "philly": "philly", "ecb-rtd": "ecb",
-                "bbk-rt": "bbk", "oecd-rev": "oecd", "ons-rt": "ons"},
+                "bbk-rt": "bbk", "oecd-rev": "oecd", "ons-rt": "ons", "boc-rt": "canada"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly"},
 }

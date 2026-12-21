@@ -152,6 +152,13 @@ without an intercept. See Changed and Fixed.
   earnings and migration, triangles of one dataset sharing one download. The latest edition's workbook, which holds every vintage, is found from the dataset's page;
   each vintage is dated the last day of the month it was published. `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")`
   reads the vintage in force on a day; cached for a day; Vintages from ALFRED… takes an `ons-rt://` address.
+- **Canadian vintages from the Bank of Canada's real-time data.** `read_vintages("boc-rt://GDP")` reads the
+  historical data kept with each of the Bank's staff projections (its Staff Economic Projections database, through
+  Valet, published with a five-year lag), with no key, into the same `VintageTable`: 22 variables, from real and
+  nominal GDP and its components to the CPI, the unemployment rate and interest rates, each quarterly since the 1970s
+  or 1980s. Each projection's forecasts are left out and it is dated its quarter's last day.
+  `Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day; cached for a day; Vintages from
+  ALFRED… takes a `boc-rt://` address.
 
 - **A newer version, in the app:** once a day, when it opens, the desktop app asks pypi.org in the background whether
   a newer pymetrix or installed plugin is out (only the plain request for each package's page: nothing about you or

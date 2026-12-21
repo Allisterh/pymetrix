@@ -630,5 +630,6 @@ from . import philly  # noqa: E402,F401  (philly://: the Philadelphia Fed's Real
 from . import ecb_rtd  # noqa: E402,F401  (ecb-rtd://: the ECB's Real-Time Database for the euro area)
 from . import bbk_rt  # noqa: E402,F401  (bbk-rt://: the Bundesbank's real-time data for Germany)
 from . import oecd_rev  # noqa: E402,F401  (oecd-rev://: the OECD's revisions database, monthly editions since 1999)
-from . import ons_rt  # noqa: E402,F401  (ons-rt://: the ONS's revisions triangles for UK GDP)
+from . import ons_rt  # noqa: E402,F401  (ons-rt://: the ONS's revisions triangles)
+from . import boc_rt  # noqa: E402,F401  (boc-rt://: the Bank of Canada's real-time data, its staff projections' history)
 from . import catalogues  # noqa: E402,F401  (their catalogues, for Data → Get data…: pymetrix.catalogues)
