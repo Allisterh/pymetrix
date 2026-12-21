@@ -351,6 +351,10 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 
 ### Fixed
 
+- **A penalised fit with no residual degrees of freedom no longer fails.** An elastic net (or another penalised
+  learner) keeping as many coefficients as observations, as in the early windows of a backtest with many regressors,
+  raised `ZeroDivisionError` computing the standard error of the regression; that and the adjusted R-squared are now
+  missing when the residual degrees of freedom are zero or fewer, and the backtest runs.
 - **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
   quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
   on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
