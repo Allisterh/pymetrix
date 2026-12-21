@@ -1278,7 +1278,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.stats.beta.ppf` | and 1 internal helper |
 | `scipy.stats.binom.logpmf` | and 1 internal helper |
 | `scipy.stats.chi2.isf` | and 2 internal helpers |
-| `scipy.stats.chi2.ppf` | Posterior (marginal_likelihood); and 1 internal helper |
+| `scipy.stats.chi2.ppf` | Posterior (marginal_likelihood); and 2 internal helpers |
 | `scipy.stats.chi2.sf` | ARCH (tests) (run); BreuschGodfrey (tests) (run); BreuschPagan (tests) (run); FactorModel.fit; FisherADF (tests) (run); FittedCoxPH (ph_test); FittedCoxPH (stats); Granger (tests) (run); JarqueBera (tests) (run); LjungBox (tests) (run); ML (estimation methods) (estimate); MinimumDistance (summary); MultiplicativeHeteroskedasticity (estimation methods) (estimate); NeuralNetwork (tests) (run); PooledMeanGroup (hausman); Portmanteau (tests) (run); Sargan (tests) (run); SimulationEstimate (summary); StochasticFrontier (estimation methods) (estimate); StructuralEstimate (summary); VARNormality (tests) (run); Wald (tests) (run); White (tests) (run); c_test; compare; hausman_mcfadden; nested_logit; omitted_variables; roc_compare; spatial_diagnostics; stock_wright; and 20 internal helpers |
 | `scipy.stats.f.isf` | and 1 internal helper |
 | `scipy.stats.f.sf` | BreuschGodfrey (tests) (run); FirstStage (tests) (run); Granger (tests) (run); Wald (tests) (run); omitted_variables; terasvirta; and 5 internal helpers |

@@ -107,7 +107,10 @@
   equation has lags of the target or a transformed left-hand side, feeds its own values forward.
   `fit.forecast(data, span, uncertainty="simulation", draws=, seed=)` (Forecast dialog: Uncertainty: simulation)
   takes the interval and standard error from those paths, at every step of a dynamic forecast, with their mean in
-  `mean`; the forecast stays the posterior mean's path. The default is still the cross-validated RMSE. Experimental.
+  `mean`; the forecast stays the posterior mean's path. The default is still the cross-validated RMSE. The error
+  variance has Chipman, George and McCulloch's prior (3 degrees of freedom, the least-squares residual standard
+  deviation at its 90% quantile, as dbarts), not stochtree's improper default, under which a bootstrap sample that
+  repeats a few periods let the variance fall to zero and stopped the fit. Experimental.
 
 ### Fixed
 

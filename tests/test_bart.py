@@ -31,10 +31,22 @@ def data():
     return Dataset.from_frame(frame)
 
 
+def _prior(X, y):
+    """Chipman, George and McCulloch's error-variance prior, by hand: nu = 3, the least-squares residual standard
+    deviation (with a constant) the 90% quantile of sigma, on stochtree's scale (the outcome divided by its sd)."""
+    from scipy.stats import chi2
+
+    Z = np.column_stack([np.ones(len(y)), X])
+    resid = y - Z @ np.linalg.lstsq(Z, y, rcond=None)[0]
+    s2 = resid @ resid / (len(y) - Z.shape[1]) / np.var(y)
+    lam = s2 * chi2.ppf(0.1, 3) / 3
+    return {"sigma2_global_shape": 1.5, "sigma2_global_scale": 3 * lam / 2}
+
+
 def _direct(X, y, trees=30, draws=40, warmup=3, seed=7):
     model = stochtree.BARTModel()
     model.sample(X_train=X, y_train=y, num_gfr=warmup, num_burnin=0, num_mcmc=draws,
-                 general_params={"random_seed": seed, "num_threads": 1},
+                 general_params={"random_seed": seed, "num_threads": 1, **_prior(X, y)},
                  mean_forest_params={"num_trees": trees, "alpha": 0.95, "beta": 2.0, "min_samples_leaf": 5, "max_depth": 10})
     return model
 
@@ -49,7 +61,7 @@ def fit(data):
     return Equation(FORMULA).fit(data, method=BART(folds=4, **SETTINGS))
 
 
-@pytest.mark.reference("BART", ref="stochtree BARTModel, sampled directly with the same settings and seed on the same folds",
+@pytest.mark.reference("BART", ref="stochtree BARTModel, sampled directly with the same settings, error-variance prior (by hand) and seed on the same folds",
                        what="the posterior mean in sample, each window's out-of-sample errors (cross-validated RMSE) and the posterior draws",
                        tol="exact")
 def test_bart_is_stochtree_on_the_same_folds(data, fit):
@@ -235,3 +247,20 @@ def test_too_few_observations_for_the_leaf_size_are_refused_clearly(data):
     with pytest.raises(SpecificationError, match="min_leaf=5 needs more than 10 observations"):
         Equation(FORMULA).fit(Dataset.from_frame(short), method=BART(folds=4, **SETTINGS))
     Equation(FORMULA).fit(Dataset.from_frame(short), method=BART(folds=2, min_leaf=1, **SETTINGS))  # first window of 4: fits
+
+
+def test_rows_repeated_by_a_bootstrap_do_not_collapse_the_error_variance(data):
+    """A few periods repeated (a block bootstrap's sample) let the trees fit every row exactly: under stochtree's
+    improper default prior the error variance fell to zero and stochtree stopped; the proper prior keeps it positive."""
+    from pymetrix.ext.sklearn import refit_errors
+
+    rng = np.random.default_rng(3)
+    X, y = rng.normal(size=(20, 3)), rng.normal(size=20)
+    train = np.repeat([0, 1, 2, 3], 3)  # four periods, each three times
+    with pytest.raises(ValueError, match="global_error_variance"):
+        stochtree.BARTModel().sample(X_train=X[train], y_train=y[train], num_gfr=10, num_burnin=0, num_mcmc=100,
+                                     general_params={"random_seed": 0, "num_threads": 1},
+                                     mean_forest_params={"num_trees": 50, "min_samples_leaf": 1})
+    method = BART(trees=50, min_leaf=1, warmup=10, burn=0, draws=100, seed=0)
+    errors = refit_errors(method, X, y, [(train, np.arange(4, 8))])
+    assert np.isfinite(errors[0]).all()

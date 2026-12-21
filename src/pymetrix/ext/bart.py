@@ -57,6 +57,35 @@ _FOREST_KEYS = ("num_trees", "alpha", "beta", "min_samples_leaf", "max_depth", "
                 "sigma2_leaf_shape", "sigma2_leaf_scale", "keep_vars", "drop_vars", "num_features_subsample")
 
 
+_SIGMA_DF, _SIGMA_QUANTILE = 3.0, 0.9  # Chipman, George and McCulloch (2010), and dbarts' and BART's defaults
+
+
+def _error_variance_prior(X: np.ndarray, y: np.ndarray, standardize: bool) -> dict[str, float]:
+    """The error variance's inverse-gamma prior of Chipman, George and McCulloch (2010): nu = 3 degrees of freedom,
+    scaled so that the residual standard deviation of a least-squares fit (with a constant; the outcome's own when
+    there are too few rows for one, or it fits them exactly) is the prior's 90% quantile of sigma. stochtree's default
+    (shape and scale 0) is improper: when the trees fit the rows exactly, as they can when a bootstrap repeats a few
+    periods, the error variance falls to zero and stochtree stops. On stochtree's scale: the outcome standardised."""
+    from scipy.stats import chi2
+
+    n = len(y)
+    sd = float(np.std(y, ddof=1)) if n > 1 else 0.0
+    estimate = sd
+    if n > X.shape[1] + 1:
+        Z = np.column_stack([np.ones(n), X])
+        resid = y - Z @ np.linalg.lstsq(Z, y, rcond=None)[0]
+        rank = np.linalg.matrix_rank(Z)
+        if n > rank:
+            s = float(np.sqrt(resid @ resid / (n - rank)))
+            estimate = s if s > 1e-8 * max(sd, 1.0) else sd
+    if not estimate > 0:
+        return {}  # a constant outcome: stochtree's own default
+    scale = float(np.std(y))  # stochtree standardises by the standard deviation with divisor n
+    variance = estimate**2 / (scale**2 if standardize and scale > 0 else 1.0)
+    lam = variance * chi2.ppf(1 - _SIGMA_QUANTILE, _SIGMA_DF) / _SIGMA_DF
+    return {"sigma2_global_shape": _SIGMA_DF / 2, "sigma2_global_scale": _SIGMA_DF * lam / 2}
+
+
 class _StochtreeCore:
     """stochtree's ``BARTModel`` as a scikit-learn estimator with ``fit`` and ``predict`` (the posterior mean), its
     settings flat; ``draws(X)`` gives the posterior draws of the regression function (periods x draws). Other
@@ -77,6 +106,9 @@ class _StochtreeCore:
                   **{k: v for k, v in self.other.items() if k in _FOREST_KEYS}}
         general = {"random_seed": int(self.random_seed), "num_threads": int(self.num_threads),
                    **{k: v for k, v in self.other.items() if k not in _FOREST_KEYS}}
+        if "sigma2_global_shape" not in general and "sigma2_global_scale" not in general:
+            general.update(_error_variance_prior(np.asarray(X, dtype=float), np.asarray(y, dtype=float),
+                                                 bool(general.get("standardize", True))))
         if len(y) <= 2 * int(self.min_samples_leaf):  # stochtree's own check, said in pymetrix's terms
             raise SpecificationError(f"BART with min_leaf={int(self.min_samples_leaf)} needs more than "
                                      f"{2 * int(self.min_samples_leaf)} observations in each estimation, counting the "
@@ -144,7 +176,11 @@ class BART:
     draws themselves (``posterior_draws``) give the uncertainty of the regression function and, with the error's,
     of the outcome. Like the other trees it cannot extrapolate beyond the outcomes seen. Judge it, like the other
     learners, by the cross-validated RMSE in the summary (expanding windows, each tested on later periods), which is
-    also the forecast standard error. The same seed gives the same draws.
+    also the forecast standard error. The same seed gives the same draws. The error variance has Chipman, George and
+    McCulloch's prior (three degrees of freedom, the least-squares residual standard deviation at its 90% quantile, as
+    in dbarts and R's BART), not stochtree's improper default, which lets the variance fall to zero when the trees fit
+    every row, as they can on a bootstrap sample that repeats a few periods; ``backend_options`` with
+    ``sigma2_global_shape`` or ``sigma2_global_scale`` replaces it.
     """
 
     maturity: ClassVar[str] = "experimental"
