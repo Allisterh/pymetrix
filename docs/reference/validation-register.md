@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-480 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+489 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -24,6 +24,9 @@ Each row is one test that checks an estimator or function against something outs
 | `ARMA` | hand recursion | dynamic forecast with an unknown last lag | 1e-10 | `tests/test_sweep_numerical.py::test_a_truly_unknown_last_lag_is_forecast_through` |  |
 | `ARMA` | hand recursion | dynamic forecast after a past gap | 1e-10 | `tests/test_sweep_numerical.py::test_an_old_gap_followed_by_complete_data_does_not_change_the_forecast` |  |
 | `ARMA` | statsmodels SARIMAX (equivalent ARMA(2,1) for y, missing data) | dynamic forecast mean and s.e. with ARMA(1,1) errors after gaps | 1e-8 | `tests/test_sweep_numerical.py::test_own_lag_with_arma_errors_and_gaps_matches_sarimax` |  |
+| `at_risk` | atRisk 0.2.0's recorded skewed-t fits (data_param_histo_US), quantiles by sn's qst | the skewed t matched to 5/25/75/95% quantiles | 1e-6 | `tests/test_at_risk.py::test_atrisks_recorded_fits_are_recovered_from_their_quantiles` |  |
+| `at_risk` | statsmodels QuantReg | quantile projections | 1e-6 | `tests/test_at_risk.py::test_the_projections_against_quantreg_and_by_construction` |  |
+| `at_risk` | R sn 2.1.3 (qst, pst, st.cumulants) at atRisk 0.2.0's recorded fits | quantiles, distribution function, shortfall, longrise, moments | 1e-6 | `tests/test_at_risk.py::test_the_skewed_t_against_sn_at_atrisks_recorded_fits` |  |
 | `backtest` | hand calculation | probability bins: forecasts of exactly 0.3, 0.6 and 0.7 fall in the bins they begin (calibration, murphy_decomposition) | 1e-12 | `tests/test_probability_backtests.py::test_forecasts_on_a_bin_edge_fall_in_the_bin_they_begin` |  |
 | `backtest` | hand calculation | Murphy's decomposition of the Brier score (murphy_decomposition, brier_decomposition): reliability, resolution and uncertainty of seven forecasts in two groups | 1e-12 | `tests/test_probability_backtests.py::test_murphys_decomposition_by_hand` |  |
 | `backtest` | hand calculation | Pesaran-Timmermann test undefined when every event forecast is the same (a threshold no forecast crosses) | exact | `tests/test_probability_backtests.py::test_pesaran_timmermann_is_blank_when_every_forecast_is_the_same` |  |
@@ -188,7 +191,6 @@ Each row is one test that checks an estimator or function against something outs
 | `GradientBoosting` | scikit-learn (wrapped), fitted directly | predictions under every setting | 1e-9 | `tests/test_sklearn_plugin.py::test_every_learner_setting_reaches_scikit_learn` | ml |
 | `GradientBoostingClassifier` | scikit-learn (wrapped; SVC calibrated by CalibratedClassifierCV), fitted directly on the same folds and seeds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_classifiers_are_scikit_learn_on_the_same_folds` | ml |
 | `gregory_hansen` | statsmodels adfuller on the residuals at the break chosen; recovery of the break date | ADF statistic and break date | 1e-10 | `tests/test_cointegrating_regression.py::test_gregory_hansen` | arch |
-| `growth_at_risk` | statsmodels QuantReg | quantile projections | 1e-6 | `tests/test_growth_at_risk.py::test_the_projections_against_quantreg_and_by_construction` |  |
 | `Hamilton` | statsmodels OLS of y(t+h) on its lags | cycle | default | `tests/test_filters.py::test_hamilton_is_a_regression` |  |
 | `hausman_mcfadden` | statsmodels MNLogit on the restricted choice set, and spec_hausman | restricted coefficients, standard errors and the statistic | 1e-6 | `tests/test_iia_hausman.py::test_dropping_air_against_statsmodels` |  |
 | `Heckman` | recovery from simulation | ML coefficients, rho and sigma near the true values | 0.08 | `tests/test_limited.py::test_heckman_ml_recovers_a_simulated_selection` |  |
@@ -357,6 +359,7 @@ Each row is one test that checks an estimator or function against something outs
 | `pymetrix_text.tone` | hand count of sentences written to cover prefixes, phrases, negation and overlapping entries | matches by category, words, shares and net tone, with and without negation | exact | `packages/pymetrix-text/tests/test_text_tone.py::test_counts_by_hand` | text |
 | `pymetrix_text.TopicModel` | an LDA corpus simulated with ten known topics (500 documents, seed 1); scikit-learn, tomotopy and gensim (LdaModel) fitted to it | each engine's topics against the true ones, and against each other, matched by the Hungarian assignment on the Hellinger distance | every matched distance under 0.2 (scikit-learn, tomotopy) and 0.35 (gensim) | `packages/pymetrix-text/tests/test_text_topics.py::test_simulated_topics_are_recovered` | text; test only: gensim |
 | `pymetrix_text.TopicModel` | the same fit repeated: twice in one process, in a second process, and from a saved project reopened | topic-term matrix and document shares | 0 (identical) | `packages/pymetrix-text/tests/test_text_topics.py::test_the_same_seed_gives_the_same_topics` | text |
+| `Quantile` | R quantreg 6.1 rq(method = 'br') and rq.fit.fnc | coefficients and objective, unconstrained and constrained | 1e-8 (objective), 1e-6 (coefficients) | `tests/test_at_risk.py::test_the_linear_programme_against_quantreg` |  |
 | `Quantile` | statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int | params.interval, 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit | 1e-7 | `tests/test_interval_critical_values.py::test_intervals_match_statsmodels_conf_int` |  |
 | `Quantile` | statsmodels QuantReg | coefficients and standard errors | default | `tests/test_quantile.py::test_matches_statsmodels` |  |
 | `quantile_process` | statsmodels QuantReg at each quantile, OLS | coefficients and standard errors at each quantile, OLS line, the plotted band | 1e-7 | `tests/test_outside_references.py::test_the_quantile_process_is_quantreg_at_each_quantile` |  |

@@ -2262,7 +2262,7 @@ each of `quantiles` (which must include 0.05, 0.25, 0.75 and 0.95); the indicato
 with `form="umidas"` as each month of the quarter (`gr_m1`, `gr_m2`, `gr_m3`), the missing months forecast first by
 AR models as a bridge does. Put financial conditions in as any indicator (a weekly index such as the NFCI through
 `weekly_to_monthly`). Each quarter's quantiles are sorted where they cross and matched by a skewed t, as
-`growth_at_risk` does (Adrian, Boyarchenko and Giannone 2019): `at_risk()` gives growth at risk and the expected
+`at_risk` does (Adrian, Boyarchenko and Giannone 2019): `at_risk()` gives growth at risk and the expected
 shortfall, `density()` the density, `knot_gap` how closely the skewed t meets the quantiles. In `nowcast_backtest`
 each nowcast keeps its quantiles and skewed t (`densities`); `quantile_scores`, `density_scores` and `pit` score them.
 
@@ -2996,18 +2996,38 @@ lp.fit_smooth(data, penalty=0)          # no penalty: the ordinary local project
 All horizons are estimated together on the periods where every horizon is observed. `order=2` (the default) shrinks
 towards a straight line in the horizon, `order=1` towards a constant.
 
-## Growth at risk
+## At risk: growth, inflation and unemployment
 
 ```python
-gar = growth_at_risk(data, "dlog(gdp)*400", ["nfci", "dlog(gdp)*400"], horizons=(1, 4))
-gar.summary()                      # the quantile regressions: how conditions move each quantile of future growth
+gar = at_risk(data, "dlog(gdp)*400", ["nfci", "dlog(gdp)*400"], horizons=(1, 4))
+gar.summary()                      # the quantile regressions: how conditions move each quantile of the future outcome
 gar.at_risk(4)                     # by period: growth at risk (5%), expected shortfall and the median, a year ahead
-gar.quantiles(4); gar.density("2008Q4", 4); gar.plot()
+gar.risk(4)                        # both tails, expected longrise, downside and upside entropy
+gar.probability(4, below=0)        # the chance of negative average growth over the year
+gar.moments(4); gar.term_structure("at risk"); gar.quantiles(4); gar.density("2008Q4", 4); gar.plot()
+gar.predictive("2008Q4", 4)        # the fitted distribution itself (a Predictive): quantile, cdf, pdf, crps, sample
 ```
 
-Future growth (averaged over the next h periods) is regressed on today's conditions at the 5%, 25%, 50%, 75% and 95%
-quantiles; each period's predicted quantiles are matched by a skewed t (Adrian, Boyarchenko and Giannone 2019), which
-gives the whole predictive distribution. **Estimate → VARs and local projections → Growth at risk…** in the app.
+The future outcome (by default averaged over the next h periods; `target="point"` for its value h periods ahead,
+`"change"` for the change to it) is regressed on today's conditions at the 5%, 25%, 50%, 75% and 95% quantiles, sorted
+where they cross; each period's quantiles are matched by a distribution (Adrian, Boyarchenko and Giannone 2019), which
+gives the whole predictive distribution. `fit=` is the skewed t of Azzalini and Capitanio (the default), `"skewnormal"`,
+`"normal"` or `"interpolated"` (the quantiles joined by a monotone spline with normal tails). The distribution is matched
+to the 5, 25, 75 and 95% quantiles by default, or to any four or more of those estimated (`quantiles=(0.1, 0.25, 0.5,
+0.75, 0.9)` gives the IMF's 10/25/75/90). `tail=` picks what `at_risk()` reports: `"lower"` (growth), `"upper"`
+(unemployment) or `"both"` (inflation).
+
+Inflation at risk usually constrains the regressions: `restrictions="lag + expectations = 1"` and
+`bounds={"lag": (0, 1), "expectations": (0, 1)}` solve each quantile regression exactly as a linear programme with
+those constraints (the standard errors are not adjusted for them; bootstrap for bands). `mode={"latest": 2.0}` holds
+the latest period's mode at a value (a scenario's central path).
+
+`bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (at least the horizon) and
+refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` give percentile bands. `gar.backtest(data,
+("2005Q1", "2019Q4"))` refits at each origin on what was known then (or a rolling `window=`) and scores each predictive
+distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
+the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
+tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
 
 ## Bayesian single equations
 

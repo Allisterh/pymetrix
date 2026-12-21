@@ -38,6 +38,13 @@ Bayesian VAR: Minnesota prior with tightness 0.2 and lag decay 2, in conjugate
 form, as in Giannone, Lenza and Primiceri; other packages' Minnesota priors differ
 in their scaling, so compare hyperparameters with care.
 
+At risk (at_risk): the 5% quantile (Adrian, Boyarchenko and Giannone), quantile
+regressions at 5, 25, 50, 75 and 95 per cent, and a skewed t matched to the 5, 25,
+75 and 95 per cent ones by least squares, as R's atRisk (whose shape is bounded in
+[-1, 1]; ours is not). Bootstrap bands: 999 block-bootstrap draws, blocks of the
+horizon or 4 periods if longer, 90 per cent percentile bands; Adrian, Grinberg,
+Liang and Malik use 10,000 draws (Bootstrap("block", draws=10000)).
+
 Coefficient tests: t distributions for single-equation least squares; normal (z)
 for systems, GMM and maximum likelihood. Intervals and bands are 95 per cent unless
 stated (fan charts 30, 60 and 90).
@@ -51,3 +58,4 @@ stated (fan charts 30, 60 and 90).
 - Trend-cycle filters
 - Seasonal adjustment and calendar effects
 - Bayesian VARs
+- At risk: growth, inflation and other variables at risk

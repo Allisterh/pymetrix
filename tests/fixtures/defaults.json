@@ -88,6 +88,14 @@
   "steps": -1,
   "tab": "Graph"
  },
+ "command pymetrix:backtest_at_risk (schema 1)": {
+  "data": "data",
+  "first": "<required>",
+  "last": "<required>",
+  "model": "<required>",
+  "name": "atrisk_backtest",
+  "window": 0
+ },
  "command pymetrix:backtest_nowcasts (schema 1)": {
   "after": 30,
   "before": 180,
@@ -955,15 +963,21 @@
   "panel": "<required>",
   "slow": ""
  },
- "command pymetrix:fit_growth_at_risk (schema 2)": {
+ "command pymetrix:fit_growth_at_risk (schema 3)": {
+  "bounds": "",
   "data": "data",
+  "draws": 0,
   "end": "",
-  "growth": "<required>",
+  "fit": "skewt",
   "horizons": "1, 4",
   "name": "gar",
+  "outcome": "<required>",
   "quantiles": "0.05, 0.25, 0.5, 0.75, 0.95",
   "regressors": "<required>",
-  "start": ""
+  "restrictions": "",
+  "start": "",
+  "tail": "lower",
+  "target": "average"
  },
  "command pymetrix:fit_interactive_fe (schema 1)": {
   "bias_correction": false,
@@ -2799,8 +2813,11 @@
  "methods quantile": {
   "backend_options": "{}",
   "bandwidth": "hsheather",
+  "bounds": null,
   "kernel": "epa",
   "q": 0.5,
+  "restrictions": "()",
+  "solver": "statsmodels",
   "vcov": "robust"
  },
  "methods robust": {

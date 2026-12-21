@@ -1,0 +1,735 @@
+"""Any variable at risk: quantile projections of a future outcome on today's conditions, the predictive distribution
+fitted to each period's quantiles, and the tail measures it gives (Adrian, Boyarchenko and Giannone 2019; López-Salido
+and Loria 2020; Adrian, Grinberg, Liang and Malik 2018).
+
+    gar = at_risk(data, "dlog(gdp)*400", ["nfci", "dlog(gdp)*400"], horizons=(1, 4))       # growth at risk
+    gar.summary()                    # each horizon's quantile regressions: how conditions move each quantile
+    gar.quantiles(4)                 # by period: the predicted 5%, 25%, 50%, 75% and 95% quantiles, four quarters out
+    gar.at_risk(4); gar.plot()       # growth at risk (the 5% quantile) and expected shortfall, from the skewed t
+    gar.risk(4)                      # both tails: at-risk quantiles, shortfall, longrise, downside and upside entropy
+    gar.term_structure()             # the 5% quantile by horizon and period
+    iar = at_risk(data, "pch(cpi, 4)", ["infl_lag4", "infl_lte", "gz"], horizons=(4,), tail="both",
+                  restrictions="infl_lag4 + infl_lte = 1", bounds={"infl_lag4": (0, 1), "infl_lte": (0, 1)})
+    iar.probability(4, below=1.0, above=3.0)          # P(inflation below 1%), P(above 3%), by period
+    gar.backtest(data, ("2000Q1", "2019Q4"))          # out of sample, with each forecast's predictive distribution
+
+**Quantile projections.** For each horizon h and quantile q, the target, by ``target``: the outcome averaged over the
+next h periods, (y_(t+1) + ... + y_(t+h)) / h ("average", Adrian, Boyarchenko and Giannone's); its value h periods
+ahead ("point"); or its change, y_(t+h) - y_t ("change"), is regressed on the ``regressors`` at t by quantile
+regression (Koenker and Bassett). Periods count on the calendar, so a target spanning a missing period is missing. The
+predicted quantiles of each period are put in increasing order where they cross (Chernozhukov, Fernández-Val and
+Galichon's rearrangement). ``restrictions`` and ``bounds`` hold linear equalities and boxes on the coefficients at
+every quantile and horizon (Koenker and Ng 2005, as López-Salido and Loria impose them), by the exact linear programme.
+
+**The predictive distribution.** Each period's predicted quantiles at the ``matched`` levels (by default every
+estimated level but the median: 5%, 25%, 75% and 95% for Adrian, Boyarchenko and Giannone's set; 10%, 25%, 75% and 90%
+for the IMF country tool's) are matched by least squares by the distribution ``fit``: Azzalini and Capitanio's skewed t
+(location, scale, shape and degrees of freedom; the default), the skew normal, the normal, or the quantiles joined by a
+monotone cubic with normal tails ("interpolated"). ``mode`` holds the distribution's mode at a value (a central
+forecast) for chosen periods, as the IMF's country tool can.
+
+**Tail measures** (``risk``), from each period's distribution, with the risk level p (5% by default): the lower and
+upper at-risk quantiles Q(p) and Q(1 - p); expected shortfall, the mean below Q(p), and expected longrise, the mean
+above Q(1 - p); downside and upside relative entropy, -int (log g - log f) f over the values below (above) the median
+of g, where f is the period's distribution and g the unconditional one (the same fit to the target's quantiles with a
+constant alone). ``probability`` gives the chance of falling below or rising above a threshold; ``moments`` the mean,
+standard deviation, skewness and kurtosis; ``term_structure`` any measure by horizon. ``tail`` (lower, upper or both)
+only sets which side ``at_risk`` and the figure show: the whole distribution is always kept.
+
+**Bands.** ``bootstrap=Bootstrap("block", draws=999)`` (or ``"block"``) re-estimates every quantile regression on
+moving blocks of the sample's rows, max(4, h) periods long unless ``block_length`` says otherwise (the overlapping
+targets of h > 1 are correlated up to h - 1 periods); ``bands`` gives the predicted quantiles' bands, ``summary`` the
+coefficients', and ``risk_bands`` the tail measures' for one period.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import pandas as pd
+
+from ._api import api
+from ._calendar import calendar_grid
+from .errors import SpecificationError
+from .output import Table
+from .stats.predictive import MATCHED, Predictive
+
+if TYPE_CHECKING:
+    from .bootstrap import Bootstrap
+    from .data import Dataset
+    from .figures import Figure
+    from .forecasting import Backtest
+
+__all__ = ["AtRisk", "AtRiskBootstrap", "at_risk", "suggested_tail"]
+
+TARGETS = ("average", "point", "change")
+TAILS = ("lower", "upper", "both")
+FITS = ("skewt", "skewnormal", "normal", "interpolated")
+_NPARAMS = {"skewt": 4, "skewnormal": 3, "normal": 2, "interpolated": 4}
+MEASURES = ("lower at risk", "expected shortfall", "upper at risk", "expected longrise", "median", "mean", "sd", "skewness",
+            "kurtosis", "downside entropy", "upside entropy")
+_FIT_FLAG = 0.1  # the Fit view flags a period whose fitted quantiles miss by more than this share of its interquartile range
+
+
+def suggested_tail(outcome: str) -> str:
+    """The tail the At risk dialog suggests for an outcome, from its name: "both" for inflation and prices, "upper" for
+    unemployment, "lower" otherwise (growth, credit, house prices, capital flows). Only a suggestion: a name can mislead."""
+    import re
+
+    text = outcome.lower()
+    if re.search(r"infl|cpi|pce|hicp|deflator|price|prices|\bp\b", text) and not re.search(r"house|home|property|rppi|hpi", text):
+        return "both"
+    if re.search(r"unemp|urate|\bur\b|jobless", text):
+        return "upper"
+    return "lower"
+
+
+def _future(y: pd.Series, h: int, target: str) -> pd.Series:
+    """The target at each t for horizon h, counting calendar periods (a period absent is a gap)."""
+    periods = pd.PeriodIndex(y.index)
+    cal = y.reindex(calendar_grid(periods))
+    if target == "average":
+        out = sum(cal.shift(-k) for k in range(1, h + 1)) / h
+    elif target == "point":
+        out = cal.shift(-h)
+    else:
+        out = cal.shift(-h) - cal
+    return out.reindex(y.index)
+
+
+def _safe_names(regressors: Sequence[str]) -> list[str]:
+    """The coefficient name of each regressor: itself when it is a plain name (so restrictions and bounds can use it),
+    else x0, x1, ... by position."""
+    out: list[str] = []
+    for i, r in enumerate(regressors):
+        name = r if r.isidentifier() and r not in ("future", "const") and r not in out else f"x{i}"
+        out.append(name)
+    return out
+
+
+@dataclass(frozen=True, eq=False)
+class AtRiskBootstrap:
+    """Bootstrap draws of an at-risk model's quantile regressions: for each horizon, an array of draws x levels x
+    coefficients; the regressors at each period (to rebuild the quantiles); and what the bootstrap did."""
+
+    draws: dict[int, np.ndarray] = field(repr=False)
+    design: dict[int, pd.DataFrame] = field(repr=False)  # horizon -> the regressors (with the constant) at each period predicted
+    report: Any = None  # BootstrapReport
+    coverage: float = 0.9
+
+    def __repr__(self) -> str:
+        n = next(iter(self.draws.values())).shape[0] if self.draws else 0
+        return f"<AtRiskBootstrap {n} draws, horizons {tuple(self.draws)}>"
+
+
+@dataclass(frozen=True, eq=False)
+class AtRisk:
+    """Quantile projections of a future outcome, the predictive distribution fitted to each period's quantiles, and its
+    tail measures (see ``pymetrix.quantile_risk``)."""
+
+    dependent: str
+    regressors: tuple[str, ...]
+    horizons: tuple[int, ...]
+    levels: tuple[float, ...]
+    fits: dict[tuple[int, float], Any] = field(repr=False)  # (horizon, quantile) -> FittedEquation
+    predicted: dict[int, pd.DataFrame] = field(repr=False)  # horizon -> period by quantile (rearranged)
+    parameters: dict[int, pd.DataFrame] = field(repr=False)  # horizon -> period by the fitted distribution's parameters
+    target: str = "average"
+    tail: str = "lower"
+    fit: str = "skewt"
+    matched: tuple[float, ...] = MATCHED
+    unconditional: dict[int, Predictive] = field(default_factory=dict, repr=False)  # horizon -> the fit with a constant alone
+    modes: dict[str, dict[int, float]] = field(default_factory=dict, repr=False)  # period -> horizon -> the mode held
+    restrictions: tuple[str, ...] = ()
+    bounds: dict[str, tuple[Any, Any]] | None = None
+    bootstrap: AtRiskBootstrap | None = field(default=None, repr=False)
+    provenance: Any = field(default=None, repr=False)  # data, sample (every horizon's rows) and method
+    _cache: dict[Any, Any] = field(default_factory=dict, repr=False)
+
+    stage = "forecast"
+
+    # -- the distribution
+
+    @property
+    def label(self) -> str:
+        """What the result measures, in words: "growth at risk" style, from the outcome and tail."""
+        side = {"lower": "lower tail", "upper": "upper tail", "both": "both tails"}[self.tail]
+        return f"{self.dependent} at risk ({side})"
+
+    def _h(self, horizon: int | None) -> int:
+        h = self.horizons[-1] if horizon is None else int(horizon)
+        if h not in self.horizons:
+            raise SpecificationError(f"horizon {h} was not estimated; horizons: {', '.join(map(str, self.horizons))}")
+        return h
+
+    def _period(self, frame: pd.DataFrame, period: Any) -> Any:
+        if period is None:
+            return frame.index[-1]
+        p = pd.Period(str(period), freq=frame.index.freq)
+        if p not in frame.index:
+            raise SpecificationError(f"{p} has no prediction (its regressors are missing); the periods are {frame.index[0]} to {frame.index[-1]}")
+        return p
+
+    def quantiles(self, horizon: int | None = None) -> pd.DataFrame:
+        """The predicted quantiles by period (rearranged where they cross)."""
+        return self.predicted[self._h(horizon)]
+
+    def _predictive_row(self, h: int, i: int) -> Predictive:
+        if self.fit == "interpolated":
+            row = self.predicted[h].iloc[i]
+            return Predictive("interpolated", (), tuple(self.levels), tuple(row.to_numpy(float)))
+        return Predictive(self.fit, tuple(self.parameters[h].iloc[i].to_numpy(float)))
+
+    def predictive(self, period: Any = None, horizon: int | None = None) -> Predictive:
+        """The fitted predictive distribution of one period (default: the last) at ``horizon`` (default: the longest)."""
+        h = self._h(horizon)
+        p = self._period(self.predicted[h], period)
+        return self._predictive_row(h, int(self.predicted[h].index.get_loc(p)))
+
+    def predictives(self, horizon: int | None = None) -> pd.Series:
+        """Every period's predictive distribution at ``horizon``."""
+        h = self._h(horizon)
+        return pd.Series([self._predictive_row(h, i) for i in range(len(self.predicted[h]))], index=self.predicted[h].index, name=h)
+
+    def density(self, period: Any = None, horizon: int | None = None, grid: Any = None) -> pd.Series:
+        """The fitted density for one period (default: the last), on ``grid`` (default: 400 points over its 0.1%-99.9% range)."""
+        p = self.predictive(period, horizon)
+        if grid is None:
+            lo, hi = p.quantile(0.001), p.quantile(0.999)
+            pad = 0.1 * (hi - lo)
+            grid = np.linspace(lo - pad, hi + pad, 400)
+        x = np.asarray(grid, float)
+        return pd.Series(p.pdf(x), index=pd.Index(x, name=self.dependent), name="density")
+
+    # -- measures
+
+    def _measure(self, h: int, name: str, level: float) -> pd.Series:
+        key = (h, name, float(level))
+        if key in self._cache:
+            return self._cache[key]
+        dists = self.predictives(h)
+        if name == "lower at risk":
+            values = [d.quantile(level) for d in dists]
+        elif name == "upper at risk":
+            values = [d.quantile(1 - level) for d in dists]
+        elif name == "median":
+            values = [d.quantile(0.5) for d in dists]
+        elif name == "expected shortfall":
+            values = [d.shortfall(level) for d in dists]
+        elif name == "expected longrise":
+            values = [d.longrise(level) for d in dists]
+        elif name in ("mean", "sd", "skewness", "kurtosis"):
+            values = [d.moments()[name] for d in dists]
+        elif name in ("downside entropy", "upside entropy"):
+            g = self.unconditional[h]
+            values = [_entropy(d, g, name.startswith("down")) for d in dists]
+        elif name == "at risk":
+            return self._measure(h, "upper at risk" if self.tail == "upper" else "lower at risk", level)
+        else:
+            raise SpecificationError(f"the measures are {', '.join(MEASURES)} (or 'at risk', the tail's quantile); got {name!r}")
+        out = pd.Series(np.asarray(values, float), index=dists.index, name=name)
+        self._cache[key] = out
+        return out
+
+    def risk(self, horizon: int | None = None, level: float = 0.05) -> pd.DataFrame:
+        """Both tails by period: the median, the lower at-risk quantile (``level``) and the expected shortfall below it,
+        the upper at-risk quantile (1 - ``level``) and the expected longrise above it, and the downside and upside
+        relative entropy against the unconditional distribution."""
+        h = self._h(horizon)
+        names = ("median", "lower at risk", "expected shortfall", "upper at risk", "expected longrise", "downside entropy", "upside entropy")
+        return pd.concat([self._measure(h, n, level) for n in names], axis=1)
+
+    def at_risk(self, horizon: int | None = None, level: float = 0.05) -> pd.DataFrame:
+        """The tail's measures by period: for the lower tail, the at-risk quantile (``level``), the expected shortfall
+        below it and the median; for the upper, the 1 - ``level`` quantile, the expected longrise above it and the
+        median; for both, all five."""
+        h = self._h(horizon)
+        if self.tail == "both":
+            return pd.concat([self._measure(h, n, level) for n in ("lower at risk", "expected shortfall", "upper at risk",
+                                                                    "expected longrise", "median")], axis=1)
+        names = (("lower at risk", "expected shortfall") if self.tail == "lower" else ("upper at risk", "expected longrise"))
+        out = pd.concat([self._measure(h, n, level) for n in (*names, "median")], axis=1)
+        return out.rename(columns={names[0]: "at risk"})
+
+    def probability(self, horizon: int | None = None, below: float | None = None, above: float | None = None) -> pd.DataFrame:
+        """By period, the predictive probability that the target falls below ``below`` and rises above ``above``
+        (López-Salido and Loria's downside and upside risks)."""
+        if below is None and above is None:
+            raise SpecificationError("give below=, above= or both: the thresholds whose probabilities are wanted")
+        dists = self.predictives(horizon)
+        cols = {}
+        if below is not None:
+            cols[f"P(< {below:g})"] = [d.cdf(float(below)) for d in dists]
+        if above is not None:
+            cols[f"P(> {above:g})"] = [1 - d.cdf(float(above)) for d in dists]
+        return pd.DataFrame(cols, index=dists.index)
+
+    def moments(self, horizon: int | None = None) -> pd.DataFrame:
+        """The fitted distribution's mean, standard deviation, skewness and kurtosis (3 for a normal) by period."""
+        h = self._h(horizon)
+        return pd.concat([self._measure(h, n, 0.05) for n in ("mean", "sd", "skewness", "kurtosis")], axis=1)
+
+    def term_structure(self, measure: str = "at risk", level: float = 0.05, period: Any = None) -> pd.DataFrame | pd.Series:
+        """A measure (any of ``risk``'s or ``moments``' columns; "at risk": the tail's quantile) by period and horizon:
+        a frame with a column for each horizon, or, for one ``period``, a series by horizon."""
+        frame = pd.concat({h: self._measure(h, measure, level) for h in self.horizons}, axis=1)
+        frame.columns.name = "horizon"
+        if period is None:
+            return frame
+        return frame.loc[self._period(frame, period)].rename(f"{measure}, {period}")
+
+    def knot_gap(self, horizon: int | None = None) -> pd.DataFrame:
+        """For each period, the largest distance between the fitted distribution's quantile and the predicted one at the
+        matched levels; ``flagged`` where it exceeds a tenth of the period's interquartile range (the fit misses)."""
+        h = self._h(horizon)
+        knots = list(self.matched)
+        dists = self.predictives(h)
+        pred = self.predicted[h]
+        gaps = [float(np.max(np.abs(np.asarray(d.quantile(knots)) - pred.iloc[i][knots].to_numpy(float)))) for i, d in enumerate(dists)]
+        iqr = [float(d.quantile(0.75) - d.quantile(0.25)) for d in dists]
+        out = pd.DataFrame({"knot gap": gaps, "interquartile range": iqr}, index=pred.index)
+        out["flagged"] = out["knot gap"] > _FIT_FLAG * out["interquartile range"]
+        return out
+
+    # -- bands
+
+    def _need_bootstrap(self) -> AtRiskBootstrap:
+        if self.bootstrap is None:
+            raise SpecificationError("no bootstrap was run: give at_risk(..., bootstrap=Bootstrap('block', draws=999)) for bands")
+        return self.bootstrap
+
+    def _draw_quantiles(self, h: int) -> np.ndarray:
+        """Each draw's predicted quantiles: draws x periods x levels, rearranged."""
+        b = self._need_bootstrap()
+        Z = b.design[h].to_numpy(float)
+        return np.sort(np.einsum("pk,dlk->dpl", Z, b.draws[h]), axis=2)
+
+    def bands(self, horizon: int | None = None, coverage: float | None = None) -> pd.DataFrame:
+        """The predicted quantiles' bootstrap bands (percentile, ``coverage``, 90% by default) by period: columns
+        (level, "lower" or "upper")."""
+        h = self._h(horizon)
+        cov = self._need_bootstrap().coverage if coverage is None else float(coverage)
+        sims = self._draw_quantiles(h)
+        lo, hi = np.quantile(sims, [(1 - cov) / 2, (1 + cov) / 2], axis=0)
+        cols = pd.MultiIndex.from_product([list(self.levels), ["lower", "upper"]], names=["quantile", "band"])
+        out = np.empty((sims.shape[1], 2 * len(self.levels)))
+        out[:, 0::2], out[:, 1::2] = lo, hi
+        return pd.DataFrame(out, index=self.predicted[h].index, columns=cols)
+
+    def coefficient_bands(self, coverage: float | None = None) -> pd.DataFrame:
+        """Each coefficient's estimate and bootstrap band by horizon and quantile."""
+        b = self._need_bootstrap()
+        cov = b.coverage if coverage is None else float(coverage)
+        rows = []
+        for h in self.horizons:
+            lo, hi = np.quantile(b.draws[h], [(1 - cov) / 2, (1 + cov) / 2], axis=0)
+            for i, q in enumerate(self.levels):
+                fit = self.fits[(h, q)]
+                for j, name in enumerate(self._shown_names()):
+                    rows.append({"horizon": h, "quantile": q, "coefficient": name, "estimate": float(fit.params.values[j]),
+                                 "lower": float(lo[i, j]), "upper": float(hi[i, j])})
+        return pd.DataFrame(rows).set_index(["horizon", "quantile", "coefficient"])
+
+    def risk_bands(self, horizon: int | None = None, period: Any = None, level: float = 0.05, coverage: float | None = None) -> pd.DataFrame:
+        """The tail measures of one period (default: the last) with their bootstrap bands: the distribution refitted to
+        each draw's quantiles (slow: one fit per draw)."""
+        h = self._h(horizon)
+        b = self._need_bootstrap()
+        cov = b.coverage if coverage is None else float(coverage)
+        p = self._period(self.predicted[h], period)
+        i = int(self.predicted[h].index.get_loc(p))
+        sims = self._draw_quantiles(h)[:, i, :]
+        point = self._predictive_row(h, i)
+        idx = [self.levels.index(m) for m in self.matched]
+        names = ("lower at risk", "expected shortfall", "upper at risk", "expected longrise", "median")
+        values = np.empty((len(sims), len(names)))
+        start = point.params if self.fit != "interpolated" else None
+        for d, row in enumerate(sims):
+            dist = (Predictive("interpolated", (), self.levels, tuple(row)) if self.fit == "interpolated"
+                    else Predictive.fit(self.matched, row[idx], self.fit, start=start))
+            values[d] = [dist.quantile(level), dist.shortfall(level), dist.quantile(1 - level), dist.longrise(level), dist.quantile(0.5)]
+        lo, hi = np.quantile(values, [(1 - cov) / 2, (1 + cov) / 2], axis=0)
+        est = [point.quantile(level), point.shortfall(level), point.quantile(1 - level), point.longrise(level), point.quantile(0.5)]
+        return pd.DataFrame({"estimate": est, "lower": lo, "upper": hi}, index=pd.Index(names, name=f"{p}, h={h}"))
+
+    # -- tables and figures
+
+    def _shown_names(self) -> list[str]:
+        names = list(next(iter(self.fits.values())).params.names)
+        safe = _safe_names(self.regressors)
+        back = dict(zip(safe, self.regressors))
+        return [back.get(n, n) for n in names]
+
+    def summary(self) -> Table:
+        cols, rows = [], []
+        for h in self.horizons:
+            for q in self.levels:
+                cols.append(f"h={h} q={q:g}")
+        names = self._shown_names()
+        for i in range(len(names)):
+            rows.append([float(self.fits[(h, q)].params.values[i]) for h in self.horizons for q in self.levels])
+        target = {"average": "averaged over the next h periods", "point": "h periods ahead", "change": "changed over the next h periods"}[self.target]
+        notes = [f"Quantile regressions of {self.dependent} {target} on {', '.join(self.regressors)} at t; "
+                 f"the predictive distribution: {_FIT_WORDS[self.fit]} matched to the {', '.join(f'{q:g}' for q in self.matched)} quantiles."]
+        if self.restrictions or self.bounds:
+            held = [*self.restrictions, *(f"{lo} <= {n} <= {hi}" for n, (lo, hi) in (self.bounds or {}).items())]
+            notes.append(f"Constrained at every quantile and horizon: {'; '.join(held)} (exact linear programme).")
+        if self.bootstrap is not None:
+            b = self.bootstrap
+            cb = self.coefficient_bands()
+            for i, n in enumerate(names):
+                rows.append([f"[{cb.loc[(h, q, n), 'lower']:.3g}, {cb.loc[(h, q, n), 'upper']:.3g}]" for h in self.horizons for q in self.levels])
+            names = names + [f"{n} ({b.coverage:.0%} band)" for n in names]
+            notes.append(b.report.line if b.report is not None else "Bootstrap bands.")
+        else:
+            notes.append("Robust (kernel) standard errors are in each fit; for h > 1 the overlapping targets make them too narrow: "
+                         "a block bootstrap (bootstrap=) gives honest bands.")
+        return Table(cols, rows, index=names, index_name="", title=f"At risk: quantile projections of {self.dependent}", notes=tuple(notes))
+
+    def plot(self) -> Figure:
+        from .figures import Band, Figure, Line, Panel
+
+        h = self._h(None)
+        q = self.quantiles(h)
+        layers: list[Any] = [Band(q[self.levels[0]], q[self.levels[-1]], f"{self.levels[0]:.0%}-{self.levels[-1]:.0%}"),
+                             Line(q[0.5] if 0.5 in q else self._measure(h, "median", 0.05), "median")]
+        if self.tail in ("lower", "both"):
+            layers.append(Line(self._measure(h, "lower at risk", 0.05), "lower at risk (5%)"))
+        if self.tail in ("upper", "both"):
+            layers.append(Line(self._measure(h, "upper at risk", 0.05), "upper at risk (95%)"))
+        first = Panel(tuple(layers), title=f"Predicted distribution of {self.dependent}, {h} periods ahead")
+        d = self.density(horizon=h)
+        second = Panel((Line(d, f"{self.predicted[h].index[-1]}"),), title="The latest predictive density", xlabel=self.dependent)
+        return Figure((first, second))
+
+    def plot_term_structure(self, measure: str = "at risk", level: float = 0.05) -> Figure:
+        """The measure by horizon at the latest period."""
+        from .figures import Figure, Line, Panel
+
+        s = self.term_structure(measure, level, period=str(self.predicted[self.horizons[-1]].index[-1]))
+        s.index = pd.Index(list(s.index), name="horizon")
+        return Figure((Panel((Line(s.astype(float), measure),), title=f"Term structure: {measure}, {s.name.split(', ')[-1]}", xlabel="horizon"),))
+
+    def to_frame(self, view: str | None = None) -> pd.DataFrame:
+        if view is not None:
+            from .views import _views_to_frame
+
+            return _views_to_frame(self, view)
+        return self.at_risk()
+
+    def __repr__(self) -> str:
+        return f"<AtRisk {self.dependent}, {self.tail} tail, horizons {self.horizons}, {self.fit}>"
+
+    # -- out of sample
+
+    @api("pymetrix:at_risk.backtest")
+    def backtest(self, data: Dataset, origins: Any, window: int | None = None, horizons: Sequence[int] | None = None,
+                 label: str = "") -> Backtest:
+        """Pseudo out-of-sample forecasts: at each origin from ``origins[0]`` to ``origins[1]``, every quantile regression
+        is re-estimated on the targets known by then (expanding, or the last ``window`` of them), and the distribution
+        fitted to the origin's predicted quantiles is scored against what happened (its CRPS, log score and PIT). The
+        forecast is the distribution's median. Returns a ``Backtest``: its ``density_accuracy``, ``pit``, ``berkowitz``,
+        ``losses("crps")`` and comparisons apply, and its rows keep each forecast's ``predictive`` distribution and its
+        quantiles, from which tail coverage follows (the 5% quantile's hits are the PITs below 0.05)."""
+        return _backtest(self, data, origins, window, horizons, label)
+
+
+_FIT_WORDS = {"skewt": "Azzalini and Capitanio's skewed t", "skewnormal": "the skew normal", "normal": "the normal",
+              "interpolated": "a monotone cubic through the quantiles, with normal tails"}
+
+
+def _entropy(f: Predictive, g: Predictive, downside: bool) -> float:
+    """-int (log g - log f) f over the values below (above) the median of g."""
+    from scipy import integrate
+
+    m = g.quantile(0.5)
+
+    def integrand(y: float) -> float:
+        fy = max(float(f.pdf(y)), 1e-300)
+        gy = max(float(g.pdf(y)), 1e-300)
+        return (np.log(gy) - np.log(fy)) * fy
+
+    lo, hi = f.quantile(1e-10), f.quantile(1 - 1e-10)
+    a, b = (min(lo, m), m) if downside else (m, max(hi, m))
+    if a >= b:
+        return 0.0
+    return float(-integrate.quad(integrand, a, b, limit=200)[0])
+
+
+def _fit_distribution(levels: tuple[float, ...], matched: tuple[float, ...], rows: np.ndarray, fit: str,
+                      modes: Mapping[int, float]) -> tuple[np.ndarray, list[str]]:
+    """Each row's distribution parameters (rows x parameters), warm-started from the row before."""
+    idx = [levels.index(m) for m in matched]
+    params, previous = [], None
+    names: list[str] = []
+    for i, row in enumerate(rows):
+        if fit == "interpolated":
+            continue
+        dist = Predictive.fit(matched, row[idx], fit, start=previous, mode=modes.get(i))
+        previous = None if i in modes else dist.params
+        params.append(dist.params)
+        names = list(dist.names)
+    if fit == "interpolated":
+        return np.empty((len(rows), 0)), names
+    return np.asarray(params, float), names
+
+
+def _mode_rows(mode: Any, index: pd.PeriodIndex, h: int) -> dict[int, float]:
+    """The rows whose mode is held at horizon h: ``mode`` maps a period (or "latest") to a value, or to {horizon: value}."""
+    if mode is None:
+        return {}
+    if not isinstance(mode, Mapping):
+        raise SpecificationError("mode is a mapping of period (or 'latest') to the mode's value, or to {horizon: value}")
+    out = {}
+    for key, value in mode.items():
+        p = index[-1] if str(key) == "latest" else pd.Period(str(key), freq=index.freq)
+        if p not in index:
+            raise SpecificationError(f"mode is given for {p}, which has no prediction")
+        if isinstance(value, Mapping):
+            if h not in {int(k) for k in value}:
+                continue
+            value = {int(k): v for k, v in value.items()}[h]
+        out[int(index.get_loc(p))] = float(value)
+    return out
+
+
+@api("pymetrix:at_risk")
+def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Sequence[int] = (1, 4),
+            quantiles: Sequence[float] = (0.05, 0.25, 0.5, 0.75, 0.95), target: str = "average", tail: str = "lower",
+            fit: str = "skewt", matched: Sequence[float] | None = None, restrictions: str | Sequence[str] = (),
+            bounds: Mapping[str, tuple[Any, Any]] | None = None, mode: Any = None, bootstrap: Bootstrap | str | None = None,
+            span: Any = None) -> AtRisk:
+    """Quantile projections of ``outcome`` (its average over each horizon, its value h ahead, or its change: ``target``)
+    on ``regressors`` at t, and the distribution ``fit`` matched to each period's predicted quantiles at ``matched``
+    (default: every level but the median); ``tail`` lower, upper or both sets which side ``at_risk`` and the figure show.
+    ``restrictions`` (e.g. "a + b = 1") and ``bounds`` ({name: (lower, upper)}) constrain the coefficients, which are
+    named by the regressors (x0, x1, ... for one that is an expression). ``mode`` holds the distribution's mode for
+    chosen periods ({period or "latest": value}). ``bootstrap`` ("block", or a ``Bootstrap``; 999 draws by default) adds
+    bands. See ``pymetrix.quantile_risk``."""
+    from ._capture import fit_provenance, names_in
+    from .data import Dataset as _D
+    from .estimation import Equation
+    from .estimation.quantile import Quantile
+
+    regressors = [regressors] if isinstance(regressors, str) else list(regressors)
+    if not regressors:
+        raise SpecificationError("give at least one regressor: the conditions at t that move the quantiles")
+    horizons = tuple(dict.fromkeys(int(h) for h in horizons))
+    levels = tuple(sorted({float(q) for q in quantiles}))
+    if target not in TARGETS:
+        raise SpecificationError(f"target is one of {', '.join(TARGETS)}; got {target!r}")
+    if tail not in TAILS:
+        raise SpecificationError(f"tail is one of {', '.join(TAILS)}; got {tail!r}")
+    if fit not in FITS:
+        raise SpecificationError(f"fit is one of {', '.join(FITS)}; got {fit!r}")
+    if not levels or min(levels) <= 0 or max(levels) >= 1:
+        raise SpecificationError("the quantiles are between 0 and 1")
+    matched = tuple(sorted(float(m) for m in matched)) if matched is not None else tuple(q for q in levels if q != 0.5)
+    if fit == "interpolated":
+        matched = levels
+    missing = [m for m in matched if m not in levels]
+    if missing:
+        raise SpecificationError(f"the matched levels {', '.join(f'{m:g}' for m in missing)} are not among the quantiles estimated")
+    need = _NPARAMS[fit] - (1 if mode is not None and fit != "interpolated" else 0)
+    if len(matched) < need:
+        raise SpecificationError(f"the {_FIT_WORDS[fit]} needs at least {need} matched quantiles; got {len(matched)}"
+                                 + (" (the median is left out by default: give matched=)" if 0.5 in levels else ""))
+    if data.time_axis is None or data.kind != "time_series":
+        raise SpecificationError("at_risk needs time series (panels come later)")
+    if not horizons or min(horizons) < 1:
+        raise SpecificationError("horizons are at least 1 period")
+    restrictions = (restrictions,) if isinstance(restrictions, str) else tuple(restrictions or ())
+    bounds = {str(k): (v[0], v[1]) for k, v in dict(bounds).items()} if bounds else None
+    safe = _safe_names(regressors)
+    if bounds:
+        unknown = [k for k in bounds if k not in safe and k != "const"]
+        if unknown:
+            raise SpecificationError(f"bounds name {', '.join(unknown)}, which are not coefficients; they are const, {', '.join(safe)}")
+    exact = bool(restrictions or bounds)
+    method_args = {"restrictions": restrictions, "bounds": bounds, "solver": "highs"} if exact else {}
+
+    y = data.eval(outcome)
+    X = pd.DataFrame({s: data.eval(p) for s, p in zip(safe, regressors)})
+    full = X.dropna()
+    Z = np.column_stack([np.ones(len(full)), full.to_numpy(float)])
+    fits, predicted, params, uncond, modes_used = {}, {}, {}, {}, {}
+    names: list[str] = []
+    for h in horizons:
+        future = _future(y, h, target)
+        frame = pd.concat([future.rename("future"), X], axis=1)
+        work = _D.from_frame(frame.dropna())
+        eq = Equation(f"future ~ {' + '.join(safe)}")
+        pred = {}
+        for q in levels:
+            f = eq.fit(work, span=span, method=Quantile(q=q, **method_args))
+            fits[(h, q)] = f
+            pred[q] = Z @ f.params.values
+        P = np.sort(np.column_stack([pred[q] for q in levels]), axis=1)
+        predicted[h] = pd.DataFrame(P, index=full.index, columns=list(levels))
+        rows_mode = _mode_rows(mode, pd.PeriodIndex(full.index), h)
+        for i, v in rows_mode.items():
+            modes_used.setdefault(str(full.index[i]), {})[h] = v
+        values, names = _fit_distribution(levels, matched, P, fit, rows_mode)
+        params[h] = pd.DataFrame(values, index=full.index, columns=names or None)
+        # the unconditional distribution: the same fit to the target's quantiles with a constant alone (its sample quantiles)
+        from .estimation.quantile import quantile_lp
+
+        target_rows = fits[(h, levels[0])].resid.index
+        yt = future.reindex(target_rows).to_numpy(float)
+        uq = np.sort([quantile_lp(yt, np.ones((len(yt), 1)), q)[0][0] for q in levels])
+        idx = [levels.index(m) for m in matched]
+        uncond[h] = (Predictive("interpolated", (), levels, tuple(uq)) if fit == "interpolated"
+                     else Predictive.fit(matched, uq[idx], fit))
+
+    boot = None
+    if bootstrap is not None:
+        boot = _bootstrap(fits, levels, horizons, full, safe, exact, bootstrap)
+    used = pd.Index([])
+    samples = {}
+    for h in horizons:
+        rows = fits[(h, levels[0])].resid.index
+        used = used.union(rows)
+        samples[str(h)] = f"{rows[0]} to {rows[-1]}" if len(rows) else "none"
+    method = {"type": "at risk: quantile projections and fitted predictive distributions",
+              "target": {"average": "the outcome averaged over the next h periods", "point": "the outcome h periods ahead",
+                         "change": "the outcome's change over the next h periods"}[target],
+              "projections": "quantile regressions at each horizon" + (" (exact linear programme, constrained)" if exact else " (statsmodels QuantReg)"),
+              "distribution": f"{_FIT_WORDS[fit]} matched to the {', '.join(f'{q:g}' for q in matched)} quantiles",
+              "tail": tail, "samples by horizon": samples}
+    if modes_used:
+        method["modes held"] = modes_used
+    if boot is not None and boot.report is not None:
+        method["bootstrap"] = boot.report.to_dict()
+    spec = {"type": "at risk", "outcome": outcome, "regressors": regressors, "horizons": list(horizons), "quantiles": list(levels),
+            "target": target, "tail": tail, "fit": fit, "matched": list(matched)}
+    if restrictions:
+        spec["restrictions"] = list(restrictions)
+    if bounds:
+        spec["bounds"] = {k: list(v) for k, v in bounds.items()}
+    prov = fit_provenance(spec, data, names_in(data, outcome, *regressors), used, method, span=span,
+                          seed=boot.report.seed if boot is not None and boot.report is not None else None, wraps="pymetrix.at_risk")
+    return AtRisk(outcome, tuple(regressors), horizons, levels, fits, predicted, params, target, tail, fit, matched, uncond,
+                  modes_used, restrictions, bounds, boot, prov)
+
+
+def _bootstrap(fits: Mapping[tuple[int, float], Any], levels: tuple[float, ...], horizons: tuple[int, ...], full: pd.DataFrame,
+               safe: Sequence[str], exact: bool, bootstrap: Any) -> AtRiskBootstrap:
+    from .bootstrap import QuantileProblem, quantile_draws, resolve
+    from .estimation.restrictions import linear_restrictions
+
+    setting = resolve(bootstrap, 999, 0, "block")
+    if setting is None:
+        raise SpecificationError("the bootstrap needs at least one draw")
+    first = fits[(horizons[0], levels[0])]
+    names = list(first.params.names)
+    R = r = None
+    box = None
+    if exact:
+        method = first.method
+        if method.restrictions:
+            R, r, _ = linear_restrictions(list(method.restrictions), names)
+        box = tuple((method.bounds or {}).get(n, (None, None)) for n in names)
+    problems, design = [], {}
+    for h in horizons:
+        f = fits[(h, levels[0])]
+        Xh = f.design.to_numpy(float)
+        yh = (f.fitted + f.resid).to_numpy(float)
+        problems.append(QuantileProblem(yh, Xh, levels, exact, R, r, box, block_length=max(4, h)))
+        design[h] = pd.DataFrame(np.column_stack([np.ones(len(full)), full.to_numpy(float)]), index=full.index, columns=names)
+    kept, report = quantile_draws(problems, setting)
+    draws = {h: np.stack([k[j] for k in kept]) for j, h in enumerate(horizons)}
+    return AtRiskBootstrap(draws, design, report, 0.9)
+
+
+def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, horizons: Sequence[int] | None, label: str) -> Backtest:
+    """See ``AtRisk.backtest``."""
+    from ._capture import data_fingerprint
+    from ._version import __version__
+    from .estimation.quantile import quantile_lp
+    from .estimation.restrictions import linear_restrictions
+    from .forecasting import Backtest, _density_row
+    from .metadata import Provenance
+    from .progress import check, report
+
+    hs = tuple(int(h) for h in (horizons or model.horizons))
+    if not isinstance(origins, (tuple, list)) or len(origins) != 2:
+        raise SpecificationError("origins is (first, last): the periods the forecasts are made from")
+    y = data.eval(model.dependent)
+    safe = _safe_names(model.regressors)
+    X = pd.DataFrame({s: data.eval(p) for s, p in zip(safe, model.regressors)})
+    index = pd.PeriodIndex(X.index)
+    first, last = (pd.Period(str(o), freq=index.freq) for o in origins)
+    points = [p for p in index if first <= p <= last]
+    if not points:
+        raise SpecificationError(f"no period of the data lies between {first} and {last}")
+    if window is not None and int(window) < 10:
+        raise SpecificationError("a rolling window is at least 10 periods")
+    names = ["const", *safe]
+    exact = bool(model.restrictions or model.bounds)
+    R = r = box = None
+    if exact:
+        if model.restrictions:
+            R, r, _ = linear_restrictions(list(model.restrictions), names)
+        box = [(model.bounds or {}).get(n, (None, None)) for n in names]
+    import warnings
+
+    from statsmodels.regression.quantile_regression import QuantReg
+
+    idx = [model.levels.index(m) for m in model.matched]
+    rows, samples = [], {}
+    futures = {h: _future(y, h, model.target) for h in hs}
+    total = len(points) * len(hs)
+    k = 0
+    for o in points:
+        if o not in X.index or X.loc[o].isna().any():
+            continue
+        x0 = np.r_[1.0, X.loc[o].to_numpy(float)]
+        for h in hs:
+            report(k / total, f"origin {o}, horizon {h}")
+            k += 1
+            frame = pd.concat([futures[h].rename("future"), X], axis=1).dropna()
+            known = frame.index <= o - h  # the targets of t end at t + h: known at the origin
+            frame = frame[known]
+            if window is not None:
+                frame = frame.iloc[-int(window):]
+            if len(frame) < len(names) + 5:
+                continue
+            Xe = np.column_stack([np.ones(len(frame)), frame[safe].to_numpy(float)])
+            ye = frame["future"].to_numpy(float)
+            qs = []
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                for q in model.levels:
+                    beta = quantile_lp(ye, Xe, q, R, r, box)[0] if exact else np.asarray(QuantReg(ye, Xe).fit(q=q).params, float)
+                    qs.append(float(x0 @ beta))
+            qs = np.sort(qs)
+            dist = (Predictive("interpolated", (), model.levels, tuple(qs)) if model.fit == "interpolated"
+                    else Predictive.fit(model.matched, qs[idx], model.fit))
+            target = o + h
+            actual = float(futures[h].get(o, np.nan)) if o in futures[h].index else np.nan
+            median = dist.quantile(0.5)
+            sd = dist.moments()["sd"]
+            row = {"origin": str(o), "target": target, "horizon": h, "variable": model.dependent, "forecast": median,
+                   "actual": actual, "error": actual - median, "sd": sd}
+            row.update(_density_row(actual, median, sd, None, dist))
+            row.update({f"q{q:g}": v for q, v in zip(model.levels, qs)})
+            row["predictive"] = dist
+            rows.append(row)
+            samples[f"{o}, h={h}"] = (str(frame.index[0]), str(frame.index[-1]), len(frame))
+        check()
+    if not rows:
+        raise SpecificationError("no origin had enough known targets to re-estimate on")
+    errors = pd.DataFrame(rows)
+    waiting = errors[errors["actual"].isna()]
+    spec = {"what": "AtRisk", "origins": [str(points[0]), str(points[-1])], "horizon": max(hs), "real time": False,
+            "window": f"rolling, {int(window)} periods" if window else "expanding", "target": model.target,
+            "distribution": model.fit, "forecast": "the predictive distribution's median",
+            "outturn": f"the target ({model.target}) computed from the data given", "estimation samples": samples}
+    prov = Provenance(data_vintages={}, spec=spec, method={"type": "pseudo out-of-sample backtest of an at-risk model",
+                                                           "re-estimates": "every quantile regression at each origin and horizon"},
+                      sample=(str(points[0]), str(points[-1])), nobs=len(errors) - len(waiting), dropped=len(waiting),
+                      package_version=__version__, data_fingerprint=data_fingerprint(data, []))
+    return Backtest(errors, label or f"at risk: {model.dependent}", prov)

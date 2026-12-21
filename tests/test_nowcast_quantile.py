@@ -13,7 +13,7 @@ from scipy import integrate
 
 from pymetrix import Dataset, nowcast_backtest
 from pymetrix.errors import PyMetrixError
-from pymetrix.growth_at_risk import skewt_pdf, skewt_quantiles
+from pymetrix.stats.predictive import skewt_pdf, skewt_quantiles
 from pymetrix.nowcast_backtest import NowcastBacktestError
 from pymetrix.nowcast_quantile import QuantileBridge, QuantileNowcast, pinball_loss, skewt_cdf, skewt_crps
 

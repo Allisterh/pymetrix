@@ -1227,7 +1227,7 @@ add_topic("fan-charts", "Fan charts and the balance of risks", """
           "John, S. (1982). The three-parameter two-piece normal family of distributions and its fitting. Communications in Statistics - Theory and Methods 11(8), 879-885.",
           "Wallis, K. F. (1999). Asymmetric density forecasts of inflation and the Bank of England's fan chart. National Institute Economic Review 167, 106-112.",
           "Wallis, K. F. (2004). An assessment of Bank of England and National Institute inflation forecast uncertainties. National Institute Economic Review 189, 64-71."),
-          ("forecast-workflow", "growth-at-risk"))
+          ("forecast-workflow", "at-risk"))
 add_topic("reports", "Reports", """
     A report collects results for others to read: headings and text, tables and
     figures, in Excel, Word or HTML. Each result adds the tables and graph its window
@@ -1812,7 +1812,7 @@ add_topic("nowcasting-models", "Quantile nowcasts, targeted predictors, weekly d
     Growth at risk now. QuantileBridge("gy ~ gr + pmi") estimates several quantiles of quarterly growth by quantile
     regression on the monthly indicators, averaged within each quarter (or each month apart: form="umidas"), the
     quarter's missing months forecast first by AR models. nowcast_quantiles() gives the current quarter's quantiles
-    and the skewed t that passes through the 5%, 25%, 75% and 95% ones, as growth_at_risk does for quarterly data
+    and the skewed t that passes through the 5%, 25%, 75% and 95% ones, as at_risk does for quarterly data
     (Adrian, Boyarchenko and Giannone): growth at risk is its 5% quantile, the expected shortfall the mean below it.
     In nowcast_backtest each nowcast keeps its quantiles, scored by the pinball loss of each quantile (and how often the
     outturn fell below it), the CRPS, the log score and the PITs (uniform when the densities are right).
@@ -1845,7 +1845,7 @@ add_topic("nowcasting-models", "Quantile nowcasts, targeted predictors, weekly d
           "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle regression. Annals of Statistics 32(2), 407-499.",
           "Chan, J. C. C. and Jeliazkov, I. (2009). Efficient simulation and integrated likelihood estimation in state space models. "
           "International Journal of Mathematical Modelling and Numerical Optimisation 1(1-2), 101-120."),
-          ("nowcasting", "nowcast-evaluation", "growth-at-risk", "bayesian-var"))
+          ("nowcasting", "nowcast-evaluation", "at-risk", "bayesian-var"))
 add_topic("component-bridges", "Component bridges: GDP nowcast from its components (GDPNow style)", """
     The Atlanta Fed's GDPNow nowcasts GDP bottom up: each expenditure component (consumption, business and housing
     investment, government, exports and imports, inventories) from its own monthly source data, then added up as the
@@ -2332,10 +2332,17 @@ add_topic("defaults", "Defaults, and other packages' defaults", """
     form, as in Giannone, Lenza and Primiceri; other packages' Minnesota priors differ
     in their scaling, so compare hyperparameters with care.
 
+    At risk (at_risk): the 5% quantile (Adrian, Boyarchenko and Giannone), quantile
+    regressions at 5, 25, 50, 75 and 95 per cent, and a skewed t matched to the 5, 25,
+    75 and 95 per cent ones by least squares, as R's atRisk (whose shape is bounded in
+    [-1, 1]; ours is not). Bootstrap bands: 999 block-bootstrap draws, blocks of the
+    horizon or 4 periods if longer, 90 per cent percentile bands; Adrian, Grinberg,
+    Liang and Malik use 10,000 draws (Bootstrap("block", draws=10000)).
+
     Coefficient tests: t distributions for single-equation least squares; normal (z)
     for systems, GMM and maximum likelihood. Intervals and bands are 95 per cent unless
     stated (fan charts 30, 60 and 90).
-    """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var"))
+    """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var", "at-risk"))
 add_topic("ardl", "ARDL models and the bounds test", """
     An autoregressive distributed lag (ARDL) model regresses a series on its own lags and
     on current and lagged values of other series. Its long-run multipliers, the sums of
@@ -3117,14 +3124,41 @@ add_topic("generalised-impulse-responses", "Generalised impulse responses of non
           "Potter, S. M. (2000). Nonlinear impulse response functions. Journal of Economic Dynamics and Control 24(10), 1425-1446. doi:10.1016/s0165-1889(99)00013-5",
           "Kilian, L. and Lütkepohl, H. (2017). Structural Vector Autoregressive Analysis. Cambridge University Press. doi:10.1017/9781108164818"),
           ("smooth-transition", "markov-switching", "large-and-switching-vars"))
-add_topic("growth-at-risk", "Growth at risk", """
+add_topic("at-risk", "At risk: growth, inflation and other variables at risk", """
     Growth at risk asks how bad growth could be, not only what it is expected to be. Quantile regressions of future
     growth on today's conditions show that tight financial conditions lower the low quantiles of growth much more
     than the median: downside risk moves, while the centre stays put. Matching each period's predicted quantiles with
     a skewed t gives a whole predictive distribution, its 5% quantile (growth at risk) and its expected shortfall.
+
+    The same steps serve any variable: at_risk(data, outcome, regressors, horizons=(1, 4), tail="lower") is growth at
+    risk with outcome "dlog(gdp)*400"; inflation at risk looks at both tails (tail="both"), with lagged inflation and
+    expectations constrained to sum to one (restrictions="infl_lag + infl_exp = 1", bounds={"infl_lag": (0, 1)}), as
+    López-Salido and Loria do; unemployment at risk at the upper tail (tail="upper", target="change"). The target is
+    the outcome averaged over the next h periods ("average"), its value h periods ahead ("point") or its change. The
+    tail only chooses what is shown first: the whole distribution is kept either way.
+
+    For each period: the lower and upper at-risk quantiles; expected shortfall below the lower one and expected
+    longrise above the upper one; downside and upside relative entropy, how much more probability the period's
+    distribution puts in each half than the unconditional distribution does; the probability of falling below or
+    rising above a threshold (P(inflation > 3%)); the mean, spread, skewness and kurtosis; and any of them by horizon
+    (the term structure: near-term gains, medium-term losses). The skewed t can be replaced by the skew normal, the
+    normal or the quantiles joined by a monotone spline (fit="interpolated"), which forces no one shape; the Fit view
+    shows how far each period's fit misses the quantiles. Any four or more quantiles can be matched, such as the
+    IMF's country tool's 10, 25, 75 and 90%.
+
+    The 5% quantile rests on few observations: with 180 quarters, about nine below it. A block bootstrap
+    (bootstrap="block", 999 draws) re-estimates every regression on resampled blocks of periods, giving bands for the
+    coefficients, the quantiles and, for one period, the tail measures. Out of sample, gar.backtest(data, (first,
+    last)) re-estimates at each origin and scores each forecast's whole distribution: its CRPS, log score and PIT,
+    and the share of outturns below the 5% quantile (about one in twenty when the tail is right).
     """, ("Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923",
           "Azzalini, A. and Capitanio, A. (2003). Distributions generated by perturbation of symmetry with emphasis on a multivariate skew t-distribution. Journal of the Royal Statistical Society, Series B (Statistical Methodology) 65(2), 367-389. doi:10.1111/1467-9868.00391",
-          "Chernozhukov, V., Fernández-Val, I. and Galichon, A. (2010). Quantile and probability curves without crossing. Econometrica 78(3), 1093-1125. doi:10.3982/ecta7880"), ("quantile-regression", "local-projections"))
+          "Chernozhukov, V., Fernández-Val, I. and Galichon, A. (2010). Quantile and probability curves without crossing. Econometrica 78(3), 1093-1125. doi:10.3982/ecta7880",
+          "Koenker, R. and Ng, P. (2005). Inequality constrained quantile regression. Sankhyā 67(2), 418-440.",
+          "López-Salido, D. and Loria, F. (2020). Inflation at risk. Finance and Economics Discussion Series 2020-013, Board of Governors of the Federal Reserve System. doi:10.17016/FEDS.2020.013",
+          "Adrian, T., Grinberg, F., Liang, N. and Malik, S. (2018). The term structure of growth-at-risk. IMF Working Paper 18/180.",
+          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001"),
+          ("quantile-regression", "local-projections", "forecast-workflow"))
 add_topic("panel-var", "Panel VARs", """
     A panel VAR fits one VAR to many entities (firms, countries, regions), each with its own fixed effect. With few
     periods per entity, demeaning biases the lags towards zero (Nickell), so the standard estimator transforms each

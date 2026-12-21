@@ -163,37 +163,77 @@ class FitLocalProjection(Command):
 renamed_fields("pymetrix:fit_local_projection", 1, alpha=("coverage", complement))
 
 
-@command(menu="Estimate/Growth at risk...")
+@command(menu="Estimate/At risk...", id="pymetrix:fit_growth_at_risk")
 @dataclass(frozen=True)
-class FitGrowthAtRisk(Command):
-    """Growth at risk: quantile projections of future growth on today's conditions, and the skewed t they imply.
+class FitAtRisk(Command):
+    """Any variable at risk: quantile projections of a future outcome on today's conditions, and the distribution they
+    imply. Growth at risk is the lower tail of GDP growth; inflation at risk looks at both tails; unemployment at risk
+    at the upper one.
 
-    Each horizon's growth (averaged over the next h periods) is regressed on the predictors at its quantiles; each
-    period's predicted 5%, 25%, 75% and 95% quantiles are matched by a skewed t, whose 5% quantile is growth at risk
-    and whose mean below it is expected shortfall (Adrian, Boyarchenko and Giannone 2019).
+    Each horizon's target (the outcome averaged over the next h periods, its value h periods ahead, or its change) is
+    regressed on the regressors at its quantiles; each period's predicted quantiles (all but the median) are matched
+    by a skewed t (or a skew normal, normal or interpolated fit), whose 5% quantile is the lower "at risk" value and
+    whose mean below it is expected shortfall; the upper tail gives the 95% quantile and expected longrise (Adrian,
+    Boyarchenko and Giannone 2019; López-Salido and Loria 2020).
 
     The point is the asymmetry: in the original study, tight financial conditions move the lower quantiles of future
     growth much more than the median or the upper ones, so downside risk varies more than the central forecast. Read
-    the quantile regression coefficients across quantiles: a predictor whose coefficients differ across them changes
-    the shape of the distribution, not just its location. With few recessions in a sample the extreme quantiles rest
-    on few observations, so treat the 5% quantile and expected shortfall as imprecise, and use predictors known at t
-    so the projections are genuinely ahead.
+    the quantile regression coefficients across quantiles: a regressor whose coefficients differ across them changes
+    the shape of the distribution, not just its location. The tail is suggested from the outcome's name (both for
+    inflation and prices, upper for unemployment); check it. Restrictions such as "a + b = 1" and bounds such as
+    "a: 0, 1" constrain the coefficients at every quantile, as inflation at risk constrains lagged inflation and
+    expectations. With few recessions in a sample the extreme quantiles rest on few observations, so treat the 5%
+    quantile and expected shortfall as imprecise: bootstrap draws give bands (999 is the usual number).
     """
 
-    topics: ClassVar[tuple[str, ...]] = ("growth-at-risk",)
+    topics: ClassVar[tuple[str, ...]] = ("at-risk",)
+    guess_from: ClassVar[tuple[str, ...]] = ("outcome",)
+    guess_over_defaults: ClassVar[bool] = True
 
-    schema_version: ClassVar[int] = 2  # 2: predictors became regressors
+    schema_version: ClassVar[int] = 3  # 2: predictors became regressors; 3: growth became outcome (At risk)
 
-    growth: Annotated[str, Widget("text", help="the growth rate, e.g. dlog(gdp)*400")]
-    regressors: Annotated[str, Widget("series", depends_on="data", multiple=True, help="conditions at t: financial conditions, growth")]
-    data: Annotated[str, Widget("object", source="Dataset", help="the time-series dataset holding the growth series and predictors")] = "data"
-    horizons: Annotated[str, Widget("text", help="horizons in periods, e.g. 1, 4: growth is averaged over the next h periods for each")] = "1, 4"
+    outcome: Annotated[str, Widget("text", help="the variable at risk, e.g. dlog(gdp)*400 for annualised growth, pch(cpi, 4) for inflation")]
+    regressors: Annotated[str, Widget("series", depends_on="data", multiple=True, help="conditions at t: financial conditions, the outcome itself")]
+    data: Annotated[str, Widget("object", source="Dataset", help="the time-series dataset holding the outcome and regressors")] = "data"
+    horizons: Annotated[str, Widget("text", help="horizons in periods, e.g. 1, 4: one set of quantile regressions for each")] = "1, 4"
+    tail: Annotated[Literal["lower", "upper", "both"], Widget("choice", help="the tail at risk: lower for growth and credit, upper for unemployment, both for inflation (suggested from the outcome's name)")] = "lower"
+    target: Annotated[Literal["average", "point", "change"], Widget("choice", help="average: the outcome averaged over the next h periods; point: its value h periods ahead; change: y(t+h) - y(t), for rates")] = "average"
     start: Annotated[str, Widget("period", group="Sample")] = ""
     end: Annotated[str, Widget("period", group="Sample")] = ""
     name: str = "gar"
-    quantiles: Annotated[str, Widget("text", advanced=True, help="the quantiles estimated, e.g. 0.05, 0.25, 0.5, 0.75, 0.95")] = "0.05, 0.25, 0.5, 0.75, 0.95"
+    quantiles: Annotated[str, Widget("text", advanced=True, help="the quantiles estimated, e.g. 0.05, 0.25, 0.5, 0.75, 0.95 (the IMF's country tool: 0.1, 0.25, 0.5, 0.75, 0.9)")] = "0.05, 0.25, 0.5, 0.75, 0.95"
+    fit: Annotated[Literal["skewt", "skewnormal", "normal", "interpolated"], Widget("choice", advanced=True, help="the distribution matched to each period's quantiles: skewed t, skew normal, normal, or the quantiles joined by a monotone spline")] = "skewt"
+    restrictions: Annotated[str, Widget("text", advanced=True, help="linear equalities in the coefficients, separated by semicolons, e.g. infl_lag + infl_exp = 1")] = ""
+    bounds: Annotated[str, Widget("text", advanced=True, help="bounds on coefficients, e.g. infl_lag: 0, 1; infl_exp: 0, 1")] = ""
+    draws: Annotated[int, Widget("number", advanced=True, min=0, max=100000, step=100, help="block bootstrap draws for bands (0: none; 999 is the usual number)")] = 0
+
+    @classmethod
+    def guess_fields(cls, values: dict[str, Any]) -> dict[str, str]:
+        """The tail the outcome's name suggests (pymetrix.quantile_risk.suggested_tail)."""
+        from ..quantile_risk import suggested_tail
+
+        outcome = str(values.get("outcome") or "").strip()
+        return {"tail": suggested_tail(outcome)} if outcome else {}
+
+    def _bounds(self) -> dict[str, list[float | None]] | None:
+        from ..errors import SpecificationError
+
+        out: dict[str, list[float | None]] = {}
+        for part in self.bounds.split(";"):
+            if not part.strip():
+                continue
+            name, sep, rest = part.partition(":")
+            values = [v.strip() for v in rest.split(",")]
+            if not sep or len(values) != 2:
+                raise SpecificationError(f"a bound is name: lower, upper (blank for none), not {part.strip()!r}")
+            try:
+                out[name.strip()] = [float(v) if v else None for v in values]
+            except ValueError:
+                raise SpecificationError(f"the bounds of {name.strip()} are numbers, not {rest.strip()!r}") from None
+        return out or None
 
     def to_call(self) -> Any:
+        from ..bootstrap import Bootstrap
         from ..calls import make_call
         from ..codec import Ref
         from ..errors import SpecificationError
@@ -207,9 +247,20 @@ class FitGrowthAtRisk(Command):
         except ValueError:
             raise SpecificationError(f"the quantiles are numbers between 0 and 1 separated by commas, not {self.quantiles!r}") from None
         span = (self.start or None, self.end or None) if self.start or self.end else None
-        extra = {"quantiles": quantiles} if quantiles != [0.05, 0.25, 0.5, 0.75, 0.95] else {}
-        return make_call("pymetrix:growth_at_risk", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
-                         growth=self.growth, regressors=_names(self.regressors), horizons=horizons, span=span, **extra)
+        extra: dict[str, Any] = {"quantiles": quantiles} if quantiles != [0.05, 0.25, 0.5, 0.75, 0.95] else {}
+        for key, default in (("tail", "lower"), ("target", "average"), ("fit", "skewt")):
+            if getattr(self, key) != default:
+                extra[key] = getattr(self, key)
+        restrictions = [r.strip() for r in self.restrictions.split(";") if r.strip()]
+        if restrictions:
+            extra["restrictions"] = restrictions
+        bounds = self._bounds()
+        if bounds:
+            extra["bounds"] = bounds
+        if int(self.draws):
+            extra["bootstrap"] = Bootstrap("block", draws=int(self.draws))
+        return make_call("pymetrix:at_risk", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
+                         outcome=self.outcome, regressors=_names(self.regressors), horizons=horizons, span=span, **extra)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
@@ -219,3 +270,40 @@ class FitGrowthAtRisk(Command):
 
 
 renamed_fields("pymetrix:fit_growth_at_risk", 1, predictors="regressors")
+renamed_fields("pymetrix:fit_growth_at_risk", 2, growth="outcome")
+
+
+@command(menu="Estimate/At-risk backtest...")
+@dataclass(frozen=True)
+class BacktestAtRisk(Command):
+    """Out-of-sample forecasts from an at-risk model: at each origin its quantile regressions are re-estimated on the
+    targets known by then, and the distribution fitted to that origin's quantiles is scored against what happened.
+
+    The result is a backtest of density forecasts: its log score and CRPS (Evaluate), PIT histogram and calibration
+    tests, and comparisons with other backtests on the same targets (Diebold-Mariano on the CRPS). The tail's hits,
+    outturns below the 5% quantile, are the PITs below 0.05: about one in twenty when the lower tail is right. A
+    rolling window (in periods) re-estimates on the latest periods only; empty keeps every period known (expanding).
+    """
+
+    topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")
+
+    model: Annotated[str, Widget("object", source="AtRisk", help="an at-risk model (Estimate → At risk…)")]
+    first: Annotated[str, Widget("period", help="the first origin: forecasts are made from here...")]
+    last: Annotated[str, Widget("period", help="...to here")]
+    data: Annotated[str, Widget("object", source="Dataset", help="the data the model was estimated on (with the outturns)")] = "data"
+    window: Annotated[int, Widget("number", min=0, max=1000, step=4, help="a rolling window in periods (0: expanding, every period known)")] = 0
+    name: str = "atrisk_backtest"
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        extra = {"window": int(self.window)} if int(self.window) else {}
+        return make_call("pymetrix:at_risk.backtest", Ref(self.model), output=self.name, recorded_by=self.command_id, data=Ref(self.data),
+                         origins=(self.first, self.last), **extra)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
