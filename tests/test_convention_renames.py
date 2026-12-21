@@ -260,23 +260,10 @@ def test_r3_controls():
 
 
 def test_r4_regressors():
-    from pymetrix import growth_at_risk
-    from pymetrix.commands import Session
-
-    data = _gallery._gar_data()
-    new = growth_at_risk(data, "g", regressors=["nfci"], horizons=(1,))
-    with pytest.warns(DeprecationWarning, match="argument 'predictors' of growth_at_risk"):
-        old = growth_at_risk(data, "g", predictors=["nfci"], horizons=(1,))
-    pd.testing.assert_frame_equal(old.quantiles(1), new.quantiles(1))
-    with pytest.warns(DeprecationWarning, match=r"GrowthAtRisk\.predictors is deprecated"):
-        assert new.predictors == new.regressors == ("nfci",)
-    s = Session()
-    s.objects["data"] = data
-    a, b, _ = _replay_old(s, "gar = growth_at_risk(data, 'g', ['nfci'], horizons=(1,))", 1, {"predictors": "regressors"})
-    pd.testing.assert_frame_equal(a.quantiles(1), b.quantiles(1))
+    # growth_at_risk and its predictors= went in 0.1.0a31 (at_risk replaces it outright); the dialog's steps still open
     step = from_json({"kind": "command", "id": "pymetrix:fit_growth_at_risk", "version": 1,
                       "fields": {"growth": "g", "predictors": "nfci"}})
-    assert step.regressors == "nfci"
+    assert (step.outcome, step.regressors) == ("g", "nfci")
 
 
 # -- I5, I6: test levels -> alpha, diagnostics_alpha --------------------------------------------------------------------

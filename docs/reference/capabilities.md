@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/make_capabilities.py from the code: edit the script's groups, then rerun it. -->
 
-477 functions in 19 groups, with 268 dialogs in the app's menus; 269 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
+477 functions in 19 groups, with 269 dialogs in the app's menus; 269 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
 
 | Group | Basic | Mid-level | Cutting edge | Functions | Dialogs |
 | --- | --- | --- | --- | ---: | ---: |
@@ -15,7 +15,7 @@
 | Time series: ARIMA, volatility, state space, local projections | [Seasonal ARIMA](../guide.md#seasonal-arima-the-theta-method-and-stl-forecasting) (`SARIMA`) | [GARCH volatility models](pymetrix:topic/garch) (`GARCH`) | [Smooth local projections and LP-IV](pymetrix:topic/local-projections) (`LocalProjection`) | 49 | 21 |
 | VARs & structural identification | [VAR with impulse responses and variance decompositions](pymetrix:topic/var) (`VAR`) | [Johansen cointegration and VECMs](pymetrix:topic/cointegration) (`VECM`) | [Sign-restricted SVAR with narrative restrictions](pymetrix:topic/structural-var) (`SignRestrictions`) | 23 | 18 |
 | Bayesian methods | [Bayesian regression with conjugate priors](pymetrix:topic/bayesian-equations) (`Bayes`) | [Minnesota-prior Bayesian VAR](pymetrix:topic/bayesian-var) (`Minnesota`) | [Hierarchical BVAR prior (Giannone, Lenza and Primiceri 2015)](pymetrix:topic/bayesian-var) (`GLP`) | 7 | 3 |
-| Forecasting & forecast evaluation | [Forecast accuracy (RMSE, MAE, bias)](pymetrix:topic/forecast-workflow) (`forecast_accuracy`) | [Diebold-Mariano test of equal accuracy](pymetrix:topic/forecast-workflow) (`diebold_mariano`) | [Growth at risk: quantile projections with skewed-t densities](pymetrix:topic/growth-at-risk) (`growth_at_risk`) | 19 | 18 |
+| Forecasting & forecast evaluation | [Forecast accuracy (RMSE, MAE, bias)](pymetrix:topic/forecast-workflow) (`forecast_accuracy`) | [Diebold-Mariano test of equal accuracy](pymetrix:topic/forecast-workflow) (`diebold_mariano`) | [Growth, inflation or unemployment at risk: quantile projections with skewed-t densities](pymetrix:topic/at-risk) (`at_risk`) | 19 | 19 |
 | Nowcasting & mixed frequency | [Bridge equations](pymetrix:topic/nowcasting-models) (`Bridge`) | [Dynamic factor nowcasts with news decompositions](pymetrix:topic/nowcasting) (`DynamicFactor`) | [Targeted-predictor factor nowcasts](pymetrix:topic/nowcasting-models) (`TargetedPredictors`) | 13 | 17 |
 | DSGE & model solution | [First-order solution of a Dynare model](pymetrix:topic/dynare-files) (`FirstOrder`) | [Bayesian estimation: Metropolis-Hastings, SMC or NUTS](pymetrix:topic/likelihood-gradient) (`Posterior`) | [Estimation through the OccBin filter (occasionally binding constraints)](pymetrix:topic/forward-looking-models) (`occbin_filter`) | 23 | 20 |
 | Large models & policy simulation | [Solve a backward-looking model (Gauss-Seidel)](pymetrix:topic/howto-solve-a-large-backward-looking-model) (`GaussSeidel`) | [Forward-looking models solved by stacked-time Newton](pymetrix:topic/forward-looking-models) (`PerfectForesight`) | [Optimal policy under commitment and discretion](pymetrix:topic/model-solution) (`optimal_policy`) | 19 | 15 |
@@ -25,7 +25,7 @@
 | Official statistics (plugin) | [Elementary price indices (Jevons, Dutot, Carli)](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.elementary_index`) | [A consumer price index by Lowe or Young aggregation](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.price_index`) | [Quarterly national accounts: benchmarking, chain-linking and revisions triangles](pymetrix:topic/quarterly-national-accounts) (`pymetrix_official_stats.compile_qna`) | 6 | 8 |
 | Text as data (plugin) | [Dictionary tone of statements, as a time series](pymetrix:topic/text-tone-and-dictionaries) (`pymetrix_text.tone`) | [Readability and jargon](pymetrix:topic/text-complexity) (`pymetrix_text.complexity`) | [Topic models (LDA) with coherence and held-out perplexity](pymetrix:topic/text-topic-models) (`pymetrix_text.TopicModel`) | 8 | 16 |
 | Reporting, reproducibility & translation | [Reports to Excel, Word, HTML or Markdown](pymetrix:topic/reports) (`Report`) | [EViews programs translated to Python](pymetrix:topic/howto-translate-an-eviews-program) (`pymetrix_eviews.translate_program`) | [A hash-chained research lab book, verified by replay](../../packages/pymetrix-labbook/README.md) (`pymetrix_labbook.verify`) | 52 | 3 |
-| **Total** | | | | **477** | **268** |
+| **Total** | | | | **477** | **269** |
 
 ## What is counted
 

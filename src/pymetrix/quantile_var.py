@@ -28,10 +28,10 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
-from scipy import optimize
+
 
 from ._api import api
-from .errors import SpecificationError
+from .errors import ModelError, SpecificationError
 from .metadata import labels_of
 from .output import Table
 
@@ -42,15 +42,14 @@ __all__ = ["FittedQuantileVAR", "QuantileVAR", "quantile_regression"]
 
 
 def quantile_regression(y: np.ndarray, X: np.ndarray, q: float) -> np.ndarray:
-    """argmin_b sum_t rho_q(y_t - x_t'b), as the linear programme min q 1'u + (1 - q) 1'v s.t. X b + u - v = y, u, v >= 0."""
-    n, k = X.shape
-    c = np.r_[np.zeros(k), np.full(n, q), np.full(n, 1 - q)]
-    A = np.hstack([X, np.eye(n), -np.eye(n)])
-    bounds = [(None, None)] * k + [(0, None)] * (2 * n)
-    res = optimize.linprog(c, A_eq=A, b_eq=y, bounds=bounds, method="highs")
-    if not res.success:
-        raise SpecificationError(f"the quantile regression failed: {res.message}")
-    return res.x[:k]
+    """argmin_b sum_t rho_q(y_t - x_t'b), as the linear programme min q 1'u + (1 - q) 1'v s.t. X b + u - v = y, u, v >= 0
+    (``pymetrix.estimation.quantile.quantile_lp``, with sparse blocks)."""
+    from .estimation.quantile import quantile_lp
+
+    try:
+        return quantile_lp(y, X, q)[0]
+    except ModelError as exc:
+        raise SpecificationError(f"the quantile regression failed: {exc}") from None
 
 
 @dataclass(frozen=True, eq=False)

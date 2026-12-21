@@ -15,8 +15,8 @@ quantile regression (Koenker and Bassett) on those terms, statsmodels' QuantReg,
 quarter are put in increasing order where they cross (Chernozhukov, Fernandez-Val and Galichon's rearrangement).
 
 **The density.** The predicted 5%, 25%, 75% and 95% quantiles of each quarter are matched by the four parameters of
-Azzalini and Capitanio's skewed t (location, scale, shape and degrees of freedom), as ``growth_at_risk`` does
-(``pymetrix.growth_at_risk.fit_skewt``). Growth at risk is the skewed t's 5% quantile, the expected shortfall its
+Azzalini and Capitanio's skewed t (location, scale, shape and degrees of freedom), as ``at_risk`` does
+(``pymetrix.stats.predictive.fit_skewt``). Growth at risk is the skewed t's 5% quantile, the expected shortfall its
 mean below that quantile; scores against the outturn are the quantile (pinball) loss at each estimated quantile, and
 the skewed t's CRPS, log score and PIT.
 """
@@ -33,7 +33,7 @@ import pandas as pd
 
 from ._api import api
 from .errors import SpecificationError
-from .growth_at_risk import MATCHED, _Z, _standard_cdf, fit_skewt, skewt_pdf, skewt_quantiles, skewt_shortfall
+from .stats.predictive import MATCHED, fit_skewt, skewt_cdf, skewt_pdf, skewt_quantiles, skewt_shortfall
 from .nowcast import Bridge, FittedBridge
 from .output import Table
 
@@ -49,11 +49,6 @@ _TAUS = (np.arange(2000) + 0.5) / 2000  # the quantile grid for the skewed t's C
 
 # ---------------------------------------------------------------------------------------------
 # scores of a skewed t and of quantiles
-
-
-def skewt_cdf(x: Any, xi: float, omega: float, alpha: float, nu: float) -> np.ndarray:
-    """The skewed t's distribution function (numerically, on the grid ``skewt_quantiles`` uses)."""
-    return np.interp((np.asarray(x, float) - xi) / omega, _Z, _standard_cdf(alpha, nu))
 
 
 def skewt_crps(y: float, xi: float, omega: float, alpha: float, nu: float) -> float:

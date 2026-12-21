@@ -397,6 +397,7 @@ Bayesian methods,TVPVAR,class,pymetrix,yes
 Bayesian methods,FitBMA,dialog,Estimate → Bayesian model averaging…,
 Bayesian methods,FitBVARSV,dialog,Estimate → BVAR with stochastic volatility…,
 Bayesian methods,FitTVPVAR,dialog,Estimate → TVP-VAR with stochastic volatility…,
+Forecasting & forecast evaluation,at_risk,function,pymetrix,yes
 Forecasting & forecast evaluation,backtest,function,pymetrix,yes
 Forecasting & forecast evaluation,backtest_figure,function,pymetrix,yes
 Forecasting & forecast evaluation,binary_scores,function,pymetrix,yes
@@ -410,13 +411,13 @@ Forecasting & forecast evaluation,fan_chart,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_accuracy,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_confidence_set,function,pymetrix,yes
 Forecasting & forecast evaluation,ForecastStore,class,pymetrix,
-Forecasting & forecast evaluation,growth_at_risk,function,pymetrix,yes
 Forecasting & forecast evaluation,model_confidence_set,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_analysis,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_compare,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_test,function,pymetrix,yes
 Forecasting & forecast evaluation,spa,function,pymetrix,yes
 Forecasting & forecast evaluation,AdjustRound,dialog,Forecast → Adjust round…,
+Forecasting & forecast evaluation,BacktestAtRisk,dialog,Estimate → At-risk backtest…,
 Forecasting & forecast evaluation,CombineForecasts,dialog,Forecast → Combine forecasts…,
 Forecasting & forecast evaluation,CompareBacktests,dialog,Forecast → Compare backtests…,
 Forecasting & forecast evaluation,CompareManyForecasts,dialog,Forecast → Compare many forecasts…,
@@ -424,7 +425,7 @@ Forecasting & forecast evaluation,CompareRounds,dialog,Forecast → Compare roun
 Forecasting & forecast evaluation,ConditionalForecast,dialog,Forecast → Conditional forecast…,
 Forecasting & forecast evaluation,EvaluateEarlyWarning,dialog,Forecast → Evaluate early-warning signals…,
 Forecasting & forecast evaluation,EvaluateProbabilityForecasts,dialog,Forecast → Evaluate probability forecasts…,
-Forecasting & forecast evaluation,FitGrowthAtRisk,dialog,Estimate → Growth at risk…,
+Forecasting & forecast evaluation,FitAtRisk,dialog,Estimate → At risk…,
 Forecasting & forecast evaluation,Forecast,dialog,Forecast → Forecast…,
 Forecasting & forecast evaluation,MakeFanChart,dialog,Forecast → Fan chart…,
 Forecasting & forecast evaluation,MakeRound,dialog,Forecast → Make round…,

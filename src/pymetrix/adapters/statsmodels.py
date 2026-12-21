@@ -18,7 +18,9 @@ QUANTREG = AdapterSpec(
     (Option("q", "q"), Option("vcov", "vcov"), Option("kernel", "kernel"), Option("bandwidth", "bandwidth")),
     {"fit.max_iter": (5000, "statsmodels' default (1000) stops short on some data; raise it with backend_options")},
     {"params": "params", "cov_params()": "params (covariance)", "prsquared": "stats['pseudo_r2']"},
-    notes="Residuals and the remaining statistics are computed by pymetrix from the coefficients.")
+    notes="Residuals and the remaining statistics are computed by pymetrix from the coefficients. With `solver` \"highs\", "
+          "or with `restrictions` or `bounds`, QuantReg is not called: pymetrix solves the linear programme with SciPy's "
+          "HiGHS (scipy.optimize.linprog) and computes QuantReg's sandwich covariance itself.")
 
 ETS = AdapterSpec(
     "statsmodels.tsa.exponential_smoothing.ets.ETSModel", "statsmodels", {"the series (unbroken run in the sample)": "endog"},
