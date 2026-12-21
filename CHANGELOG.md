@@ -40,6 +40,15 @@
   `race.predict(data, span)` gives each learner's predictions and the pooled one with the latest weights, and
   `race.shap()` the SHAP values of the leading machine-learning fits. A learner that fails is reported and left out.
   After IMFNow's horse race, scored here by real-time forecast errors rather than block-bootstrap cross-validation.
+- **Tuning inside the learner race.** `learner_race(..., tune={"elastic net": {"alpha": [...], "l1_ratio": [...]}},
+  tune_cv="expanding")` searches those learners' settings again at every origin with `tune_learner`, on the periods
+  up to the origin only (the last `window` with a rolling window), so the record never uses settings chosen with
+  later data (IMFNow chooses them once on the whole sample). `race.settings` gives the choice at each origin,
+  `race.tuning` the whole-sample search, and the summary counts the choices. In the dialog, a setting given as a
+  list (`alpha=[0.01, 0.1, 1]`) is searched; **Tune by** chooses expanding windows or the block bootstrap.
+- **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
+  combination judged by refitting on the same expanding windows (estimated on the periods before each window,
+  predicting its own); the block bootstrap stays for learners.
 - **Block bootstrap cross-validation in the settings search.** `tune_learner(..., cv="block_bootstrap", draws=50,
   block=None, seed=0)` (and **Cross-validation** in Estimate → Settings search…) judges every combination of a
   regression learner's settings on the same circular block bootstrap samples of the periods: each draws blocks of

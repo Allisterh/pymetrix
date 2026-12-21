@@ -1748,6 +1748,7 @@
   "name": "race",
   "seed": 0,
   "start": "",
+  "tune_cv": "expanding",
   "window": 0
  },
  "command pymetrix:load_data (schema 1)": {

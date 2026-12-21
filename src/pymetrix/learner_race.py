@@ -9,6 +9,8 @@ for equal accuracy, and pooled.
     race.shap()                     # SHAP values of the leading learners (the shap package)
     learner_race(formula, data, origins, learners={"ols": None, "lasso": Lasso(), "forest": RandomForest(seed=1)},
                  combine="inverse_mse", anchor="ols", guard_loss=3)
+    learner_race(formula, data, origins, tune={"elastic net": {"alpha": [0.01, 0.1, 1], "l1_ratio": [0.2, 0.8]}})
+    race.settings["elastic net"]    # the settings chosen at each origin, on the data up to it only
 
 **The race.** Each learner (a name and an estimation method; None is least squares) is fitted on ``data`` with the
 same equation, then backtested over ``origins`` (``backtest``: re-estimated at each origin on the periods up to it,
@@ -30,6 +32,11 @@ denominator of the relative RMSE.
 with ``anchor`` (shrinkage towards one learner, typically the benchmark) and the guards ``guard_loss`` and
 ``guard_spread`` as there. It is ranked beside the learners. ``predict`` pools the learners' predictions with the
 weights of the latest origin.
+
+**Tuning** (``tune``): a learner's settings searched by ``tune_learner`` again at every origin, on the periods up to
+it only, so its record is what it would have forecast with settings chosen at the time. IMFNow instead chooses each
+model's settings once on the whole sample and uses them in its out-of-sample refits, which lets later data into its
+record. The cost is the grid's size times the origins.
 
 A learner that fails to fit or to backtest is reported (``failed``) and left out, rather than stopping the race. This
 is IMFNow's design (the IMF's nowcasting framework in R; Abdel-Latif, Centorrino and Dovi 2026) on pymetrix's
