@@ -172,7 +172,7 @@ result records its seed (R9).
 ### A second stream: building macroeconomic frameworks
 
 The issues above are what a client needs to consume pymetrix. The owner's four-sector exercise found a second set of
-needs, about building a macroeconomic framework itself. These go in a separate design note (`macro-frameworks.md`) and a separate development stream, alongside #20–#33:
+needs, about building a macroeconomic framework itself. These go in a separate design note ([`macro-frameworks.md`](macro-frameworks.md), with [`model-exchange.md`](model-exchange.md)) and a separate development stream, alongside #20–#33:
 
 | Addition | Where | Priority |
 |---|---|---|
@@ -208,7 +208,7 @@ Order 1 can start after a31 with no dependencies. Order 3's draw-based items wai
 2. ~~Pinning?~~ Decided: exact tested versions for institutional deployments, a supported range during
    development (see "Versions" above).
 3. ~~Public or private?~~ Decided (owner, 21 December 2026): pymetrix is a general-purpose public library; the
-   client is distributed on its own and may stay private. So nothing in pymetrix names it or depends on it, every
+   client is distributed on its own and may stay private. So pymetrix depends on nothing in it (design notes may name it: owner, 21 December 2026), every
    addition the issues ask for is justified for any user of pymetrix, its tests use pymetrix's own fixtures, not the
    client's, and pymetrix's licence and release cadence are not tied to the client's.
 4. ~~Who decides "official"?~~ Decided (owner, 21 December 2026): the client alone decides which forecast is
