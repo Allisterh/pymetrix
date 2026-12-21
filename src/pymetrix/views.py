@@ -1167,7 +1167,8 @@ def _register_late() -> None:
         out: list[Section] = [("Accuracy", obj.accuracy()), *[("Forecasts and outturns", f) for _, f in _figure(obj.plot)],
                               *_figure(obj.plot_accuracy)]  # Graph: the RMSE by horizon
         if obj._has_density():
-            out += [("Density scores", obj.density_accuracy()), *[("PIT", f) for _, f in _figure(obj.plot_pit)]]
+            out += [("Density scores", obj.density_accuracy()), ("Weighted CRPS", obj.weighted_accuracy()),
+                    *[("PIT", f) for _, f in _figure(obj.plot_pit)], ("Calibration tests", obj.density_calibration())]
         if obj._is_probability():
             out += [("Probability scores", obj.probability_accuracy()), ("Brier decomposition", obj.brier_decomposition()),
                     ("Event forecasts", obj.event_forecasts()), *[("ROC", f) for _, f in _figure(obj.plot_roc)],
@@ -1775,6 +1776,9 @@ def _register_nowcast_evaluation() -> None:
         if obj.densities is not None:  # a quantile model's nowcasts: quantile and density scores
             out += [("Quantile scores", _frame_table(obj.quantile_scores(), "Pinball loss and coverage of each quantile, by days")),
                     ("Density scores", _frame_table(obj.density_scores(), "The skewed t's CRPS, log score and PITs, by days"))]
+            scored = obj.as_backtest()  # the skewed-t densities as a backtest's: tail-weighted scores and calibration tests
+            if scored._has_density():
+                out += [("Weighted CRPS", scored.weighted_accuracy()), ("Calibration tests", scored.density_calibration())]
         if "selected" in obj.nowcasts.columns:
             chosen = obj.selected()
             out.append(("Selected", Table.from_frame(chosen, "The series kept at each estimation")))
