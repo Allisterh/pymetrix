@@ -41,6 +41,10 @@ own, and uses a `Session` for recording and replay. So:
   Only it talks to pymetrix; the rest of the client uses the package's own, application-specific representations of
   results. That absorbs pymetrix version changes, and leaves room for an institution's own models, external
   databases and other analytical engines.
+- **Models and estimations travel both ways.** An economist can take one object out of the client, change it in
+  pymetrix and return it, or build one in pymetrix with no client parent and export it; both are first-class
+  (`model-exchange.md`, owner, 21 December 2026). Supporting a new model or estimation family includes supporting its
+  exchange, tested in pymetrix without the client.
 - **Recording is off the hot path.** Calls made outside a recording session run as plain functions; the client
   chooses when to record.
 

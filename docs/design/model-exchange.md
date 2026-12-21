@@ -2,14 +2,37 @@
 
 **P1 requirement for the first economist pilot · Companion to the [framework design](macro-frameworks.md)**
 
-> **Status (21 December 2026).** Supplied by the owner with the framework note. Most of this describes the client
-> application's side: its catalogue, checkout, review, promotion, permissions and round bindings stay in the client
-> (client-integration R7). What pymetrix builds is the "PyMetrix core" and "pymetrix-macro" rows of the table under
-> *Transport and implementation boundary*, checked by X01–X03 and X08; the other tests need the client. Parts exist
+> **Status (21 December 2026).** Drafted by Codex for the owner, with the framework note; accepted by the owner with
+> the decisions below. Much of this describes the client application's side: its catalogue, checkout, review,
+> promotion, permissions and round bindings stay in the client (client-integration R7). What pymetrix builds is the
+> "PyMetrix core" and "pymetrix-macro" rows of the table under *Transport and implementation boundary*. X01–X03 and
+> X08 test it alone; X04, X06, X07, X09 and X11 are shared (see *Decisions*); X05 and X10 need the client. Parts exist
 > already: recorded `@api` calls with schema versions capture most of a fit's call, a project stores a manifest,
 > steps and data, and opening one refuses to run typed code until it is trusted.
 
 An economist can take one model or estimation out of a forecast round, change it in PyMetrix, and bring it back as a revision or an alternative. An economist starting in a blank PyMetrix session can contribute a new model or estimation without a previous Workbench export. Both paths produce a usable, versioned catalogue entry, with a separate action to attach it to a forecasting task.
+
+## Decisions (owner, 21 December 2026)
+
+1. **Exporting work made without the client is first-class.** A model or estimation created in a blank pymetrix
+   session (a script, a notebook, the desktop app) packs, inspects and restores exactly as one checked out from the
+   client does. A package needs no client parent, catalogue ID or origin; when it has one, the origin is carried
+   separately from the analytical content and changes nothing about how pymetrix treats it.
+2. **X04, X06, X07, X09 and X11 are shared integration requirements.** The client does its part (catalogue,
+   binding, review); pymetrix's part of each is built and tested on its own, with no client running:
+
+   | Test | pymetrix's part, tested without the client |
+   |---|---|
+   | X04 | `pack` an independently fitted equation (credit on GDP) and an independently written `ModelSource` (an 18% revenue rule) with no origin; `inspect` reads them without executing; `open` restores editable objects whose replay gives the same coefficients, fitted values and solutions. |
+   | X06 | A package records each link from a model to the estimations it uses, by stable ID and fingerprint; `inspect` lists dependents; using a different fit needs an explicit rebinding and gives a new package, and the old package still replays unchanged. |
+   | X07 | Comparing two specifications or fits reports changes in sample, vintage, units and terms; applying frozen coefficients requires the same named terms and transformations and refuses otherwise; refit, replay and applying fixed parameters are distinct operations, each recorded as such. |
+   | X09 | One canonical serialisation: the same object gives the same normalised specification, dependency graph and fingerprint whether it is packed to a file, passed in memory or recorded as a session step. |
+   | X11 | The dependency graph keeps a dependency shared by two estimations once, with both named links; broken links and cycles are refused by `pack` and by `inspect`, before anything runs. |
+
+3. **Exchange is part of supporting a family.** Extending pymetrix (or a plugin) to a new model or estimation family
+   includes exchange: pack, inspect without execution, restore as an editable object, and replay, with the
+   family's capability flags (inspect, edit, refit, apply fixed parameters, forecast) published. A family without
+   them is not supported for exchange, and says so on inspection; it is never exported half-working.
 
 ## The economist's workflow
 

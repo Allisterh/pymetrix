@@ -2,7 +2,8 @@
 
 **Design proposal · For review · Companion to [client-integration.md](client-integration.md)**
 
-> **Status (21 December 2026).** Supplied by the owner (v2, replacing an earlier draft of this note). The four-sector
+> **Status (21 December 2026).** Drafted by Codex for the owner (v2, replacing an earlier draft of this note) and
+> accepted by the owner with the sequencing below. The four-sector
 > reference files are in `examples/four-sector-framework`. The work starts after a31, once the disaggregation PRs
 > #16–#18 have landed (owner, 21 December 2026): C1, M1 and M2 need their `Constraints`, bounds and smoothing.
 
@@ -14,7 +15,10 @@ The first milestone is a Python program that reproduces the four-sector baseline
 
 **Status.** All new signatures and error codes below are proposals. The [pinned prototype](https://github.com/GeoffHeenan/pymetrix/tree/591cf5751512af09534e501826f57725a3c6c1d5) uses development work outside the planned a31 release. Its version string alone cannot identify the required features. The accompanying files demonstrate numerical feasibility with existing functions and manual orchestration. They do not implement the proposed public interfaces.
 
-**P1 · Economist editing and import.** The [two-way exchange specification](model-exchange.md) is part of the first pilot. Economists can revise a selected model or estimation in PyMetrix, return it as a revision or fork, and import independently created objects. The client pins the chosen revision and fit for each round. Tests X01–X11 cover this workflow.
+**P1 · Economist editing and import.** The [two-way exchange specification](model-exchange.md) is part of the first pilot. Exporting models and estimations made
+without the client is a first-class pymetrix capability, X04, X06, X07, X09 and X11 are shared requirements with
+pymetrix's part tested on its own, and each new model or estimation family must support exchange (owner, 21 December
+2026; see that note's *Decisions*). Economists can revise a selected model or estimation in PyMetrix, return it as a revision or fork, and import independently created objects. The client pins the chosen revision and fit for each round. Tests X01–X11 cover this workflow.
 
 ## What already exists
 
