@@ -915,7 +915,7 @@ combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, metho
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
 anchored = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ar": ar_bt}, anchor="ar")   # shrunk towards the AR by the weight that did best so far
 guarded = combine_forecasts(many_bts, guard_loss=3, guard_spread=3)    # a member far worse so far, or far off at a date, is left out
-race = learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"))   # OLS, elastic net, forest, boosted trees, k-NN: backtested, ranked, pooled (Forecast → Learner race…)
+race = learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"))   # OLS, elastic net, forest, boosted trees, k-NN: backtested, ranked, pooled (Forecast → Evaluate → Learner race…)
 learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"), tune={"elastic net": {"l1_ratio": [0.2, 0.8]}})   # settings re-chosen at each origin
 race.summary(); race.best; race.combination; race.predict(data, ("2025Q1", "2025Q4"))
 

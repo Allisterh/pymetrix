@@ -29,7 +29,7 @@ def panel():
     return Dataset.from_frame(df)
 
 
-@pytest.mark.reference("fill_edge_cross", ref="statsmodels OLS", what="each fill: the regression on the series published in that period, "
+@pytest.mark.reference("Dataset.fill_edge_cross", ref="statsmodels OLS", what="each fill: the regression on the series published in that period, "
                        "fitted on the earlier complete rows", tol="1e-10")
 def test_each_fill_is_an_ols_prediction_from_the_published_series(panel):
     df = panel.frame

@@ -910,15 +910,15 @@ class RaceLearners(Command):
     squares (OLS) with no settings is the plain fit. A setting given a list of values (alpha=[0.01, 0.1, 1],
     l1_ratio=[0.2, 0.8]) is searched instead: at every origin the learner's settings are chosen again by
     cross-validation on the periods up to it (Tune by: expanding windows, the circular block bootstrap, or IMFNow's
-    held-out blocks, with Block, Automatic block, Held out and Draws as in Estimate → Settings search…; a penalised
+    held-out blocks, with Block, Automatic block, Held out and Draws as in Estimate → Machine learning → Settings search…; a penalised
     regression is still tuned on expanding windows), so the record never uses settings chosen with later data; Re-tune every searches at
     every k-th origin only, keeping the latest choice in between, and Parallel processes runs the searches at once. Every learner is re-estimated at each origin from First origin to
     Last origin and forecasts up to Horizon periods ahead; they are ranked at Horizon on the targets all of them
     forecast (Ranked by: the RMSE, or the mean CRPS or log score of the forecast densities, with both shown), beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
     best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
-    Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
+    Evaluate → Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
     them. A learner that fails to fit or to backtest is reported and left out. The method AR(1) is the outcome's own
-    first-order autoregression with a constant, by exact maximum likelihood (Estimate → Seasonal ARIMA… with order
+    first-order autoregression with a constant, by exact maximum likelihood (Estimate → Time series → Seasonal ARIMA… with order
     1, 0, 0), backtested on the same origins: the usual benchmark, and the usual anchor.
 
     The scores are pseudo-real-time forecast errors on the data as they are now.

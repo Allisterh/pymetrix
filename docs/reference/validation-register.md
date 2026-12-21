@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-513 checks of 280 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+514 checks of 281 estimators and functions; 10 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -55,6 +55,8 @@ Each row is one test that checks an estimator or function against something outs
 | `bilinear` | hand loop (the bilinear recursion) and recovery | residuals and estimates | 1e-10 | `tests/test_threshold_var_bilinear_bhhh.py::test_bilinear` |  |
 | `binary_scores` | hand calculation | Brier and log scores, hit rates | default | `tests/test_forecast_evaluation.py::test_binary_scores_by_hand` |  |
 | `binary_scores` | scikit-learn brier_score_loss, log_loss, roc_auc_score, recall_score | Brier and log scores, ROC area (with ties), hit and false-alarm rates | 1e-12 | `tests/test_outside_references.py::test_binary_scores_are_scikit_learns` | ml |
+| `block_bootstrap_splits` | none | index samples for cross-validation, not an estimate: the searches that use them are checked against scikit-learn on the same samples (tests/test_block_bootstrap_cv.py) |  |  |  |
+| `block_holdout_splits` | none | index samples for cross-validation, not an estimate: the searches that use them are checked against scikit-learn on the same samples (tests/test_block_bootstrap_cv.py) |  |  |  |
 | `BMA` | hand enumeration with statsmodels OLS | posterior model probabilities, coefficients, inclusion | 1e-9 | `tests/test_bma.py::test_posteriors_coefficients_and_inclusion_by_hand` |  |
 | `Bridge` | hand calculation (quarterly averages and OLS) | bridge nowcasts | 1e-10 | `tests/test_nowcast.py::test_bridge_equations` |  |
 | `Bridge` | hand calculation | news by figure: each impact the change in the nowcast as the figures are added in publication order, expected values the AR fill, revisions by series; the parts add up | 1e-12 | `tests/test_nowcast_news.py::test_a_bridge_equations_news_figure_by_figure` |  |
@@ -118,6 +120,7 @@ Each row is one test that checks an estimator or function against something outs
 | `cumulative_incidence` | lifelines 0.30.3 AalenJohansenFitter, recorded | cumulative incidence of each cause, its delta-method variance and log(-log) interval | 1e-12 | `tests/test_outside_references.py::test_cumulative_incidence_is_lifelines_aalen_johansen` |  |
 | `cumulative_incidence` | the Aalen-Johansen variance formula by hand loops | cumulative incidence and its variance | 1e-13 | `tests/test_survival_completion.py::test_cumulative_incidence_variance_by_its_formula` |  |
 | `CycleDating` | hand calculation of Harding and Pagan's (2002) phase statistics | durations, amplitudes, cumulative movements, excess, steepness, phases | 1e-12 | `tests/test_cycles.py::test_phase_statistics_by_hand` |  |
+| `Dataset.fill_edge_cross` | statsmodels OLS | each fill: the regression on the series published in that period, fitted on the earlier complete rows | 1e-10 | `tests/test_fill_edge_cross.py::test_each_fill_is_an_ols_prediction_from_the_published_series` |  |
 | `date_cycles` | hand-built quarterly series with known turning points (Harding and Pagan 2002 rules) | peaks and troughs, each censoring rule at its boundary | exact | `tests/test_cycles.py::test_bbq_censoring_rules_at_their_boundaries` |  |
 | `date_cycles` | R BCDating 0.9.8 BBQ (R 4.3.3), recorded: 20 simulated random walks of 120 quarters | peaks and troughs (18 of 20 identical; the 2 others explained) | exact | `tests/test_cycles.py::test_bbq_matches_bcdating_on_random_walks` |  |
 | `date_cycles` | R BCDating 0.9.8 BBQ (R 4.3.3) on US real GDP (statsmodels macrodata), recorded; the NBER's quarterly chronology | peaks and troughs; agreement with the NBER's dates | exact (BCDating); NBER: 10 of 13 dates within 1 quarter, all within 3 | `tests/test_cycles.py::test_bbq_on_us_gdp_against_bcdating_and_the_nber` |  |
@@ -125,6 +128,7 @@ Each row is one test that checks an estimator or function against something outs
 | `DecisionTree` | scikit-learn (wrapped), fitted directly on the same folds | in-sample predictions and cross-validated RMSE under every setting | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_regression_learners_are_scikit_learn_on_the_same_folds` | ml |
 | `DecisionTree` | the fitted scikit-learn tree's own arrays (tree_, apply) | the tree table: splits, counts, leaf predictions | exact | `tests/test_ml_trees_svm_classify.py::test_the_tree_table_is_the_fitted_tree` | ml |
 | `DecisionTreeClassifier` | scikit-learn (wrapped; SVC calibrated by CalibratedClassifierCV), fitted directly on the same folds and seeds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_classifiers_are_scikit_learn_on_the_same_folds` | ml |
+| `default_learners` | none | a list of learner settings, not an estimate: each learner is checked in its own tests |  |  |  |
 | `deflate` | hand calculation (nominal x 100 / price index; 100 nominal / real) | real values and the deflator | 1e-12 | `tests/test_indexnumbers.py::test_deflate_by_hand` |  |
 | `did` | statsmodels WLS (weighted two-way fixed effects) | estimate | 1e-10 | `tests/test_synthdid.py::test_the_weighted_twfe_identity_and_did` |  |
 | `did` | recovery from simulation (the policy_panel example, true effect 2) | leads near zero, lags near the true effect | 3 s.e. | `tests/test_treatment.py::test_the_policy_panel_and_its_event_study` |  |
@@ -183,7 +187,6 @@ Each row is one test that checks an estimator or function against something outs
 | `favar` | hand calculation (principal components and a VAR by least squares) | factors, loadings and responses | 1e-10 | `tests/test_favar.py::test_factors_loadings_and_responses` |  |
 | `FIGARCH` | arch arch_model (wrapped) | parameters and standard errors | default | `tests/test_arch.py::test_arch_backed_models_match_arch` | arch |
 | `figure_defaults` | none | a settings read-out (the app-wide chart defaults), not an estimator: nothing to compare |  |  |  |
-| `fill_edge_cross` | statsmodels OLS | each fill: the regression on the series published in that period, fitted on the earlier complete rows | 1e-10 | `tests/test_fill_edge_cross.py::test_each_fill_is_an_ols_prediction_from_the_published_series` |  |
 | `FIML` | closed form (exactly identified FIML is 2SLS) | coefficients | 1e-6 | `tests/test_fiml.py::test_exactly_identified_equations_give_2sls` |  |
 | `FIML` | linearmodels IVLIML (FIML of one structural equation is LIML) | coefficients | 1e-6 | `tests/test_fiml.py::test_one_structural_equation_and_the_reduced_form_give_liml` | panel |
 | `FirstDifference` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
@@ -340,6 +343,7 @@ Each row is one test that checks an estimator or function against something outs
 | `policy_rules` | Federal Reserve Board, Policy Rules and How Policymakers Use Them (Principles and Practice, 8 March 2018): the Taylor rule's worked example | Taylor (1993) prescribes 4 percent with inflation at the 2 percent objective, output at potential and r* = 2; 1.5 times a rise in inflation, 0.5 times the gap | 1e-12 | `tests/test_policy_rules.py::test_the_boards_worked_example_of_the_taylor_rule` |  |
 | `policy_rules` | Federal Reserve Board, Policy Rules and How Policymakers Use Them (8 March 2018), Figure 1 (the data of its accessible version) | the inertial prescriptions, 2000Q1-2017Q3, from the published balanced-approach prescriptions and the effective federal funds rate; the ELB-adjusted prescriptions (the make-up rule on the balanced approach, ELB 0) the same way | 0.01 (the published two decimals) | `tests/test_policy_rules.py::test_the_inertial_and_elb_adjusted_rules_reproduce_the_boards_2018_page` |  |
 | `pooled_mean_group` | the likelihood by hand; statsmodels OLS for one entity; recovery from simulation | long-run coefficients and log likelihood | 1e-10 (one entity 1e-6) | `tests/test_panel_time_series.py::test_the_pooled_mean_group` |  |
+| `posterior_draws` | stochtree BARTModel, sampled directly with the same settings, error-variance prior (by hand) and seed on the same folds | the posterior mean in sample, each window's out-of-sample errors (cross-validated RMSE) and the posterior draws | exact | `tests/test_bart.py::test_bart_is_stochtree_on_the_same_folds` | ml |
 | `PraisWinsten` | statsmodels GLS with the AR(1) covariance | coefficients and standard errors | 1e-10 (s.e. 1e-8) | `tests/test_regression_extras.py::test_prais_winsten_is_gls` |  |
 | `predictive_margins` | hand calculation (predictions averaged over the sample) | predictive margins, contrasts and standard errors | 1e-10 (s.e. 1e-6) | `tests/test_margins.py::test_profiles_contrasts_and_predictive_margins` |  |
 | `predictive_margins` | statsmodels Logit and Probit get_prediction(average=True, which='mean') | margins at profiles and at the means, delta-method standard errors | 1e-10 (s.e. 1e-8) | `tests/test_outside_references.py::test_predictive_margins_are_statsmodels_average_predictions` |  |

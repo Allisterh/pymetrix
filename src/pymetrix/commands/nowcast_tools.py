@@ -1012,7 +1012,7 @@ class UnitRootTable(_Runs, Command):
     is stationary: KPSS does not reject (the rule of R's ndiffs), ADF rejects a unit root, or both. Trend sets the
     terms for the levels (ct for trending series); differences are tested with a constant. Series ticked under Log are
     logged first (or every series with positive values). The code is FRED-MD's: 1, 2, 3 for 0, 1, 2 differences, or
-    4, 5, 6 when logged; apply them with Data → Apply transformation codes…, or in code with ``table.apply(data)``.
+    4, 5, 6 when logged; apply them with Data → Transform → Apply transformation codes…, or in code with ``table.apply(data)``.
 
     Read it as a screen: the tests have low power near a unit root, a break makes ADF fail to reject, and with many
     series some decisions are wrong by chance. Keep the codes, so a later run with more data transforms the same way.
@@ -1055,7 +1055,9 @@ class UnitRootTable(_Runs, Command):
             more["log"] = True
         elif self.log.strip():
             more["log"] = _names(self.log)
-        return _call("pymetrix:stationarity_table", output=self.name, recorded_by=self.command_id, data=Ref(self.data), **more)
+        from ..calls import make_call
+
+        return make_call("pymetrix:stationarity_table", output=self.name, recorded_by=self.command_id, data=Ref(self.data), **more)
 
 
 @command(menu="Data/Apply transformation codes...")

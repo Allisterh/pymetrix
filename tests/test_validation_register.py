@@ -55,7 +55,8 @@ def test_every_public_estimator_has_a_reference_or_says_why_not(script, rows, ca
 
 
 def _public(name: str) -> bool:
-    """A name in ``pymetrix.__all__``, or a first-party plugin's public name, written with its package
+    """A name in ``pymetrix.__all__``, a public method of one of its classes written with the class
+    (``Dataset.fill_edge_cross``), or a first-party plugin's public name, written with its package
     (``pymetrix_text.tone``): in the package's ``__all__`` where the plugin is installed."""
     import importlib
 
@@ -64,6 +65,8 @@ def _public(name: str) -> bool:
     if name in pymetrix.__all__:
         return True
     package, _, attr = name.partition(".")
+    if package in pymetrix.__all__ and isinstance(getattr(pymetrix, package), type):
+        return not attr.startswith("_") and callable(getattr(getattr(pymetrix, package), attr, None))
     if not attr or not (ROOT / "packages" / package.replace("_", "-") / "src" / package).is_dir():
         return False
     if importlib.util.find_spec(package) is None:

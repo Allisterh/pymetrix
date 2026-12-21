@@ -61,7 +61,7 @@ def fit(data):
     return Equation(FORMULA).fit(data, method=BART(folds=4, **SETTINGS))
 
 
-@pytest.mark.reference("BART", ref="stochtree BARTModel, sampled directly with the same settings, error-variance prior (by hand) and seed on the same folds",
+@pytest.mark.reference("BART", "posterior_draws", ref="stochtree BARTModel, sampled directly with the same settings, error-variance prior (by hand) and seed on the same folds",
                        what="the posterior mean in sample, each window's out-of-sample errors (cross-validated RMSE) and the posterior draws",
                        tol="exact")
 def test_bart_is_stochtree_on_the_same_folds(data, fit):
