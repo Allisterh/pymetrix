@@ -921,6 +921,31 @@ forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)  
 bt.estimation_samples()                    # each origin's refit: first and last period, rows used
 ```
 
+**Calibration and the tails.** A calibrated density forecast's PITs are uniform. Forecasts h steps ahead overlap, so
+their PITs are correlated up to h − 1 lags even when the model is right, and tests that assume independence
+(chi-squared, Berkowitz) then overstate the evidence. **Forecast → Evaluate → Density calibration tests…** gives the
+tests that allow for it and the tail-weighted scores (help topic *Evaluating density forecasts*):
+
+```python
+bt.plot_pit(["gdp"], horizon=4)            # the PIT histogram with each bin's 90% band if calibrated
+bt.pit_histogram("gdp", 4)                 # counts, heights and bands (binomial one step ahead, long-run variance beyond)
+bt.density_calibration()                   # p-values: chi-squared, Rossi-Sekhposyan KS and CvM, Knüppel, Berkowitz
+bt.density_calibration(interval=(0, 0.25)) # Rossi-Sekhposyan over the lower tail of the PITs (bootstrapped)
+bt.knuppel("gdp", 4)                       # Knüppel (2015): the first four raw moments of sqrt(12)(PIT - 1/2)
+bt.rossi_sekhposyan("gdp", 4, statistic="cvm")   # block multiplier bootstrap beyond one step
+bt.weighted_accuracy(threshold=0.0)        # Gneiting-Ranjan quantile-weighted CRPS (left, right, centre, tails) and below 0
+bt.compare(other, "gdp", 4, loss="crps left")    # which model forecasts the lower tail better
+```
+
+The same functions take any PITs and densities: `pymetrix.stats.knuppel(pit, horizon=4)`, `rossi_sekhposyan`,
+`pit_uniformity`, `pit_histogram`, and the weighted CRPS as `crps_normal(y, mean, sd, weight="left")`,
+`crps_sample(y, draws, threshold=0.0)`, `crps_mixture(...)` or `crps_quantiles(y, quantiles)`. An at-risk
+backtest's predictive distributions (any `fit=`) are scored the same way, and a quantile bridge's nowcast backtest
+carries its skewed-t densities into `as_backtest()`, so the same tests apply to quantile nowcasts, allowing for the
+quarters ahead. A logit or probit backtest's PIT histogram is Czado, Gneiting and Held's
+non-randomised PIT of the 0/1 outcomes. With a few dozen forecasts the tests have little power, and the bootstrapped
+ones reject somewhat too often beyond one step ([validation](validation.md) gives the Monte Carlo).
+
 Backtests compared, pooled or ranked must score each target against the same outturn. If one was scored against
 the first release and another against the latest data, `compare`, `encompasses`, `spa`, `combine_forecasts` and
 `forecast_confidence_set` refuse them, naming the first period that differs and both values; `outturn=` (in the
