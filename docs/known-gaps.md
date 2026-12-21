@@ -571,9 +571,9 @@ an audit of the nowcasting workflow against central-bank practice):
   scores periods next to the training blocks, so it is optimistic with persistent errors.
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
   with `vintages` one learner at a time), ranks at one horizon. Its near-tie rule treats the squared errors as independent.
-  Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `jobs`
+  Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `workers`
   cut it); the record judges the tuned learner honestly, but the search's own chosen errors (`race.tuning`) are
-  optimistic as in `tune_learner`. `jobs` parallelises the searches only, not the learners' backtests.
+  optimistic as in `tune_learner`. `workers` parallelises the searches only, not the learners' backtests.
 - **Missing learners.** No Cubist, and partial least squares (`PLS`) is plain, not sparse. Cubist is GPL-3 and could
   only be a separate plugin, not scheduled; sparse PLS has no library chosen
   ([design note](design/pls-bart-cubist.md)). `PLS` gives no standard errors for its coefficients.

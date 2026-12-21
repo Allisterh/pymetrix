@@ -325,7 +325,7 @@ learners keep the same order. The AR(1)s differ (one-step forecasts up to 1.3 po
 
 **Faster tuning** (same race, on a 4-core machine). The 21 minutes above were one process with every candidate also
 fitted on the whole window. Scoring candidates on the cross-validation's fits alone, with the searches in 8
-processes (`jobs=8`), took 5.7 minutes and gave the identical table, settings for settings. Searching only at every
+processes (`workers=8`), took 5.7 minutes and gave the identical table, settings for settings. Searching only at every
 fourth origin as well (`retune_every=4`) took 3.2 minutes, with RMSEs within 0.05 of every-origin tuning: elastic
 net 1.24, combination 1.73, BART 2.02, boosted trees 2.18, random forest 2.29; the same order.
 

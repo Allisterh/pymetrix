@@ -196,7 +196,7 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                  anchor: str | None = None, guard_loss: float | None = None, guard_spread: float | None = None, alpha: float = 0.1,
                  mcs: bool = True, span: tuple[Any, Any] | None = None, seed: int = 0,
                  tune: Mapping[str, Mapping[str, Any]] | None = None, tune_cv: str = "expanding", retune_every: int = 1,
-                 jobs: int = 1) -> LearnerRace:
+                 workers: int = 1) -> LearnerRace:
     """Fit each of ``learners`` (name: method; None is least squares; default ``default_learners(seed)``) to
     ``formula`` on ``data`` (over ``span``), backtest each over ``origins`` at up to ``horizon`` periods ahead
     (``window``: a rolling estimation window), rank them by RMSE at ``horizon`` on the targets all forecast, flag near
@@ -211,9 +211,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     later data; the settings in the method are the rest. Their fits on the whole sample are tuned the same way.
     ``settings`` gives the choice at each origin, ``tuning`` the whole-sample searches. ``retune_every=k`` searches at
     every k-th origin only (the first, the (k + 1)-th, ...) and refits with the latest choice in between: still from
-    past data only, about k times less searching. ``jobs``: run the searches in that many processes (the results are
-    the same as with one). The processes are started fresh, so a script that sets ``jobs`` above 1 must call the race
-    under ``if __name__ == "__main__":``."""
+    past data only, about k times less searching. ``workers``: run the searches in that many processes (the results are
+    the same as with one)."""
     from .estimation import Equation
     from .forecasting import backtest, combine_forecasts, forecast_confidence_set
     if learners is None:
@@ -233,10 +232,10 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     grids = _tune_grids(tune, learners)
     if tune_cv not in ("expanding", "block_bootstrap"):
         raise SpecificationError(f"tune_cv is 'expanding' or 'block_bootstrap'; not {tune_cv!r}")
-    for value, what in ((retune_every, "retune_every"), (jobs, "jobs")):
+    for value, what in ((retune_every, "retune_every"), (workers, "workers")):
         if isinstance(value, bool) or int(value) != value or int(value) < 1:
             raise SpecificationError(f"{what} is a whole number, at least 1; not {value!r}")
-    found = _run_searches(formula, data, learners, grids, origins, span, window, tune_cv, seed, int(retune_every), int(jobs))
+    found = _run_searches(formula, data, learners, grids, origins, span, window, tune_cv, seed, int(retune_every), int(workers))
     fits, tests, failed, chosen, searches = {}, {}, {}, {}, {}
     for name, method in learners.items():
         try:
@@ -332,12 +331,12 @@ def _tune_grids(tune: Mapping[str, Mapping[str, Any]] | None, learners: Mapping[
     return out
 
 
-def _search(task: tuple[Any, ...]) -> tuple[str, str, Any]:
-    """One search of a race, in a worker or here: ``("whole", ...)`` the whole-sample ``tune_learner``, ``("origin",
-    ...)`` the settings chosen on the periods up to an origin; an error is returned as text, to be reported."""
+def _search(formula: str, data: Dataset, kind: str, name: str, key: str, method: Any, grid: dict[str, list[Any]],
+            span: tuple[Any, Any] | None, cv: str, seed: int) -> tuple[str, str, Any]:
+    """One search of a race, in a worker process or here: ``kind="whole"`` the whole-sample ``tune_learner``,
+    ``"origin"`` the settings chosen on the periods up to an origin; an error is returned as text, to be reported."""
     from .ml_tuning import _best_settings, tune_learner
 
-    kind, name, key, formula, data, method, grid, span, cv, seed = task
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -350,9 +349,10 @@ def _search(task: tuple[Any, ...]) -> tuple[str, str, Any]:
 
 def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grids: dict[str, dict[str, list[Any]]],
                   origins: tuple[Any, Any], span: tuple[Any, Any] | None, window: int | None, cv: str, seed: int, every: int,
-                  jobs: int) -> dict[str, Any]:
+                  workers: int) -> dict[str, Any]:
     """Every search the tuned learners need: on the whole sample, and at every ``every``-th origin on the periods up to
-    it (the last ``window`` with a rolling window), in ``jobs`` processes. learner -> (the whole-sample search, {origin:
+    it (the last ``window`` with a rolling window), in ``workers`` processes (``pymetrix._processes``, which needs no
+    ``if __name__ == "__main__":`` in the calling script; here when the learners cannot be sent to one). learner -> (the whole-sample search, {origin:
     the settings chosen there}); a learner whose search failed -> the error, raised when its backtest runs."""
     if not grids:
         return {}
@@ -361,25 +361,18 @@ def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grid
     first = str(span[0]) if span is not None and span[0] is not None else str(data.frame.index[0])
     tasks = []
     for name, grid in grids.items():
-        tasks.append(("whole", name, "", formula, data, learners[name], grid, span, cv, seed))
+        tasks.append(("whole", name, "", learners[name], grid, span, cv, seed))
         for origin in points:
             start = str(origin - (int(window) - 1)) if window else first
-            tasks.append(("origin", name, str(origin), formula, data, learners[name], grid, (start, str(origin)), cv, seed))
-    if jobs > 1:
-        import multiprocessing
-        from concurrent.futures import ProcessPoolExecutor
-        from concurrent.futures.process import BrokenProcessPool
+            tasks.append(("origin", name, str(origin), learners[name], grid, (start, str(origin)), cv, seed))
+    results = None
+    if workers > 1 and len(tasks) > 1:
+        from ._processes import run_in_pool
 
-        try:
-            with ProcessPoolExecutor(max_workers=jobs, mp_context=multiprocessing.get_context("spawn")) as pool:
-                results = list(pool.map(_search, tasks))
-        except BrokenProcessPool as error:
-            raise SpecificationError(
-                f"the settings searches in {jobs} processes stopped: a process ended early. The processes start fresh "
-                "and re-import the script that called the race, so a script must call it under "
-                "'if __name__ == \"__main__\":'; or use jobs=1") from error
-    else:
-        results = [_search(task) for task in tasks]
+        results = run_in_pool([(_search, task) for task in tasks], min(workers, len(tasks)), what="settings search",
+                              shared=(formula, data))
+    if results is None:
+        results = [_search(formula, data, *task) for task in tasks]
     out: dict[str, Any] = {name: [None, {}] for name in grids}
     for name, key, value in results:
         if isinstance(value, str):

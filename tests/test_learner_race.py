@@ -332,7 +332,7 @@ def test_searches_in_several_processes_give_the_same_race(data, tuned):
     learners = {"ols": None, "enet": ElasticNet(folds=4), "forest": RandomForest(trees=30, seed=3, folds=4)}
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        parallel = learner_race(FORMULA, data, TUNED_ORIGINS, learners=learners, tune=grids, mcs=False, jobs=2)
+        parallel = learner_race(FORMULA, data, TUNED_ORIGINS, learners=learners, tune=grids, mcs=False, workers=2)
     pd.testing.assert_frame_equal(parallel.table, race.table)
     for name in grids:
         pd.testing.assert_frame_equal(parallel.settings[name], race.settings[name])
@@ -344,7 +344,7 @@ def test_a_learner_whose_search_fails_is_left_out(data, learners):
         warnings.simplefilter("ignore")
         race = learner_race(FORMULA, data, ("2021Q1", "2021Q2"), learners=learners, tune={"forest": {"min_leaf": [0]}}, mcs=False)
     assert "forest" not in race.fits and race.failed["forest"].startswith("SpecificationError: the settings search")
-    for bad in ({"retune_every": 0}, {"jobs": 1.5}, {"retune_every": True}):
+    for bad in ({"retune_every": 0}, {"workers": 1.5}, {"retune_every": True}):
         with pytest.raises(SpecificationError, match="whole number"):
             learner_race(FORMULA, data, ORIGINS, learners=learners, tune={"forest": {"min_leaf": [2]}}, **bad)
 
@@ -352,34 +352,26 @@ def test_a_learner_whose_search_fails_is_left_out(data, learners):
 def test_the_dialog_passes_retuning_and_processes():
     from pymetrix.commands.forecasting import RaceLearners
 
-    dialog = RaceLearners(formula=FORMULA, start="2019Q1", end="2020Q4", retune_every=4, jobs=3,
+    dialog = RaceLearners(formula=FORMULA, start="2019Q1", end="2020Q4", retune_every=4, workers=3,
                           learners="ols: OLS; forest: RandomForest, min_leaf=[2, 8]")
     code = dialog.to_code()
-    assert "tune={'forest': {'min_leaf': [2, 8]}}, retune_every=4, jobs=3" in code
+    assert "tune={'forest': {'min_leaf': [2, 8]}}, retune_every=4, workers=3" in code
     plain = RaceLearners(formula=FORMULA, start="2019Q1", end="2020Q4", retune_every=4, learners="ols: OLS; forest: RandomForest")
     assert "retune_every" not in plain.to_code()  # nothing to tune: nothing to re-tune
 
 
-def test_a_broken_process_pool_names_the_main_guard(data, monkeypatch):
-    import concurrent.futures
-    from concurrent.futures.process import BrokenProcessPool
+def test_searches_in_processes_need_no_main_guard_in_the_calling_script(tmp_path):
+    import subprocess
+    import sys
 
-    from pymetrix.ext.sklearn import RandomForest
-
-    class Broken:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def map(self, *args, **kwargs):
-            raise BrokenProcessPool("a process ended")
-
-    monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", Broken)
-    learners = {"ols": None, "forest": RandomForest(trees=10, seed=3, folds=3)}
-    with pytest.raises(SpecificationError, match="__main__"):
-        learner_race(FORMULA, data, ("2019Q1", "2019Q2"), learners=learners, tune={"forest": {"min_leaf": [2, 8]}}, mcs=False, jobs=2)
+    script = tmp_path / "race.py"  # no if __name__ == "__main__": as in exported scripts
+    script.write_text(
+        "import warnings\nwarnings.simplefilter('ignore')\n"
+        "from pymetrix import Dataset, learner_race\nfrom pymetrix.ext.sklearn import RandomForest\n"
+        "data = Dataset.example('sample_macro').derive(gc='400*dlog(c)', gy='400*dlog(y)', gi='400*dlog(i)')\n"
+        f"race = learner_race({FORMULA!r}, data, ('2019Q1', '2019Q2'), learners={{'ols': None, 'forest': "
+        "RandomForest(trees=10, seed=3, folds=3)}, tune={'forest': {'min_leaf': [2, 8]}}, mcs=False, workers=2)\n"
+        "print('ok', sorted(race.failed), len(race.settings['forest']))\n")
+    out = subprocess.run([sys.executable, str(script)], capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.strip().endswith("ok [] 2")

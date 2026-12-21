@@ -911,7 +911,7 @@ class RaceLearners(Command):
     l1_ratio=[0.2, 0.8]) is searched instead: at every origin the learner's settings are chosen again by
     cross-validation on the periods up to it (Tune by: expanding windows, or the block bootstrap for learners), as in
     Estimate → Settings search…, so the record never uses settings chosen with later data; Re-tune every searches at
-    every k-th origin only, keeping the latest choice in between, and Processes runs the searches in parallel. Every learner is re-estimated at each origin from First origin to
+    every k-th origin only, keeping the latest choice in between, and Parallel processes runs the searches at once. Every learner is re-estimated at each origin from First origin to
     Last origin and forecasts up to Horizon periods ahead; they are ranked by RMSE at Horizon on the targets all of
     them forecast, beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
     best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
@@ -967,8 +967,8 @@ class RaceLearners(Command):
     retune_every: Annotated[int, Widget("number", min=1, max=100, advanced=True,
                                         help="search the listed settings at every this-many origins, keeping the latest choice in "
                                              "between (1: at every origin)")] = 1
-    jobs: Annotated[int, Widget("number", min=1, max=64, advanced=True,
-                                help="run the settings searches in this many processes (the same results, sooner)")] = 1
+    workers: Annotated[int, Widget("number", min=1, max=64, advanced=True,
+                                   help="run the settings searches in this many processes (the same results, sooner)")] = 1
     name: str = "race"
 
     def _rows(self) -> list[tuple[str, str, str]]:
@@ -1053,8 +1053,8 @@ class RaceLearners(Command):
                 more["tune_cv"] = self.tune_cv
             if self.retune_every != 1:
                 more["retune_every"] = self.retune_every
-            if self.jobs != 1:
-                more["jobs"] = self.jobs
+            if self.workers != 1:
+                more["workers"] = self.workers
         return make_call("pymetrix:learner_race", output=self.name, recorded_by=self.command_id, formula=self.formula.strip(),
                          data=Ref(self.data), origins=(self.start, self.end), learners=self._learners(), **more)
 

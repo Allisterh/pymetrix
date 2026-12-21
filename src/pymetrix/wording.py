@@ -997,6 +997,7 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "BaxterKing": {"k": "Lead and lag length (k)"},
     "NearestNeighbours": {"k": "Neighbours (k)"},
     "NearestNeighboursClassifier": {"k": "Neighbours (k)"},
+    "RaceLearners": {"tune_cv": "Tune by", "retune_every": "Re-tune every"},
     "TuneLearner": {"formula": "Equation", "grid": "Settings to search", "method": "Learner", "method_settings": "Other settings of the learner",
                     "score": "Ranked by"},
     "SupportVectorMachine": {"C": "Cost of errors (C)", "epsilon": "Tube half-width (epsilon)", "gamma": "Kernel scale (gamma)",
