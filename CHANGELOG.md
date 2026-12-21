@@ -22,6 +22,7 @@
   `crps_normal`, `crps_sample` and `crps_mixture` with `weight=` or `threshold=` and `tail=`. Help topic
   *Evaluating density forecasts*. The scores are checked against SciPy's integration and values recorded from
   scoringrules, the tests against SciPy and statsmodels, and their size in a Monte Carlo.
+
 - **Rates and markets: six connectors and a Get data group.** Official, free sources of interest rates, yield curves
   and money-market data, none needing a key (`pymetrix.ext.rates`): `treasury://` (the U.S. Treasury's daily par and
   real yield curves, bill rates and long-term rates from home.treasury.gov, and from its Fiscal Data API Debt to the
