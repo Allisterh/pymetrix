@@ -113,7 +113,7 @@ HELP_GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("Time series and VARs", ("unit-roots", "cointegration", "var", "structural-var", "proxy-svar", "bayesian-var",
                               "large-and-switching-vars", "tvp-var", "panel-var", "local-projections", "garch",
                               "markov-switching", "smooth-transition", "generalised-impulse-responses",
-                              "interventions", "spectral-analysis", "state-space", "growth-at-risk",
+                              "interventions", "spectral-analysis", "state-space", "at-risk",
                               "business-cycle-dating", "real-time-gaps")),
     ("Forecasting and nowcasting", ("forecast-workflow", "density-evaluation", "fan-charts", "nowcasting", "nowcasting-models", "nowcast-evaluation",
                                     "real-time-data", "vintage-archives", "component-bridges", "midas", "surveillance-heatmaps",

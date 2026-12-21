@@ -12,10 +12,12 @@ A forecast density is scored against what happened, ``y``:
 
 Each comes for a normal forecast (mean and standard deviation, as forecasts with standard errors give),
 for a sample of draws (as simulated forecasts give: Bayesian VARs), and for a linear pool of normals
-(a weighted mixture, as combined forecasts give). Each CRPS can be weighted towards a tail or the centre
-(``weight=``, ``threshold=``: Gneiting and Ranjan 2011), and ``pymetrix.stats.calibration`` has the tests of the PITs
-(``knuppel``, ``rossi_sekhposyan``, ``pit_uniformity``) and the PIT histogram with bands. Normal formulas follow
-Gneiting and Raftery (2007); the mixture CRPS is Grimit, Gneiting, Berrocal and Johnson (2006); the sample CRPS is the energy form
+(a weighted mixture, as combined forecasts give). A distribution fitted to quantiles (a skewed t, skew normal, normal
+or interpolated fit, as ``at_risk`` makes) is a ``Predictive`` (``pymetrix.stats.predictive``), with its own scores. Each CRPS
+can be weighted towards a tail or the centre (``weight=``, ``threshold=``: Gneiting and Ranjan 2011), and
+``pymetrix.stats.calibration`` has the tests of the PITs (``knuppel``, ``rossi_sekhposyan``, ``pit_uniformity``) and the
+PIT histogram with bands. Normal formulas follow Gneiting and Raftery (2007);
+the mixture CRPS is Grimit, Gneiting, Berrocal and Johnson (2006); the sample CRPS is the energy form
 E|X - y| - E|X - X'| / 2; the sample log score uses a Gaussian kernel density (Silverman's bandwidth).
 """
 
@@ -28,8 +30,9 @@ import numpy as np
 from pymetrix._lazy import stats as sps
 
 from ..errors import SpecificationError
+from .predictive import Predictive
 
-__all__ = ["berkowitz", "crps_mixture", "crps_normal", "crps_sample", "log_score_mixture", "log_score_normal", "log_score_sample",
+__all__ = ["Predictive", "berkowitz", "crps_mixture", "crps_normal", "crps_sample", "log_score_mixture", "log_score_normal", "log_score_sample",
            "pit_mixture", "pit_normal", "pit_sample"]
 
 _SQRT_PI = np.sqrt(np.pi)

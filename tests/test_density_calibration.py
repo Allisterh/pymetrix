@@ -339,7 +339,7 @@ def test_quantile_nowcasts_carry_their_skewed_t():
     r = bt.errors.iloc[0]
     p = [1.0, 1.2, -0.8, 8.0]
     q = skewt_quantiles(_TAUS, *p)
-    assert r["density"] == "skewed t" and r["crps"] == pytest.approx(skewt_crps(0.2, *p), abs=1e-12)
+    assert r["density"] == "skewt" and r["crps"] == pytest.approx(skewt_crps(0.2, *p), abs=1e-12)
     w = (1 - _TAUS) ** 2
     assert r["crps left"] == pytest.approx(2 * np.mean(w * ((0.2 < q) - _TAUS) * (q - 0.2)), abs=1e-12)
     tw = bt.weighted_scores(threshold=0.5)["threshold"].iloc[0]
@@ -389,3 +389,44 @@ def test_the_backtest_window_shows_the_new_views(bt):
 
     names = [name for name, _ in sections(bt)]
     assert "Weighted CRPS" in names and "Calibration tests" in names and "PIT" in names
+
+
+@pytest.mark.reference("Backtest.weighted_scores", ref="direct quadrature of each Predictive kind's quantile function",
+                       what="the weighted and threshold-weighted CRPS of at-risk backtests' predictive distributions", tol="1e-12")
+def test_predictive_rows_of_every_kind_are_scored_and_rescored():
+    from pymetrix.forecasting import Backtest, _density_row
+    from pymetrix.stats.density import crps_normal
+    from pymetrix.stats.predictive import _TAUS, Predictive
+
+    levels, values = (0.05, 0.25, 0.75, 0.95), [-1.2, 0.9, 2.6, 3.4]
+    dists = [Predictive.fit(levels, values, k) for k in ("skewt", "skewnormal", "normal", "interpolated")]
+    actual = [0.3, -0.5, 2.0, 1.1]
+    rows = []
+    for i, (d, y) in enumerate(zip(dists, actual)):
+        med = float(d.quantile(0.5))
+        rows.append({"origin": f"2010Q{i + 1}", "target": pd.Period(f"2011Q{i + 1}", "Q"), "horizon": 4, "variable": "g",
+                     "forecast": med, "actual": y, "error": y - med, "sd": d.moments()["sd"],
+                     **_density_row(y, med, d.moments()["sd"], None, d), "predictive": d})
+    bt = Backtest(pd.DataFrame(rows), "at risk")
+    e = bt.errors
+    assert list(e["density"]) == ["skewt", "skewnormal", "normal", "interpolated"]
+    for d, y, (_, r) in zip(dists, actual, e.iterrows()):
+        if d.kind == "normal":
+            assert r["crps left"] == pytest.approx(float(crps_normal(y, *d.params, weight="left")), abs=1e-12)
+        else:
+            q = np.asarray(d.quantile(_TAUS), float)
+            assert r["crps tails"] == pytest.approx(2 * np.mean((2 * _TAUS - 1) ** 2 * ((y < q) - _TAUS) * (q - y)), abs=1e-12)
+            assert r["crps"] == pytest.approx(d.crps(y), abs=1e-12)  # the unweighted grid is Predictive's own
+    tw = bt.weighted_scores(threshold=0.0)["threshold"].iloc[0]
+    by_hand = []
+    for d, y in zip(dists, actual):
+        if d.kind == "normal":
+            by_hand.append(float(crps_normal(y, *d.params, threshold=0.0)))
+        else:
+            q = np.minimum(np.asarray(d.quantile(_TAUS), float), 0.0)
+            yc = min(y, 0.0)
+            by_hand.append(2 * np.mean(((yc < q) - _TAUS) * (q - yc)))
+    assert tw == pytest.approx(np.mean(by_hand), abs=1e-12)
+    out = bt.with_outturn(pd.Series([1.0, 1.0, 1.0, 1.0], index=pd.PeriodIndex([f"2011Q{i}" for i in range(1, 5)], freq="Q")))
+    assert out.errors["crps right"].notna().all() and out.errors["pit"].iloc[3] == pytest.approx(dists[3].pit(1.0))
+    assert bt.density_calibration() is not None and bt.pit_histogram("g", 4, bins=4)["count"].sum() == 4

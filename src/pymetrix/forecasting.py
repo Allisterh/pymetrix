@@ -1371,8 +1371,10 @@ def _outcomes(data: Dataset, name: str, cache: dict[str, pd.Series]) -> pd.Serie
     return cache[name]
 
 
-def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None) -> dict[str, Any]:
-    """How a forecast's density scored against the outcome: from its draws, or as a normal with its standard deviation."""
+def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None, predictive: Any = None) -> dict[str, Any]:
+    """How a forecast's density scored against the outcome: from its ``predictive`` distribution (a
+    ``pymetrix.stats.predictive.Predictive``: a skewed t, skew normal, normal or interpolated fit), from its draws, or as a
+    normal with its standard deviation."""
     from .stats.density import (
         crps_normal,
         crps_sample,
@@ -1383,7 +1385,12 @@ def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None
     )
 
     out: dict[str, Any] = {"density": "", "log score": np.nan, "crps": np.nan, "pit": np.nan, **dict.fromkeys(_WEIGHTED_COLUMNS, np.nan)}
-    if draws is not None and np.sum(np.isfinite(draws)) >= 2:
+    if predictive is not None:
+        out["density"] = predictive.kind
+        if np.isfinite(actual):
+            out.update({"log score": predictive.log_score(actual), "crps": predictive.crps(actual), "pit": predictive.pit(actual),
+                        **_predictive_weighted(actual, predictive)})
+    elif draws is not None and np.sum(np.isfinite(draws)) >= 2:
         out["density"] = "draws"
         if np.isfinite(actual):
             out.update({"log score": log_score_sample(actual, draws), "crps": crps_sample(actual, draws), "pit": pit_sample(actual, draws),
@@ -1406,7 +1413,27 @@ _LOSSES = ("squared", "absolute", "lin-lin", "linex", "crps", "log score", *_WEI
 _DENSITY_BASIS = {"normal": "normal densities, from the forecasts' standard errors",
                   "draws": "the simulated draws (a kernel density for the log score)",
                   "pool": "the linear pool (weighted mixture) of the members' normal densities",
-                  "skewed t": "the skewed-t densities matched to each nowcast's quantiles"}
+                  "skewt": "Azzalini and Capitanio's skewed t fitted to each forecast's quantiles",
+                  "skewnormal": "the skew normal fitted to each forecast's quantiles",
+                  "interpolated": "each forecast's quantiles joined by a monotone cubic, with normal tails"}
+
+
+def _predictive_weighted(actual: float, predictive: Any, threshold: float | None = None, tail: str = "lower") -> dict[str, float]:
+    """A ``Predictive``'s quantile-weighted CRPS (the columns ``crps left`` and so on), or with ``threshold`` its
+    threshold-weighted CRPS under ``"crps"``: the normal's closed forms, else the quantile weights over the same 2,000
+    levels its CRPS uses (Gneiting and Ranjan 2011)."""
+    from .stats.calibration import crps_quantiles
+    from .stats.density import crps_normal
+    from .stats.predictive import _TAUS
+
+    if predictive.kind == "normal":
+        if threshold is not None:
+            return {"crps": float(crps_normal(actual, *predictive.params, threshold=threshold, tail=tail))}
+        return {f"crps {w}": float(crps_normal(actual, *predictive.params, weight=w)) for w in _WEIGHTS}
+    q = np.asarray(predictive.quantile(_TAUS), float)
+    if threshold is not None:
+        return {"crps": crps_quantiles(actual, q, _TAUS, threshold=threshold, tail=tail)}
+    return {f"crps {w}": crps_quantiles(actual, q, _TAUS, weight=w) for w in _WEIGHTS}
 
 
 def _outturn_series(outturn: Any, variable: str) -> pd.Series:
@@ -1670,7 +1697,7 @@ class Backtest:
     def with_outturn(self, outturn: Any) -> Backtest:
         """These forecasts scored against ``outturn`` (a dataset, a series by period, or a mapping of variable to series):
         each row's actual and error are recomputed, and its density scores where they can be (normal densities and
-        probabilities and skewed t; those from draws or a pool are left blank). The provenance records the outturn as given.
+        probabilities and predictive distributions fitted to quantiles; those from draws or a pool are left blank). The provenance records the outturn as given.
         Use it, or ``outturn=`` in ``compare`` and ``combine_forecasts``, to evaluate backtests scored against different
         releases on one common outturn."""
         e = self.errors.copy()
@@ -1687,15 +1714,13 @@ class Backtest:
         if "density" in e.columns:
             for i, r in enumerate(e.itertuples(index=False)):
                 kind = getattr(r, "density", "")
+                predictive = getattr(r, "predictive", None)
                 if kind == "probability":
                     update = _probability_row(actual[i], float(r.forecast))
+                elif predictive is not None and not (isinstance(predictive, float) and np.isnan(predictive)):
+                    update = _density_row(actual[i], float(r.forecast), np.nan, None, predictive)
                 elif kind == "normal":
                     update = _density_row(actual[i], float(r.forecast), float(r.sd), None)
-                elif kind == "skewed t" and "nu" in e.columns:  # a quantile nowcast's: its parameters are kept
-                    from .nowcast_backtest import _skewt_scores
-
-                    params = e.iloc[[i]][["xi", "omega", "alpha", "nu"]]
-                    update = _skewt_scores(pd.Series([actual[i]], index=params.index), params).iloc[0].to_dict()
                 elif kind:  # draws or a pool: not kept to rescore
                     update = {"log score": np.nan, "crps": np.nan, "pit": np.nan, **dict.fromkeys(_WEIGHTED_COLUMNS, np.nan)}
                 else:
@@ -2220,7 +2245,7 @@ class Backtest:
         """By variable and horizon: n, the average CRPS and the averages of Gneiting and Ranjan's (2011) quantile-weighted
         CRPS: ``left`` ((1 - tau)^2, the lower tail), ``right`` (tau^2), ``centre`` (tau (1 - tau)) and ``tails``
         ((2 tau - 1)^2). With ``threshold``, also the threshold-weighted CRPS over the ``tail`` below (or above) it,
-        for normal and skewed-t densities (those from draws or a pool are not kept to score again: blank). Lower is
+        for normal densities and those fitted to quantiles (every ``Predictive`` kind; those from draws or a pool are not kept to score again: blank). Lower is
         better."""
         from .stats.calibration import check_weighting
         from .stats.density import crps_normal
@@ -2242,14 +2267,10 @@ class Backtest:
             if normal.any():
                 tw[normal] = crps_normal(e["actual"].to_numpy(float)[normal], e["forecast"].to_numpy(float)[normal],
                                          e["sd"].to_numpy(float)[normal], threshold=float(threshold), tail=tail)
-            if "density" in e.columns and (skew := (e["density"] == "skewed t").to_numpy()).any():  # a quantile nowcast's
-                from .nowcast_backtest import skewt_quantiles_grid
-                from .nowcast_quantile import _TAUS, SKEWT
-                from .stats.calibration import crps_quantiles
-
-                for j in np.flatnonzero(skew):
-                    q = skewt_quantiles_grid([float(e[k].iloc[j]) for k in SKEWT])
-                    tw[j] = crps_quantiles(float(e["actual"].iloc[j]), q, _TAUS, threshold=float(threshold), tail=tail)
+            if "predictive" in e.columns:  # distributions fitted to quantiles (at_risk, quantile nowcasts): every kind
+                for j, dist in enumerate(e["predictive"]):
+                    if hasattr(dist, "quantile") and np.isfinite(float(e["actual"].iloc[j])):
+                        tw[j] = _predictive_weighted(float(e["actual"].iloc[j]), dist, float(threshold), tail)["crps"]
             e["threshold"] = tw
         g = e.groupby(["variable", "horizon"])
         out = pd.DataFrame({"n": g.size(), "CRPS": g["crps"].mean(), **{w: g[f"crps {w}"].mean() for w in _WEIGHTS}})

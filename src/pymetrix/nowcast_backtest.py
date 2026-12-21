@@ -678,8 +678,8 @@ class NowcastBacktest:
         """The nowcasts as a ``Backtest`` (origin: the day; horizon: days from the quarter's end), for the forecast
         evaluation tools (``compare``, ``losses``, ``combine_forecasts``). Its ``steps`` column is each nowcast's
         quarters ahead (``quarters_ahead``), which ``compare``'s tests use for the overlap of the errors, since the
-        horizon counts days. A quantile model's nowcasts carry their skewed-t densities (``density`` "skewed t", the
-        parameters ``xi``, ``omega``, ``alpha``, ``nu``) and their scores (log score, CRPS, PIT and the weighted CRPS), so
+        horizon counts days. A quantile model's nowcasts carry their skewed-t densities (``density`` "skewt", each a
+        ``Predictive`` in the column ``predictive``) and their scores (log score, CRPS, PIT and the weighted CRPS), so
         the density tools (``density_accuracy``, ``density_calibration``, ``weighted_accuracy``, ``plot_pit``) apply."""
         from .forecasting import Backtest
 
@@ -736,29 +736,20 @@ class NowcastBacktest:
 
 
 def _skewt_scores(actual: pd.Series, densities: pd.DataFrame) -> pd.DataFrame:
-    """Each nowcast's skewed t (its parameters, ``density`` "skewed t") and its scores against the actual value: the log
-    score, CRPS and PIT (``score_row``) and the quantile-weighted CRPS on the same grid of levels as the CRPS."""
-    from .forecasting import _WEIGHTS
-    from .nowcast_quantile import _TAUS, SKEWT, skewt_cdf, skewt_crps, skewt_pdf
-    from .stats.calibration import crps_quantiles
+    """Each nowcast's skewed t as a ``Predictive`` (``density`` "skewt", the column ``predictive``) and its scores
+    against the actual value (``forecasting._density_row``: log score, CRPS, PIT and the weighted CRPS)."""
+    from .forecasting import _density_row
+    from .nowcast_quantile import SKEWT
+    from .stats.predictive import Predictive
 
     rows = {}
     for i, y in actual.items():
         p = [float(densities.loc[i, k]) for k in SKEWT]
-        row: dict[str, Any] = {"density": "skewed t", **dict(zip(SKEWT, p, strict=True))}
-        if np.isfinite(y) and np.all(np.isfinite(p)):
-            q = skewt_quantiles_grid(p)
-            row.update({"log score": float(np.log(max(float(skewt_pdf(y, *p)), 1e-300))), "crps": skewt_crps(float(y), *p),
-                        "pit": float(skewt_cdf(y, *p)), **{f"crps {w}": crps_quantiles(float(y), q, _TAUS, weight=w) for w in _WEIGHTS}})
-        rows[i] = row
+        if not np.all(np.isfinite(p)):
+            continue
+        dist = Predictive("skewt", tuple(p))
+        rows[i] = {**_density_row(float(y), np.nan, np.nan, None, dist), "predictive": dist}
     return pd.DataFrame.from_dict(rows, orient="index")
-
-
-def skewt_quantiles_grid(params: Sequence[float]) -> np.ndarray:
-    """A skewed t's quantiles at the levels its CRPS is computed on (``nowcast_quantile._TAUS``)."""
-    from .nowcast_quantile import _TAUS, skewt_quantiles
-
-    return np.asarray(skewt_quantiles(_TAUS, *params), float)
 
 
 def _calendar_text(calendar: Any) -> str:

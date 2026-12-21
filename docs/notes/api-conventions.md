@@ -423,8 +423,6 @@ The full table (`where` is the module path under `pymetrix`, or `pymetrix_financ
 | R3 | `treatment.treatment_effect` | `covariates` → `controls` | `renamed_arguments` + `call_migration` |
 | R3 | `treatment.TreatmentEffect` | `covariates` → `controls` | `renamed_arguments` on `__init__` + `codec.FIELD_ALIASES` |
 | R3 | `staggered.staggered_did` | `covariates` → `controls` | `renamed_arguments` + `call_migration` |
-| R4 | `growth_at_risk.growth_at_risk` | `predictors` → `regressors` | `renamed_arguments` + `call_migration` |
-| R4 | `growth_at_risk.GrowthAtRisk` | `predictors` → `regressors` | `renamed_arguments` on `__init__` + `codec.FIELD_ALIASES` |
 | V1 | `count_series.acd` | `variable` → `series` | `renamed_arguments` + `call_migration` |
 | V1 | `count_series.ach` | `variable` → `series` | `renamed_arguments` + `call_migration` |
 | V1 | `count_series.inar` | `variable` → `series` | `renamed_arguments` + `call_migration` |
@@ -468,7 +466,7 @@ The full table (`where` is the module path under `pymetrix`, or `pymetrix_financ
 | R2 | dialog GregoryHansenTest (pymetrix:gregory_hansen_test) | `x` → `regressors` | dialog-step `migration` |
 | R3 | dialog FitStaggeredDiD (pymetrix:fit_staggered_did) | `covariates` → `controls` | dialog-step `migration` |
 | R3 | dialog PropensityWeighting (pymetrix:propensity_weighting) | `covariates` → `controls` | dialog-step `migration` |
-| R4 | dialog FitGrowthAtRisk (pymetrix:fit_growth_at_risk) | `predictors` → `regressors` | dialog-step `migration` |
+| R4 | dialog FitAtRisk (pymetrix:fit_growth_at_risk) | `predictors` → `regressors` (and, in 0.1.0a31, `growth` → `outcome`; `growth_at_risk` itself was replaced outright by `at_risk`) | dialog-step `migration` |
 | V1 | dialog FitBilinear (pymetrix:fit_bilinear) | `variable` → `series` | dialog-step `migration` |
 | V1 | dialog FitKernelDensity (pymetrix:fit_kernel_density) | `variable` → `series` | dialog-step `migration` |
 | V1 | dialog LongMemory (pymetrix:long_memory) | `variable` → `series` | dialog-step `migration` |
