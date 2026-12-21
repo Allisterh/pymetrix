@@ -114,6 +114,18 @@
   the targets known then, expanding or rolling, and returns a `Backtest` whose rows keep each predictive distribution,
   scored by CRPS, log score and PIT like any density forecast. The help page is *At risk: growth, inflation and
   unemployment*.
+- **At risk on a panel** (countries by quarter: Adrian, Grinberg, Liang and Malik 2018's panel growth at risk). On a
+  panel `Dataset`, `at_risk` estimates common coefficients and each entity's own intercept at each quantile:
+  `fixed_effects="dummies"` (the default; one linear programme with a dummy per entity, so the effects differ by
+  quantile), with Koenker's (2004) `penalty=` shrinking them towards a common intercept, or `fixed_effects="canay"`
+  (Canay's 2011 two-step: each entity's mean effect removed, then pooled quantile regressions). Each entity's
+  quantiles, distributions and measures follow: `entity=` on every method (the first entity by default),
+  `entity(name)` for one entity's whole result, `by_entity(h, measure)` for every entity at once and
+  `fixed_effects(h)` for the effects. `bootstrap=` draws the same blocks of periods for every entity, keeping the
+  correlation across entities. `workers=` fits the entities' distributions in several processes (about a tenth of a
+  second per entity and period otherwise). The At risk dialog gains Fixed effects and Penalty under Advanced (Panel).
+  `quantile_lp` takes `penalty=` (Koenker's L1 penalty, as quantreg's `rq.fit.lasso`, whose lambda is twice it), and
+  `panel_quantile_lp` and `canay_effects` (pymetrix.estimation.quantile) solve the panel programmes.
 - **`Predictive` (pymetrix.stats): a fitted predictive distribution** (skewed t, skew normal, normal or interpolated)
   with `quantile`, `cdf`, `pdf`, `shortfall`, `longrise`, `moments`, `mode`, `crps`, `log_score`, `pit` and `sample`;
   `Predictive.fit(levels, values, kind)` matches one to quantiles. The quantile nowcasts use the same skewed t.

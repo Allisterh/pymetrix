@@ -67,6 +67,32 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   made. Accepted.
 - (h) **`Quantile(bounds=)` is set in code only**: hidden in the dialog's form. Accepted.
 
+**Phase 3 implementation choices (21 December 2026, for the owner to confirm).**
+
+- (i) **`penalty=`, not `fe_penalty=`.** Koenker's penalty is `at_risk(..., penalty=λ)` beside
+  `fixed_effects="dummies"` or `"canay"` (refused with Canay, which has no dummies). With a penalty the design has a
+  constant and every dummy, as in Koenker (2004). quantreg's `rq.fit.lasso` minimises twice the check loss, so its
+  lambda is twice pymetrix's penalty (checked against recorded fits).
+- (j) **Effects are each entity's intercept.** `fixed_effects(h)` gives each entity's intercept by quantile (the
+  constant plus its effect, under every method); `summary()` shows the common coefficients only.
+- (k) **One help topic.** Panels are a paragraph of the `at-risk` topic, not a separate `panel-growth-at-risk` topic.
+- (l) **No panel backtest yet.** `AtRisk.backtest` refuses a panel model (backtest an entity's series alone); `mode=`
+  is refused on panels.
+- (m) **`workers=`** fits the entities' distributions in processes (identical numbers): the skewed-t fit costs
+  about 0.1 s per entity and period, so an 11-country, 170-quarter, 12-horizon panel takes about 35 minutes serially.
+- (n) **pqrfe (check 7) for the fixed effects, not the penalty.** pqrfe 1.3's `pqr(effect = "fixed")` minimises the
+  log of the check loss with L-BFGS-B, so it reaches an approximate optimum: the test checks that the exact programme
+  does no worse and is within 1e-3 of it, with common slopes within 0.05 (pqrfe is 3e-6 to 2e-4 above the optimum,
+  its slopes within 0.02). Its `effect = "lasso"` minimises check loss / n + |a| with the weight fixed at 1 and no
+  intercept, which is not Koenker's programme, so the penalty is checked against quantreg's `rq.fit.lasso` only.
+- (o) **Panel bootstrap coverage (check 9).** A slow test bootstraps 30 simulated panels (3 entities, 120 periods,
+  99 block draws) per method and counts how often the 90% bands of the common slope and the effects hold the truth at
+  the 0.25, 0.5 and 0.75 quantiles, between 0.78 and 0.98. Dummies run on effects that differ in location and scale;
+  100 panels gave 0.90 (slope) and 0.88 (effects). Canay's two-step runs on effects that differ in location alone,
+  as it assumes; 100 panels gave 0.89 and 0.87 (with differing scales its effects cover 0.62, which is the
+  assumption failing, not the bootstrap). The penalty is left out: it shrinks the effects by design, so its bands
+  are not meant to cover the unpenalised truth.
+
 ## The question
 
 Growth at risk, from Adrian, Boyarchenko and Giannone (2019, "ABG"), turned the question "what will growth be?"

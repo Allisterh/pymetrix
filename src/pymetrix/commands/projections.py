@@ -192,7 +192,7 @@ class FitAtRisk(Command):
 
     outcome: Annotated[str, Widget("text", help="the variable at risk, e.g. dlog(gdp)*400 for annualised growth, pch(cpi, 4) for inflation")]
     regressors: Annotated[str, Widget("series", depends_on="data", multiple=True, help="conditions at t: financial conditions, the outcome itself")]
-    data: Annotated[str, Widget("object", source="Dataset", help="the time-series dataset holding the outcome and regressors")] = "data"
+    data: Annotated[str, Widget("object", source="Dataset", help="the dataset holding the outcome and regressors: a time series, or a panel of entities over time")] = "data"
     horizons: Annotated[str, Widget("text", help="horizons in periods, e.g. 1, 4: one set of quantile regressions for each")] = "1, 4"
     tail: Annotated[Literal["lower", "upper", "both"], Widget("choice", help="the tail at risk: lower for growth and credit, upper for unemployment, both for inflation (suggested from the outcome's name)")] = "lower"
     future: Annotated[Literal["average", "point", "change"], Widget("choice", help="average: the outcome averaged over the next h periods; point: its value h periods ahead; change: y(t+h) - y(t), for rates")] = "average"
@@ -204,6 +204,8 @@ class FitAtRisk(Command):
     restrictions: Annotated[str, Widget("text", advanced=True, help="linear equalities in the coefficients, separated by semicolons, e.g. infl_lag + infl_exp = 1")] = ""
     bounds: Annotated[str, Widget("text", advanced=True, help="bounds on coefficients, e.g. infl_lag: 0, 1; infl_exp: 0, 1")] = ""
     draws: Annotated[int, Widget("number", advanced=True, min=0, max=100000, step=100, help="block bootstrap draws for bands (0: none; 999 is the usual number)")] = 0
+    fixed_effects: Annotated[Literal["dummies", "canay"], Widget("choice", advanced=True, group="Panel", help="a panel's entity effects: dummies (one per entity, differing by quantile) or canay (Canay's two-step: a location shift)")] = "dummies"
+    penalty: Annotated[float, Widget("number", advanced=True, group="Panel", min=0, step=0.5, help="Koenker's penalty shrinking the dummies' effects towards a common intercept (0: none)")] = 0.0
 
     @classmethod
     def guess_fields(cls, values: dict[str, Any]) -> dict[str, str]:
@@ -257,6 +259,10 @@ class FitAtRisk(Command):
             extra["bounds"] = bounds
         if int(self.draws):
             extra["bootstrap"] = Bootstrap("block", draws=int(self.draws))
+        if self.fixed_effects != "dummies":
+            extra["fixed_effects"] = self.fixed_effects
+        if float(self.penalty):
+            extra["penalty"] = float(self.penalty)
         return make_call("pymetrix:at_risk", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
                          outcome=self.outcome, regressors=_names(self.regressors), horizons=horizons, span=span, **extra)
 

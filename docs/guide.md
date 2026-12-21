@@ -3427,6 +3427,15 @@ distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dyn
 the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
 tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
 
+On a panel (`Dataset` of kind "panel", countries by quarter), the coefficients are common and each entity has its own
+intercept at each quantile. `fixed_effects="dummies"` (the default) puts a dummy per entity in one linear programme;
+`penalty=` shrinks the dummies' effects towards a common intercept (Koenker); `fixed_effects="canay"` removes each
+entity's mean effect first and assumes the effects shift location alone (Canay). Every measure is an entity's:
+`gar.at_risk(4, entity="US")`, `gar.entity("US")` (one entity's whole result), `gar.by_entity(4)` (a column per
+entity) and `gar.fixed_effects(4)`. The bootstrap draws the same blocks of periods for every entity. Fitting the
+distributions costs about a tenth of a second per entity and period; `workers=4` spreads the entities over four
+processes with the same numbers. The dialog's Fixed effects and Penalty are under Advanced.
+
 ## Bayesian single equations
 
 ```python

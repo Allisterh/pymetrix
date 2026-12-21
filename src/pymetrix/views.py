@@ -863,6 +863,18 @@ def _register_late() -> None:
     @register_view(AtRisk)
     def _(obj: AtRisk) -> list[Section]:
         side = {"lower": "Lower tail", "upper": "Upper tail", "both": "Both tails"}[obj.tail]
+        if obj.entities:  # a panel: the common coefficients, the effects, and each measure across entities
+            word = "upper" if obj.tail == "upper" else "lower"
+            out = [("Summary", obj.summary()), *_figure(obj.plot),
+                   *[(f"At risk by entity, h={h}", _frame_table(obj.by_entity(h), f"Each entity's {word} at-risk quantile (5%), {h} periods ahead"))
+                     for h in obj.horizons],
+                   *[(f"Median by entity, h={h}", _frame_table(obj.by_entity(h, "median"), f"Each entity's predicted median, {h} periods ahead"))
+                     for h in obj.horizons],
+                   *[(f"Fixed effects, h={h}", _frame_table(obj.fixed_effects(h), f"Each entity's intercept by quantile, {h} periods ahead"))
+                     for h in obj.horizons]]
+            if obj.bootstrap is not None:
+                out.append(("Bootstrap", _frame_table(obj.coefficient_bands().reset_index(), "Coefficients and effects with bootstrap bands")))
+            return [*out, *_provenance(obj)]
         out = [("Summary", obj.summary()), *_figure(obj.plot),
                *[(f"At risk, h={h}", _frame_table(obj.at_risk(h), f"{side}: at-risk quantile (5%) and the mean beyond it, {h} periods ahead"))
                  for h in obj.horizons],

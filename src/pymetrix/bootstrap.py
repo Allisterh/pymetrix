@@ -639,7 +639,10 @@ def regression_draws(regs: Sequence[Regression], setting: Bootstrap, pairs_block
 class QuantileProblem:
     """One set of quantile regressions for the bootstrap: the left-hand side ``y`` and regressors ``X`` (rows in time
     order), the quantile ``levels``, whether they are the exact linear programme (``exact``, with restrictions ``R b = r``
-    and the coefficient ``bounds``) or statsmodels' QuantReg, and the block length of its draws."""
+    and the coefficient ``bounds``) or statsmodels' QuantReg, and the block length of its draws. A panel's problem gives
+    each row's entity (``groups``, 0 to ``n_groups`` - 1) and period (``times``, 0, 1, ...): its draws take blocks of
+    periods, every entity's rows in each, and re-solve the panel programme (``fixed_effects``, ``penalty``), giving
+    the common coefficients and then each entity's intercept (NaN for an entity no drawn period has)."""
 
     y: np.ndarray
     X: np.ndarray
@@ -649,10 +652,28 @@ class QuantileProblem:
     r: np.ndarray | None = None
     bounds: tuple[tuple[float | None, float | None], ...] | None = None
     block_length: int = 4
+    groups: np.ndarray | None = None
+    times: np.ndarray | None = None
+    fixed_effects: str = "dummies"
+    penalty: float = 0.0
+    n_groups: int = 0
 
 
 def _quantile_fit(p: QuantileProblem, idx: np.ndarray) -> np.ndarray:
     y, X = p.y[idx], p.X[idx]
+    if p.groups is not None:
+        from .estimation.quantile import canay_effects, panel_quantile_lp
+
+        g = p.groups[idx]
+        shift = None
+        if p.fixed_effects == "canay":
+            shift = np.zeros(p.n_groups)
+            shift[: int(g.max()) + 1] = canay_effects(y, X, g)
+        rows = []
+        for q in p.levels:
+            b, a, _ = panel_quantile_lp(y, X, g, q, p.fixed_effects, p.penalty, p.R, p.r, p.bounds, shift=shift, n_groups=p.n_groups)
+            rows.append(np.r_[b, a])
+        return np.asarray(rows)
     out = np.empty((len(p.levels), X.shape[1]))
     if p.exact:
         from .estimation.quantile import quantile_lp
@@ -683,6 +704,12 @@ def _quantile_chunk(problems: Sequence[QuantileProblem], inputs: Sequence[Any]) 
     return out
 
 
+def _rows_by_time(times: np.ndarray) -> list[np.ndarray]:
+    order = np.argsort(times, kind="stable")
+    cuts = np.searchsorted(times[order], np.arange(int(times.max()) + 2))
+    return [order[cuts[s]:cuts[s + 1]] for s in range(int(times.max()) + 1)]
+
+
 def quantile_draws(problems: Sequence[QuantileProblem], setting: Bootstrap) -> tuple[list[list[np.ndarray]], BootstrapReport]:
     """Bootstrap draws of quantile regressions' coefficients: each problem's rows (y with its regressors) resampled in
     moving or stationary blocks of its ``block_length`` (``kind="block"``) or one by one (``"pairs"``), and every
@@ -694,14 +721,19 @@ def quantile_draws(problems: Sequence[QuantileProblem], setting: Bootstrap) -> t
     rng = make_rng(int(setting.seed or 0))
     stationary = setting.block_type == "stationary"
 
+    by_time = {id(p): _rows_by_time(p.times) for p in problems if p.times is not None}
+
     def make_inputs(n: int) -> list[Any]:
         out = []
         for _ in range(n):
             draw = []
             for p in problems:
-                T = len(p.y)
+                T = len(p.y) if p.times is None else int(p.times.max()) + 1
                 L = int(setting.block_length or p.block_length) if setting.kind == "block" else 1
-                draw.append(rng.integers(0, T, T) if L <= 1 else block_indices(T, L, rng, stationary=stationary))
+                pick = rng.integers(0, T, T) if L <= 1 else block_indices(T, L, rng, stationary=stationary)
+                if p.times is not None:  # a panel: every entity's rows of each period drawn
+                    pick = np.concatenate([by_time[id(p)][s] for s in pick])
+                draw.append(pick)
             out.append(draw)
         return out
 

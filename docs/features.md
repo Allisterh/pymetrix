@@ -147,7 +147,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Proxy SVARs (external instruments) | `var.proxy_svar` | beta | *Proxy SVARs* |
 | Panel VARs (GMM on forward orthogonal deviations) | `VAR(..., by=entity)` | beta | *Panel VARs* |
 | Local projections, smooth local projections, LP-IV | `LocalProjection`, `fit_smooth`, `instruments=` | beta | *Local projections* |
-| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests | `at_risk`; Estimate → VARs and local projections → At risk… | beta | *At risk* |
+| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests; panels with fixed effects (dummies, Koenker's penalty, Canay's two-step) | `at_risk`; Estimate → VARs and local projections → At risk… | beta | *At risk* |
 | State space written as equations; unobserved components | `StateSpace` | beta | *State space and the Kalman filter* |
 | Filters: HP (and one-sided), Baxter-King, Christiano-Fitzgerald, Hamilton | `ds.filter(...)` | stable | *Trend-cycle filters* |
 | Seasonal adjustment: STL, classical, X-13ARIMA-SEATS and TRAMO-SEATS (plugin), calendar regressors | `ds.seasonal_adjust(...)` | beta | *Seasonal adjustment and calendar effects* |
