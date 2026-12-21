@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-489 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+500 checks of 275 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,16 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | atRisk 0.2.0's recorded skewed-t fits (data_param_histo_US), quantiles by sn's qst | the skewed t matched to 5/25/75/95% quantiles | 1e-6 | `tests/test_at_risk.py::test_atrisks_recorded_fits_are_recovered_from_their_quantiles` |  |
 | `at_risk` | statsmodels QuantReg | quantile projections | 1e-6 | `tests/test_at_risk.py::test_the_projections_against_quantreg_and_by_construction` |  |
 | `at_risk` | R sn 2.1.3 (qst, pst, st.cumulants) at atRisk 0.2.0's recorded fits | quantiles, distribution function, shortfall, longrise, moments | 1e-6 | `tests/test_at_risk.py::test_the_skewed_t_against_sn_at_atrisks_recorded_fits` |  |
+| `at_risk` | direct quadrature of each Predictive kind's quantile function | the weighted and threshold-weighted CRPS of at-risk backtests' predictive distributions | 1e-12 | `tests/test_density_calibration.py::test_predictive_rows_of_every_kind_are_scored_and_rescored` |  |
+| `backtest` | statsmodels OLS with HAC (Bartlett) covariance, Wald test | Knüppel's statistic: the raw-moment deviations' mean against zero with a Newey-West covariance | 1e-8 | `tests/test_density_calibration.py::test_knuppels_statistic_is_a_hac_wald_test` |  |
+| `backtest` | scoringrules 0.12.0 crps_quantile and crps_mixnorm (recorded) | CRPS from 99 quantiles and of a two-normal mixture, and its weighted versions by quadrature | 1e-10 | `tests/test_density_calibration.py::test_quantile_and_mixture_crps_against_scoringrules` |  |
+| `backtest` | SciPy quad of the quantile form | quantile-weighted CRPS of a normal, five weights | 1e-10 | `tests/test_density_calibration.py::test_quantile_weighted_crps_of_a_normal_by_direct_integration` |  |
+| `backtest` | SciPy kstest and cramervonmises | Rossi-Sekhposyan K and C statistics over (0, 1) as sqrt(n) D and the Cramér-von Mises statistic | 1e-12 | `tests/test_density_calibration.py::test_rossi_sekhposyan_statistics_are_scipys_over_the_unit_interval` |  |
+| `backtest` | SciPy kstwobign and the Cramér-von Mises limit | Rossi-Sekhposyan asymptotic critical values (Brownian bridge on the unit interval) at 10%, 5%, 1% | 1e-4 | `tests/test_density_calibration.py::test_the_asymptotic_critical_values_are_the_brownian_bridges` |  |
+| `backtest` | recovery from simulation | size of Knüppel's and Rossi-Sekhposyan's 5% tests on calibrated forecasts, 1 and 4 steps ahead | Monte Carlo | `tests/test_density_calibration.py::test_the_tests_size_on_calibrated_forecasts` |  |
+| `backtest` | scoringrules 0.12.0 crps_cnormal (recorded) | threshold-weighted CRPS of a normal, lower and upper tails, closed form | 1e-12 | `tests/test_density_calibration.py::test_threshold_weighted_crps_of_a_normal_against_scoringrules` |  |
+| `backtest` | SciPy chisquare, kstest and cramervonmises | PIT uniformity tests and the binomial band of the PIT histogram | 1e-12 | `tests/test_density_calibration.py::test_uniformity_tests_and_the_histograms_bands` |  |
+| `backtest` | scoringrules 0.12.0 twcrps_ensemble and crps_ensemble (recorded) | threshold-weighted and quantile-weighted CRPS of draws | 1e-12 | `tests/test_density_calibration.py::test_weighted_crps_of_draws_against_scoringrules` |  |
 | `backtest` | hand calculation | probability bins: forecasts of exactly 0.3, 0.6 and 0.7 fall in the bins they begin (calibration, murphy_decomposition) | 1e-12 | `tests/test_probability_backtests.py::test_forecasts_on_a_bin_edge_fall_in_the_bin_they_begin` |  |
 | `backtest` | hand calculation | Murphy's decomposition of the Brier score (murphy_decomposition, brier_decomposition): reliability, resolution and uncertainty of seven forecasts in two groups | 1e-12 | `tests/test_probability_backtests.py::test_murphys_decomposition_by_hand` |  |
 | `backtest` | hand calculation | Pesaran-Timmermann test undefined when every event forecast is the same (a threshold no forecast crosses) | exact | `tests/test_probability_backtests.py::test_pesaran_timmermann_is_blank_when_every_forecast_is_the_same` |  |
@@ -270,6 +280,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Newton` | the joint (unblocked) solution | solved paths | 1e-10 | `tests/test_solver_options.py::test_blocks_give_the_joint_solution` |  |
 | `nonparametric_autoregression` | statsmodels KernelReg (local linear) on the lags | fitted values | 1e-12 | `tests/test_nonparametric.py::test_nonparametric_autoregression` |  |
 | `NormalWishart` | closed form limits (loose prior near least squares, tight near the prior) | posterior means | 0.01 | `tests/test_bvar_independent.py::test_the_prior_shrinks_as_documented` |  |
+| `nowcast_backtest` | hand calculation | a quantile nowcast's skewed-t scores carried to as_backtest: CRPS, weighted CRPS on the levels grid, threshold | 1e-12 | `tests/test_density_calibration.py::test_quantile_nowcasts_carry_their_skewed_t` |  |
 | `nowcast_backtest` | hand calculation | errors and RMSE by horizon | 1e-12 | `tests/test_nowcast_backtest.py::test_rmse_by_horizon_by_hand` |  |
 | `nowcast_backtest` | Diebold-Mariano by hand with h - 1 lags and the HLN correction | DM statistic and p-value at each horizon of a nowcast backtest, h the quarters ahead | 1e-10 | `tests/test_nowcast_dm_overlap.py::test_the_test_allows_for_the_overlap_of_forecasts_made_a_quarter_before` |  |
 | `nowcast_refresh` | none | runs nowcasts and news day by day: checked only against those run directly (tests/test_nowcast_refresh.py) |  |  |  |
