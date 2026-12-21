@@ -505,3 +505,15 @@ def test_the_dialog_ranks_by_crps():
     dialog = RaceLearners(formula=FORMULA, start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1)", score="crps")
     assert "score='crps'" in dialog.to_code()
     assert "score=" not in RaceLearners(formula=FORMULA, start="2019Q1", end="2019Q4", learners="ols: OLS; AR(1): AR(1)").to_code()
+
+
+def test_a_learner_whose_library_is_missing_stops_the_race_with_what_to_install(data):
+    """A library not installed is not a learner's failure: the race raises the ImportError that names the extra,
+    rather than leaving the learner out (and, with too few left, failing with a message that hides it)."""
+
+    class NotInstalled:
+        def fit(self, data, **kw):
+            raise ImportError('this feature uses sklearn: pip install "pymetrix[ml]"')
+
+    with pytest.raises(ImportError, match=r'pip install "pymetrix\[ml\]"'):
+        learner_race(FORMULA, data, ("2019Q1", "2019Q2"), learners={"ols": None, "forest": NotInstalled()}, mcs=False)

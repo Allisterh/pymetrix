@@ -250,7 +250,7 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     pool them with ``combine_forecasts`` (``combine``, ``min_history``, ``anchor``, ``guard_loss``, ``guard_spread``).
     ``benchmark`` names the learner whose RMSE the others are compared to. ``score``: what ranks them, ``"rmse"``,
     or the mean ``"crps"`` or ``"log_score"`` of the forecast densities (every learner must have them). A learner that fails is reported and left
-    out.
+    out; one whose library is not installed raises the ``ImportError`` that says which extra to install.
 
     ``tune`` (learner name: grid, as for ``tune_learner``, e.g. ``{"elastic net": {"alpha": [0.01, 0.1, 1]}}``):
     those learners' settings are searched again at every origin, by ``tune_learner`` (``cv=tune_cv``, ``seed``) on the
@@ -328,6 +328,8 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
                     tests[name] = backtest(fit, data, origins, horizon=horizon, window=window, label=name)
             fits[name] = fit
         except Exception as exc:  # noqa: BLE001 - one learner's failure is reported, the race goes on
+            if isinstance(exc, ImportError) and 'pip install "pymetrix[' in str(exc):
+                raise  # a library not installed is the setup's, not the learner's: say what to install
             failed[name] = f"{type(exc).__name__}: {exc}"
             tests.pop(name, None)
             chosen.pop(name, None)
