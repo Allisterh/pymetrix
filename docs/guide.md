@@ -834,10 +834,20 @@ rnd.plot(data)                                                     # fan chart: 
 store = ForecastStore("forecasts"); store.save(rnd)
 store.compare("2026Q2 baseline", "2026Q3 baseline")                # revisions between rounds
 store.accuracy("gdp", data)                                        # the rounds' real-time track record
+store.scores("gdp", gdp_vintages, rounds=["2026Q2 baseline", "2026Q3 baseline"], outcomes="first")
+store.errors("gdp", gdp_vintages, outcomes=3)                      # each forecast, its outcome and why any is not scored
 
 bt = backtest(var, data, ("2015Q1", "2022Q4"), horizon=8)          # re-estimate and forecast at each origin
 bt.accuracy(); bt.compare(bvar_bt, "gdp", horizon=4)               # Diebold-Mariano (HLN)
 ```
+
+The store scores every round it holds against `data` as given unless told otherwise. `rounds=` names the
+official rounds, so a stress scenario saved beside the baseline does not enter the record (an unknown or repeated
+name is refused). With the series' vintages (`read_vintages`, a `VintageTable`) as the data, `outcomes=` chooses the
+release each forecast is scored against: `"first"`, `"latest"` (the default with vintages) or a fixed maturity `k`
+(each period's k-th release). A period whose chosen release is not out yet is excluded and said so in `errors`, never
+scored against a later release. `path="model"` scores the paths before judgement on the same targets as the issued
+ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release and the rows left out.
 
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one

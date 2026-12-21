@@ -4,6 +4,27 @@
 
 ### Added
 
+- **Choose which forecast rounds are scored, and against which release (#26).** `ForecastStore.scores` and
+  `accuracy` take `rounds=` (the official rounds by name, so a stress scenario saved beside the baseline can be left out of
+  the record; by default every round, as before; an unknown or repeated name is refused), `outcomes=` (with the series' vintages, a
+  `VintageTable` or a mapping of variable to one: `"first"`, `"latest"` or a fixed maturity `k`, each period's k-th
+  release; a release not yet out is excluded, never replaced by a later one) and `path="model"` (the paths before
+  judgement, scored on the same targets as the issued ones). The new `ForecastStore.errors` gives every forecast
+  matched with its outcome: round, target, horizon, forecast, model, actual, error, outcome, release date and why a
+  row is not scored. Each frame records the choices, the outcomes' vintage and fingerprint and the rows left out in
+  `attrs["provenance"]`. Called as before, the scores do not change.
+- **`pymetrix.capabilities()` and `pymetrix.inspect_project(path)` (#21).** `capabilities()` describes the
+  installation as plain data for a client's integration layer: the pymetrix version, the extension API version and
+  the major versions supported, each plugin with its version, extension API, first-party flag and status, plugins
+  that failed to load, the model and estimation families (methods, systems, models and variance models) with their
+  plugin, availability and exchange flags (`inspect`, `edit`, `refit`, `fixed_parameters`, `forecast`, as a family
+  declares them; none does yet, so none is reported as supporting exchange), the recorded calls with their schema
+  versions and the project format. `inspect_project(path)` reads a saved project's manifest and step list without
+  running a step, reading its data or saved results or changing the file: its format, who saved it, the plugins it
+  needs (saved and installed versions), each step's status (`ok`, `migrated`, `missing plugin`, `disabled plugin`,
+  `removed`, as `growth_at_risk` was in this release, with what replaces it, or `newer`) and whether saved results
+  would be reused or computed again.
+
 - **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
   whether a backtest's density forecasts are calibrated and scores them where it matters. Calibration tests
   (`Backtest.density_calibration`) gives p-values by variable and horizon. It has a chi-squared test on the PIT
