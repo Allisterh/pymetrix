@@ -1,0 +1,59 @@
+{
+"refRates": [
+{
+"effectiveDate": "2026-12-18",
+"type": "SOFR",
+"percentRate": 4.18,
+"percentPercentile1": 4.12,
+"percentPercentile25": 4.14,
+"percentPercentile75": 4.22,
+"percentPercentile99": 4.24,
+"volumeInBillions": 3266,
+"revisionIndicator": ""
+},
+{
+"effectiveDate": "2026-12-17",
+"type": "SOFR",
+"percentRate": 4.17,
+"percentPercentile1": 4.13,
+"percentPercentile25": 4.14,
+"percentPercentile75": 4.22,
+"percentPercentile99": 4.24,
+"volumeInBillions": 3257,
+"revisionIndicator": ""
+},
+{
+"effectiveDate": "2026-12-16",
+"type": "SOFR",
+"percentRate": 4.18,
+"percentPercentile1": 4.12,
+"percentPercentile25": 4.15,
+"percentPercentile75": 4.23,
+"percentPercentile99": 4.25,
+"volumeInBillions": 3297,
+"revisionIndicator": ""
+},
+{
+"effectiveDate": "2026-12-15",
+"type": "SOFR",
+"percentRate": 4.2,
+"percentPercentile1": 4.1,
+"percentPercentile25": 4.17,
+"percentPercentile75": 4.25,
+"percentPercentile99": 4.27,
+"volumeInBillions": 3336,
+"revisionIndicator": ""
+},
+{
+"effectiveDate": "2026-12-14",
+"type": "SOFR",
+"percentRate": 4.14,
+"percentPercentile1": 4.09,
+"percentPercentile25": 4.12,
+"percentPercentile75": 4.19,
+"percentPercentile99": 4.22,
+"volumeInBillions": 3270,
+"revisionIndicator": ""
+}
+]
+}

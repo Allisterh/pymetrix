@@ -1228,6 +1228,61 @@ add_topic("fan-charts", "Fan charts and the balance of risks", """
           "Wallis, K. F. (1999). Asymmetric density forecasts of inflation and the Bank of England's fan chart. National Institute Economic Review 167, 106-112.",
           "Wallis, K. F. (2004). An assessment of Bank of England and National Institute inflation forecast uncertainties. National Institute Economic Review 189, 64-71."),
           ("forecast-workflow", "at-risk"))
+add_topic("density-evaluation", "Evaluating density forecasts", """
+    A density forecast says how likely each outcome is, not just which is most likely.
+    Judging it needs a backtest (Forecast → Evaluate → Backtest…) of a model whose
+    forecasts have a distribution: standard errors, simulated draws, a pool of models,
+    an at-risk model's fitted distribution or a quantile bridge's skewed t. Two
+    questions follow: is the density calibrated, and is it sharp where it matters?
+
+    **Calibration.** The probability integral transform (PIT) of each forecast is the
+    probability it gave to a value at or below what happened. If the densities are
+    right, PITs are uniform: a tenth fall in each tenth of (0, 1). The PIT histogram
+    (the backtest's PIT tab, `plot_pit`) shows them with a shaded 90% band for each
+    bin: a hump says the densities are too wide, a U too narrow, a slope a biased
+    forecast. About one bin in ten falls outside a 90% band by chance.
+
+    **Density calibration tests…** gives p-values of five tests by variable and
+    horizon (`Backtest.density_calibration`): Pearson's chi-squared on the bins;
+    Rossi and Sekhposyan's (2019) Kolmogorov–Smirnov and Cramér–von Mises tests of the
+    PITs' distribution, over the whole unit interval or one part of it (the lower tail
+    asks whether bad outcomes come as often as forecast); Knüppel's (2015) test of the
+    first four raw moments of the standardised PITs, sqrt(12)(PIT − 1/2), against 0, 1,
+    0 and 9/5; and Berkowitz's likelihood-ratio test. Forecasts h steps ahead overlap, so
+    their PITs are correlated even when the model is right. Rossi and Sekhposyan's
+    critical values then come from a block multiplier bootstrap, and Knüppel's
+    covariance allows for h − 1 lags and more. The chi-squared and Berkowitz tests
+    assume independence and overstate the evidence beyond one step.
+
+    With the few dozen forecasts of a macro backtest these tests have little power.
+    pymetrix's Monte Carlo on calibrated forecasts with overlapping errors (5% tests)
+    gives these rejection rates. Knüppel's four-moment test: 11% (52 forecasts) and 8%
+    (100) one step ahead; conservative four steps ahead (0–5% for 52 to 100 forecasts,
+    9% for 200). Rossi and Sekhposyan's bootstrap four steps ahead: 10–16% for 52 to 200
+    forecasts, and about 5% one step ahead with the asymptotic critical values. Read a
+    p-value near 0.05 beyond one step as weak evidence.
+
+    **Scores that weight the tails.** The CRPS scores the whole density. Gneiting and
+    Ranjan (2011) write it as twice the average quantile score over all levels tau,
+    and weight the levels: (1 − tau)² for the lower tail, tau² for the upper,
+    tau(1 − tau) for the centre and (2 tau − 1)² for both tails (`weighted_accuracy`,
+    the Weighted CRPS tab). A threshold weight scores only outcomes below (or above) a
+    value, such as zero growth. That is the CRPS of the forecast and the outcome, both
+    censored at the threshold. Comparing two models on a weighted score (Compare
+    backtests…, loss "crps left") tests which forecasts the tail better.
+    Lower scores are better, in the variable's units.
+
+    In Python the tests are also functions of any PITs: `pymetrix.stats.knuppel`,
+    `rossi_sekhposyan`, `pit_uniformity`, `pit_histogram`, and the weighted scores are
+    `crps_normal(y, mean, sd, weight="left")`, `crps_sample(y, draws, threshold=0.0)`,
+    `crps_mixture(...)` and `crps_quantiles(y, quantiles)`.
+    """, ("Gneiting, T. and Ranjan, R. (2011). Comparing density forecasts using threshold- and quantile-weighted scoring rules. Journal of Business and Economic Statistics 29(3), 411-422.",
+          "Knüppel, M. (2015). Evaluating the calibration of multi-step-ahead density forecasts using raw moments. Journal of Business and Economic Statistics 33(2), 270-281.",
+          "Rossi, B. and Sekhposyan, T. (2019). Alternative tests for correct specification of conditional predictive densities. Journal of Econometrics 208(2), 638-657.",
+          "Berkowitz, J. (2001). Testing density forecasts, with applications to risk management. Journal of Business and Economic Statistics 19(4), 465-474.",
+          "Czado, C., Gneiting, T. and Held, L. (2009). Predictive model assessment for count data. Biometrics 65(4), 1254-1261.",
+          "Diebold, F. X., Gunther, T. A. and Tay, A. S. (1998). Evaluating density forecasts with applications to financial risk management. International Economic Review 39(4), 863-883."),
+          ("forecast-workflow", "at-risk"))
 add_topic("reports", "Reports", """
     A report collects results for others to read: headings and text, tables and
     figures, in Excel, Word or HTML. Each result adds the tables and graph its window
@@ -1359,6 +1414,15 @@ add_topic("programs-and-projects", "Reading and writing projects from programs",
     of the save (a Lab Book's "saved" entry) is taken back too. A new project, a save to
     another file, a file deleted since, and autosave copies are saved without the check.
 
+    Before opening a project, a program can ask what it needs and what this installation
+    has. `pymetrix.inspect_project(path)` reads only the project's manifest and step
+    list, runs nothing, and reports each step as ok, migrated, needing a missing or
+    disabled plugin, removed (with what to use instead) or newer than this pymetrix, and
+    the plugins it was saved with against those installed. `pymetrix.capabilities()`
+    describes the installation as plain data (JSON-ready): the pymetrix and extension
+    API versions, the plugins with their versions and status, and the model and
+    estimation families with whether each can be exchanged.
+
     These names (Call, make_call, the codec's encode and decode, Session.attachments) are
     a public interface, provisional before version 1.0: documented and tested as public,
     but still free to change before 1.0. The user guide's section "Reading and writing
@@ -1385,10 +1449,14 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     at an end of the range is noted in the summary: often a sign that the data say little
     about rho. Denton (in Cholette's form) moves a preliminary series, the indicator or a
     constant, as little as possible in first differences (proportional or additive) to meet
-    the totals: no regression, just benchmarking. In seasonal differences (lag 4 or 12) it
+    the totals: no regression, just benchmarking, so one low-frequency total is enough (the
+    regression methods need three). In second differences it keeps the adjustment's growth
+    steady rather than its level. In seasonal differences (lag 4 or 12) it
     keeps the indicator's seasonal pattern, with a light weight on first differences to pin
     what seasonal differences leave free. Where the indicators continue past the last year,
-    the regression methods extrapolate, giving early estimates for the current year.
+    the regression methods extrapolate, giving early estimates for the current year. The
+    series is written into the data with those quarters flagged as forecasts and the others
+    as estimated; the result's Diagnostics compare each year with the indicator's sum.
 
     Cholette-Dagum benchmarking (the IMF Quarterly National Accounts Manual's
     recommendation for extrapolation) first corrects the indicator's bias, by default
@@ -1400,6 +1468,11 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     bias-corrected indicator rather than carrying the last ratio forever, as Denton does.
     Rho 0.84 (the default for quarterly data) leaves half of the last quarter's error
     after a year; the Manual suggests 0.71 to 0.93. Near 1 the result approaches Denton's.
+
+    The conversion follows the annual series' measure unless it is given: flows and counts
+    add up, stocks are the last value, rates, indices and ratios the average. A series with
+    no measure is summed, and the result's provenance records which rule applied. The
+    dialog writes its choice (sum by default) into the script.
 
     An aggregation matrix replaces the conversion when the totals are not all of one kind:
     calendar-year and fiscal-year totals together, overlapping or not, or quarters for the
@@ -1414,10 +1487,87 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     up to the total disaggregated on its own. Data → Transform → Reconcile components…
     moves them as little as possible, each keeping its own annual totals, so that they add
     up every quarter; components known well can be held fixed. Least squares moves each
-    value in proportion to its size; weighted least squares gives each component a share of
+    value in proportion to its size; relative least squares moves each by about the same
+    percentage (the IMF QNA Manual's balancing step, after benchmarking each component by
+    Denton; components with zeros are refused); weighted least squares gives each component a share of
     every gap set by its weight, whatever its level or sign (imports, entered as negative
     values, move as any other component). Its summary gives the size of each component's
     adjustment.
+
+    The regression methods and Cholette-Dagum give intervals for each quarter
+    (fit.intervals(0.9, parameters=True)) and simulated histories that each meet the annual
+    values (fit.draws(1000, seed=1)), to carry the uncertainty of a disaggregated series into
+    what is done with it. Rho is taken as known. Denton, a smoothing rule, has none.
+
+    In code, Constraints.from_identities reconciles any linear identities among series (gdp =
+    cons + inv + gov + x - m, inv = gfcf + stocks) with their annual values, each row hard or
+    soft (met to about a standard deviation), and reconcile(..., covariance=) uses the series'
+    error covariance instead of a criterion: the conditional mean given the constraints, with
+    its conditional covariance. Chain-linked volumes do not add up, so an identity adding them
+    is refused. Given the components' fits as the covariance (covariance=fits), each
+    component is reconciled with what its own disaggregation knows: the most uncertain
+    quarters move most, and the annual values hold without being imposed again.
+
+    Bounds keep reconciled values within limits: reconcile(..., bounds={"imports": (0, None)})
+    (or one (lower, upper) for all series; by period with a series). Nothing is bounded
+    unless asked: inventories and discrepancies can be negative. The bounded problem is
+    solved exactly; bounds that cannot hold with the identities are reported with the
+    least relaxation that would let them, and Constraints.report(bounds=...) checks them
+    beforehand. smoothness=1600 adds Ando's (2024) penalty on each reconciled series'
+    second differences (lambda on the Hodrick-Prescott scale).
+
+    Forecasts reconcile the same way: a dataset of forecasts with reconcile, or simulated
+    paths with reconcile_paths(paths, constraints, covariance="shrink"), which moves every
+    draw (Paths.from_draws wraps draws made elsewhere). shrinkage_covariance(errors) is
+    MinT(Shrink)'s covariance of forecast errors (Wickramasuriya, Athanasopoulos and
+    Hyndman 2019): with it, reconcile is minimum-trace reconciliation.
+
+    JointDisaggregation(["cons ~ retail", "inv ~ capgoods", "gov ~ 1"], identity="gdp =
+    cons + inv + gov").fit(annual, quarterly) estimates the components together (Di Fonzo
+    1990, Proietti 2011): their residuals correlated (Sigma), a common random walk or AR(1),
+    and quarterly GDP observed, so GDP's quarters inform every component's coefficients
+    and path rather than only being imposed afterwards.
+
+    TemporalDisaggregation("gdp ~ ip", engine="state-space") computes Chow-Lin or Fernandez
+    by the Kalman filter and smoother on the state-space form (Proietti 2006: the residual,
+    the coefficients as diffuse states, a cumulator for the annual sums): the same
+    estimates, rho, likelihood and covariances as GLS, and draws from Durbin and Koopman's
+    (2002) simulation smoother.
+
+    With many indicators and few years, a penalty keeps the regression stable:
+    TemporalDisaggregation("gdp ~ ip + emp + credit + ...", penalty="lasso") (or "ridge",
+    "elastic-net") penalises the coefficients of the GLS-whitened annual regression, not
+    the constant or deterministic terms, with its strength chosen by BIC, AIC or rolling
+    one-step predictions of the next annual value (tuning=). method="sparse-chow-lin" is the
+    published sparse estimator (Mosley, Eckley and Gibberd 2022), as R DisaggregateTS computes
+    it: the lasso path, each step refitted by least squares, the step and rho chosen by BIC.
+    Penalised coefficients have no standard errors. average_disaggregations(specs,
+    annual, quarterly, weights="validation") averages several specifications (indicator sets,
+    residual models, methods) with equal, validation or BIC weights; the average still meets
+    every annual value. A good annual fit does not prove good quarters: compare the methods
+    with pseudo_disaggregation.
+
+    How good is a method on your data? pseudo_disaggregation(quarterly, [methods]) takes a
+    series observed every quarter, aggregates it to years, withholds the quarters from every
+    method and compares each reconstruction with them: level and growth errors, bias,
+    correlation and volatility of growth rates, turning points, autocorrelation and spectral
+    distortion (left blank on a short sample, with a note), interval coverage and score.
+    Scarcity(years=10), Scarcity(noise=0.02) and Scarcity(withhold=2) give the methods fewer
+    years, noisy indicators or the last years kept back (extrapolation and its revision).
+    Annual fit is not quarterly accuracy: judge methods on the withheld quarters.
+    disaggregation_metrics(estimate, actual) gives the same statistics for any two series.
+
+    A disaggregated series carries its indicators. A regression of quarterly GDP, built from
+    credit, on credit partly recovers the interpolation, not behaviour. The series written by
+    fit.to_dataset records its indicators, their lags and transformations (and a reconciled
+    one, the series it was reconciled with), and Equation.fit says so in its warnings when a
+    regressor overlaps them; indicator_overlap("y ~ credit", data) lists every overlap:
+    direct, lagged, transformed, shared, through an accounting identity or a common input.
+    Each is possible circularity to look at, not proof that the regression is wrong.
+    study.recovery("y ~ g") compares a regression on the reconstructions with the same one on
+    the withheld quarters; paths.propagate("y ~ credit", data) estimates it on each simulated
+    history. It applies Rubin's rules only when the draws include the parameters and every
+    regressor was an indicator; otherwise it is labelled a sensitivity analysis.
     """, ("Chow, G. C. and Lin, A.-L. (1971). Best linear unbiased interpolation, distribution, and extrapolation of time series by related series. Review of Economics and Statistics 53(4), 372-375. doi:10.2307/1928739",
           "Fernández, R. B. (1981). A methodological note on the estimation of time series. Review of Economics and Statistics 63(3), 471-476. doi:10.2307/1924371",
           "Denton, F. T. (1971). Adjustment of monthly or quarterly series to annual totals: an approach based on quadratic minimization. Journal of the American Statistical Association 66(333), 99-102. doi:10.1080/01621459.1971.10482227",
@@ -1427,7 +1577,25 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
           "Litterman, R. B. (1983). A random walk, Markov model for the distribution of time series. Journal of Business & Economic Statistics 1(2), 169-173. doi:10.1080/07350015.1983.10509336",
           "Di Fonzo, T. and Marini, M. (2011). Simultaneous and two-step reconciliation of systems of time series: methodological and practical issues. Journal of the Royal Statistical Society, Series C (Applied Statistics) 60(2), 143-164. doi:10.1111/j.1467-9876.2010.00733.x",
           "Stone, R., Champernowne, D. G. and Meade, J. E. (1942). The precision of national income estimates. Review of Economic Studies 9(2), 111-125. doi:10.2307/2967664",
-          "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028"),
+          "Sax, C. and Steiner, P. (2013). Temporal disaggregation of time series. The R Journal 5(2), 80-87. doi:10.32614/rj-2013-028",
+          "Mosley, L., Eckley, I. A. and Gibberd, A. (2022). Sparse temporal disaggregation. Journal of the Royal Statistical Society, Series A 185(4), 2203-2233. doi:10.1111/rssa.12952",
+          "Tibshirani, R. (1996). Regression shrinkage and selection via the lasso. Journal of the Royal Statistical Society, Series B 58(1), 267-288. doi:10.1111/j.2517-6161.1996.tb02080.x",
+          "Zou, H. and Hastie, T. (2005). Regularization and variable selection via the elastic net. Journal of the Royal Statistical Society, Series B 67(2), 301-320. doi:10.1111/j.1467-9868.2005.00503.x",
+          "Efron, B., Hastie, T., Johnstone, I. and Tibshirani, R. (2004). Least angle regression. Annals of Statistics 32(2), 407-499. doi:10.1214/009053604000000067",
+          "Zou, H. (2006). The adaptive lasso and its oracle properties. Journal of the American Statistical Association 101(476), 1418-1429. doi:10.1198/016214506000000735",
+          "Rubin, D. B. (1987). Multiple Imputation for Nonresponse in Surveys. Wiley. doi:10.1002/9780470316696",
+          "Gneiting, T. and Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 359-378. doi:10.1198/016214506000001437",
+          "Di Fonzo, T. (1990). The estimation of M disaggregate time series when contemporaneous and temporal aggregates are known. Review of Economics and Statistics 72(1), 178-182. doi:10.2307/2109757",
+          "Proietti, T. (2011). Multivariate temporal disaggregation with cross-sectional constraints. Journal of Applied Statistics 38(7), 1455-1466. doi:10.1080/02664763.2010.505952",
+          "Ando, S. (2024). Smooth forecast reconciliation. IMF Working Paper WP/24/66. International Monetary Fund",
+          "Wickramasuriya, S. L., Athanasopoulos, G. and Hyndman, R. J. (2019). Optimal forecast reconciliation for hierarchical and grouped time series through trace minimization. Journal of the American Statistical Association 114(526), 804-819. doi:10.1080/01621459.2018.1448825",
+          "Schafer, J. and Strimmer, K. (2005). A shrinkage approach to large-scale covariance matrix estimation and implications for functional genomics. Statistical Applications in Genetics and Molecular Biology 4(1), article 32. doi:10.2202/1544-6115.1175",
+          "Proietti, T. (2006). Temporal disaggregation by state space methods: dynamic regression methods revisited. Econometrics Journal 9(3), 357-372. doi:10.1111/j.1368-423X.2006.00189.x",
+          "de Jong, P. (1991). The diffuse Kalman filter. Annals of Statistics 19(2), 1073-1083. doi:10.1214/aos/1176348139",
+          "Durbin, J. and Koopman, S. J. (2002). A simple and efficient simulation smoother for state space time series analysis. Biometrika 89(3), 603-616.",
+          "Panagiotelis, A., Gamakumara, P., Athanasopoulos, G. and Hyndman, R. J. (2023). Probabilistic forecast reconciliation: properties, evaluation and score optimisation. European Journal of Operational Research 306(2), 693-706. doi:10.1016/j.ejor.2022.07.040",
+          "Nocedal, J. and Wright, S. J. (2006). Numerical Optimization, 2nd edition. Springer. doi:10.1007/978-0-387-40065-5",
+          "Rodriguez-Yam, G., Davis, R. A. and Scharf, L. L. (2004). Efficient Gibbs sampling of truncated multivariate normal with application to constrained linear regression. Technical report, Colorado State University"),
           ("seasonal-adjustment",))
 add_topic("midas", "MIDAS: mixed-frequency regression", """
     Monthly indicators (industrial production, retail sales, surveys) arrive long before
@@ -1641,7 +1809,9 @@ add_topic("nowcast-evaluation", "Nowcast backtests and tracking", """
     one after it, before the official figure, a backcast. Errors are grouped by days from the quarter's end: their
     RMSE should fall as the quarter's data arrive, and the gain over a benchmark (an autoregression of the quarterly
     series, or its mean) is tested by Diebold and Mariano at each horizon (Harvey, Leybourne and Newbold's version;
-    the errors at one horizon are a quarter apart). The data are not revised, so this is a pseudo-real-time
+    the errors at one horizon are a quarter apart, and a forecast made in the quarter before
+    its target is two quarters ahead, so the test allows for the overlap of consecutive
+    errors: h - 1 lags for h quarters ahead). The data are not revised, so this is a pseudo-real-time
     evaluation: real-time data would give larger errors. With few quarters the tests have little power.
 
     Estimate → Mixed frequency → Track a nowcast… follows one quarter's nowcast day by day. A dynamic factor model's
@@ -2101,9 +2271,21 @@ add_topic("data-connectors", "Data connectors", """
     (UNSD: the SDG Global Database and UNdata) or an institution's own SDMX service, dbnomics:// for DBnomics, which gathers many
     providers' series (dbnomics://IMF/CPI/M.FJ.PCPI_IX), statcan:// for Statistics
     Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
-    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those
-    plugins add. Statistics Canada and the Bank of Canada need no key; their series are
-    read by code (Data → Get data… does not search them). A series read through
+    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), the Rates
+    and markets sources (treasury:// for the U.S. Treasury's yield curves, bill rates, debt
+    and auctions, nyfed:// for the New York Fed's SOFR, EFFR and other reference rates,
+    operations and SOMA holdings, gsw:// for the Federal Reserve Board's Gürkaynak-Sack-Wright
+    curves, ofr:// for the OFR's Financial Stress Index and Short-term Funding Monitor, mof://
+    for Japan's JGB yields and boj:// for the Bank of Japan's API: boj://FM01'STRDCLUCON),
+    the Emerging markets central banks (bcb:// for the Banco Central do Brasil's SGS series
+    by number: bcb://432 is the Selic target, bcb://433 the IPCA; bcrp:// for the Banco
+    Central de Reserva del Perú's BCRPData codes: bcrp://PD04637PD, the interbank exchange
+    rate; hkma:// for the Hong Kong Monetary Authority's HIBOR fixings, Exchange Fund
+    yields, Monetary Base and exchange rates: hkma://hibor_3m), and those plugins add. None
+    of these needs a key; the HKMA's terms allow non-commercial use only. Statistics
+    Canada's series are read by code; the Rates and markets sources, with ready-made ECB
+    and Bank of Canada series, are one source in Data → Get data…, and the Emerging markets
+    banks another. A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…
@@ -2339,9 +2521,10 @@ add_topic("defaults", "Defaults, and other packages' defaults", """
     horizon or 4 periods if longer, 90 per cent percentile bands; Adrian, Grinberg,
     Liang and Malik use 10,000 draws (Bootstrap("block", draws=10000)).
 
-    Coefficient tests: t distributions for single-equation least squares; normal (z)
-    for systems, GMM and maximum likelihood. Intervals and bands are 95 per cent unless
-    stated (fan charts 30, 60 and 90).
+    Coefficient tests: t distributions for single-equation least squares, quantile and
+    robust regression and MIDAS; normal (z) for systems, GMM and maximum likelihood.
+    params.interval() uses the same distribution as the summary's p-values. Intervals
+    and bands are 95 per cent unless stated (fan charts 30, 60 and 90).
     """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var", "at-risk"))
 add_topic("ardl", "ARDL models and the bounds test", """
     An autoregressive distributed lag (ARDL) model regresses a series on its own lags and

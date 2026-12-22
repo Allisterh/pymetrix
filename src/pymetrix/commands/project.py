@@ -799,6 +799,7 @@ def _replay_steps(session: Session, path: Path, manifest: dict[str, Any], comman
         session.initial[name] = datasets[name]
     unavailable: set[str] = set()  # what steps that could not run would have made: steps using it cannot run either
     session.missing_plugins = {}
+    session.removed_steps = {}
     from .._random import get_random_generator, set_random_generator
 
     before = get_random_generator()
@@ -967,7 +968,11 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
     if missing is not None:  # its plugin is not here: kept, not run, saved again as it was
         session.history.append(CommandRecord(missing, missing.to_code(), ok=False, skipped=True, outputs=outputs, seconds=seconds,
                                              error=f"not run: {missing.reason}"))
-        session.missing_plugins.setdefault(missing.plugin_label, missing.reason)
+        if missing.removed:  # pymetrix no longer has it: no plugin to install
+            session.removed_steps.setdefault(missing.command_id if missing.command_id != "pymetrix:call"
+                                             else str((entry.get("fields") or {}).get("function", "")), missing.reason)
+        else:
+            session.missing_plugins.setdefault(missing.plugin_label, missing.reason)
         unavailable |= set(outputs)
         return
     info, fields = _resolve(entry, manifest, path)
@@ -992,8 +997,8 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
     needs = _mentioned(stub, sorted(unavailable))
     if needs:  # it uses what a step from a missing plugin would have made
         session.history.append(replace(stub, skipped=True, error=f"not run: it uses {', '.join(sorted(needs))}, made by a step "
-                                                                 "that could not run (its plugin is not available, or its "
-                                                                 "row condition was refused)"))
+                                                                 "that could not run (its plugin is not available, it was "
+                                                                 "removed from pymetrix, or its row condition was refused)"))
         unavailable |= set(outputs)
         return
     files = written_files(command)
@@ -1136,7 +1141,7 @@ def _missing_step(entry: dict[str, Any], manifest: dict[str, Any]) -> Any:
     from .. import _macro
     from ..calls import API_CALLS
     from ..plugins import PluginInfo, is_disabled
-    from .missing import MissingStep
+    from .missing import MissingStep, removed_reason
 
     saved = manifest.get("plugins", {})
 
@@ -1152,6 +1157,8 @@ def _missing_step(entry: dict[str, Any], manifest: dict[str, Any]) -> Any:
         cid = entry["id"]
         if cid == "pymetrix:call":  # a recorded API call: its function must be installed
             function = (entry.get("fields") or {}).get("function", "")
+            if function and function not in API_CALLS and removed_reason(function):  # removed from pymetrix itself
+                return MissingStep(entry, "", "", removed_reason(function) or "", removed=True)
             if function and function not in API_CALLS:
                 name, version = owner(function.partition(":")[0], function)
                 why = "disabled" if is_disabled(name) else "not installed"
@@ -1159,6 +1166,8 @@ def _missing_step(entry: dict[str, Any], manifest: dict[str, Any]) -> Any:
             return None
         if cid in COMMAND_IDS:
             return None
+        if removed_reason(cid):  # removed from pymetrix itself, with no migration
+            return MissingStep(entry, "", "", removed_reason(cid) or "", removed=True)
         name, version = owner(cid.partition(":")[0], cid)
     else:
         if _LEGACY_COMMANDS.get(entry["command"], entry["command"]) in COMMANDS:

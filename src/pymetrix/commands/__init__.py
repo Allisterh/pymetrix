@@ -45,7 +45,7 @@ from .data_edit import DropSeries, EditData, FreezeSeries, GenerateSeries, Renam
 # dialogs added 1 November 2026: weak-instrument, non-nested and Gregory-Hansen tests, the quantile process, panel mean
 # group and CCE; superior predictive ability and binary forecast scores
 from .inference import FitPanelMeanGroup, GregoryHansenTest, InstrumentTests, NonNestedTest, OmittedVariablesTest, QuantileProcessPlot
-from .forecast_evaluation import BinaryForecastScores, EvaluateEarlyWarning, EvaluateProbabilityForecasts, SuperiorPredictiveAbility
+from .forecast_evaluation import BinaryForecastScores, DensityCalibration, EvaluateEarlyWarning, EvaluateProbabilityForecasts, SuperiorPredictiveAbility
 from .cycles import DateBusinessCycles, RealTimeGaps  # business-cycle dating and real-time output gaps (Data → Statistics)
 from .registry import COMMANDS, Command, CommandInfo, FieldSpec, Widget, command, form_spec, option_string
 from .project import load_project, save_project
@@ -57,7 +57,7 @@ __all__ = [
     "FieldSpec", "FitEquation", "LoadData", "LoadExample", "OpenResult", "RunCode", "RunTest", "Session", "SolveModel", "CheckModel", "Widget",
     "command", "form_spec", "option_string",
     "AddFactors", "ImportEViewsStateSpace", "ImportFRBUS", "ShockDecomposition",
-    "FitPanelMeanGroup", "GregoryHansenTest", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", "QuantileProcessPlot", "BinaryForecastScores", "EvaluateEarlyWarning", "EvaluateProbabilityForecasts", "DateBusinessCycles", "RealTimeGaps",
+    "FitPanelMeanGroup", "GregoryHansenTest", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", "QuantileProcessPlot", "BinaryForecastScores", "DensityCalibration", "EvaluateEarlyWarning", "EvaluateProbabilityForecasts", "DateBusinessCycles", "RealTimeGaps",
     "SuperiorPredictiveAbility", "FitTransferFunction", "GeneralToSpecific", "SaturateIndicators",
     "SpecificationSensitivity", "export_script",
 ]

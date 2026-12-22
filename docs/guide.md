@@ -834,10 +834,20 @@ rnd.plot(data)                                                     # fan chart: 
 store = ForecastStore("forecasts"); store.save(rnd)
 store.compare("2026Q2 baseline", "2026Q3 baseline")                # revisions between rounds
 store.accuracy("gdp", data)                                        # the rounds' real-time track record
+store.scores("gdp", gdp_vintages, rounds=["2026Q2 baseline", "2026Q3 baseline"], outcomes="first")
+store.errors("gdp", gdp_vintages, outcomes=3)                      # each forecast, its outcome and why any is not scored
 
 bt = backtest(var, data, ("2015Q1", "2022Q4"), horizon=8)          # re-estimate and forecast at each origin
 bt.accuracy(); bt.compare(bvar_bt, "gdp", horizon=4)               # Diebold-Mariano (HLN)
 ```
+
+The store scores every round it holds against `data` as given unless told otherwise. `rounds=` names the
+official rounds, so a stress scenario saved beside the baseline does not enter the record (an unknown or repeated
+name is refused). With the series' vintages (`read_vintages`, a `VintageTable`) as the data, `outcomes=` chooses the
+release each forecast is scored against: `"first"`, `"latest"` (the default with vintages) or a fixed maturity `k`
+(each period's k-th release). A period whose chosen release is not out yet is excluded and said so in `errors`, never
+scored against a later release. `path="model"` scores the paths before judgement on the same targets as the issued
+ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release and the rows left out.
 
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
@@ -920,6 +930,31 @@ model_confidence_set({n: b.losses("gdp", 1, "crps") for n, b in backtests.items(
 forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Evaluate → Compare many forecasts…)
 bt.estimation_samples()                    # each origin's refit: first and last period, rows used
 ```
+
+**Calibration and the tails.** A calibrated density forecast's PITs are uniform. Forecasts h steps ahead overlap, so
+their PITs are correlated up to h − 1 lags even when the model is right, and tests that assume independence
+(chi-squared, Berkowitz) then overstate the evidence. **Forecast → Evaluate → Density calibration tests…** gives the
+tests that allow for it and the tail-weighted scores (help topic *Evaluating density forecasts*):
+
+```python
+bt.plot_pit(["gdp"], horizon=4)            # the PIT histogram with each bin's 90% band if calibrated
+bt.pit_histogram("gdp", 4)                 # counts, heights and bands (binomial one step ahead, long-run variance beyond)
+bt.density_calibration()                   # p-values: chi-squared, Rossi-Sekhposyan KS and CvM, Knüppel, Berkowitz
+bt.density_calibration(interval=(0, 0.25)) # Rossi-Sekhposyan over the lower tail of the PITs (bootstrapped)
+bt.knuppel("gdp", 4)                       # Knüppel (2015): the first four raw moments of sqrt(12)(PIT - 1/2)
+bt.rossi_sekhposyan("gdp", 4, statistic="cvm")   # block multiplier bootstrap beyond one step
+bt.weighted_accuracy(threshold=0.0)        # Gneiting-Ranjan quantile-weighted CRPS (left, right, centre, tails) and below 0
+bt.compare(other, "gdp", 4, loss="crps left")    # which model forecasts the lower tail better
+```
+
+The same functions take any PITs and densities: `pymetrix.stats.knuppel(pit, horizon=4)`, `rossi_sekhposyan`,
+`pit_uniformity`, `pit_histogram`, and the weighted CRPS as `crps_normal(y, mean, sd, weight="left")`,
+`crps_sample(y, draws, threshold=0.0)`, `crps_mixture(...)` or `crps_quantiles(y, quantiles)`. An at-risk
+backtest's predictive distributions (any `fit=`) are scored the same way, and a quantile bridge's nowcast backtest
+carries its skewed-t densities into `as_backtest()`, so the same tests apply to quantile nowcasts, allowing for the
+quarters ahead. A logit or probit backtest's PIT histogram is Czado, Gneiting and Held's
+non-randomised PIT of the 0/1 outcomes. With a few dozen forecasts the tests have little power, and the bootstrapped
+ones reject somewhat too often beyond one step ([validation](validation.md) gives the Monte Carlo).
 
 Backtests compared, pooled or ranked must score each target against the same outturn. If one was scored against
 the first release and another against the latest data, `compare`, `encompasses`, `spa`, `combine_forecasts` and
@@ -1537,6 +1572,87 @@ first and last periods and, for FRED, a vintage date; the dialog writes the addr
 same text **File → Load data…** takes as its path. A plugin's reader describes its addresses for the
 dialog with `register_reader("myscheme", reader, Connector(label, codes, start, end, vintage))`.
 
+### Rates and markets
+
+Six more connectors read official, free sources of interest rates, yield curves and money-market data, none needing a
+key (`pymetrix.ext.rates`), and Data → Get data… lists them together as **Rates and markets**, with ready-made ECB
+(through `sdmx://`) and Bank of Canada (through `boc://`) series beside them:
+
+```python
+Dataset.read("treasury://par_2y,par_10y?start=2020-01-01")     # US Treasury par yield curve (also real_, bill_, lt_)
+Dataset.read("treasury://avg_rate_notes,avg_rate_bills")        # Fiscal Data: average interest rates, monthly
+Dataset.read("treasury://debt_total,auction_10y_note")          # Debt to the Penny; each 10-year note auction's high yield
+Dataset.read("nyfed://sofr,effr,sofr_volume,sofr_index")        # the New York Fed's reference rates (Markets Data API)
+Dataset.read("nyfed://soma_total,soma_bills")                   # SOMA holdings, weekly; rrp and repo: operations, daily
+Dataset.read("gsw://SVENY02,SVENY10,TIPSY10,BKEVEN10")          # the Board's Gürkaynak-Sack-Wright curves, by mnemonic
+Dataset.read("ofr://FSI,FSI_CREDIT,REPO-DVP_AR_OO-P")           # the OFR's Financial Stress Index, Short-term Funding Monitor
+Dataset.read("mof://jgb_2y,jgb_10y,jgb_40y")                    # Japan's Ministry of Finance: JGB benchmark yields since 1974
+Dataset.read("boj://FM01'STRDCLUCON,FM08'FXERD01")              # the Bank of Japan's Time-Series Data Search API
+```
+
+A read takes codes of one frequency (`start` and `end` as for `statcan://`), names each series as Get data's short name
+does (`REPO-DVP_AR_OO-P` → `repo_dvp_ar_oo_p`, `FM01'STRDCLUCON` → `fm01_strdclucon`) and labels it with the source's
+title, units and source line. `treasury://par`, `real` and `bill` read a whole table, `mof://jgb` the whole JGB curve.
+A series' vintage is the release time where the source states one (the OFR's last update, the Bank of Japan's
+`LAST_UPDATE`, the last New York Fed operation's results); Treasury, the Board and the Ministry of Finance publish
+none with their data, so none is set, and `vintage=` is refused: none of these services keeps earlier releases. Each
+dataset's `meta.license` is its source's terms: works of the U.S. Government (Treasury, the OFR) and the Board's
+public-domain data (cite the Board; the GSW curves are a staff research product, not an official release); Fiscal
+Data's "free, without restriction"; the New York Fed's Terms of Use, with the notice it asks for with reference-rate
+data; Japan's Public Data License 1.0 (compatible with CC BY 4.0) for the Ministry of Finance; and for the Bank of
+Japan its API notice and the credit line it asks a service built on the API to show ("This service uses the API
+provided by the "Bank of Japan Time-Series Data Search." The Bank of Japan does not guarantee the content of the
+service."). Most of the group's tree is pymetrix's own list, so browsing and searching it asks nothing; the OFR's
+Short-term Funding Monitor datasets and eleven of the Bank of Japan's databases are listed from their APIs, and
+searched with the Source facet set to them. Auction results have one value on each auction's date, none between.
+The Bank of Japan's daily series come with every calendar day: days with no value in any series read are left out.
+
+### Emerging markets
+
+Three more connectors read central banks' own statistics services, none needing a key (`pymetrix.ext.emerging`), and
+Data → Get data… lists them together as **Emerging markets**, after Rates and markets:
+
+```python
+Dataset.read("bcb://432,11?start=2020-01-01")             # Banco Central do Brasil (SGS): Selic target, Selic, daily
+Dataset.read("bcb://433,4189?start=2000-01")              # SGS: IPCA (monthly change), Selic in the month annualised
+Dataset.read("bcrp://PD04637PD,PD04638PD?start=2024-01")  # Banco Central de Reserva del Perú: interbank USD/PEN, daily
+Dataset.read("bcrp://PN01273PM,PD04722MM")                # BCRPData: CPI inflation over 12 months, the policy rate
+Dataset.read("hkma://hibor_overnight,hibor_3m,efb_91d")   # Hong Kong Monetary Authority: HIBOR fixings, EFB yields
+Dataset.read("hkma://mb,fx_usd")                          # the HKMA's Monetary Base (whole table) and HKD per USD
+```
+
+As with Rates and markets, a read takes codes of one frequency (`start` and `end` as for `statcan://`) and names each
+series as Get data's short name does: an SGS number becomes `s_432`, a BCRPData code `pd04637pd`, the HKMA's codes keep
+their names. Each series is labelled with the bank's own title (in Portuguese for the SGS, in Spanish for BCRPData;
+units where the bank gives them) and a source line with the bank's terms; none of the three states when a value was
+released or keeps earlier releases, so no vintage is set and `vintage=` is refused.
+
+- **bcb://** reads the SGS's JSON API (api.bcb.gov.br) by series number. Since March 2025 the SGS serves a daily series
+  at most ten years a request, so a longer span (or none) is read ten years at a time from the end back, to `start`
+  or, with none, until a span holds nothing. Titles and frequencies come from the SGS's OData service, units from the
+  Bank's open-data portal where it lists the series (about a fifth of them: the IPCA, 433, has none there). The
+  portal states the Open Data Commons Open Database License (ODbL) for the SGS datasets; cite the Banco Central do
+  Brasil. The Selic target (432) runs to the next Copom meeting, so its last values are dated ahead of today.
+- **bcrp://** reads BCRPData's API one series a request (the API returns several in the order of their codes, not as
+  asked, and drops those of another frequency). The code's last letter is its frequency (D, M, Q, A). Days with no
+  value ("n.d.") are left out. BCRPData's terms allow reproduction in whole or in part without express authorisation,
+  provided the source is cited.
+- **hkma://** reads the HKMA's open API: from its Monthly Statistical Bulletin's daily tables, the HIBOR fixings
+  (`hibor_overnight` … `hibor_12m`; `hibor` all of them) and HONIA, Exchange Fund Bills and Notes yields (`efb_7d` …
+  `efn_15y`; `efbn`), the Monetary Base (`mb_total`, `mb_aggregate_balance`…; `mb`), the Base Rate and the Liquidity
+  Adjustment Window offer rate (`base_rate`, `law_offer_rate`), HKD exchange rates (`fx_usd`, `fx_cny`, `fx_eur`…)
+  and the nominal effective exchange rate index (`neer`), 1000 rows a request. The Bulletin's tables are updated
+  monthly, so the latest weeks are not there yet. **The HKMA's Terms and Conditions of Use allow its information to be
+  used for non-commercial purposes only**, reproduced accurately, with the HKMA named as the source; the HIBOR fixings
+  are the Hong Kong Association of Banks' and HONIA the Treasury Markets Association's. Each series' source line and
+  the dataset's `meta.license` say so.
+
+The group's tree is pymetrix's list of each bank's main series (policy rates, inflation, exchange rates, reserves,
+activity), so browsing and searching it asks nothing; with the Source facet set to the Banco Central do Brasil a
+search asks the SGS's OData service and finds any of its about 19,600 series (in Portuguese, accents as the SGS writes
+them: `ipca`, `câmbio`), and set to the BCRP it searches BCRPData's metadata file (7 MB, read once and kept in the
+cache; accents need not be typed there: `inflacion` finds *inflación*).
+
 ### Finding series
 
 ```python
@@ -1606,8 +1722,11 @@ Philadelphia Fed workbook is opened only if it unzips to at most 256 MB.
 reader (`pymetrix.catalogues`), and reads the ones chosen. The stores with one are the SDMX providers (the ECB,
 Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
-Real-Time Data Set (`philly://`), and those plugins add, such as a PSETS database (`pymetrix-psets`); Statistics
-Canada and the Bank of Canada have none yet and are read by code. The dialog holds a source picker, a tree to browse
+Real-Time Data Set (`philly://`), Rates and markets (the U.S. Treasury, the New York Fed, the Board's GSW curves, the
+OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), Emerging markets
+(the Banco Central do Brasil, the Banco Central de Reserva del Perú and the Hong Kong Monetary Authority), and those plugins
+add, such as a PSETS database (`pymetrix-psets`); Statistics Canada has none yet and is read by code, as are Bank of
+Canada series beyond the group's. The dialog holds a source picker, a tree to browse
 (for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
 results table a page at a time (**More results**), a metadata pane, and a basket of the series chosen. Selecting a
 series shows what `Dataset.read` would bring before anything is read: title, units, frequency, first and last
@@ -1909,7 +2028,10 @@ quarterly = quarterly.with_series(gdp=fit.series)   # adds up to the annual data
 TemporalDisaggregation("gdp ~ 1", method="denton").fit(annual, quarterly)   # smooth, no indicator
 ```
 
-`conversion="average"` for rates and indices, `"first"` or `"last"` for stocks.
+The conversion (how the high-frequency periods make the low-frequency value) comes from the low-frequency series'
+measure, as in `to_freq`: flows and counts sum, stocks are the last value, rates, indices and ratios the average. A
+series with no measure is summed, and `fit.provenance.resolved["conversion"]` says why. `conversion="average"`,
+`"first"` or `"last"` sets it outright.
 **Data → Transform → Temporal disaggregation…** in the app.
 
 Methods:
@@ -1918,7 +2040,8 @@ Methods:
   squares, R tempdisagg's `chow-lin-minrss-ecotrim`; exact constraints only, unless rho is fixed)
 - `fernandez`
 - `litterman` and `litterman-minrss` (a random walk with AR(1) increments)
-- `denton` and `denton-additive`
+- `denton` and `denton-additive` (no estimation, so a single covered low-frequency period is enough; the regression
+  methods need three)
 - `cholette-dagum`: regression-based benchmarking with an AR(1) error (Dagum and Cholette 2006; the IMF QNA
   Manual's Example 6.3): the indicator corrected for its bias, then the GLS series; past the last year the error dies
   away at the rate `rho` (0.84 for quarterly data unless given), so extrapolations return towards the bias-corrected
@@ -1935,7 +2058,39 @@ additive); `bias` is `"multiplicative"` (the historical benchmark-to-indicator r
 
 Rho is searched in
 [0, 0.999], as in R's tempdisagg; `rho_bounds=(-0.999, 0.999)` allows negative values, and the summary notes an
-estimate at an end of the range. `rho=0.5` fixes it.
+estimate at an end of the range (also in `provenance.warnings`, with a note when a regression method has fewer than
+10 low-frequency values). `rho=0.5` fixes it.
+
+A fit says what it did to each period and value:
+
+```python
+fit.status            # each quarter: benchmarked, extrapolated (after the last year), backcast or interpolated
+fit.preliminary       # the indicators times their coefficients (Denton: the indicator), before the totals are met
+fit.adjustment        # the rest: what meeting the totals added
+fit.contributions()   # each indicator term and the adjustment, adding up to the series
+fit.diagnostics()     # each year: its value, the preliminary series' sum, their difference and ratio, the gap left
+quarterly = fit.to_dataset(quarterly)   # the series written in, flagged estimated (forecast after the last year)
+```
+
+`to_dataset` also gives a new series the low-frequency series' label, units and measure; the Temporal
+disaggregation dialog writes its series this way.
+
+The regression methods and Cholette-Dagum are statistical models, so the series has an error, given the annual
+values:
+
+```python
+fit.intervals(0.9)                     # series, lower, upper, sd by quarter: the estimates taken as known
+fit.intervals(0.9, parameters=True)    # with the coefficients' (or the bias's) error and the variance's: t bounds
+fit.covariance()                       # the error's covariance by quarter
+paths = fit.draws(1000, parameters=True, seed=1)   # a Paths: 1,000 histories, each meeting the annual values
+paths.quantiles([0.05, 0.5, 0.95]); paths.check(); paths.to_dataset(quarterly, draw=17)
+```
+
+The covariance is zero in the directions the annual values pin down: each quarter is uncertain, their annual sum is
+not, and the bands widen past the last year. Rho is taken as known (it is not drawn), so with few years the bands are
+somewhat too narrow. Monte Carlo checks on data simulated from the models (Chow-Lin, Fernández, Cholette-Dagum) find
+90% bands covering the true quarters 86 to 94% of the time. Denton has no model, so no intervals. A reconciliation
+made with `covariance=` draws too: `rec.draws(500, seed=1)`, each path meeting every hard constraint.
 
 ```python
 C = aggregation_matrix(quarterly, [pd.Period("2018", "Y"), pd.Period("2019", "Y-JUN"), pd.Period("2020", "Y-JUN")])
@@ -1943,6 +2098,7 @@ fit = TemporalDisaggregation("gdp ~ ip").fit(low, quarterly, aggregation=C)   # 
 TemporalDisaggregation("gdp ~ ip", soft=50).fit(annual, quarterly)            # may miss each total (sd 50)
 TemporalDisaggregation("gdp ~ ip", soft={"2023": 50}).fit(annual, quarterly)  # only 2023's, the rest exact
 TemporalDisaggregation("gdp ~ ip", method="denton", differences="seasonal").fit(annual, quarterly)
+TemporalDisaggregation("gdp ~ ip", method="denton", differences="second").fit(annual, quarterly)  # tempdisagg's h = 2
 ```
 
 An aggregation matrix has a row per low-frequency value (named as the low-frequency data's rows: here a
@@ -1977,7 +2133,292 @@ rec = reconcile(quarterly, ["cons", "inv", "gov", "imp"], "gdp", low=annual, fix
 
 Weights are positive; a component that should not move goes in `fixed`.
 
+Any linear identities among series, and their low-frequency values, can be reconciled together with
+`Constraints`. Each row is labelled, can be made soft (met to about a standard deviation), and `report()` says how
+many rows repeat others, whether the hard ones contradict each other, and which series no row touches:
+
+```python
+c = Constraints.from_identities(quarterly, ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)
+c = c.soft({"stocks": 2.0})     # stocks' annual values are rough: missed by about 2
+c.report(quarterly)             # rows, redundant rows, contradictions, the gaps before
+rec = reconcile(quarterly, constraints=c, fixed="gdp")
+rec.gaps()                      # each row's gap after
+```
+
+The low-frequency values aggregate by each series' measure (sums for flows, the last value for stocks), or by
+`conversion=`. Identities are linear (numbers times series); an identity adding chain-linked volumes
+(`Variable.prices` chained) is refused, since they do not add up: reconcile at current or previous-year prices, then
+chain-link.
+
+With `covariance=` (the series' error covariance, stacked; or `{series: matrix}`) in place of a method, the result is
+the conditional mean given the constraints, generalised least squares, and `rec.covariance()` is its conditional
+covariance. The covariance may be singular (a series with none does not move), so the covariance of an earlier exact
+fit can be used. Large systems (from 300 values) are solved sparsely: ten components over 360 months take well
+under a second.
+
+**Sequential multivariate disaggregation.** Disaggregate each component on its own, then reconcile them with what
+each fit knows, its error covariance given its own annual values:
+
+```python
+fits = {c: TemporalDisaggregation(f"{c} ~ {i}", rho=0.75).fit(annual, quarterly) for c, i in indicators.items()}
+q = quarterly.with_series(**{c: f.series for c, f in fits.items()})
+c = Constraints.from_identities(q, "gdp = consumption + government + investment + exports - imports")
+rec = reconcile(q, constraints=c, fixed="gdp", covariance=fits)
+```
+
+The components with the most uncertain quarters take most of each gap, and their annual values hold without being
+imposed again: the fits' covariances have no variance in those directions (so the annual values must already add up
+to GDP's; if they do not, the step is refused, saying so). This equals conditioning all the components on all the
+constraints at once (the joint answer) when two things hold: the step-one covariances are carried over, as here,
+rather than heuristic weights (Denton's are not covariances, so a Denton reconciliation is a sensible weighting, not
+this model); and the coefficients are taken as known, with no covariance between components. With the coefficients'
+error included (`{c: f.covariance(parameters=True)}`), or coefficients estimated jointly with the total (Di Fonzo
+1990), the answers differ. Tests check the equality, and the differences, on simulated data.
+
 **Data → Transform → Reconcile components…** in the app.
+
+### Bounds, smoothness, forecasts and joint estimation
+
+**Bounds.** `bounds={"imports": (0, None)}` keeps a series within limits (`(lower, upper)`, each None, a number or a
+series by period; or one pair for every series). Nothing is bounded unless asked: inventories, statistical
+discrepancies and net flows can be negative. The bounded problem is a quadratic programme, solved exactly by an
+active-set method (no optimisation library needed): the identities hold to rounding and the bounds exactly, and
+`rec.binding()` lists the values held at a bound with their multipliers. Bounds the identities cannot meet are an
+error that says the least relaxation that would let them, series by series; `c.report(bounds=...)` checks before
+reconciling. With a covariance, the result is the mode of the distribution truncated to the bounds, and
+`rec.draws()` draws from that truncated distribution (by rejection, or Gibbs sampling when the bounds cut deep).
+`solve_balancing(..., bounds=(0, None))` keeps a table's cells non-negative.
+
+```python
+rec = reconcile(q, constraints=c, covariance=fits, bounds={"imports": (0, None), "gov": (gov_floor, None)})
+rec.binding()                                    # values at a bound and their multipliers
+```
+
+**Smoothness.** `smoothness=1600` (or `{series: lambda}`) adds Ando's (2024) penalty on each reconciled series' second
+differences, so reconciliation does not put kinks in a path; lambda is on the Hodrick-Prescott scale (the penalty is
+divided by the smallest variance of one of the series' values). With a covariance, the penalty is a prior on the
+second differences, and `covariance()` includes it. Checked against Ando's closed form.
+
+**Forecasts.** Nothing distinguishes a forecast from history here: a dataset of quarterly and annual forecasts
+reconciles with `reconcile`, and `shrinkage_covariance(errors)` gives MinT(Shrink)'s covariance of in-sample forecast
+errors (Wickramasuriya, Athanasopoulos and Hyndman 2019), with which `reconcile` is minimum-trace reconciliation.
+Simulated paths reconcile draw by draw with `reconcile_paths`; `Paths.from_draws` wraps draws made elsewhere. With a
+covariance and draws from it, each reconciled draw is a draw from the distribution given the constraints (Matheron's
+rule), so the reconciled quantiles are the conditional ones. Matched to R's FoReco (ols, wls, sample and shrinkage
+covariances, a fixed total, non-negativity by block pivoting, bounds by OSQP).
+
+```python
+W, lam = shrinkage_covariance(errors)                           # observations by series
+c = Constraints.from_identities(forecasts, ["total = A + B", "A = AA + AB"])
+rec = reconcile(forecasts, constraints=c, covariance=np.kron(W, np.eye(horizons)), bounds=(0, None))
+paths = Paths.from_draws({"total": d_total, "A": d_a, "AA": d_aa, "AB": d_ab, "B": d_b}, horizon_index)
+coherent = reconcile_paths(paths, c, covariance="shrink", fixed="total")   # the total's draws kept
+```
+
+**Joint estimation.** `JointDisaggregation` estimates the components together (Di Fonzo 1990; Proietti 2011): each
+is `y_i = X_i b_i + u_i`, the residuals correlated across components (`Sigma`) with a common time process
+(`fernandez`, Proietti's seemingly unrelated random walks; `chow-lin`, AR(1) with one rho; `white-noise`, Di Fonzo's
+case), and the identity's total observed each quarter. Sigma, rho and the coefficients are estimated by maximum
+likelihood on all the observations at once (each component's annual values and the total's quarters, rows that
+follow from others dropped after checking they agree), and the series is their conditional mean.
+
+```python
+joint = JointDisaggregation(["cons ~ retail", "gov ~ 1", "gfcf ~ capgoods", "x ~ exports_m", "m ~ imports_m"],
+                            identity="gdp = cons + gov + gfcf + x - m", method="fernandez")
+fit = joint.fit(annual, quarterly)     # quarterly: the indicators and current-price GDP
+fit.summary(); fit.correlation()       # coefficients; the residuals' correlations
+fit.diagnostics()                      # each component's change from its own fit
+fit.draws(500)                         # every draw meets the annual values and the identity
+```
+
+When the two approaches agree: with `covariance="diagonal"` and no identity the likelihood separates, and the joint
+fit is each component's own fit (tested). With the identity, sequential reconciliation of the fits'
+covariances conditions on the same quarterly total, but its coefficients and variances were estimated without it and
+its components are uncorrelated, so the two differ; the joint estimate uses the total's quarters to estimate every
+component's coefficients and their correlation. On simulated correlated random walks (three components, 14 years,
+correlation 0.7, quarterly GDP known), the joint estimate's quarterly RMSE was lower than sequential disaggregation
+and reconciliation in 10 of 12 replications, by about 9% on average. Neither imposes the annual values twice.
+
+*A national-accounts example.* The identity is additive at current prices (or previous-year prices): reconcile or
+estimate jointly there, with GDP's quarterly current-price value as the total. Chain-linked volumes are not additive,
+so an identity among them is refused: estimate at current and previous-year prices, then chain-link the components
+and GDP separately (`chain_link`); the chained components then do not add up to chained GDP, and should not be forced
+to. Where only some components have quarterly indicators, give the others `~ 1` (a constant and the residual
+process): the identity and their annual values carry them.
+
+### The state-space engine
+
+Chow-Lin and Fernandez are also state-space models (Proietti 2006): the residual is a state (AR(1) or a random walk),
+the coefficients are states with a diffuse start, and a cumulator state adds up each year's quarters, observed only in
+the year's last quarter. `engine="state-space"` estimates them so, by the Kalman filter and smoother with an exact
+diffuse start (de Jong's augmented filter, no large initial variance):
+
+```python
+fit = TemporalDisaggregation("gdp ~ ip", engine="state-space").fit(annual, quarterly)
+fit.summary()                # "Engine: state space ..."
+fit.draws(1000)              # Durbin and Koopman's (2002) simulation smoother
+```
+
+It is the same model, so the same numbers: the series, coefficients, standard errors, rho and log likelihood equal
+GLS's (to about 1e-12 at a given rho; rho to the optimiser's tolerance), and the tests check that for sums, averages,
+first and last values, with and without extrapolation. The draws have the same distribution as GLS's, coefficients
+drawn too with `parameters=True`. It takes exact constraints, no penalty, and spans that do not overlap (any
+aggregation matrix whose rows cover separate periods). For one series GLS is faster, since the filter runs period by
+period in Python; the engine is there for what GLS cannot do as easily: models built from the same parts with
+time-varying measurement and transition matrices, missing values anywhere and mixed frequencies. It is checked
+against statsmodels' exact diffuse smoother (smoothed states, variances, lag-one covariances, diffuse likelihood with
+time-varying `Z` and missing values) and against conditioning the dense joint distribution.
+
+### Quarterly equations from annual data (the mixed-frequency plugin)
+
+The usual way to estimate a quarterly equation for a variable published only annually is to interpolate it first
+(Chow-Lin) and run the regression on the interpolated quarters. The interpolation's own model then shapes the
+dynamics the regression finds. The experimental `pymetrix-mixedfreq` plugin (`pip install -e
+packages/pymetrix-mixedfreq`) estimates the quarterly equation from the likelihood of what was observed instead: the
+annual sums its quarters imply, and any noisy quarterly indicators of the variable. It is a state-space model on the
+engine above, with a cumulator for the annual sums.
+
+```python
+from pymetrix_mixedfreq import MixedFrequencyRegression, MixedFrequencyECM, example_data
+
+annual, quarterly = example_data()     # simulated: annual cons; quarterly income, remit and a retail indicator
+fit = MixedFrequencyRegression("cons ~ income + remit", lags=1, indicators=["retail"]).fit(annual, quarterly)
+fit.summary(); fit.series             # rho1, the coefficients, the indicator's loading and noise; the quarters
+fit.identification()                   # profile-likelihood intervals and a verdict for each dynamic parameter
+fit.bootstrap(199).summary()           # parametric bootstrap: bias, sd and percentile intervals
+fit.draws(1000)                        # quarterly paths given the data (the simulation smoother)
+
+ecm = MixedFrequencyECM("cons ~ income", short_run="d(income) + d(remit)").fit(annual, quarterly)
+ecm.params["lambda"], ecm.params["beta:income"]     # adjustment speed; long run -theta/lambda (delta-method SE)
+```
+
+`lags=` is 0, 1 or 2; `errors="ar1"` adds AR(1) errors; `fixed={"rho1": 0.7}` holds a parameter. With `lags=0`,
+AR(1) errors and a fixed phi, it is Chow-Lin, and the tests check it equals `TemporalDisaggregation` to 1e-13 (series,
+coefficients and likelihood). An ECM's long-run coefficients can be held: `long_run={"income": 0.8}`.
+
+**Whether annual data identify quarterly dynamics depends on the data.** `identification()` profiles each parameter
+on a grid, re-estimating the others: an interval that reaches the end of the grid, or a likelihood that hardly falls,
+is marked `weak`. Inference on an ECM's adjustment speed from annual data is not established, so use the bootstrap.
+
+`recovery_experiment()` runs the Monte Carlo of the design brief (section 14). A quarterly y[t] = 1 + 0.6 y[t-1] +
+0.5 x[t] + e[t] is observed for 30 years as annual sums, and in the last half also through an indicator with noise
+half the size of e. Over 200 replications (seed 20261220), bias, RMSE and 95% coverage:
+
+| Method | rho bias | rho RMSE | rho coverage | beta bias | beta RMSE | beta coverage |
+|---|---|---|---|---|---|---|
+| Chow-Lin, then OLS | -0.087 | 0.134 | 0.43 | +0.162 | 0.221 | 0.34 |
+| OLS on annual data | +0.116 | 0.135 | - | -0.134 | 0.153 | - |
+| OLS on Chow-Lin draws (Rubin) | -0.268 | 0.312 | 0.28 | +0.294 | 0.348 | 0.43 |
+| Mixed-frequency likelihood | -0.062 | 0.247 | 0.95 | +0.055 | 0.213 | 0.92 |
+| Same, with the indicator | -0.026 | 0.078 | 0.95 | +0.020 | 0.090 | 0.96 |
+
+Interpolating first biases both parameters and its intervals cover the truth less than half the time. The direct
+likelihood's intervals have their nominal coverage; on annual data alone its estimates are noisy (an RMSE of 0.25 for
+rho, with a Monte Carlo standard error of 0.05), and the indicator cuts the error by two thirds. Coverage has a Monte
+Carlo standard error of about 0.015 at 200 replications. This is one design; other parameter values can differ.
+
+`aggregate_arma(ar=[0.8], k=4)` and `aggregate_var(A, Sigma, k=3)` give the low-frequency process that a high-frequency
+one implies when it is observed as sums, averages or single periods. A quarterly AR(1) summed to years is an
+ARMA(1, 1) with AR 0.8^4 (Amemiya and Wu 1972; Brewer 1973; Lutkepohl 1987; Marcellino 1999). For a VAR(1) the result
+is the exact VARMA(1, 1), and `projection(p)` gives the best VAR(p). These show what annual estimates of a quarterly
+model can and cannot reveal.
+
+### Many indicators, few years: penalties, sparse Chow-Lin and averages
+
+With 15 to 25 annual values and dozens of indicators, an unpenalised regression is unstable. A penalty on the
+coefficients of the GLS-whitened annual regression keeps it in hand, and the series still meets every annual value:
+
+```python
+TemporalDisaggregation("gdp ~ ip + emp + credit + imports + retail + ...", penalty="lasso").fit(annual, quarterly)
+TemporalDisaggregation(formula, penalty="ridge")                              # shrink all, drop none
+TemporalDisaggregation(formula, penalty="elastic-net", l1_ratio=0.5)
+TemporalDisaggregation(formula, penalty="lasso", tuning="rolling")            # alpha by rolling one-step validation
+TemporalDisaggregation(formula, penalty="lasso", penalty_weights={"ip": 0})   # always keep ip
+TemporalDisaggregation(formula, method="sparse-chow-lin")                     # the published estimator
+```
+
+The penalty is glmnet's, alpha sum w_j (l1_ratio |b_j| + (1 - l1_ratio)/2 b_j^2), on the whitened indicators
+standardised (`standardize=False` to use them as they are). The constant and deterministic terms (`obsnum()`,
+`step("2010Q1")`, `ramp(...)`) are not penalised. `alpha=None` chooses the penalty by BIC (the default), AIC, or
+`tuning="rolling"`: each annual value predicted from the ones before it and that year's indicators, over the last half
+of the sample, so nothing later leaks into an earlier estimate. Rho, when estimated, is chosen on a grid of 41 values
+by the same criterion (BIC when tuning is rolling). The summary gives alpha, the terms kept and the effective degrees
+of freedom. Penalised coefficients have no standard errors; intervals and draws take them as known.
+
+`method="sparse-chow-lin"` is the estimator of Mosley, Eckley and Gibberd (2022), computed as R DisaggregateTS's
+`spTD` and matched to its output: the lasso path on the whitened Chow-Lin regression, every term penalised (the
+constant too) and nothing standardised, cut once more than half as many coefficients as annual values are non-zero.
+Each step is refitted by least squares, and the refit with the smallest BIC is the estimate. Rho is chosen by Brent's
+method. `"sparse-chow-lin-adaptive"` runs a second path on the indicators scaled by the first estimate. Its tuning is
+fixed. `penalty="lasso"` is the extension with choices (standardisation, unpenalised terms, the tuning rule).
+
+Several specifications can be averaged. The average of series that each meet the annual values meets them too:
+
+```python
+specs = [TemporalDisaggregation(f"gdp ~ {' + '.join(s)}") for s in itertools.combinations(["ip", "emp", "credit"], 2)]
+specs += [TemporalDisaggregation("gdp ~ ip", method="fernandez"), TemporalDisaggregation("gdp ~ ip", method="sparse-chow-lin")]
+avg = average_disaggregations(specs, annual, quarterly, weights="validation")   # or "equal", "bic", [w1, w2, ...]
+avg.summary(); avg.weights; avg.validation; avg.to_dataset(quarterly)
+```
+
+Validation weights are inversely proportional to each specification's mean squared error in predicting the last
+third of the annual values one step ahead, refitted at each origin. They and BIC judge the annual fit, and a good annual
+fit does not establish good quarters. Compare the candidates with `pseudo_disaggregation` on series you observe
+quarterly (below) before trusting either.
+
+### How good is a disaggregation, and what does it do to a regression?
+
+A method that meets the annual values exactly can still get the quarters wrong. `pseudo_disaggregation` takes a
+series you observe every quarter, aggregates it to years, withholds the quarters from every method, reconstructs them
+and compares:
+
+```python
+study = pseudo_disaggregation(quarterly, [TemporalDisaggregation("gdp ~ ip + emp"),
+                                          TemporalDisaggregation("gdp ~ ip", method="fernandez"),
+                                          TemporalDisaggregation("gdp ~ ip", method="denton")],
+                              scenarios=[Scarcity(), Scarcity(years=10), Scarcity(withhold=2),
+                                         Scarcity(noise=0.02, name="noisy ip")], replications=50, seed=1)
+study.summary()                  # level and growth RMSE, bias, growth correlation, volatility, coverage, interval score
+study.compare("growth_rmse")     # each method against the first, scenario by scenario
+study.table(); study.mcse()      # every statistic, and its Monte Carlo standard error over replications
+study.plot()                     # the withheld quarters against each reconstruction
+disaggregation_metrics(estimate, actual)   # the same statistics for any two series
+```
+
+The statistics: level and growth-rate RMSE, MAE and bias; the correlation and volatility ratio of growth rates; the
+distortion of their autocorrelations and of their cross-correlations with the first indicator; the share of growth
+directions and turning points matched; spectral distortion and the ratio of within-year power; the benchmarks'
+largest gap; interval coverage and the interval score (Gneiting and Raftery 2007) for methods with intervals; and,
+when years are withheld, the extrapolated quarters' errors (forecast accuracy) and their revision once the years are
+known. Autocorrelations need 20 growth rates, spectra 40, turning points 4; a shorter sample leaves them blank and the
+summary says why. `Scarcity(years=)` keeps only the last years, `noise=` adds measurement error to the indicators
+(relative to their level, drawn afresh in each replication) and `withhold=` keeps the last years back. Scenarios
+without noise are run once, since every replication would be the same. Judge methods on the withheld quarters, not on
+their annual fit.
+
+A disaggregated series carries its indicators. Quarterly GDP built from credit, regressed on credit, partly recovers
+the interpolation rather than behaviour; a regressor left out of the interpolation has its coefficient pulled towards
+zero. `to_dataset` records what each series was built from (`Variable.extra["disaggregation"]`: the indicators,
+their lags and transformations), as does `Reconciliation.to_dataset` (the series reconciled together). Estimated on
+such data, `Equation.fit` puts any overlap in its warnings, and so in its summary. `indicator_overlap` lists them:
+
+```python
+data = fit.to_dataset(quarterly)
+indicator_overlap("gdp ~ credit + rate", data)   # direct, lagged, transformed, shared, accounting, common input
+study.recovery("gdp ~ rate")                     # the regression on each reconstruction against the withheld truth
+paths.propagate("gdp ~ ip + emp", quarterly)     # the regression on each simulated history
+```
+
+An overlap is possible circularity to look at, not proof that the regression is wrong. `recovery` gives each
+coefficient's difference from the estimate on the withheld quarters. `Paths.propagate` gives the spread of the
+estimates between simulated histories next to their standard errors within them. It applies Rubin's rules
+(`combined()`: the total standard error, its degrees of freedom, the fraction of missing information) only when the
+draws include the parameters (`draws(parameters=True)`) and every regressor was an indicator of the disaggregation.
+Otherwise the result is labelled a sensitivity analysis and says why: a regressor the imputation did not condition on
+has its relationship with the drawn series attenuated, so the between-draw spread is not an imputation variance. In
+simulations (y = 10 + x + 0.5z + e, observed annually), interpolating with x alone pulled z's coefficient to about
+0.46, interpolating with x and z did not. Over 120 replications, Rubin's 90% intervals from 30 draws covered the true
+0.5 86% of the time, against 56% for the point path's own standard errors.
 
 ## MIDAS and nowcasts
 
@@ -6767,6 +7208,15 @@ names that stay put as pymetrix changes:
   assistant plugin does
 - (API 1.19) the hit tests of quantile forecasts, `kupiec(hits, level)` and `dynamic_quantile(hits, quantile, level)`,
   each returning a `TestResult`, as pymetrix-finance's VaR backtests use them
+- (API 1.20) `solve_balancing(None, constraints, initial, covariance=S)`: balancing by a covariance (the conditional
+  mean given the constraints; a cell with no variance does not move), and `constraints` as a `Constraints`, whose
+  soft rows are met to about their standard deviations
+- (API 1.21) `solve_balancing(..., bounds=(lower, upper))`: the balanced cells kept within bounds (an exact quadratic
+  programme; bounds the totals cannot meet are an error giving the least relaxation that would let them)
+- (API 1.22) `TemporalDisaggregation(..., engine="state-space")`: Chow-Lin and Fernandez by the Kalman filter and
+  smoother, with GLS's estimates; draws from the simulation smoother. `pymetrix.extension.TimeVaryingSystem` (the
+  time-varying state-space engine: exact diffuse filter, smoother, likelihoods, simulation smoother) and
+  `conversion_for` (how a series' low-frequency values aggregate its periods), as the mixed-frequency plugin uses
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

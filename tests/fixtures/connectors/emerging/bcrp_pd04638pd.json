@@ -1,0 +1,35 @@
+{
+"config":
+{
+"title":"Tipo de cambio",
+"series":
+[
+{
+"name":"Tipo de cambio - TC Interbancario (S/ por US$) - Venta",
+"dec":"3"
+}]
+},
+"periods":
+[
+{
+"name":"02.Dec.24",
+"values":["3.76033333333333"]
+},
+{
+"name":"03.Dec.24",
+"values":["3.74533333333333"]
+},
+{
+"name":"04.Dec.24",
+"values":["3.73883333333333"]
+},
+{
+"name":"05.Dec.24",
+"values":["3.73083333333333"]
+},
+{
+"name":"06.Dec.24",
+"values":["3.72183333333333"]
+}
+]
+}

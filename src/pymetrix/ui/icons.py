@@ -49,24 +49,28 @@ _GROUPS = {
                "ToneResult", "ComplexityResult", "SimilarityResult", "ConceptualComplexityResult",
                "TopicShares"),  # the text plugin's (pymetrix-text)
     "equation": ("Equation", "FittedEquation", "FittedBayesEquation", "FittedBayesARMA", "RollingFit", "Results", "OrderSelection",
-                 "TopicModel", "FittedTopicModel"),  # the text plugin's (pymetrix-text)
+                 "TopicModel", "FittedTopicModel",  # the text plugin's (pymetrix-text)
+                 "FittedMixedFrequency", "AggregatedARMA"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "system": ("System", "FittedSystem", "VAR", "FittedVAR", "FittedBVAR", "FittedBVARSV", "FittedVECM", "FittedVARMA",
                "FittedPanelVAR", "FittedQuantileVAR", "FittedTVPVAR", "FittedThresholdVAR", "FittedMSVAR", "FittedFAVAR",
                "FittedDSGEVAR", "FittedDynamicFactor", "FittedMixedFrequencyBVAR", "FittedComponentBridge", "FittedFactorModel", "Partitions", "FittedLocalProjection",
                "FittedSmoothLocalProjection", "IRF", "GeneralisedIRF", "FEVD", "ImpulseResponse", "VarianceDecomposition",
-               "HistoricalDecomposition", "LagSelection", "VARLagOrder", "VECMLagOrder"),
+               "HistoricalDecomposition", "LagSelection", "VARLagOrder", "VECMLagOrder",
+               "AggregatedVAR"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "model": ("Model", "Template", "DynareModel", "ModelSystem", "FittedModel", "Solution", "LinearSolution", "LinearModel",
               "SecondOrderSolution", "ThirdOrderSolution", "PanelSolution", "StateSpace", "StateSpaceSystem", "FittedStateSpace", "Decomposition",
               "SweepResult", "Scenario", "ScenarioSet", "ParticleFilter", "OptimalPolicy", "OSRResult", "OptimalControl", "PolicyRules",
               "Posterior", "Identification", "OccBinPath", "ModelCheck", "Translation", "EViewsXmlModel", "SteadyState",
               "Calibration", "MonteCarloResult",
               "HASteadyState", "HALinear", "HADecomposition", "HATransition",  # the heterogeneous-agent plugin's (pymetrix-ha)
-              "DebtPath", "StressTestResult", "CyclicalAdjustment"),  # the fiscal plugin's (pymetrix-fiscal)
+              "DebtPath", "StressTestResult", "CyclicalAdjustment",  # the fiscal plugin's (pymetrix-fiscal)
+              "RecoveryExperiment"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "forecast": ("Forecast", "ForecastRound", "Backtest", "ForecastStore", "FanChart", "Nowcast", "ComponentNowcast", "AtRisk", "ScenarioDensity"),
     "figure": ("Figure", "SurveillanceHeatmap"),
     "report": ("Report", "ReportTemplate"),
     "test": ("TestResult", "JohansenResult", "RevisionAnalysis", "RealTimeEstimates", "EarlyWarning", "ROCAnalysis", "ThresholdChoice", "ClassificationTable",
-             "QNARevisions"),  # the official-statistics plugin's (pymetrix-official-stats)
+             "QNARevisions",  # the official-statistics plugin's (pymetrix-official-stats)
+             "BootstrapResult"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "table": ("Table", "DataFrame", "ndarray", "Matrix", "PivotTable", "ReleaseCalendar", "KMeansClusters", "KMeansChoice", "LearnerTuning",
               "CycleDating", "ShapleyR2", "SelectionStability", "RoundingDiagnostics",
               "Classification", "WeightSet", "QualityAdjustment", "QNARound",  # the official-statistics plugin's (pymetrix-official-stats)

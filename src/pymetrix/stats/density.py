@@ -13,7 +13,10 @@ A forecast density is scored against what happened, ``y``:
 Each comes for a normal forecast (mean and standard deviation, as forecasts with standard errors give),
 for a sample of draws (as simulated forecasts give: Bayesian VARs), and for a linear pool of normals
 (a weighted mixture, as combined forecasts give). A distribution fitted to quantiles (a skewed t, skew normal, normal
-or interpolated fit, as ``at_risk`` makes) is a ``Predictive`` (``pymetrix.stats.predictive``), with its own scores. Normal formulas follow Gneiting and Raftery (2007);
+or interpolated fit, as ``at_risk`` makes) is a ``Predictive`` (``pymetrix.stats.predictive``), with its own scores. Each CRPS
+can be weighted towards a tail or the centre (``weight=``, ``threshold=``: Gneiting and Ranjan 2011), and
+``pymetrix.stats.calibration`` has the tests of the PITs (``knuppel``, ``rossi_sekhposyan``, ``pit_uniformity``) and the
+PIT histogram with bands. Normal formulas follow Gneiting and Raftery (2007);
 the mixture CRPS is Grimit, Gneiting, Berrocal and Johnson (2006); the sample CRPS is the energy form
 E|X - y| - E|X - X'| / 2; the sample log score uses a Gaussian kernel density (Silverman's bandwidth).
 """
@@ -49,9 +52,20 @@ def log_score_normal(y: Any, mean: Any, sd: Any) -> np.ndarray:
     return -0.5 * np.log(2 * np.pi) - np.log(sd) - 0.5 * z**2
 
 
-def crps_normal(y: Any, mean: Any, sd: Any) -> np.ndarray:
-    """CRPS of N(mean, sd^2) at y: sd [z (2 Phi(z) - 1) + 2 phi(z) - 1 / sqrt(pi)], z = (y - mean) / sd."""
+def crps_normal(y: Any, mean: Any, sd: Any, weight: str | None = None, threshold: float | None = None, tail: str = "lower") -> np.ndarray:
+    """CRPS of N(mean, sd^2) at y: sd [z (2 Phi(z) - 1) + 2 phi(z) - 1 / sqrt(pi)], z = (y - mean) / sd.
+
+    Weighted (Gneiting and Ranjan 2011; ``pymetrix.stats.calibration``): ``weight`` ``"left"``, ``"right"``,
+    ``"centre"`` or ``"tails"`` gives the quantile-weighted CRPS (by Gauss-Legendre quadrature), ``threshold`` with
+    ``tail`` (``"lower"`` or ``"upper"``) the threshold-weighted CRPS over that tail (in closed form)."""
     sd = _check_sd(sd)
+    if weight is not None or threshold is not None:
+        from .calibration import check_weighting, qw_crps_normal, tw_crps_normal
+
+        check_weighting(weight, threshold, tail)
+        if threshold is not None:
+            return tw_crps_normal(y, mean, sd, threshold, tail)
+        return qw_crps_normal(y, mean, sd, weight)
     z = (np.asarray(y, float) - np.asarray(mean, float)) / sd
     return sd * (z * (2 * sps.norm.cdf(z) - 1) + 2 * sps.norm.pdf(z) - 1 / _SQRT_PI)
 
@@ -70,9 +84,20 @@ def _draws(draws: Any) -> np.ndarray:
     return np.sort(x)
 
 
-def crps_sample(y: float, draws: Any) -> float:
-    """CRPS of the empirical distribution of ``draws`` at y: mean |x - y| - mean |x - x'| / 2 (over all pairs)."""
+def crps_sample(y: float, draws: Any, weight: str | None = None, threshold: float | None = None, tail: str = "lower") -> float:
+    """CRPS of the empirical distribution of ``draws`` at y: mean |x - y| - mean |x - x'| / 2 (over all pairs).
+
+    Weighted as ``crps_normal``: a quantile ``weight`` exactly, from the draws' quantile function (a step function); a
+    ``threshold`` by censoring the draws and y at it (the chaining function min(x, threshold), or max for the upper
+    ``tail``) in the same formula."""
     x = _draws(draws)
+    if weight is not None or threshold is not None:
+        from .calibration import chain, check_weighting, qw_crps_sorted
+
+        check_weighting(weight, threshold, tail)
+        if threshold is None:
+            return qw_crps_sorted(float(y), x, weight)
+        x, y = np.sort(chain(x, threshold, tail)), float(chain(y, threshold, tail))
     n = len(x)
     pairs = 2 * np.sum((2 * np.arange(1, n + 1) - n - 1) * x) / n**2  # mean |x_i - x_j| over all n^2 pairs, from the sorted draws
     return float(np.mean(np.abs(x - y)) - 0.5 * pairs)
@@ -117,10 +142,18 @@ def _a(mu: np.ndarray, var: np.ndarray) -> np.ndarray:
     return 2 * sd * sps.norm.pdf(mu / sd) + mu * (2 * sps.norm.cdf(mu / sd) - 1)
 
 
-def crps_mixture(y: float, weights: Any, means: Any, sds: Any) -> float:
+def crps_mixture(y: float, weights: Any, means: Any, sds: Any, weight: str | None = None, threshold: float | None = None,
+                 tail: str = "lower") -> float:
     """CRPS of sum_i w_i N(m_i, s_i^2) at y: sum_i w_i A(y - m_i, s_i^2) - 1/2 sum_ij w_i w_j A(m_i - m_j, s_i^2 + s_j^2),
-    with A(mu, var) = E|N(mu, var)|."""
+    with A(mu, var) = E|N(mu, var)|. Weighted as ``crps_normal`` (both weightings by Gauss-Legendre quadrature)."""
     w, m, s = _mixture(weights, means, sds)
+    if weight is not None or threshold is not None:
+        from .calibration import check_weighting, qw_crps_mixture, tw_crps_mixture
+
+        check_weighting(weight, threshold, tail)
+        if threshold is not None:
+            return float(tw_crps_mixture(float(y), w, m, s, threshold, tail))
+        return float(qw_crps_mixture(float(y), w, m, s, weight))
     first = np.sum(w * _a(y - m, s**2))
     second = np.sum(np.outer(w, w) * _a(m[:, None] - m[None, :], s[:, None] ** 2 + s[None, :] ** 2))
     return float(first - 0.5 * second)

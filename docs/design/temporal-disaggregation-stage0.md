@@ -387,16 +387,16 @@ of focused work.
 | New PR | Brief PRs | Contents | Size | Home | Prerequisites |
 |---|---|---|---|---|---|
 | **P1** | 1, 4 (validation) | **Done 19 December 2026:** `tests/test_disaggregation_tempdisagg.py` (15 matched cases plus documented differences); it found that min-RSS minimised the unweighted RSS, now fixed (CHANGELOG). This design note and the brief (done). Record R tempdisagg fixtures for chow-lin (maxlog, minrss variants), fernandez, litterman, denton-cholette and denton (additive and proportional, first differences), sum, average and last conversions, A→Q and Q→M. Add `@pytest.mark.reference` tests. Document every difference (rho bounds, min-RSS variant, initial conditions). Update `validation.md` and `known-gaps.md`. | S | core tests and docs | — |
-| **P2** | 1, 2, 3 (hardening) | Move aggregation operators to `aggregation.py` (re-exported). `conversion=None` from `Variable.measure` (D3). `status` mask; `preliminary` / `adjustment`; `to_dataset()` writing `Dataset.flags`; bound hits into `provenance.warnings`; small-sample warning; formula tests for `seasonal()`, `L()`, `step()`; second-difference Denton; `diagnostics()`, `contributions()`; benchmarks for brief §25's first two cases. | M | core | P1 (so refactors are checked against the oracle) |
+| **P2** | 1, 2, 3 (hardening) | **Done 19 December 2026** (D3 with one deviation, see D3; benchmark figures in Appendix: P2 benchmarks). Move aggregation operators to `aggregation.py` (re-exported). `conversion=None` from `Variable.measure` (D3). `status` mask; `preliminary` / `adjustment`; `to_dataset()` writing `Dataset.flags`; bound hits into `provenance.warnings`; small-sample warning; formula tests for `seasonal()`, `L()`, `step()`; second-difference Denton; `diagnostics()`, `contributions()`; benchmarks for brief §25's first two cases. | M | core | P1 (so refactors are checked against the oracle) |
 | **P3** | — | **Partly done 19 December 2026:** Cholette-Dagum in `BENCHMARKING` with Example 6.3 as a test, and "Not yet" texts refreshed; Examples 6.5, 6.6 and 6.9 checked against core `reconcile` (multivariate Denton); the Manual's two-step balancing criterion (equation 22) added as `reconcile(method="relative")` and checked against Examples 6.7 to 6.9; and the `QNARound` reconcile step (`reconcile="two-step"` or `"denton"`, with `controls=`) reproduces Examples 6.6 and 6.8 through `compile_qna`: **P3 done.** Official-stats: Cholette-Dagum in `BENCHMARKING`; reconcile step in `QNARound`; QNA Manual Examples 6.4 to 6.9 as tests; refresh "Not yet" texts. | S | official-stats | none (can run beside P2) |
-| **P4** | 5, 6 | `_conditional.py` (conditioning and draws, singular-safe). `Constraints` (matrix and identity forms, soft rows, `report()`). `reconcile` and `solve_balancing` take `constraints=` and `covariance=`; chained-volume refusal. Optional sparse path. Invariance and property tests. | M | core | P2 |
-| **P5** | 7 | Sequential multivariate disaggregation (each component's fit covariance → `reconcile`), documented equivalence conditions; expenditure-GDP example with current prices versus chained volumes (official-stats). | M | core + official-stats | P4 |
-| **P6** | 9 (part) | `intervals`, `covariance`, `draws` on `FittedDisaggregation` (regression methods, Cholette-Dagum); `Paths` result; `Reconciliation.draws`. | S–M | core | P4 (uses `_conditional.py`) |
-| **P7** | 10, 11 | `disaggregation_study.py`: pseudo-disaggregation, metrics, scarcity scenarios, `recovery`, `indicator_overlap` plus the `Equation.fit` caution, `Paths.propagate` with honest labelling. Slow Monte Carlo tier. | M | core | P6 |
-| **P8** | 8 | Ridge, lasso and elastic net on the GLS-whitened regression; the published sparse Chow-Lin as its own method; averaging over specs (benchmarks preserved by construction); time-series-aware tuning. DisaggregateTS fixtures. | M | core | P2; P7 for the evaluation |
-| **P9** | 6 (bounds), forecast reconciliation | Bounds via optional QP; reconciliation of forecasts and paths; smoothness option (Ando 2024); joint multivariate TD (Di Fonzo 1990, Proietti 2011). | M–L | core | P4 |
-| **P10** | 12 | State-space engine: time-varying `d_t` (regressors), `Z_t`, `T_t`; simulation smoother; output masks; state-space Chow-Lin and Fernández templates that must equal P2's GLS numbers. | L | core | P2, P6 |
-| **P11** | 13, 14 | `pymetrix-mixedfreq` plugin (experimental): MF dynamic regression, MF-ECM, identification diagnostics, flow aggregation of ARMA and VAR; Monte Carlo per brief §14. | L | new plugin | P10, P7 |
+| **P4** | 5, 6 | **Done 19 December 2026**, without bounds (P9) or `Reconciliation.draws` (P6, which has the `Paths` type); `_conditional.draw` exists and is tested. The sparse path is chosen from 300 unknowns; see Appendix: P4 benchmarks. `_conditional.py` (conditioning and draws, singular-safe). `Constraints` (matrix and identity forms, soft rows, `report()`). `reconcile` and `solve_balancing` take `constraints=` and `covariance=`; chained-volume refusal. Optional sparse path. Invariance and property tests. | M | core | P2 |
+| **P5** | 7 | **Done 19 December 2026**: `reconcile(covariance={component: fit})`; equality with joint conditioning tested (and the differences: Denton weights, the coefficients' error); expenditure-GDP example in official-stats. Sequential multivariate disaggregation (each component's fit covariance → `reconcile`), documented equivalence conditions; expenditure-GDP example with current prices versus chained volumes (official-stats). | M | core + official-stats | P4 |
+| **P6** | 9 (part) | **Done 19 December 2026.** Rho is held at its estimate (not drawn); the residual variance is drawn (multivariate t) with `parameters=True` where it is estimated with a degrees-of-freedom correction. `propagate` stays with Stage 4. `intervals`, `covariance`, `draws` on `FittedDisaggregation` (regression methods, Cholette-Dagum); `Paths` result; `Reconciliation.draws`. | S–M | core | P4 (uses `_conditional.py`) |
+| **P7** | 10, 11 | **Done 19 December 2026.** `recovery` compares a regression on each method's reconstructions with the one on the withheld series; the §14 Monte Carlo (interpolation attenuating a regressor left out of the indicators; Rubin coverage) is a slow test, the mixed-frequency comparators staying with P11. Indicator provenance is also written by `Reconciliation.to_dataset`. `disaggregation_study.py`: pseudo-disaggregation, metrics, scarcity scenarios, `recovery`, `indicator_overlap` plus the `Equation.fit` caution, `Paths.propagate` with honest labelling. Slow Monte Carlo tier. | M | core | P6 |
+| **P8** | 8 | **Done 20 December 2026.** `sparse-chow-lin` is DisaggregateTS's `spTD` (lasso path, least-squares refit of each step, BIC; rho by Brent) and matches its recorded output; the generic `penalty=` methods are checked against glmnet on the same whitened regression, with rho on a 41-point grid. Recorded difference: on one fixture DisaggregateTS's Chow-Lin stops at a local likelihood maximum. Ridge, lasso and elastic net on the GLS-whitened regression; the published sparse Chow-Lin as its own method; averaging over specs (benchmarks preserved by construction); time-series-aware tuning. DisaggregateTS fixtures. | M | core | P2; P7 for the evaluation |
+| **P9** | 6 (bounds), forecast reconciliation | **Done 20 December 2026.** Bounds need no QP extra (D8): an exact active-set method over `_conditional`'s equality solver, a HiGHS feasible start, infeasibility reported as the least relaxation; truncated draws by rejection or Gibbs. `reconcile_paths`, `Paths.from_draws`, `shrinkage_covariance` (matched to FoReco 1.3.1: MinT ols/wls/sam/shr, immutable, non-negative, bounds). Smoothness checked against Ando's closed form (macroframe-forecast not run: it needs CVXPY). `JointDisaggregation`: Sigma (x) V with random walk, AR(1) or white noise, ML with an analytic gradient; equal to the univariate fits when diagonal without an identity; Monte Carlo against sequential (10 of 12 better, RMSE about 9% lower). No outside implementation to compare with. Bounds via optional QP; reconciliation of forecasts and paths; smoothness option (Ando 2024); joint multivariate TD (Di Fonzo 1990, Proietti 2011). | M–L | core | P4 |
+| **P10** | 12 | **Done 20 December 2026.** A new private module, `statespace_tv` (the heavily used `statespace` is unchanged): time-varying `d_t`, `Z_t`, `H_t`, `c_t`, `T_t`, RQR_t; exact diffuse start by de Jong's augmented filter (profile and diffuse likelihoods); output masks with cross-period covariances; Durbin-Koopman simulation smoother (vectorised over draws). Chow-Lin and Fernández templates with a cumulator (separate spans) equal P2's GLS to about 1e-12 (series, β, covariances, likelihood), for sum, average, first, last; `engine="state-space"` on `TemporalDisaggregation`. Checked against statsmodels' exact diffuse smoother (1e-10) and dense conditioning. Logs (nonlinear aggregation) not attempted. State-space engine: time-varying `d_t` (regressors), `Z_t`, `T_t`; simulation smoother; output masks; state-space Chow-Lin and Fernández templates that must equal P2's GLS numbers. | L | core | P2, P6 |
+| **P11** | 13, 14 | **Done 20 December 2026.** The plugin `pymetrix-mixedfreq` (experimental) on the P10 engine, reached through `pymetrix.extension.TimeVaryingSystem`: `MixedFrequencyRegression` (lags 0 to 2, AR(1) errors, indicators as measurement equations) and `MixedFrequencyECM`, equal to Chow-Lin to 1e-13 where they coincide; profile-likelihood identification diagnostics and a parametric bootstrap; `aggregate_arma` and `aggregate_var` (checked against statsmodels and simulation). The §14 Monte Carlo (`recovery_experiment`, 200 replications): interpolate-then-OLS rho bias -0.087, beta +0.162, 95% coverage 0.43 and 0.34; the direct likelihood with an indicator -0.026 and +0.020, coverage 0.95 and 0.96; without the indicator coverage 0.95 and 0.92 but rho RMSE 0.25. A 40-replication version is a slow test. Not done: MF-VAR estimation (P12). `pymetrix-mixedfreq` plugin (experimental): MF dynamic regression, MF-ECM, identification diagnostics, flow aggregation of ARMA and VAR; Monte Carlo per brief §14. | L | new plugin | P10, P7 |
 | **P12** | 15 | Annual-target DFM, MF-BVAR extensions (annual, more priors), multi-country priors. | L | plugin | P11 |
 
 **Release mapping** (brief §39 to §41):
@@ -462,7 +462,7 @@ of focused work.
 |---|---|---|
 | D1 | Adopt the brief as a design document, with this note authoritative where they differ | Yes |
 | D2 | Keep `TemporalDisaggregation(formula, method=...)`, `.fit(low, high)`, `.series`; no per-method classes | Yes (saved projects, dialogs and the naming test depend on it) |
-| D3 | `conversion` default: `None` = from `Variable.measure` (as `to_freq` does), refusing when unknown. This is a behaviour change: today the default is `"sum"`. | Yes, with `renamed_arguments`-style migration: saved calls keep `"sum"` explicitly, and the CHANGELOG notes it |
+| D3 | `conversion` default: `None` = from `Variable.measure` (as `to_freq` does), refusing when unknown. This is a behaviour change: today the default is `"sum"`. | Yes, with `renamed_arguments`-style migration: saved calls keep `"sum"` explicitly, and the CHANGELOG notes it. **As built:** a series with no measure is summed, with the reason in `provenance.resolved`, rather than refused (refusing would break nearly every existing call); the dialog writes `conversion='sum'` explicitly. |
 | D4 | Move aggregation operators to a public `aggregation.py` (re-exported from `disaggregation` and `extension`) | Yes |
 | D5 | A structured `Constraints` object and an identity parser on `pymetrix.expr` (linear, allowlisted) | Yes |
 | D6 | `draws()` returning a new `Paths` result type (with provenance, saved like other results) | Yes |
@@ -496,3 +496,52 @@ of focused work.
 
 **Most important risk overall:** scope. The consolidation phase is valuable, and the strongest early contribution
 is P1, P3 and P7 (validation, the QNA follow-ups, and interpolation-bias evidence), not new estimators.
+
+## Appendix: P2 benchmarks
+
+`python benchmarks/disaggregation_speed.py`, brief §25's first two cases, one indicator, rho estimated. Recorded 19
+December 2026 on a 4-processor x86_64 Linux container (Python 3.13, NumPy 2.5, OpenBLAS 0.3.34); figures from other
+machines differ.
+
+| Method | 20 years, 80 quarters: ms | MB | 30 years, 360 months: ms | MB |
+|---|---|---|---|---|
+| chow-lin | 14 | 0.2 | 86 | 2.3 |
+| chow-lin-minrss | 14 | 0.2 | 110 | 2.3 |
+| fernandez | 8 | 0.2 | 12 | 2.2 |
+| litterman | 18 | 0.2 | 249 | 3.4 |
+| litterman-minrss | 16 | 0.3 | 136 | 3.4 |
+| denton | 9 | 0.4 | 29 | 6.1 |
+| denton-additive | 9 | 0.4 | 30 | 5.0 |
+| cholette-dagum | 8 | 0.2 | 12 | 2.3 |
+
+Before P2 built the Fernández and Litterman covariances in closed form, Litterman over 360 months took about 450 ms
+and 7.4 MB, and Fernández 5.3 MB. Everything is dense: a 360-month fit holds a few 360 by 360 matrices. The sparse
+path for large systems remains P4's.
+
+## Appendix: P4 benchmarks
+
+`python benchmarks/reconciliation_speed.py`, brief §25's fourth and fifth cases and one larger. Recorded 19 December
+2026 on the same machine as the P2 figures.
+
+| Case | Method | ms | MB |
+|---|---|---|---|
+| 10 components, 100 quarters, annual values for nine | denton, denton-additive, least-squares | 101 | 12 |
+| | relative, weighted | 113 to 120 | 12 |
+| | covariance (AR(1) per component, dense conditioning) | 321 | 43 |
+| | 1,000 constrained draws (each meets the rows to 2e-12) | 241 | 43 |
+| 20 components, 360 months (7,200 values) | denton, sparse KKT | 627 | 240 |
+
+Before the sparse path the first case took about 450 ms (a dense null space of 1,000 columns). The covariance form
+stays dense, since the covariance given is dense; a structured covariance (AR(1) blocks have banded inverses) could
+use the criterion form's sparse path instead, if a case needs it. The 240 MB of the largest case is mostly the dense
+constraint matrix and its copies; building it sparse is the next step if larger systems are needed.
+
+What P4 found:
+
+- Soft rows with a very small standard deviation lose precision if the criterion is formed around the preliminary
+  values (`c - Q y` cancels): the solver works on the change `y - p`, which holds to about a standard deviation of
+  1e-5 of values near 100; much tighter is ill-conditioned, and a hard row is the right tool.
+- Conditioning a singular covariance needs no special route beyond a pseudo-inverse of `A S A'` on its positive
+  eigenvalues; hard rows `S` cannot meet show as a gap, which `reconcile` refuses with the reason.
+- Fixed series under a covariance are conditioned on (hard rows), not dropped: their correlated neighbours learn
+  from them, through the Schur complement, while they stay as they are.

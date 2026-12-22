@@ -101,11 +101,12 @@ def test_dialog_and_view(economy, tmp_path):
     s.run(Disaggregate("gdp ~ ip", "annual"))
     assert "gdp" in s["data"].names and s["disaggregation"].check < 1e-8
     script = s.script()
-    assert "disaggregation = TemporalDisaggregation(formula='gdp ~ ip').fit(annual, data)" in script
-    assert "data = data.with_series(within=(disaggregation.series.index[0], disaggregation.series.index[-1]), gdp=disaggregation.series)" in script
+    assert "disaggregation = TemporalDisaggregation(formula='gdp ~ ip', conversion='sum').fit(annual, data)" in script
+    assert "data = disaggregation.to_dataset(data)" in script
     reopened = load_project(save_project(s, tmp_path / "td.pymx"))
     assert np.allclose(reopened["data"]["gdp"].dropna(), s["data"]["gdp"].dropna())
     from pymetrix.ui.render import view_sections
 
     titles = [t for t, _ in view_sections(s["disaggregation"])]
-    assert titles[0] == "Summary" and titles[-1] == "Series"
+    assert titles[0] == "Summary" and "Series" in titles and titles[-1] == "Provenance"
+    assert {"Diagnostics", "Contributions"} <= set(titles)
