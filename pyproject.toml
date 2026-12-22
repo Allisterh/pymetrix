@@ -54,6 +54,7 @@ r = ["pymetrix-r"]  # R scripts translated into pymetrix scripts (packages/pymet
 fiscal = ["pymetrix-fiscal"]  # debt sustainability analysis and other fiscal work (packages/pymetrix-fiscal)
 official-stats = ["pymetrix-official-stats"]  # official statistics production, CPI compilation first (packages/pymetrix-official-stats); not in all until it is published
 text = ["pymetrix-text"]  # text as data: corpora, tf-idf and similarity, dictionary tone, readability, and the measures as series (packages/pymetrix-text); in all since 0.1.0a31
+mixedfreq = ["pymetrix-mixedfreq"]  # mixed-frequency econometrics, experimental (packages/pymetrix-mixedfreq); not in all until it is published
 macro = ["pymetrix-macro"]  # DSGE models: rational-expectations solution, OccBin, regimes, estimation, DSGE-VAR, policy, sweeps, Dynare and IRIS files (packages/pymetrix-macro; in the core until 0.1.0a25); first published with 0.1.0a26
 stats = []  # statsmodels is a core dependency since 0.1.0a6; kept so that older install commands still work
 panel = ["linearmodels>=6"]
@@ -110,7 +111,7 @@ packages = ["src/pymetrix", "src/pymetrix_app"]
 only-include = ["src/pymetrix", "src/pymetrix_app", "PYPI.md", "CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.md", "TRADEMARKS.md"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests", "packages/pymetrix-finance/tests", "packages/pymetrix-labbook/tests", "packages/pymetrix-guide/tests", "packages/pymetrix-assistant/tests", "packages/pymetrix-psets/tests", "packages/pymetrix-seasonal/tests", "packages/pymetrix-eviews/tests", "packages/pymetrix-ha/tests", "packages/pymetrix-r/tests", "packages/pymetrix-fiscal/tests", "packages/pymetrix-official-stats/tests", "packages/pymetrix-macro/tests", "packages/pymetrix-text/tests"]
+testpaths = ["tests", "packages/pymetrix-finance/tests", "packages/pymetrix-labbook/tests", "packages/pymetrix-guide/tests", "packages/pymetrix-assistant/tests", "packages/pymetrix-psets/tests", "packages/pymetrix-seasonal/tests", "packages/pymetrix-eviews/tests", "packages/pymetrix-ha/tests", "packages/pymetrix-r/tests", "packages/pymetrix-fiscal/tests", "packages/pymetrix-official-stats/tests", "packages/pymetrix-macro/tests", "packages/pymetrix-text/tests", "packages/pymetrix-mixedfreq/tests"]
 pythonpath = ["src"]
 filterwarnings = ["ignore:.*returns a plain tuple:FutureWarning", "ignore:For consistency across implementations:PendingDeprecationWarning"]
 markers = ["timing: a wall-clock check, with generous slack (best of three runs) so a loaded machine does not fail it",
@@ -183,4 +184,4 @@ ignore_missing_imports = true
 [tool.coverage.run]
 source_pkgs = ["pymetrix", "pymetrix_app", "pymetrix_finance", "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant",
                "pymetrix_psets", "pymetrix_seasonal", "pymetrix_eviews", "pymetrix_ha", "pymetrix_r", "pymetrix_fiscal",
-               "pymetrix_official_stats", "pymetrix_macro", "pymetrix_text"]
+               "pymetrix_official_stats", "pymetrix_macro", "pymetrix_text", "pymetrix_mixedfreq"]

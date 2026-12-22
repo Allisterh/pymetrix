@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TIERS = ("experimental", "beta", "stable")  # least mature first
 PLUGINS = ("pymetrix_finance", "pymetrix_fiscal", "pymetrix_text", "pymetrix_official_stats", "pymetrix_macro",
            "pymetrix_eviews", "pymetrix_r", "pymetrix_seasonal", "pymetrix_ha", "pymetrix_labbook", "pymetrix_guide",
-           "pymetrix_assistant", "pymetrix_psets")
+           "pymetrix_assistant", "pymetrix_psets", "pymetrix_mixedfreq")
 
 
 def rows() -> list[tuple[str, str, str]]:

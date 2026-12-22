@@ -2,11 +2,11 @@
   "title": "Analytical tools",
   "count_definition": "Functions are the public API's functions and the classes a user sets up or fits (an estimator, a test, a filter, an identification scheme, a solver), each counted once: the names in pymetrix.__all__, the settings classes registered in the plugin registries but not exported (the diagnostic tests that test(...) runs, X-13 and TRAMO-SEATS), and the public names of the first-party plugins (pymetrix-finance, -eviews, -r, -seasonal, -ha, -psets, -labbook, -guide, -assistant, -text, -official-stats and -fiscal). Not counted: what calls return (fitted results, test results, tables, figures), the methods of results (.irf, .forecast, .test), exceptions, constants, data and metadata records, session settings and plugin plumbing. Dialogs are the commands in the app's menus, the plugins' menus included (not the buttons and panels that edit a figure or a series).",
   "totals": {
-    "functions": 477,
-    "dialogs": 270,
-    "groups": 19,
-    "validated": 269,
-    "public_names": 799
+    "functions": 493,
+    "dialogs": 272,
+    "groups": 20,
+    "validated": 273,
+    "public_names": 828
   },
   "rows": [
     {
@@ -35,9 +35,9 @@
     },
     {
       "group": "Transformations & seasonal adjustment",
-      "functions": 32,
+      "functions": 41,
       "dialogs": 11,
-      "validated": 22,
+      "validated": 24,
       "basic": {
         "label": "Hodrick-Prescott filter",
         "name": "HP",
@@ -442,6 +442,30 @@
       }
     },
     {
+      "group": "Mixed-frequency econometrics (plugin, experimental)",
+      "functions": 7,
+      "dialogs": 2,
+      "validated": 2,
+      "basic": {
+        "label": "A quarterly dynamic regression estimated from annual data",
+        "name": "pymetrix_mixedfreq.MixedFrequencyRegression",
+        "help_topic": "mixed-frequency-regression",
+        "page": null
+      },
+      "mid": {
+        "label": "The annual ARMA a quarterly ARMA implies",
+        "name": "pymetrix_mixedfreq.aggregate_arma",
+        "help_topic": "mixed-frequency-regression",
+        "page": null
+      },
+      "cutting_edge": {
+        "label": "Monte Carlo: interpolate-then-estimate against the mixed-frequency likelihood",
+        "name": "pymetrix_mixedfreq.recovery_experiment",
+        "help_topic": "mixed-frequency-regression",
+        "page": null
+      }
+    },
+    {
       "group": "Reporting, reproducibility & translation",
       "functions": 52,
       "dialogs": 3,
@@ -468,12 +492,12 @@
   ],
   "not_counted": {
     "a data or metadata record": 16,
-    "a module or a constant": 44,
-    "a result": 210,
+    "a module or a constant": 46,
+    "a result": 220,
     "an exception or warning": 15,
     "course material (the guide plugin's case studies and How do I walkthroughs)": 11,
     "demo projects": 2,
-    "plugin plumbing": 14,
+    "plugin plumbing": 15,
     "session setting": 9,
     "the MCP server that gives agents the app's calls (an interface, not a function)": 1
   },

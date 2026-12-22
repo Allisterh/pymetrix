@@ -35,7 +35,8 @@ EXTRAS = {"linearmodels": "panel", "arch": "arch", "sklearn": "ml", "lightgbm": 
           "shap": "shap", "PySide6": "qt", "qtconsole": "qt", "qtpy": "qt", "openpyxl": "excel", "docx": "report",
           "numba": "fast", "mcp": "mcp", "ipywidgets": "jupyter", "pymetrix_finance": "finance",
           "pymetrix_seasonal": "seasonal", "pymetrix_eviews": "eviews", "pymetrix_ha": "ha",
-          "pymetrix_fiscal": "fiscal", "pymetrix_official_stats": "official-stats", "pymetrix_text": "text"}
+          "pymetrix_fiscal": "fiscal", "pymetrix_official_stats": "official-stats", "pymetrix_text": "text",
+          "pymetrix_mixedfreq": "mixedfreq"}
 # libraries the tests use only as references: not extras of pymetrix, installed separately
 TEST_ONLY = ("doubleml", "econml", "spreg", "libpysal", "mapie", "xlogit", "biogeme", "lifelines", "gensim", "textstat")
 
@@ -73,6 +74,15 @@ NOT_ESTIMATORS = {
 
 # Public estimators with no check against anything outside pymetrix in the test suite, and why. Shrink this list.
 NO_REFERENCE: dict[str, str] = {
+    "pseudo_disaggregation": "an evaluation harness: it runs the disaggregation methods (themselves matched to tempdisagg) on "
+                             "withheld data; its statistics are tested on cases with known answers and by Monte Carlo",
+    "disaggregation_metrics": "error statistics computed from their definitions; tested on cases with known answers",
+    "average_disaggregations": "a weighted average of fits that are each checked against tempdisagg; the weights follow their "
+                               "stated formulas, and the benchmarks hold by construction (tested)",
+    "JointDisaggregation": "no outside implementation of joint multivariate disaggregation to compare with: checked against "
+                           "GLS written out in the test for given Sigma and rho, against each component's own fit (matched to "
+                           "tempdisagg) where the likelihood separates, and by Monte Carlo",
+    "indicator_overlap": "a metadata check (which series were built from which), not an estimator: nothing to compare",
     "report_problem": "writes a problem report for the maintainers, not an estimator: nothing to compare",
     "usage_summary": "a read-out of the local usage counts, not an estimator: nothing to compare",
     "clear_usage": "forgets the local usage counts, not an estimator: nothing to compare",

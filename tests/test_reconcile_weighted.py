@@ -211,7 +211,7 @@ def test_relative_least_squares_is_the_kkt_solution_with_variances_proportional_
 def test_relative_least_squares_refuses_zeros():
     q = pd.period_range("2020Q1", periods=4, freq="Q", name="time")
     data = Dataset.from_frame(pd.DataFrame({"a": [1.0, 0.0, 2.0, 3.0], "b": [5.0, 6.0, 7.0, 8.0], "t": [7.0, 7.0, 10.0, 12.0]}, index=q))
-    with pytest.raises(SpecificationError, match="relative least squares needs components without zeros"):
+    with pytest.raises(SpecificationError, match="relative least squares needs series without zeros"):
         reconcile(data, ["a", "b"], "t", method="relative")
 
 

@@ -35,6 +35,7 @@ NOT_IN_ALL = {
     "pymetrix-ha": "brings numba, which supports new Python versions late",
     "pymetrix-official-stats": "on PyPI (0.1.0a1), but its QNA round needs pymetrix 0.1.0a31; joins [all] after that release",
     "pymetrix-psets": "not yet on PyPI; PSETS itself installs from its repository",
+    "pymetrix-mixedfreq": "experimental; not yet on PyPI (P11 of docs/design/temporal-disaggregation-stage0.md)",
 }
 
 
