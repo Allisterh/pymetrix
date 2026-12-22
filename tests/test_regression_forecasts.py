@@ -99,6 +99,30 @@ def test_transformed_equations_are_simulated():
         fit.forecast(macro, span, dynamic=True, uncertainty="exact")
 
 
+@pytest.mark.parametrize("method", ["Ridge", "Lasso", "ElasticNet"])
+def test_penalised_fits_with_a_transformed_left_hand_side_simulate_the_shocks_only(method):
+    pytest.importorskip("sklearn")
+    import warnings
+
+    from pymetrix import ext
+    from pymetrix.models import Model
+
+    macro = Dataset.example("sample_macro")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        fit = Equation("dlog(c) ~ dlog(c)[-1] + dlog(y)[-1]").fit(macro, span=("2000Q1", "2018Q4"), method=getattr(ext.sklearn, method)())
+        assert fit.params.cov is None  # nothing to draw the coefficients from
+        span = ("2019Q1", "2020Q4")
+        fc = fit.forecast(macro, span, dynamic=True, seed=2, draws=300)
+        frame = fc.frame
+        assert np.allclose(frame["forecast"], fit.predict(macro, span, dynamic=True))
+        shocks = Model([fit]).solve(macro, span=span, draws=300, seed=2, coefficients=False).simulation["c"]
+        assert np.allclose(frame["se"], np.nanstd(shocks.to_numpy(float), axis=1, ddof=1))  # the same paths, shocks only
+        assert fc.meta.extra["uncertainty"] == "shock uncertainty only"
+        bt = backtest(fit, macro, ("2017Q1", "2019Q4"), horizon=2)  # raised "no coefficient covariance to draw from"
+    assert bt.errors["error"].notna().all() and bt.errors["sd"].notna().all() and len(bt.errors) == 24
+
+
 def test_static_forecasts_are_unchanged_by_default():
     macro = Dataset.example("sample_macro")
     fit = Equation("c ~ y + c[-1]").fit(macro, span=("2000Q1", "2018Q4"))

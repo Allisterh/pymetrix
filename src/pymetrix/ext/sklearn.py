@@ -66,7 +66,7 @@ PLUGIN = PluginInfo(
 )
 
 __all__ = ["Bagging", "DecisionTree", "ElasticNet", "ExtraTrees", "FittedLearner", "GradientBoosting", "Lasso", "NearestNeighbours",
-           "NeuralNetwork", "RandomForest", "Ridge", "SupportVectorMachine", "time_series_folds", "tree_table"]
+           "NeuralNetwork", "PLS", "RandomForest", "Ridge", "SupportVectorMachine", "time_series_folds", "tree_table"]
 
 _FOLDS = Widget("number", min=2, max=20, advanced=True, help="cross-validation windows (expanding, each validated on the periods after it)")
 
@@ -451,6 +451,24 @@ class FittedLearner(BackendResult):
                             "In-sample fit flatters flexible learners: judge them by the cross-validated error.",
                             "Forecast standard errors are the cross-validated RMSE (one step ahead)."))
 
+    @property
+    def params(self) -> Any:
+        """A linear learner's estimates (partial least squares): the constant (``const``) and the coefficients on the
+        original regressors, so that the fit is const + X b; no standard errors (``params.se`` is missing), so
+        ``coefficients()`` gives the estimates alone. Other learners have none: see ``importance()``."""
+        from ..estimation.params import point
+        from ..results import _not_supported
+
+        model = self.model
+        if not hasattr(model, "coef_") or not hasattr(model, "intercept_"):
+            raise _not_supported(self, "params")
+        b = np.asarray(model.coef_, dtype=float).reshape(-1)
+        const = float(np.asarray(model.intercept_, dtype=float).reshape(-1)[0])
+        centre = getattr(model, "_x_mean", None)  # PLSRegression applies coef_ to the centred regressors
+        if centre is not None:
+            const -= float(np.asarray(centre, dtype=float) @ b)
+        return point(["const", *self.names], [const, *b])
+
     def importance(self, reps: int = 10, seed: int = 0) -> Table:
         """Permutation importance: how much the in-sample squared error rises when each regressor is shuffled."""
         inspection = require("sklearn.inspection")
@@ -512,8 +530,6 @@ class FittedLearner(BackendResult):
 
     def _dynamic(self, data: Dataset, periods: pd.Index) -> tuple[pd.Series, pd.Series]:
         """Dynamic predictions of the target, and d(target)/d(left-hand side) at each (to carry a standard error over)."""
-        from scipy.optimize import newton
-
         from ..data import Dataset as _Dataset
 
         frame = data.frame.copy()
@@ -524,41 +540,123 @@ class FittedLearner(BackendResult):
             row = self._features(_Dataset(frame, data.axes, data.variables)).loc[[period]]
             if row.isna().any(axis=None):
                 raise SpecificationError(f"a regressor is missing for {period}")
-            value = float(self.model.predict(row.to_numpy(float))[0])
-            if self._plain():
-                frame.loc[period, target] = value
-            else:
-                def gap(x: float) -> float:
-                    frame.loc[period, target] = x  # noqa: B023 (called in this iteration)
-                    return float(self._lhs(_Dataset(frame, data.axes, data.variables)).loc[period]) - value  # noqa: B023 (called in this iteration)
-
-                previous = frame[target].loc[:period].iloc[:-1].dropna()
-                start = float(previous.iloc[-1]) if len(previous) else 1.0
-                solved = float(newton(gap, start, tol=1e-12, maxiter=100))
-                h = 1e-6 * max(abs(solved), 1.0)
-                derivative = (gap(solved + h) - gap(solved - h)) / (2 * h)
-                frame.loc[period, target] = solved
-                slope[period] = 1 / derivative if derivative else np.nan
+            slope[period] = self._store(frame, data, period, float(self.model.predict(row.to_numpy(float))[0]))
             out[period] = float(frame.loc[period, target])
         return out, slope
+
+    def _store(self, frame: pd.DataFrame, data: Dataset, period: Any, value: float) -> float:
+        """Put a prediction ``value`` of the left-hand side in ``period`` of ``frame`` as the target series (solving a
+        transformed left-hand side such as dlog(c) for c); d(target)/d(left-hand side) there."""
+        from scipy.optimize import newton
+
+        from ..data import Dataset as _Dataset
+
+        target = self.dependent
+        if self._plain():
+            frame.loc[period, target] = value
+            return 1.0
+
+        def gap(x: float) -> float:
+            frame.loc[period, target] = x
+            return float(self._lhs(_Dataset(frame, data.axes, data.variables)).loc[period]) - value
+
+        previous = frame[target].loc[:period].iloc[:-1].dropna()
+        start = float(previous.iloc[-1]) if len(previous) else 1.0
+        solved = float(newton(gap, start, tol=1e-12, maxiter=100))
+        h = 1e-6 * max(abs(solved), 1.0)
+        derivative = (gap(solved + h) - gap(solved - h)) / (2 * h)
+        frame.loc[period, target] = solved
+        return 1 / derivative if derivative else float("nan")
+
+    def _feeds(self) -> bool:
+        """Dynamic predictions feed on themselves: lags of the target among the regressors, or a transformed left-hand side."""
+        target = self.dependent
+        return (not self._plain()) or any(target in t.expr.variables() for t in self.equation.terms)
+
+    @property
+    def predictive_draws(self) -> Any:
+        """``predictive_draws(data, span, draws=None, seed=None) -> (periods, paths)``: simulated paths of the target
+        over ``span`` (draws x periods x 1), which backtests score as densities. Only for fits that sample a posterior
+        (``BART``): path p follows posterior draw p of the regression function, adds an error drawn with that draw's
+        error variance and, when the equation feeds on itself (lags of the target, or a transformed left-hand side),
+        feeds its own values to its later periods. ``draws`` resamples the posterior draws (default: each once);
+        ``seed`` defaults to the method's."""
+        from ..results import _not_supported
+
+        if not (hasattr(self.model, "draws") and hasattr(self.model, "sigma2")):
+            raise _not_supported(self, "predictive_draws")
+        return self._predictive_draws
+
+    def _predictive_draws(self, data: Dataset, span: Any, draws: int | None = None, seed: int | None = None) -> tuple[pd.PeriodIndex, np.ndarray]:
+        periods = data.frame.index[np.asarray(data.sample_mask(span))]
+        if not len(periods):
+            raise SpecificationError("no periods to forecast in the span")
+        return pd.PeriodIndex(periods), self._paths(data, periods, draws, seed)[:, :, None]
+
+    def _paths(self, data: Dataset, periods: pd.Index, draws: int | None, seed: int | None, static: bool = False) -> np.ndarray:
+        """Simulated paths (draws x periods): of the target, or with ``static`` (or an equation that does not feed on
+        itself) of the left-hand side from the regressors as observed."""
+        from .._random import generator
+        from ..data import Dataset as _Dataset
+
+        sigma = np.sqrt(np.asarray(self.model.sigma2, dtype=float))
+        total = len(sigma)
+        rng = generator(getattr(self.method, "seed", 0) if seed is None else seed)
+        pick = np.arange(total) if draws is None else rng.choice(total, int(draws), replace=int(draws) > total)
+        n = len(pick)
+        noise = rng.standard_normal((n, len(periods))) * sigma[pick, None]
+        if static or not self._feeds():  # each period's regressors are observed: draws of the regression function plus errors
+            X = self._features(data).loc[periods]
+            if X.isna().any(axis=None):
+                raise SpecificationError(f"a regressor is missing for {X.index[X.isna().any(axis=1)][0]}")
+            return self.model.draws(X.to_numpy(float))[:, pick].T + noise
+        frames = [data.frame.copy() for _ in range(n)]
+        paths = np.empty((n, len(periods)))
+        for i, period in enumerate(periods):
+            rows = np.vstack([self._features(_Dataset(f, data.axes, data.variables)).loc[[period]].to_numpy(float) for f in frames])
+            if not np.all(np.isfinite(rows)):
+                raise SpecificationError(f"a regressor is missing for {period}")
+            values = self.model.draws(rows)[np.arange(n), pick] + noise[:, i]  # path p's rows by its own posterior draw
+            for p, f in enumerate(frames):
+                self._store(f, data, period, float(values[p]))
+                paths[p, i] = float(f.loc[period, self.dependent])
+        return paths
 
     @renamed_arguments(alpha=("coverage", complement))
     @api(version=2)
     @records_forecast
-    def forecast(self, data: Dataset, span: tuple[Any, Any], dynamic: bool = False, coverage: float = 0.95) -> Any:
-        """Forecasts over ``span`` with a (``coverage``) interval from the cross-validated RMSE. Static forecasts are of the
-        left-hand side; dynamic ones of the target series (as for equations). Dynamic forecasts that feed on themselves
-        (lags of the target among the regressors, or in a transformed left-hand side) have the interval one step ahead
-        only: later steps compound errors, and their standard error is left missing."""
+    def forecast(self, data: Dataset, span: tuple[Any, Any], dynamic: bool = False, coverage: float = 0.95,
+                 uncertainty: str = "auto", draws: int | None = None, seed: int = 0) -> Any:
+        """Forecasts over ``span`` with a (``coverage``) interval. Static forecasts are of the left-hand side; dynamic ones
+        of the target series (as for equations).
+
+        ``uncertainty="auto"``: the interval is the forecast plus or minus a normal quantile times the cross-validated
+        RMSE. Dynamic forecasts that feed on themselves (lags of the target among the regressors, or in a transformed
+        left-hand side) have it one step ahead only: later steps compound errors, and their standard error is left
+        missing. ``uncertainty="simulation"`` (BART only): the interval is the quantiles of simulated paths
+        (``predictive_draws``: each follows one posterior draw with its own errors, ``draws`` of them, default each
+        posterior draw once, ``seed``), and ``se`` their standard deviation, at every step. The forecast itself stays
+        the posterior mean's (plug-in) path, which a nonlinear model's simulated mean need not equal (``mean`` gives
+        it), so the interval need not be centred on it. The posterior's error variance is estimated in sample: check
+        the intervals' calibration with a backtest's PITs."""
         alpha = complement(coverage)
         from ..data import Dataset as _Dataset
 
+        if uncertainty not in ("auto", "simulation"):
+            raise SpecificationError(f"uncertainty must be 'auto' (the cross-validated RMSE) or 'simulation' (BART's "
+                                     f"posterior), not {uncertainty!r}")
+        simulate = uncertainty == "simulation"
+        if simulate and not hasattr(self, "predictive_draws"):
+            raise SpecificationError(f"{self.method.label} has no posterior to simulate: uncertainty='simulation' is for "
+                                     "BART fits (the interval here is from the cross-validated RMSE)")
+        if draws is not None and int(draws) < 2:
+            raise SpecificationError("draws must be 2 or more")
         if dynamic:
             mask = np.asarray(data.sample_mask(span))
             point, slope = self._dynamic(data, data.frame.index[mask])
             se = (self.cv_rmse * slope.abs()).rename("se")
             target = self.dependent
-            feeds = (not self._plain()) or any(target in t.expr.variables() for t in self.equation.terms)
+            feeds = self._feeds()
             if feeds:
                 se.iloc[1:] = np.nan
             actual = data[target].reindex(point.index) if target in data.names else pd.Series(np.nan, index=point.index)
@@ -569,6 +667,15 @@ class FittedLearner(BackendResult):
         z = sps.norm.ppf(1 - alpha / 2)
         frame = pd.DataFrame({"forecast": point, "se": se, "lower": point - z * se, "upper": point + z * se,
                               "actual": actual.to_numpy(float)})
+        if simulate:
+            periods = point.index[point.notna()]
+            paths = self._paths(data, periods, draws, seed, static=not dynamic)
+            lower, upper = np.quantile(paths, [alpha / 2, 1 - alpha / 2], axis=0)
+            frame["se"], frame["lower"], frame["upper"] = np.nan, np.nan, np.nan
+            frame.loc[periods, "se"] = paths.std(axis=0, ddof=1)
+            frame.loc[periods, "lower"], frame.loc[periods, "upper"] = lower, upper
+            frame.insert(1, "mean", np.nan)
+            frame.loc[periods, "mean"] = paths.mean(axis=0)
         return _Dataset(frame, data.axes)
 
     def plot(self) -> Any:
@@ -642,6 +749,20 @@ def _learn(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, weig
     prov = replace(prov, seed=getattr(method, "seed", None))
     return FittedLearner(eq, method, model, names, pd.Series(y, index=d.index, name=eq.require_dependent()),
                          pd.DataFrame(X, index=d.index, columns=names), float(np.sqrt(np.mean(cv_resid.to_numpy() ** 2))), cv_resid, prov)
+
+
+def refit_errors(method: Any, X: np.ndarray, y: np.ndarray, splits: Any) -> list[np.ndarray]:
+    """The out-of-sample errors of ``method`` refitted on each ``(train, test)`` split of the rows of ``X`` and ``y``:
+    y[test] less the predictions of a fresh estimator trained on X[train] (rows may repeat, as in a bootstrap), with
+    the same library and settings as the method's own fits."""
+    adapter = getattr(method, "backend_adapter", specs.ADAPTER)
+    out = []
+    with adapter.run(method.adapter_spec, method) as run:
+        for train, test in splits:
+            model = method._model(run)
+            model.fit(X[train], y[train])
+            out.append(y[test] - model.predict(X[test]))
+    return out
 
 
 def _changed(method: Any, settings: dict[str, tuple[str, Any]]) -> dict[str, Any]:
@@ -882,6 +1003,60 @@ class NearestNeighbours:
 
 
 @dataclass(frozen=True)
+class PLS:
+    """Partial least squares: a regression on a few components of the regressors, each chosen for its covariance with the outcome.
+
+    Where principal components summarise the regressors alone, PLS's components are the directions of the
+    (standardized) regressors most correlated with the outcome, one after another, each uncorrelated with the ones
+    before; the outcome is then regressed on the first few. With many correlated indicators and a short sample this
+    regularises the fit, as ridge regression and principal components regression do, though unlike them it can
+    lengthen the coefficients in some directions (Butler and Denham 2000). Components sets how many are kept: fewer
+    regularise more; as many as the regressors is least squares. It is linear: its
+    coefficients on the original regressors are ``fit.params`` (and ``fit.coefficients()``), without standard errors. Judge it, like
+    the other learners, by the cross-validated RMSE in the summary (expanding windows, each tested on later periods),
+    which is also the forecast standard error; search the components with ``tune_learner``. Plain PLS, not sparse
+    PLS (which also sets some weights to zero).
+    """
+
+    maturity: ClassVar[str] = "beta"
+    label: ClassVar[str] = "Partial least squares"
+    kind: ClassVar[str] = "learner"
+    topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)
+    references: ClassVar[tuple[str, ...]] = (
+        "Wold, H. (1966). Estimation of principal components and related models by iterative least squares. In P. R. Krishnaiah (ed.), Multivariate Analysis, 391-420. Academic Press.",
+        ("Hastie, T., Tibshirani, R. and Friedman, J. (2009). The Elements of Statistical Learning, 2nd ed., section 3.5.2, \"Partial least squares\". Springer. doi:10.1007/978-0-387-84858-7"),
+        "Butler, N. A. and Denham, M. C. (2000). The peculiar shrinkage properties of partial least squares regression. Journal of the Royal Statistical Society: Series B 62(3), 585-593.",
+    )
+    requires: ClassVar[tuple[str, ...]] = ("sklearn",)
+    wraps: ClassVar[str] = "sklearn.cross_decomposition.PLSRegression"
+    adapter_spec: ClassVar[AdapterSpec] = specs.PLS
+
+    components: Annotated[int, Widget("number", min=1, max=100, help="the components kept: fewer shrink more; at most the number of regressors")] = 2
+    folds: Annotated[int, _FOLDS] = 5
+    scale: Annotated[bool, Widget("checkbox", advanced=True, help="standardize the regressors and the outcome first (usual)")] = True
+    max_iter: Annotated[int, Widget("number", min=10, max=100_000, advanced=True, help="the most iterations of each component's power method")] = 500
+
+    backend_options: Annotated[BackendOptions, Widget("", advanced=True, help="other scikit-learn arguments of the estimator")] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        check_backend_options(self)
+        if isinstance(self.components, bool) or int(self.components) != self.components or int(self.components) < 1:
+            raise SpecificationError(f"components is a whole number, at least 1; not {self.components!r}")
+
+    def _model(self, run: Any) -> Any:
+        more = _changed(self, {"scale": ("scale", True), "max_iter": ("max_iter", 500)})
+        return run.call("model", require("sklearn.cross_decomposition").PLSRegression, n_components=int(self.components), **more)
+
+    def estimate(self, eq: Equation, data: Dataset, *, span: Any = None, where: Any = None, weights: Any = None, missing: str = "drop") -> FittedLearner:
+        try:
+            return _learn(self, eq, data, span, where, weights, missing)
+        except ValueError as exc:  # scikit-learn's: n_components must be at most the number of regressors
+            if "n_components" not in str(exc):
+                raise
+            raise SpecificationError(f"{self.components} components: keep at most as many as the regressors") from None
+
+
+@dataclass(frozen=True)
 class DecisionTree:
     """A single regression tree: the sample split again and again on one regressor at a time, each leaf predicting its periods' mean.
 
@@ -1047,7 +1222,7 @@ class SupportVectorMachine:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
-for _cls in (Ridge, Lasso, ElasticNet, RandomForest, GradientBoosting, NeuralNetwork, NearestNeighbours, DecisionTree, ExtraTrees,
+for _cls in (Ridge, Lasso, ElasticNet, RandomForest, GradientBoosting, NeuralNetwork, NearestNeighbours, PLS, DecisionTree, ExtraTrees,
              SupportVectorMachine):
     register("methods", _cls, plugin=PLUGIN)
 register("methods", Bagging)  # needs only NumPy

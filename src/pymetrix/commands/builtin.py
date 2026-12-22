@@ -2967,7 +2967,7 @@ class Forecast(Command):
 
     The Advanced settings shown are those the chosen model takes: a single equation's Uncertainty, Errors and
     Coefficients; Draws and Seed for the models that simulate (a Bayesian VAR, a threshold or smooth-transition model,
-    a simulated equation); Coverage for all. They change as the model chosen changes.
+    a simulated equation, BART with Uncertainty: simulation, whose interval is then from its posterior); Coverage for all. They change as the model chosen changes.
     """
 
     maturity: ClassVar[str] = "stable"
@@ -3003,12 +3003,13 @@ class Forecast(Command):
     name: str = "forecast"
     coverage: Annotated[float, Widget("number", min=0.5, max=0.999, step=0.05, advanced=True, help="interval coverage, e.g. 0.95")] = 0.95
     draws: Annotated[int | None, Widget("number", min=1, max=100_000, step=100, advanced=True,
-                                        help="Bayesian VARs, threshold and smooth-transition models: simulated paths; empty = the model's default")] = None
+                                        help="Bayesian VARs, threshold and smooth-transition models, BART: simulated paths; empty = the model's default")] = None
     seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True,
-                                help="Bayesian VARs, threshold and smooth-transition models: random seed of the simulated paths")] = 0
+                                help="Bayesian VARs, threshold and smooth-transition models, BART: random seed of the simulated paths")] = 0
     uncertainty: Annotated[Literal["auto", "analytic", "simulation"], Widget("choice", advanced=True,
                                        help=("single equations, dynamic: analytic standard errors where the equation is linear "
-                                             "in the target's lags, else simulated (auto); or always simulated"))] = "auto"
+                                             "in the target's lags, else simulated (auto); or always simulated. "
+                                             "BART: simulation draws the interval from its posterior"))] = "auto"
     errors: Annotated[Literal["normal", "bootstrap"], Widget("choice", advanced=True,
                                   help="single equations, simulated: errors drawn from the normal, or the residuals resampled")] = "normal"
     coefficients: Annotated[bool, Widget("checkbox", advanced=True,
@@ -3049,7 +3050,7 @@ class Forecast(Command):
         fit = session.objects.get(values.get("fit") or "")
         if fit is None or not hasattr(fit, "forecast"):
             return set()
-        if _error_model(fit):
+        if _error_model(fit) or _no_posterior(fit):
             return set(cls._MODEL_OPTIONS)
         taken = inspect.signature(fit.forecast).parameters
         return {k for k in cls._MODEL_OPTIONS if k not in taken}
@@ -3079,6 +3080,13 @@ class Forecast(Command):
                 problems += [f"an equation with ARMA errors or GARCH variance takes no {k}: its forecast intervals are "
                              "analytic, for the shocks only" for k in ("draws", "seed", "uncertainty", "errors")
                              if k in self._options() and not (k == "uncertainty" and self.uncertainty == "analytic")]
+            if type(fit).__name__ == "FittedLearner":
+                if self.uncertainty == "analytic":
+                    problems.append("a learner's intervals are from its cross-validated RMSE (Uncertainty: auto) or, for "
+                                    "BART, simulated from its posterior (simulation): none is analytic")
+                elif _no_posterior(fit) and (self.uncertainty == "simulation" or _simulation(self)):
+                    problems.append(f"{fit.method.label} has no posterior to simulate: its intervals are from the "
+                                    "cross-validated RMSE (simulation, Draws and Seed are for BART)")
         return problems
 
     def to_call(self, session: Session) -> Any:
@@ -3418,6 +3426,11 @@ def _merge(old: Any, new: Any, where: str) -> Any:
 def _error_model(fit: Any) -> bool:
     """Whether ``fit`` is an equation with ARMA errors or GARCH variance (its forecasts are not simulated)."""
     return bool(getattr(getattr(fit, "equation", None), "has_error_model", False)) and type(fit).__name__ == "FittedEquation"
+
+
+def _no_posterior(fit: Any) -> bool:
+    """A learner without a posterior to simulate (every one but BART): its forecasts take no simulation settings."""
+    return type(fit).__name__ == "FittedLearner" and not hasattr(fit, "predictive_draws")
 
 
 def _simulation(cmd: Any) -> dict[str, Any]:

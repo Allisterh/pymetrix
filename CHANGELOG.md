@@ -24,6 +24,123 @@
   takes the indices. A help topic and a task page (*Build a financial conditions index and see what moves growth at
   risk*, with an NFCI-style dynamic factor index) use two new simulated example datasets, `fci_panel` and
   `fci_monthly`. LDA partitions are left out until their construction can be checked.
+- **Anchored forecast combination.** `combine_forecasts(..., anchor="ar")` (and **Anchor** in Forecast → Combine
+  forecasts…) combines the other backtests by the method chosen, then shrinks that combination towards the anchor
+  backtest (typically a simple autoregression's): w × anchor + (1 − w) × combination, with w chosen at each origin
+  from the grid 0, 0.1, ..., 1 (`anchor_step`) as the one with the smallest squared error over the outcomes known
+  by then, the smaller w on ties, and 0 until `anchor_history` (8) outcomes are known. The weights table gains
+  `anchor weight` and `anchor history`. After the AR-anchored ensemble of IMFNow, the IMF's nowcasting framework in
+  R (Abdel-Latif, Centorrino and Dovi 2026), there chosen from pseudo-out-of-sample errors, here in real time.
+  Nothing changes without `anchor`.
+- **Guards for forecast combinations.** `combine_forecasts(..., guard_loss=k, guard_spread=k)` (advanced fields of
+  Forecast → Combine forecasts…) leave a member out of the combination at an origin when its mean squared error so far
+  is more than k times the members' median, or when its forecast is more than k times the range of past outcomes from
+  the members' median forecast. Each acts only among three or more members, only on a minority of them, and once
+  `min_history` outcomes are known; the anchor is never guarded. The weights table says in `guarded` which guard left
+  a member out. After IMFNow's guards of its ensemble. Off by default.
+- **Expanding-window conformal intervals.** `conformal(..., method="expanding")` (and **expanding** in Estimate →
+  Conformal intervals…) takes each calibration period's error from the equation estimated again on every period
+  before it, and puts the interval around the fit's own predictions, so the width reflects the model as it is used
+  rather than one estimated on the first three quarters of the sample. A penalty left to cross-validation is chosen
+  again in each estimation. One estimation per calibration period. After IMFNow's intervals.
+- **Calibration periods left out.** `conformal(..., exclude=("2020Q1", "2021Q2"))` (a span, or a list of spans; in the
+  dialog, the advanced **Exclude** periods) drops those periods' errors from the calibration, for every method; the
+  summary and provenance say which.
+- **A stationarity table for a panel.** `stationarity_table(data)` (Test → Stationarity table…) runs ADF and KPSS on
+  each series at its level and at up to two differences, chooses the order of integration by a stated rule (`"kpss"`,
+  KPSS does not reject, the rule of R's `ndiffs` and of IMFNow; `"adf"`; or `"both"`), and gives FRED-MD's
+  transformation code for each series (logged first where asked). `table.codes()` is a plain dict to keep in a script
+  and `table.apply(data)` applies it with `apply_tcodes`, so a later run transforms the same way rather than choosing
+  again.
+- **A horse race of learners.** `learner_race(formula, data, origins)` (Forecast → Learner race…) fits each learner (by default least squares,
+  the elastic net, a random forest, boosted trees and nearest neighbours; `learners=` any mapping of names to methods)
+  to one equation, backtests each over the same origins, and ranks them by RMSE on the targets all of them forecast,
+  with MAE, RMSE relative to a benchmark, near ties (within one standard error of the best) and, with arch, the model
+  confidence set. It pools them with `combine_forecasts` (anchor and guards as there), ranked beside the learners;
+  `race.predict(data, span)` gives each learner's predictions and the pooled one with the latest weights, and
+  `race.shap()` the SHAP values of the leading machine-learning fits. A learner that fails is reported and left out.
+  After IMFNow's horse race, scored here by real-time forecast errors rather than block-bootstrap cross-validation.
+- **Tuning inside the learner race.** `learner_race(..., tune={"elastic net": {"alpha": [...], "l1_ratio": [...]}},
+  tune_cv="expanding")` searches those learners' settings again at every origin with `tune_learner`, on the periods
+  up to the origin only (the last `window` with a rolling window), so the record never uses settings chosen with
+  later data (IMFNow chooses them once on the whole sample). `race.settings` gives the choice at each origin,
+  `race.tuning` the whole-sample search, and the summary counts the choices. In the dialog, a setting given as a
+  list (`alpha=[0.01, 0.1, 1]`) is searched; **Tune by** chooses expanding windows or the block bootstrap.
+  `retune_every=k` (**Re-tune every**) searches at every k-th origin only and refits with the latest choice in
+  between, and `workers=n` (**Parallel processes**) runs the searches in n processes with the same results (if a process dies, the searches it had not finished
+  run in the race's own process, with a warning); inside the race a
+  learner's candidates are scored on the cross-validation's fits alone, without fitting each on the whole window.
+  The searches run in pymetrix's own worker processes (as the real-time study's), so a script needs no
+  `if __name__ == "__main__":` guard.
+- **Forecasting models race beside the learners, and the AR(1) by maximum likelihood is one.** An entry of
+  `learner_race(learners=...)` may be a model with its own fit, such as `SARIMA`, `ExponentialSmoothing` or `Theta`, of
+  the series the equation explains. It is backtested on the same origins, ranked, and can be the `benchmark` or
+  the `anchor`: `"AR(1)": SARIMA(series="gdp")` is the AR(1) with a constant by exact maximum likelihood. In
+  Forecast → Learner race…, the method **AR(1)** adds it for the equation's outcome. On IMFNow's Brazil record its
+  one-step forecasts match IMFNow's AR(1) (R's `arima`) to within 1e-4 at 43 of 44 dates; least squares differed by
+  up to 1.3 points.
+- **The learner race ranks by forecast densities.** `learner_race(..., score="crps")` or `"log_score"` (**Ranked by**
+  in the dialog) ranks the learners and the combination by the mean CRPS or log score of their forecast densities
+  (each learner's normal, BART's posterior predictive draws, the pool's mixture) on the common targets, with the near
+  ties and the model confidence set on the same score; the table shows both means whenever every entry has a density.
+- **IMFNow's held-out blocks in the settings search.** `tune_learner(..., cv="block_holdout", held_out=4)` (and
+  `block_holdout_splits`, **Cross-validation: block_holdout** in Estimate → Settings search…, `tune_cv=` in the learner
+  race) judges each combination as IMFNow's appendix A describes: each draw holds out the first min(block, 4) periods
+  of one circular block, removes every block that touches them, and trains on blocks drawn from the rest, so no
+  training block reaches into the scored periods (the out-of-bag `block_bootstrap` scores periods right next to
+  training blocks).
+- **The block bootstrap chooses its own block length.** `tune_learner(..., cv="block_bootstrap", block="auto")` (and
+  **Automatic block: Politis-White** in Estimate → Settings search…) uses the circular block length of Politis and
+  White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;
+  it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size. `block="imfnow"` (**Automatic
+  block: Politis-White, as IMFNow**; `tune_block="imfnow"` in the learner race) keeps that length at least 4 and at
+  most a quarter of the sample, rounded down, as IMFNow's `cv_plan_custom` does: below 16 periods the cap wins.
+- **The learner race takes the block settings.** `learner_race(..., tune_cv="block_holdout", tune_block="auto",
+  tune_held_out=4, tune_draws=50)` (and **Block**, **Automatic block**, **Held out** and **Draws** under Tune by in
+  Forecast → Learner race…) passes the block length (a number, or Politis-White on each search's periods), the
+  periods held out and the draws to every settings search, in worker processes too. A penalised regression in a
+  block-tuned race is searched on expanding windows instead of being refused; the provenance (`tuned by`) and the
+  summary say which each learner used. Setting them with expanding-window tuning is an error, not ignored.
+- **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
+  combination judged by refitting on the same expanding windows (estimated on the periods before each window,
+  predicting its own); the block bootstrap stays for learners.
+- **Block bootstrap cross-validation in the settings search.** `tune_learner(..., cv="block_bootstrap", draws=50,
+  block=None, seed=0)` (and **Cross-validation** in Estimate → Settings search…) judges every combination of a
+  regression learner's settings on the same circular block bootstrap samples of the periods: each draws blocks of
+  consecutive periods with replacement (by default about n^(1/3) long), trains on them and is scored on the periods
+  it left out; the table gives the mean out-of-bag RMSE over the samples, its standard error, and the mean R-squared.
+  `block_bootstrap_splits(n, draws, block, seed)` gives the samples themselves. The resampling of IMFNow; the
+  expanding windows stay the default, since out-of-bag periods sit between training blocks and so flatter flexible
+  learners when errors are persistent.
+- **Filling the ragged edge from the other series.** `data.fill_edge_cross()` (and **Method: cross** in Data → Fill
+  the ragged edge…) fills each missing value at the end of a series with the fit of a regression of the series on the
+  other series published in that period (`regressors=`), estimated on the earlier periods where all have values and
+  clipped to the series' range there (`clip=True`); with nothing published, or too few periods, the last published
+  value is carried forward. Fills are never regressors. `pymetrix.nowcast.cross_edge_fills(data)` says how each
+  cell was filled. IMFNow's imputation of the nowcast row, beside the autoregressive and VAR fills.
+- **Partial least squares.** `PLS(components=2)` (Estimate → Equation…, method Partial least squares; `[ml]`) wraps
+  scikit-learn's `PLSRegression` as a learner: a regression on the few components of the regressors most correlated
+  with the outcome, judged like the other learners by its expanding-window cross-validated RMSE, searched over
+  `components` with `tune_learner`, and available in the learner race. `fit.params` and `fit.coefficients()` give
+  its coefficients on the original regressors (no standard errors); with as many components as regressors they are
+  least squares.
+  Plain PLS: IMFNow's sparse PLS is not offered.
+- **BART.** `BART(trees=200, draws=200)` (Estimate → Equation…, method BART; the new `[bart]` extra, stochtree, not
+  in `[all]`) fits Bayesian additive regression trees (Chipman, George and McCulloch 2010), started from stochtree's
+  grow-from-root sweeps (He and Hahn 2023, `warmup`) before the Markov chain (`burn`, `draws`), as a learner: judged
+  by its expanding-window cross-validated RMSE, searched with `tune_learner` and available in the learner race. Its
+  prediction is the posterior mean. `posterior_draws(fit, data, span)` gives the posterior draws of the regression
+  function period by period (static, the regressors observed), and with `predictive=True` adds the error drawn from
+  the posterior of its variance. Backtests (and so the learner race's backtests) score its densities from simulated
+  paths (`fit.predictive_draws(data, span)`): each path follows one posterior draw with its own errors and, when the
+  equation has lags of the target or a transformed left-hand side, feeds its own values forward.
+  `fit.forecast(data, span, uncertainty="simulation", draws=, seed=)` (Forecast dialog: Uncertainty: simulation)
+  takes the interval and standard error from those paths, at every step of a dynamic forecast, with their mean in
+  `mean`; the forecast stays the posterior mean's path. The default is still the cross-validated RMSE. The error
+  variance has Chipman, George and McCulloch's prior (3 degrees of freedom, the least-squares residual standard
+  deviation at its 90% quantile, as dbarts, and checked against values recorded from dbarts; with too few rows for
+  least squares, the outcome's standard deviation, where dbarts stops), not stochtree's improper default, under which a bootstrap sample that
+  repeats a few periods let the variance fall to zero and stopped the fit. Experimental.
 - **Choose which forecast rounds are scored, and against which release (#26).** `ForecastStore.scores` and
   `accuracy` take `rounds=` (the official rounds by name, so a stress scenario saved beside the baseline can be left out of
   the record; by default every round, as before; an unknown or repeated name is refused), `outcomes=` (with the series' vintages, a
