@@ -158,11 +158,11 @@ result records its seed (R9).
 | Order | Issue | What | Depends on | Size | Notes |
 |---|---|---|---|---|---|
 | done | #20 | `Paths.from_draws` aligns by label | — | small | Fixed on PR #17's branch; lands with it. Not an a31 blocker: `Paths` is not on main. |
-| a31 | #21 (part) | an a30 project with a removed step gives a clear, read-only message | — | small | In the a31 end-to-end QA. The rest of #21 is below. |
-| 1 | #26 | `ForecastStore.scores(rounds=, outcomes=)`, `errors()` | — | small | A stress round saved beside the baseline changes its scores today. |
+| done | #21 (part) | an a30 project with a removed step gives a clear message | — | small | In 0.1.0a31: the step is kept in the History marked as removed and not run, with what replaces it; the rest of the project runs. |
+| done | #26 | `ForecastStore.scores(rounds=, outcomes=, path=)`, `errors()` | — | small | In 0.1.0a31. Not recorded calls (they only read). `backtest(outcomes=)` is left for a later release. |
 | 1 | #23 | audit `to_frame` views against charts; `plot_data` for the gaps | — | medium | Document the mapping first; most charts already have their data. |
 | 2 | #22 | `model.plan(...)`; standard `solution.convergence`; `ModelError.code/details` | — | medium | Core model engine and pymetrix-macro. |
-| 1 | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | Raised to order 1 by the version decision: the integration layer checks the installed set against its range or pin. |
+| done | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | In 0.1.0a31. Not recorded calls. No family declares exchange support yet, so none is reported as supporting it. |
 | 2 | #29 | calibration evidence for heat maps and at-risk forecasts | density evaluation (landing) | medium | Much exists after a31 (`at_risk` backtests, Kupiec, dynamic quantile, PIT tests); document, then fill gaps such as `heatmap.diagnostics()`. |
 | 3 | #27 | nowcast refresh with frozen parameters | — | large | Start with one bridge and one factor model. Anything learnt from IMFNow is clean-room only (GPL). |
 | 3 | #24 | joint innovations with stable draw IDs | `Paths` on main (PRs #16–#18) | large | |

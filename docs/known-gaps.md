@@ -461,6 +461,9 @@ an audit of the nowcasting workflow against central-bank practice):
   polynomials; its skewed t is matched to four quantiles by least squares, so when the quantiles have thinner tails
   than a normal the match is not exact (`knot_gap`; the degrees of freedom stop at 60); quantile crossing is fixed by
   sorting, not by a joint estimate; the quantiles treat the months filled by AR forecasts as known.
+- **At risk.** Fitting the skewed t takes about 0.15 s for each period and horizon, so a long backtest over several
+  horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`kupiec`, `dynamic_quantile`) are
+  functions only: the At risk dialog does not offer them.
 - **Targeted predictors.** Thresholding is by each indicator's quarterly average; the factor model's sample is the
   kept series' common one, and soft thresholding keeps a number given (`keep`), not one chosen by an information
   criterion. No diffusion-index helper on unbalanced panels (principal components still need a balanced one).
