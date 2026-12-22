@@ -1611,6 +1611,8 @@ service."). Most of the group's tree is pymetrix's own list, so browsing and sea
 Short-term Funding Monitor datasets and eleven of the Bank of Japan's databases are listed from their APIs, and
 searched with the Source facet set to them. Auction results have one value on each auction's date, none between.
 The Bank of Japan's daily series come with every calendar day: days with no value in any series read are left out.
+Its fiscal-year series (the Tankan's `ANNUAL(MAR)`) are April-to-March years labelled by the year they end, as pandas
+labels them: the Bank's FY2023 (April 2023 to March 2024) appears as 2024, and the variable's description says so.
 
 ### Emerging markets
 

@@ -855,6 +855,14 @@ def _boj_period(value: Any, freq: str) -> pd.Period:
     return pd.Period(f"{s[:4]}-12-31", freq=freq)  # Y, or a fiscal year (Y-MAR: the BoJ's 2023 is April 2023 to March 2024)
 
 
+def _boj_fiscal_note(freq: str) -> str:
+    """What a fiscal year's label means: pandas names a year by its end, so the Bank's FY2023 is 2024."""
+    if freq.startswith("Y-") and freq != "Y-DEC":
+        return (f"Fiscal years ({freq}): each is labelled by the year it ends, as pandas labels them, so the Bank of "
+                "Japan's FY2023 (April 2023 to March 2024) appears as 2024.")
+    return ""
+
+
 def _week_ending(freq: str) -> str:
     days = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
     first = freq.split("-", 1)[1][:3]
@@ -868,7 +876,8 @@ def _boj_error(found: Any) -> str:
 def read_boj(source: str, **kw: Any) -> Dataset:
     """``boj://FM01'STRDCLUCON,FM08'FXERD01?start=2020-01``: Bank of Japan series by its Time-Series Data Search API
     (no key), named as ``short_name`` makes them from the Bank's ``DB'CODE`` (``fm01_strdclucon``), of one frequency.
-    The API gives every calendar day of a daily series: days with no value in any series asked for are left out."""
+    The API gives every calendar day of a daily series: days with no value in any series asked for are left out. A
+    fiscal year (``ANNUAL(MAR)``) is labelled by the year it ends: the Bank's FY2023 (April 2023 to March 2024) is 2024."""
     codes, query = _address(source, "boj")
     _need(codes, "boj", "FM01'STRDCLUCON")
     _no_vintage("boj", kw, query)
@@ -925,7 +934,7 @@ def read_boj(source: str, **kw: Any) -> Dataset:
         released = date(int(stamp[:4]), int(stamp[4:6]), int(stamp[6:8])) if re.fullmatch(r"\d{8}", stamp) else None
         variables[name] = _variable(name, str(r.get("NAME_OF_TIME_SERIES") or code), str(r.get("UNIT") or ""),
                                     f"Bank of Japan, Time-Series Data Search, {db} ({BOJ_DATABASES.get(db, r.get('CATEGORY') or db)}), "
-                                    f"{code}. {BOJ_CREDIT}", code, released=released,
+                                    f"{code}. {BOJ_CREDIT}", code, released=released, description=_boj_fiscal_note(freq),
                                     extra={"boj": {"category": r.get("CATEGORY", ""), "frequency": r.get("FREQUENCY", "")}})
     _one_frequency(freqs)
     data = _frame(columns, variables, f"Bank of Japan: {', '.join(f'{d}{chr(39)}{s}' for d, s in pairs)}", BOJ_TERMS)

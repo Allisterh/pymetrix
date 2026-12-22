@@ -683,7 +683,8 @@ how-to's numbers are unchanged.
   two-digit years ("Q1.12"); counted from the request's start, 1900, they became 1912Q1. With no start they are now
   counted from a century ago (2012Q1).
 - **`boj://` fiscal years and fiscal halves.** An `ANNUAL(MAR)` series (the Tankan's fiscal years) failed with pandas'
-  "IncompatibleFrequency"; it is now a `Y-MAR` year (April to March). `SEMIANNUAL(SEP)` halves (April to September,
+  "IncompatibleFrequency"; it is now a `Y-MAR` year (April to March), labelled as pandas labels it, by the year it
+  ends: the Bank's FY2023 (April 2023 to March 2024) appears as 2024, as the variable's description says. `SEMIANNUAL(SEP)` halves (April to September,
   October to March) were dated from January and July, a quarter early.
 - **`treasury://auction_6w_bill` has its history before February 2025.** Fiscal Data files the six-week bill
   auctions from October 2022 to 18 February 2025 as 42-day cash management bills, which the series left out; they

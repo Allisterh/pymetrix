@@ -330,6 +330,23 @@ def test_boj_dates_fiscal_years_and_fiscal_halves():
     assert str(rates._boj_period("2023", "Y")) == "2023"
 
 
+def test_a_boj_fiscal_year_series_says_how_its_years_are_labelled(net, monkeypatch):
+    """The Tankan's ANNUAL(MAR) years are pandas' Y-MAR, labelled by the year they end: the note says FY2023 is 2024."""
+    def fetch(url: str) -> bytes:
+        net.append(url)
+        return json.dumps({"STATUS": 200, "NEXTPOSITION": None, "RESULTSET": [{
+            "SERIES_CODE": "TK99G0000102CFY00000", "NAME_OF_TIME_SERIES": "Tankan, fiscal year", "UNIT": "percent",
+            "FREQUENCY": "ANNUAL(MAR)", "CATEGORY": "Tankan", "LAST_UPDATE": 20261215,
+            "VALUES": {"SURVEY_DATES": [2022, 2023], "VALUES": [1.5, 2.0]}}]}).encode()
+
+    monkeypatch.setattr(rates, "_fetch", fetch)
+    data = Dataset.read("boj://CO'TK99G0000102CFY00000")
+    assert [str(p) for p in data.frame.index] == ["2023", "2024"] and data.frame.index.freqstr == "Y-MAR"
+    note = data.variables[data.names[0]].description
+    assert "FY2023 (April 2023 to March 2024) appears as 2024" in note
+    assert rates._boj_fiscal_note("Y") == rates._boj_fiscal_note("D") == ""  # calendar years and other series: none
+
+
 def test_an_unknown_ofr_mnemonic_is_a_specification_error(net, monkeypatch):
     def refuse(url: str) -> bytes:
         raise ConnectionError(f"HTTP 400 Bad Request: Invalid mnemonic ({url})")
