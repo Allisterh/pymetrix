@@ -126,8 +126,14 @@ def _safe_names(regressors: Sequence[str]) -> list[str]:
     """The coefficient name of each regressor: itself when it is a plain name (so restrictions and bounds can use it),
     else x0, x1, ... by position."""
     out: list[str] = []
+    plain = {r for r in regressors if r.isidentifier()}
     for i, r in enumerate(regressors):
-        name = r if r.isidentifier() and r not in ("future", "const") and r not in out else f"x{i}"
+        if r.isidentifier() and r not in ("future", "const") and r not in out:
+            name = r
+        else:
+            name = f"x{i}"
+            while name in out or name in plain:  # never a plain regressor's name (a series called x1)
+                name += "_"
         out.append(name)
     return out
 
@@ -470,9 +476,10 @@ class AtRisk:
         names = ("lower at risk", "expected shortfall", "upper at risk", "expected longrise", "median")
         values = np.empty((len(sims), len(names)))
         start = point.params if self.fit != "interpolated" else None
+        held = (self.modes.get(str(p)) or {}).get(h)  # each draw holds the mode the estimate holds
         for d, row in enumerate(sims):
             dist = (Predictive("interpolated", (), self.levels, tuple(row)) if self.fit == "interpolated"
-                    else Predictive.fit(self.matched, row[idx], self.fit, start=start))
+                    else Predictive.fit(self.matched, row[idx], self.fit, start=start, mode=held))
             values[d] = [dist.quantile(level), dist.shortfall(level), dist.quantile(1 - level), dist.longrise(level), dist.quantile(0.5)]
         lo, hi = np.quantile(values, [(1 - cov) / 2, (1 + cov) / 2], axis=0)
         est = [point.quantile(level), point.shortfall(level), point.quantile(1 - level), point.longrise(level), point.quantile(0.5)]

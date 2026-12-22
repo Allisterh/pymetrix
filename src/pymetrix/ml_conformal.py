@@ -174,15 +174,29 @@ class ConformalIntervals:
 
 
 def _periods_text(periods: tuple[str, ...]) -> str:
-    """Periods, as runs: "2020Q1 to 2020Q4, 2021Q2"."""
-    return ", ".join(periods) if len(periods) <= 3 else f"{periods[0]} to {periods[-1]} ({len(periods)} periods)"
+    """Periods, as runs of consecutive ones: "2020Q1 to 2020Q4, 2021Q2" (listed one by one when they are not periods)."""
+    try:
+        parsed = [pd.Period(p) for p in periods]
+        if len({p.freqstr for p in parsed}) > 1:
+            raise ValueError("periods of several frequencies")
+    except (ValueError, TypeError):
+        return ", ".join(periods)
+    runs: list[list[int]] = []
+    for i, p in enumerate(parsed):
+        if runs and p.ordinal == parsed[runs[-1][-1]].ordinal + 1:
+            runs[-1].append(i)
+        else:
+            runs.append([i])
+    text = ", ".join(periods[r[0]] if len(r) == 1 else f"{periods[r[0]]} to {periods[r[-1]]}" for r in runs)
+    return text if len(runs) == len(periods) else f"{text} ({len(periods)} periods)"
 
 
 def _excluded(data: Dataset, exclude: Any, periods: pd.Index) -> np.ndarray:
     """Which of ``periods`` (the calibration periods) ``exclude`` leaves out: a span (start, end), or a list of spans."""
     if exclude is None:
         return np.zeros(len(periods), bool)
-    spans = [exclude] if isinstance(exclude, tuple) or isinstance(exclude, str) else list(exclude)
+    one = isinstance(exclude, str) or (isinstance(exclude, tuple) and not any(isinstance(e, (tuple, list)) for e in exclude))
+    spans = [exclude] if one else list(exclude)  # a tuple of spans is a list of spans
     out = np.zeros(len(periods), bool)
     for span in spans:
         span = (span, span) if isinstance(span, str) else tuple(span)

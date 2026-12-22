@@ -50,7 +50,7 @@ def test_each_p_value_is_statsmodels_on_the_transformed_series(panel):
             for d in range(int(st.frame.loc[name, "d"]) + 1):
                 z = _differenced(x, d)
                 adf = stattools.adfuller(z, maxlag=_adf_max_lag(len(z), 1, ""), regression="c", autolag="AIC")
-                kpss = stattools.kpss(z, regression="c", nlags="auto")
+                kpss = stattools.kpss(z, regression="c", nlags=int(3 * np.sqrt(len(z)) / 13))  # R's forecast::ndiffs' lags
                 assert st.frame.loc[name, f"ADF stat (d={d})"] == pytest.approx(adf[0], rel=1e-12)
                 assert st.frame.loc[name, f"ADF p (d={d})"] == pytest.approx(adf[1], rel=1e-12)
                 assert st.frame.loc[name, f"KPSS stat (d={d})"] == pytest.approx(kpss[0], rel=1e-12)
@@ -109,6 +109,30 @@ def test_kpss_at_its_tables_top_does_not_reject(panel):
         noise = Dataset.from_frame(pd.DataFrame({"w": np.random.default_rng(1).normal(size=240)}, index=panel.frame.index))
         table = stationarity_table(noise, ["w"], alpha=0.1)
     assert table.frame.loc["w", "KPSS p (d=0)"] == 0.1 and table.codes() == {"w": 1}  # was 3: two differences of white noise
+
+
+def test_kpss_at_its_tables_floor_rejects_below_one_percent(panel):
+    """KPSS's p-value also stops at 0.01 (any statistic beyond the 1% critical value): that is a rejection at any
+    alpha, so with alpha = 0.005 an I(2) series is not called stationary at its level (it was: 0.01 > 0.005)."""
+    from pymetrix.stationarity import _stationary
+
+    assert not _stationary("kpss", 0.9, 0.01, 0.005) and _stationary("kpss", 0.9, 0.012, 0.005)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        table = stationarity_table(panel, ["i2"], alpha=0.005)
+    assert table.frame.loc["i2", "KPSS p (d=0)"] == 0.01 and table.codes() == {"i2": 3}
+
+
+def test_kpss_takes_the_lags_of_rs_ndiffs(panel):
+    """forecast::ndiffs (R/unitRoot.R, kpss_wrap) calls urca's ur.kpss with use.lag = trunc(3 * sqrt(length(x)) / 13),
+    x the series as tested at each difference; statsmodels' automatic choice gave 6 lags where ndiffs uses 3 (n = 240)."""
+    from pymetrix.stationarity import ndiffs_kpss_lags
+
+    assert [ndiffs_kpss_lags(n) for n in (16, 18, 19, 100, 120, 239, 240)] == [0, 0, 1, 2, 2, 3, 3]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        st = stationarity_table(panel, ["ar", "rw"])
+    assert st.tests[("ar", 0)]["kpss"].details["lags used"] == 3 and st.tests[("rw", 1)]["kpss"].details["lags used"] == 3
 
 
 def test_settings_are_checked(panel):

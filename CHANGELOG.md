@@ -571,6 +571,52 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **Combined nowcasts no longer use outcomes not yet published (results change; the bug was in 0.1.0a30).**
+  `combine_forecasts` of nowcast backtests (`NowcastBacktest.as_backtest()`, whose origins are days and whose horizons
+  are days from the quarter's end) decided which outcomes were known by subtracting the days from the quarter: at 30
+  days before the quarter's end the first day's weights used every outcome in the backtest, and at the quarter's end
+  each nowcast was weighted with its own outcome. An outcome now counts as known from the day after the end of the
+  period `publication_lag` periods after its target (new setting, default 1: a quarter's outcome once the next
+  quarter has ended), and rows are taken in the order of their days. The inverse-MSE and regression weights, the
+  anchor weight (`anchor=`) and the guards (`guard_loss`, `guard_spread`) of combined nowcasts all change; backtests
+  whose origins are periods are unchanged, and `publication_lag` does not apply to them. In Forecast → Combine forecasts…, the
+  advanced **Publication lag** sets it; it shows only when a backtest chosen has days as origins, and the script
+  records it when it is not 1.
+- **The stationarity table's KPSS uses R's `ndiffs` lags (results change).** `stationarity_table` now gives KPSS
+  trunc(3 sqrt(n) / 13) Bartlett lags on the n periods tested at each difference, the rule of `forecast::ndiffs`
+  (checked in its source, `kpss_wrap` in R/unitRoot.R), instead of statsmodels' automatic choice, so its `"kpss"`
+  rule is ndiffs's as documented. With fewer lags the statistic is larger for persistent series (an AR(1) with
+  coefficient 0.9 and 120 periods: 2 lags against 5, statistic 0.42 against 0.27), so some series get one difference
+  more. `data.test("kpss", ...)` keeps its automatic lags.
+- **`dynamic_quantile` warns about gaps in the periods.** Its lagged hits are the rows before, so with hits indexed by
+  periods and one missing, the lags join periods that are not adjacent; it now says so (`UserWarning`, and
+  `details["calendar gaps"]`). The statistic is unchanged.
+- **The conformal summary lists the periods left out as runs** ("2020Q1 to 2020Q2, 2021Q3, 2023Q1"); periods that
+  were not consecutive were written as one range from the first to the last.
+- **At risk: a skewed-t fit no longer sticks where the previous period's ended.** `at_risk` starts each period's fit
+  from the previous period's parameters; when those had reached the edge of their range (nu at 60), the search could
+  not move, alpha ran to its bound and the period's quantiles were missed (on a simulated growth-at-risk series, 22 of
+  160 periods at four quarters, one 5% quantile 0.18 above its target and its expected shortfall -1.06 against -3.33).
+  The start is now kept off those edges; the fits match a fresh fit of the same quantiles. Periods that were affected
+  get new skewed-t parameters, tail measures and term structures.
+- **At risk: `risk_bands` hold the mode** given with `mode=`, as the estimate does; the draws were fitted without it,
+  so the band could lie wholly away from the estimate.
+- **At risk: a regressor named like a generated coefficient name** (a series called `x1` beside an expression) no
+  longer gives two coefficients the same name, which failed (`repeated terms`, or a shape error on a panel).
+- **`Predictive.fit` takes the levels in any order.** Given in descending order, each value was paired with the wrong
+  level and the distribution came out reflected.
+- **The quantile-weighted CRPS of a normal scores an outcome far in the tail where it fell.** `crps_normal(y, m, s,
+  weight=...)` (and a normal-density backtest's `crps left`, `crps right`, `crps centre` and `crps tails`) scored any
+  outcome more than 12 standard deviations out as if it were at 12: `crps_normal(15, 0, 1, weight="left")` and
+  `crps_normal(30, 0, 1, weight="left")` both gave 2.0495, against 2.5495 and 5.0495 by direct integration. Only such
+  outliers change.
+- **A probability backtest's PIT histogram counts a 1 forecast with probability exactly 0.** Its non-randomised PIT
+  is a point mass at 1, which was dropped, so the shares summed to less than 1.
+- **`conformal(exclude=)` takes a tuple of spans** as it takes a list of them (`exclude=(("2020Q1", "2020Q2"),
+  "2021Q3")`); it failed to parse. `kupiec` no longer reports a statistic of -0.0.
+- **The stationarity table no longer calls a series stationary with `alpha` below 0.01.** KPSS's p-value stops at
+  0.01 for any statistic beyond the 1% critical value, and `stationarity_table(..., alpha=0.005)` read that 0.01 as
+  not rejecting, so an I(2) series got d = 0. A p-value at the table's floor is now a rejection at any `alpha`.
 - **A FRED series read with an API key carries its seasonal adjustment.** FRED's web service says whether a series
   is seasonally adjusted (SA, SAAR or SSA) or not (NSA), and the series' `adjustment` now follows it; it was always
   `nsa`. Read without a key, FRED's download says nothing of it, so the adjustment stays the default.

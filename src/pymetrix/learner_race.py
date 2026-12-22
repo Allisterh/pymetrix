@@ -194,7 +194,9 @@ class LearnerRace:
             lost = {"rmse": "squared errors", "crps": "CRPS", "log_score": "negative log scores"}[self.score]
             notes.append(f"MCS: the model confidence set of the {lost} (Hansen, Lunde and Nason 2011); 'in set' cannot be told from the best.")
         else:
-            notes.append("No model confidence set: it needs the arch package, and at least two entries.")
+            why = (self.provenance.method.get("race", {}).get("model confidence set") or "") if self.provenance is not None else ""
+            notes.append("No model confidence set: not requested (mcs=False)." if "not requested" in why
+                         else "No model confidence set: it needs the arch package, and at least two entries.")
         for name, chosen in self.settings.items():
             grid = self.tuning[name].grid if name in self.tuning else {}
             counts = "; ".join(f"{k}: " + ", ".join(f"{v} ({n})" for v, n in chosen[k].astype(str).value_counts().items())
@@ -383,7 +385,7 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     margin = table.loc[best, f"se ({column})"]
     near = table[column] <= table.loc[best, column] + margin if lower else table[column] >= table.loc[best, column] - margin
     table["near tie"] = near & (table.index != best)
-    mcs_note = None
+    mcs_note = None if mcs else "not requested (mcs=False)"
     if mcs:
         try:
             set_table = forecast_confidence_set(entries, variable, horizon, loss=_MCS_LOSS[score], alpha=alpha, seed=seed)

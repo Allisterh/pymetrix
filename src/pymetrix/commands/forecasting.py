@@ -785,6 +785,15 @@ def _is_nowcast_backtest(obj: Any) -> bool:
     return type(obj).__name__ == "NowcastBacktest"
 
 
+def _has_day_origins(obj: Any) -> bool:
+    """A nowcast backtest, or a backtest made from one (``as_backtest``): its origins are days, not periods."""
+    from ..forecasting import Backtest, _origin_days
+
+    if _is_nowcast_backtest(obj):
+        return True
+    return isinstance(obj, Backtest) and len(obj.errors) > 0 and _origin_days(obj.errors["origin"]) is not None
+
+
 def _backtest_ref(session: Session | None, name: str) -> Any:
     """A backtest by name, for a call: a nowcast backtest as a backtest (``nb.as_backtest()``: origin the day, horizon the
     days from the quarter's end), so the forecast-evaluation dialogs compare, combine and plot nowcasts too."""
@@ -834,6 +843,9 @@ class CombineForecasts(Command):
 
     The backtests must score each target against the same outturn; if they were scored against different releases,
     choose an Outturn dataset to rescore every member against it before combining.
+
+    For nowcast backtests (origins that are days), Publication lag (advanced) says when a target's outcome is known:
+    from the end of the period that many periods after it (1: a quarter's once the next quarter has ended).
     """
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
@@ -857,6 +869,15 @@ class CombineForecasts(Command):
     guard_spread: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
                                           help="leave out a forecast more than this many times the range of past outcomes from the members' median "
                                                "forecast (0: no guard)")] = 0.0
+    publication_lag: Annotated[int, Widget("number", min=0, max=12, advanced=True, label="Publication lag",
+                                           help="nowcast backtests: a target's outcome is known from the end of the period this many "
+                                                "periods after it (1: a quarter's once the next quarter has ended)")] = 1
+
+    @classmethod
+    def inactive_fields(cls, values: dict[str, Any], session: Session) -> set[str]:
+        """Publication lag applies only when a backtest chosen has days as origins (a nowcast backtest)."""
+        chosen = [session.objects.get(n) for n in _names(values.get("backtests") or "")]
+        return set() if any(_has_day_origins(obj) for obj in chosen if obj is not None) else {"publication_lag"}
 
     def validate(self, session: Session) -> list[str]:
         problems = _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
@@ -875,7 +896,8 @@ class CombineForecasts(Command):
                          min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}),
                          **({"anchor": self.anchor, "anchor_history": self.anchor_history} if self.anchor else {}),
                          **({"guard_loss": self.guard_loss} if self.guard_loss else {}),
-                         **({"guard_spread": self.guard_spread} if self.guard_spread else {}))
+                         **({"guard_spread": self.guard_spread} if self.guard_spread else {}),
+                         **({"publication_lag": int(self.publication_lag)} if int(self.publication_lag) != 1 else {}))
 
     def run(self, session: Session) -> Any:
         return self.to_call(session).run(session)
