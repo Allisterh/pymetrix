@@ -382,7 +382,14 @@ class ReadVintages(_Runs, Command):
     session only, never saved; the step's code does not hold it). Give dates under Vintages for the data as they
     stood on those days only, instead of every vintage. ALFRED's answer is kept on disk (~/.pymetrix/cache/alfred,
     never the key): a day for every vintage, for good for vintages all in the past; Read ALFRED afresh (under Advanced)
-    reads it afresh. Next ▸ Revision analysis describes the revisions; the table
+    reads it afresh. An address instead of a FRED ID reads another real-time database, with no key: philly://ROUTPUT
+    the Philadelphia Fed's, ecb-rtd://Q.S0.S.G_GDPM_TO_C.E the ECB's for the euro area (a series' key in its RTD
+    dataflow, listed in Data → Get data… under SDMX, ECB), oecd-rev://USA.Q.B1GQ_Q the OECD's revisions database
+    (monthly editions since 1999, each dated its month's last day), bbk-rt://Q.DE.Y.A.AG1.CA010.A.I the Bundesbank's
+    for Germany (a series' key in its BBKRT dataflow, without the release), ons-rt://ABMI the ONS's revisions triangle
+    for UK GDP growth (MGDP, IOP, UNEMPLOYMENT_RATE and the others in ons_rt.TRIANGLES), boc-rt://GDP the Bank of
+    Canada's (its staff projections' history, quarterly since the 1970s and 1980s, five years behind), statcan-rt://GDP Statistics Canada's GDP vintages (every release since 2012, GDP_MONTHLY and the
+    others in statcan_rt.SERIES). Next ▸ Revision analysis describes the revisions; the table
     makes a nowcast backtest real-time (vintages=, in code) and its first releases the outturns it is scored against
     (outturn="first").
     """
@@ -392,7 +399,9 @@ class ReadVintages(_Runs, Command):
     results: ClassVar[tuple[tuple[str, str], ...]] = (("Summary", "each period's first, second and latest release"),
                                                       ("Graph", "the vintages of the latest periods"))
 
-    series: Annotated[str, Widget("text", help="a FRED series ID, e.g. GDPC1")]
+    series: Annotated[str, Widget("text", help="a FRED series ID, e.g. GDPC1; or philly://ROUTPUT, "
+                                               "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E, oecd-rev://USA.Q.B1GQ_Q, "
+                                               "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I, ons-rt://ABMI, boc-rt://GDP, statcan-rt://GDP (no key)")]
     vintages: Annotated[str, Widget("text", help="vintage dates, e.g. 2020-01-30, 2020-04-29: the data as they stood on each; "
                                                  "empty = every vintage")] = ""
     start: Annotated[str, Widget("period", help="the first period kept, e.g. 2000Q1; empty = from the start")] = ""
@@ -411,7 +420,8 @@ class ReadVintages(_Runs, Command):
         errors = [] if self.series.strip() else ["give a FRED series ID, e.g. GDPC1"]
         for d in self._dates():
             errors += _day_errors(d, True)
-        if not self.series.strip().lower().startswith("philly://") and not api_key("fred"):  # the Philadelphia Fed's needs none
+        keyless = self.series.strip().lower().startswith(("philly://", "ecb-rtd://", "oecd-rev://", "bbk-rt://", "ons-rt://", "boc-rt://", "statcan-rt://"))  # these need none
+        if not keyless and not api_key("fred"):
             errors.append("ALFRED needs a FRED API key: set FRED_API_KEY, or enter it in Data → Get data… (kept for this session only)")
         return errors
 

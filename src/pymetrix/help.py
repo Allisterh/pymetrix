@@ -1894,7 +1894,26 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     (no key; ?vintages=monthly for its monthly vintages) into the same table, each vintage dated as the Bank's
     documentation dates it: the 15th of the quarter's middle month (1965Q4: 15 November 1965) or of the month
     (1998M11: 15 November 1998). Dataset.read("philly://ROUTPUT?vintage=1998Q4") reads one vintage.
-    revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
+    read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the euro area (no
+    key): every vintage since January 2001 of a series named by its key in the ECB's RTD dataflow (euro area real
+    GDP here), each dated the day the ECB published it; Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")
+    reads the vintage in force that day. read_vintages("oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions
+    database (no key): every monthly edition since February 1999 of a series named by its key (area, frequency,
+    measure; US real GDP here), each dated the last day of its month, the first day it is sure to have been out;
+    Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31") reads the edition in force that day.
+    read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I") reads the Deutsche Bundesbank's real-time data for Germany (no key): each vintage of a series named by its key in the Bundesbank's
+    BBKRT dataflow (German real GDP here) as published, dated that day (the first of the next month where the
+    Bundesbank did not record the day); the early vintages cover a few recent years only and the index base changes
+    with the vintages. Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31") reads the vintage in force
+    that day. read_vintages("ons-rt://ABMI") reads the ONS's revisions triangle for UK GDP (no key): quarterly
+    growth as published every month since 1992 (ABMI_ANNUAL annual growth, MGDP and MGDP_3M monthly GDP's growth since
+    2018; the ONS's other triangles, from GDP's components and the balance of payments to production, the labour
+    market, earnings and migration, by the names in pymetrix.ext.ons_rt.TRIANGLES), each vintage dated the last day of
+    the month it was published. read_vintages("boc-rt://GDP") reads the Bank of Canada's real-time data (no key):
+    the history kept with each of its staff's quarterly projections, five years behind (GDP, the CPI, the
+    unemployment rate and others in pymetrix.ext.boc_rt.VARIABLES), each dated its quarter's last day. read_vintages("statcan-rt://GDP") reads Statistics Canada's GDP
+    vintages (no key): every release since November 2012 (monthly GDP by industry, GDP_MONTHLY, since March 2015),
+    each dated the day it came out. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
     Mankiw and Shapiro's two views of them: news (the first release is an efficient forecast, so the revision is
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
@@ -2263,7 +2282,13 @@ add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
 add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), philly:// for the Philadelphia Fed's
-    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), worldbank:// for the World Bank's
+    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), ecb-rtd:// for the ECB's
+    Real-Time Database for the euro area (ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31), oecd-rev:// for the
+    OECD's revisions database (oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31), bbk-rt:// for the Bundesbank's
+    real-time data for Germany (bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31), ons-rt:// for
+    the ONS's revisions triangles (ons-rt://ABMI?vintage=2009-01-31), boc-rt:// for the Bank of
+    Canada's real-time data (boc-rt://GDP?vintage=2009-06-30), statcan-rt:// for Statistics Canada's GDP
+    vintages (statcan-rt://GDP?vintage=2020-06-30), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
     Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
     Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the

@@ -433,8 +433,12 @@ an audit of the nowcasting workflow against central-bank practice):
   holidays in England and Wales and TARGET2's closing days (Scotland's and Northern Ireland's, other countries' and a
   statistical office's own closures are given as `holidays=`), and Release calendar… with Source: rules offers
   each of the three or none.
-- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key) and the Philadelphia Fed's Real-Time Data
-  Set for Macroeconomists (`philly://ROUTPUT`, no key), several series in turn and with an on-disk cache (a day for
+- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key), the Philadelphia Fed's Real-Time Data
+  Set for Macroeconomists (`philly://ROUTPUT`, no key), the ECB's Real-Time Database for the euro area
+  (`ecb-rtd://Q.S0.S.G_GDPM_TO_C.E`, no key), the OECD's revisions database (`oecd-rev://USA.Q.B1GQ_Q`, no key),
+  the Bundesbank's real-time data for Germany (`bbk-rt://Q.DE.Y.A.AG1.CA010.A.I`, no key), the ONS's revisions
+  triangles (`ons-rt://ABMI`, no key) the Bank of Canada's real-time data (`boc-rt://GDP`, no key) and Statistics Canada's GDP vintages
+  (`statcan-rt://GDP`, no key), several series in turn and with an on-disk cache (a day for
   every vintage, for good for past ones; listed and cleared by function, with a size limit for the session only, not a
   saved setting, and nothing in the app). The RTDSM reader was written from the Bank's documentation without
   reaching its site: the workbooks' address (`pymetrix.ext.philly.WORKBOOK`, which can be changed), their layout (a
@@ -443,8 +447,38 @@ an audit of the nowcasting workflow against central-bank practice):
   a variable not listed in `philly.VARIABLES` is taken to have quarterly data (`?data=monthly` says otherwise) and
   has no units. Its vintages are read one variable at a time: in code, in Data → Get data… (which lists the RTDSM's
   variables) and in Vintages from ALFRED… with a `philly://` address (whose field still asks for a FRED series ID);
-  Load from connector… does not list its variables. There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
-  adjustment within a real-time loop.
+  Load from connector… does not list its variables. The ECB's RTD is read a series at a time, by its key: Data → Get
+  data… lists the RTD's series under SDMX, ECB (as `sdmx://` addresses, which read the latest vintage), not as
+  `ecb-rtd://` ones, and a series' whole history comes in one answer that can take a minute or two (no window of real
+  time is asked for). The OECD's revisions database is read a series at a time, by its key, and is not listed in
+  Data → Get data… (its dataflow is, under SDMX, OECD, read as `sdmx://` with the edition as a dimension); the OECD
+  names an edition by its month alone, so each is dated its month's last day, which can be some weeks after it was
+  published, and an index's base year is each edition's own, not restated to one base. Japan has no reader of its
+  own: the Bank of Japan publishes no real-time database, and the Cabinet Office's archive of past GDP releases (one
+  set of tables per release) is not read; Japan's vintages come from the OECD's revisions database
+  (`oecd-rev://JPN.Q.B1GQ_Q`), dated by monthly edition, not by release day. The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
+  `Dataset.read` asks for one vintage); Data → Get data… lists the dataflow under SDMX, BBK as `BBK/BBKRT`, with no
+  English name (the Bundesbank gives it a German one only, so a search for "real-time" does not find it), and reading
+  it as `sdmx://` gives each vintage as a series of its own, not a vintage table. The Bundesbank's documentation names
+  the vintage parameters (`firstNVintages`, `lastNVintages`, `startVintage`, `endVintage`) but not how vintages appear:
+  their key codes, their days (40 and 41: day unknown) and the moving windows of the early vintages were established
+  from real answers. It also says an SDMX-CSV answer holds at most 200 series (each vintage is one); the Bundesbank
+  sends more today (production in industry: 382), and a zipped answer is read, but a series with more vintages may one
+  day need reading in parts, which the reader does not do. The BBKRT series' units are kept, their names are not (the
+  answer gives none: the label is the key). Old series that stopped (GDP at constant prices, to 2005) are read with their past vintages.
+  The ONS's triangles are read by the 57 names in `ons_rt.TRIANGLES` (GDP, its expenditure and income components,
+  business investment, the balance of payments, monthly GDP, production and services, the labour market, earnings and
+  migration); its triangles for construction new orders and outward mergers and acquisitions, and those published as
+  .xls workbooks only (workforce jobs, unit labour costs, labour productivity, regional household income), are not
+  read. Only the latest edition is read (an older one, some of them .xls workbooks, is not), found as the first the
+  dataset's page lists; the values are as the ONS rounds them, mostly growth rates, and each vintage is dated its
+  month's last day. The Bank of Canada's real-time data are its staff's, kept with each quarterly projection and
+  published with a five-year lag (to 2019Q4 now): its forecasts are not read (only each projection's history is),
+  the day of a projection is not given (its quarter's last day is used), and the values are as the staff kept them,
+  not converted (rates as fractions, each vintage's base). Statistics Canada's vintages are its three tables of
+  GDP releases only (from November 2012, monthly GDP from March 2015; earlier releases are not in them), a series a
+  read; their percentage-change series begin with the 2024 releases, so growth is best computed from the levels. A triangle's layout was learnt from its latest workbook; one the ONS changes may need its
+  `Triangle` (workbook, sheet) changed. There is no concurrent seasonal adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).

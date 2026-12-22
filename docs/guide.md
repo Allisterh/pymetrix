@@ -2620,6 +2620,18 @@ tables = read_vintages(["GDPC1", "PAYEMS"], refresh=True)   # several series; as
 rgdp = read_vintages("philly://ROUTPUT")      # the Philadelphia Fed's Real-Time Data Set for Macroeconomists (no key)
 emp = read_vintages("philly://EMPLOY?vintages=monthly")     # its monthly vintages
 Dataset.read("philly://ROUTPUT?vintage=1998Q4")             # one vintage (dated 15 November 1998); none: the latest
+ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")       # the ECB's Real-Time Database: euro area real GDP (no key)
+Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # the vintage in force that day; none: the latest
+us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")               # the OECD's revisions database: monthly editions since 1999
+Dataset.read("oecd-rev://DEU.M.CP?vintage=2009-03-31")      # the edition in force that day (March 2009's)
+de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")      # the Bundesbank's real-time data: German real GDP (no key)
+Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # the vintage in force that day; none: the latest
+uk = read_vintages("ons-rt://ABMI")                         # the ONS's revisions triangle: UK quarterly GDP growth
+Dataset.read("ons-rt://MGDP?vintage=2020-06-30")            # monthly GDP growth as published in June 2020
+ca = read_vintages("boc-rt://GDP")                          # the Bank of Canada's real-time data: Canada's real GDP
+Dataset.read("boc-rt://PCPI?vintage=2009-03-31")            # the CPI as the Bank's staff had it in 2009Q1
+sc = read_vintages("statcan-rt://GDP")                      # Statistics Canada's GDP vintages: every release since 2012
+Dataset.read("statcan-rt://GDP_MONTHLY?vintage=2020-06-30") # monthly GDP as released on 30 June 2020
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
 clear_vintage_cache(older_than=30)            # forget copies over 30 days old (series="GDPC1": one series')
 configure_vintage_cache(max_mb=200)           # a size limit for the session, the oldest copies going first
@@ -2664,6 +2676,108 @@ compare growth rates, `transform("400*dlog")`, across vintages rather than level
 attributing the Federal Reserve Bank of Philadelphia); the workbook is cached by ALFRED's rules and listed and cleared
 with them (`clear_vintage_cache(series="philly://ROUTPUT")`). `Dataset.read("philly://ROUTPUT?vintage=1998Q4")` reads
 one vintage (a label, a monthly one such as 2020M4, or a date: the vintage in force that day), without one the latest.
+`read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")` reads the ECB's Real-Time Database for the euro area (RTD;
+Giannone, Henry, Lalik and Modugno 2012), with no key, into the same `VintageTable`: the euro area's national accounts,
+prices, labour market, money and survey series as published since January 2001 (and a few for the United States and
+Japan). A series is named by its key in the ECB's `RTD` dataflow, five codes (frequency, area, adjustment, the RTD's
+concept, denomination): `Q.S0.S.G_GDPM_TO_C.E` is euro area GDP in chain-linked volumes, seasonally and working-day
+adjusted; **Data → Get data…** lists them under SDMX, ECB, the dataflow RTD. The ECB's data service gives every version
+of each observation (`includeHistory=true`), with the time it was published and, for a value withdrawn, the time it
+was deleted; each period's value in a vintage is the last version published by that day (none if deleted since), so a
+publication that restated only some periods leaves the others as they were. The table's columns are the days of those
+publications (the ECB gives the time in UTC); euro area GDP has about 210 vintages, its 1991-1994 quarters dropped in
+2005, published again in 2006 and dropped for good in 2007. The ECB sends a series' whole history in one answer, which
+can take a minute or two; it is cached for a day by ALFRED's rules, with the series' units (`units`) and the ECB's terms
+(`license`). `Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")` reads the vintage in force on a day
+(`vintage=` does the same), without one the latest. The data are the European Central Bank's, used under the ECB's
+copyright terms, which allow free use provided the data are reproduced accurately, the ECB is cited as the source and
+any change (a growth rate, a seasonal adjustment) is stated; each series' source line and the dataset's
+`meta.license` say so.
+`read_vintages("oecd-rev://USA.Q.B1GQ_Q")` reads the OECD's revisions database (short-term economic statistics
+revisions, formerly the MEI original release data and revisions database), with no key: every monthly edition since
+February 1999 of GDP and its expenditure components, the GDP deflator, industrial production, retail trade, the
+composite leading indicator, consumer prices, unemployment, employment, earnings, unit labour costs, M3, the current
+account and merchandise trade, for the OECD's members and some other economies (`pymetrix.ext.oecd_rev.MEASURES`). A
+series is named by its key in the OECD's dataflow `DSD_STES_REVISIONS@DF_STES_REVISIONS` without the edition: area,
+frequency and measure, then the unit and activity where the measure has several (`USA.Q.B1GQ_Q` is US GDP in volume;
+a key naming several series is refused with their full keys). Each edition is a whole snapshot, so a vintage is the
+series in that edition. The OECD names an edition by its month only, so its vintage is dated the last day of that
+month, the first day it is sure to have been out: a real-time backtest then never uses an edition early, at the cost
+of using it up to a few weeks late (this month's edition, read before the month ends, is dated the day it was read).
+Indexes are on each edition's own base year. All the editions come in one answer of a few seconds, cached for a day
+with the units and the OECD's terms; `Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")` reads the edition
+in force on a day. It is also the way to vintages for countries without a real-time database of their own that
+pymetrix reads: Japan's GDP is `oecd-rev://JPN.Q.B1GQ_Q` (the Bank of Japan publishes none; its statistics are
+current figures only). The data are the OECD's, used under the OECD's terms and conditions with the OECD named as the
+source; each series' source line and the dataset's `meta.license` say so.
+`read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")` reads the Deutsche Bundesbank's real-time data for Germany (its
+dataflow `BBKRT`), with no key, into the same `VintageTable`: Germany's national accounts, industrial production,
+orders and turnover, labour market and price series as published, many from 1995. A series is named by its key in
+BBKRT without the release, eight codes (frequency, area, adjustment, account system, the indicator's category and
+identifier, price basis, calculation basis): `Q.DE.Y.A.AG1.CA010.A.I` is GDP, price-adjusted, an index, calendar and
+seasonally adjusted (`Q.DE.N...` unadjusted); `M.DE.Y.I.IP1.AA020.C.I` is production in industry. The address is named
+as `ecb-rtd://` is, the agency and its real-time dataflow (BBKRT: BBK and RT). In BBKRT each vintage is a series of its
+own, three more key codes naming the day it was published (`...A.I.2026.09.30`); the table's columns are those days,
+each the series exactly as the Bundesbank gives it for that day, nothing carried from one vintage to the next. Two
+things to know: the vintages to about 2005 cover a moving window of recent years only (that of September 1995 has GDP
+from 1992), so a period outside one is missing from it rather than withdrawn; and the index base or currency changes
+with the vintages (GDP: 1991=100 to 2020=100, DEM to EUR), so compare growth rates across vintages, not levels. The
+table's `units` are the latest vintage's and its source lists when they changed. Before about 2000 the Bundesbank did
+not record a release's day (it codes the day 40, "exact date unknown", or 41, the month's first such release): such a
+vintage is dated the first day of the next month, where the Bundesbank's own `endVintage` puts it, so it is never
+used before it was published. German real GDP has 115 vintages since May 2005, production in industry 382 since June
+1995; the answer is a second or a few, cached for a day by ALFRED's rules, with the Bundesbank's terms (`license`).
+`Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")` reads the vintage in force on a day (one vintage
+asked for, `endVintage` and `lastNVintages=1`), without one the latest; the release as the Bundesbank codes it is
+kept in the variable's `extra` (`bbk_release`). The data are the Deutsche Bundesbank's, used under the Bundesbank's
+terms of use with the Bundesbank named as the source; each series' source line and the dataset's `meta.license` say so.
+`read_vintages("ons-rt://ABMI")` reads the ONS's revisions triangle for UK GDP, with no key: quarter-on-quarter growth
+of GDP in chained volume measures (ABMI) as published every month since 1992. `ons-rt://ABMI_ANNUAL` is the annual
+growth, `ons-rt://MGDP` monthly GDP's growth on the previous month and `ons-rt://MGDP_3M` its growth of three months
+on the three before, both since the first monthly estimate in July 2018. The ONS's other triangles are read the same
+way, by the names in `pymetrix.ext.ons_rt.TRIANGLES` (57 in all): GDP per head (IHXW), nominal GDP (YBGB), the
+expenditure components (household spending ABJR, government NMRY, investment NPQT, exports IKBK, imports IKBL and
+others; CAFU, inventories, in £ million), the income components (compensation of employees DTWM and others), business
+investment (KG7P), the balance of payments (CA_BALANCE, TIG_CREDITS and so on, in £ million), production (IOP and
+IOP_3M), manufacturing and services (IOS), the unemployment and employment rates and the claimant count, average
+weekly earnings' growth (AWE_TOTAL, AWE_REGULAR and their real counterparts) and migration (MIGRATION_IN, _OUT,
+_NET, year-ending estimates by quarter). Triangles of one dataset share a workbook, fetched once for ten minutes. The ONS
+publishes each triangle in editions, one per release, and the latest holds every vintage, so pymetrix finds it from
+the dataset's page and reads its workbook (a zip of workbooks; openpyxl, `pymetrix[excel]`). A vintage is a row of
+the triangle, named by the month it was published; the ONS gives no day, so it is dated the last day of that month, as
+the OECD's editions are. The values are as the ONS rounds them (GDP's growth to one decimal), each triangle's units given; the
+triangles' summary rows, revisions and significance tests are left out, since `revision_analysis` gives them. Cached
+for a day with the edition read; `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")` reads the vintage in force on a day.
+The data are the Office for National Statistics', Crown copyright published under the Open Government Licence v3.0,
+which allows reuse, commercial or not, with the source acknowledged; each series' source line and the dataset's
+`meta.license` say so.
+`read_vintages("boc-rt://GDP")` reads the Bank of Canada's real-time data, with no key: after each quarterly release
+of the national accounts the Bank's staff project the economy, and each projection keeps the historical data they had
+then (its Staff Economic Projections database, published through Valet a year at a time with a five-year lag). The 22
+variables (`pymetrix.ext.boc_rt.VARIABLES`) are real and nominal GDP and its components, their deflators, the output
+gap, the CPI and core CPI, the unemployment rate, the US dollar exchange rate and the policy and five-year bond rates,
+each from its first projection (GDP 1986Q4, the CPI 1973Q3) to 2019Q4. A projection's periods before its quarter are
+its vintage and its forecasts are left out; the Bank names it by its quarter, prepared around the quarter's end, so it
+is dated the quarter's last day (2009Q2's, with history to 2009Q1, on 2009-06-30). The values are the staff's, which
+may differ slightly from Statistics Canada's releases: levels in millions of dollars at annual rates, deflators and
+indexes on each vintage's base, rates as fractions (0.056 is 5.6 percent). Cached for a day;
+`Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day.
+The data are the Bank of Canada's staff projections, released once a year with a five-year lag (so the vintages end in
+2019Q4), used under the Bank's terms of use, which allow free use with the Bank named as the source, changes indicated
+and no endorsement implied; each series' source line and the dataset's `meta.license` say so.
+`read_vintages("statcan-rt://GDP")` reads Statistics Canada's GDP vintages, with no key: its tables of every release,
+36-10-0431-01 (expenditure-based GDP and its components, quarterly, since 30 November 2012), 36-10-0430-01
+(income-based, the same releases) and 36-10-0491-01 (monthly GDP at basic prices by industry, since 3 March 2015).
+Each release is a vintage, dated the day it came out (StatCan names it so). `pymetrix.ext.statcan_rt.SERIES` names
+the usual series (GDP, GDP_NOMINAL, HOUSEHOLD_CONSUMPTION, INVESTMENT, EXPORTS, GDP_INCOME, COMPENSATION, GDP_MONTHLY,
+INDUSTRIAL_PRODUCTION and others); any series of the three tables is read by its table and its coordinate without the
+release, the members' numbers in the order of the table's dimensions (`statcan-rt://36100431/1.1.1.10`, gross fixed
+capital formation in chained dollars, SAAR; read under the name `statcan_36100431_1_1_1_10`). Values in chained
+dollars are on each release's base year (2007, 2012, then 2017), as published. Two requests (the table's description,
+then every release at once), cached for a day; `Dataset.read("statcan-rt://GDP?vintage=2020-06-30")` reads the
+release in force on a day. The data are Statistics Canada's, used under the Statistics Canada Open Licence, which
+allows use, reproduction and sale provided the data are reproduced accurately, no endorsement is implied and the
+source is acknowledged; each series' source line and the dataset's `meta.license` say so.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and
 `configure_vintage_cache(max_mb=)` keeps the cache under a size limit for the session (none by default). A `VintageTable` gives each period's first, k-th and latest
 release; with `vintages=` a backtest uses on each day the vintage in force then, recomputing series derived from
@@ -2674,7 +2788,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://`, `boc-rt://` or `statcan-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).

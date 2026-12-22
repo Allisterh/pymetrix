@@ -1,0 +1,10 @@
+{
+ "description": {
+  "title": "Revisions triangles"
+ },
+ "datasets": [
+  {
+   "uri": "/economy/grossdomesticproductgdp/datasets/revisionstrianglesformonthlygdp/current"
+  }
+ ]
+}
