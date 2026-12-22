@@ -1,5 +1,5 @@
 """Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific
-Data Hub, the ABS, the Bundesbank, the ILO and the UN Statistics Division); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``.
+Data Hub, the ABS, the Bundesbank, the ILO and the UN Statistics Division); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``, the rates and markets sources in ``rates`` (treasury://, nyfed://, gsw://, ofr://, mof://, boj://).
 
     Dataset.read("fred://GDPC1,UNRATE")                          # FRED series; ?vintage=2020-01-30 for ALFRED
     Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")         # the periods between (kept after the download)
@@ -54,7 +54,8 @@ PLUGIN = PluginInfo(
     maintainer="Geoffrey Heenan",
     description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific Data Hub, the ABS, "
                 "the Bundesbank, the ILO, the UN Statistics Division, or your own), "
-                "DBnomics, Statistics Canada and the Bank of Canada",
+                "DBnomics, Statistics Canada and the Bank of Canada, and rates and markets (the U.S. Treasury, the New York Fed, "
+                "the Federal Reserve Board's GSW curves, the OFR, Japan's Ministry of Finance, the Bank of Japan)",
     install="included with pymetrix",
 )
 
@@ -766,6 +767,7 @@ register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BI
 
 from . import connector_search  # noqa: E402,F401  (the searchers of these three connectors)
 from . import canada  # noqa: E402,F401  (statcan:// and boc://: Statistics Canada and the Bank of Canada)
+from . import rates  # noqa: E402,F401  (treasury://, nyfed://, gsw://, ofr://, mof://, boj://: rates and markets)
 from . import dbnomics  # noqa: E402,F401  (dbnomics://: DBnomics, which keeps each original provider's name and terms)
 from . import philly  # noqa: E402,F401  (philly://: the Philadelphia Fed's Real-Time Data Set for Macroeconomists)
 from . import catalogues  # noqa: E402,F401  (their catalogues, for Data → Get data…: pymetrix.catalogues)

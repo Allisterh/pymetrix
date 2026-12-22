@@ -67,7 +67,7 @@ NOT_COUNTED: dict[str, str] = {
                      "pymetrix_text.Document"), _RECORD),
     **dict.fromkeys(("get_random_generator", "set_random_generator", "random_generator", "get_blas_threads",
                      "set_blas_threads", "get_theme", "set_theme", "themes", "show"), _SESSION),
-    **dict.fromkeys(("plugin_table", "registry", "PluginInfo",
+    **dict.fromkeys(("plugin_table", "registry", "PluginInfo", "capabilities", "inspect_project",
                      *(f"{p}.register" for p in PLUGINS if p != "pymetrix_finance")), _PLUMBING),
     "demo": "demo projects", "demos": "demo projects",
     "pymetrix_assistant.serve": "the MCP server that gives agents the app's calls (an interface, not a function)",

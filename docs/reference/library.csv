@@ -41,12 +41,12 @@ scipy,scipy.signal.lfiltic,and 2 internal helpers,estimation.bayes_arma.innovati
 scipy,scipy.sparse.block_diag,and 1 internal helper,reconciliation._solve
 scipy,scipy.sparse.bmat,and 1 internal helper,_conditional._kkt
 scipy,scipy.sparse.csgraph.connected_components,and 1 internal helper,pymetrix_macro.linear._stationary_states
-scipy,scipy.sparse.csr_matrix,and 10 internal helpers,_conditional._feasible_near; _conditional.minimum; _conditional.relaxation; estimation.covariance.fixed_effect_leverage; estimation.quantile.quantile_lp; mfbvar._draw_states; models.perfect_foresight._compiled.jacobian; models.perfect_foresight._stacked.jacobian; models.perfect_foresight._stacked.scales; reconciliation._solve
+scipy,scipy.sparse.csr_matrix,and 11 internal helpers,_conditional._feasible_near; _conditional.minimum; _conditional.relaxation; estimation.covariance.fixed_effect_leverage; estimation.quantile._panel_lp; estimation.quantile.quantile_lp; mfbvar._draw_states; models.perfect_foresight._compiled.jacobian; models.perfect_foresight._stacked.jacobian; models.perfect_foresight._stacked.scales; reconciliation._solve
 scipy,scipy.sparse.diags,and 2 internal helpers,filters.hp_trend; mfbvar._draw_states
 scipy,scipy.sparse.eye,and 1 internal helper,filters.hp_trend
-scipy,scipy.sparse.hstack,and 3 internal helpers,_conditional._feasible_near; _conditional.relaxation; estimation.quantile.quantile_lp
+scipy,scipy.sparse.hstack,and 4 internal helpers,_conditional._feasible_near; _conditional.relaxation; estimation.quantile._panel_lp; estimation.quantile.quantile_lp
 scipy,scipy.sparse.identity,and 5 internal helpers,_conditional._feasible_near; _conditional._kkt; _conditional.relaxation; estimation.quantile.quantile_lp; mfbvar._draw_states
-scipy,scipy.sparse.issparse,and 4 internal helpers,_conditional._absorbed; _conditional.bounded; _conditional.minimum; _conditional.minimum_many
+scipy,scipy.sparse.issparse,and 5 internal helpers,_conditional._absorbed; _conditional.bounded; _conditional.minimum; _conditional.minimum_many; estimation.quantile.quantile_lp
 scipy,scipy.sparse.kron,and 1 internal helper,mfbvar._draw_states
 scipy,scipy.sparse.linalg.splu,and 2 internal helpers,_conditional._kkt; models.perfect_foresight._factorise
 scipy,scipy.sparse.linalg.spsolve,and 2 internal helpers,_conditional.minimum; filters.hp_trend

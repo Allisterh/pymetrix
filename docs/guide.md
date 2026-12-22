@@ -834,10 +834,20 @@ rnd.plot(data)                                                     # fan chart: 
 store = ForecastStore("forecasts"); store.save(rnd)
 store.compare("2026Q2 baseline", "2026Q3 baseline")                # revisions between rounds
 store.accuracy("gdp", data)                                        # the rounds' real-time track record
+store.scores("gdp", gdp_vintages, rounds=["2026Q2 baseline", "2026Q3 baseline"], outcomes="first")
+store.errors("gdp", gdp_vintages, outcomes=3)                      # each forecast, its outcome and why any is not scored
 
 bt = backtest(var, data, ("2015Q1", "2022Q4"), horizon=8)          # re-estimate and forecast at each origin
 bt.accuracy(); bt.compare(bvar_bt, "gdp", horizon=4)               # Diebold-Mariano (HLN)
 ```
+
+The store scores every round it holds against `data` as given unless told otherwise. `rounds=` names the
+official rounds, so a stress scenario saved beside the baseline does not enter the record (an unknown or repeated
+name is refused). With the series' vintages (`read_vintages`, a `VintageTable`) as the data, `outcomes=` chooses the
+release each forecast is scored against: `"first"`, `"latest"` (the default with vintages) or a fixed maturity `k`
+(each period's k-th release). A period whose chosen release is not out yet is excluded and said so in `errors`, never
+scored against a later release. `path="model"` scores the paths before judgement on the same targets as the issued
+ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release and the rows left out.
 
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
@@ -1562,6 +1572,41 @@ first and last periods and, for FRED, a vintage date; the dialog writes the addr
 same text **File → Load data…** takes as its path. A plugin's reader describes its addresses for the
 dialog with `register_reader("myscheme", reader, Connector(label, codes, start, end, vintage))`.
 
+### Rates and markets
+
+Six more connectors read official, free sources of interest rates, yield curves and money-market data, none needing a
+key (`pymetrix.ext.rates`), and Data → Get data… lists them together as **Rates and markets**, with ready-made ECB
+(through `sdmx://`) and Bank of Canada (through `boc://`) series beside them:
+
+```python
+Dataset.read("treasury://par_2y,par_10y?start=2020-01-01")     # US Treasury par yield curve (also real_, bill_, lt_)
+Dataset.read("treasury://avg_rate_notes,avg_rate_bills")        # Fiscal Data: average interest rates, monthly
+Dataset.read("treasury://debt_total,auction_10y_note")          # Debt to the Penny; each 10-year note auction's high yield
+Dataset.read("nyfed://sofr,effr,sofr_volume,sofr_index")        # the New York Fed's reference rates (Markets Data API)
+Dataset.read("nyfed://soma_total,soma_bills")                   # SOMA holdings, weekly; rrp and repo: operations, daily
+Dataset.read("gsw://SVENY02,SVENY10,TIPSY10,BKEVEN10")          # the Board's Gürkaynak-Sack-Wright curves, by mnemonic
+Dataset.read("ofr://FSI,FSI_CREDIT,REPO-DVP_AR_OO-P")           # the OFR's Financial Stress Index, Short-term Funding Monitor
+Dataset.read("mof://jgb_2y,jgb_10y,jgb_40y")                    # Japan's Ministry of Finance: JGB benchmark yields since 1974
+Dataset.read("boj://FM01'STRDCLUCON,FM08'FXERD01")              # the Bank of Japan's Time-Series Data Search API
+```
+
+A read takes codes of one frequency (`start` and `end` as for `statcan://`), names each series as Get data's short name
+does (`REPO-DVP_AR_OO-P` → `repo_dvp_ar_oo_p`, `FM01'STRDCLUCON` → `fm01_strdclucon`) and labels it with the source's
+title, units and source line. `treasury://par`, `real` and `bill` read a whole table, `mof://jgb` the whole JGB curve.
+A series' vintage is the release time where the source states one (the OFR's last update, the Bank of Japan's
+`LAST_UPDATE`, the last New York Fed operation's results); Treasury, the Board and the Ministry of Finance publish
+none with their data, so none is set, and `vintage=` is refused: none of these services keeps earlier releases. Each
+dataset's `meta.license` is its source's terms: works of the U.S. Government (Treasury, the OFR) and the Board's
+public-domain data (cite the Board; the GSW curves are a staff research product, not an official release); Fiscal
+Data's "free, without restriction"; the New York Fed's Terms of Use, with the notice it asks for with reference-rate
+data; Japan's Public Data License 1.0 (compatible with CC BY 4.0) for the Ministry of Finance; and for the Bank of
+Japan its API notice and the credit line it asks a service built on the API to show ("This service uses the API
+provided by the "Bank of Japan Time-Series Data Search." The Bank of Japan does not guarantee the content of the
+service."). Most of the group's tree is pymetrix's own list, so browsing and searching it asks nothing; the OFR's
+Short-term Funding Monitor datasets and eleven of the Bank of Japan's databases are listed from their APIs, and
+searched with the Source facet set to them. Auction results have one value on each auction's date, none between.
+The Bank of Japan's daily series come with every calendar day: days with no value in any series read are left out.
+
 ### Finding series
 
 ```python
@@ -1631,8 +1676,10 @@ Philadelphia Fed workbook is opened only if it unzips to at most 256 MB.
 reader (`pymetrix.catalogues`), and reads the ones chosen. The stores with one are the SDMX providers (the ECB,
 Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
-Real-Time Data Set (`philly://`), and those plugins add, such as a PSETS database (`pymetrix-psets`); Statistics
-Canada and the Bank of Canada have none yet and are read by code. The dialog holds a source picker, a tree to browse
+Real-Time Data Set (`philly://`), Rates and markets (the U.S. Treasury, the New York Fed, the Board's GSW curves, the
+OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), and those plugins
+add, such as a PSETS database (`pymetrix-psets`); Statistics Canada has none yet and is read by code, as are Bank of
+Canada series beyond the group's. The dialog holds a source picker, a tree to browse
 (for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
 results table a page at a time (**More results**), a metadata pane, and a basket of the series chosen. Selecting a
 series shows what `Dataset.read` would bring before anything is read: title, units, frequency, first and last
@@ -1946,7 +1993,8 @@ Methods:
   squares, R tempdisagg's `chow-lin-minrss-ecotrim`; exact constraints only, unless rho is fixed)
 - `fernandez`
 - `litterman` and `litterman-minrss` (a random walk with AR(1) increments)
-- `denton` and `denton-additive`
+- `denton` and `denton-additive` (no estimation, so a single covered low-frequency period is enough; the regression
+  methods need three)
 - `cholette-dagum`: regression-based benchmarking with an AR(1) error (Dagum and Cholette 2006; the IMF QNA
   Manual's Example 6.3): the indicator corrected for its bias, then the GLS series; past the last year the error dies
   away at the rate `rho` (0.84 for quarterly data unless given), so extrapolations return towards the bias-corrected
@@ -3445,6 +3493,15 @@ refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` giv
 distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
 the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
 tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
+
+On a panel (`Dataset` of kind "panel", countries by quarter), the coefficients are common and each entity has its own
+intercept at each quantile. `fixed_effects="dummies"` (the default) puts a dummy per entity in one linear programme;
+`penalty=` shrinks the dummies' effects towards a common intercept (Koenker); `fixed_effects="canay"` removes each
+entity's mean effect first and assumes the effects shift location alone (Canay). Every measure is an entity's:
+`gar.at_risk(4, entity="US")`, `gar.entity("US")` (one entity's whole result), `gar.by_entity(4)` (a column per
+entity) and `gar.fixed_effects(4)`. The bootstrap draws the same blocks of periods for every entity. Fitting the
+distributions costs about a tenth of a second per entity and period; `workers=4` spreads the entities over four
+processes with the same numbers. The dialog's Fixed effects and Penalty are under Advanced.
 
 ## Bayesian single equations
 

@@ -1,5 +1,5 @@
 ---
-summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN or DBnomics, load them, and get the same data again from the script.
+summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN, DBnomics or the Rates and markets sources (Treasury, New York Fed, Japan), load them, and get the same data again from the script.
 audience: everyone, newcomers first
 order: 2
 ---
@@ -50,6 +50,14 @@ see [Get data](pymetrix:topic/get-data). (Until 0.1.0a30 these steps were in Bro
    dataset, so a search such as `fiji all items` finds its series; Source All datasets searches every dataset again.
 8. The Source facet ABS (the Australian Bureau of Statistics), BBK (the Deutsche Bundesbank), ILO (ILOSTAT) or UNSD
    (the UN Statistics Division: the SDG Global Database and UNdata) lists that provider's dataflows in the same way.
+9. For interest rates and yield curves, Source: Rates and markets lists official sources in one tree: the U.S.
+   Treasury (par and real yield curves, bill rates, debt, auction results), the New York Fed (SOFR, EFFR and the other
+   reference rates, repo operations, SOMA holdings), the Federal Reserve Board's Gürkaynak-Sack-Wright curves, the
+   Office of Financial Research (the Financial Stress Index, the Short-term Funding Monitor), Japan's Ministry of
+   Finance (JGB yields) and the Bank of Japan, with ready-made ECB series (€STR, the euro-area yield curves, MFI
+   interest rates, money, exchange rates, the CISS) and Bank of Canada ones (the policy rate, CORRA, benchmark bond
+   yields, USD/CAD). Each series keeps its own address: Treasury's 10-year par yield is read as
+   `treasury://par_10y`, SOFR as `nyfed://sofr`, €STR as `sdmx://ECB/EST/B.EU000A2X2A25.WT`. None needs a key.
 
 Each load is one line of View → Script, `fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')`,
 which reads the series afresh when the script runs.
