@@ -572,6 +572,11 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **A project opens when a service it reads cannot be reached.** A step that reads from the network and whose data the
+  project does not keep (a vintage read: `read_vintages`, Vintages from ALFRED…) is run again on opening; offline,
+  with no cached answer, opening failed with the reader's error. The step is now kept not run, with a note naming the
+  host ("reopen online or press Compute") and a `StepNotRun` warning; the steps that use it wait with it, and the
+  rest of the project opens as saved. Keeping a copy of vintage reads in the project is planned.
 - **A slow load reopens from the project's copy.** A load that took 2 seconds or more (a connector's large answer:
   hkma://, mof://, a long FRED read) was deferred when the project was opened in Manual mode and its saved result
   was not taken (another release, another user), and Compute then read the service again: offline it failed, online
