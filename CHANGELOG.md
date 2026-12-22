@@ -579,7 +579,9 @@ how-to's numbers are unchanged.
   period `publication_lag` periods after its target (new setting, default 1: a quarter's outcome once the next
   quarter has ended), and rows are taken in the order of their days. The inverse-MSE and regression weights, the
   anchor weight (`anchor=`) and the guards (`guard_loss`, `guard_spread`) of combined nowcasts all change; backtests
-  whose origins are periods are unchanged, and `publication_lag` does not apply to them.
+  whose origins are periods are unchanged, and `publication_lag` does not apply to them. In Forecast → Combine forecasts…, the
+  advanced **Publication lag** sets it; it shows only when a backtest chosen has days as origins, and the script
+  records it when it is not 1.
 - **The stationarity table's KPSS uses R's `ndiffs` lags (results change).** `stationarity_table` now gives KPSS
   trunc(3 sqrt(n) / 13) Bartlett lags on the n periods tested at each difference, the rule of `forecast::ndiffs`
   (checked in its source, `kpss_wrap` in R/unitRoot.R), instead of statsmodels' automatic choice, so its `"kpss"`
