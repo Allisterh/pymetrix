@@ -9,7 +9,8 @@ integration a stated rule chooses, and the transformation code that makes each s
 
 **The tests.** Each series (over ``span``, missing values dropped) is tested as it is, then differenced once, then
 twice (up to ``max_diff``), until the rule says it is stationary: the augmented Dickey-Fuller test (null: a unit root;
-lags by AIC) and KPSS (null: stationarity; automatic Bartlett lags), both pymetrix's own (``data.test("adf", ...)``,
+lags by AIC) and KPSS (null: stationarity; trunc(3 sqrt(n) / 13) Bartlett lags on the n periods tested, the lags of R's
+``forecast::ndiffs``), both pymetrix's own (``data.test("adf", ...)``,
 ``data.test("kpss", ...)``), so their settings and p-values are those of a single test. ``trend`` sets the
 deterministic terms for the level ("c" a constant, "ct" with a linear trend, for trending series); a difference is
 tested with a constant alone, since differencing turns a linear trend into a constant. A series named in ``log`` (or
@@ -102,7 +103,7 @@ class StationarityTable:
                 "both": "ADF rejects a unit root and KPSS does not reject stationarity"}[self.rule]
         notes = [f"d: the fewest differences at which {rule} at {self.alpha:g}; code: FRED-MD's transformation code (1-3, or 4-6 when logged).",
                  f"Levels tested with {'a constant and a linear trend' if self.trend == 'ct' else 'a constant'}, differences with a constant; "
-                 "ADF lags by AIC, KPSS with automatic Bartlett lags. KPSS's p-value is interpolated between 0.01 and 0.10.",
+                 "ADF lags by AIC, KPSS with trunc(3 sqrt(n) / 13) Bartlett lags (as R's ndiffs). KPSS's p-value is interpolated between 0.01 and 0.10.",
                  "A screen, not a verdict: the tests have low power near a unit root, a break makes ADF fail to reject, and with many series "
                  "some decisions are wrong by chance. Keep the codes (codes()) so later runs transform the same way."]
         if self.unsettled:
@@ -138,6 +139,13 @@ class StationarityTable:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def ndiffs_kpss_lags(n: int) -> int:
+    """The Bartlett lags of KPSS in R's ``forecast::ndiffs`` (its ``kpss_wrap``: ``use.lag = trunc(3 * sqrt(length(x)) /
+    13)``, on the series as tested at each difference), so the table's rule is ndiffs's rather than statsmodels' automatic
+    (Hobijn, Franses and Ooms) lag choice."""
+    return int(3 * np.sqrt(int(n)) / 13)
 
 
 def _stationary(rule: str, adf_p: float, kpss_p: float, alpha: float) -> bool:
@@ -214,7 +222,7 @@ def stationarity_table(data: Dataset, names: Sequence[str] | str | None = None, 
             ds = Dataset.from_frame(pd.DataFrame({"z": z.to_numpy()}, index=z.index))
             try:
                 adf = ADF("z", trend=trend if d == 0 else "c").run(ds)
-                kpss = KPSS("z", trend=trend if d == 0 else "c").run(ds)
+                kpss = KPSS("z", trend=trend if d == 0 else "c", lags=ndiffs_kpss_lags(len(z))).run(ds)
             except Exception as exc:  # noqa: BLE001 - a series too short or constant is reported, not fatal
                 row["error"] = f"d={d}: {exc}"
                 break
@@ -238,7 +246,7 @@ def stationarity_table(data: Dataset, names: Sequence[str] | str | None = None, 
     out = out[lead + [c for c in out.columns if c not in lead]]
     out.index.name = "series"
     settings = {"names": names, "trend": trend, "alpha": float(alpha), "rule": rule, "max_diff": max_diff, "log": sorted(logged)}
-    method = {"type": "stationarity table", "tests": "ADF (lags by AIC) and KPSS (automatic Bartlett lags), pymetrix's own",
+    method = {"type": "stationarity table", "tests": "ADF (lags by AIC) and KPSS (trunc(3 sqrt(n) / 13) Bartlett lags, as R's forecast::ndiffs), pymetrix's own",
               "rule": rule, "codes": {str(n): int(c) for n, c in out["code"].dropna().items()}}
     used = frame.index[frame[names].notna().any(axis=1).to_numpy()]
     prov = fit_provenance(settings, data, names, used, method, span=span, wraps="pymetrix.stationarity_table")

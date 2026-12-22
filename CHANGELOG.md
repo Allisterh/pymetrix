@@ -571,6 +571,21 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **Combined nowcasts no longer use outcomes not yet published (results change; the bug was in 0.1.0a30).**
+  `combine_forecasts` of nowcast backtests (`NowcastBacktest.as_backtest()`, whose origins are days and whose horizons
+  are days from the quarter's end) decided which outcomes were known by subtracting the days from the quarter: at 30
+  days before the quarter's end the first day's weights used every outcome in the backtest, and at the quarter's end
+  each nowcast was weighted with its own outcome. An outcome now counts as known from the day after the end of the
+  period `publication_lag` periods after its target (new setting, default 1: a quarter's outcome once the next
+  quarter has ended), and rows are taken in the order of their days. The inverse-MSE and regression weights, the
+  anchor weight (`anchor=`) and the guards (`guard_loss`, `guard_spread`) of combined nowcasts all change; backtests
+  whose origins are periods are unchanged, and `publication_lag` does not apply to them.
+- **The stationarity table's KPSS uses R's `ndiffs` lags (results change).** `stationarity_table` now gives KPSS
+  trunc(3 sqrt(n) / 13) Bartlett lags on the n periods tested at each difference, the rule of `forecast::ndiffs`
+  (checked in its source, `kpss_wrap` in R/unitRoot.R), instead of statsmodels' automatic choice, so its `"kpss"`
+  rule is ndiffs's as documented. With fewer lags the statistic is larger for persistent series (an AR(1) with
+  coefficient 0.9 and 120 periods: 2 lags against 5, statistic 0.42 against 0.27), so some series get one difference
+  more. `data.test("kpss", ...)` keeps its automatic lags.
 - **`dynamic_quantile` warns about gaps in the periods.** Its lagged hits are the rows before, so with hits indexed by
   periods and one missing, the lags join periods that are not adjacent; it now says so (`UserWarning`, and
   `details["calendar gaps"]`). The statistic is unchanged.
