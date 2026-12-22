@@ -878,6 +878,8 @@ def _read_ecb_rtd(source: str, vintages: Sequence[Any] | None, start: Any, end: 
         events, fetched = found
         cached = f"a cached copy of the ECB's answer (fetched {fetched}; {_cache_path(cache_key, window).name})"
         asked, units = False, str(_cache_extra(cache_key, window).get("units", ""))
+        if not units:  # the description failed when the copy was made (it is {} offline): ask again
+            units = ecb_rtd.describe(key).get("units", "")
     else:
         try:
             content = ecb_rtd.download(url)

@@ -109,11 +109,19 @@ def post(url: str, body: Any) -> Any:
     return canada._json(url, body)
 
 
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+           "november", "december")
+
+
 def release_date(name: str) -> pd.Timestamp:
     """The day a release member names: "November 30, 2026" -> 2026-11-30."""
+    # StatCan's month names are English whatever the locale (the desktop app's Qt sets the system's, under which
+    # strptime's %B reads only that language's names)
+    found = re.fullmatch(r"([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})", str(name).strip())
     try:
-        return pd.Timestamp(datetime.strptime(str(name).strip(), "%B %d, %Y"))
-    except ValueError:
+        month = _MONTHS.index(found.group(1).lower()) + 1  # type: ignore[union-attr]
+        return pd.Timestamp(int(found.group(3)), month, int(found.group(2)))  # type: ignore[union-attr]
+    except (AttributeError, ValueError):
         raise SpecificationError(f"{name!r} is not a release of Statistics Canada (a day, e.g. November 30, 2026)") from None
 
 

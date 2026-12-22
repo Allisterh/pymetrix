@@ -118,6 +118,19 @@ def test_the_cache_keeps_the_history_and_the_units_for_a_day(ecb):
     assert clear_vintage_cache(series=f"ecb-rtd://{KEY}") == 1
 
 
+def test_units_that_could_not_be_read_are_asked_for_again_from_the_cache(ecb):
+    """A failed lookup of the units was cached as no units for a day; a cached read now asks again."""
+    attributes = ecb_rtd.ATTRIBUTES.format(key=KEY)
+    saved = ANSWERS.pop(attributes)
+    try:
+        assert read_vintages(f"ecb-rtd://{KEY}").units == ""
+    finally:
+        ANSWERS[attributes] = saved
+    again = read_vintages(f"ecb-rtd://{KEY}")
+    assert "cached copy" in again.cached and again.units == "millions of EUR"
+    assert ecb.count(ecb_rtd.HISTORY.format(key=KEY)) == 1
+
+
 def test_a_series_the_ecb_does_not_have(ecb):
     with pytest.raises(VintageError, match="404"):
         read_vintages("ecb-rtd://Q.S0.S.NOPE.E", cache=False)

@@ -112,6 +112,27 @@ def test_a_release_is_a_day():
         statcan_rt.release_date("2015-03-03")
 
 
+def test_a_release_is_read_in_english_whatever_the_locale():
+    """The desktop app's Qt sets the system's locale, under which strptime's %B read only that language's months:
+    every statcan-rt:// read failed on a German or French system."""
+    import locale
+
+    before = locale.setlocale(locale.LC_TIME)
+    for name in ("de_DE.UTF-8", "fr_FR.UTF-8", "de_DE.utf8", "fr_FR.utf8"):
+        try:
+            locale.setlocale(locale.LC_TIME, name)
+            break
+        except locale.Error:
+            continue
+    try:
+        days = [statcan_rt.release_date(f"{m} 3, 2015") for m in ("January", "March", "May", "December")]
+    finally:
+        locale.setlocale(locale.LC_TIME, before)
+    assert [d.month for d in days] == [1, 3, 5, 12] and all(d.day == 3 for d in days)
+    with pytest.raises(SpecificationError, match="not a release"):
+        statcan_rt.release_date("Marz 3, 2015")
+
+
 @pytest.mark.parametrize("given, table, coordinate, name", [
     ("statcan-rt://gdp", 36100431, "1.1.1.30", "GDP"), ("statcan-rt://GDP_MONTHLY/", 36100491, "1.1.1.1", "GDP_MONTHLY"),
     ("statcan-rt://36100431/1.1.1.10", 36100431, "1.1.1.10", "36100431/1.1.1.10"),

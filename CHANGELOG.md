@@ -679,6 +679,11 @@ how-to's numbers are unchanged.
   against the maximum at 0.391 (log likelihood 1.3e-4 lower), and the DFM's three-component example was 2.9e-4
   short. A second, tightly toleranced run now starts from the first's optimum. Replication checks against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and
   statsmodels' `DynamicFactorMQ` added (research/mixedfreq-replications.md).
+- **`statcan-rt://` reads under any locale.** Statistics Canada names its releases in English ("March 3, 2015"),
+  read with the locale's month names; the desktop app sets the system's locale, so on a German or French system
+  every `statcan-rt://` read failed with "is not a release of Statistics Canada". The names are now read as English.
+- **`ecb-rtd://`: units that could not be read are asked for again.** When the ECB's description of a series failed,
+  the cached copy kept no units, and every read from it for a day had empty units; a cached read now asks again.
 - **`pymetrix-mixedfreq`: `MultiCountryBVAR` names the countries it leaves out, and refuses mixed frequencies.** A
   country with no period in which every variable is observed, or too few periods for the lags, was dropped without
   a word; the summary's notes, the provenance (`left out`), `fit.dropped` and the refusal when fewer than two
