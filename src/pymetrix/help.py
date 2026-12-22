@@ -2504,6 +2504,38 @@ add_topic("chart-look", "How charts look", """
     starts at the first forecast period either way; its central path joins the last actual
     value.
     """, ("Okabe, M. and Ito, K. (2008). Color Universal Design (CUD): how to make figures and presentations that are friendly to colorblind people. J*Fly, jfly.uni-koeln.de/color.",), ())
+add_topic("chart-data", "The numbers behind a chart", """
+    Every principal chart can be rebuilt from its numbers, unrounded, without drawing it
+    or reading a formatted table. result.plot_data(kind) (or plot_data(result, kind) for
+    any result with plot methods) calls the result's own plot method and reads the series
+    off the figure it returns, so the numbers are exactly the ones drawn. It gives a
+    PlotData: data (every series drawn, side by side; a heat map as its table, rows the
+    indicators and columns the periods), series (one row per column: panel, layer, legend
+    label, role such as history, central, lower, upper, median, at risk, contribution or
+    total, a band's coverage, a quantile's level, units and transformation), marks (zero
+    lines, thresholds, the dashed line where a forecast starts), forecast_start, missing
+    (where nothing is drawn: a gap stays a gap, never a zero), and the result's
+    provenance. to_frame() gives the long form, one row per value with its description.
+
+    The kinds: a surveillance heat map's "heatmap" (group=), "latest" and "dendrogram";
+    a fan chart's "fan" (history=); a stochastic simulation's "fan" (Solution.fan's
+    options); at risk's "distribution" and "term_structure"; a debt path's "path",
+    "decomposition" (style=) and "financing" (pymetrix-fiscal); a disaggregation's
+    "series"; a pseudo-disaggregation study's and an average of disaggregations'
+    "comparison". plot_kinds(result) lists a result's kinds. Several numbers also have
+    accessors of their own, which plot_data's numbers match: SurveillanceHeatmap.values,
+    raw, history and weights; FanChart.band_edges() and quantiles(); Solution.bands()
+    and quantiles(); AtRisk.quantiles(h) and at_risk(h); DebtPath.decomposition(style);
+    FittedDisaggregation.series; DisaggregationStudy.actual and fits.
+
+    Display settings never change the numbers: a table's decimals, a heat map's cell
+    format, pandas' display precision, a figure's limits or theme. A result saved with
+    save_result keeps each chart's data, so load_result(path).plot_data(kind) gives the
+    same values, labels, units and provenance without the live result. A result made from
+    data marked confidential exports a provenance that counts rows and never names them.
+    Colour bands, thresholds of concern, house styles and spreadsheet templates stay with
+    the application that uses the numbers.
+    """, (), ("chart-look", "fan-charts"))
 add_topic("defaults", "Defaults, and other packages' defaults", """
     Results that differ from another package's usually differ in a default, not in the
     method. These are PyMetrix's defaults where packages are known to differ; set the

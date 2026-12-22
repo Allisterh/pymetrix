@@ -79,7 +79,8 @@ raise the minor version; anything else waits for a major one and is listed in th
 
 **R2. Every number a result reports is readable as labelled data.** Results already keep their own numbers
 (`docs/design/results-record.md`, *exists*) and most have `to_frame(view=...)` (*exists*). A chart's numbers come from
-the same place the renderer takes them, with units, series roles and transformations named (#23). A view that does
+the same place the renderer takes them, with units, series roles and transformations named (#23; built in a31:
+`result.plot_data(kind)`, read off the figure the plot method returns, mapped figure by figure in `docs/chart-data.md`). A view that does
 not exist is a gap to fill, not a reason to parse `summary()`.
 
 **R3. Failures carry a code and details.** Errors stay in the `pymetrix.errors` hierarchy (*exists*:

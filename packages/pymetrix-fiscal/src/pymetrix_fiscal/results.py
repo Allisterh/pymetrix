@@ -59,6 +59,8 @@ class DebtPath:
     stage: ClassVar[str] = "forecast"
     next_steps: ClassVar[tuple[tuple[str, str, str, str], ...]] = (
         ("Stress tests…", "DebtStressTests", "profile", "forecast"),)
+    # the charts pymetrix.plot_data gives the numbers of (pymetrix 0.1.0a31 or later): kind -> method
+    plot_kinds: ClassVar[dict[str, str]] = {"path": "plot", "decomposition": "plot_decomposition", "financing": "plot_financing"}
 
     # the numbers -----------------------------------------------------------------------------------------------------
 
@@ -209,6 +211,35 @@ class DebtPath:
                                       ylabel="% of GDP")
         caveat = self.financing_caveat()
         return replace(figure, footnote=caveat[0]) if caveat else figure
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The numbers a chart draws, unrounded (``pymetrix.plot_data``, pymetrix 0.1.0a31 or later): ``"path"``
+        (``plot``), ``"decomposition"`` (``plot_decomposition``, ``style=``) or ``"financing"``. The decomposition
+        chart leaves out components that are zero in every year and, for a projection, the residual (rounding only);
+        ``series["transformation"]`` says so, and ``decomposition(style)`` has them all."""
+        from pymetrix import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, style: str | None = None, **_: Any) -> dict[str, Any]:
+        if kind == "path":
+            first = str(self.frame.index[0]) if self.kind == "projection" and self.history is not None and len(self.history) else None
+            return {"roles": {"history": "history", self.name: "projection" if self.kind == "projection" else "history",
+                              "primary balance": "line", "debt-stabilising primary balance": "line"},
+                    "forecast_start": first}
+        if kind == "financing":
+            return {"roles": {self.financing_label.split(" (")[0].lower(): "total"},
+                    "transformations": f"parts not supplied left out: {', '.join(self.not_supplied)}" if self.not_supplied else ""}
+        style = style or self.style
+        parts = self.decompositions[style]
+        dropped = [c for c in parts.columns if not parts[c].abs().max() > 1e-12]
+        if self.kind == "projection" and "residual" not in dropped:
+            dropped.append("residual")
+        words = f"{'SRDSF' if style == 'srdsf' else '2013 MAC DSA'} decomposition"
+        if dropped:
+            labels = _label(style)
+            words += "; left out: " + ", ".join(labels.get(c, c) for c in dropped)
+        return {"roles": {"change in debt": "total"}, "transformations": {"change in debt": "", "*": words}}
 
     def residual_table(self) -> Any:
         """The identity's check: each year's change in debt, what the identity explains, and the residual."""

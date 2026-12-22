@@ -84,6 +84,7 @@ from .release_calendar import ReleaseCalendar
 from .vintages import RevisionAnalysis, VintageTable, read_vintages, revision_analysis
 from .vintage_files import VintageArchive, VintageFileError, read_vintage_file
 from .heatmap import SurveillanceHeatmap, SurveillanceSpec, surveillance_heatmap
+from .chart_data import PlotData, plot_data, plot_kinds
 from .clusters import KMeansChoice, KMeansClusters, kmeans, kmeans_k
 from .tcodes import apply_tcodes, read_tcodes, tcode_transform
 from .stationarity import StationarityTable, stationarity_table
@@ -211,7 +212,7 @@ __all__ = [
     "NowcastBacktest", "nowcast_backtest", "NowcastTracking", "nowcast_tracking", "RealTimeEstimates", "real_time",
     "QuantileBridge", "FittedQuantileBridge", "QuantileNowcast", "TargetedPredictors", "FittedTargetedPredictors", "select_predictors",
     "weekly_to_monthly", "MixedFrequencyBVAR", "FittedMixedFrequencyBVAR", "SteadyStatePrior", "ComponentBridge", "FittedComponentBridge", "ComponentNowcast",
-    "ReleaseCalendar", "VintageTable", "read_vintages", "VintageArchive", "VintageFileError", "read_vintage_file", "RevisionAnalysis", "revision_analysis", "SurveillanceHeatmap", "SurveillanceSpec", "surveillance_heatmap",
+    "ReleaseCalendar", "VintageTable", "read_vintages", "VintageArchive", "VintageFileError", "read_vintage_file", "RevisionAnalysis", "revision_analysis", "SurveillanceHeatmap", "SurveillanceSpec", "surveillance_heatmap", "PlotData", "plot_data", "plot_kinds",
     "KMeansChoice", "KMeansClusters", "kmeans", "kmeans_k", "apply_tcodes", "read_tcodes", "tcode_transform", "StationarityTable", "stationarity_table", "LearnerRace", "default_learners", "learner_race",
     "NowcastRefresh", "nowcast_refresh",
     "ClassificationTable", "EarlyWarning", "ROCAnalysis", "ThresholdChoice", "choose_threshold", "classification_table", "early_warning", "event_windows",

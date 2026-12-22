@@ -10,6 +10,8 @@ A ``.pymxr`` file is a zip archive of plain files::
     summary.txt          the result as text, as ``print(result.summary())`` shows it
     views/<n>.json       each view: a table (columns, rows, row labels, notes) or a figure (its panels and series)
     provenance.json      how the result was made (data, sample, options), when it records that
+    charts/<n>.json      for results with ``plot_kinds``: each chart's numbers, unrounded, with their units, roles
+                         and provenance (``PlotData``), so ``plot_data(kind)`` works on the saved result
     record.json          for estimates: the result's own record (``results.to_record``): the tidy coefficients,
                          statistics with their definitions, and observations, so a saved result gives the same
                          ``coefficients()``, ``statistics()`` and ``observations()`` as the live one
@@ -35,7 +37,7 @@ import numpy as np
 import pandas as pd
 
 from ._version import __version__
-from .errors import PyMetrixError, SpecificationError
+from .errors import NotFoundError, PyMetrixError, SpecificationError
 
 __all__ = ["SUFFIX", "SavedResult", "load_result", "result_bytes", "result_from_bytes", "save_result"]
 
@@ -61,6 +63,25 @@ class SavedResult:
     source: str = ""
     record: Mapping[str, Any] = field(default_factory=dict)  # the estimate's own record (results.to_record), when it had one
     build: Mapping[str, Any] = field(default_factory=dict)  # the saving pymetrix's commit (pymetrix.build); empty: not recorded
+    charts: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # each chart's data (PlotData.to_dict), by kind
+
+    @property
+    def plot_kinds(self) -> list[str]:
+        """The charts whose data were saved with the result (``plot_data``)."""
+        return list(self.charts)
+
+    def plot_data(self, kind: str | None = None) -> Any:
+        """The numbers behind chart ``kind`` (the first saved, by default), as the live result's ``plot_data`` gave
+        them when saved: a ``PlotData``, values unrounded, with its units, roles and provenance."""
+        from .chart_data import PlotData
+
+        if not self.charts:
+            raise NotFoundError(f"the saved {self.kind} has no chart data (saved before pymetrix kept it, or it has no "
+                                "plot_kinds)")
+        kind = next(iter(self.charts)) if kind is None else str(kind)
+        if kind not in self.charts:
+            raise NotFoundError(f"the saved {self.kind} has no chart {kind!r}; its charts: {', '.join(self.charts)}")
+        return PlotData.from_dict(self.charts[kind])
 
     def summary(self) -> str:
         """The result as text, as its ``summary()`` printed when it was saved."""
@@ -132,9 +153,13 @@ def result_bytes(obj: Any, name: str = "", call: Any = None) -> bytes:
     if isinstance(obj, SavedResult):  # saved again: as it was read, not with its "Saved" tab
         kind, sections, text, provenance, record = obj.kind, list(obj.views), obj.text, dict(obj.provenance), dict(obj.record)
         name = name or obj.name
+        charts = dict(obj.charts)
     else:
+        from .chart_data import saved_plot_data
+
         kind, sections, text, provenance = type(obj).__name__, view_sections(obj), summary_text(obj), _provenance(obj)
         record = obj.to_record() if callable(getattr(obj, "to_record", None)) else {}
+        charts = saved_plot_data(obj)
     provenance.update(_call_provenance(obj, call))
     views, skipped = [], []
     buffer = io.BytesIO()
@@ -155,11 +180,15 @@ def result_bytes(obj: Any, name: str = "", call: Any = None) -> bytes:
             z.writestr("provenance.json", json.dumps(provenance, indent=2, default=_plain))
         if record:
             z.writestr("record.json", json.dumps(record, default=_plain))
+        chart_files = {}
+        for k, (chart, data) in enumerate(charts.items()):  # each chart's numbers, unrounded (PlotData)
+            chart_files[chart] = f"charts/{k}.json"
+            z.writestr(chart_files[chart], json.dumps(data, default=_plain))
         from .build import build_info
 
         manifest = {"format_version": FORMAT_VERSION, "package_version": __version__, **build_info(),
                     "saved":datetime.now().isoformat(timespec="seconds"), "kind": kind, "name": name,
-                    "views": views, "not_saved": skipped}
+                    "views": views, "not_saved": skipped, **({"charts": chart_files} if chart_files else {})}
         z.writestr("manifest.json", json.dumps(manifest, indent=2))
     return buffer.getvalue()
 
@@ -181,11 +210,13 @@ def result_from_bytes(blob: bytes, source: str = "", name: str = "") -> SavedRes
             text = z.read("summary.txt").decode("utf-8") if "summary.txt" in names else ""
             provenance = json.loads(z.read("provenance.json")) if "provenance.json" in names else {}
             record = json.loads(z.read("record.json")) if "record.json" in names else {}
+            charts = {str(c): json.loads(z.read(f)) for c, f in dict(manifest.get("charts") or {}).items()}
     except (zipfile.BadZipFile, KeyError, json.JSONDecodeError) as exc:
         raise SpecificationError(f"{label} is not a saved pymetrix result ({exc})") from exc
     return SavedResult(kind=str(manifest.get("kind", "")), name=str(manifest.get("name") or name), saved=str(manifest.get("saved", "")),
                        package_version=str(manifest.get("package_version", "")), views=views, text=text, provenance=provenance,
-                       source=source, record=record, build={k: manifest[k] for k in ("commit", "dirty", "note") if k in manifest})
+                       source=source, record=record, build={k: manifest[k] for k in ("commit", "dirty", "note") if k in manifest},
+                       charts=charts)
 
 
 # ---------------------------------------------------------------------------------------------
