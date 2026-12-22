@@ -2322,11 +2322,58 @@ likelihood's intervals have their nominal coverage; on annual data alone its est
 rho, with a Monte Carlo standard error of 0.05), and the indicator cuts the error by two thirds. Coverage has a Monte
 Carlo standard error of about 0.015 at 200 replications. This is one design; other parameter values can differ.
 
+**GDP that has never been measured quarterly.** Where the national accounts are annual only, `AnnualTargetDFM`
+estimates quarterly components from the common factors of high-frequency indicators (stationary ones: growth rates,
+surveys), with any ragged edge:
+
+```python
+from pymetrix_mixedfreq import AnnualTargetDFM, example_economy
+
+annual, quarterly, truth = example_economy()       # simulated: annual cons, inv, gov (from year 6) and gdp
+fit = AnnualTargetDFM(["cons", "inv", "gov"], ["x1", "x2", "x3", "x4", "x5", "x6"], total="gdp").fit(annual, quarterly)
+fit.series; fit.sd                                   # quarterly cons, inv, gov and gdp, and their uncertainty
+fit.draws(500)                                       # paths that meet every annual value and gdp = cons + inv + gov
+```
+
+Each component is mu_j + gamma_j' f[t] + its own AR(1) part, in levels or (`form="differences"`, the default, for
+trending levels) in changes. Its quarters add up to its annual values, and the components add up to the total in
+every quarter and every draw. Years with GDP but no breakdown still count. A component or GDP measured quarterly for
+part of the sample is matched exactly there, after a check that it agrees with the annual values. Estimation has two
+steps (Doz, Giannone and Reichlin 2011):
+
+1. the factors by principal components of the standardised indicators, with missing values filled iteratively;
+2. the components' loadings, AR(1) parts and variances by maximum likelihood, with the factors as states.
+
+With the loading fixed at zero the model is Chow-Lin (levels) or Fernandez with a trend (differences), and the tests
+check both to 1e-9. On the simulated economy (16 years, 4 indicators, three seeds), the errors in quarterly GDP
+changes were 0.53 to 0.61 times those of Fernandez without indicators.
+
 `aggregate_arma(ar=[0.8], k=4)` and `aggregate_var(A, Sigma, k=3)` give the low-frequency process that a high-frequency
 one implies when it is observed as sums, averages or single periods. A quarterly AR(1) summed to years is an
 ARMA(1, 1) with AR 0.8^4 (Amemiya and Wu 1972; Brewer 1973; Lutkepohl 1987; Marcellino 1999). For a VAR(1) the result
 is the exact VARMA(1, 1), and `projection(p)` gives the best VAR(p). These show what annual estimates of a quarterly
 model can and cannot reveal.
+
+**Many countries with short samples.** `MultiCountryBVAR` fits a VAR for each country and draws the countries' slope
+coefficients from a common normal distribution, beta_i ~ N(beta_bar, lambda D), with D the Minnesota scales (an
+exchangeable prior, Jarocinski 2010). The tightness lambda is estimated from the data (an inverse-gamma prior,
+`lambda_prior=(1, 0.1)`) or held with `shrinkage=`; near zero it is one pooled VAR, large it is each country's own
+estimate. Constants are not pooled. A country with a short sample is pulled further towards the common mean:
+
+```python
+from pymetrix_mixedfreq import MultiCountryBVAR, example_countries
+
+panel = example_countries()                          # six countries, C1 and C2 with five years, the others twenty
+fit = MultiCountryBVAR(["gdp", "inflation"], lags=1).fit(panel)        # or a dict {country: Dataset}
+fit.shrinkage(); fit.mean_coefficients(); fit.coefficients("C1"); fit.distances()
+fit.prior_sensitivity()                              # refit with lambda at 0.001 to 10: how much the prior decides
+```
+
+It is a reduced form: pooling identifies no structural shock, and any identification (a Cholesky order, sign
+restrictions) is a separate step on each country's draws. The Gibbs sampler is checked by Geweke's (2004)
+joint-distribution test (which fails at z = -16 when the tightness's conditional is made wrong on purpose), and by its
+limits: with lambda at 1e-6 the countries' slopes agree to 0.01, and at 1e4 they equal each country's least squares.
+It needs no dependency beyond NumPy and SciPy.
 
 ### Many indicators, few years: penalties, sparse Chow-Lin and averages
 
@@ -2710,6 +2757,26 @@ mf = MixedFrequencyBVAR(monthly=("gr", "pmi"), quarterly=("gy",), lags=3, prior=
                         aggregation="growth", draws=500, burn=200).fit(q_feb, feb)
 mf.nowcast_density()                         # posterior predictive mean and standard deviation of 2025Q1
 ```
+
+**The mixed-frequency BVAR on other frequencies, and its priors.** The frequencies come from the two datasets:
+monthly with quarterly figures, monthly with annual, or quarterly with annual (`monthly=` then names the quarterly
+indicators, `quarterly=` the annual series). `aggregation="sum"` makes a figure the sum of its periods (flows: annual
+GDP from quarterly), `"mean"` their average, `"growth"` Mariano and Murasawa's triangle weights 1, 2, ..., k, ..., 1
+over k^2. Every draw meets every figure exactly. `steady_state()` gives each variable's long-run mean from the
+draws. The Minnesota prior now takes `sum_of_coefficients` and `initial_observation` (for levels, with `own_mean=1`;
+their presample means come from the first completed panel and stay fixed). `SteadyStatePrior` is Villani's (2009)
+prior on the long-run means themselves, for when the level is known better than the dynamics (an inflation target,
+trend growth):
+
+```python
+annual_gdp = MixedFrequencyBVAR(monthly=("exports", "credit"), quarterly=("gdp",), lags=2, aggregation="sum",
+                                prior=SteadyStatePrior(mean={"exports": 4, "credit": 8, "gdp": 1.2}, sd=0.5)
+                                ).fit(annual, quarterly)
+annual_gdp.steady_state(); annual_gdp.monthly("gdp")   # the long-run means; the quarters the model infers
+```
+
+Its Gibbs sampler is checked by Geweke's (2004) "getting it right" test, and that test fails when the sampler is
+deliberately broken.
 
 **Quantile nowcasts and growth at risk.** `QuantileBridge` is a bridge equation estimated by quantile regression at
 each of `quantiles` (which must include 0.05, 0.25, 0.75 and 0.95); the indicators enter as quarterly averages, or
