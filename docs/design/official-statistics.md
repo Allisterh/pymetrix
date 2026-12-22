@@ -12,7 +12,7 @@
 > not be is listed at the end of section 2.1.
 >
 > **Phase 1a built (5 December 2026), on branch `feat/officialstats-cpi`:** `packages/pymetrix-official-stats`
-> (0.1.0a1, not yet on PyPI), the CPI compilation engine as a Python API: `Classification`, `WeightSet` (with
+> (0.1.0a1, on PyPI from 21 December 2026), the CPI compilation engine as a Python API: `Classification`, `WeightSet` (with
 > price-updating), `ElementaryAggregate`, `PriceIndexSpec` with the `cpi-manual-2020` and `hicp-2024` rule sets, and
 > `price_index` returning a `PriceIndex` (indices, weights used, imputation counts, contributions, linking,
 > provenance). It uses core's `rebase`, `splice` and `price_update_weights`, and the existing `Provenance.from_inputs`

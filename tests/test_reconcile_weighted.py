@@ -190,6 +190,7 @@ def test_the_dialog_offers_weighted_and_its_script_replays(accounts, tmp_path):
     reopened = load_project(save_project(s, tmp_path / "weighted.pymx"))
     pd.testing.assert_frame_equal(reopened["reconciliation"].series, rec.series)
     assert choice_label("Reconcile", "method", "weighted") == "weighted least squares (in proportion to the weights)"
+    assert choice_label("Reconcile", "method", "relative") == "relative least squares (by about the same percentage)"
 
 
 # --- relative least squares (the IMF QNA Manual's balancing step; its worked examples in test_qna_manual_examples) ---
@@ -211,7 +212,7 @@ def test_relative_least_squares_is_the_kkt_solution_with_variances_proportional_
 def test_relative_least_squares_refuses_zeros():
     q = pd.period_range("2020Q1", periods=4, freq="Q", name="time")
     data = Dataset.from_frame(pd.DataFrame({"a": [1.0, 0.0, 2.0, 3.0], "b": [5.0, 6.0, 7.0, 8.0], "t": [7.0, 7.0, 10.0, 12.0]}, index=q))
-    with pytest.raises(SpecificationError, match="relative least squares needs components without zeros"):
+    with pytest.raises(SpecificationError, match="relative least squares needs series without zeros"):
         reconcile(data, ["a", "b"], "t", method="relative")
 
 
@@ -225,3 +226,19 @@ def test_denton_benchmarks_to_a_single_year_and_regression_methods_still_need_th
     assert abs(float(np.asarray(fit.series)[:4].sum()) - 50.0) < 1e-9
     with pytest.raises(SpecificationError, match="fewer than three"):
         TemporalDisaggregation("y ~ x", method="chow-lin").fit(one, x)
+
+
+def test_denton_with_an_aggregation_matrix_needs_one_row_too():
+    """With an aggregation matrix, as with a conversion, Denton benchmarks to a single value; the regression methods
+    still need three."""
+    from pymetrix import TemporalDisaggregation, aggregation_matrix
+
+    q = pd.period_range("2020Q1", periods=8, freq="Q", name="time")
+    x = Dataset.from_frame(pd.DataFrame({"x": [10.0, 11.0, 12.0, 13.0, 14.0, 13.0, 15.0, 16.0]}, index=q))
+    one = Dataset.from_frame(pd.DataFrame({"y": [50.0]}, index=pd.period_range("2020", periods=1, freq="Y", name="time")))
+    C = aggregation_matrix(x, [pd.Period("2020", "Y")])
+    for method in ("denton", "denton-additive"):
+        fit = TemporalDisaggregation("y ~ x", method=method).fit(one, x, aggregation=C)
+        assert abs(float(np.asarray(fit.series)[:4].sum()) - 50.0) < 1e-9
+    with pytest.raises(SpecificationError, match="fewer than three"):
+        TemporalDisaggregation("y ~ x", method="chow-lin").fit(one, x, aggregation=C)

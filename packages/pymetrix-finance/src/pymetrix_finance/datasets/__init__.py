@@ -21,7 +21,7 @@ DESCRIPTIONS = {
               "smb, hml, mom, rf, 12 industries and size-value and size-momentum portfolios; performance, factor models, "
               "portfolios",
     "treasury_yields": "US Treasury constant-maturity yields, monthly, 1982-2026 (FRED), 3 months to 30 years in percent; "
-                       "yield curves",
+                       "yield curves. Daily par yields from the Treasury itself, up to today: Dataset.read('treasury://par')",
     "yield_curves": "simulated: Nelson-Siegel yields at ten maturities, monthly, decay 0.7308 and AR(1) factors; yield curves",
     "option_chain": "simulated: 71 option quotes, spot 100, five expiries, priced with a skewed smile (true_vol); implied "
                     "volatility",

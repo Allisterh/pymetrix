@@ -5138,6 +5138,10 @@ def main_window(session: Session) -> Any:
                     from .plugins_qt import missing_plugins_note
 
                     Qt.QMessageBox.information(window, "Plugins needed", missing_plugins_note(current().missing_plugins))
+                if getattr(current(), "removed_steps", None):  # steps pymetrix no longer has: kept, marked, not run
+                    from .plugins_qt import removed_steps_note
+
+                    Qt.QMessageBox.information(window, "Steps no longer in pymetrix", removed_steps_note(current().removed_steps))
             except Exception as exc:
                 Qt.QMessageBox.critical(window, *titled("Could not open the project", str(exc)))
 

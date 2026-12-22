@@ -40,6 +40,7 @@ PENDING: dict[str, tuple[str, str]] = {
     "pymetrix-eviews": ("0.1.0a31", "a translated for loop sets the value EViews leaves after it, and the script puts that "
                                     "line after the loop's body only from 0.1.0a31"),
     "pymetrix-finance": ("0.1.0a31", "the VaR backtests use pymetrix.stats.kupiec and dynamic_quantile, new after 0.1.0a30"),
+    "pymetrix-mixedfreq": ("0.1.0a31", "uses pymetrix.extension.TimeVaryingSystem (extension API 1.22), new after 0.1.0a30"),
 }
 
 

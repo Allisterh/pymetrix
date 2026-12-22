@@ -690,7 +690,10 @@ def _entropy(f: Predictive, g: Predictive, downside: bool) -> float:
     a, b = (min(lo, m), m) if downside else (m, max(hi, m))
     if a >= b:
         return 0.0
-    return float(-integrate.quad(integrand, a, b, limit=200)[0])
+    # the interpolated fit's density has kinks at its quantiles (where the spline meets the normal tails): break the
+    # integral there, which quad otherwise searches for at length (a minute for 80 periods, with warnings)
+    knots = sorted({float(v) for d in (f, g) if d.kind == "interpolated" for v in d.values if a < v < b})
+    return float(-integrate.quad(integrand, a, b, limit=200, points=knots or None)[0])
 
 
 def _fit_distribution(levels: tuple[float, ...], matched: tuple[float, ...], rows: np.ndarray, fit: str,

@@ -1,0 +1,93 @@
+{
+"STATUS": 200,
+"MESSAGEID": "M181000I",
+"MESSAGE": "Successfully completed",
+"DATE": "2026-12-21T23:14:40.283+09:00",
+"PARAMETER": {
+"FORMAT": "JSON",
+"LANG": "EN",
+"DB": "FM01",
+"STARTDATE": "",
+"ENDDATE": "",
+"STARTPOSITION": ""
+},
+"NEXTPOSITION": null,
+"RESULTSET": [
+{
+"SERIES_CODE": "STRDCLUCON",
+"NAME_OF_TIME_SERIES": "Call Rate, Uncollateralized Overnight, Average (Daily)",
+"UNIT": "percent per annum",
+"FREQUENCY": "DAILY",
+"CATEGORY": "Call Rate",
+"LAST_UPDATE": 20261221,
+"VALUES": {
+"SURVEY_DATES": [
+20261206,
+20261207,
+20261208,
+20261209,
+20261210,
+20261211,
+20261212,
+20261213,
+20261214,
+20261215,
+20261216,
+20261217
+],
+"VALUES": [
+null,
+1.227,
+1.231,
+1.232,
+1.228,
+1.227,
+null,
+null,
+1.227,
+1.228,
+1.228,
+1.228
+]
+}
+},
+{
+"SERIES_CODE": "STRDCLUCV",
+"NAME_OF_TIME_SERIES": "Volumes of Uncollateralized Overnight Call Transactions",
+"UNIT": "100 million yen",
+"FREQUENCY": "DAILY",
+"CATEGORY": "Volumes of Uncollateralized Overnight Call Transactions",
+"LAST_UPDATE": 20261221,
+"VALUES": {
+"SURVEY_DATES": [
+20261206,
+20261207,
+20261208,
+20261209,
+20261210,
+20261211,
+20261212,
+20261213,
+20261214,
+20261215,
+20261216,
+20261217
+],
+"VALUES": [
+null,
+35123,
+36231,
+35862,
+35800,
+33344,
+null,
+null,
+34344,
+34488,
+33529,
+33355
+]
+}
+}
+]
+}

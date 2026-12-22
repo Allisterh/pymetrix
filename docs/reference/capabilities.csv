@@ -61,19 +61,25 @@ Data & connectors,ToLong,dialog,Data → Wide to panel…,
 Data & connectors,ToWide,dialog,Data → Panel to wide…,
 Transformations & seasonal adjustment,aggregation_matrix,function,pymetrix,
 Transformations & seasonal adjustment,apply_tcodes,function,pymetrix,
+Transformations & seasonal adjustment,average_disaggregations,function,pymetrix,
 Transformations & seasonal adjustment,BaxterKing,class,pymetrix,yes
 Transformations & seasonal adjustment,chain_link,function,pymetrix,yes
 Transformations & seasonal adjustment,ChristianoFitzgerald,class,pymetrix,yes
 Transformations & seasonal adjustment,Classical,class,pymetrix,yes
 Transformations & seasonal adjustment,contributions_to_growth,function,pymetrix,yes
 Transformations & seasonal adjustment,deflate,function,pymetrix,yes
+Transformations & seasonal adjustment,disaggregation_metrics,function,pymetrix,
 Transformations & seasonal adjustment,Hamilton,class,pymetrix,yes
 Transformations & seasonal adjustment,HP,class,pymetrix,yes
 Transformations & seasonal adjustment,implicit_deflator,function,pymetrix,yes
+Transformations & seasonal adjustment,indicator_overlap,function,pymetrix,
+Transformations & seasonal adjustment,JointDisaggregation,class,pymetrix,
 Transformations & seasonal adjustment,link_factor,function,pymetrix,yes
 Transformations & seasonal adjustment,MovingAverage,class,pymetrix,yes
+Transformations & seasonal adjustment,PathSensitivity,class,pymetrix,
 Transformations & seasonal adjustment,price_index,function,pymetrix,yes
 Transformations & seasonal adjustment,price_update_weights,function,pymetrix,yes
+Transformations & seasonal adjustment,pseudo_disaggregation,function,pymetrix,
 Transformations & seasonal adjustment,pymetrix_seasonal.run_x13,function,pymetrix-seasonal,
 Transformations & seasonal adjustment,pymetrix_seasonal.x13_notes,function,pymetrix-seasonal,
 Transformations & seasonal adjustment,pymetrix_seasonal.x13_program,function,pymetrix-seasonal,
@@ -81,6 +87,9 @@ Transformations & seasonal adjustment,quantity_index,function,pymetrix,yes
 Transformations & seasonal adjustment,real_time,function,pymetrix,yes
 Transformations & seasonal adjustment,rebase,function,pymetrix,yes
 Transformations & seasonal adjustment,reconcile,function,pymetrix,yes
+Transformations & seasonal adjustment,reconcile_paths,function,pymetrix,yes
+Transformations & seasonal adjustment,Scarcity,class,pymetrix,
+Transformations & seasonal adjustment,shrinkage_covariance,function,pymetrix,yes
 Transformations & seasonal adjustment,splice,function,pymetrix,yes
 Transformations & seasonal adjustment,STL,class,pymetrix,yes
 Transformations & seasonal adjustment,tcode_transform,function,pymetrix,yes
@@ -423,6 +432,7 @@ Forecasting & forecast evaluation,CompareBacktests,dialog,Forecast → Compare b
 Forecasting & forecast evaluation,CompareManyForecasts,dialog,Forecast → Compare many forecasts…,
 Forecasting & forecast evaluation,CompareRounds,dialog,Forecast → Compare rounds…,
 Forecasting & forecast evaluation,ConditionalForecast,dialog,Forecast → Conditional forecast…,
+Forecasting & forecast evaluation,DensityCalibration,dialog,Forecast → Density calibration tests…,
 Forecasting & forecast evaluation,EvaluateEarlyWarning,dialog,Forecast → Evaluate early-warning signals…,
 Forecasting & forecast evaluation,EvaluateProbabilityForecasts,dialog,Forecast → Evaluate probability forecasts…,
 Forecasting & forecast evaluation,FitAtRisk,dialog,Estimate → At risk…,
@@ -690,6 +700,15 @@ Text as data (plugin),TextTone,dialog,Text → Tone…,
 Text as data (plugin),TextTopicModel,dialog,Text → Topic model…,
 Text as data (plugin),TextTopicShares,dialog,Text → Topic shares…,
 Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.aggregate_arma,function,pymetrix-mixedfreq,yes
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.aggregate_var,function,pymetrix-mixedfreq,yes
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.arma_autocovariances,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.example_data,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyECM,class,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.MixedFrequencyRegression,class,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",pymetrix_mixedfreq.recovery_experiment,function,pymetrix-mixedfreq,
+"Mixed-frequency econometrics (plugin, experimental)",FitMixedFrequencyECM,dialog,Mixed frequency → Error-correction model…,
+"Mixed-frequency econometrics (plugin, experimental)",FitMixedFrequencyRegression,dialog,Mixed frequency → Dynamic regression…,
 "Reporting, reproducibility & translation",clear_usage,function,pymetrix,
 "Reporting, reproducibility & translation",coefficient_figure,function,pymetrix,
 "Reporting, reproducibility & translation",count_usage,function,pymetrix,

@@ -1,0 +1,39 @@
+{
+"mnemonic": "REPO-DVP_AR_OO-P",
+"description": {
+"vintage_approach": "Preliminary",
+"vintage": "Preliminary",
+"notes": "The interest rate information published in this release is provided for informational purposes only. In particular, the rate information is not administered to International Organization of Securities Commissions (IOSCO) standards and is not intended to be referenced in contracts. Missing values in this series represent observation periods in which either no trading took place or in which disclosure edits were applied to protect business-confidential information.",
+"description": "Volume-weighted mean interest rate of overnight and open repurchase agreements in the Fixed Income Clearing Corporation's DVP Service",
+"subsetting": "Tenor",
+"subtype": "Interest Rate",
+"name": "DVP Service Average Rate: Overnight/Open (Preliminary)"
+},
+"rights": {
+"description": ""
+},
+"schedule": {
+"observation_period": "Single Day",
+"seasonal_adjustment": "None",
+"observation_frequency": "Daily",
+"start_date": "2018-05-07",
+"last_update": "2026-12-18 14:49:47"
+},
+"parents": [
+"REPO-DVP_AR_TOT-P"
+],
+"release": {
+"long_name": "OFR U.S. Repo Markets Data Release",
+"href": "/short-term-funding-monitor/datasets/repo/",
+"frequency": "Daily",
+"short_name": "U.S. Repo Markets"
+},
+"children": [],
+"unit": {
+"type": "Rate",
+"magnitude": 0,
+"display_magnitude": 0,
+"name": "Percent",
+"precision": 2
+}
+}
