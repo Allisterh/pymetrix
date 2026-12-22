@@ -56,6 +56,7 @@ NOT_ESTIMATORS = {
     "figure_of": "figure", "coefficient_figure": "figure", "heatmap_figure": "figure", "surface_figure": "figure",
     "house_style": "figure settings", "set_house_style": "figure settings", "recessions": "published recession dates",
     "recession_series": "published recession dates", "load_result": "I/O", "save_result": "I/O", "show": "display",
+    "plot_data": "a chart's numbers (figure data)", "plot_kinds": "a chart listing (figure data)",
     "plugin_table": "plugin listing", "registry": "plugin registry", "demo": "demo projects", "demos": "demo projects",
     "get_theme": "app settings", "set_theme": "app settings", "themes": "app settings",
     "get_blas_threads": "session settings", "set_blas_threads": "session settings",
