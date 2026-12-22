@@ -53,7 +53,7 @@ def test_search_basket_and_read_record_an_ordinary_dataset_read(net, qapp):
     read = []
     g = _dialog(s, on_read=read.extend)
     sources = [g.source.itemData(i) for i in range(g.source.count())]
-    assert sources[:6] == ["sdmx", "fred", "worldbank", "philly", "rates", "dbnomics"]
+    assert sources[:7] == ["sdmx", "fred", "worldbank", "philly", "rates", "emerging", "dbnomics"]
     asked = len(net)
     g.set_source("philly")
     g.wait()
@@ -528,6 +528,49 @@ def test_the_rates_group_browses_searches_and_reads_each_series_by_its_own_conne
     assert g.read() == ["r", "r_2"] and g.last_error == ""
     assert s["r"].names == ["par_10y"] and s["r_2"].names == ["sofr"]
     assert "Dataset.read('nyfed://sofr', vintage='latest')" in s.script()
+
+
+def test_the_emerging_markets_group_browses_searches_every_sgs_series_and_reads(net, qapp, monkeypatch):
+    """Emerging markets: the Banco Central do Brasil, the BCRP and the HKMA in one tree, each series kept with its own
+    scheme (bcb://, bcrp://, hkma://); Source set to the SGS searches every SGS series through its OData service."""
+    import test_connectors_emerging as E
+
+    from pymetrix.ext import emerging
+
+    def fetch(url):
+        for pattern, answer in E.ROUTES:
+            if pattern in url:
+                return answer(url)
+        raise AssertionError(url)
+
+    monkeypatch.setattr(emerging, "_fetch", fetch)
+    s = Session()
+    g = _dialog(s)
+    g.set_source("emerging")
+    g.wait()
+    assert [g.tree.topLevelItem(i).data(0, 0x0100) for i in range(g.tree.topLevelItemCount())] == ["bcb", "bcrp", "hkma"]
+    g.open_node("hkma")
+    g.wait()
+    g.open_node("hkma/hibor")
+    g.wait()
+    g._tree_activated(g.find_item("hkma://hibor_3m"))  # a double-click: described, then added
+    g.wait()
+    g.set_facet("source", "bcb")
+    g.wait()
+    g.search("selic meta")
+    g.wait()
+    assert g.results[0].address == "bcb://432"
+    g.select_rows([0])
+    g.wait()
+    assert "ODbL" in g.details.toPlainText()
+    g.add_selected()
+    assert [(d.address, n) for d, n in g.basket] == [("hkma://hibor_3m", "hibor_3m"), ("bcb://432", "s_432")]
+    g.name.setText("em")
+    assert g.preview.toPlainText().splitlines() == ["em = Dataset.read('hkma://hibor_3m', vintage='latest')",
+                                                    "em_2 = Dataset.read('bcb://432', vintage='latest')"]
+    assert g.read() == ["em", "em_2"] and g.last_error == ""
+    assert s["em"].names == ["hibor_3m"] and s["em_2"].names == ["s_432"]
+    assert "non-commercial" in s["em"].meta.license
 
 
 @pytest.mark.parametrize("entry", ["get_data_qt:get_data"])

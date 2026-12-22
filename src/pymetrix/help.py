@@ -2277,9 +2277,15 @@ add_topic("data-connectors", "Data connectors", """
     operations and SOMA holdings, gsw:// for the Federal Reserve Board's Gürkaynak-Sack-Wright
     curves, ofr:// for the OFR's Financial Stress Index and Short-term Funding Monitor, mof://
     for Japan's JGB yields and boj:// for the Bank of Japan's API: boj://FM01'STRDCLUCON),
-    and those plugins add. None of these needs a key. Statistics Canada's series are read by
-    code; the Rates and markets sources, with ready-made ECB and Bank of Canada series, are
-    one source in Data → Get data…. A series read through
+    the Emerging markets central banks (bcb:// for the Banco Central do Brasil's SGS series
+    by number: bcb://432 is the Selic target, bcb://433 the IPCA; bcrp:// for the Banco
+    Central de Reserva del Perú's BCRPData codes: bcrp://PD04637PD, the interbank exchange
+    rate; hkma:// for the Hong Kong Monetary Authority's HIBOR fixings, Exchange Fund
+    yields, Monetary Base and exchange rates: hkma://hibor_3m), and those plugins add. None
+    of these needs a key; the HKMA's terms allow non-commercial use only. Statistics
+    Canada's series are read by code; the Rates and markets sources, with ready-made ECB
+    and Bank of Canada series, are one source in Data → Get data…, and the Emerging markets
+    banks another. A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…

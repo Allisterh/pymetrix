@@ -39,7 +39,8 @@ and no commit in the last two days, never `main`, a protected branch or a tag.
 **Live provider checks.** `live-providers.yml` runs weekly (Wednesdays, 04:17 UTC) and by hand (Actions → live
 providers → Run workflow): one job per provider group (FRED and ALFRED, the World Bank, each SDMX provider, DBnomics,
 Statistics Canada and the Bank of Canada, the Philadelphia Fed, Rates and markets: the U.S. Treasury and Fiscal Data,
-the New York Fed, the Board's GSW curves, the OFR, Japan's Ministry of Finance and the Bank of Japan) makes one or two small requests through pymetrix's
+the New York Fed, the Board's GSW curves, the OFR, Japan's Ministry of Finance and the Bank of Japan, Emerging markets:
+the Banco Central do Brasil, the BCRP and the HKMA) makes one or two small requests through pymetrix's
 public API and asserts the shape, frequency, a plausible range of values and the metadata, and for the catalogues a
 search that finds a known dataflow or series and a structure with its dimensions (`checks/live/providers.py`); the
 summary job's table lists every check as ok, failed or skipped. FRED's search, its metadata and ALFRED's vintages

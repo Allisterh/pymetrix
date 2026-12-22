@@ -1,0 +1,38 @@
+{
+ "success": true,
+ "result": {
+  "count": 3,
+  "results": [
+   {
+    "codigo_sgs": "11",
+    "name": "11-taxa-de-juros---selic",
+    "title": "Taxa de juros - Selic",
+    "unidade_medida": "Percentual ao dia",
+    "periodicidade": "diária",
+    "inicio_periodo": "04-06-1986",
+    "license_id": "odc-odbl",
+    "license_title": "Licença Aberta para Bases de Dados (ODbL) do Open Data Commons"
+   },
+   {
+    "codigo_sgs": "432",
+    "name": "432-taxa-de-juros---meta-selic-definida-pelo-copom",
+    "title": "Taxa de juros - Meta Selic definida pelo Copom",
+    "unidade_medida": "Percentual ao ano",
+    "periodicidade": "Diária",
+    "inicio_periodo": "1999-03-05",
+    "license_id": "odc-odbl",
+    "license_title": "Licença Aberta para Bases de Dados (ODbL) do Open Data Commons"
+   },
+   {
+    "codigo_sgs": "4189",
+    "name": "4189-taxa-de-juros---selic-acumulada-no-mes-anualizada-base-252",
+    "title": "Taxa de juros - Selic acumulada no mês anualizada base 252",
+    "unidade_medida": "Percentual ao ano",
+    "periodicidade": "mensal",
+    "inicio_periodo": "31-07-1986",
+    "license_id": "odc-odbl",
+    "license_title": "Licença Aberta para Bases de Dados (ODbL) do Open Data Commons"
+   }
+  ]
+ }
+}

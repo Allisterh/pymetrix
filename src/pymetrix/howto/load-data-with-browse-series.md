@@ -1,5 +1,5 @@
 ---
-summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN, DBnomics or the Rates and markets sources (Treasury, New York Fed, Japan), load them, and get the same data again from the script.
+summary: find series at FRED, the IMF, the ECB, Eurostat, the World Bank, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN, DBnomics, the Rates and markets sources (Treasury, New York Fed, Japan) or emerging markets' central banks (Brazil, Peru, Hong Kong), load them, and get the same data again from the script.
 audience: everyone, newcomers first
 order: 2
 ---
@@ -58,6 +58,13 @@ see [Get data](pymetrix:topic/get-data). (Until 0.1.0a30 these steps were in Bro
    interest rates, money, exchange rates, the CISS) and Bank of Canada ones (the policy rate, CORRA, benchmark bond
    yields, USD/CAD). Each series keeps its own address: Treasury's 10-year par yield is read as
    `treasury://par_10y`, SOFR as `nyfed://sofr`, €STR as `sdmx://ECB/EST/B.EU000A2X2A25.WT`. None needs a key.
+10. Source: Emerging markets lists three central banks' own series: the Banco Central do Brasil (the Selic, the IPCA,
+    the real per dollar, reserves, the IBC-Br), the Banco Central de Reserva del Perú (the policy rate, inflation, the
+    sol per dollar, GDP, reserves, copper) and the Hong Kong Monetary Authority (HIBOR, Exchange Fund yields, the
+    Monetary Base, exchange rates). Set its Source facet to the Banco Central do Brasil or to the BCRP to search every
+    series those banks publish: `ipca` finds the SGS's IPCA series, `tipo de cambio` BCRPData's exchange rates. The
+    Selic target is read as `bcb://432`, Peru's interbank exchange rate as `bcrp://PD04637PD`, three-month HIBOR as
+    `hkma://hibor_3m`. None needs a key; the HKMA's terms allow non-commercial use only.
 
 Each load is one line of View → Script, `fx = Dataset.read('sdmx://ECB/EXR/M.GBP+USD.EUR.SP00.A', vintage='latest')`,
 which reads the series afresh when the script runs.
