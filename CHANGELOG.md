@@ -2,6 +2,33 @@
 
 ## Unreleased
 
+**Results that change:** `growth_at_risk` is gone (Removed, below); `at_risk(data, outcome, regressors, ...)` gives
+the same quantile regressions and the same skewed-t fit by default, but the skewed t's quantiles, distribution function
+and expected shortfall are now computed more accurately (to about 1e-8 of the scale against R's sn, from a finer grid
+with a Newton step), so heavy-tailed fits move: at the 1% and 99% quantiles by up to about 11% of the scale at 2 degrees
+of freedom (the fit's lower bound; -9.92 where 0.1.0a30 gave -9.81 with shape -10), 2.5% at 2.3 and under 1% from 2.5,
+and at the 5% quantile by under 1% of the scale; and periods whose fit stuck where the previous period's ended get new
+skewed-t parameters, tail measures and term structures. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
+how-to's numbers are unchanged. Combined nowcasts (`combine_forecasts` of nowcast backtests) no longer use outcomes not
+yet published, so their weights, anchor weights and guards change. Diebold-Mariano on a nowcast backtest uses h − 1
+lags for nowcasts h quarters ahead (it used none), which changes its statistics and p-values for forecasts made before
+the target quarter. `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho by a
+different criterion, so their rho, coefficients and series change; soft constraints with these two methods are refused
+unless rho is fixed. Temporal disaggregation takes its conversion from the low-frequency series' measure when
+`conversion=` is not given (a stock's last period, a rate's or index's average; flows and series with no measure are
+still summed): a script written by 0.1.0a30's dialog left `conversion` out when it was "sum", so run on a stock or a
+rate it now gives a different series; add `conversion="sum"` to keep the old one (saved projects replay with it).
+`reconcile` refuses chain-linked volumes, and a disaggregation formula with `seasonal()`, `C()` or `fe()`, which those
+terms were silently dropped from, is refused with the reason. `params.interval()` of a MIDAS regression uses Student's
+t on its residual degrees of freedom, as its summary's p-values (it used the normal), and the quantile-process plot's
+bands use each fit's t interval. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as
+EViews does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does
+(they were left out, or refused when the program ran if a bound known only then was not whole), and leave the loop's
+variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3).
+Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on `sample_macro` with 4 lags 22.92, where
+0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now checked against outside references. Each
+entry that changes results says so ("results change"). See Removed, Changed and Fixed.
+
 ### Added
 
 - **The numbers behind the charts (`plot_data`, `PlotData`).** Every principal chart can be rebuilt from its numbers,
@@ -22,8 +49,8 @@
   `Figure.columns_drawn()` is what `Figure.data()` and `plot_data` share; a fan's bands record their `coverage`
   (`Band.coverage`). The page *The numbers behind the charts* (`docs/chart-data.md`) maps each figure to its
   accessors; help topic *The numbers behind a chart*. Issue #23.
-- **Anchored forecast combination.** `combine_forecasts(..., anchor="ar")` (and **Anchor** in Forecast → Combine
-  forecasts…) combines the other backtests by the method chosen, then shrinks that combination towards the anchor
+- **Anchored forecast combination.** `combine_forecasts(..., anchor="ar")` (and **Anchor** in Forecast → Evaluate →
+  Combine forecasts…) combines the other backtests by the method chosen, then shrinks that combination towards the anchor
   backtest (typically a simple autoregression's): w × anchor + (1 − w) × combination, with w chosen at each origin
   from the grid 0, 0.1, ..., 1 (`anchor_step`) as the one with the smallest squared error over the outcomes known
   by then, the smaller w on ties, and 0 until `anchor_history` (8) outcomes are known. The weights table gains
@@ -31,26 +58,28 @@
   R (Abdel-Latif, Centorrino and Dovi 2026), there chosen from pseudo-out-of-sample errors, here in real time.
   Nothing changes without `anchor`.
 - **Guards for forecast combinations.** `combine_forecasts(..., guard_loss=k, guard_spread=k)` (advanced fields of
-  Forecast → Combine forecasts…) leave a member out of the combination at an origin when its mean squared error so far
+  Forecast → Evaluate → Combine forecasts…) leave a member out of the combination at an origin when its mean squared error so far
   is more than k times the members' median, or when its forecast is more than k times the range of past outcomes from
   the members' median forecast. Each acts only among three or more members, only on a minority of them, and once
   `min_history` outcomes are known; the anchor is never guarded. The weights table says in `guarded` which guard left
   a member out. After IMFNow's guards of its ensemble. Off by default.
 - **Expanding-window conformal intervals.** `conformal(..., method="expanding")` (and **expanding** in Estimate →
-  Conformal intervals…) takes each calibration period's error from the equation estimated again on every period
+  Machine learning → Conformal intervals…) takes each calibration period's error from the equation estimated again on every period
   before it, and puts the interval around the fit's own predictions, so the width reflects the model as it is used
   rather than one estimated on the first three quarters of the sample. A penalty left to cross-validation is chosen
   again in each estimation. One estimation per calibration period. After IMFNow's intervals.
 - **Calibration periods left out.** `conformal(..., exclude=("2020Q1", "2021Q2"))` (a span, or a list of spans; in the
-  dialog, the advanced **Exclude** periods) drops those periods' errors from the calibration, for every method; the
-  summary and provenance say which.
+  dialog, the advanced **Exclude** periods; a tuple of spans is read as a list) drops those periods' errors from the
+  calibration, for every method; the summary and provenance say which, as runs ("2020Q1 to 2020Q2, 2021Q3").
 - **A stationarity table for a panel.** `stationarity_table(data)` (Test → Stationarity table…) runs ADF and KPSS on
   each series at its level and at up to two differences, chooses the order of integration by a stated rule (`"kpss"`,
   KPSS does not reject, the rule of R's `ndiffs` and of IMFNow; `"adf"`; or `"both"`), and gives FRED-MD's
-  transformation code for each series (logged first where asked). `table.codes()` is a plain dict to keep in a script
+  transformation code for each series (logged first where asked). KPSS uses trunc(3 sqrt(n) / 13) Bartlett lags on the n
+  periods tested at each difference, the rule of R's `forecast::ndiffs` (`data.test("kpss", ...)` keeps statsmodels'
+  automatic lags), and a KPSS p-value at its table's floor (0.01) is a rejection at any `alpha`. `table.codes()` is a plain dict to keep in a script
   and `table.apply(data)` applies it with `apply_tcodes`, so a later run transforms the same way rather than choosing
   again.
-- **A horse race of learners.** `learner_race(formula, data, origins)` (Forecast → Learner race…) fits each learner (by default least squares,
+- **A horse race of learners.** `learner_race(formula, data, origins)` (Forecast → Evaluate → Learner race…) fits each learner (by default least squares,
   the elastic net, a random forest, boosted trees and nearest neighbours; `learners=` any mapping of names to methods)
   to one equation, backtests each over the same origins, and ranks them by RMSE on the targets all of them forecast,
   with MAE, RMSE relative to a benchmark, near ties (within one standard error of the best) and, with arch, the model
@@ -74,44 +103,45 @@
   `learner_race(learners=...)` may be a model with its own fit, such as `SARIMA`, `ExponentialSmoothing` or `Theta`, of
   the series the equation explains. It is backtested on the same origins, ranked, and can be the `benchmark` or
   the `anchor`: `"AR(1)": SARIMA(series="gdp")` is the AR(1) with a constant by exact maximum likelihood. In
-  Forecast → Learner race…, the method **AR(1)** adds it for the equation's outcome. On IMFNow's Brazil record its
+  Forecast → Evaluate → Learner race…, the method **AR(1)** adds it for the equation's outcome. On IMFNow's Brazil record its
   one-step forecasts match IMFNow's AR(1) (R's `arima`) to within 1e-4 at 43 of 44 dates; least squares differed by
   up to 1.3 points.
 - **The learner race ranks by forecast densities.** `learner_race(..., score="crps")` or `"log_score"` (**Ranked by**
   in the dialog) ranks the learners and the combination by the mean CRPS or log score of their forecast densities
   (each learner's normal, BART's posterior predictive draws, the pool's mixture) on the common targets, with the near
   ties and the model confidence set on the same score; the table shows both means whenever every entry has a density.
-- **IMFNow's held-out blocks in the settings search.** `tune_learner(..., cv="block_holdout", held_out=4)` (and
-  `block_holdout_splits`, **Cross-validation: block_holdout** in Estimate → Settings search…, `tune_cv=` in the learner
-  race) judges each combination as IMFNow's appendix A describes: each draw holds out the first min(block, 4) periods
-  of one circular block, removes every block that touches them, and trains on blocks drawn from the rest, so no
-  training block reaches into the scored periods (the out-of-bag `block_bootstrap` scores periods right next to
-  training blocks).
-- **The block bootstrap chooses its own block length.** `tune_learner(..., cv="block_bootstrap", block="auto")` (and
-  **Automatic block: Politis-White** in Estimate → Settings search…) uses the circular block length of Politis and
-  White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;
-  it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size. `block="imfnow"` (**Automatic
-  block: Politis-White, as IMFNow**; `tune_block="imfnow"` in the learner race) keeps that length at least 4 and at
-  most a quarter of the sample, rounded down, as IMFNow's `cv_plan_custom` does: below 16 periods the cap wins.
-- **The learner race takes the block settings.** `learner_race(..., tune_cv="block_holdout", tune_block="auto",
-  tune_held_out=4, tune_draws=50)` (and **Block**, **Automatic block**, **Held out** and **Draws** under Tune by in
-  Forecast → Learner race…) passes the block length (a number, or Politis-White on each search's periods), the
-  periods held out and the draws to every settings search, in worker processes too. A penalised regression in a
-  block-tuned race is searched on expanding windows instead of being refused; the provenance (`tuned by`) and the
-  summary say which each learner used. Setting them with expanding-window tuning is an error, not ignored.
-- **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
-  combination judged by refitting on the same expanding windows (estimated on the periods before each window,
-  predicting its own); the block bootstrap stays for learners.
 - **Block bootstrap cross-validation in the settings search.** `tune_learner(..., cv="block_bootstrap", draws=50,
-  block=None, seed=0)` (and **Cross-validation** in Estimate → Settings search…) judges every combination of a
+  block=None, seed=0)` (and **Cross-validation** in Estimate → Machine learning → Settings search…) judges every combination of a
   regression learner's settings on the same circular block bootstrap samples of the periods: each draws blocks of
   consecutive periods with replacement (by default about n^(1/3) long), trains on them and is scored on the periods
   it left out; the table gives the mean out-of-bag RMSE over the samples, its standard error, and the mean R-squared.
   `block_bootstrap_splits(n, draws, block, seed)` gives the samples themselves. The resampling of IMFNow; the
   expanding windows stay the default, since out-of-bag periods sit between training blocks and so flatter flexible
   learners when errors are persistent.
-- **Filling the ragged edge from the other series.** `data.fill_edge_cross()` (and **Method: cross** in Data → Fill
-  the ragged edge…) fills each missing value at the end of a series with the fit of a regression of the series on the
+- **IMFNow's held-out blocks in the settings search.** `tune_learner(..., cv="block_holdout", held_out=4)` (and
+  `block_holdout_splits`, **Cross-validation: block_holdout** in Estimate → Machine learning → Settings search…, `tune_cv=` in the learner
+  race) judges each combination as IMFNow's appendix A describes: each draw holds out the first min(block, 4) periods
+  of one circular block, removes every block that touches them, and trains on blocks drawn from the rest, so no
+  training block reaches into the scored periods (the out-of-bag `block_bootstrap` scores periods right next to
+  training blocks).
+- **The block bootstrap chooses its own block length.** `tune_learner(..., cv="block_bootstrap", block="auto")` (and
+  **Automatic block: Politis-White** in Estimate → Machine learning → Settings
+  search…) uses the circular block length of Politis and
+  White (2004) with the correction of Patton, Politis and White (2009), on the dependent variable, as IMFNow does;
+  it matches R's `np::b.star` to 1e-9. The default stays the cube root of the sample size. `block="imfnow"` (**Automatic
+  block: Politis-White, as IMFNow**; `tune_block="imfnow"` in the learner race) keeps that length at least 4 and at
+  most a quarter of the sample, rounded down, as IMFNow's `cv_plan_custom` does: below 16 periods the cap wins.
+- **The learner race takes the block settings.** `learner_race(..., tune_cv="block_holdout", tune_block="auto",
+  tune_held_out=4, tune_draws=50)` (and **Block**, **Automatic block**, **Held out** and **Draws** under Tune by in
+  Forecast → Evaluate → Learner race…) passes the block length (a number, or Politis-White on each search's periods), the
+  periods held out and the draws to every settings search, in worker processes too. A penalised regression in a
+  block-tuned race is searched on expanding windows instead of being refused; the provenance (`tuned by`) and the
+  summary say which each learner used. Setting them with expanding-window tuning is an error, not ignored.
+- **The settings search tunes penalised regressions.** `tune_learner` takes `Ridge`, `Lasso` and `ElasticNet`, each
+  combination judged by refitting on the same expanding windows (estimated on the periods before each window,
+  predicting its own); the block bootstrap stays for learners.
+- **Filling the ragged edge from the other series.** `data.fill_edge_cross()` (and **Method: cross** in Data →
+  Real-time data → Fill the ragged edge…) fills each missing value at the end of a series with the fit of a regression of the series on the
   other series published in that period (`regressors=`), estimated on the earlier periods where all have values and
   clipped to the series' range there (`clip=True`); with nothing published, or too few periods, the last published
   value is carried forward. Fills are never regressors. `pymetrix.nowcast.cross_edge_fills(data)` says how each
@@ -159,7 +189,6 @@
   needs (saved and installed versions), each step's status (`ok`, `migrated`, `missing plugin`, `disabled plugin`,
   `removed`, as `growth_at_risk` was in this release, with what replaces it, or `newer`) and whether saved results
   would be reused or computed again.
-
 - **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
   whether a backtest's density forecasts are calibrated and scores them where it matters. Calibration tests
   (`Backtest.density_calibration`) gives p-values by variable and horizon. It has a chi-squared test on the PIT
@@ -178,7 +207,6 @@
   `crps_normal`, `crps_sample` and `crps_mixture` with `weight=` or `threshold=` and `tail=`. Help topic
   *Evaluating density forecasts*. The scores are checked against SciPy's integration and values recorded from
   scoringrules, the tests against SciPy and statsmodels, and their size in a Monte Carlo.
-
 - **Rates and markets: six connectors and a Get data group.** Official, free sources of interest rates, yield curves
   and money-market data, none needing a key (`pymetrix.ext.rates`): `treasury://` (the U.S. Treasury's daily par and
   real yield curves, bill rates and long-term rates from home.treasury.gov, and from its Fiscal Data API Debt to the
@@ -195,14 +223,19 @@
   spot and forward, MFI interest rates, M1 to M3, reference exchange rates, the CISS) and Bank of Canada ones (the
   policy rate, CORRA, Government of Canada benchmark yields, USD/CAD), each read by its own connector. The weekly live
   provider checks have a `rates` group. pymetrix-finance's `treasury_yields` example points to `treasury://par` for
-  the latest curve (the bundled data stay).
-
+  the latest curve (the bundled data stay). Days with no value in any series read (the GSW files' holiday rows) are left
+  out. `boj://` reads `ANNUAL(MAR)` series (the Tankan's fiscal years) as `Y-MAR` years labelled by the year they end
+  (the Bank's FY2023 appears as 2024, as the variable's description says) and `SEMIANNUAL(SEP)` halves from April and
+  October. `treasury://auction_6w_bill` includes the six-week bills Fiscal Data files as 42-day cash management bills
+  from October 2022 to 18 February 2025. The Bank of Japan's refusals are read ("Nonexistent series code"), an unknown
+  `ofr://` mnemonic is a `SpecificationError`, and `?vintage=` in a rates or emerging-markets address is refused.
 - **Emerging markets: three central banks' connectors and a Get data group.** Keyless connectors to central banks' own
   statistics services (`pymetrix.ext.emerging`): `bcb://` (the Banco Central do Brasil's SGS by series number:
   `bcb://432,11` the Selic target and the Selic, `bcb://433` the IPCA; a daily series is read ten years a request, as
   the SGS has required since March 2025; titles and frequencies from the SGS's OData service, units from the Bank's
   open-data portal; ODbL), `bcrp://` (the Banco Central de Reserva del Perú's BCRPData API by code: `bcrp://PD04637PD`,
-  the interbank exchange rate; one series a request; reproduction allowed with the source cited) and `hkma://` (the
+  the interbank exchange rate; one series a request; reproduction allowed with the source cited; units from the
+  parenthesis in its dataset's title; two-digit quarters dated in the last century when no `start` is given) and `hkma://` (the
   Hong Kong Monetary Authority's open API: HIBOR fixings and HONIA, Exchange Fund Bills and Notes yields, the Monetary
   Base, the Base Rate, HKD exchange rates and the effective exchange rate index, from its Monthly Statistical
   Bulletin's daily tables; the HKMA's terms allow non-commercial use only, which each series' source line says). Each
@@ -211,8 +244,6 @@
   each bank's main series, and with the Source facet set to the Brazilian or Peruvian bank a search of every series it
   publishes (the SGS's OData service; BCRPData's metadata file). The weekly live provider checks have an `emerging`
   group.
-- **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
-  `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
   release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
   desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
@@ -234,7 +265,8 @@
   refused. (`least-squares` stays Stone's variance proportional to the value.)
 - **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
   `"denton-additive"` need one covered low-frequency period (or one row of an aggregation matrix), not three, since
-  they estimate nothing; the regression methods still need three.
+  they estimate nothing; the regression methods still need three, and their refusal says how many periods the
+  indicators cover and that Denton needs only one.
 - **SDMX output from the official-statistics plugin.** With `pip install "pymetrix-official-stats[sdmx]"`,
   `pymetrix_official_stats.sdmx` reads an office's SDMX data structure and code lists (`read_structure`), turns a
   compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure (`validate`: codes outside
@@ -242,7 +274,7 @@
   frequency, duplicate keys) and writes SDMX-CSV 1.0 or 2.0 and SDMX-ML 2.1 or 3.0 (`write_sdmx`), through pysdmx
   (the BIS's library, Apache-2.0). Core's SDMX reading is unchanged; `docs/design/pysdmx-trial.md` compares the two
   and recommends pysdmx in the plugin only.
-- **At risk: growth, inflation and unemployment (`at_risk`, `AtRisk`; Estimate → At risk…).** Replaces
+- **At risk: growth, inflation and unemployment (`at_risk`, `AtRisk`; Estimate → VARs and local projections → At risk…).** Replaces
   `growth_at_risk` (Removed, below). Quantile projections of a future outcome (averaged over the next h periods,
   `future="average"`, or its value h periods ahead, `"point"`, or the change to it, `"change"`) on today's conditions,
   sorted where they cross, and a predictive distribution matched to each period's quantiles (Adrian, Boyarchenko and
@@ -256,13 +288,15 @@
   probabilities; `moments()` mean, standard deviation, skewness and kurtosis; `term_structure()` a measure across
   horizons (Adrian, Grinberg, Liang and Malik 2018); `knot_gap()` how closely the fit meets the quantiles;
   `predictive(period, h)` the distribution itself. `restrictions=` and `bounds=` constrain the quantile regressions
-  (inflation at risk's coefficients summing to one, each in [0, 1]), and `mode=` holds a period's mode at a value.
+  (inflation at risk's coefficients summing to one, each in [0, 1]), and `mode=` holds a period's mode at a value (in
+  the bootstrap's draws too, so `risk_bands` hold it).
   `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (the horizon, at least 4)
   and refits every quantile, giving `bands()`, `coefficient_bands()` and `risk_bands()` (999 draws by default; see
-  docs/defaults.md). `AtRisk.backtest(data, origins, window=)` (Estimate → At-risk backtest…) refits at each origin on
+  docs/defaults.md). `AtRisk.backtest(data, origins, window=)` (Estimate → VARs and local projections → At-risk backtest…) refits at each origin on
   the targets known then, expanding or rolling, and returns a `Backtest` whose rows keep each predictive distribution,
-  scored by CRPS, log score and PIT like any density forecast. The help page is *At risk: growth, inflation and
-  unemployment*.
+  scored by CRPS, log score and PIT like any density forecast. The dialogs check their inputs before OK (series and
+  regressors the data have, periods of the data's frequency, horizons of 1 or more, quantiles between 0 and 1, an
+  at-risk model to backtest). The help topic is *At risk: growth, inflation and other variables at risk*.
 - **At risk on a panel** (countries by quarter: Adrian, Grinberg, Liang and Malik 2018's panel growth at risk). On a
   panel `Dataset`, `at_risk` estimates common coefficients and each entity's own intercept at each quantile:
   `fixed_effects="dummies"` (the default; one linear programme with a dummy per entity, so the effects differ by
@@ -277,39 +311,16 @@
   `panel_quantile_lp` and `canay_effects` (pymetrix.estimation.quantile) solve the panel programmes.
 - **`Predictive` (pymetrix.stats): a fitted predictive distribution** (skewed t, skew normal, normal or interpolated)
   with `quantile`, `cdf`, `pdf`, `shortfall`, `longrise`, `moments`, `mode`, `crps`, `log_score`, `pit` and `sample`;
-  `Predictive.fit(levels, values, kind)` matches one to quantiles. The quantile nowcasts use the same skewed t.
+  `Predictive.fit(levels, values, kind)` matches one to quantiles, given in any order. The quantile nowcasts use the same skewed t.
 - **Exact and constrained quantile regression.** `Quantile(solver="highs")` solves the quantile regression exactly as a
   linear programme (statsmodels' iterative solver stays the default); `Quantile(restrictions=, bounds=)` adds linear
   restrictions and bounds on the coefficients, and uses it. The standard errors are statsmodels' (sandwich), not
   adjusted for the constraints, which the notes say.
-- **`kupiec` and `dynamic_quantile` in pymetrix.stats:** Kupiec's unconditional coverage test and Engle and
-  Manganelli's dynamic quantile test of a quantile's hits (value at risk, growth at risk), as in the finance plugin.
-**Results that change:** `TemporalDisaggregation(method="chow-lin-minrss")` and `method="litterman-minrss"` choose rho
-by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
-methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
-does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
-were left out, or refused when the program ran if a bound known only then was not whole), and leave the loop's
-variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
-`params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
-p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
-`sample_macro` with 4 lags 22.92, where 0.1.0a29 gave 20.97) and least squares' t intervals are as in 0.1.0a30, now
-checked against outside references. Diebold-Mariano on a nowcast backtest uses h − 1 lags for nowcasts h quarters
-ahead (it used none), which changes its statistics and p-values for forecasts made before the target quarter.
-Temporal disaggregation takes its conversion from the low-frequency series' measure when `conversion=` is not given
-(a stock's last period, a rate's or index's average; flows and series with no measure are still summed): a script
-written by 0.1.0a30's dialog left `conversion` out when it was "sum", so run on a stock or a rate it now gives a
-different series; add `conversion="sum"` to keep the old one (saved projects replay with it). `reconcile` refuses
-chain-linked volumes, and a disaggregation formula with `seasonal()`, `C()` or `fe()`, which those terms were silently
-dropped from, is refused with the reason. See Changed and Fixed.
-
-**Results that change (at risk):** `growth_at_risk` is gone; `at_risk(data, outcome, regressors, ...)` gives the same
-quantile regressions and the same skewed-t fit by default. The skewed t's quantiles, distribution function and expected
-shortfall are now computed more accurately (to about 1e-8 of the scale against R's sn, from a finer grid with a
-Newton step), so heavy-tailed fits move: at the 1% and 99% quantiles by up to about 11% of the scale at 2 degrees
-of freedom (the fit's lower bound; -9.92 where 0.1.0a30 gave -9.81 with shape -10), 2.5% at 2.3 and under 1% from
-2.5, and at the 5% quantile by under 1% of the scale. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
-how-to's numbers are unchanged.
-
+- **`kupiec` and `dynamic_quantile` in pymetrix.stats, and in the extension API (1.19, additive):** Kupiec's
+  unconditional coverage test and Engle and Manganelli's dynamic quantile test of a quantile's hits (value at risk,
+  growth at risk), each returning a `TestResult`; pymetrix-finance's VaR backtests now use them (Removed, below).
+  `dynamic_quantile` takes its lagged hits from the rows before, so with hits indexed by periods and one missing it
+  warns that the lags join periods that are not adjacent (`details["calendar gaps"]`).
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
   period, and one per low-frequency value of each series `low` has (aggregated by the series' measure, or
@@ -441,7 +452,8 @@ how-to's numbers are unchanged.
   disturbance covariances, an exact diffuse start (de Jong's augmented filter, profile or diffuse likelihood), output
   masks with cross-period covariances, and the simulation smoother. It is checked against statsmodels' exact diffuse
   smoother and against dense conditioning; the existing `statespace` module is unchanged. Extension API 1.22.
-- **`pymetrix-mixedfreq`, a new experimental plugin** (`pip install -e packages/pymetrix-mixedfreq`): quarterly
+- **`pymetrix-mixedfreq`, a new experimental plugin** (in the repository only: not on PyPI and not in `[all]`; `pip
+  install -e packages/pymetrix-mixedfreq`): quarterly
   behavioural equations estimated from annual data by the exact likelihood of the annual sums and of any noisy
   quarterly indicators, with no interpolation first. `MixedFrequencyRegression` (lags 0 to 2, white or AR(1) errors,
   fixed parameters, indicators with ragged edges) and `MixedFrequencyECM` (long-run coefficients estimated, with
@@ -452,7 +464,11 @@ how-to's numbers are unchanged.
   or VAR(p) projection; checked against statsmodels and simulation). `recovery_experiment` runs the brief's §14 Monte
   Carlo: over 200 replications interpolating first gave rho and beta biases of -0.09 and +0.16 with 95% coverage of
   0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
-  has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.22).
+  has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.22). The likelihoods are maximised twice,
+  the second run tightly toleranced from the first's optimum, so flat likelihoods are not left short of the maximum;
+  checked against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and statsmodels' `DynamicFactorMQ`
+  (research/mixedfreq-replications.md). An indicator with no values, and low-frequency data at the indicators' own
+  frequency, are refused by name, and the plugin's dialogs check their inputs before OK.
 - **`MixedFrequencyBVAR` beyond months and quarters**: months with years and quarters with years (the frequencies are
   read from the data), `aggregation="sum"` beside "mean" and "growth" (`aggregation_weights(aggregation, k)` gives the
   weights; growth is the triangle 1..k..1 over k^2), the Minnesota prior's sum-of-coefficients and
@@ -462,10 +478,13 @@ how-to's numbers are unchanged.
 - **`AnnualTargetDFM`** (plugin `pymetrix-mixedfreq`, experimental): quarterly components of a total never measured
   quarterly, from the common factors of high-frequency indicators, adding up to their annual values and to the total
   in every quarter and draw; ragged edges and partly quarterly components allowed. With the loadings at zero it equals
-  Chow-Lin and Fernandez with a trend to 1e-9. `example_economy()` simulates the case.
+  Chow-Lin and Fernandez with a trend to 1e-9. Empty series and same-frequency data are refused by name.
+  `example_economy()` simulates the case.
 - **`MultiCountryBVAR`** (plugin `pymetrix-mixedfreq`, experimental): a VAR per country with an exchangeable
   hierarchical prior (Jarocinski 2010) and estimated tightness, by Gibbs sampling checked with Geweke's test;
-  `prior_sensitivity()` refits across the tightness. A reduced form only. `example_countries()` simulates a panel.
+  `prior_sensitivity()` refits across the tightness. A reduced form only. A country left out (no period with every
+  variable observed, or too few for the lags) is named with the reason in the summary's notes, the provenance (`left
+  out`) and `fit.dropped`; countries at different frequencies are refused. `example_countries()` simulates a panel.
 - **German vintages from the Bundesbank's real-time data.** `read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")`
   reads every vintage of a series in the Bundesbank's BBKRT dataflow (German real GDP: 115 since May 2005; production
   in industry: 382 since June 1995), with no key, into the same `VintageTable` as ALFRED's;
@@ -473,8 +492,8 @@ how-to's numbers are unchanged.
   the Bundesbank published it, dated that day: the early vintages' moving windows of recent years are kept as
   published, not carried forward, and a release whose day the Bundesbank did not record (day 40 or 41) is dated the
   first of the next month, as its `endVintage` places it. The table's units are the latest vintage's, and its source
-  lists when the index base changed (1991=100 to 2020=100). Cached for a day like ALFRED's answers; Vintages from
-  ALFRED… takes a `bbk-rt://` address without a FRED key.
+  lists when the index base changed (1991=100 to 2020=100). Cached for a day like ALFRED's answers; Data → Real-time data →
+  Vintages from ALFRED… takes a `bbk-rt://` address without a FRED key.
 - **Euro area vintages from the ECB's Real-Time Database.** `read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")`
   reads every vintage of an RTD series since January 2001 (euro area GDP: about 210), with no key, into the same
   `VintageTable` as ALFRED's, so revision analysis and real-time backtests work on euro area data;
@@ -503,14 +522,21 @@ how-to's numbers are unchanged.
   Valet, published with a five-year lag), with no key, into the same `VintageTable`: 22 variables, from real and
   nominal GDP and its components to the CPI, the unemployment rate and interest rates, each quarterly since the 1970s
   or 1980s. Each projection's forecasts are left out and it is dated its quarter's last day.
-  `Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day; cached for a day; Vintages from
-  ALFRED… takes a `boc-rt://` address.
+  `Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day; cached for a day; Data → Real-time data →
+  Vintages from ALFRED… takes a `boc-rt://` address.
 - **Statistics Canada's GDP vintages.** `read_vintages("statcan-rt://GDP")` reads every release of Canada's GDP
   since November 2012 from StatCan's vintage tables (expenditure-based and income-based, quarterly; monthly GDP by
   industry since March 2015), with no key, into the same `VintageTable`, each release dated the day it came out: the
   usual series by name (`statcan_rt.SERIES`: GDP, GDP_NOMINAL, the components, GDP_INCOME, GDP_MONTHLY, ...), any
   other by its table and coordinate (`statcan-rt://36100431/1.1.1.10`). `Dataset.read("statcan-rt://GDP?vintage=2020-06-30")`
-  reads the release in force on a day; cached for a day; Vintages from ALFRED… takes a `statcan-rt://` address.
+  reads the release in force on a day; cached for a day; Data → Real-time data →
+  Vintages from ALFRED… takes a `statcan-rt://` address.
+- **What the six vintage readers share.** `read_vintages` takes `?vintage=`, `?start=` and `?end=` in the address as
+  the arguments of the same names (given both ways, they must agree). `Dataset.read(...?vintage=)` records the day asked
+  as `meta.vintage["date"]` and the vintage found as `meta.vintage["resolved"]`, as `fred://` does, so a step replays
+  the same edition. An unknown series is a `NotFoundError` and a vintage that is not a day a `SpecificationError`. The
+  licence or terms of each source are kept with the table (`license`) and in each series' source line; the guide's
+  Real-time data section gives each provider's terms.
 
 ### Removed (breaking)
 
@@ -518,8 +544,9 @@ how-to's numbers are unchanged.
   them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. `AtRisk.at_risk()` names its
   quantile column `at risk` (`GrowthAtRisk.at_risk()` said `growth at risk`; the quantile nowcasts' still does). A saved project holding a
   `GrowthAtRisk` result or a recorded `growth_at_risk` call still opens, but that step is kept in the History marked
-  as removed and not run (with the steps that use its result), saying that `at_risk` replaces it; refit with
-  `at_risk`. The dialog (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk`
+  as removed and not run (with the steps that use its result), saying that it was removed in 0.1.0a31 and that `at_risk`
+  replaces it (the desktop app says so in a note, *Steps no longer in pymetrix*, not *Plugins needed*); refit with
+  `at_risk`. The dialog (Estimate → VARs and local projections → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk`
   (schema 1); steps saved under `pymetrix:fit_growth_at_risk` are kept and marked the same way, and there is no
   migration of its `predictors` or `growth` fields. The project file is unchanged unless saved, and saving writes the
   removed step back as it was.
@@ -541,11 +568,11 @@ how-to's numbers are unchanged.
   provenance (`fit.provenance.warnings`), so the summary's Warnings line, the result's window in the app and reports
   show it, as a sum in parentheses `(a + b)` now does too. Estimates are unchanged. The guide has a section on it
   (Products and sums in a formula).
-- **`params.interval()` follows the summary's distribution, everywhere:** Student's t on the residual degrees of
+- **`params.interval()` follows the summary's distribution, everywhere (results change for MIDAS):** Student's t on the residual degrees of
   freedom where the summary's p-values use t (least squares, quantile and robust regression, MIDAS, a statsmodels
   result that reports t), the normal elsewhere. MIDAS used the normal. Checked against statsmodels' `conf_int` for
   OLS, QuantReg and Logit. The guide's "(normal critical values)" is replaced by the rule.
-- **EViews programs (pymetrix-eviews): `for` loops step as EViews's reference says.** The body runs with the start
+- **EViews programs (pymetrix-eviews): `for` loops step as EViews's reference says (results change).** The body runs with the start
   value unless it is already past the end, and the loop stops once the variable is past the end; after the loop the
   variable holds one step past the last value, the start value when the loop ran zero times, and its value at
   `exitloop`. The script sets that value after the loop (`i = 4  # as EViews leaves it after the loop`). Bounds and
@@ -553,15 +580,15 @@ how-to's numbers are unchanged.
   translating or only as the program runs, with `eviews_loops.Steps(start, end, step)`, which counts start + k × step
   without rounding drift. `eviews_loops.whole` stays for scripts translated before. Needs pymetrix 0.1.0a31, whose
   script writer puts that line after the loop's body.
-- **EViews programs (pymetrix-eviews): division by zero gives NA.** In a series made or a statistic taken, `a/b`
+- **EViews programs (pymetrix-eviews): division by zero gives NA (results change).** In a series made or a statistic taken, `a/b`
   becomes `iif(b == 0, na, a/b)` (`series q = x/(x > 3)` → `q="iif((x > 3) == 0, na, x/(x > 3))"`), so the
   translation gives NA where EViews does; a divisor that is a nonzero number stays as written. pymetrix's own
   expressions are unchanged (`x/0` is inf). An estimated equation's terms keep the note on the difference.
 - **Fernández and Litterman build their covariance in closed form**, without inverting a matrix: the same results
   (still matched to tempdisagg), with Litterman over 360 months about twice as fast and half the memory.
-- **`reconcile` refuses chain-linked volumes.** Components or a total that are chain-linked volumes
+- **`reconcile` refuses chain-linked volumes (results change: refused where it ran).** Components or a total that are chain-linked volumes
   (`Variable.prices` chained) do not add up; reconcile at current or previous-year prices, then chain-link.
-- **`TemporalDisaggregation(conversion=)` now defaults to `None`,** the conversion from the
+- **`TemporalDisaggregation(conversion=)` now defaults to `None` (results change for stocks and rates),** the conversion from the
   low-frequency series' `Variable.measure`: a stock is disaggregated so its last month (or quarter) equals the value,
   a rate, index or ratio so its average does, where before every series was summed unless told otherwise. A series with
   no measure (and flows and counts) is still summed, so most calls are unchanged; `provenance.resolved["conversion"]`
@@ -580,51 +607,20 @@ how-to's numbers are unchanged.
   period `publication_lag` periods after its target (new setting, default 1: a quarter's outcome once the next
   quarter has ended), and rows are taken in the order of their days. The inverse-MSE and regression weights, the
   anchor weight (`anchor=`) and the guards (`guard_loss`, `guard_spread`) of combined nowcasts all change; backtests
-  whose origins are periods are unchanged, and `publication_lag` does not apply to them. In Forecast → Combine forecasts…, the
-  advanced **Publication lag** sets it; it shows only when a backtest chosen has days as origins, and the script
+  whose origins are periods are unchanged, and `publication_lag` does not apply to them. In Forecast → Evaluate → Combine
+  forecasts…, the advanced **Publication lag** sets it; it shows only when a backtest chosen has days as origins, and the script
   records it when it is not 1.
-- **The stationarity table's KPSS uses R's `ndiffs` lags (results change).** `stationarity_table` now gives KPSS
-  trunc(3 sqrt(n) / 13) Bartlett lags on the n periods tested at each difference, the rule of `forecast::ndiffs`
-  (checked in its source, `kpss_wrap` in R/unitRoot.R), instead of statsmodels' automatic choice, so its `"kpss"`
-  rule is ndiffs's as documented. With fewer lags the statistic is larger for persistent series (an AR(1) with
-  coefficient 0.9 and 120 periods: 2 lags against 5, statistic 0.42 against 0.27), so some series get one difference
-  more. `data.test("kpss", ...)` keeps its automatic lags.
-- **`dynamic_quantile` warns about gaps in the periods.** Its lagged hits are the rows before, so with hits indexed by
-  periods and one missing, the lags join periods that are not adjacent; it now says so (`UserWarning`, and
-  `details["calendar gaps"]`). The statistic is unchanged.
-- **The conformal summary lists the periods left out as runs** ("2020Q1 to 2020Q2, 2021Q3, 2023Q1"); periods that
-  were not consecutive were written as one range from the first to the last.
-- **At risk: a skewed-t fit no longer sticks where the previous period's ended.** `at_risk` starts each period's fit
+- **At risk: a skewed-t fit no longer sticks where the previous period's ended (results change; as in 0.1.0a30's
+  `growth_at_risk`).** `at_risk` starts each period's fit
   from the previous period's parameters; when those had reached the edge of their range (nu at 60), the search could
   not move, alpha ran to its bound and the period's quantiles were missed (on a simulated growth-at-risk series, 22 of
   160 periods at four quarters, one 5% quantile 0.18 above its target and its expected shortfall -1.06 against -3.33).
   The start is now kept off those edges; the fits match a fresh fit of the same quantiles. Periods that were affected
   get new skewed-t parameters, tail measures and term structures.
-- **At risk: `risk_bands` hold the mode** given with `mode=`, as the estimate does; the draws were fitted without it,
-  so the band could lie wholly away from the estimate.
 - **At risk: a regressor named like a generated coefficient name** (a series called `x1` beside an expression) no
   longer gives two coefficients the same name, which failed (`repeated terms`, or a shape error on a panel).
-- **`Predictive.fit` takes the levels in any order.** Given in descending order, each value was paired with the wrong
-  level and the distribution came out reflected.
-- **The quantile-weighted CRPS of a normal scores an outcome far in the tail where it fell.** `crps_normal(y, m, s,
-  weight=...)` (and a normal-density backtest's `crps left`, `crps right`, `crps centre` and `crps tails`) scored any
-  outcome more than 12 standard deviations out as if it were at 12: `crps_normal(15, 0, 1, weight="left")` and
-  `crps_normal(30, 0, 1, weight="left")` both gave 2.0495, against 2.5495 and 5.0495 by direct integration. Only such
-  outliers change.
-- **A probability backtest's PIT histogram counts a 1 forecast with probability exactly 0.** Its non-randomised PIT
-  is a point mass at 1, which was dropped, so the shares summed to less than 1.
-- **`conformal(exclude=)` takes a tuple of spans** as it takes a list of them (`exclude=(("2020Q1", "2020Q2"),
-  "2021Q3")`); it failed to parse. `kupiec` no longer reports a statistic of -0.0.
-- **The stationarity table no longer calls a series stationary with `alpha` below 0.01.** KPSS's p-value stops at
-  0.01 for any statistic beyond the 1% critical value, and `stationarity_table(..., alpha=0.005)` read that 0.01 as
-  not rejecting, so an I(2) series got d = 0. A p-value at the table's floor is now a rejection at any `alpha`.
-- **The new dialogs check their inputs before OK.** Estimate → At risk… and At-risk backtest… name a series or
-  regressor the data do not have, a period not of the data's frequency (or a start after the end), horizons below 1
-  and quantiles outside 0 to 1, and a backtest's model that is not an at-risk model; Data → Temporal
-  disaggregation… refuses Denton with more than one indicator and names series missing from the low- or
-  high-frequency data; and pymetrix-mixedfreq's four dialogs name unknown series and indicators, low-frequency data
-  that are not less frequent than the high-frequency data, more factors than indicators, and a multi-country VAR's
-  data that are not a panel. These were found only when the step ran.
+- **Data → Transform → Temporal disaggregation… checks its inputs before OK:** it refuses Denton with more than one
+  indicator and names series missing from the low- or high-frequency data, which were found only when the step ran.
 - **A project opens when a service it reads cannot be reached.** A step that reads from the network and whose data the
   project does not keep (a vintage read: `read_vintages`, Vintages from ALFRED…) is run again on opening; offline,
   with no cached answer, opening failed with the reader's error. The step is now kept not run, with a note naming the
@@ -637,29 +633,13 @@ how-to's numbers are unchanged.
 - **A table field's last cell keeps its commas.** A learner race reopened from History (or a table filled from a
   saved step) cut its settings at the first comma, so `alpha=[0.01, 0.1]` came back as `alpha=[0.01` and OK failed
   with "could not read the options". The last cell now keeps the rest of the row (`pymetrix.forms.table_rows`).
-- **A FRED series read with an API key carries its seasonal adjustment.** FRED's web service says whether a series
-  is seasonally adjusted (SA, SAAR or SSA) or not (NSA), and the series' `adjustment` now follows it; it was always
-  `nsa`. Read without a key, FRED's download says nothing of it, so the adjustment stays the default.
 - **A penalised fit with no residual degrees of freedom no longer fails.** An elastic net (or another penalised
   learner) keeping as many coefficients as observations, as in the early windows of a backtest with many regressors,
   raised `ZeroDivisionError` computing the standard error of the regression; that and the adjusted R-squared are now
   missing when the residual degrees of freedom are zero or fewer, and the backtest runs.
-- **Opening a project with a step pymetrix has removed** (the Growth at risk dialog's step or a recorded
-  `growth_at_risk` call, from 0.1.0a30) said the step needed pymetrix, "which is not installed", and the desktop
-  showed *Plugins needed*. It now says the step was removed in 0.1.0a31 and that `at_risk` replaces it, keeps it in
-  the History marked as not run (with the steps that need its result) and runs the rest; the desktop says so in a note,
-  *Steps no longer in pymetrix*. A script written from a project opened with steps kept unrun gives each one's own
-  reason (a missing plugin, a removed step, a result that could not be made), not always "its typed code is not
-  trusted".
-- **Too few low-frequency values for a regression method:** the refusal says how many periods the indicators cover
-  and that Denton needs only one (with an aggregation matrix it said "fewer than three", whatever the method).
-- **At risk: the interpolated fit's measures** (the Risk view, `risk()`, the relative entropies) took minutes for a
-  few dozen periods (515 s for 80); they take seconds, with the same values. Fitting the skewed t no longer prints
-  "overflow encountered in exp".
-- **A project reopened from its saved results** wrote `nbt.density_calibration(...)` (and the like) for a
-  forecast-evaluation step on a quantile bridge's nowcast backtest, a line that fails; it writes
-  `nbt.as_backtest()...`, as when the step ran.
-- **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
+- **A script written from a project opened with steps kept unrun gives each one's own reason** (a missing plugin, a
+  removed step, a result that could not be made), not always "its typed code is not trusted".
+- **The quantile-process plot's band uses the summary's critical values (the plot changes).** `QuantileProcess.plot()` drew each
   quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
   on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
   agree (slightly wider: 1.6500 rather than 1.6449 at 90% with 298 residual degrees of freedom). Checked against statsmodels'
@@ -673,7 +653,8 @@ how-to's numbers are unchanged.
   bare `HTTP 403 Forbidden`. With a FRED API key (`FRED_API_KEY`, `connectors.set_api_key("fred", ...)`, a key typed in
   Data → Get data… or one remembered in the keychain) `fred://` now always reads through FRED's official web service
   (`fred/series/observations`, and `fred/series` for the title, units, frequency, seasonal adjustment and last update,
-  kept as the series' `description`, `units` and `extra["fred"]`); a vintage (`?vintage=`) is ALFRED's real-time period
+  kept as the series' `description`, `units` and `extra["fred"]`, and the series' `adjustment` set from FRED's SA,
+  SAAR, SSA or NSA, where it was always `nsa`); a vintage (`?vintage=`) is ALFRED's real-time period
   of that day. The values, periods, frequency, missing values, sample limits, names, sources and vintages are the same
   as by the download. Without a key the download is still tried, and when FRED refuses it (HTTP 403, or an Access
   Denied page) `fred://` and Get data… raise `FredDownloadRefused`: FRED refused the anonymous download; get a free key
@@ -686,11 +667,7 @@ how-to's numbers are unchanged.
   schemes timed out (they can take minutes and then fail), Data → Get data… could not list the OECD's dataflows at
   all. It now says the service did not answer in time, and the dataflows are grouped by name as for a provider with
   no categories.
-- **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
-  queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
-  own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
-  PySide6 6.6 a plain function's queued call is posted elsewhere); what the app offers is unchanged.
-- **Diebold-Mariano on nowcast backtests allows for overlapping errors.** `scores()` and `compare()` ran the test with
+- **Diebold-Mariano on nowcast backtests allows for overlapping errors (results change).** `scores()` and `compare()` ran the test with
   horizon 1 at every number of days, so a forecast made in the quarter before its target (2 quarters ahead: with the
   default `days=(-180, 30)`, every day up to about 90 days before the quarter's end) ignored the overlap of
   consecutive quarters' errors. The test now uses h, the quarters ahead (at most, at that number of days): h − 1 lags
@@ -719,11 +696,7 @@ how-to's numbers are unchanged.
   code or an empty place for each of its 15 dimensions and writes under five years as `Y0T4`
   (`sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A.G.SH_DYN_MORT.242._T.Y0T4.........`). The guide, the how-to page on Get data
   and the tests use the new addresses, and the tests read the Bundesbank's, the ILO's and the UN's recorded answers.
-- **The live checks expect what the providers now publish:** the ILO's new dataflow; the UN's 15-dimension key, found
-  by searching for "SDG" (its dataflow is named "SDG Harmonized Global Dataflow"); Papua New Guinea's annual inflation
-  from the Pacific Data Hub, where Fiji has a single value in 2015-2020; the Bundesbank's structure's dimensions and
-  English title; and no units for the IMF's CPI, whose UNIT the IMF leaves empty.
-- **Minimum-RSS temporal disaggregation used the wrong criterion.** `chow-lin-minrss` and `litterman-minrss` chose rho
+- **Minimum-RSS temporal disaggregation used the wrong criterion (results change).** `chow-lin-minrss` and `litterman-minrss` chose rho
   by minimising the low-frequency residuals' plain sum of squares, u'u, a criterion no published method uses; on
   typical data it pushes rho to the bottom of its range (the help said "which often drives it to zero"). They now
   minimise the GLS-weighted sum of squares u'V^-1 u, as R's tempdisagg does: for Chow-Lin with V from the AR(1)
@@ -731,7 +704,8 @@ how-to's numbers are unchanged.
   new check against tempdisagg (below): on its test data the old criterion gave rho 0.000002 where tempdisagg's is
   0.7558. With soft constraints the scale of the residuals cannot be concentrated out, so there is no weighted RSS to
   minimise: `soft=` with a min-RSS method now needs a fixed `rho` (the dialog hides *soft* for these methods).
-- **`seasonal()`, `C()` and `fe()` in a disaggregation formula were dropped without a word.** `TemporalDisaggregation("y ~ x
+- **`seasonal()`, `C()` and `fe()` in a disaggregation formula were dropped without a word (results change: refused
+  where they were ignored).** `TemporalDisaggregation("y ~ x
   + seasonal()")` fitted `y ~ x`, and `fe(g)` also dropped the constant. They are now refused, with the reason:
   seasonal dummies aggregate to the constant (every year has each season once), so the seasonal pattern must come
   from the indicators or from Denton in seasonal differences; other dummies can be given as indicators (`step()`,
@@ -740,60 +714,7 @@ how-to's numbers are unchanged.
 - **A disaggregation's rho at the end of its search range, and a small sample, are in `provenance.warnings`.** The
   rho note was only in `provenance.messages` and the summary; a regression method fitted to fewer than 10
   low-frequency values now says the estimates are imprecise, in the warnings and the summary's notes.
-- **`pymetrix-mixedfreq`: the optimisers stopped short of the maximum** (regression, ECM and `AnnualTargetDFM`) on
-  flat likelihoods, at L-BFGS-B's default tolerances: on tempdisagg's two-indicator Chow-Lin case rho was 0.384
-  against the maximum at 0.391 (log likelihood 1.3e-4 lower), and the DFM's three-component example was 2.9e-4
-  short. A second, tightly toleranced run now starts from the first's optimum. Replication checks against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and
-  statsmodels' `DynamicFactorMQ` added (research/mixedfreq-replications.md).
-- **`bcrp://` quarterly series read without `start` were dated a century early.** BCRPData names quarters with
-  two-digit years ("Q1.12"); counted from the request's start, 1900, they became 1912Q1. With no start they are now
-  counted from a century ago (2012Q1).
-- **`boj://` fiscal years and fiscal halves.** An `ANNUAL(MAR)` series (the Tankan's fiscal years) failed with pandas'
-  "IncompatibleFrequency"; it is now a `Y-MAR` year (April to March), labelled as pandas labels it, by the year it
-  ends: the Bank's FY2023 (April 2023 to March 2024) appears as 2024, as the variable's description says. `SEMIANNUAL(SEP)` halves (April to September,
-  October to March) were dated from January and July, a quarter early.
-- **`treasury://auction_6w_bill` has its history before February 2025.** Fiscal Data files the six-week bill
-  auctions from October 2022 to 18 February 2025 as 42-day cash management bills, which the series left out; they
-  are now read with it (the variable's description says so). The irregular 42-day bills before October 2022 are not.
-- **Units of two rates series.** The extrapolation factor of `treasury://lt` was labelled "percent"; it is a
-  factor. A `bcrp://` series' units are now the parenthesis in its dataset's title, else the first in its name, not
-  the last (`PN38705PM` was "IPC"; it is "índice Dic.2021 = 100").
-- **`gsw://` leaves out the files' holidays.** The Board's files have a row with no values on holidays (1 January);
-  as `boj://` and `hkma://`, the days with no value in any series read are left out.
-- **Rates and markets: errors say what was wrong.** The Bank of Japan's refusals were shown as gzip bytes (it
-  compresses its error answers unasked); they are now read ("Nonexistent series code"). An unknown `ofr://` mnemonic
-  is a `SpecificationError` naming it, not a `ConnectionError`. `?vintage=` in a rates or emerging-markets address
-  (`nyfed://sofr?vintage=2024-01-01`) was ignored and the latest data returned; it is refused, as the keyword was.
-- **The vintage readers record the day asked.** `Dataset.read` of an `ecb-rtd://`, `oecd-rev://`, `boc-rt://`,
-  `ons-rt://` or `statcan-rt://` address with a vintage recorded the vintage it found as `meta.vintage["date"]`; it
-  now records the day asked there, as `bbk-rt://`, `fred://` and `VintageTable.to_dataset` do, and the vintage found
-  as `meta.vintage["resolved"]` (on `bbk-rt://` too). An ONS or OECD edition read in its own month is dated the day
-  it was read and later the month's end, so the edition found could replay as the month before; the day asked does
-  not.
-- **`read_vintages` takes `?vintage=`, `?start=` and `?end=` in a vintage address.** On the six new vintage schemes
-  they were ignored (every vintage and period came back) while `Dataset.read` honoured them; they are now the
-  arguments of the same names, and given both ways they must agree.
-- **The vintage readers' refusals.** An unknown `ecb-rtd://` or `oecd-rev://` series is a `NotFoundError` ("has no
-  series ..."), as on `bbk-rt://`, not "could not be read ... HTTP 404". A vintage that is not a day
-  (`?vintage=notadate`, or `vintages=["notadate"]`) is a `SpecificationError`, not pandas' `DateParseError`. A
-  `bbk-rt://` address of one release suggests the day that release is dated (a day-40 release: the first of the
-  next month), not the 28th of its month, which came before it.
-- **`statcan-rt://` reads under any locale.** Statistics Canada names its releases in English ("March 3, 2015"),
-  read with the locale's month names; the desktop app sets the system's locale, so on a German or French system
-  every `statcan-rt://` read failed with "is not a release of Statistics Canada". The names are now read as English.
-- **`ecb-rtd://`: units that could not be read are asked for again.** When the ECB's description of a series failed,
-  the cached copy kept no units, and every read from it for a day had empty units; a cached read now asks again.
-- **`pymetrix-mixedfreq`: `MultiCountryBVAR` names the countries it leaves out, and refuses mixed frequencies.** A
-  country with no period in which every variable is observed, or too few periods for the lags, was dropped without
-  a word; the summary's notes, the provenance (`left out`), `fit.dropped` and the refusal when fewer than two
-  remain now name each one and why. Countries whose data have different frequencies (one monthly, the others
-  quarterly) were pooled as if their lags meant the same; they are now refused.
-- **`pymetrix-mixedfreq`: `AnnualTargetDFM` refuses empty series and same-frequency data by name.** An indicator or
-  a component with no values in the sample, and low-frequency data at the indicators' own frequency, failed with
-  "the likelihood could not be evaluated at the starting values"; the refusal now names the series or the
-  frequencies. `MixedFrequencyRegression` and `MixedFrequencyECM` likewise refuse an indicator with no values
-  (it failed in the Kalman filter with "array must not contain infs or NaNs") and same-frequency data.
-  `MixedFrequencyBVAR`'s refusal for a series with no values names it too.
+- **`MixedFrequencyBVAR` names a series with no values** in its refusal.
 
 ### Validation
 
@@ -843,6 +764,17 @@ how-to's numbers are unchanged.
   independent quarterly GDP at current prices through `Constraints` (imports with a minus sign) and the fits'
   covariances, keeping every annual value; then chain-linked, where the components no longer add up and the identity
   is refused. See the package README.
+
+### Development
+
+- **The live checks expect what the providers now publish:** the ILO's new dataflow; the UN's 15-dimension key, found
+  by searching for "SDG" (its dataflow is named "SDG Harmonized Global Dataflow"); Papua New Guinea's annual inflation
+  from the Pacific Data Hub, where Fiji has a single value in 2015-2020; the Bundesbank's structure's dimensions and
+  English title; and no units for the IMF's CPI, whose UNIT the IMF leaves empty.
+- **The uncaught-error hook's tests no longer depend on the order the tests run in.** They ran the whole Qt event
+  queue, so an error left pending by an earlier test reached the hook under test; they now deliver only the hook's
+  own queued call. For that, the hook passes each error to the GUI thread through a slot on its own Qt object (on
+  PySide6 6.6 a plain function's queued call is posted elsewhere); what the app offers is unchanged.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
