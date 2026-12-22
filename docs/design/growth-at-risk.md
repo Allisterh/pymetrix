@@ -540,9 +540,9 @@ the first three are in scope for building.
      early periods rest on fewer series;
    - **signs** set by a named series (tighter conditions read as higher), not by the largest loading, so an index
      keeps its meaning between vintages;
-   - **LDA**: WP 19/36 says only that LDA "links financial variables with GDP growth during dimensionality
-     reduction" (verified). Its technical appendix and the IMF tool's code form the classes from GDP growth a year
-     ahead below a country-specific percentile, 0.3 by default (verified; phase 7, choice (gg)).
+   - **LDA**: WP 19/36 says only that LDA, unlike PCA, brings GDP growth into the reduction of the financial
+     variables (verified; paraphrased). Its technical appendix and the IMF tool's code form the classes from GDP growth
+     a year ahead below a country-specific percentile, 0.3 by default (verified; phase 7, choice (gg)).
 2. **A dynamic factor index, NFCI-style.** The Chicago Fed's NFCI is a dynamic factor of about a hundred weekly,
    monthly and quarterly indicators of risk, credit and leverage, estimated on an unbalanced panel. The ANFCI purges
    it of current economic conditions (Brave and Butters 2011, 2012 *(unconfirmed: chicagofed.org is refused here)*).
