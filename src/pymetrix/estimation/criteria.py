@@ -135,11 +135,13 @@ def r2(ssr: float, tss: float) -> float:
 
 
 def r2_adjusted(r2_value: float, n: float, df_resid: float, centred: bool) -> float:
-    return float(1 - (n - (1 if centred else 0)) / df_resid * (1 - r2_value))
+    """Missing with no residual degrees of freedom (a penalised fit keeping as many coefficients as observations)."""
+    return float(1 - (n - (1 if centred else 0)) / df_resid * (1 - r2_value)) if df_resid > 0 else float("nan")
 
 
 def se_regression(ssr: float, df_resid: float) -> float:
-    return float(np.sqrt(ssr / df_resid))
+    """Missing with no residual degrees of freedom."""
+    return float(np.sqrt(ssr / df_resid)) if df_resid > 0 else float("nan")
 
 
 def durbin_watson(u: np.ndarray, positions: np.ndarray | None = None, w: np.ndarray | None = None) -> float:

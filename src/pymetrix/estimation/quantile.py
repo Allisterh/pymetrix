@@ -44,28 +44,117 @@ if TYPE_CHECKING:
 __all__ = ["Quantile", "QuantileProcess", "quantile_lp", "quantile_process", "quantile_vcov"]
 
 
-def quantile_lp(y: Any, X: Any, q: float, R: Any = None, r: Any = None, bounds: Any = None) -> tuple[np.ndarray, float]:
-    """``(b, objective)``: argmin_b sum_t rho_q(y_t - x_t'b) subject to R b = r and lower <= b <= upper (``bounds``: one
-    (lower, upper) pair per coefficient, None for no bound), as the linear programme min q 1'u + (1 - q) 1'v s.t.
-    X b + u - v = y, u, v >= 0, with sparse blocks, solved by HiGHS."""
+def quantile_lp(y: Any, X: Any, q: float, R: Any = None, r: Any = None, bounds: Any = None,
+                penalty: Any = None) -> tuple[np.ndarray, float]:
+    """``(b, objective)``: argmin_b sum_t rho_q(y_t - x_t'b) + sum_j penalty_j |b_j| subject to R b = r and
+    lower <= b <= upper (``bounds``: one (lower, upper) pair per coefficient, None for no bound), as the linear programme
+    min q 1'u + (1 - q) 1'v + penalty's = s.t. X b + u - v = y, -s <= b <= s, u, v, s >= 0, with sparse blocks, solved
+    by HiGHS. ``penalty`` (one weight per coefficient, 0 for none) is Koenker's (2004) L1 penalty, as quantreg's
+    ``rq.fit.lasso`` with a vector lambda; the objective returned includes it. ``X`` may be a SciPy sparse matrix."""
     from scipy import optimize, sparse
 
     y = np.asarray(y, float)
-    X = np.asarray(X, float)
-    n, k = X.shape
-    c = np.r_[np.zeros(k), np.full(n, q), np.full(n, 1 - q)]
+    Xs = sparse.csr_matrix(X) if sparse.issparse(X) else sparse.csr_matrix(np.asarray(X, float))
+    n, k = Xs.shape
+    lam = np.zeros(k) if penalty is None else np.asarray(penalty, float).ravel()
+    if lam.shape != (k,) or np.any(lam < 0):
+        raise SpecificationError("penalty is one weight, 0 or more, per coefficient")
+    pen = np.flatnonzero(lam > 0)
+    m = len(pen)
+    c = np.r_[np.zeros(k), np.full(n, q), np.full(n, 1 - q), lam[pen]]
     eye = sparse.identity(n, format="csr")
-    A = sparse.hstack([sparse.csr_matrix(X), eye, -eye], format="csr")
+    A = sparse.hstack([Xs, eye, -eye, sparse.csr_matrix((n, m))], format="csr")
     b = y
     if R is not None and len(R):
         R = np.atleast_2d(np.asarray(R, float))
-        A = sparse.vstack([A, sparse.hstack([sparse.csr_matrix(R), sparse.csr_matrix((len(R), 2 * n))])], format="csr")
+        A = sparse.vstack([A, sparse.hstack([sparse.csr_matrix(R), sparse.csr_matrix((len(R), 2 * n + m))])], format="csr")
         b = np.r_[y, np.asarray(r, float)]
+    A_ub = b_ub = None
+    if m:  # b_j - s_j <= 0 and -b_j - s_j <= 0: s_j >= |b_j|
+        sel = sparse.csr_matrix((np.ones(m), (np.arange(m), pen)), shape=(m, k))
+        s = sparse.identity(m, format="csr")
+        gap = sparse.csr_matrix((m, 2 * n))
+        A_ub = sparse.vstack([sparse.hstack([sel, gap, -s]), sparse.hstack([-sel, gap, -s])], format="csr")
+        b_ub = np.zeros(2 * m)
     box = list(bounds) if bounds is not None else [(None, None)] * k
-    res = optimize.linprog(c, A_eq=A, b_eq=b, bounds=box + [(0, None)] * (2 * n), method="highs")
+    res = optimize.linprog(c, A_ub=A_ub, b_ub=b_ub, A_eq=A, b_eq=b, bounds=box + [(0, None)] * (2 * n + m), method="highs")
     if not res.success:
         raise ModelError(f"the quantile regression's linear programme failed: {res.message}")
     return np.asarray(res.x[:k], float), float(res.fun)
+
+
+PANEL_EFFECTS = ("dummies", "canay")
+
+
+def canay_effects(y: Any, X: Any, groups: Any) -> np.ndarray:
+    """Canay's (2011) first step: each group's fixed effect from the within (mean) regression, ybar_i - xbar_i'b."""
+    y = np.asarray(y, float)
+    X = np.asarray(X, float)
+    g = np.asarray(groups, int)
+    N = int(g.max()) + 1
+    count = np.maximum(np.bincount(g, minlength=N), 1).astype(float)  # an absent group: 0 / 1, masked by the caller
+    ym = np.bincount(g, y, minlength=N) / count
+    Xm = np.column_stack([np.bincount(g, X[:, j], minlength=N) for j in range(X.shape[1])]) / count[:, None] if X.shape[1] else np.zeros((N, 0))
+    if X.shape[1]:
+        beta = np.linalg.lstsq(X - Xm[g], y - ym[g], rcond=None)[0]
+    else:
+        beta = np.zeros(0)
+    return ym - Xm @ beta
+
+
+def panel_quantile_lp(y: Any, X: Any, groups: Any, q: float, fixed_effects: str = "dummies", penalty: float = 0.0,
+                      R: Any = None, r: Any = None, bounds: Any = None, shift: Any = None,
+                      n_groups: int | None = None) -> tuple[np.ndarray, np.ndarray, float]:
+    """``(b, effects, objective)``: a panel quantile regression y_it = a_i(q) + x_it'b(q) + u at quantile ``q``, with
+    ``groups`` the entity of each row (0, 1, ...). ``fixed_effects`` "dummies" solves one linear programme with a dummy
+    per entity (Koenker 2004 with no penalty, as quantreg's ``rq`` with ``factor(entity)``); with ``penalty`` > 0 the
+    design has a constant and every dummy, and the dummies' coefficients are shrunk towards zero by
+    ``penalty * sum_i |a_i|`` (Koenker 2004; ``rq.fit.lasso``). "canay" subtracts each entity's mean effect (Canay 2011's
+    first step, ``canay_effects``, or ``shift`` when given) and runs a pooled quantile regression with a constant.
+    ``effects`` are each entity's intercept at ``q`` (NaN for an entity with no rows, when ``n_groups`` counts it);
+    ``R b = r`` and ``bounds`` constrain ``b`` alone. quantreg's ``rq.fit.lasso`` minimises twice the check loss, so
+    its ``lambda`` is twice ``penalty``."""
+
+    y = np.asarray(y, float)
+    X = np.asarray(X, float)
+    g = np.asarray(groups, int)
+    n, k = X.shape
+    N = int(g.max()) + 1 if n_groups is None else int(n_groups)
+    present = np.bincount(g, minlength=N) > 0
+    b, a, obj = _panel_lp(y, X, g, N, q, fixed_effects, penalty, R, r, bounds, shift)
+    return b, np.where(present, a, np.nan), obj
+
+
+def _panel_lp(y: np.ndarray, X: np.ndarray, g: np.ndarray, N: int, q: float, fixed_effects: str, penalty: float, R: Any,
+              r: Any, bounds: Any, shift: Any) -> tuple[np.ndarray, np.ndarray, float]:
+    from scipy import sparse
+
+    n, k = X.shape
+    if fixed_effects not in PANEL_EFFECTS:
+        raise SpecificationError(f"fixed_effects is one of {', '.join(PANEL_EFFECTS)}; got {fixed_effects!r}")
+    D = sparse.csr_matrix((np.ones(n), (np.arange(n), g)), shape=(n, N))
+    Rk = None if R is None or not len(R) else np.atleast_2d(np.asarray(R, float))
+    box = list(bounds) if bounds is not None else [(None, None)] * k
+    if fixed_effects == "canay":
+        a = np.zeros(N)
+        if shift is None:
+            a[: int(g.max()) + 1] = canay_effects(y, X, g)
+        else:
+            a = np.asarray(shift, float)
+        Z = np.column_stack([np.ones(n), X])
+        RR = None if Rk is None else np.hstack([np.zeros((len(Rk), 1)), Rk])
+        coef, obj = quantile_lp(y - a[g], Z, q, RR, r, [(None, None), *box])
+        return coef[1:], coef[0] + a, obj
+    if penalty and penalty > 0:
+        Z = sparse.hstack([sparse.csr_matrix(np.column_stack([np.ones(n), X])), D], format="csr")
+        RR = None if Rk is None else np.hstack([np.zeros((len(Rk), 1)), Rk, np.zeros((len(Rk), N))])
+        lam = np.r_[np.zeros(1 + k), np.full(N, float(penalty))]
+        coef, obj = quantile_lp(y, Z, q, RR, r, [(None, None), *box, *[(None, None)] * N], penalty=lam)
+        return coef[1:1 + k], coef[0] + coef[1 + k:], obj
+    Z = sparse.hstack([sparse.csr_matrix(X), D], format="csr")
+    RR = None if Rk is None else np.hstack([Rk, np.zeros((len(Rk), N))])
+    coef, obj = quantile_lp(y, Z, q, RR, r, [*box, *[(None, None)] * N])
+    return coef[:k], coef[k:], obj
 
 
 def quantile_vcov(y: np.ndarray, X: np.ndarray, beta: np.ndarray, q: float, vcov: str = "robust", kernel: str = "epa",

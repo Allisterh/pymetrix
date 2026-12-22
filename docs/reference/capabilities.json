@@ -6,7 +6,7 @@
     "dialogs": 272,
     "groups": 20,
     "validated": 273,
-    "public_names": 831
+    "public_names": 833
   },
   "rows": [
     {
@@ -497,7 +497,7 @@
     "an exception or warning": 15,
     "course material (the guide plugin's case studies and How do I walkthroughs)": 11,
     "demo projects": 2,
-    "plugin plumbing": 15,
+    "plugin plumbing": 17,
     "session setting": 9,
     "the MCP server that gives agents the app's calls (an interface, not a function)": 1
   },

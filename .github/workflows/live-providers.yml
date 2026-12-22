@@ -36,7 +36,7 @@ jobs:
       fail-fast: false  # every provider is checked, whichever fails
       matrix:
         # the groups of checks/live/providers.py (python checks/live/run.py list), in the same order
-        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly]
+        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly, rates]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

@@ -1,0 +1,80 @@
+{
+"data": [
+{
+"record_date": "2026-12-01",
+"tot_pub_debt_out_amt": "40849591170710.37"
+},
+{
+"record_date": "2026-12-02",
+"tot_pub_debt_out_amt": "40850688793544.69"
+},
+{
+"record_date": "2026-12-03",
+"tot_pub_debt_out_amt": "40809295870885.48"
+},
+{
+"record_date": "2026-12-04",
+"tot_pub_debt_out_amt": "40807695225550.50"
+},
+{
+"record_date": "2026-12-07",
+"tot_pub_debt_out_amt": "40826839250853.76"
+},
+{
+"record_date": "2026-12-08",
+"tot_pub_debt_out_amt": "40826500329547.18"
+},
+{
+"record_date": "2026-12-09",
+"tot_pub_debt_out_amt": "40789040836956.48"
+},
+{
+"record_date": "2026-12-10",
+"tot_pub_debt_out_amt": "40806765587446.26"
+},
+{
+"record_date": "2026-12-11",
+"tot_pub_debt_out_amt": "40808018192972.59"
+},
+{
+"record_date": "2026-12-14",
+"tot_pub_debt_out_amt": "40813138718473.76"
+},
+{
+"record_date": "2026-12-15",
+"tot_pub_debt_out_amt": "40888775757971.03"
+},
+{
+"record_date": "2026-12-16",
+"tot_pub_debt_out_amt": "40863725428295.45"
+},
+{
+"record_date": "2026-12-17",
+"tot_pub_debt_out_amt": "40859375553777.73"
+}
+],
+"meta": {
+"count": 13,
+"labels": {
+"record_date": "Record Date",
+"tot_pub_debt_out_amt": "Total Public Debt Outstanding"
+},
+"dataTypes": {
+"record_date": "DATE",
+"tot_pub_debt_out_amt": "CURRENCY"
+},
+"dataFormats": {
+"record_date": "YYYY-MM-DD",
+"tot_pub_debt_out_amt": "$10.20"
+},
+"total-count": 13,
+"total-pages": 1
+},
+"links": {
+"self": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+"first": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000",
+"prev": null,
+"next": null,
+"last": "&page%5Bnumber%5D=1&page%5Bsize%5D=10000"
+}
+}
