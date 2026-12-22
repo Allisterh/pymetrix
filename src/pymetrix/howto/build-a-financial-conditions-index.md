@@ -39,7 +39,7 @@ Chicago Fed's NFCI, a dynamic factor of many indicators, follows.
 5. Estimate → Factors → Global index…, with Series: price_of_risk, Data: panel and Save as: world: the first
    principal component of the eight countries' price of risk.
 6. Estimate → VARs and local projections → At risk…, with Variable at risk: growth, Predictors: price_of_risk, leverage,
-   external, Data: panel, Horizons (periods): 1, 4, Estimated model: Interpolated (under Advanced settings) and Save as:
+   external, Data: panel, Horizons (periods): 1, 4, Distribution: Interpolated (under Advanced settings) and Save as:
    gar.
 7. The window: Summary is the common coefficients at each quantile, Contributions graph, h=1 the first country's
    lower-tail quantile split into what each index adds (bars) and its distance from average conditions (the line), and

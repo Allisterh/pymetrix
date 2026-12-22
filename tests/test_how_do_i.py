@@ -1339,7 +1339,7 @@ def test_nowcast_gdp_with_your_own_vintage_archive(ran):
 from pymetrix.howto.steps import DEFAULTS, STEPS, field_values, run_raw  # noqa: E402
 
 # what the pages say is under Advanced settings (Newton's Convergence and Refresh are, in the Solver settings section)
-ADVANCED = {"Maximum lags", "Other parameters", "Ordering", "Fallback", "Convergence", "Refresh", "Bootstrap draws", "Estimated model", "Keep each series' full history"}
+ADVANCED = {"Maximum lags", "Other parameters", "Ordering", "Fallback", "Convergence", "Refresh", "Bootstrap draws", "Distribution", "Keep each series' full history"}
 def _said(label: str, shown, text: str) -> None:
     """The page names the field as the dialog shows it: "Label: value", or "Label ticked"."""
     if shown is True:
