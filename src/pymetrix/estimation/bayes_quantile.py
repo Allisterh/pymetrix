@@ -83,11 +83,12 @@ def ald_gibbs(y: np.ndarray, X: np.ndarray, q: float, draws: int, burn: int, rng
 
 @dataclass(frozen=True)
 class BayesQuantile:
-    """Bayesian quantile regression at quantile ``q``: the asymmetric Laplace likelihood with a normal prior on the
-    coefficients, sampled by Kozumi and Kobayashi's Gibbs sampler (every step exact). The posterior means are the
-    coefficients; the draws give posterior intervals of the coefficients and of anything computed from them (an
-    at-risk model's predicted quantiles: ``at_risk(..., bayes=True)``). The asymmetric Laplace is a working
-    likelihood: the intervals are Bayesian under it, not frequentist standard errors."""
+    """Bayesian quantile regression at quantile ``q``, sampled by Kozumi and Kobayashi's Gibbs sampler.
+
+    The asymmetric Laplace likelihood with a normal prior on the coefficients; every step of the sampler is exact. The
+    posterior means are the coefficients; the draws give posterior intervals of the coefficients and of anything
+    computed from them (an at-risk model's predicted quantiles: ``at_risk(..., bayes=True)``). The asymmetric Laplace
+    is a working likelihood: the intervals are Bayesian under it, not frequentist standard errors."""
 
     maturity: ClassVar[str] = "beta"
     example: ClassVar[str] = """
