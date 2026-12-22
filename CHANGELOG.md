@@ -380,6 +380,9 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 
 ### Fixed
 
+- **A FRED series read with an API key carries its seasonal adjustment.** FRED's web service says whether a series
+  is seasonally adjusted (SA, SAAR or SSA) or not (NSA), and the series' `adjustment` now follows it; it was always
+  `nsa`. Read without a key, FRED's download says nothing of it, so the adjustment stays the default.
 - **A penalised fit with no residual degrees of freedom no longer fails.** An elastic net (or another penalised
   learner) keeping as many coefficients as observations, as in the early windows of a backtest with many regressors,
   raised `ZeroDivisionError` computing the standard error of the regression; that and the adjusted R-squared are now

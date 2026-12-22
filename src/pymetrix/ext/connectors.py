@@ -40,7 +40,7 @@ import pandas as pd
 from ..errors import SpecificationError
 from .._version import __version__
 from ..io.registry import Connector, register_reader
-from ..metadata import DatasetMeta, Variable, Vintage
+from ..metadata import Adjustment, DatasetMeta, Variable, Vintage
 from ..plugins import PluginInfo, add_plugin
 from . import safe_xml
 
@@ -391,6 +391,11 @@ def _fred_extras(info: Mapping[str, Any]) -> dict[str, Any]:
     return {"fred": {mine: str(info[theirs]) for mine, theirs in names.items() if info.get(theirs)}}
 
 
+# FRED's seasonal_adjustment_short: SA, SAAR (annual rate) and SSA (smoothed) are seasonally adjusted, NSA is not;
+# anything else (or a read without the key, which has no metadata) leaves the series' adjustment unset
+_FRED_ADJUSTMENT = {"SA": "sa", "SAAR": "sa", "SSA": "sa", "NSA": "nsa"}  # Adjustment values
+
+
 def read_fred(source: str, **kw: Any) -> Dataset:
     """``fred://ID1,ID2``; ``?vintage=YYYY-MM-DD`` gives the data as they were on that date (ALFRED); ``start=`` and
     ``end=`` (periods, e.g. 1990Q1) keep the periods between them: FRED's answer is the whole history, cut here.
@@ -425,6 +430,9 @@ def read_fred(source: str, **kw: Any) -> Dataset:
         if info:
             more = {"description": str(info.get("title") or ""), "units": str(info.get("units") or ""),
                     "extra": _fred_extras(info)}
+            adjustment = _FRED_ADJUSTMENT.get(str(info.get("seasonal_adjustment_short") or "").upper())
+            if adjustment:
+                more["adjustment"] = Adjustment(adjustment)
         variables[name] = Variable(name, label=sid, source=f"FRED, Federal Reserve Bank of St. Louis: {sid}{note}", source_key=sid,
                                    vintage=_vintage(released), retrieved=_now(), **more)
     if len(freqs) > 1:
