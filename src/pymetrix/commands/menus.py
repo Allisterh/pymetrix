@@ -103,7 +103,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         ("After estimation", ["CoefficientPlot", "QuantileProcessPlot", "Margins", "BootstrapIntervals", "ShapleyDecomposition"]),
     ],
     "Test": [
-        "RunTest", "TestEach", "FindBreaks", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", SEPARATOR,
+        "RunTest", "TestEach", "UnitRootTable", "FindBreaks", "InstrumentTests", "NonNestedTest", "OmittedVariablesTest", SEPARATOR,
         "Correlogram", "CrossCorrelogram", "SpectralAnalysis", "Johansen", "GregoryHansenTest", "VECMRestrictionTest", "ThresholdLinearityTest",
         "Hausman",
     ],
@@ -132,7 +132,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         "Forecast", "ConditionalForecast", SEPARATOR,
         "MakeRound", "AdjustRound", "MakeFanChart", "SaveRound", "CompareRounds", "RoundRevisions", "ScoreRound", SEPARATOR,
         # the evaluation of forecasts (in Forecast itself until 0.1.0a30)
-        ("Evaluate", ["RunBacktest", "PlotBacktests", "CombineForecasts", "CompareBacktests", "CompareManyForecasts",
+        ("Evaluate", ["RunBacktest", "PlotBacktests", "CombineForecasts", "RaceLearners", "CompareBacktests", "CompareManyForecasts",
                       "SuperiorPredictiveAbility", "EvaluateProbabilityForecasts", "DensityCalibration",
                       "EvaluateEarlyWarning"]), SEPARATOR,
         # where a nowcast starts: dialogs of Data → Real-time data and Estimate → Mixed frequency (which keep their own places)

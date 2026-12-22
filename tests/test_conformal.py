@@ -219,6 +219,65 @@ def test_against_mapie():
     np.testing.assert_allclose(ci.frame["upper"].to_numpy(), bounds[:, 1, 0], rtol=1e-10)
 
 
+@pytest.mark.reference("conformal", ref="hand calculation", what="expanding-window intervals: refits, scores, rank and bounds", tol="1e-10")
+def test_expanding_window_conformal_by_hand():
+    data = _data(120, 0)
+    fit = Equation(FORMULA).fit(data, span=(None, "1984Q4"))  # 100 periods: the last 25 calibrate, each refitted on all before it
+    ci = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, method="expanding")
+    frame = data.frame
+    A = np.column_stack([np.ones(120), frame["x1"], frame["x2"]])
+    y = frame["y"].to_numpy()
+    scores = np.array([abs(y[t] - A[t] @ np.linalg.lstsq(A[:t], y[:t], rcond=None)[0]) for t in range(75, 100)])
+    b = np.linalg.lstsq(A[:100], y[:100], rcond=None)[0]  # the fit itself
+    q = np.sort(scores)[_exact_rank(25, "0.2") - 1]
+    np.testing.assert_allclose(ci.scores.to_numpy(), scores, rtol=1e-10)
+    np.testing.assert_allclose(ci.frame["forecast"].to_numpy(), A[100:] @ b, rtol=1e-10)
+    np.testing.assert_allclose(ci.frame["lower"].to_numpy(), A[100:] @ b - q, rtol=1e-10)
+    np.testing.assert_allclose(ci.frame["upper"].to_numpy(), A[100:] @ b + q, rtol=1e-10)
+    assert ci.rank == 21 and ci.method == "expanding" and ci.training == ("1960Q1", "1978Q3")
+    summary = ci.summary()
+    assert summary.rows[1][0] == "first refit's periods" and "every period before it" in " ".join(summary.notes)
+    assert "one per calibration period" in ci.provenance.method["intervals"]["refits"]
+
+
+def test_expanding_window_refits_a_learner_on_every_period_before_each():
+    lgb = pytest.importorskip("lightgbm")
+    from pymetrix import LightGBM
+
+    data = _data(60, 3)
+    fit = Equation(FORMULA).fit(data, span=(None, "1972Q3"), method=LightGBM(trees=20, seed=2))  # 51 periods: 13 calibrate
+    ci = fit.conformal(data, ("1972Q4", "1974Q4"), 0.2, method="expanding")
+    X, y = data.frame[["x1", "x2"]].to_numpy(), data.frame["y"].to_numpy()
+
+    def direct(t):
+        return lgb.LGBMRegressor(n_jobs=1, deterministic=True, force_row_wise=True, verbosity=-1, n_estimators=20, learning_rate=0.05,
+                                 num_leaves=15, min_child_samples=10, subsample=0.8, subsample_freq=1, random_state=2).fit(X[:t], y[:t])
+
+    scores = [abs(y[t] - direct(t).predict(X[t:t + 1])[0]) for t in range(38, 51)]
+    np.testing.assert_allclose(ci.scores.to_numpy(), scores, rtol=1e-12)
+    np.testing.assert_array_equal(ci.frame["forecast"].to_numpy(), direct(51).predict(X[51:]))
+
+
+def test_excluded_periods_leave_the_calibration():
+    data = _data(120, 0)
+    fit = Equation(FORMULA).fit(data, span=(None, "1984Q4"))
+    full = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2)
+    out = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=("1980Q1", "1980Q4"))
+    assert list(out.scores.index.astype(str)) == [p for p in full.scores.index.astype(str) if not p.startswith("1980")]
+    np.testing.assert_allclose(out.scores.to_numpy(), full.scores.drop(full.scores.index[full.scores.index.year == 1980]).to_numpy())
+    assert out.rank == _exact_rank(21, "0.2") and out.excluded == ("1980Q1", "1980Q2", "1980Q3", "1980Q4")
+    assert out.provenance.method["intervals"]["excluded"] == list(out.excluded)
+    assert "Left out of the calibration" in " ".join(out.summary().notes)
+    listed = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=["1980Q1", ("1982Q1", "1982Q2")], method="expanding")
+    assert listed.excluded == ("1980Q1", "1982Q1", "1982Q2") and len(listed.scores) == 22
+    outside = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=("1965Q1", "1966Q4"))  # training periods: nothing to drop
+    assert outside.excluded == () and len(outside.scores) == 25
+    with pytest.raises(SpecificationError, match="every calibration period"):
+        conformal(fit, data, ("1985Q1", "1989Q4"), exclude=("1978Q1", "1984Q4"))
+    with pytest.raises(SpecificationError, match="a span"):
+        conformal(fit, data, ("1985Q1", "1989Q4"), exclude=[("1980Q1", "1980Q2", "1980Q3")])
+
+
 def test_errors():
     data = _data(60, 1)
     fit = Equation(FORMULA).fit(data, span=(None, "1969Q4"))
@@ -245,3 +304,10 @@ def test_the_dialog_records_a_call():
     assert "conformal(fit, data, ('1975Q1', '1979Q4'), method='aci', gamma=0.01)" in record.code
     result = session[record.outputs[0]]
     assert result.method == "aci" and [title for title, _ in sections(result)][:3] == ["Summary", "Graph", "Intervals"]
+    session.run(ConformalForecast("fit", "1975Q1", "1979Q4", method="expanding", exclude_start="1972Q1", name="expanding"))
+    code = session.history[-1].code
+    assert "method='expanding', exclude=('1972Q1', '1972Q1')" in code
+    replayed = dict(session.namespace) | {"fit": session["fit"], "data": data}
+    exec(code, replayed)
+    assert replayed["expanding"].excluded == ("1972Q1",) and replayed["expanding"].frame.equals(session["expanding"].frame)
+    assert ConformalForecast("fit", "1975Q1", "1979Q4", exclude_end="1972Q4").validate(session) == ["give the first period to leave out, or neither"]
