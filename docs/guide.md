@@ -853,7 +853,7 @@ ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
 (a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
-Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Compare backtests,
+Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
 In the app the data follow the work from one step to the next. **Next → Forecast…** on a
@@ -923,6 +923,11 @@ bt.encompasses(other, "gdp", 4)            # Harvey-Leybourne-Newbold
 
 combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, method="inverse_mse")
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
+anchored = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ar": ar_bt}, anchor="ar")   # shrunk towards the AR by the weight that did best so far
+guarded = combine_forecasts(many_bts, guard_loss=3, guard_spread=3)    # a member far worse so far, or far off at a date, is left out
+race = learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"))   # OLS, elastic net, forest, boosted trees, k-NN: backtested, ranked, pooled (Forecast → Evaluate → Learner race…)
+learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"), tune={"elastic net": {"l1_ratio": [0.2, 0.8]}})   # settings re-chosen at each origin
+race.summary(); race.best; race.combination; race.predict(data, ("2025Q1", "2025Q4"))
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
 ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)
@@ -1178,7 +1183,7 @@ eq = Equation("dgdp ~ dgdp[-1] + spread[-1] + pmi[-1] + dcredit[-1] + oil[-1]")
 eq.fit(data, method=Lasso())              # the penalty by time-series cross-validation
 eq.fit(data, method=Ridge(alpha=50))      # or given
 eq.fit(data, method=ElasticNet(l1_ratio=0.5)); eq.fit(data, method=Bagging())
-gb = eq.fit(data, method=GradientBoosting())     # also RandomForest, NeuralNetwork, NearestNeighbours
+gb = eq.fit(data, method=GradientBoosting())     # also RandomForest, NeuralNetwork, NearestNeighbours, PLS, BART
 gb.summary(); gb.importance()                    # cross-validated error; permutation importance
 gb.forecast(data, ("2025Q1", "2025Q4"), dynamic=True)
 backtest(gb, data, ("2015Q1", "2022Q4"), horizon=1)
@@ -2434,11 +2439,13 @@ MIDAS("gdp ~ ip", lags=12, high_lag=2)                 # as if only each quarter
 ### Nowcasting tools
 
 ```python
-from pymetrix.nowcast import combine, fill_edge, realign
+from pymetrix.nowcast import combine, cross_edge_fills, fill_edge, realign
 
 monthly.ragged_edge()                    # each series' last observation, release lag and publication day
 known = monthly.as_of("2025-02-15")      # what was known that day (from each series' release_lag)
 fill_edge(known, lags=2)                 # missing months forecast by AR(2), as bridge equations do
+known.fill_edge_cross()                  # or each from the series published that month, clipped to its range (IMFNow)
+cross_edge_fills(known)                  # how each cell was filled: regression, clipped, or the last published value
 realign(known)                           # each series moved so its last value is in the latest month
 
 bridge = Bridge("gy ~ gr + pmi").fit(quarterly, monthly)          # indicators averaged within quarters
@@ -2576,6 +2583,8 @@ first = nowcast_backtest(Bridge("gy ~ gr + pmi"), quarterly, monthly, "gy", quar
                          vintages={"gdpc1": gdp}, outturn="first")  # scored against each quarter's first release
 
 panel = apply_tcodes(panel, read_tcodes("fred-md.csv"))   # FRED-MD transformation codes 1-7
+st = stationarity_table(levels, log=True)                  # or choose them from the untransformed panel: ADF and KPSS by series and differences (Test → Stationarity table…)
+st.codes(); panel = st.apply(levels)                       # keep the codes in the script, so later runs transform the same way
 ```
 
 A factor model's `mask` sets chosen periods to missing before EM (a range for every series, a list of periods, or a
@@ -2805,7 +2814,7 @@ components as `gc: c_bridge; gi: i_bridge`), Next ▸ **Component nowcast…**, 
 Known gaps: [Nowcasting](known-gaps.md#nowcasting).
 **Estimate → Mixed frequency → Bridge equation…** and **Estimate → Mixed frequency → Dynamic factor model (nowcasting)…** in the app,
 and in **Data → Real-time data** the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
-(`known.fill_edge(lags=2)`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
+(`known.fill_edge(lags=2)`, or with Method cross `known.fill_edge_cross()`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
 (`nowcast.combine(...)` of bridge and dynamic factor models' nowcasts), **Nowcast backtest by release day…** and **Track a nowcast…**.
 **Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as its own place
 in Data → Real-time data or Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic

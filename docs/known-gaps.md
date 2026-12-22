@@ -448,7 +448,10 @@ an audit of the nowcasting workflow against central-bank practice):
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).
-- **Building large panels.** No table of stationarity tests for a panel (the transformation codes are there).
+- **Building large panels.** `stationarity_table` tests each series on its own (no panel unit-root tests such as
+  Im-Pesaran-Shin or CIPS), up to two differences, with ADF's lags by AIC and KPSS's automatic Bartlett lags (other
+  settings through `data.test` one series at a time); no seasonal unit roots; and no multiple-testing correction
+  across series.
 - **The bands.** The factor model's band leaves out the parameters' estimation error (it is the Kalman smoother's
   variance given the estimates); the bridge's leaves out the error in the AR coefficients that fill the missing
   months; all three are normal, unless made from past errors instead (`density.with_past_errors(backtest,
@@ -475,6 +478,10 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Weekly and daily data** enter as monthly means and a month-to-date series (`weekly_to_monthly`), not in their own
   frequency: no weekly factor model (statsmodels' model is monthly and quarterly only, and pymetrix has none of its
   own). One `high_lag` for all of a MIDAS model's indicators.
+- **Filling the edge from other series** (`fill_edge_cross`) is a point fill: no uncertainty for its cells (the
+  AR and VAR fills give one to the bridge's band), no bridge `fill="cross"` yet, and no helper comparing a nowcast
+  under the different fills (run it with each by hand). It regresses levels on levels as given, so trending series
+  should be transformed first.
 - **Model breadth.** No machine-learning MIDAS (sparse-group lasso).
 - **Component bridges** aggregate the components given, not the BEA's detailed series (a Fisher index of a few
   components differs from the published one at second order); inventories and net exports enter as growth rates
@@ -485,6 +492,10 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Forecasting and evaluation
 
+- **Anchored and guarded combinations** ([design note](design/combination-anchor-guards.md)): the anchor weight is
+  on a grid (no continuous weight); the spread guard's scale is the range of past outcomes, which loosens for a
+  trending level; `nowcast.combine` has neither (combine a `NowcastBacktest` through `as_backtest()`); a guarded
+  pool's density is the linear pool of the members kept.
 - **Forecast rounds** carry their own record (data end, judgement, notes, conditions) and a provenance: the
   forecast's own when it has one (a model `Solution`'s), otherwise the data the forecast started from (vintages, the
   rows up to the data end, a fingerprint). A VAR's or an equation's forecast is a dataset without the model's
@@ -570,13 +581,39 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Shrinkage and machine learning** need scikit-learn (`[ml]`); learners give no standard errors beyond one step
   ahead for dynamic forecasts that feed on themselves (LightGBM and XGBoost included: no early stopping, no
   categorical features). The settings search (`tune_learner`) is a full grid (no random or Bayesian search, no
-  nested cross-validation to correct the chosen error's optimism).
+  nested cross-validation to correct the chosen error's optimism; tuning inside the learner race, `tune=`, re-runs it
+  at every origin); its block bootstrap (`cv="block_bootstrap"`) is for regression learners only, not penalised
+  regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`;
+  IMFNow also rounds it up and keeps it between 4 and n/4, pymetrix rounds it as `np::b.star` does), and
+  scores periods next to the training blocks, so it is optimistic with persistent errors; IMFNow's held-out blocks
+  (`cv="block_holdout"`) keep training blocks off the scored periods, though not off later ones.
+- **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
+  with `vintages` one learner at a time), ranks at one horizon (by RMSE, or the mean CRPS or log score of the forecast
+  densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. The race's own
+  tuning with the block bootstrap (`tune_cv=`) uses the cube-root block, not `block="auto"`.
+  Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `workers`
+  cut it); the record judges the tuned learner honestly, but the search's own chosen errors (`race.tuning`) are
+  optimistic as in `tune_learner`. `workers` parallelises the searches only, not the learners' backtests.
+  A forecasting model in the race (`SARIMA`, exponential smoothing, the theta method) must forecast the equation's
+  left-hand side as written (derive a transformed outcome first), is never tuned, and its `predict` column holds
+  in-sample one-step predictions only (none for the theta method). The dialog offers the AR(1) only.
+- **Missing learners.** No Cubist, and partial least squares (`PLS`) is plain, not sparse. Cubist is GPL-3 and could
+  only be a separate plugin, not scheduled; sparse PLS has no library chosen
+  ([design note](design/pls-bart-cubist.md)). `PLS` gives no standard errors for its coefficients.
+- **BART** (`[bart]`, experimental, not in `[all]`): its posterior intervals (`uncertainty="simulation"`) use an
+  error variance estimated in sample, with nothing for breaks or misspecification, so they may be too narrow out of
+  sample (check a backtest's PITs); they are opt-in, the default staying the cross-validated RMSE. The learner race
+  ranks on point errors only. Paths that feed on their own lags are simulated one path at a time (seconds per origin with
+  hundreds of draws). It has no heteroskedastic or categorical-outcome variants, and its chains run on one thread.
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold
   cross-validation for cross-sections or panels; no SHAP values, conformal sets, dynamic forecasts or backtests of
   a classifier yet; probabilities are not recalibrated after the fit (the support vector classifier's Platt curve
   aside); and a cross-validation window whose training periods hold one class is skipped rather than scored.
 - **Conformal intervals** are for static (one-step) predictions: none for dynamic multi-step forecasts, whose errors
-  compound; the calibration periods are the end of the sample (no cross-conformal, jackknife+ or CV+); split
+  compound; the calibration periods are the end of the sample (no cross-conformal, jackknife+ or CV+;
+  `method="expanding"` refits once per calibration period on the periods before it, but keeps settings fixed in the
+  method, such as those `tune_learner` chose on the whole sample, and its pool of scores does not grow as the span's
+  outcomes arrive); split
   conformal's guarantee needs exchangeability, which time series rarely have, and adaptive conformal inference
   (`method="aci"`) guarantees coverage only on average over time, with the model fixed after the training periods
   (not refitted as outcomes arrive); a fit made with `where=` is estimated again on its span alone.

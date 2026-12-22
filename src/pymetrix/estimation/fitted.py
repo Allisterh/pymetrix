@@ -358,7 +358,8 @@ class FittedEquation(BackendResult):
         equation as a one-equation model (``Model.solve(draws=...)``): ``draws`` paths (1,000 unless given), errors
         drawn ``"normal"`` or ``"bootstrap"`` (the residuals resampled: ``pymetrix.bootstrap``'s residual kind, for the
         shocks only), and with ``coefficients`` the coefficients drawn from their normal approximation once a path (not
-        re-estimated: ``bootstrap(...)`` bootstraps the coefficients); the interval is then the draws' quantiles, the same each time for a ``seed`` (0 unless
+        re-estimated: ``bootstrap(...)`` bootstraps the coefficients; a fit without their covariance, such as ``Ridge``,
+        ``Lasso`` or ``ElasticNet``, draws the shocks only); the interval is then the draws' quantiles, the same each time for a ``seed`` (0 unless
         given; ``None`` for fresh draws). The forecast is then still the deterministic path, every future shock zero:
         with a transformed left-hand side such as ``log(y)`` that is about the median of the level, not its mean,
         which the ``mean`` column gives (the draws' mean); ``meta.extra`` records which.

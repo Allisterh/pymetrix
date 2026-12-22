@@ -2941,6 +2941,19 @@ add_topic("learner-tuning", "Searching a learner's settings", """
     epsilon and gamma of a support vector machine) and judge the tuned learner on periods the search did not see: a
     sample held back, or a backtest whose every origin refits it. In code: `tune_learner`; in the app: Estimate →
     Machine learning → Settings search….
+
+    Expanding windows score each combination on few, late periods. Two resamplings use the whole sample instead,
+    keeping runs of neighbouring periods together so that their dependence is kept: the circular block bootstrap
+    (`block_bootstrap_splits`: each draw strings blocks together and scores the periods it left out) and held-out
+    blocks (`block_holdout_splits`: each draw holds out a few blocks and trains on the rest, the resampling of the
+    IMF's IMFNow). The block length is a number of periods, the cube root of the sample, or the Politis-White
+    length (in IMFNow's version, at least 4 and at most a quarter of the sample).
+
+    A learner race (`learner_race`; Forecast → Evaluate → Learner race…) backtests several learners, by default
+    `default_learners` (least squares, the elastic net, a random forest, boosted trees and nearest neighbours), over
+    the same origins, ranks them, and pools them; it can search each learner's settings at every origin with any of
+    these resamplings. A Bayesian learner's posterior draws (`posterior_draws`, for BART) give its forecast
+    densities, so the race can rank learners by CRPS or log score as well as by RMSE.
     """, ("Hastie, T., Tibshirani, R. and Friedman, J. (2009). The Elements of Statistical Learning, 2nd ed., chapter 7, \"Model "
           "assessment and selection\". Springer. doi:10.1007/978-0-387-84858-7",
           "Bergmeir, C. and Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. Information "
