@@ -336,13 +336,15 @@ class AtRiskScenarios(Command):
     name: str = "atrisk_scenarios"
 
     def _covariance(self) -> Any:
+        from ..errors import SpecificationError
+
         text = self.covariance.strip()
         if not text or text == "sample":
             return "sample"
         out = {}
         for part in [p.strip() for p in text.split(",") if p.strip()]:
             if ":" not in part:
-                raise ValueError(f"the covariance is 'sample' or standard deviations as 'name: value'; got {part!r}")
+                raise SpecificationError(f"the covariance is 'sample' or standard deviations as 'name: value'; got {part!r}")
             key, value = (t.strip() for t in part.split(":", 1))
             out[key] = float(value)
         return out
