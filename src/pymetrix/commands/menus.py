@@ -94,7 +94,7 @@ MENU_LAYOUT: dict[str, list[Any]] = {
         ("VARs and local projections", ["FitVAR", "FitPanelVAR", "FitPanelMeanGroup", "FitFAVAR", "FitBVARSV", "FitTVPVAR",
                                         "FitMSVAR", "FitQuantileVAR", "FitVARMA", SEPARATOR,
                                         "FitVECM", "FitCointegratingRegression", SEPARATOR,
-                                        "FitLocalProjection", "FitAtRisk", "BacktestAtRisk", "AtRiskScenarios", SEPARATOR,
+                                        "FitLocalProjection", "FitAtRisk", "BacktestAtRisk", "BenchmarkAtRisk", "AtRiskScenarios", SEPARATOR,
                                         "IdentifyStructuralVAR", "ProxySVARCommand", "ImpulseResponse", "GeneralisedImpulseResponses", "VarianceDecomposition",
                                         "HistoricalDecomposition", SEPARATOR,
                                         "VARLagOrder"]),

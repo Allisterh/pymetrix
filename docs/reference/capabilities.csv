@@ -104,6 +104,7 @@ Transformations & seasonal adjustment,SeasonalAdjust,dialog,Data → Seasonal ad
 Transformations & seasonal adjustment,WeeklyToMonthly,dialog,Estimate → Weekly to monthly…,
 Single equations & tests,ARCH,class,tests registry (pymetrix),
 Single equations & tests,bai_perron,function,pymetrix,yes
+Single equations & tests,BayesQuantile,class,pymetrix,
 Single equations & tests,Bootstrap,class,pymetrix,
 Single equations & tests,BreuschGodfrey,class,tests registry (pymetrix),
 Single equations & tests,BreuschPagan,class,tests registry (pymetrix),
@@ -747,7 +748,8 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",TranslateEViewsProgram,dialog,File → Translate EViews program…,
 (none),global_index,function,pymetrix,yes
 (none),partitions,function,pymetrix,yes
-(none),ScenarioDensity,class,pymetrix,
+(none),ScenarioDensity,class,pymetrix,yes
 (none),AtRiskScenarios,dialog,Estimate → At-risk scenarios…,
+(none),BenchmarkAtRisk,dialog,Estimate → At-risk benchmark…,
 (none),BuildGlobalIndex,dialog,Estimate → Global index…,
 (none),BuildPartitions,dialog,Estimate → Financial conditions indices…,

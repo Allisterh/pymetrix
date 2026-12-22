@@ -133,7 +133,29 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
 - (z) **Panels: one entity's scenarios** (`entity=`), as the other measures are; a scenario across every entity at once
   is left until asked for.
 
-## The question
+**Phase 6 implementation choices (22 December 2026, for the owner to confirm).**
+
+- (aa) **One entry point for benchmarks**, `AtRisk.benchmark(data, origins, kind=)`, so a benchmark always forecasts
+  the model's own target, at its horizons, from its predictors, backtested as `backtest` is; the BVAR-SV's is also
+  `BVARSV.backtest` for any VAR. The outlier and fat-tail BVAR variants stay out (section 9).
+- (bb) **The GARCH benchmark is a direct regression per horizon**, the quantile regressions' design, with GARCH errors;
+  the origin's row is h rows past the last known error, so its error is simulated through the variance recursion
+  (not the one-step quantile times a standard error, which understates the tails beyond one step).
+- (cc) **Forecasts from draws are an `Empirical` distribution** (renamed from section 9's `Predictive("draws")`, since
+  `Draws` is the posterior-draws class): the order statistics, Acerbi-Tasche shortfall, the sample CRPS, a Silverman
+  kernel density for the log score.
+- (dd) **A quantile score**, `loss="quantile"`, added to the comparisons: the tick loss of the `tau` quantile is the
+  proper score for a quantile forecast, so Diebold-Mariano and Giacomini-White on it test the tail itself.
+- (ee) **Bayesian quantile regression as its own method**, `BayesQuantile`, rather than `Quantile(method="bayes")`:
+  its fit is a `FittedBayesEquation` (posterior table, R-hat, ESS, draws), like the other Bayesian equations. It
+  samples sigma (Kozumi and Kobayashi's scaled version; bayesQR's `normal.approx=FALSE`). bayesQR agrees at the 0.05 and
+  0.9 quantiles, but at the median its sigma is half the asymmetric Laplace's estimate and its spread two thirds of the
+  exact marginal posterior's (checked by Metropolis), so the median's reference is the exact posterior.
+- (ff) **`at_risk(..., bayes=True)` keeps the posterior draws where the bootstrap's go** (at most 1,000, evenly spaced),
+  so `bands`, `coefficient_bands` and `risk_bands` work unchanged; the levels' posteriors are separate and paired by
+  draw. Its backtest refits each level by one chain's posterior mean. Panels are left until asked for.
+
+
 
 Growth at risk, from Adrian, Boyarchenko and Giannone (2019, "ABG"), turned the question "what will growth be?"
 into "how bad could it be, given today's financial conditions?". Quantile regressions of future growth on a

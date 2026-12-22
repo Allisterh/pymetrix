@@ -88,6 +88,7 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
     "FittedDynamicFactor": (("Combine nowcasts…", "CombineNowcasts", "models", "estimate"),
                             ("Nowcast with bands…", "NowcastBands", "model", "estimate")),
     "AtRisk": (("At-risk backtest…", "BacktestAtRisk", "model", "forecast"),
+               ("At-risk benchmark…", "BenchmarkAtRisk", "model", "forecast"),
                ("At-risk scenarios…", "AtRiskScenarios", "model", "forecast")),
     "FittedQuantileBridge": (("Quantile nowcast and growth at risk…", "NowcastQuantiles", "model", "estimate"),
                              ("Nowcast backtest by release day…", "BacktestNowcasts", "model", "estimate")),

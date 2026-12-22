@@ -30,6 +30,13 @@ density are the weighted sums of the components'; the distribution function is t
 spline through its values at up to 4,001 points spread as the components' quantiles are, with the density as slopes, and its quantiles are the spline inverted (with
 Newton steps), its expected shortfall the partial mean c F(c) - int F below the quantile c by the spline's
 antiderivative, and its moments from the components' raw moments. It has the same methods as ``Predictive``.
+
+**Empirical.** ``Empirical`` is the predictive distribution of a simulation (a Bayesian VAR's predictive draws, a GARCH
+model's simulated paths): the empirical distribution of the draws, with the same methods. Its quantiles are the
+order statistics joined linearly (numpy's default); its expected shortfall the mean of the lowest share p of the
+draws, the boundary draw counted in part (Acerbi and Tasche 2002), its longrise the same in the upper tail; its
+distribution function and PIT the share of draws below (ties counted as half); its CRPS the sample formula, mean |x -
+y| - mean |x - x'| / 2; its density, log score and mode from a Gaussian kernel density (Silverman's bandwidth).
 """
 
 from __future__ import annotations
@@ -44,7 +51,7 @@ from scipy.special import gammaln, stdtr
 
 from ..errors import SpecificationError
 
-__all__ = ["KINDS", "Mixture", "Predictive", "fit_skewnormal", "fit_skewt", "skewnormal_pdf", "skewt_cdf", "skewt_longrise", "skewt_moments",
+__all__ = ["KINDS", "Empirical", "Mixture", "Predictive", "fit_skewnormal", "fit_skewt", "skewnormal_pdf", "skewt_cdf", "skewt_longrise", "skewt_moments",
            "skewt_pdf", "skewt_quantiles", "skewt_shortfall"]
 
 KINDS = ("skewt", "skewnormal", "normal", "interpolated")
@@ -756,3 +763,109 @@ class Mixture:
 
     def __repr__(self) -> str:
         return f"<Mixture {self.describe()}>"
+
+
+@dataclass(frozen=True, eq=False)
+class Empirical:
+    """A predictive distribution given by simulated draws: their empirical distribution, with the methods of
+    ``Predictive`` (the density, log score and mode from a Gaussian kernel density)."""
+
+    values: np.ndarray = field(repr=False)
+    _cache: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+    kind = "draws"
+    params: tuple[float, ...] = ()
+    names: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        x = np.asarray(self.values, float).ravel()
+        x = np.sort(x[np.isfinite(x)])
+        if len(x) < 2:
+            raise SpecificationError("a predictive distribution from draws needs at least two finite draws")
+        object.__setattr__(self, "values", x)
+
+    @property
+    def n(self) -> int:
+        return len(self.values)
+
+    def _kde(self) -> Any:
+        if "kde" not in self._cache:
+            from scipy import stats as sps
+
+            x = self.values
+            if np.ptp(x) == 0:
+                raise SpecificationError("the draws are all equal: they have no density")
+            self._cache["kde"] = sps.gaussian_kde(x, bw_method="silverman")
+        return self._cache["kde"]
+
+    def quantile(self, level: Any) -> Any:
+        """The draws' quantiles (order statistics joined linearly)."""
+        q = np.quantile(self.values, np.asarray(level, float))
+        return float(q) if np.ndim(level) == 0 else q
+
+    def cdf(self, x: Any) -> Any:
+        """The share of draws below x, ties counted as half."""
+        v = np.asarray(x, float)
+        out = (np.searchsorted(self.values, v, "left") + np.searchsorted(self.values, v, "right")) / (2 * self.n)
+        return float(out) if np.ndim(x) == 0 else out
+
+    def pdf(self, x: Any) -> Any:
+        """A Gaussian kernel density of the draws (Silverman's bandwidth)."""
+        out = self._kde()(np.atleast_1d(np.asarray(x, float)))
+        return float(out[0]) if np.ndim(x) == 0 else out
+
+    def _tail(self, p: float, upper: bool) -> float:
+        if not 0 < p < 1:
+            raise SpecificationError(f"a tail level is between 0 and 1; got {p}")
+        x = self.values[::-1] if upper else self.values
+        n = self.n
+        k = int(np.floor(n * p))
+        total = x[:k].sum() + (n * p - k) * (x[k] if k < n else 0.0)
+        return float(total / (n * p))
+
+    def shortfall(self, level: float = 0.05) -> float:
+        """The mean of the lowest ``level`` share of the draws (the boundary draw counted in part)."""
+        return self._tail(float(level), False)
+
+    def longrise(self, level: float = 0.05) -> float:
+        """The mean of the highest ``level`` share of the draws."""
+        return self._tail(float(level), True)
+
+    def moments(self) -> dict[str, float]:
+        """The draws' mean, standard deviation, skewness and kurtosis (as moments of their empirical distribution)."""
+        x = self.values
+        m = float(x.mean())
+        dev = x - m
+        var = float(np.mean(dev**2))
+        return {"mean": m, "sd": float(np.sqrt(var)), "skewness": float(np.mean(dev**3) / var**1.5) if var > 0 else float("nan"),
+                "kurtosis": float(np.mean(dev**4) / var**2) if var > 0 else float("nan")}
+
+    def mode(self) -> float:
+        """The kernel density's highest point, on a grid of 4,001 points."""
+        grid = np.linspace(self.values[0], self.values[-1], 4001)
+        return float(grid[int(np.argmax(self.pdf(grid)))])
+
+    def crps(self, y: float) -> float:
+        """The sample CRPS: mean |x - y| - mean |x - x'| / 2."""
+        from .density import crps_sample
+
+        return crps_sample(float(y), self.values)
+
+    def log_score(self, y: float) -> float:
+        return float(np.log(max(float(self.pdf(y)), 1e-300)))
+
+    def pit(self, y: float) -> float:
+        return float(self.cdf(y))
+
+    def sample(self, n: int, seed: int = 0) -> np.ndarray:
+        """``n`` draws, with replacement, from these."""
+        from .._random import generator
+
+        return generator(seed).choice(self.values, size=int(n), replace=True)
+
+    def describe(self) -> str:
+        m = self.moments()
+        return f"{self.n} draws: mean {m['mean']:.4g}, sd {m['sd']:.4g}"
+
+    def __repr__(self) -> str:
+        return f"<Empirical {self.describe()}>"

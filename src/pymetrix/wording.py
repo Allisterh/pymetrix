@@ -1173,7 +1173,7 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
              "encompassing": "forecast encompassing", "anderson_rubin": "Anderson-Rubin", "anderson_rubin_set": "Anderson-Rubin confidence set",
              "conditional_lr": "conditional likelihood ratio (Moreira)", "conditional_lr_set": "conditional likelihood ratio confidence set", "tf_interval": "tF interval (one instrument)",
              "stock_wright": "Stock-Wright S", "c_test": "C test", "j": "J test (Davidson-MacKinnon)", "cox": "Cox test (Pesaran)"},
-    "loss": {"lin-lin": "lin-lin (asymmetric)", "linex": "linex", "crps": "CRPS", "squared_error": "squared error",
+    "loss": {"lin-lin": "lin-lin (asymmetric)", "linex": "linex", "quantile": "quantile score (at tau)", "crps": "CRPS", "squared_error": "squared error",
              "absolute_error": "absolute error"},
     "conversion": {"sum": "sum (flows)", "average": "average (rates)", "first": "first", "last": "last"},
     "weights": {"exp_almon": "exponential Almon", "beta": "beta", "unrestricted": "unrestricted", "optimal": "optimal",

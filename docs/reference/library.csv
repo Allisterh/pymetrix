@@ -74,7 +74,7 @@ scipy,scipy.stats.f.isf,and 1 internal helper,estimation.weak_iv_robust.ar_criti
 scipy,scipy.stats.f.sf,BreuschGodfrey (tests) (run); FirstStage (tests) (run); Granger (tests) (run); Wald (tests) (run); omitted_variables; terasvirta; and 5 internal helpers,estimation.methods.restriction_test; estimation.weak_iv_robust.ar_test; proxy.first_stage; stats.equation_tests._f_result; vintages._ols
 scipy,scipy.stats.gamma.logpdf,and 1 internal helper,estimation.priors.Gamma.logpdf
 scipy,scipy.stats.gamma.ppf,and 1 internal helper,estimation.priors.quantile
-scipy,scipy.stats.gaussian_kde,Posterior (plot); and 1 internal helper,stats.density.log_score_sample
+scipy,scipy.stats.gaussian_kde,Posterior (plot); and 2 internal helpers,stats.density.log_score_sample; stats.predictive.Empirical._kde
 scipy,scipy.stats.gennorm.ppf,and 1 internal helper,estimation.timeseries.std_ppf
 scipy,scipy.stats.invgamma.logpdf,and 1 internal helper,estimation.priors.InvGamma.logpdf
 scipy,scipy.stats.invgamma.ppf,and 1 internal helper,estimation.priors.quantile

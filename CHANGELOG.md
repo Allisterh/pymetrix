@@ -4,6 +4,16 @@
 
 ### Added
 
+- **At-risk benchmarks and Bayesian quantile regression (growth at risk, phase 6).** `AtRisk.benchmark(data, origins,
+  kind=)` backtests a benchmark on the model's target, predictors and horizons: `"garch"`, a location-scale regression
+  with skewed-t GARCH errors whose predictive distribution is simulated, or `"bvar-sv"`, a BVAR with stochastic
+  volatility re-estimated at each origin. `FittedBVARSV` gains `predictive_draws` (paths with the volatilities carried
+  on along their random walks) and `predictive`, and `BVARSV` a `backtest`. Forecasts from draws are kept as
+  `pymetrix.stats.predictive.Empirical`. `Backtest.losses` and `compare` take `loss="quantile"` (the tick loss of the
+  `tau` quantile), the test of an at-risk forecast's tail. `BayesQuantile` is Bayesian quantile regression
+  (asymmetric Laplace, Kozumi and Kobayashi's Gibbs sampler, bayesQR's prior), a method of any linear equation, and
+  `at_risk(..., bayes=True)` uses it, with bands from the posterior. Dialogs: Estimate → VARs and local projections →
+  At-risk benchmark…; Bayesian quantile regressions under Advanced in At risk….
 - **At-risk scenarios (growth at risk, phase 5).** `AtRisk.scenario(shift=, scale=, set=)` holds the quantile
   regressions' coefficients, moves the conditions at one period (an addition, the IMF tool's X(1 + s), or a value or
   another model's path) and fits the distribution again, returning a `ScenarioDensity`: the measures by horizon, the

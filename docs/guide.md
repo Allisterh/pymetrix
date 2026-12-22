@@ -3072,6 +3072,37 @@ scenarios, and its Densities tabs overlay the distributions. In the app: **Estim
 At-risk scenarios…** (Next ▸ from an at-risk result), scenarios typed as `tight: nfci + 1; imf: nfci * 1.5; held:
 nfci = 0`.
 
+### Benchmarks and Bayesian quantile regression
+
+```python
+model = gar.backtest(data, ("2005Q1", "2019Q4"))
+garch = gar.benchmark(data, ("2005Q1", "2019Q4"))                    # location-scale regression, skewed-t GARCH errors
+bvar = gar.benchmark(data, ("2005Q1", "2019Q4"), kind="bvar-sv", lags=2)   # a BVAR with stochastic volatility
+model.compare(garch, "g", 1, loss="quantile", tau=0.05)               # the 5% quantile's tick loss: the lower tail
+model.compare(bvar, "g", 4, loss="crps"); garch.density_accuracy()
+gb = at_risk(data, "g", ["nfci"], bayes=True)                          # Bayesian quantile regressions: posterior bands
+gb.bands(4); gb.risk_bands(4)
+```
+
+`benchmark` forecasts the model's target, at its horizons, from the same predictors by another model, backtested as
+`backtest` is (expanding or rolling, re-estimated at each origin). `kind="garch"` regresses the target on the
+predictors with GARCH(`arch`, `garch`) errors (`asym` GJR terms; `dist` Hansen's skewed t by default), so only the
+mean and scale move; the origin's target is h rows past the last known error, so the variance recursion is run on and
+the errors drawn (`draws`, 2,000). `kind="bvar-sv"` is `BVARSV([outcome, *predictors], lags)` re-estimated by its
+Gibbs sampler at each origin (`draws`, `burn`; seconds per origin), its predictive distribution from paths simulated
+with the volatilities carried on along their random walks (`FittedBVARSV.predictive_draws`, `predictive`). Each row
+keeps its distribution (`pymetrix.stats.predictive.Empirical`: quantiles, shortfall, CRPS and PIT of the draws, a
+kernel density for the log score). `Backtest.losses` and `compare` take `loss="quantile"` with `tau`: the tick loss of
+each forecast's `tau` quantile.
+
+`bayes=True` (or `bayes=BayesQuantile(draws=, burn=, chains=, prior_sd=, seed=)`) estimates each quantile regression by
+`BayesQuantile`, Kozumi and Kobayashi's Gibbs sampler for the asymmetric Laplace likelihood with bayesQR's prior
+(coefficients N(0, 100), sigma IG(0.01, 0.01)); the coefficients are the posterior means and `bands`,
+`coefficient_bands` and `risk_bands` use up to 1,000 posterior draws instead of a bootstrap. The asymmetric Laplace is a
+working likelihood: the bands are Bayesian under it, not frequentist intervals. `BayesQuantile` is also a method of
+any linear equation: `Equation("y ~ x").fit(data, method=BayesQuantile(q=0.05))`. In the app: **Estimate → VARs and
+local projections → At-risk benchmark…**, and **Bayesian quantile regressions** under Advanced in **At risk…**.
+
 ### Financial conditions indices
 
 ```python

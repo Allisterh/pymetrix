@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-507 checks of 278 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+512 checks of 279 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -27,6 +27,8 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | atRisk 0.2.0's recorded skewed-t fits (data_param_histo_US), quantiles by sn's qst | the skewed t matched to 5/25/75/95% quantiles | 1e-6 | `tests/test_at_risk.py::test_atrisks_recorded_fits_are_recovered_from_their_quantiles` |  |
 | `at_risk` | statsmodels QuantReg | quantile projections | 1e-6 | `tests/test_at_risk.py::test_the_projections_against_quantreg_and_by_construction` |  |
 | `at_risk` | R sn 2.1.3 (qst, pst, st.cumulants) at atRisk 0.2.0's recorded fits | quantiles, distribution function, shortfall, longrise, moments | 1e-6 | `tests/test_at_risk.py::test_the_skewed_t_against_sn_at_atrisks_recorded_fits` |  |
+| `at_risk` | R bayesQR 2.4 (normal.approx=FALSE), 100,000 draws | posterior means and standard deviations of the coefficients and sigma at the 0.05 and 0.9 quantiles | 0.02 (means), 6% (sds) | `tests/test_at_risk_benchmarks.py::test_bayesian_quantile_regression_matches_bayesqr` |  |
+| `at_risk` | by construction: the GARCH(1, 1) and GJR variance recursions | the benchmark's simulated errors one and two steps on | 1e-12 | `tests/test_at_risk_benchmarks.py::test_garch_error_simulation_is_the_variance_recursion` |  |
 | `at_risk` | by construction | panel at risk: each entity's quantiles from the common coefficients and its effects | 1e-10 | `tests/test_at_risk_panel.py::test_each_entity_quantiles_are_the_common_slope_plus_its_effect` |  |
 | `at_risk` | R quantreg 6.1 rq(y ~ x + z + factor(entity) - 1, method = 'br') | panel quantile regressions with entity dummies | objective 1e-8 relative; coefficients 1e-6 where unique | `tests/test_at_risk_panel.py::test_entity_dummies_against_quantreg` |  |
 | `at_risk` | R pqrfe 1.3 pqr(effect = 'fixed') | panel quantile regressions with fixed effects | objective no worse, within 1e-3 relative; common coefficients 0.05 | `tests/test_at_risk_panel.py::test_fixed_effects_against_pqrfe` |  |
@@ -49,6 +51,8 @@ Each row is one test that checks an estimator or function against something outs
 | `bai_perron` | ruptures 1.1.10 Dynp (linear-regression cost, the same minimum segment), recorded | break dates and the sum of squared residuals for each number of breaks | 1e-10 | `tests/test_breaks.py::test_bai_perrons_partitions_are_ruptures_dynamic_programme` |  |
 | `BaxterKing` | statsmodels hpfilter, bkfilter, cffilter | trends and cycles | default | `tests/test_filters.py::test_match_statsmodels` |  |
 | `Bayes` | closed form (normal-inverse-gamma posterior) | posterior means and standard deviations | Monte Carlo error | `tests/test_bayes_equation.py::test_normal_priors_against_the_exact_posterior` |  |
+| `BayesQuantile` | random-walk Metropolis on the exact marginal posterior (380,000 draws) | posterior means and standard deviations at the median | 0.02 (means), 6% (sds) | `tests/test_at_risk_benchmarks.py::test_bayesian_median_regression_matches_the_exact_posterior` |  |
+| `BayesQuantile` | R bayesQR 2.4 (normal.approx=FALSE), 100,000 draws | posterior means and standard deviations of the coefficients and sigma at the 0.05 and 0.9 quantiles | 0.02 (means), 6% (sds) | `tests/test_at_risk_benchmarks.py::test_bayesian_quantile_regression_matches_bayesqr` |  |
 | `Between` | statsmodels OLS on entity means | coefficients | default | `tests/test_linearmodels.py::test_between_is_ols_on_entity_means_and_clustering` | panel |
 | `Between` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
 | `bilinear` | hand loop (the bilinear recursion) and recovery | residuals and estimates | 1e-10 | `tests/test_threshold_var_bilinear_bhhh.py::test_bilinear` |  |
@@ -59,6 +63,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Bridge` | hand calculation | news by figure: each impact the change in the nowcast as the figures are added in publication order, expected values the AR fill, revisions by series; the parts add up | 1e-12 | `tests/test_nowcast_news.py::test_a_bridge_equations_news_figure_by_figure` |  |
 | `Bridge` | brute-force average over orders | order-free news: each release's and each series' revisions' Shapley value (each series' figures in period order) against the average over every such order of the nowcast's change; they add up to the change | 1e-10 | `tests/test_nowcast_news_shapley.py::test_a_bridge_equations_order_free_news_is_the_average_over_orders` |  |
 | `Bridge` | statsmodels OLS | standard errors | 1e-10 | `tests/test_nowcast_uncertainty.py::test_the_bridges_standard_error_is_ols_with_nothing_filled` |  |
+| `BVARSV` | by construction: each posterior draw's B'x_T | the simulated one-step mean | 5 standard errors | `tests/test_at_risk_benchmarks.py::test_bvar_sv_simulates_from_its_posterior` |  |
 | `BVARSV` | least squares (a loose prior), and the median of the drawn responses | coefficients and impulse responses | 0.08 (responses 1e-12) | `tests/test_bvar_sv.py::test_coefficients_and_responses` |  |
 | `c_test` | linearmodels IVGMM C statistic, and by hand | difference-in-Sargan statistic | 1e-8 | `tests/test_gmm_flavours.py::test_c_test_against_linearmodels` | panel |
 | `causal_forest` | closed form (the doubly robust scores averaged by hand) | average effect and its standard error | 1e-12 | `tests/test_causal_forest.py::test_the_average_effects_are_the_doubly_robust_scores` | ml |
