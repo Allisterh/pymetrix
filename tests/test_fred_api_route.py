@@ -71,7 +71,8 @@ def _same(a: Dataset, b: Dataset) -> None:
     assert _unclocked(a.meta.vintage) == _unclocked(b.meta.vintage)  # when each was retrieved is the clock's
     for name in a.names:
         va, vb = a.variables[name], b.variables[name]
-        for field in ("label", "source", "source_key", "adjustment", "scale"):  # not retrieved: the clock's
+        # not retrieved (the clock's), nor adjustment: only the web service says whether a series is seasonally adjusted
+        for field in ("label", "source", "source_key", "scale"):
             assert getattr(va, field) == getattr(vb, field), field
         assert (va.vintage and va.vintage.released) == (vb.vintage and vb.vintage.released)  # retrieved: the clock's
 
@@ -97,6 +98,14 @@ def test_the_web_service_adds_the_series_metadata(answers, monkeypatch):
                                  "last_updated": "2026-11-25 07:56:01-06", "observation_start": "1947-01-01",
                                  "observation_end": "2026-07-01"}
     assert gdp.vintage is None  # the latest data: as the download, no release date is claimed
+
+
+def test_the_web_service_sets_the_seasonal_adjustment(answers, monkeypatch):
+    """FRED's seasonal_adjustment_short sets the series' adjustment: SAAR and SA are adjusted, NSA is not."""
+    _key(monkeypatch, "session")
+    for address, name, expected in (("fred://GDPC1", "gdpc1", "sa"), ("fred://UNRATE", "unrate", "sa"),
+                                    ("fred://DGS10", "dgs10", "nsa")):
+        assert Dataset.read(address).variables[name].adjustment.value == expected, address
 
 
 def test_missing_values_and_daily_dates(answers, monkeypatch):
