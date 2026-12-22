@@ -824,6 +824,14 @@ class CombineForecasts(Command):
     Equal weights (the simple average, hard to beat), weights in proportion to 1 / MSE, or regression weights that
     sum to one. Weights are estimated in real time: at each origin only from the outcomes known by then.
 
+    With an Anchor (one of the backtests, typically a simple autoregression), the other backtests are combined and
+    the combination is shrunk towards the anchor by the weight, on a grid from 0 to 1, that did best on the outcomes
+    known by then (none until enough are known).
+
+    Guards (advanced; 0 is off) leave a member out of the combination when its error so far is more than k times the
+    members' median (Loss guard), or when its forecast is more than k times the range of past outcomes from the
+    members' median forecast (Spread guard): only among three or more members, and only a minority of them.
+
     The backtests must score each target against the same outturn; if they were scored against different releases,
     choose an Outturn dataset to rescore every member against it before combining.
     """
@@ -838,9 +846,25 @@ class CombineForecasts(Command):
     name: str = "combination"
     outturn: Annotated[str, Widget("object", source="Dataset", advanced=True, empty="each backtest's own outturns (they must agree)",
                                    help="a dataset of the outturns to score every member against, when the backtests were scored against different releases")] = ""
+    anchor: Annotated[str, Widget("object", source="Backtest,NowcastBacktest", empty="no anchor",
+                                  help="one of the backtests (typically an AR model's) to shrink the combination of the others towards, "
+                                       "by the weight that did best on the outcomes known at each origin")] = ""
+    anchor_history: Annotated[int, Widget("number", min=1, max=200, advanced=True,
+                                          help="no shrinkage towards the anchor until this many outcomes of the combination are known")] = 8
+    guard_loss: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                        help="leave out a member whose mean squared error so far is more than this many times the members' median "
+                                             "(0: no guard; at least 1)")] = 0.0
+    guard_spread: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                          help="leave out a forecast more than this many times the range of past outcomes from the members' median "
+                                               "forecast (0: no guard)")] = 0.0
 
     def validate(self, session: Session) -> list[str]:
-        return _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
+        problems = _backtests(session, self.backtests) + _outturn_problems(session, self.outturn)
+        if self.anchor and self.anchor not in _names(self.backtests):
+            problems.append(f"the anchor {self.anchor} is not one of the backtests combined")
+        if 0 < self.guard_loss < 1:
+            problems.append("the loss guard is at least 1 (or 0 for none): the member with the smallest error is never left out")
+        return problems
 
     def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
@@ -848,10 +872,236 @@ class CombineForecasts(Command):
 
         return make_call("pymetrix:combine_forecasts", output=self.name, recorded_by=self.command_id,
                          backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, method=self.method,
-                         min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}))
+                         min_history=self.min_history, **({"outturn": Ref(self.outturn)} if self.outturn else {}),
+                         **({"anchor": self.anchor, "anchor_history": self.anchor_history} if self.anchor else {}),
+                         **({"guard_loss": self.guard_loss} if self.guard_loss else {}),
+                         **({"guard_spread": self.guard_spread} if self.guard_spread else {}))
 
     def run(self, session: Session) -> Any:
         return self.to_call(session).run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+_RACE_METHODS = ("OLS", "Ridge", "Lasso", "ElasticNet", "RandomForest", "ExtraTrees", "DecisionTree", "GradientBoosting", "LightGBM",
+                 "XGBoost", "NeuralNetwork", "NearestNeighbours", "SupportVectorMachine", "PLS", "BART", "AR(1)")
+_RACE_DEFAULT = ("ols: OLS; elastic net: ElasticNet; random forest: RandomForest; boosted trees: GradientBoosting; "
+                 "nearest neighbours: NearestNeighbours")
+
+
+def _split_settings(settings: str) -> tuple[dict[str, Any], dict[str, list[Any]]]:
+    """A learner's settings text split into the fixed settings and those given as a list of values to search."""
+    from ..forms import parse_options
+
+    args, kw = parse_options(settings)
+    if args:
+        raise SpecificationError(f"settings are name=value: {', '.join(map(str, args))}")
+    fixed = {k: v for k, v in kw.items() if not isinstance(v, list)}
+    return fixed, {k: v for k, v in kw.items() if isinstance(v, list)}
+
+
+@command(menu="Forecast/Learner race...", id="pymetrix:learner_race")
+@dataclass(frozen=True)
+class RaceLearners(Command):
+    """Race several learners on one equation: fit each, backtest each over the same origins, rank them, and pool them.
+
+    Each row of Learners names a learner, its method and, optionally, its settings (e.g. trees=200, seed=1); least
+    squares (OLS) with no settings is the plain fit. A setting given a list of values (alpha=[0.01, 0.1, 1],
+    l1_ratio=[0.2, 0.8]) is searched instead: at every origin the learner's settings are chosen again by
+    cross-validation on the periods up to it (Tune by: expanding windows, the circular block bootstrap, or IMFNow's
+    held-out blocks, with Block, Automatic block, Held out and Draws as in Estimate → Machine learning → Settings search…; a penalised
+    regression is still tuned on expanding windows), so the record never uses settings chosen with later data; Re-tune every searches at
+    every k-th origin only, keeping the latest choice in between, and Parallel processes runs the searches at once. Every learner is re-estimated at each origin from First origin to
+    Last origin and forecasts up to Horizon periods ahead; they are ranked at Horizon on the targets all of them
+    forecast (Ranked by: the RMSE, or the mean CRPS or log score of the forecast densities, with both shown), beside the MAE, the RMSE relative to the Benchmark, near ties (within one standard error of the
+    best) and, with the arch package, the model confidence set at Alpha. The learners are pooled as in Forecast →
+    Evaluate → Combine forecasts… (weights estimated in real time, an optional Anchor and guards), and the pool is ranked with
+    them. A learner that fails to fit or to backtest is reported and left out. The method AR(1) is the outcome's own
+    first-order autoregression with a constant, by exact maximum likelihood (Estimate → Time series → Seasonal ARIMA… with order
+    1, 0, 0), backtested on the same origins: the usual benchmark, and the usual anchor.
+
+    The scores are pseudo-real-time forecast errors on the data as they are now.
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = """
+        from pymetrix import Dataset, RandomForest, learner_race
+
+        data = Dataset.example("sample_macro").derive(gc="400*dlog(c)", gy="400*dlog(y)", gi="400*dlog(i)")
+        race = learner_race("gc ~ gc[-1] + gy[-1] + gi[-1]", data, ("2016Q1", "2022Q4"),
+                            learners={"ols": None, "forest": RandomForest(trees=200, seed=1)})
+        print(race.summary())               # RMSE, MAE, relative RMSE, rank, near ties, the confidence set
+        race.best; race.combination         # the best learner; the pooled backtest
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("Summary", "each learner's and the pool's RMSE, MAE, relative RMSE, rank, near tie and confidence-set p-value"),
+        ("Graph", "the best learner's, the benchmark's and the pool's forecasts against the outturns"),
+        ("Backtest", "each learner's forecasts and errors by origin"),
+        ("Weights", "the pool's weights by origin"),
+        ("Settings", "each tuned learner's settings chosen at each origin"),
+    )
+    topics: ClassVar[tuple[str, ...]] = (*_TOPICS, "learner-tuning")
+
+    formula: Annotated[str, Widget("formula", help="the equation, as for Estimate → Equation…: the outcome ~ the regressors")]
+    start: Annotated[str, Widget("period", help="the first origin: each learner is re-estimated on the data up to it", required=True)] = ""
+    end: Annotated[str, Widget("period", help="the last origin", required=True)] = ""
+    data: Annotated[str, Widget("object", source="Dataset")] = "data"
+    learners: Annotated[str, Widget("table", columns=(("learner", "text"), ("method", _RACE_METHODS), ("settings", "text")),
+                                    help="one row per learner: its name, its method and its settings (e.g. trees=200, seed=1; "
+                                         "empty: the method's defaults)")] = _RACE_DEFAULT
+    horizon: Annotated[int, Widget("number", min=1, max=40, help="periods ahead forecast; the ranking is at this horizon")] = 1
+    benchmark: Annotated[str, Widget("text", help="the learner the RMSE is relative to; empty: ols if there is one, else the first")] = ""
+    score: Annotated[Literal["rmse", "crps", "log_score"], Widget(
+        "choice", help="what ranks them: the RMSE of the point forecasts, or the mean CRPS or log score of the forecast "
+                       "densities (each learner's normal, BART's draws, the pool's mixture)")] = "rmse"
+    combine: Annotated[Literal["inverse_mse", "equal", "regression"], Widget("choice", help="the pool's weights, as in Combine forecasts")] = "inverse_mse"
+    anchor: Annotated[str, Widget("text", help="a learner to shrink the pool towards (typically ols); empty: none")] = ""
+    window: Annotated[int, Widget("number", min=0, max=1000, advanced=True, help="a rolling estimation window of this many periods; 0: expanding")] = 0
+    min_history: Annotated[int, Widget("number", min=1, max=200, advanced=True, help="equal weights until this many outcomes are known")] = 4
+    guard_loss: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                        help="leave out of the pool a learner whose MSE so far is more than this many times the median (0: none; at least 1)")] = 0.0
+    guard_spread: Annotated[float, Widget("number", min=0, max=100, step=0.5, advanced=True,
+                                          help="leave out a forecast more than this many times the range of past outcomes from the median forecast (0: none)")] = 0.0
+    alpha: Annotated[float, Widget("number", min=0.01, max=0.5, step=0.01, advanced=True, help="the model confidence set's level")] = 0.1
+    mcs: Annotated[bool, Widget("checkbox", advanced=True, help="run the model confidence set (needs the arch package)")] = True
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True,
+                                help="the seed of the confidence set's bootstrap and of the settings searches")] = 0
+    tune_cv: Annotated[Literal["expanding", "block_bootstrap", "block_holdout"], Widget("choice", advanced=True,
+                       help="how learners with settings given as lists are judged at each origin: expanding windows, the "
+                            "circular block bootstrap, or IMFNow's held-out blocks (the last two for learners only)")] = "expanding"
+    tune_block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
+                                      empty="Automatic", help="periods in each block; 0: chosen by Automatic block")] = 0
+    tune_block_rule: Annotated[Literal["cube_root", "politis_white", "imfnow"], Widget(
+        "choice", advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
+        help="with Block 0: about the cube root of each search's periods, the Politis-White length of the outcome over them, "
+             "or that kept at least 4 and at most a quarter of the periods, as IMFNow")] = "cube_root"
+    tune_held_out: Annotated[int, Widget("number", min=1, max=100, advanced=True, show_if=("tune_cv", ("block_holdout",)),
+                                         help="periods held out at the start of the drawn block (at most a block)")] = 4
+    tune_draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("tune_cv", ("block_bootstrap", "block_holdout")),
+                                      help="the bootstrap samples each combination of settings is judged on")] = 50
+    retune_every: Annotated[int, Widget("number", min=1, max=100, advanced=True,
+                                        help="search the listed settings at every this-many origins, keeping the latest choice in "
+                                             "between (1: at every origin)")] = 1
+    workers: Annotated[int, Widget("number", min=1, max=64, advanced=True,
+                                   help="run the settings searches in this many processes (the same results, sooner)")] = 1
+    name: str = "race"
+
+    def _rows(self) -> list[tuple[str, str, str]]:
+        from ..forms import table_rows
+
+        rows = []
+        for cells in table_rows(self.learners, 50):  # settings may hold commas: the cells after the method are one text
+            settings = ", ".join(c for c in cells[2:] if c)
+            rows.append((cells[0], cells[1], settings))
+        return rows
+
+    def _learners(self) -> dict[str, Any]:
+        from ..plugins import registry
+
+        out: dict[str, Any] = {}
+        for label, method, settings in self._rows():
+            fixed, _ = _split_settings(settings)
+            if method == "AR(1)":
+                from ..arima import SARIMA
+
+                if settings:
+                    raise SpecificationError(f"{label}: the AR(1) takes no settings (a constant and one lag, by maximum likelihood)")
+                out[label] = SARIMA(series=self._outcome(), order=(1, 0, 0))
+            else:
+                out[label] = None if method == "OLS" and not settings else registry("methods").get(method).build(**fixed)
+        return out
+
+    def _outcome(self) -> str:
+        """The series the equation explains, for an AR(1) row: its left-hand side, which must be a plain series."""
+        from ..estimation import Equation
+
+        lhs = Equation(self.formula).lhs
+        if getattr(lhs, "lag", None) != 0 or not getattr(lhs, "id", None):
+            raise SpecificationError("an AR(1) row needs the equation's outcome to be a series (derive a transformed one first)")
+        return str(lhs.id)
+
+    def _tune(self) -> dict[str, dict[str, list[Any]]]:
+        """The learners with settings given as lists: those settings, searched at every origin."""
+        return {label: grid for label, _, settings in self._rows() for grid in [_split_settings(settings)[1]] if grid}
+
+    def validate(self, session: Session) -> list[str]:
+        from ..plugins import registry
+
+        errors = [] if self.data in session.objects else [f"no dataset named {self.data!r}"]
+        if not self.formula.strip():
+            errors.append("give the equation")
+        rows = self._rows()
+        labels = [r[0] for r in rows]
+        if len(rows) < 2:
+            errors.append("give at least two learners")
+        if len(set(labels)) < len(labels) or "" in labels or "combination" in labels:
+            errors.append("give each learner its own name (not 'combination')")
+        for label, method, _ in rows:
+            if method == "AR(1)":
+                continue
+            entry = registry("methods").find(method) if method else None
+            if entry is None:
+                errors.append(f"{label}: unknown method {method!r}")
+            elif not entry.available:
+                errors.append(f"{label}: {entry.problem}")
+        if not errors:
+            try:
+                self._learners()
+            except Exception as exc:  # noqa: BLE001 - shown in the dialog
+                errors.append(f"settings: {exc}")
+        for field_name in ("benchmark", "anchor"):
+            value = getattr(self, field_name).strip()
+            if value and value not in labels:
+                errors.append(f"the {field_name} {value} is not one of the learners")
+        if 0 < self.guard_loss < 1:
+            errors.append("the loss guard is at least 1 (or 0 for none)")
+        if not errors:
+            for label, method, settings in self._rows():
+                if _split_settings(settings)[1] and method == "OLS":
+                    errors.append(f"{label}: least squares has no settings to search")
+        return errors
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        more: dict[str, Any] = {}
+        for key, default in (("horizon", 1), ("combine", "inverse_mse"), ("min_history", 4), ("alpha", 0.1), ("mcs", True), ("seed", 0)):
+            if getattr(self, key) != default:
+                more[key] = getattr(self, key)
+        if self.score != "rmse":
+            more["score"] = self.score
+        for key in ("benchmark", "anchor"):
+            if getattr(self, key).strip():
+                more[key] = getattr(self, key).strip()
+        if self.window:
+            more["window"] = self.window
+        if self.guard_loss:
+            more["guard_loss"] = self.guard_loss
+        if self.guard_spread:
+            more["guard_spread"] = self.guard_spread
+        if self._tune():
+            more["tune"] = self._tune()
+            if self.tune_cv != "expanding":
+                more["tune_cv"] = self.tune_cv
+                if self.tune_block:
+                    more["tune_block"] = self.tune_block
+                elif self.tune_block_rule != "cube_root":
+                    more["tune_block"] = "auto" if self.tune_block_rule == "politis_white" else "imfnow"
+                if self.tune_cv == "block_holdout" and self.tune_held_out != 4:
+                    more["tune_held_out"] = self.tune_held_out
+                if self.tune_draws != 50:
+                    more["tune_draws"] = self.tune_draws
+            if self.retune_every != 1:
+                more["retune_every"] = self.retune_every
+            if self.workers != 1:
+                more["workers"] = self.workers
+        return make_call("pymetrix:learner_race", output=self.name, recorded_by=self.command_id, formula=self.formula.strip(),
+                         data=Ref(self.data), origins=(self.start, self.end), learners=self._learners(), **more)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
 
     def to_code(self) -> str:
         return self.to_call().to_code()

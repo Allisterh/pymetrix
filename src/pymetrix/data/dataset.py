@@ -1500,6 +1500,16 @@ class Dataset:
 
         return fill_edge(self, lags, through, names)
 
+    @api("pymetrix:dataset.fill_edge_cross")
+    def fill_edge_cross(self, through: Any = None, names: Sequence[str] | None = None, regressors: Sequence[str] | None = None,
+                        clip: bool = True, min_df: int = 5) -> Dataset:
+        """Missing values at the end of each series (or of ``names``) filled from the other series (``regressors``)
+        published in the same period: a least-squares fit, clipped to the series' range, else the last value; up to
+        ``through``. See ``pymetrix.nowcast.fill_edge_cross`` and ``cross_edge_fills``."""
+        from ..nowcast import fill_edge_cross
+
+        return fill_edge_cross(self, through, names, regressors, clip, min_df)
+
     @api("pymetrix:dataset.realign")
     def realign(self) -> Dataset:
         """Vertical realignment: each series shifted on so that its last value falls in the latest period any series

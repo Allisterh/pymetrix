@@ -1980,6 +1980,26 @@ def _register_realtime() -> None:
         return [("Summary", obj.summary()), *_figure(obj.plot), ("News or noise", obj.tests_table()),
                 ("Revisions", _frame_table(obj.revisions, "First release, final value and revision by period")), *_provenance(obj)]
 
+    from .stationarity import StationarityTable
+
+    @register_view(StationarityTable)
+    def _(obj: StationarityTable) -> list[Section]:
+        return [("Summary", obj.summary()), ("Tests", obj.tests_table()),
+                ("Statistics", _frame_table(obj.frame, "Each series: the tests' statistics and p-values by differences, d and code")),
+                *_provenance(obj)]
+
+    from .learner_race import LearnerRace
+
+    @register_view(LearnerRace)
+    def _(obj: LearnerRace) -> list[Section]:
+        out: list[Section] = [("Summary", obj.summary()), *_figure(obj.plot)]
+        out += [(f"Backtest: {n}", _frame_table(bt.errors, f"{n}: forecasts and errors by origin")) for n, bt in obj.backtests.items()]
+        if obj.combination is not None and obj.combination.weights is not None:
+            out.append(("Weights", _frame_table(obj.combination.weights, "The combination's weights by origin")))
+        out += [(f"Settings: {n}", _frame_table(s.reset_index(), f"{n}: the settings chosen at each origin"))
+                for n, s in obj.settings.items()]
+        return [*out, *_provenance(obj)]
+
     from .nowcast_refresh import NowcastRefresh
 
     @register_view(NowcastRefresh)
