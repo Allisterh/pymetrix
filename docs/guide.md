@@ -3047,6 +3047,31 @@ regressor's coefficient times its value beside the intercept (on a panel, `entit
 the regression's prediction; `centred=True` measures each regressor from its mean, and `gar.plot_contributions(4)`
 draws the bars (the window's Contributions tabs).
 
+### Scenarios
+
+```python
+tight = gar.scenario(shift={"nfci": 1.0})                     # the latest period, conditions a standard deviation tighter
+tight.risk(); tight.change(); tight.plot(4)                   # measures by horizon, less the baseline, the two densities
+gar.scenario(scale={"price_of_risk": 0.5})                    # the IMF tool's X(1 + s)
+gar.scenario(set={"nfci": round_path}, period="2025Q1")       # another model's path, read at the period
+gar.scenario(shift={"nfci": 1.0}, covariance="sample", draws=200)   # correlated shocks: a mixture of the draws' fits
+s = gar.scenarios({"tight": {"shift": {"nfci": 1}}, "easy": {"shift": {"nfci": -1}}})
+s.impact(["lower at risk", "P(< 0)"]); s.plot_densities(4)
+```
+
+A scenario holds the quantile regressions' coefficients and moves the conditions at one period: each regressor becomes
+(`set` or its value) * (1 + `scale`) + `shift`, a number, `{horizon: value}` or a series read at the period. Each
+horizon's quantiles move by the coefficients times the change and the distribution is fitted to them again (`mode=`
+holds its mode); with nothing moved it is the model's own prediction. `covariance=` (a matrix, standard deviations by
+name, or "sample") and `draws=` add correlated shocks around the scenario: each draw is fitted, and the scenario's
+distribution is their equal-weight mixture (`pymetrix.stats.predictive.Mixture`, whose quantiles, tail means and
+moments are computed from a tabulated distribution function). `risk()` gives the median, both at-risk quantiles, the
+shortfall and longrise, the mean and P(< `below`) by horizon. `scenarios` puts several into a `ScenarioSet` with a
+"baseline" (nothing moved) unless one is named, so `impact`, `deviations` and the policy brief work as for a model's
+scenarios, and its Densities tabs overlay the distributions. In the app: **Estimate → VARs and local projections →
+At-risk scenarios…** (Next ▸ from an at-risk result), scenarios typed as `tight: nfci + 1; imf: nfci * 1.5; held:
+nfci = 0`.
+
 ### Financial conditions indices
 
 ```python

@@ -4,6 +4,15 @@
 
 ### Added
 
+- **At-risk scenarios (growth at risk, phase 5).** `AtRisk.scenario(shift=, scale=, set=)` holds the quantile
+  regressions' coefficients, moves the conditions at one period (an addition, the IMF tool's X(1 + s), or a value or
+  another model's path) and fits the distribution again, returning a `ScenarioDensity`: the measures by horizon, the
+  same less the baseline, the probability below a threshold and the two densities. `covariance=` and `draws=` add
+  correlated shocks, pooled as a mixture of the draws' distributions (`pymetrix.stats.predictive.Mixture`, with
+  `Predictive`'s methods). `AtRisk.scenarios` runs several into a `ScenarioSet` compared with a baseline, which gains
+  the scenarios' distributions (`densities`, `plot_densities`) and Densities tabs. Dialog: Estimate → VARs and local
+  projections → At-risk scenarios… (Next ▸ from an at-risk result), the scenarios typed as `tight: nfci + 1; imf:
+  nfci * 1.5`. The task page *Build a financial conditions index* gains a stress scenario.
 - **Financial conditions indices (growth at risk, phase 4).** `partitions(data, {"price_of_risk": [...], "leverage":
   [...]}, sign={...})` makes one index per group of indicators, its first principal component, as the IMF's
   growth-at-risk methodology builds its partitions: series that start late or end early are filled by the EM algorithm

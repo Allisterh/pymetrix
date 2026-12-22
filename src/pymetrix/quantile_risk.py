@@ -12,6 +12,7 @@ and Loria 2020; Adrian, Grinberg, Liang and Malik 2018).
                   restrictions="infl_lag4 + infl_lte = 1", bounds={"infl_lag4": (0, 1), "infl_lte": (0, 1)})
     iar.probability(4, below=1.0, above=3.0)          # P(inflation below 1%), P(above 3%), by period
     gar.backtest(data, ("2000Q1", "2019Q4"))          # out of sample, with each forecast's predictive distribution
+    gar.scenario(shift={"nfci": 1.0}).change()        # conditions moved at the latest period: the tail less the baseline's
 
 **Quantile projections.** For each horizon h and quantile q, the target, by ``future``: the outcome averaged over the
 next h periods, (y_(t+1) + ... + y_(t+h)) / h ("average", Adrian, Boyarchenko and Giannone's); its value h periods
@@ -621,6 +622,37 @@ class AtRisk:
         panel = f", panel of {len(self.entities)} ({self.effects_method})" if self.entities else ""
         who = f", {self.entity_name}" if self.entity_name is not None else ""
         return f"<AtRisk {self.dependent}{who}, {self.tail} tail, horizons {self.horizons}, {self.fit}{panel}>"
+
+    # -- scenarios
+
+    @api("pymetrix:at_risk.scenario")
+    @_per_entity
+    def scenario(self, shift: Mapping[str, Any] | None = None, scale: Mapping[str, Any] | None = None,
+                 set: Mapping[str, Any] | None = None, period: Any = None, horizons: Sequence[int] | None = None,  # noqa: A002
+                 mode: Any = None, draws: int | None = None, covariance: Any = None, seed: int = 0, below: float | None = 0.0,
+                 above: float | None = None, name: str = "scenario") -> Any:
+        """The predictive distributions at ``period`` (default: the latest) with the conditions moved and the
+        coefficients held: each regressor becomes (``set`` or its value) * (1 + ``scale``) + ``shift`` (``scale`` is
+        the IMF tool's X(1 + s)); ``covariance`` and ``draws`` add correlated shocks, pooled as a mixture; ``mode``
+        holds the refitted distribution's mode. Returns a ``ScenarioDensity``: its ``risk``, ``change`` (less the
+        baseline), ``probability`` and ``plot``. See ``pymetrix.risk_scenarios``."""
+        from .risk_scenarios import run_scenario
+
+        return run_scenario(self, name, shift, scale, set, period, horizons, mode, draws, covariance, seed, below, above)
+
+    @api("pymetrix:at_risk.scenarios")
+    def scenarios(self, scenarios: Mapping[str, Mapping[str, Any]], baseline: str | None = None, entity: Any = None, **common: Any) -> Any:
+        """Several scenarios at once ({name: {"shift": {...}, ...}}), ``common`` arguments (period, horizons, draws,
+        covariance, below, ...) applying to each, into a ``ScenarioSet`` compared with a scenario named "baseline" (the
+        conditions as they are, added when none is given): ``impact``, ``deviations``, ``plot_densities`` and the
+        policy brief read it. On a panel, ``entity`` picks the entity (the first by default)."""
+        from .risk_scenarios import run_scenarios
+
+        if self.entities:
+            return self.entity(entity).scenarios(scenarios, baseline, **common)
+        if entity is not None:
+            raise SpecificationError("entity= is for an at-risk model of a panel; this one is of a time series")
+        return run_scenarios(self, scenarios, baseline, **common)
 
     # -- out of sample
 

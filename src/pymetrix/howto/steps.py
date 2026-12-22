@@ -247,6 +247,8 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
         ("BuildGlobalIndex", {"Series": "price_of_risk", "Data": "panel", "Save as": "world"}, {}),
         ("FitAtRisk", {"Variable at risk": "growth", "Predictors": "price_of_risk, leverage, external", "Data": "panel",
                        "Horizons (periods)": "1, 4", "Estimated model": "Interpolated", "Save as": "gar"}, {}),
+        ("AtRiskScenarios", {"Model": "gar", "Scenarios": "stress: price_of_risk + 2; imf: price_of_risk * 1.5", "Entity": "C03",
+                             "Save as": "what_if"}, {}),
         ("LoadExample", {"Example dataset": "fci_monthly", "Save as": "monthly"}, {}),
         ("FitDynamicFactor", {"Monthly series": "corp_spread, hy_spread, ted_spread, mortgage_spread, equity_vol, vix, cp_spread, bank_cds, "
                                                 "repo_spread, broker_leverage", "Monthly data": "monthly", "Keep each series' full history": True,

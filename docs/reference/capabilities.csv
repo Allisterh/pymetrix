@@ -747,5 +747,7 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",TranslateEViewsProgram,dialog,File → Translate EViews program…,
 (none),global_index,function,pymetrix,yes
 (none),partitions,function,pymetrix,yes
+(none),ScenarioDensity,class,pymetrix,
+(none),AtRiskScenarios,dialog,Estimate → At-risk scenarios…,
 (none),BuildGlobalIndex,dialog,Estimate → Global index…,
 (none),BuildPartitions,dialog,Estimate → Financial conditions indices…,

@@ -868,6 +868,8 @@ def test_evaluate_early_warning_signals(ran):
 def test_build_a_financial_conditions_index(ran):
     """The numbers the page quotes; the EM fill against statsmodels' PCA(missing="fill-em"), the contributions adding
     up, and the adjusted index purged of current activity."""
+    from pymetrix.views import sections
+
     text = _flat(PAGES["build-a-financial-conditions-index"].text)
     s = ran["build-a-financial-conditions-index"]
     fci, world, gar, panel = s["fci"], s["world"], s["gar"], s["panel"]
@@ -896,6 +898,19 @@ def test_build_a_financial_conditions_index(ran):
     assert tuple(row) == (0.549, -0.311, 0.022, -0.145, 0.116)
     assert "effect 0.549, price_of_risk -0.311, leverage 0.022, external -0.145: quantile 0.116" in text
     assert row["quantile"] == round(gar.quantiles(1, entity="C03").loc["2024Q4", 0.05], 3)  # no crossing to rearrange here
+    # the scenarios
+    what_if = s["what_if"]
+    stress, imf = what_if["stress"].risk().round(3), what_if["imf"].risk().round(3)
+    base = what_if["baseline"].risk().round(3)
+    assert (stress.loc[1, "lower at risk"], base.loc[1, "lower at risk"], stress.loc[1, "P(< 0)"], base.loc[1, "P(< 0)"]) == (-2.062, 0.116, 0.442, 0.041)
+    assert "h=1: at risk -2.062 (0.116 in the baseline), P(< 0) 0.442 (0.041)" in text
+    assert (base.loc[4, "lower at risk"], stress.loc[4, "lower at risk"], imf.loc[1, "lower at risk"]) == (0.929, -0.584, -0.039)
+    assert "from 0.116 to -2.062 and the chance of a contraction from 4% to 44%; a year ahead, from 0.929 to -0.584" in text
+    assert "0.116 to -0.039" in text
+    moved = what_if["stress"].conditions.loc[1, "price_of_risk"]
+    assert (round(what_if["stress"].baseline_conditions["price_of_risk"], 2), round(moved, 2)) == (0.29, 2.29) and "(0.29 to 2.29)" in text
+    assert round(s["shocked"].risk().loc[1, "lower at risk"], 3) == -2.981 and "at risk -2.981 a quarter ahead" in text
+    assert "Densities, h=1" in [t for t, _ in sections(what_if)] and "Impact" in [t for t, _ in sections(what_if)]
     # the EM fill: statsmodels' PCA(missing="fill-em") on one country's price-of-risk series
     from statsmodels.multivariate.pca import PCA as SMPCA
 
@@ -912,8 +927,6 @@ def test_build_a_financial_conditions_index(ran):
     assert (round(index.corr(ip), 2), round(adjusted.corr(ip), 2)) == (-0.69, -0.03) and "-0.69 and -0.03" in text
     pca = s["partitions"](monthly, {"nfci_pca": s["names"]}, sign={"nfci_pca": "hy_spread"})
     assert round(np.corrcoef(index.to_numpy(), pca.indices["nfci_pca"].to_numpy())[0, 1], 2) == 1.0
-    from pymetrix.views import sections
-
     assert [t for t, _ in sections(fci)][:6] == ["Summary", "Graph", "Indices", "Loadings", "Variance explained", "Observed"]
     assert "Contributions graph, h=1" in [t for t, _ in sections(gar)]
 

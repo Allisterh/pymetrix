@@ -1,5 +1,5 @@
 ---
-summary: build financial conditions indices from groups of indicators (the IMF's partitions, with series that start late filled by EM), a global index across countries and an NFCI-style dynamic factor index, then see which group moves growth's lower tail.
+summary: build financial conditions indices from groups of indicators (the IMF's partitions, with series that start late filled by EM), a global index across countries and an NFCI-style dynamic factor index, see which group moves growth's lower tail, and what a jump in one does to it.
 audience: financial stability and macroprudential analysts, forecasters
 order: 26
 ---
@@ -44,7 +44,11 @@ Chicago Fed's NFCI, a dynamic factor of many indicators, follows.
 7. The window: Summary is the common coefficients at each quantile, Contributions graph, h=1 the first country's
    lower-tail quantile split into what each index adds (bars) and its distance from average conditions (the line), and
    Contributions, h=1 the same as numbers.
-8. File → Examples → Load example data…, with Example dataset: fci_monthly and Save as: monthly. Then Estimate → Mixed
+8. Estimate → VARs and local projections → At-risk scenarios…, with Model: gar, Scenarios: `stress: price_of_risk + 2;
+   imf: price_of_risk * 1.5`, Entity: C03 and Save as: what_if. The window: Impact is each scenario's at-risk
+   quantile, shortfall and chance of a contraction (P(< 0)) less the baseline's, and Densities, h=1 overlays the three
+   distributions.
+9. File → Examples → Load example data…, with Example dataset: fci_monthly and Save as: monthly. Then Estimate → Mixed
    frequency → Dynamic factor model (nowcasting)…, with Monthly series: `corp_spread, hy_spread, ted_spread,
    mortgage_spread, equity_vol, vix, cp_spread, bank_cds, repo_spread, broker_leverage`, Monthly data: monthly, Keep
    each series' full history ticked (under Advanced settings) and Save as: nfci. Its Factors tab is the NFCI-style index.
@@ -76,6 +80,19 @@ gar.summary()                 # price_of_risk, h=1: -1.09 at the 5% quantile, -1
 c = gar.contributions(1, entity="C03")
 c.loc["2024Q4"]               # effect 0.549, price_of_risk -0.311, leverage 0.022, external -0.145: quantile 0.116
 gar.plot_contributions(1, entity="C03")
+```
+
+What if the price of risk jumped? A scenario holds the coefficients, moves the index at the latest quarter and fits
+the distribution again: two standard deviations more, or the IMF tool's shock to a partition, X(1 + s), here half as
+large again.
+
+```python
+what_if = gar.scenarios({"stress": {"shift": {"price_of_risk": 2}}, "imf": {"scale": {"price_of_risk": 0.5}}}, entity="C03")
+what_if["stress"].risk()      # h=1: at risk -2.062 (0.116 in the baseline), P(< 0) 0.442 (0.041)
+what_if.impact(["lower at risk", "P(< 0)"])
+what_if.plot_densities(1)
+shocked = gar.scenario(shift={"price_of_risk": 2}, covariance="sample", draws=200, entity="C03")
+shocked.risk()                # the indices' own uncertainty drawn around the stress: at risk -2.981 a quarter ahead
 ```
 
 An NFCI-style index is a dynamic factor of many indicators, estimated with the months before a series starts left
@@ -115,6 +132,9 @@ index.corr(monthly.frame["ip_growth"]), adjusted.corr(monthly.frame["ip_growth"]
   the 95% quantile by 0.67: tight conditions lower the tail more than the centre.
 - The contributions add up: C03's 5% quantile in 2024Q4 is its effect, 0.549, plus -0.311 from the price of risk,
   0.022 from leverage and -0.145 from external conditions, 0.116 in all.
+- Two standard deviations more on C03's price of risk (0.29 to 2.29) move its 5% quantile a quarter ahead from 0.116
+  to -2.062 and the chance of a contraction from 4% to 44%; a year ahead, from 0.929 to -0.584. The IMF's X(1 + s)
+  moves an index by s times its value, little when the index is near its mean, as C03's is: 0.116 to -0.039.
 - The NFCI-style factor and the first principal component of the same ten series, filled by EM, are almost the same
   (correlation 1.00 to two decimals). The unadjusted index moves with current activity (-0.69); the adjusted one does
   not (-0.03).
@@ -131,6 +151,8 @@ index.corr(monthly.frame["ip_growth"]), adjusted.corr(monthly.frame["ip_growth"]
 - **The skewed t takes time on a panel.** Fitting it takes about a tenth of a second for each country and quarter, a
   minute and a half for this panel; the page uses the interpolated fit to stay quick. Use workers= in code to spread the
   countries over processes.
+- **The IMF's scale shock moves an index away from zero.** X(1 + s) on a standardized index below its mean lowers it
+  further, which eases conditions. Use a shift (+2: two standard deviations tighter) to tighten from anywhere.
 - **LDA partitions are not offered.** The IMF's methodology also reduces a group by linear discriminant analysis
   against future growth; how it forms the growth classes could not be checked, so pymetrix leaves it out for now.
 

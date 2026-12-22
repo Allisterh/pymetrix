@@ -307,3 +307,102 @@ class BacktestAtRisk(Command):
 
     def to_code(self) -> str:
         return self.to_call().to_code()
+
+
+@command(menu="Estimate/At-risk scenarios...")
+@dataclass(frozen=True)
+class AtRiskScenarios(Command):
+    """Scenarios for an at-risk model: at one period the conditions are moved, the quantile regressions' coefficients
+    held, and the predictive distribution refitted, beside the baseline (the conditions as they are).
+
+    Scenarios are separated by semicolons, each a name and its changes: "tight: nfci + 1" shifts a regressor, "imf:
+    price_of_risk * 1.5" multiplies it (the IMF tool's shock to a partition, X(1 + s) with s = 0.5) and "held: nfci = 0"
+    sets it. The result compares the scenarios: Impact is each one's at-risk quantile, shortfall and probability below
+    the threshold less the baseline's, by horizon, and the Densities tabs overlay the distributions. Correlated shocks
+    (under Advanced) draw the conditions around each scenario from a covariance, the regressors' sample one or
+    standard deviations by name ("nfci: 0.5, credit: 0.2"), and pool the draws' distributions: each draw is one more
+    fit, about a tenth of a second per draw and horizon for the skewed t.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = ("at-risk", "financial-conditions")
+
+    model: Annotated[str, Widget("object", source="AtRisk", help="an at-risk model (Estimate → VARs and local projections → At risk…)")]
+    scenarios: Annotated[str, Widget("text", help="scenarios separated by semicolons: tight: nfci + 1; easy: nfci - 1; imf: nfci * 1.5; held: nfci = 0")]
+    period: Annotated[str, Widget("period", help="the period whose conditions are moved (empty: the latest)")] = ""
+    entity: Annotated[str, Widget("text", help="on a panel, the entity (empty: the first)")] = ""
+    threshold: Annotated[float, Widget("number", step=0.5, help="the probability of falling below this value is reported for each scenario (0: a contraction, for growth)")] = 0.0
+    draws: Annotated[int, Widget("number", advanced=True, min=0, max=5000, step=50, help="draws of correlated shocks around each scenario (0: none)")] = 0
+    covariance: Annotated[str, Widget("text", advanced=True, help="the shocks' covariance: sample (the regressors') or standard deviations, e.g. nfci: 0.5")] = "sample"
+    name: str = "atrisk_scenarios"
+
+    def _covariance(self) -> Any:
+        text = self.covariance.strip()
+        if not text or text == "sample":
+            return "sample"
+        out = {}
+        for part in [p.strip() for p in text.split(",") if p.strip()]:
+            if ":" not in part:
+                raise ValueError(f"the covariance is 'sample' or standard deviations as 'name: value'; got {part!r}")
+            key, value = (t.strip() for t in part.split(":", 1))
+            out[key] = float(value)
+        return out
+
+    def validate(self, session: Session) -> list[str]:
+        from ..quantile_risk import AtRisk
+        from ..risk_scenarios import parse_scenarios
+
+        model = session.objects.get(self.model)
+        if not isinstance(model, AtRisk):
+            return [f"no at-risk model named {self.model!r}"]
+        errors = []
+        try:
+            specs = parse_scenarios(self.scenarios)
+        except Exception as exc:  # noqa: BLE001 - the parser's message is the dialog's
+            return [str(exc)]
+        from ..quantile_risk import _safe_names
+
+        known = set(model.regressors) | set(_safe_names(model.regressors))
+        for name, spec in specs.items():
+            for kind in spec.values():
+                errors += [f"scenario {name!r} moves {r!r}, which is not a regressor of {self.model} ({', '.join(model.regressors)})"
+                           for r in kind if r not in known]
+        if self.entity.strip():
+            if not model.entities:
+                errors.append("an entity is for an at-risk model of a panel; this one is of a time series")
+            elif self.entity.strip() not in {str(e) for e in model.entities}:
+                errors.append(f"no entity {self.entity.strip()!r}; entities: {', '.join(map(str, model.entities))}")
+        if int(self.draws):
+            if int(self.draws) < 2:
+                errors.append("draws is 0 (none) or at least 2")
+            try:
+                cov = self._covariance()
+            except ValueError as exc:
+                errors.append(str(exc))
+            else:
+                if isinstance(cov, dict):
+                    errors += [f"the covariance names {k!r}, which is not a regressor" for k in cov if k not in known]
+        return errors
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+        from ..risk_scenarios import parse_scenarios
+
+        extra: dict[str, Any] = {}
+        if self.period.strip():
+            extra["period"] = self.period.strip()
+        if self.entity.strip():
+            extra["entity"] = self.entity.strip()
+        if float(self.threshold) != 0.0:
+            extra["below"] = float(self.threshold)
+        if int(self.draws):
+            extra["draws"] = int(self.draws)
+            extra["covariance"] = self._covariance()
+        return make_call("pymetrix:at_risk.scenarios", Ref(self.model), output=self.name, recorded_by=self.command_id,
+                         scenarios=parse_scenarios(self.scenarios), **extra)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()

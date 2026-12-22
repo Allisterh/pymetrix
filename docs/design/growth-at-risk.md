@@ -113,6 +113,26 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
   entity's fixed effect on a panel); `centred=True` measures each regressor from its mean over the periods shown.
   `AtRisk` keeps the regressors' values (`design`) for them.
 
+**Phase 5 implementation choices (22 December 2026, for the owner to confirm).**
+
+- (v) **One result type, `ScenarioDensity`, rather than a Dataset per scenario.** It holds the conditions, the moved
+  quantiles and each horizon's distribution beside the baseline's, and its `frame` (a row per horizon: the quantiles,
+  then the measures) is what `ScenarioSet` reads, so `frame`, `deviations`, `impact`, `plot` and the policy brief work
+  unchanged. `ScenarioSet` gains `densities` (scenario → horizon → distribution), `plot_densities` and Densities tabs.
+- (w) **The order of changes**: (`set` or x) * (1 + `scale`) + `shift`, each a number, `{horizon: value}` or a series
+  (or a dataset or solution's column) read at the period; a scenario with nothing moved reuses the model's own fit, so
+  the baseline is exactly the model's prediction.
+- (x) **Correlated shocks**: `covariance` a matrix or frame, standard deviations by name (independent), or "sample"
+  (the regressors' covariance over the periods predicted); 200 draws by default, seeded (0); each draw fitted
+  warm-started from the scenario's fit; pooled as an equal-weight `Mixture`. A mixture's distribution function is
+  tabulated once over 1e-6 to 1 - 1e-6 (a cubic Hermite spline, up to 4,001 points spread as the components'
+  quantiles), its tails integrated from the density, because the skewed t's quantile function is reliable only to
+  about the 1e-6 level for heavy tails.
+- (y) **The dialog types scenarios as text** ("tight: nfci + 1; imf: nfci * 1.5; held: nfci = 0") rather than a grid,
+  as `Restrictions` are typed; the code it records is `gar.scenarios({...})`.
+- (z) **Panels: one entity's scenarios** (`entity=`), as the other measures are; a scenario across every entity at once
+  is left until asked for.
+
 ## The question
 
 Growth at risk, from Adrian, Boyarchenko and Giannone (2019, "ABG"), turned the question "what will growth be?"

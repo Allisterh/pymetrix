@@ -902,6 +902,18 @@ def _register_late() -> None:
             out.append(("Bootstrap", _frame_table(obj.coefficient_bands().reset_index(), "Coefficients with bootstrap bands")))
         return [*out, *_provenance(obj)]
 
+    from .risk_scenarios import ScenarioDensity
+
+    @register_view(ScenarioDensity)
+    def _(obj: ScenarioDensity) -> list[Section]:
+        out = [("Summary", obj.summary()), *[(f"Density, h={h}", fig) for h in obj.horizons for _, fig in _figure(lambda h=h: obj.plot(h))],
+               ("Risk", _frame_table(obj.risk(), "The scenario's measures by horizon")),
+               ("Less the baseline", _frame_table(obj.change(), "Each measure in the scenario less the baseline's")),
+               ("Baseline", _frame_table(obj.baseline_risk(), "The baseline: the conditions as they are")),
+               ("Quantiles", _frame_table(obj.quantiles, "The quantile regressions' predictions at the scenario's conditions")),
+               ("Conditions", _frame_table(obj.conditions, "The conditions the scenario sets, by horizon"))]
+        return [*out, *_provenance(obj)]
+
     from .fci import Partitions
 
     @register_view(Partitions)
@@ -1337,6 +1349,8 @@ def _register_late() -> None:
         if obj.loss:
             out.append(("Loss", obj.losses()))
         out += _figure(obj.plot)
+        for h in obj.density_horizons:  # at-risk scenarios: their distributions overlaid
+            out += [(f"Densities, h={h}", fig) for _, fig in _figure(lambda h=h: obj.plot_densities(h))]
         if base_ok and obj.alternatives:
             out += [("Less the baseline", fig) for _, fig in _figure(lambda: obj.plot(deviations=True))]
         out += [(v, obj.table(v)) for v in variables]

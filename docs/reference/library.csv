@@ -27,6 +27,7 @@ scipy,scipy.cluster.hierarchy.leaves_list,and 1 internal helper,heatmap._cluster
 scipy,scipy.cluster.hierarchy.linkage,and 1 internal helper,heatmap._cluster_order
 scipy,scipy.integrate.quad,and 7 internal helpers,estimation.timeseries.negative_share; estimation.weak_iv_robust.clr_pvalue; quantile_risk._entropy; stats.predictive.Predictive._tail_mean; stats.predictive.Predictive.moments; stats.predictive.Predictive.shortfall; stats.predictive.skewt_shortfall
 scipy,scipy.interpolate.BSpline.design_matrix,and 1 internal helper,smooth_lp.spline_basis
+scipy,scipy.interpolate.CubicHermiteSpline,and 1 internal helper,stats.predictive.Mixture._table
 scipy,scipy.interpolate.PchipInterpolator,and 1 internal helper,stats.predictive.Predictive._spline
 scipy,scipy.io.loadmat,DynareModel (mode_file); and 1 internal helper,pymetrix_macro.dynare.read_mat_data
 scipy,scipy.optimize.brentq,and 5 internal helpers,dml._robustness; estimation.priors._inverse_gamma_specification; estimation.weak_iv_robust._tf_curve; estimation.weak_iv_robust.clr_critical; estimation.weak_iv_robust.clr_set
@@ -59,7 +60,7 @@ scipy,scipy.special.gammaln,and 15 internal helpers,bvar_hierarchical._log_hyper
 scipy,scipy.special.log_ndtr,and 6 internal helpers,estimation.limited._heckman; estimation.limited._heckman.ll; estimation.limited._tobit.ll; estimation.ml._loglike; estimation.ml._score_hessian; var_conditions.truncated_standard
 scipy,scipy.special.logsumexp,BMA.fit; and 2 internal helpers,count_series._inar_logpmf; estimation.limited._multinomial.probs
 scipy,scipy.special.multigammaln,and 2 internal helpers,bvar._niw; pymetrix_macro.dsge_var.var_posterior
-scipy,scipy.special.ndtr,Probit (mean); and 9 internal helpers,estimation.limited._tobit.mean; estimation.weak_iv_robust._tf_curve.image; expr.functions._normal; fan_charts._half_normal_gap; fan_charts.two_piece_cdf; pymetrix_macro.bayes._mixture_quantiles; stats.predictive.Predictive._interp_cdf; stats.predictive.Predictive.cdf; stats.predictive.skewnormal_pdf
+scipy,scipy.special.ndtr,Probit (mean); and 10 internal helpers,estimation.limited._tobit.mean; estimation.weak_iv_robust._tf_curve.image; expr.functions._normal; fan_charts._half_normal_gap; fan_charts.two_piece_cdf; pymetrix_macro.bayes._mixture_quantiles; stats.predictive.Mixture._table; stats.predictive.Predictive._interp_cdf; stats.predictive.Predictive.cdf; stats.predictive.skewnormal_pdf
 scipy,scipy.special.ndtri,TwoPieceNormal (band); and 9 internal helpers,estimation.weak_iv_robust._tf_curve; estimation.weak_iv_robust._tf_curve.image; expr.functions._normal; fan_charts.two_piece_quantile; stats.predictive.Predictive._interp_quantile; stats.predictive.Predictive._tails; stats.predictive.Predictive.quantile; stats.predictive.Predictive.shortfall; stats.predictive.fit_normal
 scipy,scipy.special.ndtri_exp,and 1 internal helper,var_conditions.truncated_standard
 scipy,scipy.special.stdtr,and 1 internal helper,stats.predictive.skewt_pdf
