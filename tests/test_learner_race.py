@@ -340,6 +340,31 @@ def test_searches_in_several_processes_give_the_same_race(data, tuned):
         assert parallel.tuning[name].best == race.tuning[name].best
 
 
+def test_a_search_whose_process_dies_runs_here_and_gives_the_same_race(data, tuned):
+    """A process that dies (out of memory, a library's crash) does not end the race: the searches it had not finished
+    run in this process, with a warning, and each is seeded, so the race is the one run in a single process."""
+    import os
+    from dataclasses import dataclass
+
+    from pymetrix.ext.sklearn import ElasticNet, RandomForest
+
+    @dataclass(frozen=True)
+    class DiesInAWorker(RandomForest):
+        def __reduce__(self):  # unpickled only in a worker process, which this ends at once
+            return os._exit, (3,)
+
+    race, _, grids = tuned
+    learners = {"ols": None, "enet": ElasticNet(folds=4), "forest": DiesInAWorker(trees=30, seed=3, folds=4)}
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        survived = learner_race(FORMULA, data, TUNED_ORIGINS, learners=learners, tune=grids, mcs=False, workers=2)
+    assert any("failed in its process" in str(w.message) and "ran in this process instead" in str(w.message) for w in caught)
+    pd.testing.assert_frame_equal(survived.table, race.table)
+    for name in grids:
+        pd.testing.assert_frame_equal(survived.settings[name], race.settings[name])
+        assert survived.tuning[name].best == race.tuning[name].best
+
+
 def test_a_learner_whose_search_fails_is_left_out(data, learners):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")

@@ -480,7 +480,8 @@ def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grid
                   every: int, workers: int, options: dict[str, Any] | None = None) -> dict[str, Any]:
     """Every search the tuned learners need: on the whole sample, and at every ``every``-th origin on the periods up to
     it (the last ``window`` with a rolling window), in ``workers`` processes (``pymetrix._processes``, which needs no
-    ``if __name__ == "__main__":`` in the calling script; here when the learners cannot be sent to one). learner -> (the whole-sample search, {origin:
+    ``if __name__ == "__main__":`` in the calling script; here when the learners cannot be sent to one, and here, with
+    a warning, for the searches not finished when a process dies: each search is seeded, so the choice is the same). learner -> (the whole-sample search, {origin:
     the settings chosen there}); a learner whose search failed -> the error, raised when its backtest runs. ``cv``:
     each learner's resampling; ``options`` (draws, block, held out) go to the block resamplings only."""
     if not grids:
@@ -497,10 +498,16 @@ def _run_searches(formula: str, data: Dataset, learners: Mapping[str, Any], grid
             tasks.append(("origin", name, str(origin), learners[name], grid, (start, str(origin)), cv[name], seed, extra))
     results = None
     if workers > 1 and len(tasks) > 1:
-        from ._processes import run_in_pool
+        from ._processes import ProcessError, run_in_pool
 
-        results = run_in_pool([(_search, task) for task in tasks], min(workers, len(tasks)), what="settings search",
-                              shared=(formula, data))
+        finished: dict[int, Any] = {}
+        try:
+            results = run_in_pool([(_search, task) for task in tasks], min(workers, len(tasks)), finished.__setitem__,
+                                  what="settings search", shared=(formula, data))
+        except ProcessError as exc:  # a process died (out of memory, a library's crash): the rest run here
+            warnings.warn(f"{exc}; the {len(tasks) - len(finished)} searches not finished ran in this process instead",
+                          RuntimeWarning, stacklevel=3)
+            results = [finished[i] if i in finished else _search(formula, data, *task) for i, task in enumerate(tasks)]
     if results is None:
         results = [_search(formula, data, *task) for task in tasks]
     out: dict[str, Any] = {name: [None, {}] for name in grids}
