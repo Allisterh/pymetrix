@@ -325,9 +325,12 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 - **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
   them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. `AtRisk.at_risk()` names its
   quantile column `at risk` (`GrowthAtRisk.at_risk()` said `growth at risk`; the quantile nowcasts' still does). A saved project holding a
-  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
-  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
-  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+  `GrowthAtRisk` result or a recorded `growth_at_risk` call still opens, but that step is kept in the History marked
+  as removed and not run (with the steps that use its result), saying that `at_risk` replaces it; refit with
+  `at_risk`. The dialog (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk`
+  (schema 1); steps saved under `pymetrix:fit_growth_at_risk` are kept and marked the same way, and there is no
+  migration of its `predictors` or `growth` fields. The project file is unchanged unless saved, and saving writes the
+  removed step back as it was.
 - **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
   use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
   `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
@@ -381,6 +384,21 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   learner) keeping as many coefficients as observations, as in the early windows of a backtest with many regressors,
   raised `ZeroDivisionError` computing the standard error of the regression; that and the adjusted R-squared are now
   missing when the residual degrees of freedom are zero or fewer, and the backtest runs.
+- **Opening a project with a step pymetrix has removed** (the Growth at risk dialog's step or a recorded
+  `growth_at_risk` call, from 0.1.0a30) said the step needed pymetrix, "which is not installed", and the desktop
+  showed *Plugins needed*. It now says the step was removed in 0.1.0a31 and that `at_risk` replaces it, keeps it in
+  the History marked as not run (with the steps that need its result) and runs the rest; the desktop says so in a note,
+  *Steps no longer in pymetrix*. A script written from a project opened with steps kept unrun gives each one's own
+  reason (a missing plugin, a removed step, a result that could not be made), not always "its typed code is not
+  trusted".
+- **Too few low-frequency values for a regression method:** the refusal says how many periods the indicators cover
+  and that Denton needs only one (with an aggregation matrix it said "fewer than three", whatever the method).
+- **At risk: the interpolated fit's measures** (the Risk view, `risk()`, the relative entropies) took minutes for a
+  few dozen periods (515 s for 80); they take seconds, with the same values. Fitting the skewed t no longer prints
+  "overflow encountered in exp".
+- **A project reopened from its saved results** wrote `nbt.density_calibration(...)` (and the like) for a
+  forecast-evaluation step on a quantile bridge's nowcast backtest, a line that fails; it writes
+  `nbt.as_backtest()...`, as when the step ran.
 - **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
   quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
   on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
