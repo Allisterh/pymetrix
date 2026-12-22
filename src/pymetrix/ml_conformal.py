@@ -177,9 +177,9 @@ def _periods_text(periods: tuple[str, ...]) -> str:
     """Periods, as runs of consecutive ones: "2020Q1 to 2020Q4, 2021Q2" (listed one by one when they are not periods)."""
     try:
         parsed = [pd.Period(p) for p in periods]
-        if len({p.freqstr for p in parsed}) > 1:
-            raise ValueError("periods of several frequencies")
     except (ValueError, TypeError):
+        return ", ".join(periods)
+    if len({p.freqstr for p in parsed}) > 1:  # periods of several frequencies
         return ", ".join(periods)
     runs: list[list[int]] = []
     for i, p in enumerate(parsed):
