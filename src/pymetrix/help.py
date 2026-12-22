@@ -2277,9 +2277,15 @@ add_topic("data-connectors", "Data connectors", """
     operations and SOMA holdings, gsw:// for the Federal Reserve Board's Gürkaynak-Sack-Wright
     curves, ofr:// for the OFR's Financial Stress Index and Short-term Funding Monitor, mof://
     for Japan's JGB yields and boj:// for the Bank of Japan's API: boj://FM01'STRDCLUCON),
-    and those plugins add. None of these needs a key. Statistics Canada's series are read by
-    code; the Rates and markets sources, with ready-made ECB and Bank of Canada series, are
-    one source in Data → Get data…. A series read through
+    the Emerging markets central banks (bcb:// for the Banco Central do Brasil's SGS series
+    by number: bcb://432 is the Selic target, bcb://433 the IPCA; bcrp:// for the Banco
+    Central de Reserva del Perú's BCRPData codes: bcrp://PD04637PD, the interbank exchange
+    rate; hkma:// for the Hong Kong Monetary Authority's HIBOR fixings, Exchange Fund
+    yields, Monetary Base and exchange rates: hkma://hibor_3m), and those plugins add. None
+    of these needs a key; the HKMA's terms allow non-commercial use only. Statistics
+    Canada's series are read by code; the Rates and markets sources, with ready-made ECB
+    and Bank of Canada series, are one source in Data → Get data…, and the Emerging markets
+    banks another. A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…
@@ -2935,6 +2941,19 @@ add_topic("learner-tuning", "Searching a learner's settings", """
     epsilon and gamma of a support vector machine) and judge the tuned learner on periods the search did not see: a
     sample held back, or a backtest whose every origin refits it. In code: `tune_learner`; in the app: Estimate →
     Machine learning → Settings search….
+
+    Expanding windows score each combination on few, late periods. Two resamplings use the whole sample instead,
+    keeping runs of neighbouring periods together so that their dependence is kept: the circular block bootstrap
+    (`block_bootstrap_splits`: each draw strings blocks together and scores the periods it left out) and held-out
+    blocks (`block_holdout_splits`: each draw holds out a few blocks and trains on the rest, the resampling of the
+    IMF's IMFNow). The block length is a number of periods, the cube root of the sample, or the Politis-White
+    length (in IMFNow's version, at least 4 and at most a quarter of the sample).
+
+    A learner race (`learner_race`; Forecast → Evaluate → Learner race…) backtests several learners, by default
+    `default_learners` (least squares, the elastic net, a random forest, boosted trees and nearest neighbours), over
+    the same origins, ranks them, and pools them; it can search each learner's settings at every origin with any of
+    these resamplings. A Bayesian learner's posterior draws (`posterior_draws`, for BART) give its forecast
+    densities, so the race can rank learners by CRPS or log score as well as by RMSE.
     """, ("Hastie, T., Tibshirani, R. and Friedman, J. (2009). The Elements of Statistical Learning, 2nd ed., chapter 7, \"Model "
           "assessment and selection\". Springer. doi:10.1007/978-0-387-84858-7",
           "Bergmeir, C. and Benítez, J. M. (2012). On the use of cross-validation for time series predictor evaluation. Information "

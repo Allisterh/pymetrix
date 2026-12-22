@@ -624,6 +624,7 @@ class Session:
         self._redo: list[dict[str, Any]] = []  # the steps undone, last undone last, to run again (see ``redo``)
         self._redoing = False
         self.missing_plugins: dict[str, str] = {}  # when opened: plugins its steps need that are not here -> why
+        self.removed_steps: dict[str, str] = {}  # when opened: steps or calls pymetrix has removed -> why, and what replaces them
         self.record_calls = True  # typed code made only of pymetrix API calls is recorded as those calls (pymetrix.calls)
         self._code_recording: Any = None  # while the Immediate window runs a cell (begin_code ... end_code)
         self.attachments: dict[str, dict[str, bytes]] = {}  # plugins' own files, saved in the project: key -> name -> bytes
@@ -1510,7 +1511,9 @@ class Session:
         before = self._snapshot()
         reads = _step_reads(cmd, self, before)
         self.objects.update(objects)
-        record = self._record(cmd, cmd.to_code(), True, None, before, reads, seconds)
+        # the code from the session (as when it ran): a dialog whose call depends on what it names (a nowcast backtest,
+        # taken as nb.as_backtest()) writes it from the objects, not from the step alone
+        record = self._record(cmd, _dialog_code(cmd, self), True, None, before, reads, seconds)
         self.push()
         return record
 
@@ -2295,9 +2298,16 @@ def span_errors(cmd: Any) -> list[str]:
     return [f"the start ({start.strip()}) is after the end ({end.strip()})"] if a > b else []
 
 
-def _not_run(code: str) -> str:
+def _not_run(code: str, why: str | None = None) -> str:
+    """A step kept unrun when the project was opened, commented out under why (the record's error; by default, that
+    the project's typed code is not trusted). Code that already says it was not run is left as it is."""
+    if code.startswith("# not run"):  # a step whose plugin is missing, or that pymetrix removed: its line says why
+        return code
+    why = (why or "").removeprefix("not run: ").strip()
+    if not why or "typed code is not trusted" in why:
+        why = "its typed code is not trusted"
     lines = "\n".join(f"# {line}" for line in code.splitlines())
-    return f"# Not run when the project was opened (its typed code is not trusted):\n{lines}"
+    return f"# Not run when the project was opened ({why}):\n{lines}"
 
 
 def pd_numeric(data: Any, name: str) -> bool:

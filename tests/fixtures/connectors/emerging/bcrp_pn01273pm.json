@@ -1,0 +1,31 @@
+{
+"config":
+{
+"title":"Índice de precios Lima Metropolitana (var% 12 meses)",
+"series":
+[
+{
+"name":"Índice de precios Lima Metropolitana (var% 12 meses) - IPC",
+"dec":"2"
+}]
+},
+"periods":
+[
+{
+"name":"Jul.2024",
+"values":["2.1276637869709"]
+},
+{
+"name":"Aug.2024",
+"values":["2.03409700303861"]
+},
+{
+"name":"Sep.2024",
+"values":["1.77501053596859"]
+},
+{
+"name":"Oct.2024",
+"values":["2.00918040984485"]
+}
+]
+}

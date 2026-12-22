@@ -1,7 +1,8 @@
 """The bundled connectors' catalogues (``pymetrix.catalogues``): SDMX, FRED and ALFRED, the World Bank, DBnomics and the
 Philadelphia Fed's Real-Time Data Set, and the "Rates and markets" group (``rates``: the U.S. Treasury, the New York
 Fed, the Federal Reserve Board's GSW curves, the OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made
-ECB and Bank of Canada series).
+ECB and Bank of Canada series), and the "Emerging markets" group (``emerging``: the Banco Central do Brasil, the Banco
+Central de Reserva del Perú and the Hong Kong Monetary Authority).
 
 Each is a thin layer over the searchers the Series browser has always used (``connector_search``, ``dbnomics``,
 ``browse_folders``, ``sdmx_structure``): the same requests, through the same cache (``pymetrix.connectors``), answered
@@ -23,7 +24,8 @@ from ..catalogues import PAGE_SIZE, Catalogue, Description, Facet, Node, Page, p
 from ..connectors import Category, SeriesInfo
 from ..errors import NotFoundError, SpecificationError
 
-__all__ = ["DBnomicsCatalogue", "FredCatalogue", "PhillyCatalogue", "RatesCatalogue", "SdmxCatalogue", "WorldBankCatalogue"]
+__all__ = ["DBnomicsCatalogue", "EmergingCatalogue", "FredCatalogue", "PhillyCatalogue", "RatesCatalogue", "SdmxCatalogue",
+           "WorldBankCatalogue"]
 
 
 def _fetch(scheme: str) -> tuple[Any, Any]:
@@ -624,9 +626,199 @@ class RatesCatalogue(Catalogue):
         return True
 
 
+# -- Emerging markets: central banks' own services, each read by its own scheme -------------------------------------------
+
+
+def _folded(text: str) -> str:
+    """Lower case without accents (``Índice`` → ``indice``), for searching titles in Portuguese and Spanish."""
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(c)).lower()
+
+
+class EmergingCatalogue(Catalogue):
+    """Emerging markets: the Banco Central do Brasil (``bcb://``, the SGS), the Banco Central de Reserva del Perú
+    (``bcrp://``, BCRPData) and the Hong Kong Monetary Authority (``hkma://``), in one tree. Each series keeps its own
+    scheme: a node's ``code`` is the whole address, and ``describe`` takes one. The tree is pymetrix's own list of each
+    bank's main series (no request); Source set to the SGS or BCRPData searches all their series (the SGS's OData
+    service; BCRPData's metadata file, 7 MB, kept in the cache)."""
+
+    scheme = "emerging"
+    label = "Emerging markets (Banco Central do Brasil, BCRP Peru, Hong Kong Monetary Authority)"
+    note = ("central banks' own series; no key. Source: all searches pymetrix's list; Brazil's SGS or Peru's BCRPData searches "
+            "every series they have")
+    SOURCES = {"bcb": "Banco Central do Brasil (SGS)", "bcrp": "Banco Central de Reserva del Perú (BCRPData)",
+               "hkma": "Hong Kong Monetary Authority"}
+    _HKMA = {"hibor": "HIBOR fixings and HONIA", "efbn": "Exchange Fund Bills and Notes yields", "mb": "Monetary Base",
+             "rates": "Base Rate and Liquidity Adjustment Window", "fx": "Exchange rates"}
+    _FREQ = {"D": "Daily", "W": "Weekly", "M": "Monthly", "Q": "Quarterly", "2Q": "Semiannual", "Y": "Annual"}
+
+    def __init__(self) -> None:
+        self._kept: dict[Any, Any] = {}
+
+    def forget(self) -> None:
+        self._kept.clear()
+
+    @staticmethod
+    def _terms(scheme: str) -> str:
+        from . import emerging
+
+        return {"bcb": emerging.BCB_TERMS, "bcrp": emerging.BCRP_TERMS, "hkma": emerging.HKMA_TERMS}[scheme]
+
+    def _listed(self) -> list[tuple[str, Description]]:
+        """(folder, description) of every series pymetrix lists itself."""
+        from . import emerging
+
+        out: list[tuple[str, Description]] = []
+        for code, title, units, freq in emerging.BCB_ENTRIES:
+            out.append(("bcb", Description("bcb", code, title=title, units=units, frequency=freq, licence=self._terms("bcb"),
+                                           source=f"Banco Central do Brasil, SGS, series {code}")))
+        for code, title, units, freq in emerging.BCRP_ENTRIES:
+            out.append(("bcrp", Description("bcrp", code, title=title, units=units, frequency=freq, licence=self._terms("bcrp"),
+                                            source=f"Banco Central de Reserva del Perú, BCRPData, {code}")))
+        for code, (table, field, title, units) in emerging.hkma_codes().items():
+            folder = "hibor" if table == "honia" else table
+            _path, _segment, what, note = emerging.HKMA_TABLES[table]
+            out.append((f"hkma/{folder}", Description("hkma", code, title=title, units=units, frequency="Daily",
+                                                      licence=self._terms("hkma"), notes=note,
+                                                      source=f"Hong Kong Monetary Authority, Monthly Statistical Bulletin: {what}")))
+        return out
+
+    # -- what the services list ----------------------------------------------------------------------------------------
+
+    def _fetcher(self) -> Any:
+        from types import SimpleNamespace
+
+        from . import emerging
+
+        return api._fetcher("emerging", SimpleNamespace(transport=lambda url: emerging._fetch_again(url)), refreshing.get())
+
+    def _answer(self, key: Any, url: str, parse: Any = json.loads) -> Any:
+        kept = (str(api.cache_dir()), key)
+        if refreshing.get() or not api.configure_cache()["enabled"] or kept not in self._kept:
+            self._kept[kept] = parse(self._fetcher()(url, "metadata"))
+        return self._kept[kept]
+
+    def _bcb_description(self, r: Mapping[str, Any], units: str = "") -> Description:
+        from . import emerging
+
+        code = str(r.get("Codigo", ""))
+        freq = emerging.BCB_FREQUENCIES.get(str(r.get("Periodicidade") or "").strip().lower(), "")
+        state = str(r.get("Situacao") or "")
+        return Description("bcb", code, title=str(r.get("Nome") or code), units=units, frequency=self._FREQ.get(freq, ""),
+                           end=str(r.get("DataUltimoValor") or ""), source=f"Banco Central do Brasil, SGS, series {code}",
+                           licence=self._terms("bcb"), notes=f"SGS: {state.lower()}" if state else "")
+
+    def _bcb_search(self, text: str) -> list[Description]:
+        from . import emerging
+
+        words = [w for w in str(text).lower().split() if w]  # as typed: the service compares accents too
+        if not words:
+            return []
+        if all(w.isdigit() for w in words):
+            found = self._answer(("bcb-codes", tuple(words)), f"{emerging.BCB_ODATA}/Series?"
+                                 + emerging._query({"$filter": f"Codigo in ({','.join(str(int(w)) for w in words)})", "$format": "json"}))
+        else:  # the service takes one contains(): the longest word there, the others here
+            word = max((w for w in words if not w.isdigit()), key=len).replace("'", "''")
+            found = self._answer(("bcb-search", word), f"{emerging.BCB_ODATA}/Series?"
+                                 + emerging._query({"$filter": f"contains(tolower(Nome),'{word}')", "$format": "json"}))
+        items = [self._bcb_description(r) for r in (found.get("value") or []) if isinstance(r, dict)]
+        if all(w.isdigit() for w in words):
+            return items
+        return api.rank(items, _folded(" ".join(words)), lambda d: (_folded(f"{d.title} {d.code}"), _folded(d.notes)), len(items))
+
+    def _bcrp_all(self) -> list[Description]:
+        from . import emerging
+
+        rows = self._answer("bcrp-metadata", emerging.BCRP_META,
+                            lambda raw: emerging.bcrp_metadata(raw.decode("latin-1")))
+        out = []
+        for r in rows:
+            code = r.get("Código de serie", "")
+            group, name = r.get("Grupo de serie", ""), r.get("Nombre de serie", "")
+            title = f"{group} - {name}" if group and name else group or name or code
+            freq = {"D": "Daily", "M": "Monthly", "Q": "Quarterly", "A": "Annual"}.get(code[-1:], r.get("Frecuencia", ""))
+            out.append(Description("bcrp", code, title=title, units=r.get("Unidad de medida", "") or emerging._units(title),
+                                   frequency=freq, start=r.get("Fecha de inicio", ""), end=r.get("Fecha de fin", ""),
+                                   last_updated=r.get("Fecha de actualización", ""), licence=self._terms("bcrp"),
+                                   source=f"Banco Central de Reserva del Perú, BCRPData, {code} ({r.get('Fuente', '')})".replace(" ()", ""),
+                                   notes=" / ".join(p for p in (r.get("Categoría de serie", ""), r.get("Descripción de la serie", ""))
+                                                    if p and not p.startswith("http"))))
+        return out
+
+    # -- the catalogue's answers ---------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _series(d: Description) -> Node:
+        return Node(d.address, d.title or d.code, "series", d.address, d.notes or d.units, d)
+
+    def children(self, node: str = "") -> list[Node]:
+        node = str(node).strip().strip("/")
+        if not node:
+            return [Node(k, v, "folder") for k, v in self.SOURCES.items()]
+        if node == "hkma":
+            return [Node(f"hkma/{k}", v, "folder") for k, v in self._HKMA.items()]
+        found = [self._series(d) for folder, d in self._listed() if folder == node]
+        if not found:
+            raise NotFoundError(f"nothing at {node!r}: browse {', '.join(self.SOURCES)}")
+        return found
+
+    def search(self, text: str, facets: Mapping[str, str] | None = None, page: int = 0, size: int = PAGE_SIZE) -> Page:
+        source = str((facets or {}).get("source", "")).strip().lower()
+        if source == "bcb":
+            listed = [d for folder, d in self._listed() if folder == "bcb"]
+            found = api.rank(listed, _folded(text), lambda d: (_folded(f"{d.title} {d.code}"), _folded(d.notes)), len(listed))
+            seen = {d.code for d in found}
+            found += [d for d in self._bcb_search(text) if d.code not in seen]
+        elif source == "bcrp":
+            items = self._bcrp_all()
+            found = api.rank(items, _folded(text), lambda d: (_folded(f"{d.title} {d.code}"), _folded(f"{d.notes} {d.source}")),
+                             len(items))
+        else:
+            items = [d for folder, d in self._listed() if not source or folder.split("/")[0] == source]
+            found = api.rank(items, _folded(text), lambda d: (_folded(f"{d.title} {d.code}"), _folded(f"{d.units} {d.source} {d.notes}")),
+                             len(items))
+        return page_of(found, page, size)
+
+    def facets(self, chosen: Mapping[str, str] | None = None) -> tuple[Facet, ...]:
+        return (Facet("source", "Source", (("", "All (pymetrix's list)", None),
+                                           ("bcb", "Banco Central do Brasil: every SGS series (its OData service)", None),
+                                           ("bcrp", "Banco Central de Reserva del Perú: every BCRPData series (its metadata file)", None),
+                                           ("hkma", "Hong Kong Monetary Authority", None))),)
+
+    def describe(self, code: str) -> Description:
+        from . import emerging
+
+        text = str(code).strip()
+        scheme, sep, rest = text.partition("://")
+        if not sep:
+            raise SpecificationError(f"give a whole address to describe, e.g. bcb://432 or hkma://hibor_3m, not {code!r}")
+        scheme, rest = scheme.lower(), rest.strip("/")
+        for _folder, d in self._listed():
+            if d.scheme == scheme and d.code.lower() == rest.lower():
+                return d
+        if scheme == "bcb":
+            number = emerging._bcb_code(rest)
+            found = emerging.bcb_series([number])
+            if number not in found:
+                raise NotFoundError(f"the Banco Central do Brasil's SGS has no series {number}")
+            return self._bcb_description(found[number], emerging.bcb_units([number]).get(number, ""))
+        if scheme == "bcrp":
+            wanted = emerging._bcrp_code(rest)
+            match = next((d for d in self._bcrp_all() if d.code == wanted), None)
+            if match is None:
+                raise NotFoundError(f"BCRPData's metadata lists no series {wanted}")
+            return match
+        raise NotFoundError(f"the Emerging markets group lists no {text}")
+
+    def single(self, code: str) -> bool:
+        return True
+
+
 register_catalogue("sdmx", SdmxCatalogue())
 register_catalogue("fred", FredCatalogue())
 register_catalogue("worldbank", WorldBankCatalogue())
 register_catalogue("dbnomics", DBnomicsCatalogue())
 register_catalogue("philly", PhillyCatalogue())
 register_catalogue("rates", RatesCatalogue())
+register_catalogue("emerging", EmergingCatalogue())

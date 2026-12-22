@@ -853,7 +853,7 @@ ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
 (a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
-Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Compare backtests,
+Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
 In the app the data follow the work from one step to the next. **Next → Forecast…** on a
@@ -923,6 +923,11 @@ bt.encompasses(other, "gdp", 4)            # Harvey-Leybourne-Newbold
 
 combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, method="inverse_mse")
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
+anchored = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ar": ar_bt}, anchor="ar")   # shrunk towards the AR by the weight that did best so far
+guarded = combine_forecasts(many_bts, guard_loss=3, guard_spread=3)    # a member far worse so far, or far off at a date, is left out
+race = learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"))   # OLS, elastic net, forest, boosted trees, k-NN: backtested, ranked, pooled (Forecast → Evaluate → Learner race…)
+learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"), tune={"elastic net": {"l1_ratio": [0.2, 0.8]}})   # settings re-chosen at each origin
+race.summary(); race.best; race.combination; race.predict(data, ("2025Q1", "2025Q4"))
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
 ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)
@@ -1178,7 +1183,7 @@ eq = Equation("dgdp ~ dgdp[-1] + spread[-1] + pmi[-1] + dcredit[-1] + oil[-1]")
 eq.fit(data, method=Lasso())              # the penalty by time-series cross-validation
 eq.fit(data, method=Ridge(alpha=50))      # or given
 eq.fit(data, method=ElasticNet(l1_ratio=0.5)); eq.fit(data, method=Bagging())
-gb = eq.fit(data, method=GradientBoosting())     # also RandomForest, NeuralNetwork, NearestNeighbours
+gb = eq.fit(data, method=GradientBoosting())     # also RandomForest, NeuralNetwork, NearestNeighbours, PLS, BART
 gb.summary(); gb.importance()                    # cross-validated error; permutation importance
 gb.forecast(data, ("2025Q1", "2025Q4"), dynamic=True)
 backtest(gb, data, ("2015Q1", "2022Q4"), horizon=1)
@@ -1607,6 +1612,52 @@ Short-term Funding Monitor datasets and eleven of the Bank of Japan's databases 
 searched with the Source facet set to them. Auction results have one value on each auction's date, none between.
 The Bank of Japan's daily series come with every calendar day: days with no value in any series read are left out.
 
+### Emerging markets
+
+Three more connectors read central banks' own statistics services, none needing a key (`pymetrix.ext.emerging`), and
+Data → Get data… lists them together as **Emerging markets**, after Rates and markets:
+
+```python
+Dataset.read("bcb://432,11?start=2020-01-01")             # Banco Central do Brasil (SGS): Selic target, Selic, daily
+Dataset.read("bcb://433,4189?start=2000-01")              # SGS: IPCA (monthly change), Selic in the month annualised
+Dataset.read("bcrp://PD04637PD,PD04638PD?start=2024-01")  # Banco Central de Reserva del Perú: interbank USD/PEN, daily
+Dataset.read("bcrp://PN01273PM,PD04722MM")                # BCRPData: CPI inflation over 12 months, the policy rate
+Dataset.read("hkma://hibor_overnight,hibor_3m,efb_91d")   # Hong Kong Monetary Authority: HIBOR fixings, EFB yields
+Dataset.read("hkma://mb,fx_usd")                          # the HKMA's Monetary Base (whole table) and HKD per USD
+```
+
+As with Rates and markets, a read takes codes of one frequency (`start` and `end` as for `statcan://`) and names each
+series as Get data's short name does: an SGS number becomes `s_432`, a BCRPData code `pd04637pd`, the HKMA's codes keep
+their names. Each series is labelled with the bank's own title (in Portuguese for the SGS, in Spanish for BCRPData;
+units where the bank gives them) and a source line with the bank's terms; none of the three states when a value was
+released or keeps earlier releases, so no vintage is set and `vintage=` is refused.
+
+- **bcb://** reads the SGS's JSON API (api.bcb.gov.br) by series number. Since March 2025 the SGS serves a daily series
+  at most ten years a request, so a longer span (or none) is read ten years at a time from the end back, to `start`
+  or, with none, until a span holds nothing. Titles and frequencies come from the SGS's OData service, units from the
+  Bank's open-data portal where it lists the series (about a fifth of them: the IPCA, 433, has none there). The
+  portal states the Open Data Commons Open Database License (ODbL) for the SGS datasets; cite the Banco Central do
+  Brasil. The Selic target (432) runs to the next Copom meeting, so its last values are dated ahead of today.
+- **bcrp://** reads BCRPData's API one series a request (the API returns several in the order of their codes, not as
+  asked, and drops those of another frequency). The code's last letter is its frequency (D, M, Q, A). Days with no
+  value ("n.d.") are left out. BCRPData's terms allow reproduction in whole or in part without express authorisation,
+  provided the source is cited.
+- **hkma://** reads the HKMA's open API: from its Monthly Statistical Bulletin's daily tables, the HIBOR fixings
+  (`hibor_overnight` … `hibor_12m`; `hibor` all of them) and HONIA, Exchange Fund Bills and Notes yields (`efb_7d` …
+  `efn_15y`; `efbn`), the Monetary Base (`mb_total`, `mb_aggregate_balance`…; `mb`), the Base Rate and the Liquidity
+  Adjustment Window offer rate (`base_rate`, `law_offer_rate`), HKD exchange rates (`fx_usd`, `fx_cny`, `fx_eur`…)
+  and the nominal effective exchange rate index (`neer`), 1000 rows a request. The Bulletin's tables are updated
+  monthly, so the latest weeks are not there yet. **The HKMA's Terms and Conditions of Use allow its information to be
+  used for non-commercial purposes only**, reproduced accurately, with the HKMA named as the source; the HIBOR fixings
+  are the Hong Kong Association of Banks' and HONIA the Treasury Markets Association's. Each series' source line and
+  the dataset's `meta.license` say so.
+
+The group's tree is pymetrix's list of each bank's main series (policy rates, inflation, exchange rates, reserves,
+activity), so browsing and searching it asks nothing; with the Source facet set to the Banco Central do Brasil a
+search asks the SGS's OData service and finds any of its about 19,600 series (in Portuguese, accents as the SGS writes
+them: `ipca`, `câmbio`), and set to the BCRP it searches BCRPData's metadata file (7 MB, read once and kept in the
+cache; accents need not be typed there: `inflacion` finds *inflación*).
+
 ### Finding series
 
 ```python
@@ -1677,7 +1728,8 @@ reader (`pymetrix.catalogues`), and reads the ones chosen. The stores with one a
 Eurostat, the OECD, the IMF, the BIS, the Pacific Data Hub, the ABS, the Bundesbank, the ILO, the UN Statistics
 Division and any registered with `structure_url=`), FRED and ALFRED, the World Bank, DBnomics, the Philadelphia Fed's
 Real-Time Data Set (`philly://`), Rates and markets (the U.S. Treasury, the New York Fed, the Board's GSW curves, the
-OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), and those plugins
+OFR, Japan's Ministry of Finance and the Bank of Japan, with ready-made ECB and Bank of Canada series), Emerging markets
+(the Banco Central do Brasil, the Banco Central de Reserva del Perú and the Hong Kong Monetary Authority), and those plugins
 add, such as a PSETS database (`pymetrix-psets`); Statistics Canada has none yet and is read by code, as are Bank of
 Canada series beyond the group's. The dialog holds a source picker, a tree to browse
 (for stores with one), a search box with the source's facets (and their counts, where the store gives them), a
@@ -2434,11 +2486,13 @@ MIDAS("gdp ~ ip", lags=12, high_lag=2)                 # as if only each quarter
 ### Nowcasting tools
 
 ```python
-from pymetrix.nowcast import combine, fill_edge, realign
+from pymetrix.nowcast import combine, cross_edge_fills, fill_edge, realign
 
 monthly.ragged_edge()                    # each series' last observation, release lag and publication day
 known = monthly.as_of("2025-02-15")      # what was known that day (from each series' release_lag)
 fill_edge(known, lags=2)                 # missing months forecast by AR(2), as bridge equations do
+known.fill_edge_cross()                  # or each from the series published that month, clipped to its range (IMFNow)
+cross_edge_fills(known)                  # how each cell was filled: regression, clipped, or the last published value
 realign(known)                           # each series moved so its last value is in the latest month
 
 bridge = Bridge("gy ~ gr + pmi").fit(quarterly, monthly)          # indicators averaged within quarters
@@ -2576,6 +2630,8 @@ first = nowcast_backtest(Bridge("gy ~ gr + pmi"), quarterly, monthly, "gy", quar
                          vintages={"gdpc1": gdp}, outturn="first")  # scored against each quarter's first release
 
 panel = apply_tcodes(panel, read_tcodes("fred-md.csv"))   # FRED-MD transformation codes 1-7
+st = stationarity_table(levels, log=True)                  # or choose them from the untransformed panel: ADF and KPSS by series and differences (Test → Stationarity table…)
+st.codes(); panel = st.apply(levels)                       # keep the codes in the script, so later runs transform the same way
 ```
 
 A factor model's `mask` sets chosen periods to missing before EM (a range for every series, a list of periods, or a
@@ -2825,7 +2881,7 @@ components as `gc: c_bridge; gi: i_bridge`), Next ▸ **Component nowcast…**, 
 Known gaps: [Nowcasting](known-gaps.md#nowcasting).
 **Estimate → Mixed frequency → Bridge equation…** and **Estimate → Mixed frequency → Dynamic factor model (nowcasting)…** in the app,
 and in **Data → Real-time data** the data tools: **Ragged edge…**, **Data as known on a day…**, **Fill the ragged edge…**
-(`known.fill_edge(lags=2)`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
+(`known.fill_edge(lags=2)`, or with Method cross `known.fill_edge_cross()`) and **Realign the ragged edge…** (`known.realign()`); back in Estimate → Mixed frequency, **Combine nowcasts…**
 (`nowcast.combine(...)` of bridge and dynamic factor models' nowcasts), **Nowcast backtest by release day…** and **Track a nowcast…**.
 **Forecast → Nowcasting** has the three places a nowcast starts from, each opening the same dialog as its own place
 in Data → Real-time data or Estimate → Mixed frequency: **Prepare as-of data…** (Data as known on a day…), **Estimate a nowcast…** (the dynamic

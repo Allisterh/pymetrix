@@ -332,6 +332,46 @@ def rates_catalogue() -> str:
     return f"{len(found)} found for SOFR, {len(stfm)} OFR repo series, {len(boj)} in the BoJ's FM01"
 
 
+# -- Emerging markets: the Banco Central do Brasil, the Banco Central de Reserva del Perú, the HKMA -----------------------
+
+
+def bcb_read() -> str:
+    data = _read("bcb://432,11?start=2024-01-02&end=2024-01-31")  # the Selic target (percent a year), Selic (percent a day)
+    msg = expect_series(data, names=["s_432", "s_11"], freq="D", low=0, high=20, min_obs=15, fields=("label", "source"))
+    target = data.frame["s_432"].dropna()
+    expect(target.between(10, 13).all(), f"the Selic target in January 2024 is {sorted(set(target))}, expected 11.25 or 11.75")
+    return msg
+
+
+def bcb_long_read() -> str:
+    data = _read("bcb://1?start=2005-01-01&end=2024-12-31")  # BRL per USD, daily: twenty years, ten a request
+    msg = expect_series(data, names=["s_1"], freq="D", low=1, high=8, min_obs=4500)
+    s = data.frame["s_1"].dropna()
+    expect(str(s.index.min())[:4] == "2005" and str(s.index.max())[:4] == "2024", f"the span read is {s.index.min()} to {s.index.max()}")
+    return msg
+
+
+def bcrp_read() -> str:
+    data = _read("bcrp://PD04637PD,PD04638PD?start=2024-01-02&end=2024-01-31")  # soles per US dollar, buying and selling
+    return expect_series(data, names=["pd04637pd", "pd04638pd"], freq="D", low=3, high=5, min_obs=15, fields=("label", "source", "units"))
+
+
+def hkma_read() -> str:
+    data = _read("hkma://hibor_overnight,hibor_3m,efb_91d?start=2024-01-02&end=2024-01-31")  # percent a year
+    return expect_series(data, names=["hibor_overnight", "hibor_3m", "efb_91d"], freq="D", low=0, high=10, min_obs=15,
+                         fields=("label", "source", "units"))
+
+
+def emerging_catalogue() -> str:
+    sgs = _search("emerging", "ipca", source="bcb")
+    expect_found(sgs, "433", "the SGS's search for 'ipca'")
+    peru = _search("emerging", "tipo de cambio interbancario compra", source="bcrp")
+    expect_found(peru, "PD04637PD", "BCRPData's metadata searched for 'tipo de cambio interbancario compra'")
+    d = _catalogue("emerging").describe("bcb://24369")  # not in pymetrix's list: the SGS's OData service describes it
+    expect(d.title and d.frequency == "Monthly", f"bcb://24369 is described as {d.title!r}, {d.frequency!r}")
+    return f"{len(sgs)} SGS series for IPCA, {len(peru)} BCRPData series, bcb://24369: {d.title}"
+
+
 CHECKS: list[Check] = [
     Check("fred", "FRED", "read fred://GDPC1 (2015Q1 to 2019Q4) through FRED's web service", fred_read, needs=FRED_KEY),
     Check("fred", "ALFRED", "read the vintage of 2020-01-30 (fred://GDPC1?vintage=) through FRED's web service",
@@ -359,13 +399,18 @@ CHECKS: list[Check] = [
     Check("rates", "Japan Ministry of Finance", "read mof://jgb_10y (January 2024)", mof_read),
     Check("rates", "Bank of Japan", "read boj://FM08'FXERD01 (January 2024)", boj_read),
     Check("rates", "Rates and markets", "catalogue search finds SOFR; the OFR and BoJ lists", rates_catalogue),
+    Check("emerging", "Banco Central do Brasil", "read bcb://432,11 (January 2024)", bcb_read),
+    Check("emerging", "Banco Central do Brasil", "read bcb://1 (2005 to 2024, ten years a request)", bcb_long_read),
+    Check("emerging", "BCRP Peru", "read bcrp://PD04637PD,PD04638PD (January 2024)", bcrp_read),
+    Check("emerging", "HKMA", "read hkma://hibor_overnight,hibor_3m,efb_91d (January 2024)", hkma_read),
+    Check("emerging", "Emerging markets", "catalogue search finds IPCA and BCRPData's exchange rate", emerging_catalogue),
 ]
 
 # which group covers each bundled connector (URI scheme), SDMX provider and catalogue (tests/test_live_checks.py)
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
                 "boc": "canada", "philly": "philly", "treasury": "rates", "nyfed": "rates", "gsw": "rates", "ofr": "rates",
-                "mof": "rates", "boj": "rates"},
+                "mof": "rates", "boj": "rates", "bcb": "emerging", "bcrp": "emerging", "hkma": "emerging"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly",
-                   "rates": "rates"},
+                   "rates": "rates", "emerging": "emerging"},
 }
