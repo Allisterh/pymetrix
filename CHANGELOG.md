@@ -247,7 +247,8 @@ entry that changes results says so ("results change"). See Removed, Changed and 
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
   release on GitHub and offered by a Download for Windows button on the home page and the install page, installs the
   desktop app for the Windows account alone, with no administrator rights: a private Python 3.13 and an environment
-  holding `pymetrix[all,qt]` in `%LOCALAPPDATA%\Programs\pymetrix`, a Start menu shortcut (and a desktop one if
+  holding `pymetrix[qt]`, the libraries of `[all]` that are not plugins and the add-ins chosen, in
+  `%LOCALAPPDATA%\Programs\pymetrix`, a Start menu shortcut (and a desktop one if
   asked) that opens the app with no console window, and an entry in Settings → Apps that uninstalls it. Nothing is
   added to PATH, and no other Python is touched. The setup is small: it downloads Python (checked against its
   SHA-256) and pymetrix's libraries as it installs, and says plainly why if that fails, leaving nothing half
