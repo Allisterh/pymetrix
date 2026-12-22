@@ -816,6 +816,7 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
                   "fit": "Distribution"},
     "BuildPartitions": {"groups": "Groups of series", "sign": "Rises with"},
     "BuildGlobalIndex": {"sign": "Rises with"},
+    "BayesQuantile": {"prior_sd": "Prior standard deviation"},
     "BacktestAtRisk": {"first": "First origin", "last": "Last origin", "window": "Rolling window (periods)"},
     "GregoryHansenTest": {"model": "Break type", "draws": "Replications (p-values)", "outcome": "Dependent series", "regressors": "Regressors"},
     "FitMGARCH": {"model": "Model", "series": "Returns", "variables": "Returns"},
