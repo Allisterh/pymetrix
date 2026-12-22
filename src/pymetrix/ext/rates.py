@@ -379,7 +379,8 @@ def read_treasury(source: str, **kw: Any) -> Dataset:
                                              f"{', '.join(by_code)}")
                 name = _short(c)
                 columns[name] = _cut(frame[by_code[c]].astype(float), start, end)
-                variables[name] = _variable(name, known[c][0] if c in known else _treasury_label(c, by_code[c]), "percent",
+                units = "factor" if "extrapolation" in c.lower() else "percent"  # the long-term table's extrapolation factor
+                variables[name] = _variable(name, known[c][0] if c in known else _treasury_label(c, by_code[c]), units,
                                             f"U.S. Department of the Treasury, daily interest rate statistics "
                                             f"({TREASURY_CURVES[prefix][0]})", c)
         elif code in FISCAL_DEBT:
@@ -407,17 +408,24 @@ def read_treasury(source: str, **kw: Any) -> Dataset:
         elif code in FISCAL_AUCTIONS:
             kind, term, indexed, floating, field, title = FISCAL_AUCTIONS[code]
             by_term = "security_term" if kind == "Bill" else "original_security_term"  # bills are reopened as shorter ones
+            since = [f"auction_date:gte:{start}"] if start else []
             filters = [f"security_type:eq:{kind}", f"{by_term}:eq:{term}", f"inflation_index_security:eq:{indexed}",
-                       f"floating_rate:eq:{floating}"] + (["cash_management_bill_cmb:eq:No"] if kind == "Bill" else []) + \
-                      ([f"auction_date:gte:{start}"] if start else [])
-            rows = [r for r in _fiscal_rows("v1/accounting/od/auctions_query", f"auction_date,{field}", filters, "auction_date")
-                    if not np.isnan(_number(r.get(field)))]  # announced, not yet held
+                       f"floating_rate:eq:{floating}"] + (["cash_management_bill_cmb:eq:No"] if kind == "Bill" else []) + since
+            rows = _fiscal_rows("v1/accounting/od/auctions_query", f"auction_date,{field}", filters, "auction_date")
+            if code == "auction_6w_bill":  # before 18 February 2025 the six-week bill was a 42-day cash management bill
+                rows += _fiscal_rows("v1/accounting/od/auctions_query", f"auction_date,{field}",
+                                     ["security_type:eq:Bill", "security_term:eq:42-Day", "cash_management_bill_cmb:eq:Yes", *since],
+                                     "auction_date")
+                rows.sort(key=lambda r: r["auction_date"])
+            rows = [r for r in rows if not np.isnan(_number(r.get(field)))]  # announced, not yet held
             name = _short(code)
             columns[name] = _cut(_daily([r["auction_date"] for r in rows], [_number(r.get(field)) for r in rows]), start, end)
             variables[name] = _variable(name, title, "percent", "U.S. Treasury, Bureau of the Fiscal Service, Fiscal Data: "
                                         "Treasury Securities Auctions Data", code,
                                         description="One value on the date of each auction (reopenings included), the "
-                                                    "series' original term; no value between auctions.")
+                                                    "series' original term; no value between auctions."
+                                                    + (" Before 18 February 2025, the 42-day cash management bills."
+                                                       if code == "auction_6w_bill" else ""))
         else:  # a curve's column of a table that is not listed (an older tenor): checked above
             raise SpecificationError(f"treasury:// has no series {code!r}")
     fiscal = any(c in FISCAL_DEBT or c in FISCAL_AVERAGE or c in FISCAL_AUCTIONS for c in wanted)
@@ -625,7 +633,11 @@ def read_gsw(source: str, **kw: Any) -> Dataset:
             "nominal yield curve (Gürkaynak, Sack and Wright, 2007)"
         variables[name] = _variable(name, title, units, f"Board of Governors of the Federal Reserve System, {kind}, "
                                     f"{GSW_FILES[_gsw_file(code)]}", code)
-    return _frame(columns, variables, f"Federal Reserve Board GSW yield curves: {', '.join(wanted)}", GSW_TERMS)
+    data = _frame(columns, variables, f"Federal Reserve Board GSW yield curves: {', '.join(wanted)}", GSW_TERMS)
+    frame = data.frame.dropna(how="all")  # the files' holidays: rows with no value in any series read, as boj:// and hkma://
+    if len(frame) != len(data.frame):
+        data = _frame({c: frame[c] for c in frame.columns}, dict(data.variables), data.meta.title, GSW_TERMS)
+    return data
 
 
 # ---------------------------------------------------------------------------------------------

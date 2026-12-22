@@ -349,9 +349,14 @@ def _bcrp_dates(names: list[str], kind: str, first_year: int) -> list[pd.Period]
     return out
 
 
-def _units(name: str) -> str:
-    found = [u for u in re.findall(r"\(([^()]*)\)", name) if "descontinuada" not in u.lower()]
-    return found[-1].strip() if found else ""
+def _units(name: str, title: str = "") -> str:
+    """The units BCRPData puts in parentheses: in the dataset's title when it has them ("Índice de precios (índice
+    Dic.2021 = 100)"), else the first in the series' name; a later one names a part ("... - IPC (IPC)")."""
+    for text in (title, name):
+        found = [u for u in re.findall(r"\(([^()]*)\)", text) if "descontinuada" not in u.lower()]
+        if found:
+            return found[0].strip()
+    return ""
 
 
 def read_bcrp(source: str, **kw: Any) -> Dataset:
@@ -386,7 +391,7 @@ def read_bcrp(source: str, **kw: Any) -> Dataset:
         label = str(series.get("name") or config.get("title") or code)
         name = _short(code)
         columns[name] = _cut(values, start, end)
-        variables[name] = _variable(name, label, _units(label), f"Banco Central de Reserva del Perú, BCRPData, {code} "
+        variables[name] = _variable(name, label, _units(label, str(config.get("title") or "")), f"Banco Central de Reserva del Perú, BCRPData, {code} "
                                     f"({config.get('title') or label}). {BCRP_TERMS}", code,
                                     extra={"bcrp": {"title": config.get("title", ""), "decimals": series.get("dec", "")}})
     return _frame(columns, variables, f"Banco Central de Reserva del Perú: {', '.join(wanted)}", BCRP_TERMS)

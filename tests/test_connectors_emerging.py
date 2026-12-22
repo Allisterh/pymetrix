@@ -224,6 +224,14 @@ def test_bcrp_dates_two_digit_quarters_in_this_century_when_no_start_is_given(ne
     assert [str(p) for p in emerging._bcrp_dates(["Q4.99", "Q1.00", "Q1.12"], "Q", 1927)] == ["1999Q4", "2000Q1", "2012Q1"]
 
 
+def test_bcrp_units_come_from_the_title_before_a_parts_own_parenthesis():
+    """PN38705PM's units were "IPC", the last parenthesis of its name, not the title's "índice Dic.2021 = 100"."""
+    title = "Índice de precios Lima Metropolitana (índice Dic.2021 = 100)"
+    assert emerging._units(f"{title} - Índice de Precios al Consumidor (IPC)", title) == "índice Dic.2021 = 100"
+    assert emerging._units("Tipo de cambio - TC Interbancario (S/ por US$) - Compra", "Tipo de cambio") == "S/ por US$"
+    assert emerging._units("Serie (descontinuada) - x (millones S/)") == "millones S/"
+
+
 def test_bcrp_refuses_unknown_codes_and_mixed_frequencies(net):
     with pytest.raises(SpecificationError, match="has no series XX99999PM"):
         Dataset.read("bcrp://XX99999PM?start=2024-01&end=2024-03")

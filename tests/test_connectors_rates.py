@@ -195,6 +195,22 @@ def test_gsw_reads_the_boards_nominal_and_tips_curves_by_mnemonic(net):
         Dataset.read("gsw://SVENY99")
 
 
+def test_gsw_leaves_out_the_files_holidays(net, monkeypatch):
+    """The Board's files have a row with no values on holidays (1 January): left out, as boj:// and hkma:// do."""
+    real = rates._gsw_table
+
+    def with_holiday(which):
+        frame = real(which).copy()
+        day = frame.index[-1] + 1
+        frame.loc[day] = np.nan
+        return frame.sort_index()
+
+    monkeypatch.setattr(rates, "_gsw_table", with_holiday)
+    data = Dataset.read("gsw://SVENY10,SVENY02")
+    assert data.frame.notna().any(axis=1).all()
+    assert len(data.frame) == len(real("nominal").dropna(subset=["SVENY10", "SVENY02"], how="all"))
+
+
 # -- ofr:// ---------------------------------------------------------------------------------------------------------------
 
 
@@ -267,6 +283,35 @@ def test_boj_follows_nextposition(net, monkeypatch):
 
 
 # -- the Rates and markets group in Get data ------------------------------------------------------------------------------
+
+
+def test_the_six_week_bill_includes_the_42_day_cash_management_bills(net, monkeypatch):
+    """Before February 2025 Fiscal Data files the six-week bill as a 42-day cash management bill: the history was missing."""
+    def fetch(url: str) -> bytes:
+        net.append(url)
+        asked = urllib.parse.unquote(url)
+        if "42-Day" in asked:
+            assert "cash_management_bill_cmb:eq:Yes" in asked
+            rows = [{"auction_date": "2024-12-17", "high_investment_rate": "4.301"}]
+        else:
+            assert "-Week" in asked and "cash_management_bill_cmb:eq:No" in asked
+            rows = [{"auction_date": "2025-02-18", "high_investment_rate": "4.299"}]
+        return json.dumps({"data": rows, "meta": {"total-pages": 1}}).encode()
+
+    monkeypatch.setattr(rates, "_fetch", fetch)
+    data = Dataset.read("treasury://auction_6w_bill")
+    assert [str(p) for p in data.frame.index] == ["2024-12-17", "2025-02-18"]
+    assert data.frame["auction_6w_bill"].tolist() == [4.301, 4.299]
+    assert "42-day cash management bills" in data.variables["auction_6w_bill"].description
+    Dataset.read("treasury://auction_13w_bill")
+    assert "42-Day" not in urllib.parse.unquote(net[-1])
+
+
+def test_the_long_term_tables_extrapolation_factor_is_not_a_percentage(net):
+    data = Dataset.read("treasury://lt")
+    factor = [n for n in data.names if "extrapolation" in n]
+    assert factor and data.variables[factor[0]].units == "factor"
+    assert data.variables["lt_composite"].units == "percent"
 
 
 def test_boj_dates_fiscal_years_and_fiscal_halves():
