@@ -25,6 +25,8 @@ from livecheck import (
     expect_series,
 )
 
+from replications import abg_growth_at_risk, lsl_inflation_at_risk
+
 FRED_KEY = ("FRED_API_KEY",)
 
 
@@ -298,6 +300,10 @@ CHECKS: list[Check] = [
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
+    Check("replications", "FRED", "growth at risk: Adrian, Boyarchenko and Giannone's findings on FRED's GDP and NFCI",
+          abg_growth_at_risk, needs=FRED_KEY),
+    Check("replications", "FRED, Federal Reserve Board", "inflation at risk: Lopez-Salido and Loria's figure 2, with "
+          "FRED's series and the GZ spread", lsl_inflation_at_risk, needs=FRED_KEY),
 ]
 
 # which group covers each bundled connector (URI scheme), SDMX provider and catalogue (tests/test_live_checks.py)

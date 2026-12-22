@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-512 checks of 279 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
+514 checks of 279 estimators and functions; 7 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -328,6 +328,8 @@ Each row is one test that checks an estimator or function against something outs
 | `particle_filter` | a grid filter (numerical integration) | filtered means | Monte Carlo error | `packages/pymetrix-macro/tests/test_particle_filter.py::test_nonlinear_measurement_against_a_grid_filter` |  |
 | `partitions` | by construction: each entity alone | panel partitions entity by entity | 1e-12 | `tests/test_fci.py::test_a_panel_is_each_entity_alone` |  |
 | `partitions` | by construction: pymetrix PCA | partitions of complete data | 1e-10 | `tests/test_fci.py::test_complete_data_give_the_first_principal_component` |  |
+| `partitions` | scikit-learn LinearDiscriminantAnalysis(n_components=1) on scale(X), the IMF GaR tool's fit | LDA partitions: index and weights | 1e-12 | `tests/test_fci.py::test_lda_is_scikit_learns_discriminant` | ml |
+| `partitions` | by construction: each entity alone | LDA panel partitions, each entity's own classes | 1e-12 | `tests/test_fci.py::test_lda_on_a_panel_is_each_entity_alone` |  |
 | `partitions` | statsmodels 0.15 PCA(ncomp=1, missing='fill-em') | EM fill of series that start late or end early, and the first component | 1e-10 | `tests/test_fci.py::test_the_em_fill_is_statsmodels` |  |
 | `partitions` | a simulated factor with known path | EM-filled index recovers the factor | 0.95 correlation | `tests/test_fci.py::test_the_em_index_follows_the_factor_through_the_filled_periods` |  |
 | `PCA` | hand SVD | factors and loadings | 1e-10 | `tests/test_nowcast.py::test_principal_components_by_hand` |  |

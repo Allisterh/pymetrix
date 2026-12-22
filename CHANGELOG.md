@@ -4,6 +4,15 @@
 
 ### Added
 
+- **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
+  `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first
+  linear discriminant between low-growth periods and the rest, as the IMF's growth-at-risk tool does: low when the
+  outcome's annualized growth over the next `horizon` periods (4) is below its `cutoff` quantile (0.3), each country's
+  own on a panel. `Partitions.classes` gives each group's threshold and class sizes, and the dialog (Estimate → Factors
+  → Financial conditions indices…) gains Method, Outcome, Horizon and Cutoff, with Separation and Classes tabs. The
+  weekly live-providers workflow gains a replications group, which rebuilds Adrian, Boyarchenko and Giannone's growth
+  at risk and López-Salido and Loria's inflation at risk from FRED and the Federal Reserve Board's data and checks
+  the papers' findings (docs/validation.md records a run).
 - **At-risk benchmarks and Bayesian quantile regression (growth at risk, phase 6).** `AtRisk.benchmark(data, origins,
   kind=)` backtests a benchmark on the model's target, predictors and horizons: `"garch"`, a location-scale regression
   with skewed-t GARCH errors whose predictive distribution is simulated, or `"bvar-sv"`, a BVAR with stochastic
@@ -33,7 +42,7 @@
   tabs. Dialogs: Estimate → Factors → Financial conditions indices… and Global index…; Data → Add results to dataset…
   takes the indices. A help topic and a task page (*Build a financial conditions index and see what moves growth at
   risk*, with an NFCI-style dynamic factor index) use two new simulated example datasets, `fci_panel` and
-  `fci_monthly`. LDA partitions are left out until their construction can be checked.
+  `fci_monthly`.
 - **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
   `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix

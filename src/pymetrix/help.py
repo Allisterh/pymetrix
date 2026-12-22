@@ -3223,8 +3223,14 @@ add_topic("financial-conditions", "Financial conditions indices", """
     takes the first principal component of one index across the countries, the IMF's Global FCI. Add the indices to the
     dataset (Data → Add results to dataset…, or fci.add_to(data)) and use them as regressors in Estimate → VARs and local projections → At risk…;
     the Contributions tabs then split each period's tail quantile into what each index adds, beta_j(q) x_j,t, which
-    group drives the lower tail. The IMF also reduces groups by linear discriminant analysis against future growth;
-    pymetrix leaves that out until its construction can be checked.
+    group drives the lower tail.
+
+    The IMF's other reduction, linear discriminant analysis (Method: LDA; method="lda", outcome="gdp"), weighs each
+    group's series to separate low-growth periods from the rest rather than to explain their variance. As the IMF's
+    tool forms them, a period is low when GDP's annualized growth over the next four quarters (Horizon) is below its 30%
+    quantile (Cutoff), each country's own on a panel; the Classes tab gives the threshold and the periods in each
+    class, and the index rises as a period looks more like the low ones. Because growth chose the weights, an LDA index
+    explains growth better in sample than it will out of sample: judge it by At risk's Backtest, not its fit.
 
     An index in the style of the Chicago Fed's NFCI is a dynamic factor of many indicators instead: in Estimate →
     Mixed frequency → Dynamic factor model (nowcasting)…, give the monthly indicators, one factor and Keep each

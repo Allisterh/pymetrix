@@ -95,7 +95,8 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
 
 - (p) **PCA only; LDA refused.** `partitions(method="lda")` raises, saying why: WP 19/36's appendix, which says how
   the outcome classes are formed, was still unreachable (the IMF's pages answered 404 and its e-library is not
-  reachable from the build environment), so the owner's answer to question 7 holds.
+  reachable from the build environment), so the owner's answer to question 7 holds. (Superseded in phase 7: LDA
+  ships, choice (gg).)
 - (q) **The EM fill is statsmodels' algorithm.** Standardize each series over its observed periods, put missing values
   at the mean, replace them by the first component's (uncentred) fit until the filled values change by less than
   `tol` (5e-8) relative to their size, then take the first component of the filled data standardized afresh; the test
@@ -154,6 +155,32 @@ kernel smoothing later if asked (5); the Koop–Korobilis TVP-FAVAR index left a
 - (ff) **`at_risk(..., bayes=True)` keeps the posterior draws where the bootstrap's go** (at most 1,000, evenly spaced),
   so `bands`, `coefficient_bands` and `risk_bands` work unchanged; the levels' posteriors are separate and paired by
   draw. Its backtest refits each level by one chain's posterior mean. Panels are left until asked for.
+
+**Phase 7 implementation choices (22 December 2026, for the owner to confirm).**
+
+- (gg) **LDA's classes are the IMF tool's**, checked against its technical appendix to WP 19/36 ("GaR - Technical
+  Appendix.docx" in the IMF's GaR repository) and its partition code (verified): a two-class dummy, 1 when GDP's
+  growth a year ahead is below a chosen country-specific percentile; the code's default cutoff is 0.3 and its
+  growth is the annualized compound rate over the horizon (`cum_gr`); the series are z-scored and the index is
+  scikit-learn's one-component LDA, z-scored again. pymetrix offers `outcome=`, `horizon=4`, `cutoff=0.3` and
+  `growth="compound" | "given"`. The code is CC BY-NC-SA 3.0 IGO, so it was read for the method and none is copied;
+  the test's oracle is scikit-learn itself. The design note's tercile proposal (section 6, item 1) is superseded.
+- (hh) **The sign is set towards the low class** (Fisher's direction, S_W^-1 (m_low - m_rest)), where scikit-learn's
+  `transform` leaves it arbitrary, so "higher means more like the low-growth periods" holds between vintages; `sign=`
+  still names a series instead.
+- (ii) **Late series are filled by EM, as for PCA**, then discriminated. The IMF's tool instead keeps only complete
+  series and chains indices over the dates later series start; the chained ("retropolated") partitions are left out.
+- (jj) **Separation replaces the share of variance** for an LDA index: the share of its variance between the classes
+  over the fitted periods. The summary warns that the outcome chose the weights, so in-sample fit flatters the index.
+- (kk) **Checks 4 and 5 are live checks, not tests** (`checks/live/replications.py`, the live-providers workflow's
+  replications group, which has `FRED_API_KEY`), since tests never touch the network; the data are read each run and
+  never committed. ABG print no coefficient tables (verified: their staff report gives figures only), so check 4
+  holds their stated findings (the NFCI's slope strongly negative at the 5% quantile and far from the 95%'s; the
+  lower quantile far more variable than the upper; 2008Q4 among the lowest). Check 5's long-term expectations
+  (Consensus Economics, and Blanchard, Cerutti and Summers before 1990) are not public, so the Cleveland Fed's 10-year
+  expected inflation (FRED `EXPINF10YR`, from 1982) stands in; the expectations' weights and the GZ spread's slopes
+  are held to figure 2's pattern, while the unemployment gap's and relative import prices' slopes, which this
+  substitution moves, are recorded but not held (docs/validation.md).
 
 
 
@@ -514,9 +541,8 @@ the first three are in scope for building.
    - **signs** set by a named series (tighter conditions read as higher), not by the largest loading, so an index
      keeps its meaning between vintages;
    - **LDA**: WP 19/36 says only that LDA "links financial variables with GDP growth during dimensionality
-     reduction" (verified). How the outcome is discretised for LDA is *unconfirmed* (the full paper's appendix,
-     Lafarguette 2019, was not reachable). Proposed: classes from the outcome's lower tercile against the rest at
-     the chosen horizon, recorded in provenance; to be matched to the paper before it ships (question 7).
+     reduction" (verified). Its technical appendix and the IMF tool's code form the classes from GDP growth a year
+     ahead below a country-specific percentile, 0.3 by default (verified; phase 7, choice (gg)).
 2. **A dynamic factor index, NFCI-style.** The Chicago Fed's NFCI is a dynamic factor of about a hundred weekly,
    monthly and quarterly indicators of risk, credit and leverage, estimated on an unbalanced panel. The ANFCI purges
    it of current economic conditions (Brave and Butters 2011, 2012 *(unconfirmed: chicagofed.org is refused here)*).
@@ -684,16 +710,14 @@ Each check is a test marked `@pytest.mark.reference(...)`, so it joins the valid
    so the comparison uses `target="point"` (identical at h = 1). The parameters are compared on the quantiles they
    imply (1e-3), since two optimisers can reach different (α, ν) for nearly the same quantiles. GPL code is not
    read or copied; only its outputs are recorded.
-4. **ABG's published US figures.** Their coefficients by quantile and their growth-at-risk path (1973–2015) need
-   their data (the NFCI vintage and GDP) and their paper, neither reachable here *(unconfirmed)*. With FRED or the
-   Chicago Fed reachable (a FRED key via the connector, `FRED_API_KEY`, which is not set in this environment), the
-   test builds the data from the current vintages and matches the published figures to the precision a revised
-   vintage allows. Check 3 stands in until then.
+4. **ABG's published US figures.** Built from FRED's current GDPC1 and NFCI (the NFCI is on FRED, so the Chicago
+   Fed's site is not needed) and checked against the paper's stated findings, since it prints no coefficient tables
+   (verified). A live check, run weekly where FRED is keyed (phase 7, choice (kk)).
 5. **Inflation at risk.** López-Salido and Loria's sample (1973Q1–2019Q1, verified) and figure 2's quantile slopes.
    Their GZ credit spread is on www.federalreserve.gov (`ebp_csv.csv`: `gz_spread`, `ebp`, monthly from January 1973,
-   verified). Core CPI, unemployment, the CBO NAIRU and survey expectations come from FRED and the Philadelphia Fed
-   (their appendix A, verified that FRED is named), which are unreachable here. So this is a published-figures check
-   to a stated tolerance, run where FRED is keyed *(unconfirmed until then)*.
+   verified). Core CPI (CPILFESL), unemployment (UNRATE), the CBO NAIRU (NROU) and import prices
+   (B021RG3Q086SBEA) are FRED series (their appendix A, verified); their survey expectations are not public, so a
+   stand-in shortens the sample to 1982Q1. A live check with figure 2's printed slopes (phase 7, choice (kk)).
 6. **IMF examples.** WP 19/36's box 8 numbers (mode 2.1%, 5% growth at risk −0.7% four quarters ahead, the 8% to 18%
    contraction probability in its scenario, verified in the IMF's rendering) cannot be reproduced without the
    country's data, which the paper does not give *(inferred)*. They serve as a qualitative check in the help, not as
@@ -725,6 +749,7 @@ Rough figures for one developer who knows the codebase; tests about as much agai
 | 4 | FCIs: `partitions` (PCA with EM fill, LDA, signs), the Contributions view; the NFCI-style recipe and exercise on `DynamicFactor`; the Global FCI | 700 | 6–9 |
 | 5 | Scenarios: `scenario`, `scenarios` into `ScenarioSet`, the Densities view, correlated-shock mixtures; dialog | 500 | 4–6 |
 | 6 | Benchmarks: `FittedBVARSV.predictive_draws`, the GARCH recipe, Bayesian quantile regression; check against bayesQR | 1,200 | 12–16 |
+| 7 | LDA partitions (once checked, question 7); checks 4 and 5 as live checks against FRED | 400 | 3–4 |
 | **Total** | | **about 5,600** | **about 48–68** |
 
 Phases 1 and 2 are useful alone: any variable at risk, with honest out-of-sample evaluation. Phase 3 needs phase 1's
@@ -770,7 +795,8 @@ forgetting-factor TVP-VAR. MM-QR, if wanted (question 4), about 250 lines and 3�
 6. **Bootstrap default draws.** *Decided (owner, 21 December 2026): as recommended.* *Recommendation:* 999 (the engine's usual), with AGLM's 10,000 one setting away.
    Record both in `docs/defaults.md`.
 7. **LDA partitions.** *Decided (owner, 21 December 2026): as recommended.* Ship LDA only after its outcome classes are checked against the full WP 19/36 appendix, or ship
-   it now with a documented tercile rule? *Recommendation:* ship PCA in phase 4 and LDA once checked.
+   it now with a documented tercile rule? *Recommendation:* ship PCA in phase 4 and LDA once checked. *Done in
+   phase 7:* checked against the IMF tool's technical appendix and code, which use a 0.3 cutoff, not a tercile.
 8. **The Koop–Korobilis TVP-FAVAR FCI.** *Decided (owner, 21 December 2026): as recommended.* Build after the forgetting-factor TVP-VAR, or leave as scope?
    *Recommendation:* leave as scope until a user asks. PCA partitions cover the IMF's country tool, and AGLM found
    PCA results qualitatively similar (verified in the IMF's rendering of WP 18/180).

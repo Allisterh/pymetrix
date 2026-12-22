@@ -3125,6 +3125,20 @@ indices…** and **Global index…**, then **Data → Add results to dataset…*
 dynamic factor index is `DynamicFactor(monthly=[...], factors=1, full_sample=True).fit(None, monthly)`; the task page
 *Build a financial conditions index* has it, with the adjusted form purged of current activity and inflation.
 
+```python
+fci = partitions(data, groups, method="lda", outcome="gdp")    # weights that separate low growth a year ahead
+fci.classes                                                     # each group's threshold, and the periods low and fitted
+```
+
+`method="lda"` is the IMF's supervised reduction, as its growth-at-risk tool fits it (the technical appendix to WP
+19/36): a period is low when the outcome's annualized compound growth over the next `horizon` periods (4) is below its
+`cutoff` quantile (0.3), each entity's own on a panel, and each index is the group's first linear discriminant of the
+standardized series between the two classes, rising towards the low periods unless `sign` says otherwise.
+`growth="given"` takes the outcome as it is, `horizon` periods ahead. The weights are fitted where the outcome is
+known; the index covers every period, the last `horizon` included. `explained` then holds each index's separation,
+the share of its variance between the classes. The outcome chose the weights, so judge an LDA index by
+`AtRisk.backtest` rather than by its fit.
+
 ## Bayesian single equations
 
 ```python

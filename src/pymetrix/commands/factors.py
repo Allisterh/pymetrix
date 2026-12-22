@@ -165,6 +165,11 @@ class BuildPartitions(Command):
     it should rise with (a spread, say; -name: fall with it), so that higher always means tighter. On a panel, each
     entity's indices are built from its own data. Next ▸ adds an index to the dataset, ready as a regressor in Estimate
     → VARs and local projections → At risk….
+
+    Method LDA (linear discriminant analysis, the IMF's supervised reduction) weighs each group's series to separate
+    low-growth periods from the rest instead: low when the outcome's (GDP, in levels) annualized growth over the next
+    horizon periods is below its cutoff quantile, 0.3 by default as in the IMF's tool. The outcome chose the weights,
+    so such an index fits it better in sample than it will out of sample.
     """
 
     topics: ClassVar[tuple[str, ...]] = ("financial-conditions", "factor-analysis")
@@ -174,6 +179,10 @@ class BuildPartitions(Command):
     sign: Annotated[str, Widget("text", help="the series each index rises with, e.g. price_of_risk: hy_spread; leverage: -equity (empty: the largest loading)")] = ""
     standardize: Annotated[bool, Widget("checkbox", help="scale each series to unit variance first, so each counts equally whatever its units")] = True
     fill: Annotated[Literal["em", "balanced"], Widget("choice", advanced=True, help="em: fill missing values by EM for principal components; balanced: only periods with every series")] = "em"
+    method: Annotated[Literal["pca", "lda"], Widget("choice", help="pca: each group's first principal component; lda: the weights that best separate low-growth periods from the rest")] = "pca"
+    outcome: Annotated[str, Widget("series", depends_on="data", help="LDA: the outcome in levels, e.g. real GDP, whose low growth the indices separate; empty for PCA")] = ""
+    horizon: Annotated[int, Widget("number", min=1, max=40, advanced=True, help="LDA: the periods ahead over which the outcome's growth is measured (4: a year of quarters)")] = 4
+    cutoff: Annotated[float, Widget("number", min=0.01, max=0.99, step=0.05, advanced=True, help="LDA: growth below this quantile counts as low (the IMF's tool: 0.3)")] = 0.3
     start: Annotated[str, Widget("period", group="Sample")] = ""
     end: Annotated[str, Widget("period", group="Sample")] = ""
     name: str = "fci"
@@ -196,6 +205,12 @@ class BuildPartitions(Command):
         errors = [f"no series {n!r} in {self.data}" for members in groups.values() for n in members if n not in obj.names]
         errors += [f"{g!r} cannot name a series: use letters, digits and underscores" for g in groups if not g.isidentifier()]
         errors += [f"the sign names {g!r}, which is not a group" for g in signs if g not in groups]
+        if self.method == "lda" and not self.outcome:
+            errors.append("LDA needs an outcome: the series, in levels, whose low growth the indices separate")
+        elif self.method == "lda" and self.outcome not in obj.names:
+            errors.append(f"no series {self.outcome!r} in {self.data}")
+        if not 0 < self.cutoff < 1:
+            errors.append("the cutoff is a quantile between 0 and 1")
         return errors
 
     def to_call(self) -> Any:
@@ -210,6 +225,12 @@ class BuildPartitions(Command):
             extra["standardize"] = False
         if self.fill != "em":
             extra["fill"] = self.fill
+        if self.method == "lda":
+            extra.update(method="lda", outcome=self.outcome)
+            if self.horizon != 4:
+                extra["horizon"] = self.horizon
+            if self.cutoff != 0.3:
+                extra["cutoff"] = self.cutoff
         return make_call("pymetrix:partitions", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
                          groups=self._groups(), span=_span(self.start, self.end), **extra)
 

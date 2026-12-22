@@ -37,6 +37,19 @@ def _panel(T=60, seed=5):
     return Dataset.from_frame(frame, time="time", entity="country")
 
 
+def _lda_data(T=120, seed=7, late=False):
+    """Three indicators of a slow factor; GDP whose growth a year ahead falls as the factor rises."""
+    rng = np.random.default_rng(seed)
+    f = np.cumsum(rng.normal(size=T)) * 0.3
+    x = np.column_stack([f + rng.normal(size=T) * s for s in (0.5, 1.0, 1.5)])
+    g = 2 - 0.8 * np.r_[f[4:], np.zeros(4)] + rng.normal(size=T)
+    frame = pd.DataFrame({"a": x[:, 0], "b": x[:, 1], "c": x[:, 2], "gdp": 100 * np.exp(np.cumsum(g / 400))},
+                         index=pd.period_range("1990Q1", periods=T, freq="Q"))
+    if late:
+        frame.iloc[:20, 2] = np.nan
+    return frame
+
+
 # -- the EM fill and the components ------------------------------------------------------------------------------------
 
 
@@ -141,11 +154,85 @@ def test_the_global_index_is_the_first_component_across_entities():
     assert "entities" in str(g.summary()) and "Global index of 3 entities" in repr(g)
 
 
+# -- linear discriminant analysis (phase 7) ----------------------------------------------------------------------------
+
+
+@pytest.mark.reference("partitions", ref="scikit-learn LinearDiscriminantAnalysis(n_components=1) on scale(X), the IMF GaR tool's fit",
+                       what="LDA partitions: index and weights", tol="1e-12")
+def test_lda_is_scikit_learns_discriminant():
+    sk = pytest.importorskip("sklearn.discriminant_analysis")
+    from sklearn.preprocessing import scale
+
+    frame = _lda_data()
+    p = partitions(Dataset.from_frame(frame.rename_axis("time")), {"risk": ["a", "b", "c"]}, method="lda", outcome="gdp")
+    growth = 100 * ((frame["gdp"].shift(-4) / frame["gdp"]) ** (4 / 4) - 1)  # the IMF tool's cum_gr: annualized compound
+    known = growth.notna().to_numpy()
+    low = (growth[known] < growth[known].quantile(0.3)).to_numpy()
+    X = scale(frame[["a", "b", "c"]].to_numpy())
+    fit = sk.LinearDiscriminantAnalysis(n_components=1).fit(X[known], low)
+    z = fit.transform(X).ravel()
+    z = (z - z.mean()) / z.std(ddof=1)
+    z = z * np.sign(np.corrcoef(z, fit.decision_function(X))[0, 1])  # oriented towards the low class, as pymetrix's
+    np.testing.assert_allclose(p.indices["risk"].to_numpy(), z, atol=1e-12)
+    np.testing.assert_allclose(p.loadings["loading"].to_numpy(), fit.coef_.ravel() / np.linalg.norm(fit.coef_), atol=1e-12)
+    # the classes: the 0.3 quantile of the growth known, every period indexed (the last four too)
+    assert p.classes.loc["risk", "threshold"] == pytest.approx(float(np.quantile(growth[known], 0.3)))
+    assert (p.classes.loc["risk", "low"], p.classes.loc["risk", "fitted"]) == (int(low.sum()), 116)
+    assert len(p.indices["risk"].dropna()) == 120 and p.signs["risk"] == "rises towards the low-growth periods"
+    # the index is higher in the low periods, and separates them
+    index = p.indices["risk"].to_numpy()[known]
+    assert index[low].mean() > index[~low].mean() and 0 < p.explained.loc["risk", "share"] < 1
+
+
+def test_lda_options_signs_fill_and_summary():
+    frame = _lda_data(late=True)
+    data = Dataset.from_frame(frame.rename_axis("time"))
+    p = partitions(data, {"risk": ["a", "b", "c"]}, method="lda", outcome="gdp", horizon=2, cutoff=0.2)
+    growth = 100 * ((frame["gdp"].shift(-2) / frame["gdp"]) ** (4 / 2) - 1)
+    assert p.classes.loc["risk", "threshold"] == pytest.approx(float(np.quantile(growth.dropna(), 0.2)))
+    assert p.classes.loc["risk", "fitted"] == 118 and p.observed["risk"].iloc[0] == 2  # c filled by EM in its first periods
+    flipped = partitions(data, {"risk": ["a", "b", "c"]}, method="lda", outcome="gdp", horizon=2, cutoff=0.2, sign={"risk": "-a"})
+    np.testing.assert_allclose(flipped.indices["risk"].to_numpy(), -p.indices["risk"].to_numpy(), atol=1e-12)
+    assert flipped.signs["risk"] == "falls with a"
+    # growth="given": the outcome itself, horizon periods ahead
+    data2 = Dataset.from_frame(frame.assign(g4=growth).rename_axis("time"))
+    same = partitions(data2, {"risk": ["a", "b", "c"]}, method="lda", outcome="g4", horizon=2, growth="given")
+    shifted = partitions(data2, {"risk": ["a", "b", "c"]}, method="lda", outcome="g4", horizon=1, growth="given")
+    assert same.classes.loc["risk", "fitted"] == 116 and shifted.classes.loc["risk", "fitted"] == 117
+    text = str(p.summary())
+    assert "first linear discriminants" in text and "below its 0.2 quantile" in text and "low / fitted" in text
+    assert "<Partitions (LDA): risk>" == repr(p) and p.provenance is not None
+    with pytest.raises(SpecificationError, match="cutoff is a quantile"):
+        partitions(data, {"risk": ["a", "b"]}, method="lda", outcome="gdp", cutoff=1.0)
+    with pytest.raises(SpecificationError, match="zero or below"):
+        partitions(Dataset.from_frame(frame.assign(neg=frame["gdp"] - 200).rename_axis("time")), {"risk": ["a", "b"]},
+                   method="lda", outcome="neg")
+    with pytest.raises(SpecificationError, match="each class needs at least two"):
+        partitions(data, {"risk": ["a", "b"]}, method="lda", outcome="gdp", cutoff=0.005)
+
+
+@pytest.mark.reference("partitions", ref="by construction: each entity alone", what="LDA panel partitions, each entity's own classes",
+                       tol="1e-12")
+def test_lda_on_a_panel_is_each_entity_alone():
+    frames = {c: _lda_data(seed=s) for c, s in (("us", 1), ("uk", 2))}
+    panel = Dataset.from_frame(pd.concat(frames, names=["country", "time"]).reset_index(), time="time", entity="country")
+    p = partitions(panel, {"risk": ["a", "b", "c"]}, method="lda", outcome="gdp")
+    for c, frame in frames.items():
+        alone = partitions(Dataset.from_frame(frame.rename_axis("time")), {"risk": ["a", "b", "c"]}, method="lda", outcome="gdp")
+        np.testing.assert_allclose(p.indices["risk"].xs(c, level=0).to_numpy(), alone.indices["risk"].to_numpy(), atol=1e-12)
+        assert p.classes.loc[(c, "risk"), "threshold"] == pytest.approx(alone.classes.loc["risk", "threshold"])
+    assert "each entity its own" in str(p.summary())
+
+
 def test_the_refusals():
     X, _ = _frame()
     data = Dataset.from_frame(X)
-    with pytest.raises(SpecificationError, match="LDA"):
+    with pytest.raises(SpecificationError, match="LDA needs the outcome"):
         partitions(data, {"a": ["s0", "s1"]}, method="lda")
+    with pytest.raises(SpecificationError, match="is for method"):
+        partitions(data, {"a": ["s0", "s1"]}, outcome="s2")
+    with pytest.raises(SpecificationError, match="method is"):
+        partitions(data, {"a": ["s0", "s1"]}, method="pls")
     with pytest.raises(SpecificationError, match="not a group"):
         partitions(data, {"a": ["s0", "s1"]}, sign={"b": "s0"})
     with pytest.raises(SpecificationError, match="not one of its series"):
@@ -237,3 +324,10 @@ def test_the_dialogs_and_the_view():
     g.run(s)
     assert s["global_fci"].signs["global"] == "falls with us"
     assert [t for t, _ in sections(fci)] == ["Summary", "Graph", "Indices", "Loadings", "Variance explained", "Observed", "Provenance"]
+    s.objects["ts"] = Dataset.from_frame(_lda_data().rename_axis("time"))
+    lda = BuildPartitions(groups="risk: a, b, c", data="ts", method="lda", outcome="gdp", cutoff=0.25, name="lda_fci")
+    assert lda.validate(s) == []
+    assert lda.to_code() == "lda_fci = partitions(ts, {'risk': ['a', 'b', 'c']}, method='lda', outcome='gdp', cutoff=0.25)"
+    assert [t for t, _ in sections(lda.run(s))][4:6] == ["Separation", "Classes"]
+    assert BuildPartitions(groups="risk: a, b", data="ts", method="lda").validate(s) == [
+        "LDA needs an outcome: the series, in levels, whose low growth the indices separate"]

@@ -153,8 +153,10 @@ index.corr(monthly.frame["ip_growth"]), adjusted.corr(monthly.frame["ip_growth"]
   countries over processes.
 - **The IMF's scale shock moves an index away from zero.** X(1 + s) on a standardized index below its mean lowers it
   further, which eases conditions. Use a shift (+2: two standard deviations tighter) to tighten from anywhere.
-- **LDA partitions are not offered.** The IMF's methodology also reduces a group by linear discriminant analysis
-  against future growth; how it forms the growth classes could not be checked, so pymetrix leaves it out for now.
+- **An LDA index flatters itself in sample.** Method LDA (the IMF's supervised reduction) chooses each group's weights
+  to separate the quarters before low growth (the bottom 30% of growth a year ahead) from the rest, so its fit to
+  that growth is better than its forecasts will be. Compare it with the principal-components index by At risk's
+  Backtest, not by the fit.
 
 ## See also
 

@@ -27,8 +27,21 @@ Without it the largest loading is positive, as ``PCA`` does, and the summary say
 country's indices; a series an entity lacks altogether is left out of its groups (``dropped`` lists them).
 ``global_index`` takes the first principal component of one series across the entities of a panel, the IMF's Global
 FCI from its countries' FCIs, with the same EM fill; its sign makes the average loading positive (or follows a named
-entity), so the global index rises when the countries' indices do. Linear discriminant analysis, the IMF's other
-reduction, is not offered: how its outcome classes are formed could not be checked (``docs/design/growth-at-risk.md``).
+entity), so the global index rises when the countries' indices do.
+
+**Linear discriminant analysis** (``method="lda"``), the IMF's supervised reduction, weighs a group's series to
+separate low-growth periods from the rest rather than to explain their variance. As the IMF's tool forms them (its
+technical appendix to WP 19/36, and its code), the classes come from the ``outcome`` (GDP, in levels): its annualized
+compound growth over the next ``horizon`` periods (4: a year ahead) is "low" below its ``cutoff`` quantile (0.3) over
+the sample, each country's own on a panel. The series are standardized and the index is the first (with two classes,
+the only) discriminant, scaled to mean 0 and standard deviation 1; by default it rises as a period looks more like the
+low-growth ones. The weights are fitted on the periods whose outcome is known, and the index covers every period of
+the series, the last ``horizon`` included. The IMF's tool keeps only series observed throughout and chains indices
+over the dates later series start; here the EM fill (or ``fill="balanced"``) fills the series first, as for PCA.
+Because the outcome chooses the weights, an LDA index used to forecast that outcome fits better in sample than it
+will out of sample: compare the two with ``AtRisk.backtest``.
+
+    fci = partitions(data, groups, method="lda", outcome="gdp")    # low growth: the bottom 30% of growth a year ahead
 """
 
 from __future__ import annotations
@@ -51,6 +64,8 @@ if TYPE_CHECKING:
 __all__ = ["Partitions", "partitions", "global_index"]
 
 FILLS = ("em", "balanced")
+METHODS = ("pca", "lda")
+GROWTHS = ("compound", "given")
 
 
 @dataclass(frozen=True)
@@ -66,6 +81,9 @@ class _Reduced:
     iterations: int
     converged: bool
     sign: str
+    threshold: float = float("nan")  # LDA: the outcome below which a period is "low"
+    low: int = 0  # LDA: the periods fitted in the low class
+    fitted: int = 0  # LDA: the periods fitted (the outcome known)
 
 
 def _first_component(frame: pd.DataFrame, standardize: bool, fill: str, sign: str | None, max_iter: int,
@@ -131,10 +149,73 @@ def _first_component(frame: pd.DataFrame, standardize: bool, fill: str, sign: st
                     filled, iterations, converged, rule)
 
 
+def _outcome(values: pd.Series, horizon: int, growth: str, per_year: int) -> pd.Series:
+    """What LDA's classes are formed from, period by period: the annualized compound growth of ``values`` (levels) from
+    t to t + horizon, in percent, as the IMF tool does; or (growth="given") the value horizon periods ahead."""
+    ahead = values.shift(-horizon)
+    if growth == "given":
+        return ahead
+    ratio = ahead / values
+    if (values <= 0).any():
+        raise SpecificationError("the outcome has values of zero or below, so its compound growth is undefined: give it in "
+                                 "levels (such as real GDP), or growth=\"given\" if it already measures growth")
+    return 100 * (ratio ** (per_year / horizon) - 1)
+
+
+def _discriminant(frame: pd.DataFrame, target: pd.Series, cutoff: float, standardize: bool, fill: str, sign: str | None,
+                  max_iter: int, tol: float, what: str) -> _Reduced:
+    """The first linear discriminant of ``frame``'s columns between the periods whose ``target`` is below its
+    ``cutoff`` quantile and the rest (Fisher's direction: the pooled within-class covariance's inverse times the gap
+    between the class means), on the series filled as for the principal component; ``sign`` as there, or None: the
+    index rises towards the low class."""
+    filled = _first_component(frame, standardize, fill, None, max_iter, tol, what)
+    names = [str(c) for c in frame.columns]
+    F = filled.filled.to_numpy(float)
+    m = F.mean(axis=0)
+    scale = F.std(axis=0) if standardize else np.ones(len(names))
+    W = (F - m) / scale
+    t = target.reindex(filled.filled.index).to_numpy(float)
+    known = ~np.isnan(t)
+    if known.sum() < 4:
+        raise SpecificationError(f"{what}: the outcome is known in {int(known.sum())} of the periods with data, too few for "
+                                 "a discriminant")
+    threshold = float(np.quantile(t[known], cutoff))
+    low = t[known] < threshold
+    if low.sum() < 2 or (~low).sum() < 2:
+        raise SpecificationError(f"{what}: the cutoff {cutoff} leaves {int(low.sum())} low and {int((~low).sum())} other periods; "
+                                 "each class needs at least two")
+    Z = W[known]
+    m1, m0 = Z[low].mean(axis=0), Z[~low].mean(axis=0)
+    within = (Z[low] - m1).T @ (Z[low] - m1) + (Z[~low] - m0).T @ (Z[~low] - m0)
+    v = np.linalg.pinv(within) @ (m1 - m0)
+    norm = np.linalg.norm(v)
+    if not np.isfinite(norm) or norm == 0:
+        raise SpecificationError(f"{what}: the low-growth periods' means equal the others', so no direction separates them")
+    v = v / norm
+    if sign is None:
+        rule = "rises towards the low-growth periods"
+    else:
+        name, negative = (sign[1:], True) if sign.startswith("-") else (sign, False)
+        if name not in names:
+            raise SpecificationError(f"{what}: the sign is set by {name!r}, which is not one of its series ({', '.join(names)})")
+        flip = np.sign(v[names.index(name)]) * (-1 if negative else 1)
+        v = v * (flip if flip != 0 else 1.0)
+        rule = f"{'falls' if negative else 'rises'} with {name}"
+    score = W @ v
+    score = (score - score.mean()) / score.std(ddof=1)
+    fit = score[known]
+    between = low.mean() * (1 - low.mean()) * (fit[low].mean() - fit[~low].mean()) ** 2
+    separation = float(between / fit.var()) if fit.var() > 0 else 0.0
+    return _Reduced(pd.Series(score, index=filled.filled.index), pd.Series(v, index=names), separation, filled.observed,
+                    filled.filled, filled.iterations, filled.converged, rule, threshold, int(low.sum()), int(known.sum()))
+
+
 @dataclass(frozen=True, eq=False)
 class Partitions:
-    """Indices of financial conditions, one per group of indicators: each group's first principal component (see
-    ``pymetrix.fci``)."""
+    """Indices of financial conditions, one per group of indicators: each group's first principal component, or its
+    first linear discriminant between low-growth periods and the rest (see ``pymetrix.fci``). With LDA, ``explained``
+    holds each index's separation instead of a share of variance: the share of its variance (over the fitted periods)
+    that lies between the two classes; ``classes`` gives each group's threshold and the periods in each class."""
 
     groups: dict[str, tuple[str, ...]]
     indices: pd.DataFrame  # period by group (entity and period on a panel); standardized: mean 0, standard deviation 1
@@ -152,6 +233,9 @@ class Partitions:
     entity_name: str | None = None
     kind: str = "partitions"  # or "global"
     provenance: Any = field(default=None, repr=False)
+    method: str = "pca"  # or "lda"
+    classes: pd.DataFrame | None = None  # LDA: group (entity and group on a panel) by threshold, low, fitted
+    outcome: dict[str, Any] = field(default_factory=dict)  # LDA: the outcome, horizon, cutoff and growth
 
     stage = "transform"
 
@@ -172,19 +256,36 @@ class Partitions:
 
     def summary(self) -> Table:
         word = "Global index" if self.kind == "global" else "Partitions"
+        lda = self.method == "lda"
+        measure = "separation" if lda else "share of variance"
         if self.entities:  # an entity per row: each group's share of the variance its index explains
             table = self.explained.T.astype(float)
-            table.columns = [f"{g}: share of variance" for g in table.columns]
+            table.columns = [f"{g}: {measure}" for g in table.columns]
             table.index = pd.Index([str(e) for e in table.index], name=self.entity_name)
         else:
             rows = [[len(self.groups[g]), float(self.explained.loc[g, "share"]),
                      f"{self.indices[g].first_valid_index()} to {self.indices[g].last_valid_index()}",
                      int((self.observed[g] < len(self.groups[g])).sum()), self.signs[g]] for g in self.groups]
             table = pd.DataFrame(rows, index=pd.Index(list(self.groups), name="group"),
-                                 columns=["entities" if self.kind == "global" else "series", "share of variance", "periods",
+                                 columns=["entities" if self.kind == "global" else "series", measure, "periods",
                                           "periods filled", "sign"])
-        notes = [f"Each index is its group's first principal component of the {'standardized' if self.standardize else 'demeaned'} "
-                 "series, scaled to mean 0 and standard deviation 1.",
+            if lda and self.classes is not None:
+                table.insert(2, "low below", self.classes["threshold"].astype(float))
+                table.insert(3, "low / fitted", [f"{int(r.low)} / {int(r.fitted)}" for r in self.classes.itertuples()])
+        series = "standardized" if self.standardize else "demeaned"
+        if lda:
+            o = self.outcome
+            what = (f"{o['outcome']}'s annualized compound growth over the next {o['horizon']} periods" if o["growth"] == "compound"
+                    else f"{o['outcome']} {o['horizon']} periods ahead")
+            first = (f"Each index is its group's first linear discriminant of the {series} series between low periods and the "
+                     f"rest, scaled to mean 0 and standard deviation 1: low when {what} is below its {o['cutoff']:g} quantile"
+                     f"{' (each entity its own)' if self.entities else ''}, as in the IMF's growth-at-risk tool. Separation: the "
+                     "share of the index's variance between the classes. The outcome chose the weights, so the index fits it "
+                     "better in sample than it will out of sample.")
+        else:
+            first = (f"Each index is its group's first principal component of the {series} series, scaled to mean 0 and "
+                     "standard deviation 1.")
+        notes = [first,
                  ("Missing values filled by the EM algorithm for principal components (Stock and Watson 2002): an index covers "
                   "every period with at least one of its series; observed counts the series behind each period."
                   if self.fill == "em" else "Only periods with every series observed (balanced).")]
@@ -196,7 +297,8 @@ class Partitions:
             notes.append("Left out where an entity lacks them: " + "; ".join(f"{e}: {', '.join(s)}" for e, s in self.dropped.items()))
         from ._capture import with_status
 
-        return Table.from_frame(table, title=f"{word}: first principal components", notes=with_status(notes, self.provenance))
+        title = "first linear discriminants (low growth against the rest)" if lda else "first principal components"
+        return Table.from_frame(table, title=f"{word}: {title}", notes=with_status(notes, self.provenance))
 
     def plot(self) -> Figure:
         """The indices over time (on a panel, each group's index by entity, the first twelve)."""
@@ -223,7 +325,7 @@ class Partitions:
         where = f", {len(self.entities)} entities" if self.entities else ""
         if self.kind == "global":
             return f"<Global index of {len(next(iter(self.groups.values())))} entities, {self.explained.iloc[0, 0]:.0%} of the variance>"
-        return f"<Partitions: {', '.join(self.groups)}{where}>"
+        return f"<Partitions{' (LDA)' if self.method == 'lda' else ''}: {', '.join(self.groups)}{where}>"
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
@@ -247,11 +349,8 @@ def _check_groups(data: Dataset, groups: Mapping[str, Sequence[str]]) -> dict[st
 
 
 def _check_options(fill: str, method: str, max_iter: int, tol: float) -> None:
-    if method == "lda":
-        raise SpecificationError("LDA partitions are not offered yet: how the IMF forms their outcome classes could not be "
-                                 "checked (docs/design/growth-at-risk.md); use method=\"pca\"")
-    if method != "pca":
-        raise SpecificationError(f"method is \"pca\"; got {method!r}")
+    if method not in METHODS:
+        raise SpecificationError(f"method is \"pca\" or \"lda\"; got {method!r}")
     if fill not in FILLS:
         raise SpecificationError(f"fill is one of {', '.join(FILLS)}; got {fill!r}")
     if int(max_iter) < 1 or not 0 < float(tol) < 1:
@@ -261,13 +360,33 @@ def _check_options(fill: str, method: str, max_iter: int, tol: float) -> None:
 @api("pymetrix:partitions")
 def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping[str, str] | None = None,
                standardize: bool = True, fill: str = "em", method: str = "pca", span: Any = None, max_iter: int = 500,
-               tol: float = 5e-8) -> Partitions:
+               tol: float = 5e-8, outcome: str | None = None, horizon: int = 4, cutoff: float = 0.3,
+               growth: str = "compound") -> Partitions:
     """One index per group of ``groups`` ({name: [series, ...]}): the group's first principal component, with series
     that start late or end early filled by EM (``fill="em"``; "balanced": only periods with every series). ``sign``
     ({group: series, or "-series"}) makes an index rise (fall) with a named series. On a panel, each entity's groups
-    separately. See ``pymetrix.fci``."""
+    separately.
+
+    ``method="lda"``: the group's first linear discriminant between low periods and the rest, as the IMF's tool forms
+    them: low when ``outcome``'s annualized compound growth over the next ``horizon`` periods is below its ``cutoff``
+    quantile (``growth="given"``: when ``outcome`` itself, ``horizon`` periods ahead, is). See ``pymetrix.fci``."""
     _check_options(fill, method, max_iter, tol)
     groups = _check_groups(data, groups)
+    lda = method == "lda"
+    if lda:
+        if outcome is None:
+            raise SpecificationError("LDA needs the outcome whose low periods the indices separate: outcome=\"gdp\" (in levels)")
+        if outcome not in data.names:
+            raise NotFoundError(f"no series {outcome} in the data")
+        if growth not in GROWTHS:
+            raise SpecificationError(f"growth is one of {', '.join(GROWTHS)}; got {growth!r}")
+        if int(horizon) != horizon or int(horizon) < 1:
+            raise SpecificationError(f"horizon is a whole number of periods, at least 1; got {horizon!r}")
+        if not 0 < float(cutoff) < 1:
+            raise SpecificationError(f"cutoff is a quantile between 0 and 1; got {cutoff!r}")
+        horizon, cutoff = int(horizon), float(cutoff)
+    elif outcome is not None:
+        raise SpecificationError("outcome is for method=\"lda\": principal components do not use one")
     sign = dict(sign or {})
     unknown = [g for g in sign if g not in groups]
     if unknown:
@@ -277,15 +396,34 @@ def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping
     names = [s for members in groups.values() for s in members]
     frame = data.frame[data.sample_mask(span)][list(dict.fromkeys(names))]
     panel = data.kind == "panel"
+    target: pd.Series | None = None
+    if lda:  # the outcome over every period (the span limits the periods fitted, not the periods ahead)
+        from .filters import periods_per_year
+
+        values = data.frame[outcome].astype(float)
+        if panel:
+            per_year = periods_per_year(values.index.get_level_values(1).freqstr)
+            target = values.groupby(level=0, group_keys=False).apply(lambda v: _outcome(v, horizon, growth, per_year))
+        else:
+            target = _outcome(values, horizon, growth, periods_per_year(values.index.freqstr))
+        target = target.reindex(frame.index)
+
+    def reduce(sub: pd.DataFrame, t: pd.Series | None, s: str | None, what: str) -> _Reduced:
+        if lda:
+            return _discriminant(sub, t, cutoff, standardize, fill, s, int(max_iter), float(tol), what)
+        return _first_component(sub, standardize, fill, s, int(max_iter), float(tol), what)
+
+    classes: dict[Any, tuple[float, int, int]] = {}
     indices, loadings, explained, observed, iterations, rules = {}, {}, {}, {}, {}, {}
     dropped: dict[Any, tuple[str, ...]] = {}
     converged = True
     entities: tuple[Any, ...] = ()
     if not panel:
         for g, members in groups.items():
-            r = _first_component(frame[list(members)], standardize, fill, sign.get(g), int(max_iter), float(tol), f"group {g}")
+            r = reduce(frame[list(members)], target, sign.get(g), f"group {g}")
             indices[g], loadings[g], explained[g], observed[g] = r.index, r.loadings, r.explained, r.observed
             iterations[g], rules[g], converged = r.iterations, r.sign, converged and r.converged
+            classes[g] = (r.threshold, r.low, r.fitted)
         out = pd.DataFrame(indices)
         load = pd.concat({g: loadings[g].to_frame("loading") for g in groups}, names=["group", "series"])
         share = pd.DataFrame({"share": explained}).rename_axis("group")
@@ -296,6 +434,7 @@ def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping
         per_entity, per_load, per_share, per_seen = {}, {}, {}, {}
         for e in entities:
             sub = frame.xs(e, level=0)
+            t = target.xs(e, level=0) if target is not None else None
             lacks = tuple(s for s in sub.columns if sub[s].notna().sum() == 0)
             if lacks:
                 dropped[e] = lacks
@@ -307,8 +446,9 @@ def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping
                 s = sign.get(g)
                 if s is not None and s.lstrip("-") not in kept:
                     s = None  # the naming series is missing for this entity: the largest loading sets the sign
-                r = _first_component(sub[kept], standardize, fill, s, int(max_iter), float(tol), f"{e}, group {g}")
+                r = reduce(sub[kept], t, s, f"{e}, group {g}")
                 cols[g], ob[g], sh[g] = r.index, r.observed, r.explained
+                classes[(e, g)] = (r.threshold, r.low, r.fitted)
                 lc[g] = r.loadings.reindex(list(members))
                 iterations[(e, g)], converged = r.iterations, converged and r.converged
             per_entity[e], per_seen[e] = pd.DataFrame(cols), pd.DataFrame(ob)
@@ -321,22 +461,37 @@ def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping
         share = pd.DataFrame(per_share).rename_axis("group")
         share.columns.name = level
         rules = {g: (f"{'falls' if sign[g].startswith('-') else 'rises'} with {sign[g].lstrip('-')}" if g in sign
-                     else "the largest loading positive") for g in groups}
+                     else "rises towards the low-growth periods" if lda else "the largest loading positive") for g in groups}
     from ._capture import fit_provenance, names_in
 
     spec = {"type": "partitions", "groups": {g: list(m) for g, m in groups.items()}, "standardize": standardize, "fill": fill,
             "method": method}
     if sign:
         spec["sign"] = sign
-    method_record = {"type": "financial conditions indices: each group's first principal component",
+    about: dict[str, Any] = {}
+    table = None
+    if lda:
+        about = {"outcome": outcome, "horizon": horizon, "cutoff": cutoff, "growth": growth}
+        spec.update(about)
+        table = pd.DataFrame([list(v) for v in classes.values()], columns=["threshold", "low", "fitted"],
+                             index=(pd.MultiIndex.from_tuples(list(classes), names=[data.frame.index.names[0], "group"]) if panel
+                                    else pd.Index(list(classes), name="group")))
+    method_record = {"type": ("financial conditions indices: each group's first linear discriminant between low-growth "
+                              "periods and the rest" if lda else "financial conditions indices: each group's first principal component"),
                      "fill": ("EM for principal components (Stock and Watson 2002)" if fill == "em" else "balanced: periods with every series"),
                      "scale": "mean 0, standard deviation 1", "signs": rules}
+    if lda:
+        method_record["classes"] = (f"low: {outcome}'s " + ("annualized compound growth" if growth == "compound" else "value")
+                                    + f" {horizon} periods ahead below its {cutoff:g} quantile"
+                                    + (", each entity's own" if panel else "") + " (the IMF's growth-at-risk tool, WP 19/36)")
     if not converged:
         method_record["warning"] = f"the EM fill reached max_iter ({max_iter}) before settling"
-    prov = fit_provenance(spec, data, names_in(data, *names), out.index, method_record, span=span, wraps="pymetrix.partitions",
+    used = names + [outcome] if lda else names
+    prov = fit_provenance(spec, data, names_in(data, *used), out.index, method_record, span=span, wraps="pymetrix.partitions",
                           converged=converged)
     return Partitions(groups, out, load, share, seen, rules, fill, standardize, iterations, converged, dropped, entities,
-                      data.time_axis.name, data.frame.index.names[0] if panel else None, "partitions", prov)
+                      data.time_axis.name, data.frame.index.names[0] if panel else None, "partitions", prov, method,
+                      table, about)
 
 
 @api("pymetrix:global_index")

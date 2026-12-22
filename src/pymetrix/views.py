@@ -918,9 +918,13 @@ def _register_late() -> None:
 
     @register_view(Partitions)
     def _(obj: Partitions) -> list[Section]:
+        if obj.method == "lda":
+            fit: list[Section] = [("Separation", _frame_table(obj.explained, "The share of each index's variance between low-growth periods and the rest")),
+                                  ("Classes", _frame_table(obj.classes, "Each group's threshold for low growth, and the periods in each class"))]
+        else:
+            fit = [("Variance explained", _frame_table(obj.explained, "The share of each group's variance its index explains"))]
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Indices", _frame_table(obj.indices, "Each group's index, period by period")),
-                ("Loadings", _frame_table(obj.loadings, "Each series' weight in its group's index")),
-                ("Variance explained", _frame_table(obj.explained, "The share of each group's variance its index explains")),
+                ("Loadings", _frame_table(obj.loadings, "Each series' weight in its group's index")), *fit,
                 ("Observed", _frame_table(obj.observed, "The series observed behind each period's index (the rest filled by EM)")),
                 *_provenance(obj)]
 

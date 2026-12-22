@@ -5,7 +5,7 @@
     "functions": 478,
     "dialogs": 269,
     "groups": 19,
-    "validated": 269,
+    "validated": 270,
     "public_names": 804
   },
   "rows": [
@@ -61,7 +61,7 @@
       "group": "Single equations & tests",
       "functions": 46,
       "dialogs": 20,
-      "validated": 24,
+      "validated": 25,
       "basic": {
         "label": "OLS with robust and clustered standard errors",
         "name": "OLS",

@@ -104,7 +104,7 @@ Transformations & seasonal adjustment,SeasonalAdjust,dialog,Data → Seasonal ad
 Transformations & seasonal adjustment,WeeklyToMonthly,dialog,Estimate → Weekly to monthly…,
 Single equations & tests,ARCH,class,tests registry (pymetrix),
 Single equations & tests,bai_perron,function,pymetrix,yes
-Single equations & tests,BayesQuantile,class,pymetrix,
+Single equations & tests,BayesQuantile,class,pymetrix,yes
 Single equations & tests,Bootstrap,class,pymetrix,
 Single equations & tests,BreuschGodfrey,class,tests registry (pymetrix),
 Single equations & tests,BreuschPagan,class,tests registry (pymetrix),
