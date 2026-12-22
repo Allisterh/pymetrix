@@ -687,7 +687,9 @@ how-to's numbers are unchanged.
 - **`pymetrix-mixedfreq`: `AnnualTargetDFM` refuses empty series and same-frequency data by name.** An indicator or
   a component with no values in the sample, and low-frequency data at the indicators' own frequency, failed with
   "the likelihood could not be evaluated at the starting values"; the refusal now names the series or the
-  frequencies. `MixedFrequencyBVAR`'s refusal for a series with no values names it too.
+  frequencies. `MixedFrequencyRegression` and `MixedFrequencyECM` likewise refuse an indicator with no values
+  (it failed in the Kalman filter with "array must not contain infs or NaNs") and same-frequency data.
+  `MixedFrequencyBVAR`'s refusal for a series with no values names it too.
 
 ### Validation
 
