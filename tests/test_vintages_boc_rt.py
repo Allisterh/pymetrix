@@ -143,6 +143,7 @@ def test_dataset_read_gives_the_latest_vintage_or_the_one_in_force_on_a_day(boc)
     assert var.label == "Real gross domestic product (Canada)" and var.units.startswith("millions of chained")
     assert var.extra["boc_projection"] == "2019Q4" and "the latest published" in var.source
     assert "Bank of Canada" in latest.meta.license and var.source_key == "SWP-GDP2019Q4"
+    assert var.source.endswith(latest.meta.license) and "five-year lag" in var.source  # the terms in the source line too
     assert latest.frame["gdp"].dropna().index.astype(str).tolist() == ["1986Q3", "2008Q3", "2008Q4", "2009Q1", "2019Q3"]
     then = Dataset.read("boc-rt://GDP?vintage=2009-04-15")
     tvar = then.variables["gdp"]

@@ -45,7 +45,8 @@ METADATA = WDS + "/getCubeMetadata"
 DATA = WDS + "/getDataFromCubePidCoordAndLatestNPeriods"
 SOURCE = "Statistics Canada"
 TERMS = ("Statistics Canada data, reused under the Statistics Canada Open Licence "
-         "(www.statcan.gc.ca/en/terms-conditions/open-licence); attribute the source: Statistics Canada.")
+         "(www.statcan.gc.ca/en/terms-conditions/open-licence): reproduced accurately, with no endorsement implied; "
+         "attribute the source: Statistics Canada.")
 TABLES = {
     36100431: "Vintages of releases of gross domestic product, expenditure-based (quarterly)",
     36100430: "Vintages of releases of gross domestic product, income-based (quarterly)",
@@ -253,7 +254,7 @@ def read_statcan_rt(source: str, **kw: Any) -> Dataset:
     ident_ = ident(name)
     where = f"table {table}, coordinate {coordinate}"
     note = f"release of {column.date()}" + ("" if asked else ", the latest")
-    var = Variable(ident_, label=label(name, info), units=units(info, scale), source=f"{SOURCE}, {where} ({note})",
+    var = Variable(ident_, label=label(name, info), units=units(info, scale), source=f"{SOURCE}, {where} ({note}). {TERMS}",
                    source_key=f"{table}/{coordinate}", vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"statcan_release": str(column.date())})
     request = {"policy": "as_of", "date": str(column.date())} if asked else None

@@ -212,7 +212,7 @@ def read_oecd_rev(source: str, **kw: Any) -> Dataset:
     series = frame[column].dropna()
     name = _ident(short(key))
     note = f"edition {edition}, dated {column.date()}" + ("" if asked else ", the latest")
-    var = Variable(name, label=label(info), units=units(info), source=f"{SOURCE}: {info['key']} ({note})",
+    var = Variable(name, label=label(info), units=units(info), source=f"{SOURCE}: {info['key']} ({note}). {TERMS}",
                    source_key=info["key"], vintage=Vintage(column.date(), retrieved=datetime.now()), retrieved=_now(),
                    extra={"oecd_edition": edition, "base_period": info.get("base", "")})
     request = {"policy": "as_of", "date": str(column.date())} if asked else None

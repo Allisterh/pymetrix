@@ -147,6 +147,7 @@ def test_dataset_read_gives_the_latest_edition_or_the_one_in_force_on_a_day(oecd
     var = latest.variables["usa_q_b1gq_q"]
     assert var.label == "Gross domestic product, volume (USA)" and var.units == "national currency"
     assert var.extra["oecd_edition"] == "202612" and "the latest" in var.source and "OECD" in latest.meta.license
+    assert var.source.endswith(latest.meta.license)  # the terms in the source line too
     assert latest.frame["usa_q_b1gq_q"].dropna().index.astype(str).tolist() == ["1993Q3", "2008Q3", "2008Q4", "2026Q3"]
     then = Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")
     tvar = then.variables["usa_q_b1gq_q"]

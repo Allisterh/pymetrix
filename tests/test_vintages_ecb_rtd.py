@@ -135,6 +135,7 @@ def test_dataset_read_gives_the_latest_vintage_or_the_one_in_force_on_a_day(ecb)
     var = latest.variables["q_s0_s_g_gdpm_to_c_e"]
     assert var.label == "Gross domestic product at market prices, volume" and var.units == "millions of EUR"
     assert str(var.vintage.released) == "2026-10-28" and "the latest" in var.source and "Real-Time Database" in latest.meta.license
+    assert var.source.endswith(latest.meta.license)  # the terms in the source line too
     assert latest.frame["q_s0_s_g_gdpm_to_c_e"].dropna().index.astype(str).tolist() == ["2018Q3", "2018Q4", "2019Q1"]
     then = Dataset.read(f"ecb-rtd://{KEY}?vintage=2019-04-01")
     assert str(then.variables["q_s0_s_g_gdpm_to_c_e"].vintage.released) == "2019-03-06"

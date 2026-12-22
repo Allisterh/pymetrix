@@ -246,6 +246,7 @@ def test_dataset_read_gives_the_latest_vintage_or_the_one_in_force_on_a_day(ons)
     var = latest.variables["abmi"]
     assert var.label.startswith("UK GDP at market prices") and var.units.startswith("percent change")
     assert var.extra["ons_vintage"] == "2026-09" and "the latest" in var.source and "Open Government" in latest.meta.license
+    assert var.source.endswith(latest.meta.license)  # the terms in the source line too
     assert str(var.vintage.released) == "2026-09-30"
     then = Dataset.read("ons-rt://ABMI?vintage=2009-01-31")
     assert then.variables["abmi"].extra["ons_vintage"] == "2009-01" and then.meta.vintage == {"policy": "as_of", "date": "2009-01-31"}

@@ -46,7 +46,8 @@ ROOT = "https://data-api.ecb.europa.eu/service/data/RTD"
 HISTORY = ROOT + "/{key}?includeHistory=true&detail=dataonly&format=csvdata"  # every version of each observation
 ATTRIBUTES = ROOT + "/{key}?detail=nodata"  # the series' title and units, without data
 SOURCE = "European Central Bank, Real-Time Database (RTD)"
-TERMS = ("European Central Bank statistics, reused under the ECB's terms (ecb.europa.eu); attribute the source: European "
+TERMS = ("European Central Bank statistics, reused under the ECB's copyright terms (ecb.europa.eu, Disclaimer & "
+         "copyright): free use, reproduced accurately, any change stated; attribute the source: European "
          "Central Bank, Real-Time Database. Giannone, D., Henry, J., Lalik, M. and Modugno, M. (2012), An area-wide "
          "real-time database for the euro area, Review of Economics and Statistics 94(4), 1000-1013.")
 _KEY = re.compile(r"[A-Z0-9_]+(\.[A-Z0-9_]+){4}")
@@ -171,7 +172,7 @@ def read_ecb_rtd(source: str, **kw: Any) -> Dataset:
     note = f"vintage of {column.date()}" + ("" if asked else ", the latest")
     var = Variable(name, label=info.get("title") or key, units=info.get("units", ""),
                    adjustment=_ADJUSTMENT.get(key.split(".")[2], Adjustment.NSA),
-                   source=f"{SOURCE}: {key} ({note})", source_key=key, vintage=Vintage(column.date(), retrieved=datetime.now()),
+                   source=f"{SOURCE}: {key} ({note}). {TERMS}", source_key=key, vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"rtd_vintage": str(column.date()), "description": info.get("long", "")})
     request = {"policy": "as_of", "date": str(column.date())} if asked else None
     data = _dataset(pd.DataFrame({name: series}), {name: var}, f"ECB Real-Time Database: {key} ({column.date()})",

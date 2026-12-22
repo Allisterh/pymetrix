@@ -189,6 +189,7 @@ def test_dataset_read_gives_the_latest_vintage_or_the_one_in_force_on_a_day(bbk)
     var = latest.variables[NAME]
     assert var.units == "2020=100" and str(var.vintage.released) == "2026-11-25" and "the latest" in var.source
     assert "Deutsche Bundesbank" in latest.meta.license and var.extra["bbk_release"] == "2026-11-25"
+    assert var.source.endswith(latest.meta.license)  # the terms in the source line too
     assert latest.frame[NAME].dropna().to_dict()[pd.Period("2019Q4")] == 105.35
     then = Dataset.read(f"bbk-rt://{KEY}?vintage=2020-01-31")
     assert bbk[-1] == bbk_rt.AS_OF.format(key=KEY, day="2020-01-31")  # one vintage asked for, not every one

@@ -236,7 +236,7 @@ def read_bbk_rt(source: str, **kw: Any) -> Dataset:
     note = f"vintage of {column.date()}" + (f", released {release['release']}" if release["rank"] < 2 else "") + \
         ("" if asked else ", the latest")
     var = Variable(name, label=key, units=release["units"], adjustment=_ADJUSTMENT.get(key.split(".")[2], Adjustment.NSA),
-                   source=f"{SOURCE}: {key} ({note})", source_key=key, vintage=Vintage(column.date(), retrieved=datetime.now()),
+                   source=f"{SOURCE}: {key} ({note}). {TERMS}", source_key=key, vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"bbk_release": release["release"], "bbk_vintage": str(column.date())})
     request = {"policy": "as_of", "date": str(day.date())} if day is not None else None
     data = _dataset(pd.DataFrame({name: series}), {name: var}, f"Bundesbank real-time data: {key} ({column.date()})",

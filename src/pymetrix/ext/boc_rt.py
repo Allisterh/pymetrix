@@ -43,8 +43,9 @@ __all__ = ["GROUP", "TERMS", "VARIABLES", "address", "parse_projections", "proje
 
 GROUP = "https://www.bankofcanada.ca/valet/observations/group/swp-{code}/json"
 SOURCE = "Bank of Canada, Staff Economic Projections database (Valet)"
-TERMS = ("Bank of Canada data, reused under the Bank's terms of use (www.bankofcanada.ca/terms); attribute the "
-         "source: Bank of Canada, Staff Economic Projections.")
+TERMS = ("Bank of Canada data, reused under the Bank's terms of use (www.bankofcanada.ca/terms): free to use and share, "
+         "with the Bank named as the source, changes indicated and no endorsement implied; attribute the source: Bank of "
+         "Canada, Staff Economic Projections. A staff dataset, released once a year with a five-year lag (vintages to 2019Q4).")
 
 _LEVEL = "millions of dollars at annual rates, seasonally adjusted"
 _REAL = "millions of chained (earlier, constant) dollars of each vintage's base year, at annual rates, seasonally adjusted"
@@ -177,7 +178,7 @@ def read_boc_rt(source: str, **kw: Any) -> Dataset:
     name = _ident(code)
     info = VARIABLES[code]
     note = f"projection of {quarter}, dated {column.date()}" + ("" if asked else ", the latest published")
-    var = Variable(name, label=f"{info.label} (Canada)", units=info.units, source=f"{SOURCE}: SWP-{code}{quarter} ({note})",
+    var = Variable(name, label=f"{info.label} (Canada)", units=info.units, source=f"{SOURCE}: SWP-{code}{quarter} ({note}). {TERMS}",
                    source_key=f"SWP-{code}{quarter}", vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"boc_projection": quarter})
     request = {"policy": "as_of", "date": str(column.date())} if asked else None

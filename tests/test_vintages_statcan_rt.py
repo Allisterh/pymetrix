@@ -182,6 +182,7 @@ def test_dataset_read_gives_the_latest_release_or_the_one_in_force_on_a_day(stat
     var = latest.variables["gdp"]
     assert var.label.startswith("Real GDP at market prices") and var.units.startswith("millions of dollars")
     assert var.extra["statcan_release"] == "2026-11-30" and "the latest" in var.source and "Open Licence" in latest.meta.license
+    assert var.source.endswith(latest.meta.license)  # the terms in the source line too
     then = Dataset.read("statcan-rt://GDP?vintage=2020-06-30")
     tvar = then.variables["gdp"]
     assert str(tvar.vintage.released) == "2020-05-29" and tvar.extra["statcan_release"] == "2020-05-29"

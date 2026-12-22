@@ -66,7 +66,7 @@ __all__ = ["SITE", "TERMS", "TRIANGLES", "address", "parse_triangle", "read_ons_
 SITE = "https://www.ons.gov.uk"
 PAGE = SITE + "{dataset}"  # a dataset's page: SITE and its path (``Triangle.dataset``)
 SOURCE = "Office for National Statistics, revisions triangles"
-TERMS = ("Source: Office for National Statistics, licensed under the Open Government Licence v3.0 "
+TERMS = ("Source: Office for National Statistics, Crown copyright, licensed under the Open Government Licence v3.0 "
          "(nationalarchives.gov.uk/doc/open-government-licence/version/3); attribute the Office for National Statistics.")
 MAX_ARCHIVE_PARTS = 50  # an edition's zip holds a few workbooks (the balance of payments: 15)
 REUSE_SECONDS = 600  # an edition's file fetched is used again for this long (triangles that share a dataset)
@@ -420,7 +420,7 @@ def read_ons_rt(source: str, **kw: Any) -> Dataset:
     ident = _ident(name)
     note = f"vintage published in {months[j]}, dated {column.date()}" + ("" if asked else ", the latest")
     var = Variable(ident, label=tri.label, units=tri.units, adjustment=tri.adjustment,
-                   source=f"{SOURCE}: {name} ({note}; edition {edition['edition']})", source_key=name,
+                   source=f"{SOURCE}: {name} ({note}; edition {edition['edition']}). {TERMS}", source_key=name,
                    vintage=Vintage(column.date(), retrieved=datetime.now()), retrieved=_now(),
                    extra={"ons_vintage": months[j], "ons_edition": edition["edition"]})
     request = {"policy": "as_of", "date": str(column.date())} if asked else None
