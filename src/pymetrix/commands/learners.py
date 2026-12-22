@@ -115,6 +115,11 @@ class ConformalForecast(_Call):
     after each outcome, widens the next interval if it missed and narrows it if it covered; over T periods the share
     of misses is within (max(alpha, 1 - alpha) + gamma) / (gamma T) of alpha whatever the data, though not in each
     period. The intervals are for static predictions: each period's regressors as observed (one step ahead).
+
+    Expanding window (method expanding) estimates the equation again for each held-back period on every period
+    before it, so each error is one a forecaster re-estimating every period would have made, and puts the interval
+    around the equation's own predictions; it costs one estimation per held-back period. Exclude leaves the errors of
+    some held-back periods (a pandemic) out of the calibration, for any method.
     """
 
     maturity: ClassVar[str] = "beta"
@@ -141,19 +146,24 @@ class ConformalForecast(_Call):
     end: Annotated[str, Widget("period", help="the last period with an interval")]
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     alpha: Annotated[float, Widget("number", min=0.001, max=0.5, step=0.01, help="1 - alpha is the coverage: 0.1 gives 90% intervals")] = 0.1
-    method: Annotated[Literal["split", "cqr", "aci"], Widget(
+    method: Annotated[Literal["split", "cqr", "aci", "expanding"], Widget(
         "choice", help="split: absolute errors; cqr: quantile learners calibrated (boosted trees, LightGBM, XGBoost); "
-                       "aci: adaptive, for series that are not exchangeable")] = "split"
+                       "aci: adaptive, for series that are not exchangeable; expanding: each error from an estimation on every period before it")] = "split"
     calibration: Annotated[float, Widget("number", min=0.05, max=0.9, step=0.05, help="the share of the sample, at its end, held back to calibrate")] = 0.25
     gamma: Annotated[float, Widget("number", min=0.0001, max=0.5, step=0.001, advanced=True, show_if=("method", ("aci",)),
                                    help="aci: how far the level moves after each period")] = 0.005
     window: Annotated[int, Widget("number", min=0, max=100_000, advanced=True, show_if=("method", ("aci",)),
                                   help="aci: the latest scores used; 0: as many as the calibration periods")] = 0
+    exclude_start: Annotated[str, Widget("period", advanced=True,
+                                         help="the first held-back period whose error is left out of the calibration (a pandemic); empty = none")] = ""
+    exclude_end: Annotated[str, Widget("period", advanced=True,
+                                       help="the last held-back period left out; empty = the same as the first")] = ""
     name: str = "intervals"
 
     def validate(self, session: Session) -> list[str]:
         missing = [n for n in (self.fit, self.data) if n not in session.objects]
-        return [f"no object named {n!r}" for n in missing] + ([] if self.start and self.end else ["give the first and last periods"])
+        return ([f"no object named {n!r}" for n in missing] + ([] if self.start and self.end else ["give the first and last periods"])
+                + (["give the first period to leave out, or neither"] if self.exclude_end and not self.exclude_start else []))
 
     def _arguments(self) -> dict[str, Any]:
         from ..codec import Ref
@@ -166,6 +176,8 @@ class ConformalForecast(_Call):
             for key, default in (("gamma", 0.005), ("window", 0)):
                 if getattr(self, key) != default:
                     out[key] = getattr(self, key)
+        if self.exclude_start:
+            out["exclude"] = (self.exclude_start, self.exclude_end or self.exclude_start)
         return out
 
 
@@ -179,7 +191,12 @@ class TuneLearner(_Call):
     settings as set below: the same expanding windows (Folds), each trained on the periods before it and scored on
     its own later periods, and the same seed. A regression learner is ranked by its cross-validated RMSE; a
     classifier by its cross-validated log loss, Brier score or ROC area. The best combination is then fitted on the
-    whole sample. The chosen error is the smallest of several noisy estimates and so flatters the chosen settings,
+    whole sample. With Cross-validation block_bootstrap, every combination is judged instead on the same bootstrap
+    samples of the periods (Draws), each made of circular blocks of consecutive periods (Block; when 0, chosen by
+    Automatic block: about the cube root of the sample size, or by the Politis-White rule) and scored on the
+    periods it left out; it scores every period, but neighbouring periods leak into training, so it flatters flexible
+    learners. With block_holdout, IMFNow's scheme, each sample holds out the first few periods of one block (Held out)
+    and trains only on blocks that do not touch them. The chosen error is the smallest of several noisy estimates and so flatters the chosen settings,
     the more so the larger the grid: judge the tuned learner on periods the search did not see, with a backtest or a
     sample held back.
     """
@@ -206,7 +223,7 @@ class TuneLearner(_Call):
     grid: Annotated[str, Widget("text", help="each setting searched with its values, e.g. min_leaf=[2, 5, 10], max_features=[0.5, 1.0]")]
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     method: Annotated[Literal["RandomForest", "ExtraTrees", "DecisionTree", "GradientBoosting", "LightGBM", "XGBoost", "NeuralNetwork",
-                              "NearestNeighbours", "SupportVectorMachine", "RandomForestClassifier", "ExtraTreesClassifier",
+                              "NearestNeighbours", "SupportVectorMachine", "PLS", "BART", "RandomForestClassifier", "ExtraTreesClassifier",
                               "DecisionTreeClassifier", "GradientBoostingClassifier", "LightGBMClassifier", "XGBoostClassifier",
                               "NearestNeighboursClassifier", "SupportVectorClassifier"], Widget(
         "choice", help="the learner (regression) or classifier (a binary or categorical outcome) whose settings are searched")] = "RandomForest"
@@ -217,6 +234,23 @@ class TuneLearner(_Call):
     start: Annotated[str, Widget("period", help="the first period of the sample; empty: the first with data")] = ""
     end: Annotated[str, Widget("period", help="the last period of the sample; empty: the last")] = ""
     where: Annotated[str, Widget("text", advanced=True, help="a condition on the rows, e.g. year >= 1990; empty = all rows")] = ""
+    cv: Annotated[Literal["expanding", "block_bootstrap", "block_holdout"], Widget(
+        "choice", label="Cross-validation", help="expanding: the learner's own windows, each scored on later periods; block_bootstrap: "
+                                                 "circular blocks drawn with replacement, scored on the periods left out; block_holdout: "
+                                                 "a few periods of one block held out, trained on blocks that do not touch them, as IMFNow "
+                                                 "(both for regression learners)")] = "expanding"
+    draws: Annotated[int, Widget("number", min=2, max=1000, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
+                                 help="the bootstrap samples every combination is judged on")] = 50
+    block: Annotated[int, Widget("number", min=0, max=1000, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")), empty="Automatic",
+                                 help="periods in each block; 0: chosen by Automatic block")] = 0
+    block_rule: Annotated[Literal["cube_root", "politis_white", "imfnow"], Widget(
+        "choice", label="Automatic block", advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
+        help="with Block 0: about the cube root of the sample size, the Politis-White length of the dependent "
+             "variable, or that kept at least 4 and at most a quarter of the sample, as IMFNow")] = "cube_root"
+    held_out: Annotated[int, Widget("number", min=1, max=100, advanced=True, show_if=("cv", ("block_holdout",)),
+                                    help="periods held out at the start of the drawn block (at most a block)")] = 4
+    seed: Annotated[int, Widget("number", min=0, max=2**31 - 1, advanced=True, show_if=("cv", ("block_bootstrap", "block_holdout")),
+                                help="seed of the bootstrap draws")] = 0
     name: str = "tuning"
 
     def validate(self, session: Session) -> list[str]:
@@ -228,6 +262,8 @@ class TuneLearner(_Call):
             return errors + [f"unknown method {self.method!r}"]
         if not entry.available:
             errors.append(f"{self.method}: {entry.problem}")
+        if self.cv != "expanding" and self.method.endswith("Classifier"):
+            errors.append("the block bootstrap and held-out blocks are for regression learners: a classifier is judged on expanding windows")
         if not self.formula.strip():
             errors.append("give the equation")
         try:
@@ -259,4 +295,11 @@ class TuneLearner(_Call):
             out["where"] = self.where.strip()
         if self.score != "auto":
             out["score"] = self.score
+        if self.cv != "expanding":
+            out["cv"] = self.cv
+            out.update({k: getattr(self, k) for k, default in (("draws", 50), ("block", 0), ("seed", 0)) if getattr(self, k) != default})
+            if not self.block and self.block_rule != "cube_root":
+                out["block"] = "auto" if self.block_rule == "politis_white" else "imfnow"
+            if self.cv == "block_holdout" and self.held_out != 4:
+                out["held_out"] = self.held_out
         return out

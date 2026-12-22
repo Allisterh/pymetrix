@@ -713,6 +713,10 @@ BUILDERS: dict[str, Callable[[], Any]] = {
         __import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(i) + dlog(g) + dlog(c)[-1]").fit(_macro(), method=__import__("pymetrix").Lasso()),
         draws=5, folds=5)} if __import__("importlib.util").util.find_spec("sklearn") else {}),
     "RoundingDiagnostics": lambda: __import__("pymetrix").rounding_diagnostics(_macro().derive(gr="round(g, 0)"), "gr", bases=(5, 10)),
+    "LearnerRace": lambda: __import__("pymetrix").learner_race(
+        "g ~ g[-1] + y[-1]", _macro(), ("2019Q1", "2021Q4"),
+        learners={"ols": None, "AR(1)": __import__("pymetrix").SARIMA(series="g")}, horizon=2, mcs=False),
+    "StationarityTable": lambda: __import__("pymetrix").stationarity_table(_macro(), ["c", "y", "g"], log=["c", "y"]),
     "ConformalIntervals": lambda: __import__("pymetrix").conformal(
         __import__("pymetrix").Equation("dlog(c) ~ dlog(y) + dlog(c)[-1]").fit(_macro(), span=("2000Q1", "2021Q4")), _macro(),
         ("2022Q1", "2024Q4")),

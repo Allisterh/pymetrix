@@ -366,6 +366,116 @@ def test_combinations_pool_densities_and_start_with_equal_weights(backtests):
         combine_forecasts([eq])
 
 
+@pytest.mark.reference("combine_forecasts", ref="hand calculation", what="anchored combination: anchor weights by grid search, forecasts",
+                       tol="1e-9")
+def test_anchored_combination_by_hand(backtests):
+    eq, var, bvar = backtests
+    cb = combine_forecasts({"ols": eq, "var": var, "bvar": bvar}, method="equal", anchor="ols", anchor_history=6)
+    inner = combine_forecasts({"var": var, "bvar": bvar}, method="equal")
+    by = lambda bt: bt.errors.set_index(["origin", "variable", "horizon"])  # noqa: E731
+    a, c = by(eq), by(inner)
+    w = cb.weights.set_index(["origin", "variable", "horizon", "member"])
+    for variable, horizon in (("c", 1), ("c", 2)):
+        rows = cb.errors[(cb.errors["variable"] == variable) & (cb.errors["horizon"] == horizon)]
+        checked = 0
+        for row in rows.itertuples():
+            key = (row.origin, variable, horizon)
+            origin = row.target - horizon
+            past = [k for k in c.index if k[1:] == (variable, horizon) and c.loc[k, "target"] <= origin and np.isfinite(c.loc[k, "actual"])]
+            if len(past) < 6:
+                expected = 0.0
+            else:
+                y = np.array([c.loc[k, "actual"] for k in past])
+                fa, fc = np.array([a.loc[k, "forecast"] for k in past]), np.array([c.loc[k, "forecast"] for k in past])
+                mse = [np.mean((y - (g * fa + (1 - g) * fc)) ** 2) for g in np.round(np.arange(11) / 10, 10)]
+                expected = float(np.argmin(mse)) / 10  # argmin takes the first, the smaller weight, on ties
+                checked += 1
+            assert w.loc[key + ("ols",), "anchor weight"] == pytest.approx(expected, abs=1e-12), key
+            assert w.loc[key + ("ols",), "weight"] == pytest.approx(expected, abs=1e-12)
+            assert w.loc[key + ("var",), "weight"] == pytest.approx((1 - expected) / 2, abs=1e-12)
+            assert row.forecast == pytest.approx(expected * a.loc[key, "forecast"] + (1 - expected) * c.loc[key, "forecast"], abs=1e-9)
+        assert checked > 5  # the grid search, not only the start, is checked
+    assert cb.label == "equal combination anchored on ols"
+    assert cb.provenance.spec["anchor"] == "ols" and cb.provenance.method["anchored on"] == "ols"
+
+
+def test_anchored_combination_starts_unanchored_and_prefers_the_smaller_weight(backtests):
+    from pymetrix.forecasting import _anchor_weight
+
+    eq, var, bvar = backtests
+    cb = combine_forecasts({"ols": eq, "var": var}, method="inverse_mse", anchor="ols", anchor_history=200)
+    plain = combine_forecasts({"var": var, "ols": eq}, method="inverse_mse")
+    assert (cb.weights["anchor weight"] == 0).all()  # never enough outcomes: the combination of the others, here var alone
+    assert np.allclose(cb.errors["forecast"], var.errors.set_index(["origin", "variable", "horizon"]).loc[
+        list(zip(cb.errors["origin"], cb.errors["variable"], cb.errors["horizon"])), "forecast"].to_numpy())
+    assert "anchor weight" not in plain.weights.columns
+    grid = np.linspace(0, 1, 11)
+    same = np.array([1.0, 2.0, 3.0])
+    assert _anchor_weight(same, same, same + 1, grid, 3) == (0.0, 3)  # anchor and combination agree: every w ties
+    assert _anchor_weight(same, same + 5, same, grid, 3) == (1.0, 3)  # the anchor is exact
+    assert _anchor_weight(same, same + 5, same, grid, 4) == (0.0, 3)  # too few outcomes
+    with pytest.raises(SpecificationError, match="one of the backtests"):
+        combine_forecasts({"ols": eq, "var": var}, anchor="bvar")
+    with pytest.raises(SpecificationError, match="anchor_step"):
+        combine_forecasts({"ols": eq, "var": var}, anchor="ols", anchor_step=0.3)
+    with pytest.raises(SpecificationError, match="anchor_history"):
+        combine_forecasts({"ols": eq, "var": var}, anchor="ols", anchor_history=0)
+
+
+
+def _shifted(bt, shift, label, where=None):
+    """A copy of a backtest whose forecasts are moved by ``shift`` (at the origins ``where``, or all)."""
+    from dataclasses import replace
+
+    e = bt.errors.copy()
+    rows = e["origin"].isin(where) if where is not None else np.ones(len(e), bool)
+    e.loc[rows, "forecast"] += shift
+    e["error"] = e["actual"] - e["forecast"]
+    return replace(bt, errors=e, label=label)
+
+
+def test_combination_guards_leave_out_a_wild_member(backtests):
+    from pymetrix.forecasting import _guarded
+
+    eq, var, bvar = backtests
+    bad = _shifted(var, 25.0, "bad")  # always far off: its error so far is many times the others'
+    members = {"ols": eq, "var": var, "bvar": bvar, "bad": bad}
+    plain = combine_forecasts(members, method="equal")
+    cb = combine_forecasts(members, method="equal", guard_loss=3)
+    w = cb.weights.set_index(["origin", "variable", "horizon", "member"])
+    later = cb.weights[cb.weights["history"] >= 4]
+    assert len(later) and (later[later["member"] == "bad"]["guarded"] == "loss").all()
+    assert (later[later["member"] == "bad"]["weight"] == 0).all()
+    assert (later[later["member"] != "bad"]["guarded"] == "").all()
+    early = cb.weights[cb.weights["history"] < 4]  # before min_history outcomes: no loss guard
+    assert (early["guarded"] == "").all() and np.allclose(early["weight"], 0.25)
+    row = cb.errors[cb.errors["origin"] == later["origin"].iloc[-1]].iloc[0]
+    key = (row["origin"], row["variable"], row["horizon"])
+    others = [b.errors.set_index(["origin", "variable", "horizon"]).loc[key, "forecast"] for b in (eq, var, bvar)]
+    assert row["forecast"] == pytest.approx(np.mean(others), abs=1e-9)  # equal weights among the three kept
+    assert w.loc[key + ("ols",), "weight"] == pytest.approx(1 / 3, abs=1e-12)
+    assert "guarded" not in plain.weights.columns and cb.provenance.spec["guards"] == {"loss": 3, "spread": None}
+    assert np.sqrt(np.mean(cb.errors["error"] ** 2)) < np.sqrt(np.mean(plain.errors["error"] ** 2))
+
+    spike = _shifted(var, 1000.0, "spike", where=["2021Q1"])  # one wild forecast (the series are levels), otherwise the VAR's
+    sp = combine_forecasts({"ols": eq, "var": var, "bvar": bvar, "spike": spike}, guard_spread=3)
+    flagged = sp.weights[sp.weights["guarded"] == "spread"]
+    assert set(flagged["member"]) == {"spike"} and set(flagged["origin"]) == {"2021Q1"}
+
+    # by hand: a minority among three or more, never the anchor, never the best member
+    now, past, y = np.array([0.0, 0.1, 9.0]), np.array([[0.0, 0.1, 5.0]] * 4), np.zeros(4)
+    assert _guarded(now, past, y, 4, 3.0, None)[1] == ["", "", "loss"]
+    assert _guarded(now[:2], past[:, :2], y, 4, 3.0, None)[1] == ["", ""]  # two members: no guard
+    assert _guarded(np.array([0.0, 9.0, 9.0]), np.array([[0.0, 5.0, 5.0]] * 4), y, 4, 1.0, None)[1] == ["", "", ""]  # not a minority
+    assert _guarded(now, past, np.array([0.0, 1.0, 0.0, 1.0]), 4, None, 3.0)[1] == ["", "", "spread"]  # 9 is > 3 x range 1 from median 0.1
+    with_anchor = combine_forecasts({"bad": bad, "ols": eq, "var": var, "bvar": bvar}, anchor="bad", guard_loss=3)
+    assert (with_anchor.weights["guarded"][with_anchor.weights["member"] == "bad"] == "").all()  # the anchor is never guarded
+    with pytest.raises(SpecificationError, match="at least 1"):
+        combine_forecasts(members, guard_loss=0.5)
+    with pytest.raises(SpecificationError, match="guard_spread"):
+        combine_forecasts(members, guard_spread=-1)
+
+
 def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
     from pymetrix.commands import CombineForecasts, CompareBacktests, CompareManyForecasts, PlotBacktests, Session
 
@@ -373,6 +483,8 @@ def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
     session = Session()
     session.objects.update({"data": macro, "ols": eq, "var": var, "bvar": bvar})
     steps = [CombineForecasts("ols, var, bvar", "inverse_mse", name="combo"),
+             CombineForecasts("ols, var, bvar", "equal", name="anchored", anchor="ols", anchor_history=6),
+             CombineForecasts("ols, var, bvar", "equal", name="guarded", guard_loss=2.0, guard_spread=3.0),
              CompareBacktests("ols", "var", "c", 1, "giacomini-white", name="gw"),
              CompareBacktests("ols", "var", "c", 2, "diebold-mariano", "crps", name="dm"),
              CompareBacktests("ols", "var", "c", 1, "encompassing", name="enc")]
@@ -382,12 +494,17 @@ def test_the_forecast_dialogs_are_steps_whose_code_replays(macro, backtests):
         session.run(step)
     namespace = dict(session.namespace) | {"ols": eq, "var": var, "bvar": bvar}
     exec("\n".join(r.code for r in session.history), namespace)  # the script, as History shows it
-    assert namespace["combo"].errors["forecast"].equals(session["combo"].errors["forecast"])
+    for name in ("combo", "anchored", "guarded"):
+        assert namespace[name].errors["forecast"].equals(session[name].errors["forecast"]), name
+    assert session["anchored"].weights["anchor weight"].max() > 0
     for name in ("gw", "dm", "enc"):
         assert namespace[name].statistic == pytest.approx(session[name].statistic), name
     if "mcs" in session.objects:
         assert namespace["mcs"].rows == session["mcs"].rows
     assert CombineForecasts("ols", "equal").validate(session) == ["name at least 2 backtests, separated by commas"]
+    assert CombineForecasts("ols, var", anchor="bvar").validate(session) == ["the anchor bvar is not one of the backtests combined"]
+    assert CombineForecasts("ols, var, bvar", guard_loss=0.5).validate(session) == [
+        "the loss guard is at least 1 (or 0 for none): the member with the smallest error is never left out"]
     assert PlotBacktests("").validate(session) == ["name a backtest"]  # one is enough: not "at least 1 backtests"
     assert "no object named 'nope'" in CompareBacktests("ols", "nope", "c").validate(session)
 
