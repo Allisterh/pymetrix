@@ -572,6 +572,10 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **A slow load reopens from the project's copy.** A load that took 2 seconds or more (a connector's large answer:
+  hkma://, mof://, a long FRED read) was deferred when the project was opened in Manual mode and its saved result
+  was not taken (another release, another user), and Compute then read the service again: offline it failed, online
+  it brought data revised since. It is now taken from the copy the project keeps, as a fast load is.
 - **A table field's last cell keeps its commas.** A learner race reopened from History (or a table filled from a
   saved step) cut its settings at the first comma, so `alpha=[0.01, 0.1]` came back as `alpha=[0.01` and OK failed
   with "could not read the options". The last cell now keeps the rest of the row (`pymetrix.forms.table_rows`).
