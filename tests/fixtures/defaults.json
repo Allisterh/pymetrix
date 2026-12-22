@@ -253,7 +253,11 @@
   "title": ""
  },
  "command pymetrix:combine_forecasts (schema 1)": {
+  "anchor": "",
+  "anchor_history": 8,
   "backtests": "<required>",
+  "guard_loss": 0.0,
+  "guard_spread": 0.0,
   "method": "equal",
   "min_history": 4,
   "name": "combination",
@@ -344,6 +348,8 @@
   "calibration": 0.25,
   "data": "data",
   "end": "<required>",
+  "exclude_end": "",
+  "exclude_start": "",
   "fit": "<required>",
   "gamma": 0.005,
   "method": "split",
@@ -700,9 +706,12 @@
   "title": ""
  },
  "command pymetrix:fill_edge (schema 1)": {
+  "clip": true,
   "data": "data",
   "lags": 2,
+  "method": "ar",
   "name": "filled",
+  "regressors": "",
   "series": "",
   "through": ""
  },
@@ -1750,6 +1759,33 @@
   "seed": 0,
   "workers": 1
  },
+ "command pymetrix:learner_race (schema 1)": {
+  "alpha": 0.1,
+  "anchor": "",
+  "benchmark": "",
+  "combine": "inverse_mse",
+  "data": "data",
+  "end": "",
+  "formula": "<required>",
+  "guard_loss": 0.0,
+  "guard_spread": 0.0,
+  "horizon": 1,
+  "learners": "ols: OLS; elastic net: ElasticNet; random forest: RandomForest; boosted trees: GradientBoosting; nearest neighbours: NearestNeighbours",
+  "mcs": true,
+  "min_history": 4,
+  "name": "race",
+  "retune_every": 1,
+  "score": "rmse",
+  "seed": 0,
+  "start": "",
+  "tune_block": 0,
+  "tune_block_rule": "cube_root",
+  "tune_cv": "expanding",
+  "tune_draws": 50,
+  "tune_held_out": 4,
+  "window": 0,
+  "workers": 1
+ },
  "command pymetrix:load_data (schema 1)": {
   "columns": "",
   "date_order": "",
@@ -2513,6 +2549,17 @@
   "source": "<required>",
   "transforms": ""
  },
+ "command pymetrix:stationarity_table (schema 1)": {
+  "alpha": 0.05,
+  "data": "data",
+  "log": "",
+  "log_positive": false,
+  "max_diff": 2,
+  "name": "stationarity",
+  "rule": "kpss",
+  "series": "",
+  "trend": "c"
+ },
  "command pymetrix:style_figure (schema 1)": {
   "alpha": "",
   "color": "",
@@ -2614,14 +2661,20 @@
   "weekly": ""
  },
  "command pymetrix:tune_learner (schema 1)": {
+  "block": 0,
+  "block_rule": "cube_root",
+  "cv": "expanding",
   "data": "data",
+  "draws": 50,
   "end": "",
   "formula": "<required>",
   "grid": "<required>",
+  "held_out": 4,
   "method": "RandomForest",
   "method_settings": "",
   "name": "tuning",
   "score": "auto",
+  "seed": 0,
   "start": "",
   "where": ""
  },
