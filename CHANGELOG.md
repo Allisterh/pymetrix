@@ -572,6 +572,13 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **The new dialogs check their inputs before OK.** Estimate → At risk… and At-risk backtest… name a series or
+  regressor the data do not have, a period not of the data's frequency (or a start after the end), horizons below 1
+  and quantiles outside 0 to 1, and a backtest's model that is not an at-risk model; Data → Temporal
+  disaggregation… refuses Denton with more than one indicator and names series missing from the low- or
+  high-frequency data; and pymetrix-mixedfreq's four dialogs name unknown series and indicators, low-frequency data
+  that are not less frequent than the high-frequency data, more factors than indicators, and a multi-country VAR's
+  data that are not a panel. These were found only when the step ran.
 - **A project opens when a service it reads cannot be reached.** A step that reads from the network and whose data the
   project does not keep (a vintage read: `read_vintages`, Vintages from ALFRED…) is run again on opening; offline,
   with no cached answer, opening failed with the reader's error. The step is now kept not run, with a note naming the

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
@@ -120,6 +121,74 @@ def _names(text: str) -> list[str] | None:
     return names or None
 
 
+# -- the dialogs' checks before OK
+
+_WORDS = {"and", "or", "not", "na", "nan", "inf"}
+_SERIES = re.compile(r"(?<![\w.])([A-Za-z_][A-Za-z0-9_]*)(?![\w(]|\s*\()")
+_RANK = {"Y": 0, "A": 0, "Q": 1, "M": 2, "W": 3, "D": 4, "B": 4}
+
+
+def _formula_series(text: str) -> list[str]:
+    """The series a formula names (not the functions it calls): ``cons ~ income + d(remit)`` -> cons, income, remit."""
+    return [n for n in dict.fromkeys(_SERIES.findall(str(text or ""))) if n.lower() not in _WORDS]
+
+
+def _dataset(session: Session, name: str, what: str) -> tuple[Any, list[str]]:
+    obj = session.objects.get(str(name or "").strip())
+    if obj is None:
+        return None, [f"no dataset named {name!r} for the {what}" if name else f"choose the {what}"]
+    if not hasattr(obj, "names") or not hasattr(obj, "frame"):
+        return None, [f"{name} is not a dataset"]
+    return obj, []
+
+
+def _missing(data: Any, name: str, names: list[str], what: str = "series") -> list[str]:
+    known = set(getattr(data, "names", ()))
+    return [f"no {what} {n!r} in {name}" for n in names if n not in known]
+
+
+def _frequency(data: Any) -> str | None:
+    index = data.frame.index
+    if isinstance(index, pd.MultiIndex):
+        index = index.get_level_values(-1)
+    if not isinstance(index, pd.PeriodIndex):
+        return None
+    return index.freqstr[:1].upper()
+
+
+def _frequency_problems(low: Any, high: Any, low_name: str, high_name: str) -> list[str]:
+    """The low-frequency data must be less frequent than the high-frequency data (annual with quarterly...)."""
+    lf, hf = _frequency(low), _frequency(high)
+    if lf is None or hf is None:
+        return [f"{low_name if lf is None else high_name} has no periods (years, quarters or months) to aggregate"]
+    if _RANK.get(lf, 9) >= _RANK.get(hf, 9):
+        return [f"{low_name} ({lf}) should be less frequent than {high_name} ({hf}): low-frequency data, e.g. annual, "
+                "and high-frequency data, e.g. quarterly"]
+    return []
+
+
+def _pair(session: Session, low: str, high: str) -> tuple[Any, Any, list[str]]:
+    lo, problems = _dataset(session, low, "low-frequency data")
+    hi, more = _dataset(session, high, "high-frequency data")
+    problems += more
+    if lo is not None and hi is not None:
+        problems += _frequency_problems(lo, hi, low, high)
+    return lo, hi, problems
+
+
+def _equation_problems(session: Session, formula: str, low: str, high: str, indicators: str, short_run: str = "") -> list[str]:
+    lo, hi, problems = _pair(session, low, high)
+    target, tilde, rhs = str(formula or "").partition("~")
+    if not tilde or not _formula_series(target):
+        return problems + ["write the equation as y ~ x, e.g. cons ~ income + remit"]
+    if lo is not None:
+        problems += _missing(lo, low, _formula_series(target))
+    if hi is not None:
+        problems += _missing(hi, high, [*_formula_series(rhs), *_formula_series(short_run)])
+        problems += _missing(hi, high, _names(indicators) or [], "indicator")
+    return problems
+
+
 @api("mixedfreq:regression")
 def fit_mixed_frequency(low: Any, high: Any, formula: str, *, lags: int = 1, errors: str = "white",
                         indicators: Any = None, conversion: str | None = None) -> FittedMixedFrequency:
@@ -199,6 +268,9 @@ class FitMixedFrequencyRegression(Command):
                          indicators=_names(self.indicators),
                          conversion=None if self.conversion.startswith("from") else self.conversion)
 
+    def validate(self, session: Session) -> list[str]:
+        return _equation_problems(session, self.formula, self.low, self.high, self.indicators)
+
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
 
@@ -249,6 +321,9 @@ class FitMixedFrequencyECM(Command):
                          high=Ref(self.high), formula=self.formula, short_run=self.short_run.strip() or None,
                          constant=bool(self.constant), errors=self.errors, indicators=_names(self.indicators),
                          conversion=None if self.conversion.startswith("from") else self.conversion)
+
+    def validate(self, session: Session) -> list[str]:
+        return _equation_problems(session, self.formula, self.low, self.high, self.indicators, self.short_run)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
@@ -306,6 +381,21 @@ class FitAnnualTargetDFM(Command):
                          total=self.total.strip() or None, factors=int(self.factors), form=self.form, errors=self.errors,
                          conversion=None if self.conversion.startswith("from") else self.conversion)
 
+    def validate(self, session: Session) -> list[str]:
+        lo, hi, problems = _pair(session, self.low, self.high)
+        components, indicators = _names(self.components) or [], _names(self.indicators) or []
+        if not components:
+            problems.append("give the components to disaggregate, e.g. cons, inv, gov")
+        if not indicators:
+            problems.append("give the high-frequency indicators")
+        if lo is not None:
+            problems += _missing(lo, self.low, [*components, *([self.total.strip()] if self.total.strip() else [])])
+        if hi is not None:
+            problems += _missing(hi, self.high, indicators, "indicator")
+        if indicators and int(self.factors) > len(indicators):
+            problems.append(f"{int(self.factors)} factors from {len(indicators)} indicators: no more factors than indicators")
+        return problems
+
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
 
@@ -356,6 +446,19 @@ class FitMultiCountryBVAR(Command):
                          variables=_names(self.variables), lags=int(self.lags),
                          shrinkage=None if self.estimate else float(self.shrinkage), draws=int(self.draws),
                          burn=int(self.burn), seed=int(self.seed))
+
+    def validate(self, session: Session) -> list[str]:
+        data, problems = _dataset(session, self.data, "panel")
+        variables = _names(self.variables) or []
+        if not variables:
+            problems.append("give the VAR's variables, e.g. gdp, inflation")
+        if data is not None:
+            if not isinstance(data.frame.index, pd.MultiIndex):
+                problems.append(f"{self.data} is not a panel: a multi-country VAR needs data by country and time")
+            elif _frequency(data) is None:
+                problems.append(f"{self.data}'s time is not periods (years, quarters or months)")
+            problems += _missing(data, self.data, variables)
+        return problems
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

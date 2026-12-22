@@ -433,3 +433,25 @@ def test_against_atrisks_us_example_live():
         ours_loss = np.sum((g.skewt_quantiles(g.MATCHED, *fitted) - row) ** 2)
         theirs_loss = np.sum((g.skewt_quantiles(g.MATCHED, *p) - row) ** 2)
         assert ours_loss <= theirs_loss + 1e-8
+
+
+def test_the_dialogs_check_series_periods_and_settings_before_ok():
+    from pymetrix.commands import Session
+    from pymetrix.commands.projections import BacktestAtRisk, FitAtRisk
+
+    s = Session()
+    s.objects["data"] = Dataset.example("sample_macro").derive(gy="400*dlog(y)")
+    assert FitAtRisk("dlog(y)*400", "c, i", start="2001Q1").validate(s) == []
+    assert FitAtRisk("dlog(gdp)*400", "c, zz").validate(s) == ["no series 'gdp' in data", "no series 'zz' in data"]
+    assert FitAtRisk("gy", "c", start="spring").validate(s)[0].startswith("the sample's start is a period of the data's frequency (Q)")
+    assert FitAtRisk("gy", "c", start="2010Q1", end="2005Q1").validate(s) == ["the sample's start (2010Q1) is after the sample's end (2005Q1)"]
+    assert FitAtRisk("gy", "c", horizons="0, 4").validate(s) == ["the horizons are 1 or more periods ahead"]
+    assert FitAtRisk("gy", "c", quantiles="0.05, 1.5").validate(s) == ["the quantiles are between 0 and 1"]
+    assert "whole numbers" in FitAtRisk("gy", "c", horizons="one").validate(s)[0]
+    assert FitAtRisk("gy", "", data="nodata").validate(s) == ["no dataset named 'nodata' for the data", "choose at least one regressor"]
+    s.run(FitAtRisk("gy", "c", horizons="1", name="gar"))
+    assert BacktestAtRisk("gar", "2015Q1", "2018Q4").validate(s) == []
+    assert BacktestAtRisk("nope", "2015Q1", "2018Q4").validate(s) == ["no at-risk model named 'nope'"]
+    assert BacktestAtRisk("data", "2015Q1", "2018Q4").validate(s)[0].startswith("data is a Dataset, not an at-risk model")
+    assert BacktestAtRisk("gar", "2018Q4", "2015Q1").validate(s) == ["the first origin (2018Q4) is after the last origin (2015Q1)"]
+    assert BacktestAtRisk("gar", "spring", "2018Q4").validate(s)[0].startswith("the first origin is a period of the data's frequency (Q)")
