@@ -78,7 +78,12 @@ blocking you, say so: that is how priorities get set.
   Statistics Canada has no catalogue, and the Bank of Canada's only the ready-made series of the Rates and markets
   group. The Rates and markets readers keep no vintages (the services keep none) and read each source's whole history
   before cutting it to the periods asked for, except where the service takes dates (the New York Fed, Fiscal Data, the
-  OFR); the Board's GSW files are 15 to 17 MB each. The group lists eleven of the Bank of Japan's databases, not all. The bundled catalogues were tested on recorded and
+  OFR); the Board's GSW files are 15 to 17 MB each. The group lists eleven of the Bank of Japan's databases, not all. The Emerging markets readers
+  (`bcb://`, `bcrp://`, `hkma://`) keep no vintages either; their titles are the banks' own, in Portuguese and Spanish;
+  the SGS gives units only for the series its open-data portal lists, and answers some date spans with an empty "304
+  Not Modified" (asked again in two halves) and now and then a 403 (asked once more); BCRPData answers an unknown code
+  with its bot-check page, reported as no such series; the HKMA's daily tables lag by up to a month, its terms allow
+  non-commercial use only, and only six of its Bulletin's tables are read. The bundled catalogues were tested on recorded and
   hand-written answers only, not on the providers' live services; PSETS's on a stand-in for its API. A key is kept in
   the keychain only where the `keyring` package finds a working backend.
 - **Data connectors** cache searches and metadata but not downloaded data (each `Dataset.read` asks the provider
