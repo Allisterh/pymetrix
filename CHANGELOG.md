@@ -572,6 +572,9 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **A table field's last cell keeps its commas.** A learner race reopened from History (or a table filled from a
+  saved step) cut its settings at the first comma, so `alpha=[0.01, 0.1]` came back as `alpha=[0.01` and OK failed
+  with "could not read the options". The last cell now keeps the rest of the row (`pymetrix.forms.table_rows`).
 - **A FRED series read with an API key carries its seasonal adjustment.** FRED's web service says whether a series
   is seasonally adjusted (SA, SAAR or SSA) or not (NSA), and the series' `adjustment` now follows it; it was always
   `nsa`. Read without a key, FRED's download says nothing of it, so the adjustment stays the default.
