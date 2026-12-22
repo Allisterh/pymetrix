@@ -513,8 +513,8 @@ the first three are in scope for building.
      early periods rest on fewer series;
    - **signs** set by a named series (tighter conditions read as higher), not by the largest loading, so an index
      keeps its meaning between vintages;
-   - **LDA**: WP 19/36 says only that LDA "links financial variables with GDP growth during dimensionality
-     reduction" (verified). How the outcome is discretised for LDA is *unconfirmed* (the full paper's appendix,
+   - **LDA**: WP 19/36 says only that LDA, unlike PCA, brings GDP growth into the reduction of
+     the financial variables (verified; paraphrased). How the outcome is discretised for LDA is *unconfirmed* (the full paper's appendix,
      Lafarguette 2019, was not reachable). Proposed: classes from the outcome's lower tercile against the rest at
      the chosen horizon, recorded in provenance; to be matched to the paper before it ships (question 7).
 2. **A dynamic factor index, NFCI-style.** The Chicago Fed's NFCI is a dynamic factor of about a hundred weekly,
