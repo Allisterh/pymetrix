@@ -246,7 +246,7 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
         ("AddToDataset", {"From": "fci", "Result to add": "index:external", "Add to": "panel", "Name of the new series": "external"}, {}),
         ("BuildGlobalIndex", {"Series": "price_of_risk", "Data": "panel", "Save as": "world"}, {}),
         ("FitAtRisk", {"Variable at risk": "growth", "Predictors": "price_of_risk, leverage, external", "Data": "panel",
-                       "Horizons (periods)": "1, 4", "Estimated model": "Interpolated", "Save as": "gar"}, {}),
+                       "Horizons (periods)": "1, 4", "Distribution": "Interpolated", "Save as": "gar"}, {}),
         ("AtRiskScenarios", {"Model": "gar", "Scenarios": "stress: price_of_risk + 2; imf: price_of_risk * 1.5", "Entity": "C03",
                              "Save as": "what_if"}, {}),
         ("LoadExample", {"Example dataset": "fci_monthly", "Save as": "monthly"}, {}),
