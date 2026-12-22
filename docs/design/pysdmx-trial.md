@@ -1,5 +1,9 @@
 # pysdmx trial: SDMX in the official-statistics plugin
 
+> **Status (22 December 2026).** Adopted: the owner decided on 21 December to land it, so the `[sdmx]` extra and
+> `pymetrix_official_stats.sdmx` ship in the plugin (step 1 of *Next steps* below). The rest of the note is the trial
+> as written.
+
 A time-boxed trial (December 2026) of pysdmx, the BIS's SDMX library, against pymetrix's own SDMX code, and a small
 prototype in `pymetrix-official-stats`. Branch `trial/pysdmx`. Nothing in core changed.
 

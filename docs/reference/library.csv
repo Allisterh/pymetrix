@@ -27,7 +27,7 @@ scipy,scipy.cluster.hierarchy.leaves_list,and 1 internal helper,heatmap._cluster
 scipy,scipy.cluster.hierarchy.linkage,and 1 internal helper,heatmap._cluster_order
 scipy,scipy.integrate.quad,and 7 internal helpers,estimation.timeseries.negative_share; estimation.weak_iv_robust.clr_pvalue; quantile_risk._entropy; stats.predictive.Predictive._tail_mean; stats.predictive.Predictive.moments; stats.predictive.Predictive.shortfall; stats.predictive.skewt_shortfall
 scipy,scipy.interpolate.BSpline.design_matrix,and 1 internal helper,smooth_lp.spline_basis
-scipy,scipy.interpolate.PchipInterpolator,and 1 internal helper,stats.predictive.Predictive._spline
+scipy,scipy.interpolate.PchipInterpolator,and 1 internal helper,stats.predictive._pchip
 scipy,scipy.io.loadmat,DynareModel (mode_file); and 1 internal helper,pymetrix_macro.dynare.read_mat_data
 scipy,scipy.optimize.brentq,and 5 internal helpers,dml._robustness; estimation.priors._inverse_gamma_specification; estimation.weak_iv_robust._tf_curve; estimation.weak_iv_robust.clr_critical; estimation.weak_iv_robust.clr_set
 scipy,scipy.optimize.least_squares,MIDAS (_fit); arfima; bilinear; minimum_distance; and 5 internal helpers,estimation.gmm._minimise; estimation.gmm._moment_gmm.minimise; estimation.methods._solve_nonlinear; estimation.timeseries._fit_arma_garch; pymetrix_macro.growth.steady_state_with_growth
@@ -55,7 +55,7 @@ scipy,scipy.spatial.distance.cdist,and 1 internal helper,clusters.silhouette_sam
 scipy,scipy.spatial.distance.squareform,and 1 internal helper,heatmap._cluster_order
 scipy,scipy.special.erf,and 1 internal helper,expr.functions.numeric
 scipy,scipy.special.erfc,and 2 internal helpers,estimation.weak_iv_robust.clr_pvalue.integrand; expr.functions.numeric
-scipy,scipy.special.expit,Logit (mean); and 4 internal helpers,clogit_effects._panel.change; clogit_effects._panel.effects; estimation.limited._zip.mean; estimation.ml._score_hessian
+scipy,scipy.special.expit,Logit (mean); and 5 internal helpers,clogit_effects._panel.change; clogit_effects._panel.effects; estimation.limited._zip.mean; estimation.ml._score_hessian; stats.predictive._nu
 scipy,scipy.special.gamma,FittedDurationModel (predict); acd (per),
 scipy,scipy.special.gammaln,and 15 internal helpers,bvar_hierarchical._log_hyperprior; bvar_hierarchical._log_hyperprior.lgamma; bvar_hierarchical.glp_log_ml; estimation.bayes_equation._prior_terms; estimation.limited._negbin.ll; estimation.limited._zip.ll; estimation.ml._loglike; estimation.priors.InvGamma1.logpdf; estimation.priors._inverse_gamma_specification.gap; estimation.timeseries._ged_scale; estimation.timeseries._skewt_constants; estimation.timeseries.std_logpdf; estimation.weak_iv_robust.clr_pvalue; stats.predictive.skewt_moments; stats.predictive.skewt_pdf
 scipy,scipy.special.log_ndtr,and 6 internal helpers,estimation.limited._heckman; estimation.limited._heckman.ll; estimation.limited._tobit.ll; estimation.ml._loglike; estimation.ml._score_hessian; var_conditions.truncated_standard

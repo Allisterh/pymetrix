@@ -2020,7 +2020,11 @@ add_topic("nowcasting-models", "Quantile nowcasts, targeted predictors, weekly d
     The mixed-frequency BVAR (Schorfheide and Song) is a monthly VAR in which GDP has unobserved monthly values that
     average to the quarterly figures. A Gibbs sampler draws the coefficients from the Minnesota posterior given the
     months, then the unknown months (GDP's, and the indicators' ragged edge) from their distribution given the data,
-    the averages imposed exactly; the nowcast and its band come from those draws.
+    the averages imposed exactly; the nowcast and its band come from those draws. The same model runs on quarters
+    with annual figures, or months with annual ones (the frequencies come from the data); the low-frequency figures
+    can be averages, sums (flows) or growth rates of levels (Aggregation), and the Minnesota prior can take
+    sum-of-coefficients and initial-observation dummies. In Python, `SteadyStatePrior` puts the prior on each
+    variable's long-run mean instead (Villani 2009), and `fit.steady_state()` gives its posterior.
 
     In the app, Estimate → Mixed frequency: Quantile bridge equation (growth at risk)…, then Next ▸ Quantile nowcast
     and growth at risk… or Nowcast backtest by release day…; Targeted predictors…; Mixed-frequency BVAR…; Weekly to

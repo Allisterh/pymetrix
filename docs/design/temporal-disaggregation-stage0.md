@@ -1,7 +1,8 @@
 # Temporal disaggregation and mixed-frequency econometrics: Stage 0 audit and plan
 
-Design note, 19 December 2026 · pymetrix 0.1.0a30 at `main` efbd2e5 · **Status: a proposal for review. Nothing in it
-is approved and no production code has been changed.**
+Design note, 19 December 2026 · pymetrix 0.1.0a30 at `main` efbd2e5 · **Status (22 December 2026): carried out for 0.1.0a31.
+P1, P2 and P4 to P12 are done and P3 in part (section 7's table); `pymetrix-mixedfreq` (P11) is experimental and not
+yet published. The rest of the note is the proposal as written.**
 
 This note answers the brief in [temporal-disaggregation-and-mixed-frequency.md](temporal-disaggregation-and-mixed-frequency.md)
 (the "brief"), section 43. It builds on the item-by-item inventory in

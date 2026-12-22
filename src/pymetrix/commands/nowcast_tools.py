@@ -1024,7 +1024,8 @@ class UnitRootTable(_Runs, Command):
     """ADF and KPSS for each series of a panel, at its level and differences: the order of integration and the transformation code.
 
     Each series is tested as it is, then differenced once and twice (up to Most differences), until the rule says it
-    is stationary: KPSS does not reject (the rule of R's ndiffs), ADF rejects a unit root, or both. Trend sets the
+    is stationary: KPSS does not reject (the rule of R's ndiffs, with its Bartlett lags, trunc(3 sqrt(n) / 13)), ADF
+    rejects a unit root, or both. Trend sets the
     terms for the levels (ct for trending series); differences are tested with a constant. Series ticked under Log are
     logged first (or every series with positive values). The code is FRED-MD's: 1, 2, 3 for 0, 1, 2 differences, or
     4, 5, 6 when logged; apply them with Data → Transform → Apply transformation codes…, or in code with ``table.apply(data)``.
