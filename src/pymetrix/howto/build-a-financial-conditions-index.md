@@ -27,8 +27,8 @@ Chicago Fed's NFCI, a dynamic factor of many indicators, follows.
 ## In the app
 
 1. File → Examples → Load example data…, with Example dataset: fci_panel and Save as: panel.
-2. Estimate → Factors → Financial conditions indices…, with Groups: `price_of_risk: corp_spread, bank_spread,
-   equity_vol, sov_spread, equity_ret; leverage: credit_gap, house_gap; external: vix, fx_vol`, Data: panel, Sign:
+2. Estimate → Factors → Financial conditions indices…, with Groups of series: `price_of_risk: corp_spread, bank_spread,
+   equity_vol, sov_spread, equity_ret; leverage: credit_gap, house_gap; external: vix, fx_vol`, Data: panel, Rises with:
    `price_of_risk: corp_spread; leverage: credit_gap; external: vix` and Save as: fci.
 3. The window: Summary is each country's share of each group's variance its index explains (0.76 to 0.95 here);
    Graph the indices by country; Loadings each series' weight (equity returns load negatively: they fall as conditions

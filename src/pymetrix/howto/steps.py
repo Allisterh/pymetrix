@@ -238,9 +238,9 @@ STEPS: dict[str, list[tuple[str, dict[str, Any], dict[str, Any]]]] = {
     ],
     "build-a-financial-conditions-index": [
         ("LoadExample", {"Example dataset": "fci_panel", "Save as": "panel"}, {}),
-        ("BuildPartitions", {"Groups": "price_of_risk: corp_spread, bank_spread, equity_vol, sov_spread, equity_ret; leverage: credit_gap, "
+        ("BuildPartitions", {"Groups of series": "price_of_risk: corp_spread, bank_spread, equity_vol, sov_spread, equity_ret; leverage: credit_gap, "
                                        "house_gap; external: vix, fx_vol", "Data": "panel",
-                             "Sign": "price_of_risk: corp_spread; leverage: credit_gap; external: vix", "Save as": "fci"}, {}),
+                             "Rises with": "price_of_risk: corp_spread; leverage: credit_gap; external: vix", "Save as": "fci"}, {}),
         ("AddToDataset", {"From": "fci", "Result to add": "index:price_of_risk", "Add to": "panel", "Name of the new series": "price_of_risk"}, {}),
         ("AddToDataset", {"From": "fci", "Result to add": "index:leverage", "Add to": "panel", "Name of the new series": "leverage"}, {}),
         ("AddToDataset", {"From": "fci", "Result to add": "index:external", "Add to": "panel", "Name of the new series": "external"}, {}),
