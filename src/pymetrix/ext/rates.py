@@ -129,10 +129,11 @@ def _json(url: str) -> Any:
         raise ConnectionError(f"{urllib.parse.urlsplit(url).netloc} did not answer with JSON ({url})") from None
 
 
-def _no_vintage(scheme: str, kw: Mapping[str, Any]) -> None:
-    vintage = kw.get("vintage")
-    if vintage not in (None, "", "latest"):
-        raise SpecificationError(f"{scheme}:// keeps no earlier releases: read the latest data (vintage={vintage!r} was asked)")
+def _no_vintage(scheme: str, kw: Mapping[str, Any], query: Mapping[str, Any] | None = None) -> None:
+    """Refuse an earlier release, asked for as an argument or in the address (``?vintage=``)."""
+    for vintage in (kw.get("vintage"), (query or {}).get("vintage")):
+        if vintage not in (None, "", "latest"):
+            raise SpecificationError(f"{scheme}:// keeps no earlier releases: read the latest data (vintage={vintage!r} was asked)")
 
 
 def _short(code: str) -> str:
@@ -344,7 +345,7 @@ def read_treasury(source: str, **kw: Any) -> Dataset:
     rates and auction results; no key. ``par``, ``real`` and ``bill`` read a whole table."""
     codes, query = _address(source, "treasury")
     _need(codes, "treasury", "par_2y,par_10y")
-    _no_vintage("treasury", kw)
+    _no_vintage("treasury", kw, query)
     start, end = _bounds(query, kw)
     known = treasury_codes()
     wanted = [c.lower() for c in codes]
@@ -489,7 +490,7 @@ def read_nyfed(source: str, **kw: Any) -> Dataset:
     Markets Data API (no key)."""
     codes, query = _address(source, "nyfed")
     _need(codes, "nyfed", "sofr,effr")
-    _no_vintage("nyfed", kw)
+    _no_vintage("nyfed", kw, query)
     start, end = _bounds(query, kw)
     known = nyfed_codes()
     wanted = [c.lower() for c in codes]
@@ -606,7 +607,7 @@ def read_gsw(source: str, **kw: Any) -> Dataset:
     (feds200628) and TIPS (feds200805) yield curves, by the Board's mnemonics; daily, no key."""
     codes, query = _address(source, "gsw")
     _need(codes, "gsw", "SVENY02,SVENY10")
-    _no_vintage("gsw", kw)
+    _no_vintage("gsw", kw, query)
     start, end = _bounds(query, kw)
     wanted = [c.upper() for c in codes]
     tables = {w: _gsw_table(w) for w in sorted({_gsw_file(c) for c in wanted})}
@@ -656,7 +657,7 @@ def read_ofr(source: str, **kw: Any) -> Dataset:
     Financial Stress Index (and its parts) and the Short-term Funding Monitor's series by mnemonic; no key."""
     codes, query = _address(source, "ofr")
     _need(codes, "ofr", "FSI,REPO-DVP_AR_OO-P")
-    _no_vintage("ofr", kw)
+    _no_vintage("ofr", kw, query)
     start, end = _bounds(query, kw)
     wanted = [c.upper() for c in codes]
     fsi = [c for c in wanted if c in FSI_COLUMNS]
@@ -678,7 +679,13 @@ def read_ofr(source: str, **kw: Any) -> Dataset:
                                         description="Positive when stress is above average; the parts add up to the index.")
     if stfm:
         params = {"mnemonics": ",".join(stfm), **({"start_date": start} if start else {}), **({"end_date": end} if end else {})}
-        found = _json(f"{OFR_API}/series/multifull?{urllib.parse.urlencode(params, safe=',')}")
+        try:
+            found = _json(f"{OFR_API}/series/multifull?{urllib.parse.urlencode(params, safe=',')}")
+        except ConnectionError as exc:  # an unknown mnemonic is a 400 ("Invalid mnemonic"), not a network fault
+            if "HTTP 400" in str(exc):
+                raise SpecificationError(f"the OFR has no series among {', '.join(stfm)} (its mnemonics: "
+                                         f"data.financialresearch.gov/v1/metadata/mnemonics): {exc}") from None
+            raise
         if not isinstance(found, dict):
             raise SpecificationError(f"the OFR did not return {', '.join(stfm)}: {found}")
         for code in stfm:
@@ -742,7 +749,7 @@ def read_mof(source: str, **kw: Any) -> Dataset:
     daily since 1974 (the historical file and the current month's); ``jgb`` reads the whole curve; no key."""
     codes, query = _address(source, "mof")
     _need(codes, "mof", "jgb_2y,jgb_10y")
-    _no_vintage("mof", kw)
+    _no_vintage("mof", kw, query)
     start, end = _bounds(query, kw)
     known = mof_codes()
     wanted: list[str] = []
@@ -809,7 +816,7 @@ def _boj_freq(text: str) -> str:
     if t == "QUARTERLY":
         return "Q"
     if t.startswith(("SEMIANNUAL", "SEMI-ANNUAL", "HALF")):
-        return "2Q"
+        return "2Q-SEP" if "(SEP)" in t else "2Q"
     if t.startswith("ANNUAL"):
         month = re.search(r"\((\w+)\)", t)
         return f"Y-{month.group(1)[:3]}" if month else "Y"
@@ -827,9 +834,9 @@ def _boj_period(value: Any, freq: str) -> pd.Period:
         return pd.Period(f"{s[:4]}-{s[4:6]}", freq="M")
     if freq == "Q":
         return pd.Period(f"{s[:4]}Q{int(s[4:6])}", freq="Q")
-    if freq == "2Q":
-        return pd.Period(f"{s[:4]}Q{2 * int(s[4:6]) - 1}", freq="Q")
-    return pd.Period(s[:4], freq="Y")
+    if freq.startswith("2Q"):  # halves: calendar (Jan-Jun, Jul-Dec), or fiscal (2Q-SEP: Apr-Sep, Oct-Mar), by first quarter
+        return pd.Period(f"{s[:4]}Q{2 * int(s[4:6]) - (0 if freq == '2Q-SEP' else 1)}", freq="Q")
+    return pd.Period(f"{s[:4]}-12-31", freq=freq)  # Y, or a fiscal year (Y-MAR: the BoJ's 2023 is April 2023 to March 2024)
 
 
 def _week_ending(freq: str) -> str:
@@ -848,7 +855,7 @@ def read_boj(source: str, **kw: Any) -> Dataset:
     The API gives every calendar day of a daily series: days with no value in any series asked for are left out."""
     codes, query = _address(source, "boj")
     _need(codes, "boj", "FM01'STRDCLUCON")
-    _no_vintage("boj", kw)
+    _no_vintage("boj", kw, query)
     start, end = _bounds(query, kw)
     pairs = [_boj_code(c) for c in codes]
     by_db: dict[str, list[str]] = {}
@@ -892,7 +899,7 @@ def read_boj(source: str, **kw: Any) -> Dataset:
         freqs[f"{db}'{series}"] = freq
         dates = r["VALUES"]["SURVEY_DATES"]
         index = pd.PeriodIndex([_boj_period(d, freq) for d in dates], freq=_week_ending(freq) if freq.startswith("W-") else
-                               "Q" if freq == "2Q" else freq) if dates else pd.PeriodIndex([], freq="D")
+                               "Q" if freq.startswith("2Q") else freq) if dates else pd.PeriodIndex([], freq="D")
         values = pd.Series([_number(v) for v in r["VALUES"]["VALUES"]], index=index, dtype=float)
         values = values[~values.index.duplicated(keep="last")].sort_index()
         code = f"{db}'{series}"

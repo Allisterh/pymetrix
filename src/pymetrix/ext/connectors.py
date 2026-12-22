@@ -162,9 +162,17 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
             return read_limited(response, url)
     except urllib.error.HTTPError as exc:
         body = exc.read(_CHUNK)  # an error's text: its start is enough
+        if body[:2] == b"\x1f\x8b":  # gzipped although not asked for (the Bank of Japan's errors)
+            import zlib
+
+            try:
+                body = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(body, _CHUNK)  # a cut-off body reads in part
+            except zlib.error:
+                pass
         said = body.decode("utf-8", "replace").strip() if len(body) < 200 and b"<" not in body else ""  # .Stat: NoRecordsFound
         try:  # DBnomics: {"message": "Dataset 'IMF/NOPE' not found"}
-            said = str(json.loads(body).get("message") or said)
+            found = json.loads(body)
+            said = str(found.get("message") or found.get("MESSAGE") or said)
         except (ValueError, AttributeError):
             pass
         message = _sdmx_error(body) or f"HTTP {exc.code} {exc.reason}" + (f": {said}" if said else "")

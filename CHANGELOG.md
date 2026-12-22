@@ -679,6 +679,16 @@ how-to's numbers are unchanged.
   against the maximum at 0.391 (log likelihood 1.3e-4 lower), and the DFM's three-component example was 2.9e-4
   short. A second, tightly toleranced run now starts from the first's optimum. Replication checks against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and
   statsmodels' `DynamicFactorMQ` added (research/mixedfreq-replications.md).
+- **`bcrp://` quarterly series read without `start` were dated a century early.** BCRPData names quarters with
+  two-digit years ("Q1.12"); counted from the request's start, 1900, they became 1912Q1. With no start they are now
+  counted from a century ago (2012Q1).
+- **`boj://` fiscal years and fiscal halves.** An `ANNUAL(MAR)` series (the Tankan's fiscal years) failed with pandas'
+  "IncompatibleFrequency"; it is now a `Y-MAR` year (April to March). `SEMIANNUAL(SEP)` halves (April to September,
+  October to March) were dated from January and July, a quarter early.
+- **Rates and markets: errors say what was wrong.** The Bank of Japan's refusals were shown as gzip bytes (it
+  compresses its error answers unasked); they are now read ("Nonexistent series code"). An unknown `ofr://` mnemonic
+  is a `SpecificationError` naming it, not a `ConnectionError`. `?vintage=` in a rates or emerging-markets address
+  (`nyfed://sofr?vintage=2024-01-01`) was ignored and the latest data returned; it is refused, as the keyword was.
 - **`statcan-rt://` reads under any locale.** Statistics Canada names its releases in English ("March 3, 2015"),
   read with the locale's month names; the desktop app sets the system's locale, so on a German or French system
   every `statcan-rt://` read failed with "is not a release of Statistics Canada". The names are now read as English.

@@ -217,6 +217,13 @@ def test_bcrp_reads_two_digit_years_across_a_new_year_and_leaves_out_days_withou
     assert str(emerging._bcrp_dates(["02.Set.24"], "D", 2024)[0]) == "2024-09-02"  # September as BCRPData writes it
 
 
+def test_bcrp_dates_two_digit_quarters_in_this_century_when_no_start_is_given(net):
+    """With no start the request runs from BCRP_FIRST (1900), and "Q3.23" was read as 1923Q3."""
+    quarterly = Dataset.read("bcrp://PN02499AQ")
+    assert str(quarterly.frame.index[0]) == "2023Q3"
+    assert [str(p) for p in emerging._bcrp_dates(["Q4.99", "Q1.00", "Q1.12"], "Q", 1927)] == ["1999Q4", "2000Q1", "2012Q1"]
+
+
 def test_bcrp_refuses_unknown_codes_and_mixed_frequencies(net):
     with pytest.raises(SpecificationError, match="has no series XX99999PM"):
         Dataset.read("bcrp://XX99999PM?start=2024-01&end=2024-03")
