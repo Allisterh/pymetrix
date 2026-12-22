@@ -173,8 +173,7 @@ shortfall are now computed more accurately (to about 1e-8 of the scale against R
 Newton step), so heavy-tailed fits move: at the 1% and 99% quantiles by up to about 11% of the scale at 2 degrees
 of freedom (the fit's lower bound; -9.92 where 0.1.0a30 gave -9.81 with shape -10), 2.5% at 2.3 and under 1% from
 2.5, and at the 5% quantile by under 1% of the scale. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
-how-to's numbers are unchanged. The At risk dialog's steps saved with the old Growth at risk dialog open with
-*Growth* as *Outcome*.
+how-to's numbers are unchanged.
 
 - **`Constraints`: linear identities among series, reconciled together.** `Constraints.from_identities(quarterly,
   ["gdp = cons + inv + gov + x - m", "inv = gfcf + stocks"], low=annual)` gives one labelled row per identity and
