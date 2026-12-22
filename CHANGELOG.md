@@ -452,6 +452,19 @@ how-to's numbers are unchanged.
   Carlo: over 200 replications interpolating first gave rho and beta biases of -0.09 and +0.16 with 95% coverage of
   0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
   has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.22).
+- **`MixedFrequencyBVAR` beyond months and quarters**: months with years and quarters with years (the frequencies are
+  read from the data), `aggregation="sum"` beside "mean" and "growth" (`aggregation_weights(aggregation, k)` gives the
+  weights; growth is the triangle 1..k..1 over k^2), the Minnesota prior's sum-of-coefficients and
+  initial-observation dummies, and a new `SteadyStatePrior` (Villani 2009) on the VAR's unconditional mean, with
+  `FittedMixedFrequencyBVAR.steady_state()`. The steady-state sampler is checked by Geweke's (2004) joint-distribution
+  test.
+- **`AnnualTargetDFM`** (plugin `pymetrix-mixedfreq`, experimental): quarterly components of a total never measured
+  quarterly, from the common factors of high-frequency indicators, adding up to their annual values and to the total
+  in every quarter and draw; ragged edges and partly quarterly components allowed. With the loadings at zero it equals
+  Chow-Lin and Fernandez with a trend to 1e-9. `example_economy()` simulates the case.
+- **`MultiCountryBVAR`** (plugin `pymetrix-mixedfreq`, experimental): a VAR per country with an exchangeable
+  hierarchical prior (Jarocinski 2010) and estimated tightness, by Gibbs sampling checked with Geweke's test;
+  `prior_sensitivity()` refits across the tightness. A reduced form only. `example_countries()` simulates a panel.
 
 ### Removed (breaking)
 
@@ -616,6 +629,11 @@ how-to's numbers are unchanged.
 - **A disaggregation's rho at the end of its search range, and a small sample, are in `provenance.warnings`.** The
   rho note was only in `provenance.messages` and the summary; a regression method fitted to fewer than 10
   low-frequency values now says the estimates are imprecise, in the warnings and the summary's notes.
+- **`pymetrix-mixedfreq`: the optimisers stopped short of the maximum** (regression, ECM and `AnnualTargetDFM`) on
+  flat likelihoods, at L-BFGS-B's default tolerances: on tempdisagg's two-indicator Chow-Lin case rho was 0.384
+  against the maximum at 0.391 (log likelihood 1.3e-4 lower), and the DFM's three-component example was 2.9e-4
+  short. A second, tightly toleranced run now starts from the first's optimum. Replication checks against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and
+  statsmodels' `DynamicFactorMQ` added (research/mixedfreq-replications.md).
 
 ### Validation
 

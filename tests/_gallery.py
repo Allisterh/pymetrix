@@ -916,6 +916,14 @@ def _mixedfreq_fit() -> Any:
     return MixedFrequencyRegression("cons ~ income + remit", lags=1).fit(*example_data(years=12))
 
 
+@functools.cache
+def _mixedfreq_dfm() -> Any:
+    from pymetrix_mixedfreq import AnnualTargetDFM, example_economy
+
+    annual, quarterly, _ = example_economy(years=10, indicators=3)
+    return AnnualTargetDFM(["cons", "inv", "gov"], ["x1", "x2", "x3"], total="gdp", errors="white").fit(annual, quarterly)
+
+
 if __import__("importlib.util").util.find_spec("pymetrix_mixedfreq") is not None:
     BUILDERS.update({
         "FittedMixedFrequency": _mixedfreq_fit,
@@ -924,6 +932,9 @@ if __import__("importlib.util").util.find_spec("pymetrix_mixedfreq") is not None
         "AggregatedVAR": lambda: __import__("pymetrix_mixedfreq").aggregate_var([[0.5, 0.1], [0.0, 0.3]], np.eye(2), k=3),
         "RecoveryExperiment": lambda: __import__("pymetrix_mixedfreq").recovery_experiment(
             replications=2, years=12, methods=("annual", "direct"), seed=1),
+        "FittedAnnualTargetDFM": _mixedfreq_dfm,
+        "FittedMultiCountryBVAR": lambda: __import__("pymetrix_mixedfreq").MultiCountryBVAR(
+            ["gdp", "inflation"], draws=60, burn=20).fit(__import__("pymetrix_mixedfreq").example_countries(countries=3, years=10)),
     })
 
 

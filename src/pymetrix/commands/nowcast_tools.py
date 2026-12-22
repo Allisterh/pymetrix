@@ -255,6 +255,10 @@ class FitMixedFrequencyBVAR(_Runs, Command):
     quarterly averages imposed exactly. The nowcast and its band come from those draws. Use growth rates (own-lag
     prior mean 0); Choose the tightness by the marginal likelihood picks the overall tightness once, after the
     burn-in. A long sample with many series is slow: about 20 ms a draw for three series over 25 years.
+
+    The same model runs on quarterly indicators with annual figures (or monthly with annual): the frequencies come
+    from the two datasets. In Python, ``prior=SteadyStatePrior(mean=..., sd=...)`` puts a prior on each variable's
+    long-run mean instead (Villani 2009).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -270,8 +274,9 @@ class FitMixedFrequencyBVAR(_Runs, Command):
     tightness: Annotated[float, Widget("number", min=1e-4, max=10, step=0.05, help="the Minnesota prior's overall tightness (lambda); "
                                                                                     "smaller shrinks more")] = 0.2
     optimize: Annotated[bool, Widget("checkbox", help="choose the tightness by the marginal likelihood, once, after the burn-in")] = False
-    aggregation: Annotated[Literal["mean", "growth"], Widget("choice", help="mean: the quarter's three months averaged; growth: Mariano "
-                                                                            "and Murasawa's weights, for growth rates of levels")] = "mean"
+    aggregation: Annotated[Literal["mean", "sum", "growth"], Widget("choice", help="mean: the quarter's months averaged; sum: "
+                                                                                   "added (flows); growth: Mariano and Murasawa's "
+                                                                                   "weights, for growth rates of levels")] = "mean"
     draws: Annotated[int, Widget("number", min=1, max=100000, help="draws kept after the burn-in")] = 1000
     burn: Annotated[int, Widget("number", min=0, max=100000, help="draws discarded at the start")] = 500
     name: str = "mfbvar"

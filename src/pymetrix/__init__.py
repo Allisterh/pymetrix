@@ -79,7 +79,7 @@ from .nowcast_quantile import FittedQuantileBridge, QuantileBridge, QuantileNowc
 from .nowcast_targeted import FittedTargetedPredictors, TargetedPredictors, select_predictors
 from .nowcast_components import ComponentBridge, ComponentNowcast, FittedComponentBridge
 from .nowcast_weekly import weekly_to_monthly
-from .mfbvar import FittedMixedFrequencyBVAR, MixedFrequencyBVAR
+from .mfbvar import FittedMixedFrequencyBVAR, MixedFrequencyBVAR, SteadyStatePrior
 from .release_calendar import ReleaseCalendar
 from .vintages import RevisionAnalysis, VintageTable, read_vintages, revision_analysis
 from .vintage_files import VintageArchive, VintageFileError, read_vintage_file
@@ -211,7 +211,7 @@ __all__ = [
     "FittedNestedLogit", "nested_logit", "FittedMixedLogit", "mixed_logit", "choice_margins", "hausman_mcfadden", "FittedKaplanMeier", "kaplan_meier", "FittedCoxPH", "cox_ph",
     "NowcastBacktest", "nowcast_backtest", "NowcastTracking", "nowcast_tracking", "RealTimeEstimates", "real_time",
     "QuantileBridge", "FittedQuantileBridge", "QuantileNowcast", "TargetedPredictors", "FittedTargetedPredictors", "select_predictors",
-    "weekly_to_monthly", "MixedFrequencyBVAR", "FittedMixedFrequencyBVAR", "ComponentBridge", "FittedComponentBridge", "ComponentNowcast",
+    "weekly_to_monthly", "MixedFrequencyBVAR", "FittedMixedFrequencyBVAR", "SteadyStatePrior", "ComponentBridge", "FittedComponentBridge", "ComponentNowcast",
     "ReleaseCalendar", "VintageTable", "read_vintages", "VintageArchive", "VintageFileError", "read_vintage_file", "RevisionAnalysis", "revision_analysis", "SurveillanceHeatmap", "SurveillanceSpec", "surveillance_heatmap", "PlotData", "plot_data", "plot_kinds",
     "KMeansChoice", "KMeansClusters", "kmeans", "kmeans_k", "apply_tcodes", "read_tcodes", "tcode_transform", "StationarityTable", "stationarity_table", "LearnerRace", "default_learners", "learner_race",
     "NowcastRefresh", "nowcast_refresh",

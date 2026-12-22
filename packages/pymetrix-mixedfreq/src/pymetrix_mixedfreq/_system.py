@@ -21,6 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 from pymetrix.errors import SpecificationError
 from pymetrix.extension import TimeVaryingSystem
+from scipy import optimize
 
 
 def spans(C: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -180,6 +181,23 @@ def concentrated(system: TimeVaryingSystem, y: np.ndarray) -> tuple[float, float
     if not np.isfinite(sigma2) or sigma2 <= 0:
         return -np.inf, sigma2, n
     return -n / 2 * (np.log(2 * np.pi * sigma2) + 1) - logdet / 2, sigma2, n
+
+
+def polished(fun, x0: np.ndarray, bounds) -> optimize.OptimizeResult:
+    """L-BFGS-B at its default tolerances, then again from there at tight ones; the better point is kept.
+
+    These likelihoods are flat near the top, and the default stopping rule can leave the maximum a few units in the
+    fourth decimal away (rho 0.384 against 0.391 on tempdisagg's two-indicator Chow-Lin case). Tight tolerances from
+    the start can end in a line-search failure at the maximum, which L-BFGS-B reports as not converged, so
+    convergence is judged by the first run and the second only polishes."""
+    first = optimize.minimize(fun, x0, method="L-BFGS-B", bounds=bounds, options={"maxiter": 500})
+    if not np.isfinite(first.fun):
+        return first
+    second = optimize.minimize(fun, first.x, method="L-BFGS-B", bounds=bounds, jac="3-point",
+                               options={"maxiter": 500, "ftol": 1e-13, "gtol": 1e-8})
+    if np.isfinite(second.fun) and second.fun <= first.fun:
+        return optimize.OptimizeResult(x=second.x, fun=second.fun, success=bool(first.success or second.success))
+    return first
 
 
 def best_run(runs: list[tuple[np.ndarray, float, bool]]) -> tuple[np.ndarray, float, bool] | None:
