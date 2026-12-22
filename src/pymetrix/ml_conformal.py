@@ -174,8 +174,21 @@ class ConformalIntervals:
 
 
 def _periods_text(periods: tuple[str, ...]) -> str:
-    """Periods, as runs: "2020Q1 to 2020Q4, 2021Q2"."""
-    return ", ".join(periods) if len(periods) <= 3 else f"{periods[0]} to {periods[-1]} ({len(periods)} periods)"
+    """Periods, as runs of consecutive ones: "2020Q1 to 2020Q4, 2021Q2" (listed one by one when they are not periods)."""
+    try:
+        parsed = [pd.Period(p) for p in periods]
+        if len({p.freqstr for p in parsed}) > 1:
+            raise ValueError("periods of several frequencies")
+    except (ValueError, TypeError):
+        return ", ".join(periods)
+    runs: list[list[int]] = []
+    for i, p in enumerate(parsed):
+        if runs and p.ordinal == parsed[runs[-1][-1]].ordinal + 1:
+            runs[-1].append(i)
+        else:
+            runs.append([i])
+    text = ", ".join(periods[r[0]] if len(r) == 1 else f"{periods[r[0]]} to {periods[r[-1]]}" for r in runs)
+    return text if len(runs) == len(periods) else f"{text} ({len(periods)} periods)"
 
 
 def _excluded(data: Dataset, exclude: Any, periods: pd.Index) -> np.ndarray:

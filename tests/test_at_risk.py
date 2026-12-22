@@ -11,6 +11,7 @@ the mode held, bands, the backtest's scores against the predictive distributions
 """
 
 import json
+import warnings
 import shutil
 import subprocess
 from pathlib import Path
@@ -396,6 +397,17 @@ def test_kupiec_and_the_dynamic_quantile_test():
     X = np.column_stack([np.ones(296), *[h[4 - j : 300 - j] for j in range(1, 5)], q[4:]])
     b = np.linalg.lstsq(X, h[4:], rcond=None)[0]
     assert dq.statistic == pytest.approx(b @ X.T @ X @ b / (0.05 * 0.95)) and dq.df == 6
+    # dated hits with missing periods: the lags join the rows either side of each gap, which is warned about
+    idx = pd.period_range("1950Q1", periods=300, freq="Q")
+    dated, quant = pd.Series(hits, idx), pd.Series(q, idx)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert dynamic_quantile(dated, quant, 0.05).statistic == pytest.approx(dq.statistic)  # no gap, no warning
+    keep = np.ones(300, bool)
+    keep[[100, 200]] = False
+    with pytest.warns(UserWarning, match="2 gaps"):
+        gapped = dynamic_quantile(dated[keep], quant[keep], 0.05)
+    assert gapped.details["calendar gaps"] == 2
 
 
 # -- the dialogs ------------------------------------------------------------------------------------------------------

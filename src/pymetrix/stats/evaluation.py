@@ -385,8 +385,16 @@ def dynamic_quantile(hits: Any, quantile: Any, level: float = 0.05, lags: int = 
     """Engle and Manganelli's (2004) dynamic quantile test: the demeaned hits, hit_t - ``level``, regressed on a constant,
     ``lags`` of themselves and the forecast ``quantile``, have every coefficient zero when the quantile forecasts are
     right (the hits are unpredictable). DQ = b'X'X b / (level (1 - level)), chi-squared with as many degrees of freedom
-    as regressors. Hits and quantiles are aligned on their index (or positions)."""
-    h, q = _aligned(hits, quantile)
+    as regressors. Hits and quantiles are aligned on their index (or positions). The lagged hits are the rows before:
+    with series indexed by periods, a missing period between them is warned about, since the lags then join periods
+    that are not adjacent (the test has no calendar version: fill or drop the gap first)."""
+    (h, q), positions = _dated(hits, quantile)
+    gaps = int(np.sum(np.diff(positions) > 1)) if positions is not None else 0
+    if gaps:
+        import warnings
+
+        warnings.warn(f"the dynamic quantile test: the hits have {gaps} gap{'s' if gaps > 1 else ''} in their periods, and its lags "
+                      "take the rows either side of a gap as adjacent", UserWarning, stacklevel=2)
     h = _hits(h, level, "the dynamic quantile test", lags + 6)
     lags = int(lags)
     if lags < 0:
@@ -399,7 +407,8 @@ def dynamic_quantile(hits: Any, quantile: Any, level: float = 0.05, lags: int = 
     dq = float(b @ X.T @ X @ b / (level * (1 - level)))
     k = X.shape[1]
     return TestResult("Dynamic quantile", "the hits are independent of their past and of the quantile (the quantile is correct)",
-                      dq, k, float(sps.chi2.sf(dq, k)), "chi2", details={"lags": lags, "observations": len(rows), "hits": int(h.sum())})
+                      dq, k, float(sps.chi2.sf(dq, k)), "chi2", details={"lags": lags, "observations": len(rows), "hits": int(h.sum()),
+                                                                        **({"calendar gaps": gaps} if gaps else {})})
 
 
 def _loss_frame(losses: Mapping[str, Any]) -> pd.DataFrame:

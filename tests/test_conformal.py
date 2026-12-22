@@ -272,6 +272,11 @@ def test_excluded_periods_leave_the_calibration():
     as_tuple = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=("1980Q1", ("1982Q1", "1982Q2")), method="expanding")
     assert as_tuple.frame.equals(listed.frame)  # a tuple of spans is a list of spans (it failed to parse)
     assert listed.excluded == ("1980Q1", "1982Q1", "1982Q2") and len(listed.scores) == 22
+    from pymetrix.ml_conformal import _periods_text
+
+    # runs of consecutive periods, each listed (non-contiguous ones were summarised as one range, first to last)
+    assert _periods_text(("2020Q1", "2020Q2", "2021Q3", "2023Q1")) == "2020Q1 to 2020Q2, 2021Q3, 2023Q1 (4 periods)"
+    assert _periods_text(out.excluded) == "1980Q1 to 1980Q4 (4 periods)" and _periods_text(listed.excluded) == "1980Q1, 1982Q1 to 1982Q2 (3 periods)"
     outside = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=("1965Q1", "1966Q4"))  # training periods: nothing to drop
     assert outside.excluded == () and len(outside.scores) == 25
     with pytest.raises(SpecificationError, match="every calibration period"):

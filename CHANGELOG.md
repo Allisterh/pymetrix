@@ -571,6 +571,11 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **`dynamic_quantile` warns about gaps in the periods.** Its lagged hits are the rows before, so with hits indexed by
+  periods and one missing, the lags join periods that are not adjacent; it now says so (`UserWarning`, and
+  `details["calendar gaps"]`). The statistic is unchanged.
+- **The conformal summary lists the periods left out as runs** ("2020Q1 to 2020Q2, 2021Q3, 2023Q1"); periods that
+  were not consecutive were written as one range from the first to the last.
 - **At risk: a skewed-t fit no longer sticks where the previous period's ended.** `at_risk` starts each period's fit
   from the previous period's parameters; when those had reached the edge of their range (nu at 60), the search could
   not move, alpha ran to its bound and the period's quantiles were missed (on a simulated growth-at-risk series, 22 of
