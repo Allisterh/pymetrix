@@ -2303,7 +2303,9 @@ class Backtest:
         p, y = rows["forecast"].to_numpy(float), rows["actual"].to_numpy(float)
         lo, hi = np.where(y == 1, 1 - p, 0.0), np.where(y == 1, 1.0, 1 - p)
         edges = np.linspace(0, 1, bins + 1)
-        cdf = np.array([np.mean(np.clip((e - lo) / np.maximum(hi - lo, 1e-300), 0, 1)) for e in edges])
+        # a point mass (p of 0 or 1 exactly) is a step at lo: e = 1 counts a 1 forecast with probability 0
+        cdf = np.array([np.mean(np.where(hi > lo, np.clip((e - lo) / np.where(hi > lo, hi - lo, 1.0), 0, 1), (e >= lo).astype(float)))
+                        for e in edges])
         share = np.diff(cdf)
         n = len(rows)
         frame = pd.DataFrame({"from": edges[:-1], "to": edges[1:], "count": share * n, "share": share, "height": share * bins,
@@ -2462,7 +2464,7 @@ class Backtest:
                  "tails (2 tau - 1)^2. Compare models on one weight with Compare backtests (loss: a weighted CRPS)."]
         if threshold is not None:
             notes.append(f"{names['threshold'].capitalize()}: the threshold-weighted CRPS, int (F(z) - 1{{y <= z}})^2 dz over z "
-                         f"{names['threshold']}; for normal and skewed-t densities only (draws and pools are not kept to score again).")
+                         f"{names['threshold']}; for normal densities and fitted predictive distributions (skewed t, skew normal, interpolated) only (draws and pools are not kept to score again).")
         return Table([cols[0], *[names.get(c, c) for c in cols[1:]]], rows, index=[f"{v}, h={h}" for v, h in frame.index],
                      title=f"Weighted CRPS{': ' + self.label if self.label else ''}", notes=self._status_notes(notes, densities=True))
 

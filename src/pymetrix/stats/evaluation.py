@@ -376,7 +376,7 @@ def kupiec(hits: Any, level: float = 0.05) -> TestResult:
     chi-squared with 1 degree of freedom. For an upper quantile, give hits above it and its tail probability."""
     h = _hits(hits, level, "Kupiec's test", 2)
     n, x = len(h), int(h.sum())
-    lr = max(-2 * (_xlogy(n - x, 1 - level) + _xlogy(x, level) - _xlogy(n - x, 1 - x / n) - _xlogy(x, x / n)), 0.0)
+    lr = max(-2 * (_xlogy(n - x, 1 - level) + _xlogy(x, level) - _xlogy(n - x, 1 - x / n) - _xlogy(x, x / n)), 0.0) + 0.0  # never -0.0
     return TestResult("Kupiec", f"the share of hits is {level:g}", float(lr), 1, float(sps.chi2.sf(lr, 1)), "chi2",
                       details={"hits": x, "observations": n, "hit rate": x / n, "expected hit rate": float(level)})
 

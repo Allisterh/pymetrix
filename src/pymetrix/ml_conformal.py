@@ -182,7 +182,8 @@ def _excluded(data: Dataset, exclude: Any, periods: pd.Index) -> np.ndarray:
     """Which of ``periods`` (the calibration periods) ``exclude`` leaves out: a span (start, end), or a list of spans."""
     if exclude is None:
         return np.zeros(len(periods), bool)
-    spans = [exclude] if isinstance(exclude, tuple) or isinstance(exclude, str) else list(exclude)
+    one = isinstance(exclude, str) or (isinstance(exclude, tuple) and not any(isinstance(e, (tuple, list)) for e in exclude))
+    spans = [exclude] if one else list(exclude)  # a tuple of spans is a list of spans
     out = np.zeros(len(periods), bool)
     for span in spans:
         span = (span, span) if isinstance(span, str) else tuple(span)

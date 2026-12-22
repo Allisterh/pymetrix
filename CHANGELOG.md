@@ -571,6 +571,15 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **The quantile-weighted CRPS of a normal scores an outcome far in the tail where it fell.** `crps_normal(y, m, s,
+  weight=...)` (and a normal-density backtest's `crps left`, `crps right`, `crps centre` and `crps tails`) scored any
+  outcome more than 12 standard deviations out as if it were at 12: `crps_normal(15, 0, 1, weight="left")` and
+  `crps_normal(30, 0, 1, weight="left")` both gave 2.0495, against 2.5495 and 5.0495 by direct integration. Only such
+  outliers change.
+- **A probability backtest's PIT histogram counts a 1 forecast with probability exactly 0.** Its non-randomised PIT
+  is a point mass at 1, which was dropped, so the shares summed to less than 1.
+- **`conformal(exclude=)` takes a tuple of spans** as it takes a list of them (`exclude=(("2020Q1", "2020Q2"),
+  "2021Q3")`); it failed to parse. `kupiec` no longer reports a statistic of -0.0.
 - **The stationarity table no longer calls a series stationary with `alpha` below 0.01.** KPSS's p-value stops at
   0.01 for any statistic beyond the 1% critical value, and `stationarity_table(..., alpha=0.005)` read that 0.01 as
   not rejecting, so an I(2) series got d = 0. A p-value at the table's floor is now a rejection at any `alpha`.

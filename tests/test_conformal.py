@@ -269,6 +269,8 @@ def test_excluded_periods_leave_the_calibration():
     assert out.provenance.method["intervals"]["excluded"] == list(out.excluded)
     assert "Left out of the calibration" in " ".join(out.summary().notes)
     listed = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=["1980Q1", ("1982Q1", "1982Q2")], method="expanding")
+    as_tuple = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=("1980Q1", ("1982Q1", "1982Q2")), method="expanding")
+    assert as_tuple.frame.equals(listed.frame)  # a tuple of spans is a list of spans (it failed to parse)
     assert listed.excluded == ("1980Q1", "1982Q1", "1982Q2") and len(listed.scores) == 22
     outside = conformal(fit, data, ("1985Q1", "1989Q4"), alpha=0.2, exclude=("1965Q1", "1966Q4"))  # training periods: nothing to drop
     assert outside.excluded == () and len(outside.scores) == 25
