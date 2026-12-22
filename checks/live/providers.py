@@ -279,6 +279,99 @@ def philly_catalogue() -> str:
     return f"{len(found)} found, ROUTPUT among them (no request: the list is pymetrix's own)"
 
 
+# -- Rates and markets: the U.S. Treasury, the New York Fed, the Board's GSW curves, the OFR, Japan's MoF and the BoJ ----
+
+
+def treasury_read() -> str:
+    data = _read("treasury://par_2y,par_10y?start=2024-01-02&end=2024-01-31")  # percent, business days
+    return expect_series(data, names=["par_2y", "par_10y"], freq="D", low=2, high=7, min_obs=15, fields=("label", "source", "units"))
+
+
+def fiscaldata_read() -> str:
+    data = _read("treasury://avg_rate_notes,avg_rate_bills?start=2024-01&end=2024-12")  # Fiscal Data, percent, monthly
+    return expect_series(data, names=["avg_rate_notes", "avg_rate_bills"], freq="M", low=0.5, high=8, min_obs=12)
+
+
+def nyfed_read() -> str:
+    data = _read("nyfed://sofr,effr?start=2024-01-02&end=2024-01-31")  # percent, business days
+    return expect_series(data, names=["sofr", "effr"], freq="D", low=4, high=6, min_obs=15, fields=("label", "source", "units"))
+
+
+def gsw_read() -> str:
+    data = _read("gsw://SVENY02,SVENY10?start=2024-01-02&end=2024-01-31")  # the nominal curve (16 MB file), percent
+    return expect_series(data, names=["sveny02", "sveny10"], freq="D", low=2, high=7, min_obs=15)
+
+
+def ofr_read() -> str:
+    data = _read("ofr://FSI,FNYR-SOFR-A?start=2024-01-02&end=2024-01-31")  # the FSI (an index around 0) and an STFM series
+    msg = expect_series(data, freq="D", low=-10, high=40, min_obs=15, names=["fsi", "fnyr_sofr_a"])
+    var = data.variables["fnyr_sofr_a"]
+    expect(var.units.lower() == "percent" and var.vintage is not None, f"the STFM's metadata: units {var.units!r}, vintage {var.vintage!r}")
+    return msg
+
+
+def mof_read() -> str:
+    data = _read("mof://jgb_10y?start=2024-01-04&end=2024-01-31")  # percent, Tokyo business days
+    return expect_series(data, names=["jgb_10y"], freq="D", low=-1, high=4, min_obs=15)
+
+
+def boj_read() -> str:
+    data = _read("boj://FM08'FXERD01?start=2024-01-04&end=2024-01-31")  # yen per US dollar, 9:00 in Tokyo
+    msg = expect_series(data, names=["fm08_fxerd01"], freq="D", low=100, high=200, min_obs=15, fields=("label", "source", "units"))
+    expect(data.variables["fm08_fxerd01"].vintage is not None, "the Bank of Japan gave no LAST_UPDATE")
+    return msg
+
+
+def rates_catalogue() -> str:
+    found = _search("rates", "secured overnight financing")
+    expect_found(found, "sofr", "the rates group's search for 'secured overnight financing'")
+    stfm = [n.code for n in _catalogue("rates").children("ofr/repo")]
+    expect("ofr://REPO-DVP_AR_OO-P" in stfm, f"the OFR's repo dataset lists {len(stfm)} series, without REPO-DVP_AR_OO-P")
+    boj = [n.code for n in _catalogue("rates").children("boj/FM01")]
+    expect("boj://FM01'STRDCLUCON" in boj, f"the Bank of Japan's FM01 lists {boj[:5]}")
+    return f"{len(found)} found for SOFR, {len(stfm)} OFR repo series, {len(boj)} in the BoJ's FM01"
+
+
+# -- Emerging markets: the Banco Central do Brasil, the Banco Central de Reserva del Perú, the HKMA -----------------------
+
+
+def bcb_read() -> str:
+    data = _read("bcb://432,11?start=2024-01-02&end=2024-01-31")  # the Selic target (percent a year), Selic (percent a day)
+    msg = expect_series(data, names=["s_432", "s_11"], freq="D", low=0, high=20, min_obs=15, fields=("label", "source"))
+    target = data.frame["s_432"].dropna()
+    expect(target.between(10, 13).all(), f"the Selic target in January 2024 is {sorted(set(target))}, expected 11.25 or 11.75")
+    return msg
+
+
+def bcb_long_read() -> str:
+    data = _read("bcb://1?start=2005-01-01&end=2024-12-31")  # BRL per USD, daily: twenty years, ten a request
+    msg = expect_series(data, names=["s_1"], freq="D", low=1, high=8, min_obs=4500)
+    s = data.frame["s_1"].dropna()
+    expect(str(s.index.min())[:4] == "2005" and str(s.index.max())[:4] == "2024", f"the span read is {s.index.min()} to {s.index.max()}")
+    return msg
+
+
+def bcrp_read() -> str:
+    data = _read("bcrp://PD04637PD,PD04638PD?start=2024-01-02&end=2024-01-31")  # soles per US dollar, buying and selling
+    return expect_series(data, names=["pd04637pd", "pd04638pd"], freq="D", low=3, high=5, min_obs=15, fields=("label", "source", "units"))
+
+
+def hkma_read() -> str:
+    data = _read("hkma://hibor_overnight,hibor_3m,efb_91d?start=2024-01-02&end=2024-01-31")  # percent a year
+    return expect_series(data, names=["hibor_overnight", "hibor_3m", "efb_91d"], freq="D", low=0, high=10, min_obs=15,
+                         fields=("label", "source", "units"))
+
+
+def emerging_catalogue() -> str:
+    sgs = _search("emerging", "ipca", source="bcb")
+    expect_found(sgs, "433", "the SGS's search for 'ipca'")
+    peru = _search("emerging", "tipo de cambio interbancario compra", source="bcrp")
+    expect_found(peru, "PD04637PD", "BCRPData's metadata searched for 'tipo de cambio interbancario compra'")
+    d = _catalogue("emerging").describe("bcb://24369")  # not in pymetrix's list: the SGS's OData service describes it
+    expect(d.title and d.frequency == "Monthly", f"bcb://24369 is described as {d.title!r}, {d.frequency!r}")
+    return f"{len(sgs)} SGS series for IPCA, {len(peru)} BCRPData series, bcb://24369: {d.title}"
+
+
 CHECKS: list[Check] = [
     Check("fred", "FRED", "read fred://GDPC1 (2015Q1 to 2019Q4) through FRED's web service", fred_read, needs=FRED_KEY),
     Check("fred", "ALFRED", "read the vintage of 2020-01-30 (fred://GDPC1?vintage=) through FRED's web service",
@@ -298,11 +391,26 @@ CHECKS: list[Check] = [
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
+    Check("rates", "U.S. Treasury", "read treasury://par_2y,par_10y (January 2024)", treasury_read),
+    Check("rates", "U.S. Treasury Fiscal Data", "read treasury://avg_rate_notes,avg_rate_bills (2024)", fiscaldata_read),
+    Check("rates", "New York Fed", "read nyfed://sofr,effr (January 2024)", nyfed_read),
+    Check("rates", "Federal Reserve Board", "read gsw://SVENY02,SVENY10 (January 2024)", gsw_read),
+    Check("rates", "OFR", "read ofr://FSI,FNYR-SOFR-A (January 2024)", ofr_read),
+    Check("rates", "Japan Ministry of Finance", "read mof://jgb_10y (January 2024)", mof_read),
+    Check("rates", "Bank of Japan", "read boj://FM08'FXERD01 (January 2024)", boj_read),
+    Check("rates", "Rates and markets", "catalogue search finds SOFR; the OFR and BoJ lists", rates_catalogue),
+    Check("emerging", "Banco Central do Brasil", "read bcb://432,11 (January 2024)", bcb_read),
+    Check("emerging", "Banco Central do Brasil", "read bcb://1 (2005 to 2024, ten years a request)", bcb_long_read),
+    Check("emerging", "BCRP Peru", "read bcrp://PD04637PD,PD04638PD (January 2024)", bcrp_read),
+    Check("emerging", "HKMA", "read hkma://hibor_overnight,hibor_3m,efb_91d (January 2024)", hkma_read),
+    Check("emerging", "Emerging markets", "catalogue search finds IPCA and BCRPData's exchange rate", emerging_catalogue),
 ]
 
 # which group covers each bundled connector (URI scheme), SDMX provider and catalogue (tests/test_live_checks.py)
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
-                "boc": "canada", "philly": "philly"},
-    "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly"},
+                "boc": "canada", "philly": "philly", "treasury": "rates", "nyfed": "rates", "gsw": "rates", "ofr": "rates",
+                "mof": "rates", "boj": "rates", "bcb": "emerging", "bcrp": "emerging", "hkma": "emerging"},
+    "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly",
+                   "rates": "rates", "emerging": "emerging"},
 }

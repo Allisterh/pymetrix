@@ -44,7 +44,7 @@ ANY = "Any"
 # Access keys: each button's and labelled field's, unique in the dialog; the facets' and a table's dimensions' labels
 # take letters none of these use (pymetrix.forms.access_keys), as a command dialog's fields avoid its buttons' keys
 KEYS = set("skmleanobyvdirc")
-ORDER = ("sdmx", "fred", "worldbank", "philly", "dbnomics")  # the bundled sources first, DBnomics (an aggregator) last of them
+ORDER = ("sdmx", "fred", "worldbank", "philly", "rates", "emerging", "dbnomics")  # the bundled sources first, DBnomics (an aggregator) last of them
 SOURCE_KEY = "dialogs/get_data/source"  # in QSettings("pymetrix", "desktop"): the source chosen last, which the dialog opens on
 
 

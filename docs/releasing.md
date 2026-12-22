@@ -38,7 +38,9 @@ and no commit in the last two days, never `main`, a protected branch or a tag.
 
 **Live provider checks.** `live-providers.yml` runs weekly (Wednesdays, 04:17 UTC) and by hand (Actions → live
 providers → Run workflow): one job per provider group (FRED and ALFRED, the World Bank, each SDMX provider, DBnomics,
-Statistics Canada and the Bank of Canada, the Philadelphia Fed) makes one or two small requests through pymetrix's
+Statistics Canada and the Bank of Canada, the Philadelphia Fed, Rates and markets: the U.S. Treasury and Fiscal Data,
+the New York Fed, the Board's GSW curves, the OFR, Japan's Ministry of Finance and the Bank of Japan, Emerging markets:
+the Banco Central do Brasil, the BCRP and the HKMA) makes one or two small requests through pymetrix's
 public API and asserts the shape, frequency, a plausible range of values and the metadata, and for the catalogues a
 search that finds a known dataflow or series and a structure with its dimensions (`checks/live/providers.py`); the
 summary job's table lists every check as ok, failed or skipped. FRED's search, its metadata and ALFRED's vintages
@@ -249,13 +251,14 @@ for project", as 0.1.0a22's first upload was).
 
 **The plugins in `[all]`.** `pip install "pymetrix[all]"` installs the first-party plugins that are on PyPI:
 pymetrix-finance, -labbook, -guide, -assistant, -seasonal (without `[jdemetra]`, which needs Java), -eviews, -fiscal and
--macro (the DSGE layer, in the core until 0.1.0a25), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
+-macro (the DSGE layer, in the core until 0.1.0a25), -r and -text (both from 0.1.0a31), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
 everyone, so a plugin joins `[all]` only after its first release. Not in `[all]` yet (tests/test_packaging.py,
 `NOT_IN_ALL`, lists the same):
-- **pymetrix-r**, **pymetrix-official-stats** and **pymetrix-text**: ready for their first release with 0.1.0a30
-  (0.1.0a1 each); add each to `[all]` once it is on PyPI;
+- **pymetrix-official-stats**: on PyPI (0.1.0a1, published 21 December 2026), but its QNA round's two-step reconcile
+  needs pymetrix 0.1.0a31; add it to `[all]` once a release of it with that floor is published;
+- **pymetrix-mixedfreq** (experimental, 0.1.0a1): not published; it needs the pymetrix release with extension API 1.22;
 - **pymetrix-psets**: not published, since PSETS, which it reads, is private (0.1.0a1 in the repository);
-- **pymetrix-ha**: ready for its first release with 0.1.0a30 (0.1.0a1), and kept out of `[all]` once published, as it
+- **pymetrix-ha**: on PyPI (0.1.0a1, published 21 December 2026), and kept out of `[all]`, as it
   brings numba (which supports new Python versions late), unless that is decided otherwise.
 
 To add one: `"pymetrix-<name>>=<its first version>"` in `[all]` in `pyproject.toml`, off `NOT_IN_ALL`, and into the

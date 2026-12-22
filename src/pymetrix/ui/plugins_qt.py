@@ -274,3 +274,11 @@ def missing_plugins_note(missing: dict[str, str]) -> str:
     lines = "\n".join(f"• {name}: {why}" for name, why in missing.items())
     return ("Some steps of this project need plugins that are not available here. They are kept in the History, "
             f"marked as not run, and saved again unchanged:\n\n{lines}")
+
+
+def removed_steps_note(removed: dict[str, str]) -> str:
+    """The note shown after opening a project whose steps pymetrix no longer has (no plugin brings them back)."""
+    lines = "\n".join(f"• {why}" for why in removed.values())
+    return ("Some steps of this project were removed from pymetrix and cannot run. They are kept in the History, marked "
+            f"as not run, as are the steps that need what they made, and the project file is not changed unless you save "
+            f"it (saving writes them back unchanged):\n\n{lines}")

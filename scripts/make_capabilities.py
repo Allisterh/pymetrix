@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # the first-party plugins whose public names count, and the plugin names their registrations carry
 PLUGINS = ("pymetrix_finance", "pymetrix_eviews", "pymetrix_r", "pymetrix_seasonal", "pymetrix_ha", "pymetrix_psets",
            "pymetrix_labbook", "pymetrix_guide", "pymetrix_assistant", "pymetrix_text", "pymetrix_official_stats",
-           "pymetrix_fiscal")
+           "pymetrix_fiscal", "pymetrix_mixedfreq")
 # ... and the plugins bundled in pymetrix itself (pymetrix.ext), which register when their library is installed
 BUNDLED = ("pymetrix-arch", "pymetrix-linearmodels", "pymetrix-sklearn", "pymetrix-lightgbm", "pymetrix-xgboost",
            "pymetrix-connectors")
@@ -67,7 +67,7 @@ NOT_COUNTED: dict[str, str] = {
                      "pymetrix_text.Document"), _RECORD),
     **dict.fromkeys(("get_random_generator", "set_random_generator", "random_generator", "get_blas_threads",
                      "set_blas_threads", "get_theme", "set_theme", "themes", "show"), _SESSION),
-    **dict.fromkeys(("plugin_table", "registry", "PluginInfo",
+    **dict.fromkeys(("plugin_table", "registry", "PluginInfo", "capabilities", "inspect_project",
                      *(f"{p}.register" for p in PLUGINS if p != "pymetrix_finance")), _PLUMBING),
     "demo": "demo projects", "demos": "demo projects",
     "pymetrix_assistant.serve": "the MCP server that gives agents the app's calls (an interface, not a function)",
@@ -113,8 +113,8 @@ GROUPS: dict[str, Group] = {
                           "topic:real-time-data"))),
     "transform": Group(
         "Transformations & seasonal adjustment",
-        modules=("pymetrix.filters", "pymetrix.seasonal", "pymetrix_seasonal", "pymetrix.disaggregation", "pymetrix.indexnumbers",
-                 "pymetrix.reconciliation", "pymetrix.nowcast_weekly", "pymetrix.tcodes", "pymetrix.real_time_study"),
+        modules=("pymetrix.filters", "pymetrix.seasonal", "pymetrix_seasonal", "pymetrix.aggregation", "pymetrix.disaggregation", "pymetrix.indexnumbers",
+                 "pymetrix.reconciliation", "pymetrix.constraints", "pymetrix.paths", "pymetrix.disaggregation_study", "pymetrix.disaggregation_average", "pymetrix.disaggregation_joint", "pymetrix.nowcast_weekly", "pymetrix.tcodes", "pymetrix.real_time_study"),
         commands=("ApplyTransformCodes", "CalendarRegressors", "ConvertFrequency",
                   "GenerateSeries", "Filter", "Reconcile", "SeasonalAdjust", "Disaggregate", "WeeklyToMonthly",
                   "IndexNumbers", "RealTimeGaps"),
@@ -215,7 +215,7 @@ GROUPS: dict[str, Group] = {
         commands=("AdjustRound", "RunBacktest", "CombineForecasts", "CompareBacktests",
                   "CompareManyForecasts", "CompareRounds", "ConditionalForecast", "Forecast", "MakeFanChart", "MakeRound", "RoundRevisions", "SaveRound", "ScoreRound",
                   "SuperiorPredictiveAbility", "FitAtRisk", "BacktestAtRisk", "EvaluateEarlyWarning", "PlotBacktests",
-                  "EvaluateProbabilityForecasts"),
+                  "EvaluateProbabilityForecasts", "DensityCalibration"),
         examples=(Example("Forecast accuracy (RMSE, MAE, bias)", "forecast_accuracy", "topic:forecast-workflow"),
                   Example("Diebold-Mariano test of equal accuracy", "diebold_mariano", "topic:forecast-workflow"),
                   Example("Growth, inflation or unemployment at risk: quantile projections with skewed-t densities",
@@ -317,6 +317,16 @@ GROUPS: dict[str, Group] = {
                   Example("Readability and jargon", "pymetrix_text.complexity", "topic:text-complexity"),
                   Example("Topic models (LDA) with coherence and held-out perplexity", "pymetrix_text.TopicModel",
                           "topic:text-topic-models"))),
+    "mixedfreq": Group(
+        "Mixed-frequency econometrics (plugin, experimental)",
+        modules=("pymetrix_mixedfreq",),
+        commands=("FitMixedFrequencyRegression", "FitMixedFrequencyECM"),
+        examples=(Example("A quarterly dynamic regression estimated from annual data",
+                          "pymetrix_mixedfreq.MixedFrequencyRegression", "topic:mixed-frequency-regression"),
+                  Example("The annual ARMA a quarterly ARMA implies", "pymetrix_mixedfreq.aggregate_arma",
+                          "topic:mixed-frequency-regression"),
+                  Example("Monte Carlo: interpolate-then-estimate against the mixed-frequency likelihood",
+                          "pymetrix_mixedfreq.recovery_experiment", "topic:mixed-frequency-regression"))),
     "report": Group(
         "Reporting, reproducibility & translation",
         modules=("pymetrix.report", "pymetrix.figures", "pymetrix.views", "pymetrix.saved", "pymetrix.output",

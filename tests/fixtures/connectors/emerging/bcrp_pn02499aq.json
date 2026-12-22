@@ -1,0 +1,31 @@
+{
+"config":
+{
+"title":"Producto bruto interno (variación porcentual interanual)",
+"series":
+[
+{
+"name":"Producto bruto interno (variación porcentual interanual) - Agropecuario",
+"dec":"1"
+}]
+},
+"periods":
+[
+{
+"name":"Q3.23",
+"values":["-2.99545054037894"]
+},
+{
+"name":"Q4.23",
+"values":["-0.0766897962108413"]
+},
+{
+"name":"Q1.24",
+"values":["-0.0305964284497716"]
+},
+{
+"name":"Q2.24",
+"values":["9.52381805636441"]
+}
+]
+}
