@@ -207,7 +207,7 @@ def test_dataset_read_gives_the_latest_release_or_the_one_in_force_on_a_day(stat
     then = Dataset.read("statcan-rt://GDP?vintage=2020-06-30")
     tvar = then.variables["gdp"]
     assert str(tvar.vintage.released) == "2020-05-29" and tvar.extra["statcan_release"] == "2020-05-29"
-    assert then.meta.vintage == {"policy": "as_of", "date": "2020-05-29"}
+    assert then.meta.vintage == {"policy": "as_of", "date": "2020-06-30", "resolved": "2020-05-29"}
     assert then.frame["gdp"].dropna().index.astype(str).tolist() == ["2008Q4", "2012Q3", "2019Q4", "2020Q1"]
     same = Dataset.read("statcan-rt://GDP", vintage="2020-06-30")
     pd.testing.assert_frame_equal(then.frame, same.frame)

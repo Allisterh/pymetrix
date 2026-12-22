@@ -1,7 +1,7 @@
 """The OECD's revisions database (short-term economic statistics revisions): oecd-rev://.
 
     Dataset.read("oecd-rev://USA.Q.B1GQ_Q")                     # US real GDP, the latest edition
-    Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")  # the edition in force that day (February 2009's)
+    Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")  # the edition in force that day (March 2009's)
     read_vintages("oecd-rev://DEU.M.CP")                         # every edition of German consumer prices (pymetrix.vintages)
     read_vintages("oecd-rev://JPN.Q.B1GQ_Q.XDC._T")              # (a series' full key: area, frequency, measure, unit, activity)
 
@@ -109,6 +109,16 @@ def download(url: str) -> bytes:
     return transport._get(url)
 
 
+def download_series(key: str) -> bytes:
+    """The series' answer; an unknown series (HTTP 404) is a NotFoundError, as for bbk-rt://."""
+    try:
+        return download(DATA.format(key=key))
+    except ConnectionError as exc:
+        if "HTTP 404" in str(exc):
+            raise NotFoundError(f"the OECD's revisions database has no series {short(key)} (e.g. oecd-rev://USA.Q.B1GQ_Q)") from None
+        raise
+
+
 def edition_date(edition: str, fetched: Any = None) -> pd.Timestamp:
     """The day an edition's vintage is dated: the last day of its month (200902 -> 2009-02-28), or the day it was
     fetched (``fetched``) if that came first: this month's edition, out already."""
@@ -191,16 +201,17 @@ def editions_table(rows: list[dict[str, Any]], key: str = "", fetched: Any = Non
 def read_oecd_rev(source: str, **kw: Any) -> Dataset:
     """``oecd-rev://KEY``: the latest edition of a series of the OECD's revisions database; ``?vintage=2009-03-31``
     (or ``vintage=``) the edition in force that day; ``start=`` and ``end=`` keep the periods between them."""
+    from .connectors import as_day
     from .connectors import _dataset, _ident, _now
 
     key, query = address(source)
     asked = [v for v in (query.get("vintage"), kw.get("vintage")) if v not in (None, "", "latest")]
-    if len({str(pd.Timestamp(str(v)).date()) for v in asked}) > 1:
+    if len({str(as_day(v).date()) for v in asked}) > 1:
         raise SpecificationError(f"two different vintages asked for: {asked[0]} in the address and {asked[1]} as vintage=; give one of them")
-    rows, info = parse_editions(download(DATA.format(key=key)), key)
+    rows, info = parse_editions(download_series(key), key)
     frame = editions_table(rows, key, fetched=datetime.now())
     if asked:
-        day = pd.Timestamp(str(asked[0])).normalize()
+        day = as_day(asked[0])
         live = [c for c in frame.columns if c <= day]
         if not live:
             raise SpecificationError(f"the OECD's first edition of {short(key)} is dated {frame.columns[0].date()} "
@@ -215,7 +226,7 @@ def read_oecd_rev(source: str, **kw: Any) -> Dataset:
     var = Variable(name, label=label(info), units=units(info), source=f"{SOURCE}: {info['key']} ({note}). {TERMS}",
                    source_key=info["key"], vintage=Vintage(column.date(), retrieved=datetime.now()), retrieved=_now(),
                    extra={"oecd_edition": edition, "base_period": info.get("base", "")})
-    request = {"policy": "as_of", "date": str(column.date())} if asked else None
+    request = {"policy": "as_of", "date": str(day.date()), "resolved": str(column.date())} if asked else None  # the day asked: a replay asks for it again
     data = _dataset(pd.DataFrame({name: series}), {name: var}, f"OECD revisions database: {info['key']} (edition {edition})",
                     vintage=request, license=TERMS)
     start, end = query.get("start") or kw.get("start"), query.get("end") or kw.get("end")

@@ -449,7 +449,7 @@ an audit of the nowcasting workflow against central-bank practice):
   variables) and in Vintages from ALFRED… with a `philly://` address (whose field still asks for a FRED series ID);
   Load from connector… does not list its variables. The ECB's RTD is read a series at a time, by its key: Data → Get
   data… lists the RTD's series under SDMX, ECB (as `sdmx://` addresses, which read the latest vintage), not as
-  `ecb-rtd://` ones, and a series' whole history comes in one answer that can take a minute or two (no window of real
+  `ecb-rtd://` ones, and a series' whole history comes in one answer that can take up to a minute, the requests' limit (no window of real
   time is asked for). The OECD's revisions database is read a series at a time, by its key, and is not listed in
   Data → Get data… (its dataflow is, under SDMX, OECD, read as `sdmx://` with the edition as a dimension); the OECD
   names an edition by its month alone, so each is dated its month's last day, which can be some weeks after it was

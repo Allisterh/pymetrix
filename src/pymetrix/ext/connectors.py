@@ -183,6 +183,14 @@ def _get(url: str, headers: Mapping[str, str] | None = None) -> bytes:
         raise ConnectionError(f"{urllib.parse.urlsplit(url).netloc} did not answer within {TIMEOUT} s ({url})") from None
 
 
+def as_day(text: Any) -> pd.Timestamp:
+    """A vintage asked for (``?vintage=2020-01-31``) as a day, or a SpecificationError that says it is not one."""
+    try:
+        return pd.Timestamp(str(text)).normalize()
+    except (ValueError, TypeError):  # pandas' DateParseError is a ValueError
+        raise SpecificationError(f"vintage={text!r} is not a day (e.g. 2024-03-31)") from None
+
+
 def _ident(text: str) -> str:
     name = re.sub(r"\W+", "_", text).strip("_").lower()
     return name if name and not name[0].isdigit() else f"s_{name}"

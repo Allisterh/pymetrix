@@ -1,6 +1,6 @@
 """The Bank of Canada's real-time data, from its Staff Economic Projections database: boc-rt://.
 
-    Dataset.read("boc-rt://GDP")                       # Canada's real GDP as the Bank's staff last had it (2019Q4)
+    Dataset.read("boc-rt://GDP")                       # Canada's real GDP as the Bank's staff last had it
     Dataset.read("boc-rt://GDP?vintage=2009-03-31")    # the vintage in force that day (the projection of 2009Q1)
     read_vintages("boc-rt://PCPI")                     # every vintage of the CPI (pymetrix.vintages)
 
@@ -45,7 +45,7 @@ GROUP = "https://www.bankofcanada.ca/valet/observations/group/swp-{code}/json"
 SOURCE = "Bank of Canada, Staff Economic Projections database (Valet)"
 TERMS = ("Bank of Canada data, reused under the Bank's terms of use (www.bankofcanada.ca/terms): free to use and share, "
          "with the Bank named as the source, changes indicated and no endorsement implied; attribute the source: Bank of "
-         "Canada, Staff Economic Projections. A staff dataset, released once a year with a five-year lag (vintages to 2019Q4).")
+         "Canada, Staff Economic Projections. A staff dataset, released once a year with a five-year lag.")
 
 _LEVEL = "millions of dollars at annual rates, seasonally adjusted"
 _REAL = "millions of chained (earlier, constant) dollars of each vintage's base year, at annual rates, seasonally adjusted"
@@ -157,15 +157,16 @@ def projections_table(rows: list[dict[str, Any]], code: str = "") -> pd.DataFram
 def read_boc_rt(source: str, **kw: Any) -> Dataset:
     """``boc-rt://GDP``: the Bank of Canada staff's latest published vintage of a variable; ``?vintage=2009-03-31``
     (or ``vintage=``) the vintage in force that day; ``start=`` and ``end=`` keep the periods between them."""
+    from .connectors import as_day
     from .connectors import _dataset, _ident, _now
 
     code, query = address(source)
     asked = [v for v in (query.get("vintage"), kw.get("vintage")) if v not in (None, "", "latest")]
-    if len({str(pd.Timestamp(str(v)).date()) for v in asked}) > 1:
+    if len({str(as_day(v).date()) for v in asked}) > 1:
         raise SpecificationError(f"two different vintages asked for: {asked[0]} in the address and {asked[1]} as vintage=; give one of them")
     frame = projections_table(parse_projections(download(GROUP.format(code=code.lower())), code), code)
     if asked:
-        day = pd.Timestamp(str(asked[0])).normalize()
+        day = as_day(asked[0])
         live = [c for c in frame.columns if c <= day]
         if not live:
             raise SpecificationError(f"the Bank of Canada's first vintage of {code} is dated {frame.columns[0].date()} "
@@ -181,7 +182,7 @@ def read_boc_rt(source: str, **kw: Any) -> Dataset:
     var = Variable(name, label=f"{info.label} (Canada)", units=info.units, source=f"{SOURCE}: SWP-{code}{quarter} ({note}). {TERMS}",
                    source_key=f"SWP-{code}{quarter}", vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"boc_projection": quarter})
-    request = {"policy": "as_of", "date": str(column.date())} if asked else None
+    request = {"policy": "as_of", "date": str(day.date()), "resolved": str(column.date())} if asked else None  # the day asked: a replay asks for it again
     data = _dataset(pd.DataFrame({name: series}), {name: var}, f"Bank of Canada staff projections: {code} ({quarter})",
                     vintage=request, license=TERMS)
     start, end = query.get("start") or kw.get("start"), query.get("end") or kw.get("end")

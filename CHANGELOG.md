@@ -697,6 +697,20 @@ how-to's numbers are unchanged.
   compresses its error answers unasked); they are now read ("Nonexistent series code"). An unknown `ofr://` mnemonic
   is a `SpecificationError` naming it, not a `ConnectionError`. `?vintage=` in a rates or emerging-markets address
   (`nyfed://sofr?vintage=2024-01-01`) was ignored and the latest data returned; it is refused, as the keyword was.
+- **The vintage readers record the day asked.** `Dataset.read` of an `ecb-rtd://`, `oecd-rev://`, `boc-rt://`,
+  `ons-rt://` or `statcan-rt://` address with a vintage recorded the vintage it found as `meta.vintage["date"]`; it
+  now records the day asked there, as `bbk-rt://`, `fred://` and `VintageTable.to_dataset` do, and the vintage found
+  as `meta.vintage["resolved"]` (on `bbk-rt://` too). An ONS or OECD edition read in its own month is dated the day
+  it was read and later the month's end, so the edition found could replay as the month before; the day asked does
+  not.
+- **`read_vintages` takes `?vintage=`, `?start=` and `?end=` in a vintage address.** On the six new vintage schemes
+  they were ignored (every vintage and period came back) while `Dataset.read` honoured them; they are now the
+  arguments of the same names, and given both ways they must agree.
+- **The vintage readers' refusals.** An unknown `ecb-rtd://` or `oecd-rev://` series is a `NotFoundError` ("has no
+  series ..."), as on `bbk-rt://`, not "could not be read ... HTTP 404". A vintage that is not a day
+  (`?vintage=notadate`, or `vintages=["notadate"]`) is a `SpecificationError`, not pandas' `DateParseError`. A
+  `bbk-rt://` address of one release suggests the day that release is dated (a day-40 release: the first of the
+  next month), not the 28th of its month, which came before it.
 - **`statcan-rt://` reads under any locale.** Statistics Canada names its releases in English ("March 3, 2015"),
   read with the locale's month names; the desktop app sets the system's locale, so on a German or French system
   every `statcan-rt://` read failed with "is not a release of Statistics Canada". The names are now read as English.

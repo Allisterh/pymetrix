@@ -3,7 +3,7 @@
     Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")                    # euro area real GDP, the latest vintage
     Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31") # as it stood that day
     read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")                   # every vintage (pymetrix.vintages)
-    read_vintages("ecb-rtd://M.S0.N.P_HPCI0.F")                       # (any of the RTD's series: its key in the ECB's RTD)
+    read_vintages("ecb-rtd://M.S0.N.P_C_OV.A")                        # (any of the RTD's series: its key in the ECB's RTD)
 
 The RTD (Giannone, Henry, Lalik and Modugno 2012) keeps the euro area's main macroeconomic series as they were
 published, from January 2001: national accounts, prices, labour, money and credit, surveys, and a few series for the
@@ -74,6 +74,16 @@ def download(url: str) -> bytes:
     from . import connectors as transport
 
     return transport._get(url)
+
+
+def download_series(key: str) -> bytes:
+    """The series' answer; an unknown series (HTTP 404) is a NotFoundError, as for bbk-rt://."""
+    try:
+        return download(HISTORY.format(key=key))
+    except ConnectionError as exc:
+        if "HTTP 404" in str(exc):
+            raise NotFoundError(f"the ECB's Real-Time Database has no series {key} (e.g. ecb-rtd://Q.S0.S.G_GDPM_TO_C.E)") from None
+        raise
 
 
 def _day(stamp: str) -> pd.Timestamp:
@@ -151,15 +161,16 @@ def describe(key: str) -> dict[str, str]:
 def read_ecb_rtd(source: str, **kw: Any) -> Dataset:
     """``ecb-rtd://KEY``: the latest vintage of an RTD series; ``?vintage=2020-01-31`` (or ``vintage=``) the vintage in
     force that day; ``start=`` and ``end=`` keep the periods between them."""
+    from .connectors import as_day
     from .connectors import _dataset, _ident, _now
 
     key, query = address(source)
     asked = [v for v in (query.get("vintage"), kw.get("vintage")) if v not in (None, "", "latest")]
-    if len({str(pd.Timestamp(str(v)).date()) for v in asked}) > 1:
+    if len({str(as_day(v).date()) for v in asked}) > 1:
         raise SpecificationError(f"two different vintages asked for: {asked[0]} in the address and {asked[1]} as vintage=; give one of them")
-    frame = parse_history(download(HISTORY.format(key=key)), key)
+    frame = parse_history(download_series(key), key)
     if asked:
-        day = pd.Timestamp(str(asked[0])).normalize()
+        day = as_day(asked[0])
         live = [c for c in frame.columns if c <= day]
         if not live:
             raise SpecificationError(f"the RTD's first vintage of {key} is of {frame.columns[0].date()}, after {day.date()}")
@@ -174,7 +185,7 @@ def read_ecb_rtd(source: str, **kw: Any) -> Dataset:
                    adjustment=_ADJUSTMENT.get(key.split(".")[2], Adjustment.NSA),
                    source=f"{SOURCE}: {key} ({note}). {TERMS}", source_key=key, vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"rtd_vintage": str(column.date()), "description": info.get("long", "")})
-    request = {"policy": "as_of", "date": str(column.date())} if asked else None
+    request = {"policy": "as_of", "date": str(day.date()), "resolved": str(column.date())} if asked else None  # the day asked: a replay asks for it again
     data = _dataset(pd.DataFrame({name: series}), {name: var}, f"ECB Real-Time Database: {key} ({column.date()})",
                     vintage=request, license=TERMS)
     start, end = query.get("start") or kw.get("start"), query.get("end") or kw.get("end")

@@ -205,6 +205,33 @@ def test_chosen_days_and_periods(ons):
     assert list(table.values.iloc[:, 1]) == [-0.7, -1.5] and "vintages in force on" in table.source
 
 
+def test_read_vintages_takes_the_vintage_and_the_span_from_the_address(ons):
+    """?vintage=, ?start= and ?end= were ignored by read_vintages (Dataset.read honours them); now they are the
+    arguments of the same names, which must agree when given both ways."""
+    given = read_vintages("ons-rt://ABMI?vintage=2009-02-28&start=2008Q3&end=2008Q4")
+    same = read_vintages("ons-rt://ABMI", vintages=["2009-02-28"], start="2008Q3", end="2008Q4")
+    pd.testing.assert_frame_equal(given.values, same.values)
+    assert list(given.values.columns) == [pd.Timestamp("2009-02-28")]
+    with pytest.raises(SpecificationError, match="differently"):
+        read_vintages("ons-rt://ABMI?vintage=2009-02-28", vintages=["2010-01-31"])
+
+
+def test_a_vintage_that_is_not_a_day_is_a_specification_error(ons):
+    for read in (lambda: Dataset.read("ons-rt://ABMI?vintage=notadate"), lambda: read_vintages("ons-rt://ABMI?vintage=notadate"),
+                 lambda: read_vintages("ons-rt://ABMI", vintages=["notadate"])):
+        with pytest.raises(SpecificationError, match="'notadate' is not a day"):
+            read()
+
+
+def test_meta_vintage_records_the_day_asked_so_a_replay_asks_for_it_again(ons):
+    """The edition found is "resolved"; "date" is the day asked, so reading again with it gives the same vintage
+    after a later edition has been dated."""
+    then = Dataset.read("ons-rt://ABMI?vintage=2009-02-15")
+    assert then.meta.vintage == {"policy": "as_of", "date": "2009-02-15", "resolved": "2009-01-31"}
+    again = Dataset.read("ons-rt://ABMI", vintage=then.meta.vintage["date"])
+    pd.testing.assert_frame_equal(then.frame, again.frame)
+
+
 def test_the_cache_keeps_the_vintages_and_the_edition_for_a_day(ons):
     read_vintages("ons-rt://MGDP")
     again = read_vintages("ons-rt://MGDP", vintages=["2018-08-31"])
@@ -249,7 +276,7 @@ def test_dataset_read_gives_the_latest_vintage_or_the_one_in_force_on_a_day(ons)
     assert var.source.endswith(latest.meta.license)  # the terms in the source line too
     assert str(var.vintage.released) == "2026-09-30"
     then = Dataset.read("ons-rt://ABMI?vintage=2009-01-31")
-    assert then.variables["abmi"].extra["ons_vintage"] == "2009-01" and then.meta.vintage == {"policy": "as_of", "date": "2009-01-31"}
+    assert then.variables["abmi"].extra["ons_vintage"] == "2009-01" and then.meta.vintage == {"policy": "as_of", "date": "2009-01-31", "resolved": "2009-01-31"}
     assert then.frame["abmi"].dropna().to_dict() == {pd.Period("1992Q1"): 0.1, pd.Period("2008Q3"): -0.6, pd.Period("2008Q4"): -1.5}
     same = Dataset.read("ons-rt://ABMI", vintage="2009-01-31")
     pd.testing.assert_frame_equal(then.frame, same.frame)

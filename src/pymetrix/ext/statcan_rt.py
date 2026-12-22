@@ -241,16 +241,17 @@ def read(table: int, coordinate: str) -> tuple[list[dict[str, Any]], dict[str, A
 def read_statcan_rt(source: str, **kw: Any) -> Dataset:
     """``statcan-rt://GDP``: the latest release of a series of Statistics Canada's GDP vintages; ``?vintage=2020-06-30``
     (or ``vintage=``) the release in force that day; ``start=`` and ``end=`` keep the periods between them."""
+    from .connectors import as_day
     from .connectors import _dataset, _now
 
     table, coordinate, name, query = address(source)
     asked = [v for v in (query.get("vintage"), kw.get("vintage")) if v not in (None, "", "latest")]
-    if len({str(pd.Timestamp(str(v)).date()) for v in asked}) > 1:
+    if len({str(as_day(v).date()) for v in asked}) > 1:
         raise SpecificationError(f"two different vintages asked for: {asked[0]} in the address and {asked[1]} as vintage=; give one of them")
     rows, info, scale = read(table, coordinate)
     frame = releases_table(rows, info["freq"])
     if asked:
-        day = pd.Timestamp(str(asked[0])).normalize()
+        day = as_day(asked[0])
         live = [c for c in frame.columns if c <= day]
         if not live:
             raise SpecificationError(f"Statistics Canada's first release of {name} in table {table} was on "
@@ -265,7 +266,7 @@ def read_statcan_rt(source: str, **kw: Any) -> Dataset:
     var = Variable(ident_, label=label(name, info), units=units(info, scale), source=f"{SOURCE}, {where} ({note}). {TERMS}",
                    source_key=f"{table}/{coordinate}", vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"statcan_release": str(column.date())})
-    request = {"policy": "as_of", "date": str(column.date())} if asked else None
+    request = {"policy": "as_of", "date": str(day.date()), "resolved": str(column.date())} if asked else None  # the day asked: a replay asks for it again
     data = _dataset(pd.DataFrame({ident_: series}), {ident_: var}, f"Statistics Canada GDP vintages: {name} ({column.date()})",
                     vintage=request, license=TERMS)
     start, end = query.get("start") or kw.get("start"), query.get("end") or kw.get("end")

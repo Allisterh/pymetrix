@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import Dataset, connectors
-from pymetrix.errors import SpecificationError
+from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.ext import oecd_rev
 from pymetrix.vintages import VintageError, clear_vintage_cache, read_vintages, vintage_cache_info
 
@@ -132,8 +132,11 @@ def test_the_cache_keeps_the_editions_and_the_series_description_for_a_day(oecd)
 
 
 def test_a_series_the_oecd_does_not_have(oecd):
-    with pytest.raises(VintageError, match="NoRecordsFound"):
+    """A 404 (NoRecordsFound) is an unknown series, as for bbk-rt://."""
+    with pytest.raises(NotFoundError, match="has no series USA.Q.NOPE"):
         read_vintages("oecd-rev://USA.Q.NOPE", cache=False)
+    with pytest.raises(NotFoundError, match="has no series USA.Q.NOPE"):
+        Dataset.read("oecd-rev://USA.Q.NOPE")
 
 
 def test_a_list_mixes_the_oecds_series_without_a_fred_key(oecd):
@@ -152,7 +155,7 @@ def test_dataset_read_gives_the_latest_edition_or_the_one_in_force_on_a_day(oecd
     then = Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")
     tvar = then.variables["usa_q_b1gq_q"]
     assert str(tvar.vintage.released) == "2009-03-31" and tvar.extra["oecd_edition"] == "200903"
-    assert then.meta.vintage == {"policy": "as_of", "date": "2009-03-31"}
+    assert then.meta.vintage == {"policy": "as_of", "date": "2009-03-31", "resolved": "2009-03-31"}
     assert then.frame["usa_q_b1gq_q"].dropna().to_dict() == {pd.Period("1993Q3"): 7536000000000.0,
                                                               pd.Period("2008Q3"): 11712400000000.0,
                                                               pd.Period("2008Q4"): 11525000000000.0}

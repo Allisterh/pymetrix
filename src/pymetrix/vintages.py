@@ -54,7 +54,8 @@ The ECB's Real-Time Database for the euro area (RTD; ``pymetrix.ext.ecb_rtd``) i
 ``read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")`` gives every vintage of euro area real GDP since January 2001, a
 series named by its key in the ECB's RTD dataflow. The ECB's data service gives every version of each observation, with
 the time it was published and the time it was deleted; the table's columns are the days of those publications. No key
-is needed; the ECB sends the whole history in one answer (a minute or two for a long series), kept in the same cache
+is needed; the ECB sends the whole history in one answer (up to a minute for a long series: a request is given up
+after 60 seconds, so try again if it times out), kept in the same cache
 for a day, with the series' units and the ECB's terms (``units``, ``license``).
 
 The Deutsche Bundesbank's real-time data for Germany (its dataflow BBKRT; ``pymetrix.ext.bbk_rt``) is read the same
@@ -136,7 +137,33 @@ class VintageError(DataError):  # so a PyMetrixError and a ValueError, as before
 
 
 def _day(when: Any) -> pd.Timestamp:
-    return pd.Timestamp(str(when)).normalize()
+    try:
+        return pd.Timestamp(str(when)).normalize()
+    except (ValueError, TypeError):  # pandas' DateParseError is a ValueError
+        raise SpecificationError(f"{when!r} is not a day (e.g. 2024-03-31)") from None
+
+
+_ADDRESS_SCHEMES = ("ecb-rtd://", "bbk-rt://", "oecd-rev://", "ons-rt://", "boc-rt://", "statcan-rt://")
+
+
+def _address_options(source: str, vintages: Sequence[Any] | None, start: Any, end: Any) -> tuple[Any, Any, Any]:
+    """``?vintage=``, ``?start=`` and ``?end=`` in a vintage address, as ``Dataset.read`` reads them, taken as the
+    arguments of the same names (a vintage is the one day of ``vintages``); given both ways, they must agree."""
+    query = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(source).query))
+    given = {"vintages": vintages, "start": start, "end": end}
+    found = {"vintages": [query["vintage"]] if query.get("vintage") not in (None, "", "latest") else None,
+             "start": query.get("start") or None, "end": query.get("end") or None}
+    for name, value in found.items():
+        if value is None:
+            continue
+        if given[name] is not None:
+            same = ([_day(v) for v in given[name]] == [_day(v) for v in value]) if name == "vintages" else str(given[name]) == str(value)
+            if not same:
+                raise SpecificationError(f"{source}: {name} is given in the address and as an argument, differently")
+        given[name] = value
+    for v in given["vintages"] or ():
+        _day(v)  # a day, or a SpecificationError that says so
+    return given["vintages"], given["start"], given["end"]
 
 
 @dataclass(frozen=True, eq=False)
@@ -711,6 +738,8 @@ def _read_statcan_rt(source: str, vintages: Sequence[Any] | None, start: Any, en
 def _read_one(series: str, vintages: Sequence[Any] | None, start: Any, end: Any, api_key: str | None, cache: bool,
               refresh: bool) -> tuple[VintageTable, bool]:
     """One series' vintages, and whether ALFRED was asked (not a cached copy)."""
+    if str(series).strip().lower().startswith(_ADDRESS_SCHEMES):
+        vintages, start, end = _address_options(str(series).strip(), vintages, start, end)
     if str(series).strip().lower().startswith("philly://"):
         return _read_philly(str(series).strip(), vintages, start, end, cache, refresh)
     if str(series).strip().lower().startswith("ecb-rtd://"):
@@ -882,7 +911,7 @@ def _read_ecb_rtd(source: str, vintages: Sequence[Any] | None, start: Any, end: 
             units = ecb_rtd.describe(key).get("units", "")
     else:
         try:
-            content = ecb_rtd.download(url)
+            content = ecb_rtd.download_series(key)
         except ConnectionError as exc:
             raise VintageError(f"the ECB's Real-Time Database could not be read for {key}: {exc}") from None
         events = ecb_rtd.history_events(content, key)
@@ -1004,7 +1033,7 @@ def _read_oecd_rev(source: str, vintages: Sequence[Any] | None, start: Any, end:
         asked, info = False, {k: str(v) for k, v in _cache_extra(cache_key, window).items()}
     else:
         try:
-            content = oecd_rev.download(url)
+            content = oecd_rev.download_series(key)
         except ConnectionError as exc:
             raise VintageError(f"the OECD's revisions database could not be read for {oecd_rev.short(key)}: {exc}") from None
         rows, info = oecd_rev.parse_editions(content, key)

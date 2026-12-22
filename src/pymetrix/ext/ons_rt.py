@@ -395,18 +395,19 @@ def read_ons_rt(source: str, **kw: Any) -> Dataset:
     """``ons-rt://NAME``: the latest vintage of one of the ONS's revisions triangles (``TRIANGLES``);
     ``?vintage=2008-12-31`` (or ``vintage=``) the vintage in force that day; ``start=`` and ``end=`` keep the periods
     between them."""
+    from .connectors import as_day
     from .connectors import _dataset, _ident, _now
 
     name, query = address(source)
     asked = [v for v in (query.get("vintage"), kw.get("vintage")) if v not in (None, "", "latest")]
-    if len({str(pd.Timestamp(str(v)).date()) for v in asked}) > 1:
+    if len({str(as_day(v).date()) for v in asked}) > 1:
         raise SpecificationError(f"two different vintages asked for: {asked[0]} in the address and {asked[1]} as vintage=; give one of them")
     edition = latest_edition(name)
     rows = parse_triangle(edition_file(edition["url"]), name)
     frame = triangle_table(rows, name, fetched=datetime.now())
     months = sorted({str(r["vintage"]) for r in rows})
     if asked:
-        day = pd.Timestamp(str(asked[0])).normalize()
+        day = as_day(asked[0])
         live = [j for j, c in enumerate(frame.columns) if c <= day]
         if not live:
             raise SpecificationError(f"the ONS's first vintage of {name} is dated {frame.columns[0].date()} "
@@ -423,7 +424,7 @@ def read_ons_rt(source: str, **kw: Any) -> Dataset:
                    source=f"{SOURCE}: {name} ({note}; edition {edition['edition']}). {TERMS}", source_key=name,
                    vintage=Vintage(column.date(), retrieved=datetime.now()), retrieved=_now(),
                    extra={"ons_vintage": months[j], "ons_edition": edition["edition"]})
-    request = {"policy": "as_of", "date": str(column.date())} if asked else None
+    request = {"policy": "as_of", "date": str(day.date()), "resolved": str(column.date())} if asked else None  # the day asked: a replay asks for it again
     data = _dataset(pd.DataFrame({ident: series}), {ident: var}, f"ONS revisions triangle: {name} ({months[j]})",
                     vintage=request, license=TERMS)
     start, end = query.get("start") or kw.get("start"), query.get("end") or kw.get("end")

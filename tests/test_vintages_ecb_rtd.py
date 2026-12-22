@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import Dataset, connectors
-from pymetrix.errors import SpecificationError
+from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.ext import ecb_rtd
 from pymetrix.vintages import VintageError, clear_vintage_cache, read_vintages, vintage_cache_info
 
@@ -132,8 +132,11 @@ def test_units_that_could_not_be_read_are_asked_for_again_from_the_cache(ecb):
 
 
 def test_a_series_the_ecb_does_not_have(ecb):
-    with pytest.raises(VintageError, match="404"):
+    """A 404 is an unknown series, as for bbk-rt:// (it was "could not be read ... HTTP 404")."""
+    with pytest.raises(NotFoundError, match="has no series Q.S0.S.NOPE.E"):
         read_vintages("ecb-rtd://Q.S0.S.NOPE.E", cache=False)
+    with pytest.raises(NotFoundError, match="has no series Q.S0.S.NOPE.E"):
+        Dataset.read("ecb-rtd://Q.S0.S.NOPE.E")
 
 
 def test_a_list_of_series_reads_the_ecbs_without_a_fred_key(ecb):

@@ -85,8 +85,12 @@ def address(source: str) -> tuple[str, dict[str, str]]:
     query = dict(urllib.parse.parse_qsl(parts.query))
     if _KEY.fullmatch(_RELEASE.sub("", key)) and _RELEASE.search(key):
         y, m, d = _RELEASE.search(key).group(1).strip(".").split(".")
+        try:  # the day the release is dated (day 40 or 41: the first of the next month), so the vintage reaches it
+            when = str(release_day(y, m, d)[0].date())
+        except SpecificationError:
+            when = f"{y}-{m}-28"
         raise SpecificationError(f"{key} is one release of a series: give the series' key, eight codes, and the day as "
-                                 f"vintage=, e.g. bbk-rt://{_RELEASE.sub('', key)}?vintage={y}-{m}-{min(d, '28')}")
+                                 f"vintage=, e.g. bbk-rt://{_RELEASE.sub('', key)}?vintage={when}")
     if not _KEY.fullmatch(key):
         raise SpecificationError("give one series of the Bundesbank's BBKRT by its key, eight codes, e.g. "
                                  "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I (several: read them one at a time)")
@@ -212,13 +216,14 @@ def _one(url: str, key: str) -> list[dict[str, Any]] | None:
 def read_bbk_rt(source: str, **kw: Any) -> Dataset:
     """``bbk-rt://KEY``: the latest vintage of a BBKRT series; ``?vintage=2020-01-31`` (or ``vintage=``) the vintage
     in force that day; ``start=`` and ``end=`` keep the periods between them."""
+    from .connectors import as_day
     from .connectors import _dataset, _ident, _now
 
     key, query = address(source)
     asked = [v for v in (query.get("vintage"), kw.get("vintage")) if v not in (None, "", "latest")]
-    if len({str(pd.Timestamp(str(v)).date()) for v in asked}) > 1:
+    if len({str(as_day(v).date()) for v in asked}) > 1:
         raise SpecificationError(f"two different vintages asked for: {asked[0]} in the address and {asked[1]} as vintage=; give one of them")
-    day = pd.Timestamp(str(asked[0])).normalize() if asked else None
+    day = as_day(asked[0]) if asked else None
     found = _one(AS_OF.format(key=key, day=day.date()) if day is not None else LATEST.format(key=key), key)
     if found and day is not None:
         found = [r for r in found if pd.Timestamp(r["day"]) <= day]  # an unknown day after the asked one: not yet in force
@@ -238,7 +243,7 @@ def read_bbk_rt(source: str, **kw: Any) -> Dataset:
     var = Variable(name, label=key, units=release["units"], adjustment=_ADJUSTMENT.get(key.split(".")[2], Adjustment.NSA),
                    source=f"{SOURCE}: {key} ({note}). {TERMS}", source_key=key, vintage=Vintage(column.date(), retrieved=datetime.now()),
                    retrieved=_now(), extra={"bbk_release": release["release"], "bbk_vintage": str(column.date())})
-    request = {"policy": "as_of", "date": str(day.date())} if day is not None else None
+    request = {"policy": "as_of", "date": str(day.date()), "resolved": str(column.date())} if day is not None else None
     data = _dataset(pd.DataFrame({name: series}), {name: var}, f"Bundesbank real-time data: {key} ({column.date()})",
                     vintage=request, license=TERMS)
     start, end = query.get("start") or kw.get("start"), query.get("end") or kw.get("end")

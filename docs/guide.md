@@ -2687,7 +2687,7 @@ was deleted; each period's value in a vintage is the last version published by t
 publication that restated only some periods leaves the others as they were. The table's columns are the days of those
 publications (the ECB gives the time in UTC); euro area GDP has about 210 vintages, its 1991-1994 quarters dropped in
 2005, published again in 2006 and dropped for good in 2007. The ECB sends a series' whole history in one answer, which
-can take a minute or two; it is cached for a day by ALFRED's rules, with the series' units (`units`) and the ECB's terms
+can take up to a minute (a request is given up after 60 seconds: try again if it times out); it is cached for a day by ALFRED's rules, with the series' units (`units`) and the ECB's terms
 (`license`). `Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")` reads the vintage in force on a day
 (`vintage=` does the same), without one the latest. The data are the European Central Bank's, used under the ECB's
 copyright terms, which allow free use provided the data are reproduced accurately, the ECB is cited as the source and

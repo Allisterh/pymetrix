@@ -148,7 +148,7 @@ def test_dataset_read_gives_the_latest_vintage_or_the_one_in_force_on_a_day(boc)
     then = Dataset.read("boc-rt://GDP?vintage=2009-04-15")
     tvar = then.variables["gdp"]
     assert str(tvar.vintage.released) == "2009-03-31" and tvar.extra["boc_projection"] == "2009Q1"
-    assert then.meta.vintage == {"policy": "as_of", "date": "2009-03-31"}
+    assert then.meta.vintage == {"policy": "as_of", "date": "2009-04-15", "resolved": "2009-03-31"}
     assert {str(k): round(v) for k, v in then.frame["gdp"].dropna().items()} == {
         "1986Q3": 737068, "2008Q3": 1330435, "2008Q4": 1319149}
     same = Dataset.read("boc-rt://GDP", vintage="2009-04-15")

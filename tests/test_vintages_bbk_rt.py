@@ -137,8 +137,10 @@ def test_an_address_that_is_not_one_bbkrt_series_is_refused(given):
 
 
 def test_an_address_of_one_release_says_to_give_the_day_as_vintage():
-    with pytest.raises(SpecificationError, match=r"vintage=2026-09-28"):
+    with pytest.raises(SpecificationError, match=r"vintage=2026-09-30"):  # the release's own day
         bbk_rt.address(f"bbk-rt://BBKRT.{KEY}.2026.09.30")
+    with pytest.raises(SpecificationError, match=r"vintage=2020-02-01"):  # day 40: dated the first of the next month
+        bbk_rt.address(f"bbk-rt://BBKRT.{KEY}.2020.01.40")
 
 
 # -- read_vintages ------------------------------------------------------------------------------------------------------
