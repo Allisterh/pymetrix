@@ -312,6 +312,9 @@ def plot_data(obj: Any, kind: str | None = None, **options: Any) -> PlotData:
     from .saved import SavedResult
 
     if isinstance(obj, SavedResult):
+        if options:  # the saved data are each chart as drawn with no options: refuse rather than ignore them
+            raise SpecificationError("a saved result keeps each chart as drawn with no options; "
+                                     f"{', '.join(sorted(options))} cannot be applied: draw it from the live result")
         return obj.plot_data(kind)
     kinds = plot_kinds(obj)
     if not kinds:

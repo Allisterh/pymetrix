@@ -1012,9 +1012,13 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
         return
     later = {n for e in commands[i + 1:] if not e.get("dead") for n in e.get("outputs", ())}
     added = bool(entry.get("deferred"))  # deferred where it was saved (Session.add, or deferred on opening, not computed)
+    read_into = load_target(command)
+    # the data this step read (projects saved before 0.1.0a25 keep only the last load of each name: that one)
+    read = session._step_loads.get(entry.get("loaded") or "", datasets.get(read_into)) if read_into else None
     if (_mentioned(stub, sorted(deferred))  # it uses results not computed yet: it cannot run in its place
             or (added and mode == "manual")  # computed later against its inputs as they are here (Session.compute)
-            or (mode == "manual" and seconds >= EXPENSIVE and not _mentioned(stub, sorted(later - set(outputs))))):
+            # a slow step is deferred, but not a slow load whose data the project keeps: the copy is taken, as below
+            or (mode == "manual" and seconds >= EXPENSIVE and read is None and not _mentioned(stub, sorted(later - set(outputs))))):
         session.history.append(_deferred(session, stub))
         deferred |= set(outputs)
         return
@@ -1022,9 +1026,6 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
         session.history.append(record)
         deferred |= set(outputs)
         return
-    read_into = load_target(command)
-    # the data this step read (projects saved before 0.1.0a25 keep only the last load of each name: that one)
-    read = session._step_loads.get(entry.get("loaded") or "", datasets.get(read_into)) if read_into else None
     if read is not None:
         # the embedded copy stands in for the original file or connector: the data as it was read
         session._remember_initial()
@@ -1088,6 +1089,15 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
                                                  seconds=seconds, error=f"not run: {exc}"))
             unavailable |= set(outputs)
             return
+        host = _unreachable(exc)
+        if host is not None:  # a read from a service that cannot be reached now: the project still opens
+            if session.history and session.history[-1].command is command:
+                session.history.pop()
+            session.history.append(_deferred(session, stub, note=UNREACHABLE_NOTE.format(host=host, error=_first_line(exc))))
+            deferred |= set(outputs)  # the steps that use it wait with it
+            warnings.warn(StepNotRun(f"{path.name}: {', '.join(outputs) or type(command).__name__}: "
+                                     + UNREACHABLE_NOTE.format(host=host, error=_first_line(exc))), stacklevel=4)
+            return
         if run_code:
             raise
         # it may need objects the code that was not run would have made: keep it, unrun
@@ -1095,6 +1105,42 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
             session.history.pop()
         session.history.append(CommandRecord(command, command.to_code(), ok=False, skipped=True,
                                              error=f"not run: {exc} (it may need typed code that was not run)"))
+
+
+UNREACHABLE_NOTE = ("not run on opening: {host} could not be reached ({error}); the project keeps no copy of what it "
+                    "read: reopen online or press Compute")
+
+
+class StepNotRun(UserWarning):
+    """A step could not run when the project was opened (a service it reads could not be reached): it is kept, not
+    computed, with a note, and the project opens."""
+
+
+def _unreachable(exc: BaseException) -> str | None:
+    """The host a failed step could not reach, when the failure is the network's (a connection refused or timed out,
+    no route, no name), found anywhere in the exception's chain; else None. "" when the host is not known."""
+    import re
+    import socket
+    import urllib.error
+
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    network = False
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, (ConnectionError, TimeoutError, socket.gaierror, socket.timeout, urllib.error.URLError)):
+            network = True
+            break
+        current = current.__cause__ or current.__context__
+    text = "; ".join(str(e) for e in (exc, current) if e is not None)
+    if not network and "could not reach" not in text:
+        return None
+    found = re.search(r"could not reach ([A-Za-z0-9.-]+)", text)
+    return found.group(1) if found else "a data service"
+
+
+def _first_line(exc: BaseException) -> str:
+    return (str(exc).strip().splitlines() or [type(exc).__name__])[0]
 
 
 def _check_matrix_expression(command: Any, session: Session) -> None:

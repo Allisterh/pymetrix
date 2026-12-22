@@ -287,3 +287,47 @@ def test_a_day_before_the_first_vintage_or_two_days_are_refused(ons):
         Dataset.read("ons-rt://MGDP?vintage=2018-01-01")
     with pytest.raises(SpecificationError, match="two different vintages"):
         Dataset.read("ons-rt://ABMI?vintage=2009-01-31", vintage="2010-01-01")
+
+
+# -- a project that reads them, opened where the ONS cannot be reached ------------------------------------------------
+
+def test_a_project_whose_vintage_read_cannot_reach_the_ons_still_opens(ons, monkeypatch, tmp_path):
+    """Vintages are read again on opening (a project keeps no copy of them): offline, with a fresh PYMETRIX_HOME (no
+    cached answer), the read is kept not run, with a note naming the host, the step that uses it waits with it, the
+    other results are as they were, and Compute reads them once the ONS can be reached."""
+    import warnings
+
+    from pymetrix.commands import AnalyseRevisions, FitEquation, ReadVintages, Session, load_project, save_project
+    from pymetrix.commands.project import StepNotRun
+    from pymetrix.ext import connectors as ext
+
+    s = Session()
+    s.objects["data"] = Dataset.example("sample_macro")
+    s.run(ReadVintages("ons-rt://ABMI", name="v"))
+    s.run(FitEquation("c ~ y", name="fit"))
+    s.run(AnalyseRevisions("v", releases=2, name="rev"))
+    path = save_project(s, tmp_path / "uk.pymx")
+
+    def offline(url: str, headers=None) -> bytes:
+        raise ConnectionError(f"could not reach www.ons.gov.uk: offline ({url})")
+
+    monkeypatch.setattr(ext, "_get", offline)
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "fresh"))
+    clear_vintage_cache()
+    ons_rt._RECENT.clear()
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        opened = load_project(path, trust=True)
+    read = next(r for r in opened.history if r.outputs == ("v",))
+    assert read.deferred and not read.ok and "www.ons.gov.uk could not be reached" in read.note
+    assert "reopen online or press Compute" in read.note
+    assert any(issubclass(w.category, StepNotRun) and "www.ons.gov.uk" in str(w.message) for w in caught)
+    assert set(opened.pending()) >= {"v", "rev"} and "v" not in opened.objects and "rev" not in opened.objects
+    np.testing.assert_array_equal(opened["fit"].params.values, s["fit"].params.values)
+
+    monkeypatch.setattr(ext, "_get", lambda url, headers=None: ANSWERS[url])  # online again
+    opened.compute()
+    from pymetrix.testing import fingerprint
+
+    assert fingerprint(opened["v"]) == fingerprint(s["v"])
+    assert opened.pending() == {} and "rev" in opened.objects

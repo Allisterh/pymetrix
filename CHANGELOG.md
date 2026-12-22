@@ -17,7 +17,8 @@
   debt path (`"path"`, `"decomposition"`, `"financing"`; with pymetrix 0.1.0a31 or later). `plot_data(result, kind)`
   and `plot_kinds(result)` do the same for any result with `plot` and `plot_*` methods. `save_result` keeps each
   chart's data in the `.pymxr` file (`charts/`), so `load_result(path).plot_data(kind)` gives the same values,
-  labels, units and provenance; a result made from confidential data exports a provenance that names no rows.
+  labels, units and provenance (a saved chart is the one drawn with no options: `plot_data(saved, kind, history=2)`
+  is refused rather than ignored); a result made from confidential data exports a provenance that names no rows.
   `Figure.columns_drawn()` is what `Figure.data()` and `plot_data` share; a fan's bands record their `coverage`
   (`Band.coverage`). The page *The numbers behind the charts* (`docs/chart-data.md`) maps each figure to its
   accessors; help topic *The numbers behind a chart*. Issue #23.
@@ -617,6 +618,25 @@ how-to's numbers are unchanged.
 - **The stationarity table no longer calls a series stationary with `alpha` below 0.01.** KPSS's p-value stops at
   0.01 for any statistic beyond the 1% critical value, and `stationarity_table(..., alpha=0.005)` read that 0.01 as
   not rejecting, so an I(2) series got d = 0. A p-value at the table's floor is now a rejection at any `alpha`.
+- **The new dialogs check their inputs before OK.** Estimate → At risk… and At-risk backtest… name a series or
+  regressor the data do not have, a period not of the data's frequency (or a start after the end), horizons below 1
+  and quantiles outside 0 to 1, and a backtest's model that is not an at-risk model; Data → Temporal
+  disaggregation… refuses Denton with more than one indicator and names series missing from the low- or
+  high-frequency data; and pymetrix-mixedfreq's four dialogs name unknown series and indicators, low-frequency data
+  that are not less frequent than the high-frequency data, more factors than indicators, and a multi-country VAR's
+  data that are not a panel. These were found only when the step ran.
+- **A project opens when a service it reads cannot be reached.** A step that reads from the network and whose data the
+  project does not keep (a vintage read: `read_vintages`, Vintages from ALFRED…) is run again on opening; offline,
+  with no cached answer, opening failed with the reader's error. The step is now kept not run, with a note naming the
+  host ("reopen online or press Compute") and a `StepNotRun` warning; the steps that use it wait with it, and the
+  rest of the project opens as saved. Keeping a copy of vintage reads in the project is planned.
+- **A slow load reopens from the project's copy.** A load that took 2 seconds or more (a connector's large answer:
+  hkma://, mof://, a long FRED read) was deferred when the project was opened in Manual mode and its saved result
+  was not taken (another release, another user), and Compute then read the service again: offline it failed, online
+  it brought data revised since. It is now taken from the copy the project keeps, as a fast load is.
+- **A table field's last cell keeps its commas.** A learner race reopened from History (or a table filled from a
+  saved step) cut its settings at the first comma, so `alpha=[0.01, 0.1]` came back as `alpha=[0.01` and OK failed
+  with "could not read the options". The last cell now keeps the rest of the row (`pymetrix.forms.table_rows`).
 - **A FRED series read with an API key carries its seasonal adjustment.** FRED's web service says whether a series
   is seasonally adjusted (SA, SAAR or SSA) or not (NSA), and the series' `adjustment` now follows it; it was always
   `nsa`. Read without a key, FRED's download says nothing of it, so the adjustment stays the default.
