@@ -40,6 +40,7 @@ Bagging,hand bootstrap aggregation with statsmodels OLS,predictions,1e-8,tests/t
 bai_perron,recovery from simulation,break dates and their number,a few periods,tests/test_breaks.py::test_bai_perron_recovers_two_breaks_and_chooses_their_number,
 bai_perron,"ruptures 1.1.10 Dynp (linear-regression cost, the same minimum segment), recorded",break dates and the sum of squared residuals for each number of breaks,1e-10,tests/test_breaks.py::test_bai_perrons_partitions_are_ruptures_dynamic_programme,
 BART,"stochtree BARTModel, sampled directly with the same settings, error-variance prior (by hand) and seed on the same folds","the posterior mean in sample, each window's out-of-sample errors (cross-validated RMSE) and the posterior draws",exact,tests/test_bart.py::test_bart_is_stochtree_on_the_same_folds,ml
+BART,R dbarts 0.9-34 (recorded),"the error variance's prior: dbarts' sigma estimate and its scale lambda, and sd(y) where there are too few rows for least squares",1e-10,tests/test_bart.py::test_the_error_variance_prior_is_dbarts_own,ml
 BaxterKing,"statsmodels hpfilter, bkfilter, cffilter",trends and cycles,default,tests/test_filters.py::test_match_statsmodels,
 Bayes,closed form (normal-inverse-gamma posterior),posterior means and standard deviations,Monte Carlo error,tests/test_bayes_equation.py::test_normal_priors_against_the_exact_posterior,
 Between,statsmodels OLS on entity means,coefficients,default,tests/test_linearmodels.py::test_between_is_ols_on_entity_means_and_clustering,panel

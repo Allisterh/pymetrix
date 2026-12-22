@@ -264,3 +264,42 @@ def test_rows_repeated_by_a_bootstrap_do_not_collapse_the_error_variance(data):
     method = BART(trees=50, min_leaf=1, warmup=10, burn=0, draws=100, seed=0)
     errors = refit_errors(method, X, y, [(train, np.arange(4, 8))])
     assert np.isfinite(errors[0]).all()
+
+
+# R 4.3.3, dbarts 0.9-34: bart(X, y, sampleronly = TRUE)$data@sigma, the sigma estimate dbarts' prior is built from,
+# for gc ~ gy + gi on 400*dlog of sample_macro's c, y and i (from 2000Q2): all 99 periods and the first 30, each also
+# with the column gy + gi added (collinear: the estimate does not change). dbarts sets the error variance's prior from
+# it as qchisq(0.1, 3) / 3 * sigma^2 (parameterPrior.cpp; bartFit.cpp, on its rescaled outcome): lambda below.
+DBARTS_SIGMA = {99: 1.241279867961, 30: 1.793582324379}
+DBARTS_LAMBDA = {99: 0.300129947200, 30: 0.626631956669}
+# On the first 3 periods dbarts stops ("sigma estimate is NaN"); its documentation, and BayesTree, use sd(y): R's
+# sd(gc) of those 3 periods.
+DBARTS_TOO_FEW_SD = 8.760039478649
+
+
+@pytest.mark.reference("BART", ref="R dbarts 0.9-34 (recorded)", what="the error variance's prior: dbarts' sigma "
+                       "estimate and its scale lambda, and sd(y) where there are too few rows for least squares",
+                       tol="1e-10")
+def test_the_error_variance_prior_is_dbarts_own():
+    from pymetrix.ext.bart import _error_variance_prior
+    from scipy.stats import chi2
+
+    frame = (Dataset.example("sample_macro").derive(gc="400*dlog(c)", gy="400*dlog(y)", gi="400*dlog(i)")
+             .frame[["gc", "gy", "gi"]].dropna())
+    q = chi2.ppf(0.1, 3) / 3
+
+    def sigma_and_lambda(X, y):  # back to the outcome's own units, where dbarts' estimate is
+        prior = _error_variance_prior(X, y, standardize=False)
+        assert prior["sigma2_global_shape"] == 1.5  # nu / 2, nu = 3
+        lam = 2 * prior["sigma2_global_scale"] / 3
+        return np.sqrt(lam / q), lam
+
+    for n in (99, 30):
+        g = frame.iloc[:n]
+        X, y = g[["gy", "gi"]].to_numpy(float), g["gc"].to_numpy(float)
+        sigma, lam = sigma_and_lambda(X, y)
+        assert sigma == pytest.approx(DBARTS_SIGMA[n], abs=1e-10) and lam == pytest.approx(DBARTS_LAMBDA[n], abs=1e-10)
+        collinear = np.column_stack([X, X.sum(axis=1)])
+        assert sigma_and_lambda(collinear, y)[0] == pytest.approx(DBARTS_SIGMA[n], abs=1e-10)
+    g = frame.iloc[:3]
+    assert sigma_and_lambda(g[["gy", "gi"]].to_numpy(float), g["gc"].to_numpy(float))[0] == pytest.approx(DBARTS_TOO_FEW_SD, abs=1e-10)

@@ -117,7 +117,8 @@
   takes the interval and standard error from those paths, at every step of a dynamic forecast, with their mean in
   `mean`; the forecast stays the posterior mean's path. The default is still the cross-validated RMSE. The error
   variance has Chipman, George and McCulloch's prior (3 degrees of freedom, the least-squares residual standard
-  deviation at its 90% quantile, as dbarts), not stochtree's improper default, under which a bootstrap sample that
+  deviation at its 90% quantile, as dbarts, and checked against values recorded from dbarts; with too few rows for
+  least squares, the outcome's standard deviation, where dbarts stops), not stochtree's improper default, under which a bootstrap sample that
   repeats a few periods let the variance fall to zero and stopped the fit. Experimental.
 
 - **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
