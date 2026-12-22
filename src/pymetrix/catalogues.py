@@ -414,7 +414,10 @@ def read_calls(chosen: Iterable[tuple[Description, str]], name: str = "data", vi
         by_scheme.setdefault(d.scheme, []).append((d, short.strip()))
     plans = []
     for scheme, items in by_scheme.items():
-        cat = get(scheme)
+        try:
+            cat = get(scheme)
+        except (NotFoundError, KeyError):  # a scheme with no catalogue of its own (boc://, listed by the rates group)
+            cat = _Plain(scheme, by_code=scheme in _BY_CODE)  # unless its reader names series by short_name, written out
         names = {id(d): s for d, s in items}
         if hasattr(cat, "addresses"):
             groups = cat.addresses([d for d, _ in items])
@@ -429,6 +432,11 @@ def read_calls(chosen: Iterable[tuple[Description, str]], name: str = "data", vi
     return plans
 
 
+# schemes with no catalogue of their own whose readers name a series as short_name(code) does (the rates group's)
+_BY_CODE: set[str] = set()
+
+
 class _Plain(Catalogue):
-    def __init__(self, scheme: str) -> None:
+    def __init__(self, scheme: str, by_code: bool = True) -> None:
         self.scheme = scheme
+        self.names_from_codes = by_code

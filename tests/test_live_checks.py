@@ -347,6 +347,27 @@ def test_the_philly_catalogue_check_needs_no_network(recorded):
     assert result.status == lc.OK and recorded == []
 
 
+def test_the_emerging_checks_read_through_pymetrix_s_transport_and_say_what_is_missing(recorded, monkeypatch):
+    """bcb://, bcrp:// and hkma:// download through connectors._get (the transport the checks record): the HKMA check
+    against the recorded week of HIBOR says it found too few days for January, not a crash."""
+    from pymetrix.ext import connectors
+
+    emerging = FIXTURES / "emerging"
+
+    def fake(url, headers=None):
+        recorded.append(url)
+        if "hk-interbank-ir-daily" in url:
+            return (emerging / "hkma_hibor.json").read_bytes()
+        if "efbn-yield-daily" in url:
+            return (emerging / "hkma_efbn.json").read_bytes()
+        raise ConnectionError(f"unexpected URL {url}")
+
+    monkeypatch.setattr(connectors, "_get", fake)
+    result = lc.run_check(lc.Check("emerging", "HKMA", "read", providers.hkma_read), retries=0)
+    assert result.status == lc.FAILED and "hibor_overnight" in result.message, result.message
+    assert len(recorded) == 2 and all("api.hkma.gov.hk" in u for u in recorded)
+
+
 def test_the_caches_are_off_while_the_checks_run(tmp_path, monkeypatch):
     from pymetrix import connectors
 

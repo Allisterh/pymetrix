@@ -678,13 +678,17 @@ class NowcastBacktest:
         """The nowcasts as a ``Backtest`` (origin: the day; horizon: days from the quarter's end), for the forecast
         evaluation tools (``compare``, ``losses``, ``combine_forecasts``). Its ``steps`` column is each nowcast's
         quarters ahead (``quarters_ahead``), which ``compare``'s tests use for the overlap of the errors, since the
-        horizon counts days."""
+        horizon counts days. A quantile model's nowcasts carry their skewed-t densities (``density`` "skewt", each a
+        ``Predictive`` in the column ``predictive``) and their scores (log score, CRPS, PIT and the weighted CRPS), so
+        the density tools (``density_accuracy``, ``density_calibration``, ``weighted_accuracy``, ``plot_pit``) apply."""
         from .forecasting import Backtest
 
         n = self.nowcasts
         errors = pd.DataFrame({"origin": n["date"].dt.strftime("%Y-%m-%d"), "target": n["quarter"], "horizon": n["days"].astype(int),
                                "variable": self.variable, "forecast": n["nowcast"], "actual": n["actual"], "error": n["error"],
                                "sd": np.nan, "steps": quarters_ahead(n["date"], n["quarter"])})
+        if self.densities is not None:
+            errors = errors.join(_skewt_scores(n["actual"], self._densities()))
         return Backtest(errors.reset_index(drop=True), self.label, self.provenance)
 
     def summary(self) -> Table:
@@ -729,6 +733,23 @@ class NowcastBacktest:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _skewt_scores(actual: pd.Series, densities: pd.DataFrame) -> pd.DataFrame:
+    """Each nowcast's skewed t as a ``Predictive`` (``density`` "skewt", the column ``predictive``) and its scores
+    against the actual value (``forecasting._density_row``: log score, CRPS, PIT and the weighted CRPS)."""
+    from .forecasting import _density_row
+    from .nowcast_quantile import SKEWT
+    from .stats.predictive import Predictive
+
+    rows = {}
+    for i, y in actual.items():
+        p = [float(densities.loc[i, k]) for k in SKEWT]
+        if not np.all(np.isfinite(p)):
+            continue
+        dist = Predictive("skewt", tuple(p))
+        rows[i] = {**_density_row(float(y), np.nan, np.nan, None, dist), "predictive": dist}
+    return pd.DataFrame.from_dict(rows, orient="index")
 
 
 def _calendar_text(calendar: Any) -> str:

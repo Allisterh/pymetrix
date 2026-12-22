@@ -1,0 +1,408 @@
+{
+"REPO-DVP_AR_OO-P": {
+"timeseries": {
+"aggregation": [
+[
+"2026-09-01",
+3.68
+],
+[
+"2026-09-02",
+3.66
+],
+[
+"2026-09-03",
+3.67
+],
+[
+"2026-09-04",
+3.66
+],
+[
+"2026-09-08",
+3.66
+],
+[
+"2026-09-09",
+3.65
+],
+[
+"2026-09-10",
+3.63
+],
+[
+"2026-09-11",
+3.61
+],
+[
+"2026-09-14",
+3.61
+],
+[
+"2026-09-15",
+3.64
+],
+[
+"2026-09-16",
+3.61
+],
+[
+"2026-09-17",
+3.83
+],
+[
+"2026-09-18",
+3.75
+],
+[
+"2026-09-21",
+3.75
+],
+[
+"2026-09-22",
+3.86
+],
+[
+"2026-09-23",
+3.88
+],
+[
+"2026-09-24",
+3.88
+],
+[
+"2026-09-25",
+3.91
+],
+[
+"2026-09-28",
+3.9
+],
+[
+"2026-09-29",
+3.89
+],
+[
+"2026-09-30",
+3.9
+],
+[
+"2026-10-01",
+3.85
+],
+[
+"2026-10-02",
+3.86
+],
+[
+"2026-10-05",
+3.88
+],
+[
+"2026-10-06",
+3.89
+],
+[
+"2026-10-07",
+3.88
+],
+[
+"2026-10-08",
+3.88
+],
+[
+"2026-10-09",
+3.88
+],
+[
+"2026-10-13",
+3.9
+],
+[
+"2026-10-14",
+3.89
+],
+[
+"2026-10-15",
+3.9
+],
+[
+"2026-10-16",
+3.89
+],
+[
+"2026-10-19",
+3.88
+],
+[
+"2026-10-20",
+3.89
+],
+[
+"2026-10-21",
+3.89
+],
+[
+"2026-10-22",
+3.91
+],
+[
+"2026-10-23",
+3.93
+],
+[
+"2026-10-26",
+3.94
+],
+[
+"2026-10-27",
+3.97
+],
+[
+"2026-10-28",
+3.95
+],
+[
+"2026-10-29",
+3.95
+],
+[
+"2026-10-30",
+3.97
+],
+[
+"2026-11-02",
+3.96
+],
+[
+"2026-11-03",
+3.98
+],
+[
+"2026-11-04",
+3.96
+],
+[
+"2026-11-05",
+3.94
+],
+[
+"2026-11-06",
+3.91
+],
+[
+"2026-11-09",
+3.9
+],
+[
+"2026-11-10",
+3.91
+],
+[
+"2026-11-12",
+3.92
+],
+[
+"2026-11-13",
+3.91
+],
+[
+"2026-11-16",
+3.94
+],
+[
+"2026-11-17",
+3.94
+],
+[
+"2026-11-18",
+3.92
+],
+[
+"2026-11-19",
+3.92
+],
+[
+"2026-11-20",
+3.93
+],
+[
+"2026-11-23",
+3.93
+],
+[
+"2026-11-24",
+3.95
+],
+[
+"2026-11-25",
+3.97
+],
+[
+"2026-11-27",
+3.99
+],
+[
+"2026-11-30",
+4.04
+],
+[
+"2026-12-01",
+4.03
+],
+[
+"2026-12-02",
+4.01
+],
+[
+"2026-12-03",
+3.96
+],
+[
+"2026-12-04",
+3.92
+],
+[
+"2026-12-07",
+3.92
+],
+[
+"2026-12-08",
+3.92
+],
+[
+"2026-12-09",
+3.92
+],
+[
+"2026-12-10",
+4.17
+],
+[
+"2026-12-11",
+4.14
+],
+[
+"2026-12-14",
+4.14
+],
+[
+"2026-12-15",
+4.21
+],
+[
+"2026-12-16",
+4.19
+],
+[
+"2026-12-17",
+4.19
+]
+]
+},
+"metadata": {
+"mnemonic": "REPO-DVP_AR_OO-P",
+"description": {
+"vintage_approach": "Preliminary",
+"vintage": "Preliminary",
+"notes": "The interest rate information published in this release is provided for informational purposes only. In particular, the rate information is not administered to International Organization of Securities Commissions (IOSCO) standards and is not intended to be referenced in contracts. Missing values in this series represent observation periods in which either no trading took place or in which disclosure edits were applied to protect business-confidential information.",
+"description": "Volume-weighted mean interest rate of overnight and open repurchase agreements in the Fixed Income Clearing Corporation's DVP Service",
+"subsetting": "Tenor",
+"subtype": "Interest Rate",
+"name": "DVP Service Average Rate: Overnight/Open (Preliminary)"
+},
+"rights": {
+"description": ""
+},
+"schedule": {
+"observation_period": "Single Day",
+"seasonal_adjustment": "None",
+"observation_frequency": "Daily",
+"start_date": "2018-05-07",
+"last_update": "2026-12-18 14:49:47"
+},
+"parents": [
+"REPO-DVP_AR_TOT-P"
+],
+"release": {
+"long_name": "OFR U.S. Repo Markets Data Release",
+"href": "/short-term-funding-monitor/datasets/repo/",
+"frequency": "Daily",
+"short_name": "U.S. Repo Markets"
+},
+"children": [],
+"unit": {
+"type": "Rate",
+"magnitude": 0,
+"display_magnitude": 0,
+"name": "Percent",
+"precision": 2
+}
+}
+},
+"MMF-MMF_TOT-M": {
+"timeseries": {
+"aggregation": [
+[
+"2026-09-30",
+8396822287018.74
+],
+[
+"2026-10-31",
+8473378242355.38
+],
+[
+"2026-11-30",
+8629447859925.07
+]
+]
+},
+"metadata": {
+"mnemonic": "MMF-MMF_TOT-M",
+"description": {
+"vintage_approach": "Monthly Revisions - Complete Series",
+"vintage": "Monthly Revisions - Complete Series",
+"notes": "",
+"name": "Money Market Mutual Fund Investments: Total",
+"subsetting": "None",
+"subtype": "Outstanding Volume",
+"description": "Money market fund investments in all securities"
+},
+"schedule": {
+"observation_period": "Single Day",
+"seasonal_adjustment": "None",
+"observation_frequency": "Monthly",
+"start_date": "2010-11-30",
+"last_update": "2026-12-15 20:11:05"
+},
+"rights": {
+"description": ""
+},
+"parents": [],
+"release": {
+"long_name": "OFR U.S. Money Market Fund Data Release",
+"href": "/short-term-funding-monitor/datasets/mmf/",
+"frequency": "Monthly",
+"short_name": "U.S. Money Market Funds"
+},
+"children": [
+{
+"instrument": [
+"MMF-MMF_T_TOT-M",
+"MMF-MMF_AG_TOT-M",
+"MMF-MMF_BRA_TOT-M",
+"MMF-MMF_RP_TOT-M",
+"MMF-MMF_OA_TOT-M"
+]
+}
+],
+"unit": {
+"display_magnitude": 0,
+"magnitude": 0,
+"type": "Volume",
+"name": "USD",
+"precision": 2
+}
+}
+}
+}

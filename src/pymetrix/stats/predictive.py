@@ -43,11 +43,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
 from scipy import integrate, optimize
-from scipy.special import gammaln, stdtr
+from scipy.special import expit, gammaln, stdtr
 
 from ..errors import SpecificationError
 
@@ -199,7 +200,7 @@ def skewt_moments(xi: float, omega: float, alpha: float, nu: float) -> dict[str,
 
 
 def _nu(p: float) -> float:
-    return 2.0 + 58.0 / (1.0 + np.exp(-p))  # degrees of freedom kept between 2 (finite variance) and 60 (near normal)
+    return 2.0 + 58.0 * float(expit(p))  # (expit: no overflow warning far out) degrees of freedom kept between 2 (finite variance) and 60 (near normal)
 
 
 def _standard_mode(alpha: float, nu: float) -> float:
@@ -318,6 +319,20 @@ def fit_normal(levels: Sequence[float], values: Sequence[float], mode: float | N
 # the predictive distribution
 
 
+@lru_cache(maxsize=1024)
+def _pchip(levels: tuple[float, ...], values: tuple[float, ...]) -> tuple[Any, Any, np.ndarray, np.ndarray]:
+    """The interpolated fit's monotone spline through the quantiles, its derivative, and the spline on a grid of 4001
+    levels (its inverse, the distribution function, by interpolation): made once for each set of quantiles, not at every
+    evaluation (the relative entropies integrate the density at thousands of points)."""
+    from scipy.interpolate import PchipInterpolator
+
+    lv, qv = np.asarray(levels, float), np.asarray(values, float)
+    qv = qv + np.arange(len(qv)) * 1e-12 * max(1.0, float(np.ptp(qv)))  # strictly increasing for the inverse
+    spline = PchipInterpolator(lv, qv, extrapolate=False)
+    grid = np.linspace(levels[0], levels[-1], 4001)
+    return spline, spline.derivative(), grid, spline(grid)
+
+
 @dataclass(frozen=True, eq=False)
 class Predictive:
     """A predictive distribution: ``kind`` "skewt" (xi, omega, alpha, nu), "skewnormal" (xi, omega, alpha), "normal"
@@ -380,11 +395,7 @@ class Predictive:
         return normal(0, 1), normal(-2, -1)
 
     def _spline(self) -> Any:
-        from scipy.interpolate import PchipInterpolator
-
-        lv, qv = np.asarray(self.levels), np.asarray(self.values)
-        qv = qv + np.arange(len(qv)) * 1e-12 * max(1.0, float(np.ptp(qv)))  # strictly increasing for the inverse
-        return PchipInterpolator(lv, qv, extrapolate=False)
+        return _pchip(tuple(self.levels), tuple(self.values))[0]
 
     def _interp_quantile(self, tau: np.ndarray) -> np.ndarray:
         from scipy.special import ndtri
@@ -409,8 +420,8 @@ class Predictive:
         out[lo] = ndtr((x[lo] - m0) / s0)
         out[hi] = ndtr((x[hi] - m1) / s1)
         if mid.any():
-            grid = np.linspace(self.levels[0], self.levels[-1], 4001)
-            out[mid] = np.interp(x[mid], self._spline()(grid), grid)
+            _, _, grid, at = _pchip(tuple(self.levels), tuple(self.values))
+            out[mid] = np.interp(x[mid], at, grid)
         return out
 
     # -- the distribution
@@ -472,9 +483,8 @@ class Predictive:
             out[lo] = np.exp(-0.5 * ((v[lo] - m0) / s0) ** 2) / (s0 * np.sqrt(2 * np.pi))
             out[hi] = np.exp(-0.5 * ((v[hi] - m1) / s1) ** 2) / (s1 * np.sqrt(2 * np.pi))
             if mid.any():
-                spline = self._spline()
                 tau = self._interp_cdf(v[mid])
-                out[mid] = 1.0 / np.maximum(spline.derivative()(tau), 1e-300)
+                out[mid] = 1.0 / np.maximum(_pchip(tuple(self.levels), tuple(self.values))[1](tau), 1e-300)
         return float(out[0]) if scalar else out
 
     def _tail_mean(self, lo: float, hi: float) -> float:

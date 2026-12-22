@@ -19,6 +19,7 @@ from pymetrix import (
 )
 from pymetrix.disaggregation import conversion_matrix
 from pymetrix.errors import DataError, NotFoundError, SpecificationError
+from pymetrix.metadata import Variable
 
 
 @pytest.fixture(scope="module")
@@ -528,3 +529,203 @@ def test_the_reconciliation_dialog_records_its_call(accounts):
     assert call.function == "pymetrix:reconcile" and call.output == "rec"
     assert call.to_code() == step.to_code()
     pd.testing.assert_frame_equal(call.run(s).series, s.run(step).series)
+
+
+# --- what a fit reports in its provenance's warnings: rho at a bound, a small sample -------------------------------------
+
+
+def _short(years: int, seed: int = 3):
+    rng = np.random.default_rng(seed)
+    q = pd.period_range("2000Q1", periods=4 * years, freq="Q", name="time")
+    x = 50 + np.cumsum(rng.normal(0.5, 1, len(q)))
+    y = 2 * x + np.cumsum(rng.normal(0, 0.3, len(q)))
+    yrs = pd.period_range("2000", periods=years, freq="Y", name="time")
+    return (Dataset.from_frame(pd.DataFrame({"y": y.reshape(-1, 4).sum(axis=1)}, index=yrs)),
+            Dataset.from_frame(pd.DataFrame({"x": x}, index=q)))
+
+
+def test_a_small_sample_and_a_rho_at_its_bound_are_in_the_provenance_warnings():
+    low, high = _short(6)
+    fit = TemporalDisaggregation("y ~ x", method="chow-lin").fit(low, high)
+    warned = [w for w in fit.provenance.warnings if w.startswith("DisaggregationWarning: only 6 low-frequency values")]
+    assert warned and "2 coefficient(s) and rho" in warned[0]
+    assert any("only 6 low-frequency values" in n for n in fit.summary().notes)
+    # the residual is a random walk, so rho runs to the top of a narrow range: in the messages, warnings and summary
+    capped = TemporalDisaggregation("y ~ x", method="chow-lin", rho_bounds=(0.1, 0.3)).fit(*_short(20))
+    note = "rho is at the upper end of its search range [0.1, 0.3]"
+    assert capped.info["rho_note"] == note and note in capped.provenance.messages
+    assert f"DisaggregationWarning: {note}" in capped.provenance.warnings
+    assert not any("low-frequency values" in w for w in capped.provenance.warnings)  # 20 years: not small
+    big = TemporalDisaggregation("y ~ x", method="chow-lin", rho=0.5).fit(*_short(20))
+    assert not any("low-frequency values" in w for w in big.provenance.warnings)
+    denton = TemporalDisaggregation("y ~ x", method="denton").fit(low, high)  # estimates nothing: no small-sample note
+    assert not denton.provenance.warnings
+
+
+# --- formulas: lags, differences and interventions are indicators; markers are refused ------------------------------------
+
+
+def _seasonal_data():
+    rng = np.random.default_rng(1)
+    q = pd.period_range("2000Q1", periods=80, freq="Q", name="time")
+    x = 50 + np.cumsum(rng.normal(0.5, 1, 80))
+    y = 2 * x + np.tile([3.0, -1.0, -4.0, 2.0], 20) + np.where(q >= pd.Period("2010Q1", "Q"), 5.0, 0.0) \
+        + np.cumsum(rng.normal(0, 0.3, 80))
+    years = pd.period_range("2000", periods=20, freq="Y", name="time")
+    return (Dataset.from_frame(pd.DataFrame({"y": y.reshape(-1, 4).sum(axis=1)}, index=years)),
+            Dataset.from_frame(pd.DataFrame({"x": x}, index=q)))
+
+
+@pytest.mark.parametrize("term, column", [
+    ("x[-1]", lambda f: f["x"].shift(1)),
+    ("d(x)", lambda f: f["x"].diff()),
+    ('step("2010Q1")', lambda f: pd.Series((f.index >= pd.Period("2010Q1", "Q")).astype(float), index=f.index)),
+])
+def test_a_formula_term_is_the_indicator_it_computes(term, column):
+    low, high = _seasonal_data()
+    built = high.frame.assign(z=column(high.frame))
+    by_formula = TemporalDisaggregation(f"y ~ x + {term}").fit(low, high)
+    by_hand = TemporalDisaggregation("y ~ x + z").fit(low, Dataset.from_frame(built))
+    pd.testing.assert_series_equal(by_formula.series, by_hand.series, rtol=1e-10, check_names=False)
+    np.testing.assert_allclose(by_formula.params, by_hand.params, rtol=1e-8)
+    assert by_formula.names[-1] == term
+    if term in ("x[-1]", "d(x)"):  # the first quarter has no lag: the sample starts a quarter later, 2000 is not used
+        assert str(by_formula.series.index[0]) == "2000Q2" and str(by_formula.low_index[0]) == "2001"
+
+
+@pytest.mark.parametrize("formula, message", [
+    ("y ~ x + seasonal()", "seasonal\\(\\) dummies cannot be estimated from low-frequency data"),
+    ("y ~ x + C(g)", "C\\(\\) and fe\\(\\) are not available"),
+    ("y ~ x + fe(g)", "C\\(\\) and fe\\(\\) are not available"),
+])
+def test_markers_are_refused_not_dropped(formula, message):
+    low, high = _seasonal_data()
+    with pytest.raises(SpecificationError, match=message):
+        TemporalDisaggregation(formula).fit(low, high)
+
+
+def test_stata_lag_operator_points_to_the_bracket_form():
+    from pymetrix.expr import ExpressionError
+
+    low, high = _seasonal_data()
+    with pytest.raises(ExpressionError, match=r"write x\[-1\]"):
+        TemporalDisaggregation("y ~ x + L.x").fit(low, high)
+
+
+def test_second_differences_are_for_denton_without_a_level_penalty():
+    with pytest.raises(SpecificationError, match="second differences are for Denton"):
+        TemporalDisaggregation("y ~ x", method="chow-lin", differences="second")
+    with pytest.raises(SpecificationError, match="level_penalty is for seasonal differences"):
+        TemporalDisaggregation("y ~ x", method="denton", differences="second", level_penalty=0.01)
+    low, high = _seasonal_data()
+    fit = TemporalDisaggregation("y ~ x", method="denton", differences="second").fit(low, high)
+    assert fit.check < 1e-8 and "Denton in second differences" in fit.summary().notes
+    assert fit.provenance.spec["differences"] == "second"
+
+
+# --- status, preliminary and adjustment, and writing the series into a dataset with flags -----------------------------
+
+
+def _extrapolating():
+    """Indicators from 1999Q1 to 2021Q2; annual data 2000-2019: a year backcast, six quarters extrapolated."""
+    rng = np.random.default_rng(5)
+    q = pd.period_range("1999Q1", "2021Q2", freq="Q", name="time")
+    x = 50 + np.cumsum(rng.normal(0.5, 1, len(q)))
+    y = 2 * x + np.cumsum(rng.normal(0, 0.3, len(q)))
+    years = pd.period_range("2000", "2019", freq="Y", name="time")
+    annual = pd.Series(y, index=q).groupby(q.year).sum().loc[2000:2019].to_numpy()
+    low = Dataset.from_frame(pd.DataFrame({"y": annual}, index=years),
+                             variables={"y": Variable("y", label="gross output", units="millions", measure="flow")})
+    return low, Dataset.from_frame(pd.DataFrame({"x": x}, index=q))
+
+
+def test_status_says_which_periods_are_benchmarked_backcast_or_extrapolated():
+    low, high = _extrapolating()
+    fit = TemporalDisaggregation("y ~ x").fit(low, high)
+    status = fit.status
+    assert set(status.loc[:"1999Q4"]) == {"backcast"} and set(status.loc["2000Q1":"2019Q4"]) == {"benchmarked"}
+    assert list(status.loc["2020Q1":]) == ["extrapolated"] * 6
+    # an aggregation matrix without 2010's value: its quarters are interpolated
+    from pymetrix import aggregation_matrix
+
+    periods = [pd.Period(str(y), "Y") for y in range(2000, 2020) if y != 2010]
+    C = aggregation_matrix(high, periods)
+    gapped = TemporalDisaggregation("y ~ x").fit(low, high, aggregation=C)
+    assert set(gapped.status.loc["2010Q1":"2010Q4"]) == {"interpolated"}
+    assert set(gapped.status.loc["2011Q1":"2019Q4"]) == {"benchmarked"}
+
+
+@pytest.mark.parametrize("method", ["chow-lin", "fernandez", "denton", "denton-additive", "cholette-dagum"])
+def test_preliminary_plus_adjustment_is_the_series(method):
+    low, high = _extrapolating()
+    formula = "y ~ x" if method in ("chow-lin", "fernandez") else "y ~ 0 + x" if method.startswith("denton") else "y ~ x"
+    fit = TemporalDisaggregation(formula, method=method).fit(low, high)
+    pd.testing.assert_series_equal(fit.preliminary + fit.adjustment, fit.series, check_names=False, rtol=1e-12)
+    x = high.frame["x"].to_numpy()
+    if method in ("chow-lin", "fernandez"):  # the GLS fit; the adjustment carries the low-frequency residual
+        np.testing.assert_allclose(fit.preliminary, fit.params[0] + fit.params[1] * x, rtol=1e-12)
+        residual = fit.low_values - fit.C @ fit.preliminary.to_numpy()
+        np.testing.assert_allclose(fit.C @ fit.adjustment.to_numpy(), residual, atol=1e-8)
+    elif method.startswith("denton"):  # the indicator itself
+        np.testing.assert_allclose(fit.preliminary, x, rtol=1e-12)
+    else:  # the bias-corrected indicator: the historical BI ratio times it
+        np.testing.assert_allclose(fit.preliminary, fit.info["bias_value"] * x, rtol=1e-12)
+
+
+def test_to_dataset_writes_the_series_flags_and_the_low_frequency_description():
+    from pymetrix.metadata import Status
+
+    low, high = _extrapolating()
+    fit = TemporalDisaggregation("y ~ x").fit(low, high)
+    out = fit.to_dataset(high)
+    pd.testing.assert_series_equal(out["y"], fit.series, check_names=False, check_freq=False)
+    flags = out.flag("y")
+    assert set(flags.loc[:"2019Q4"]) == {Status.ESTIMATED.value}
+    assert set(flags.loc["2020Q1":]) == {Status.FORECAST.value}
+    v = out.variables["y"]
+    assert (v.label, v.units, str(getattr(v.measure, "value", v.measure))) == ("gross output", "millions", "flow")
+    # flags and metadata can be left out; a series that has a label keeps it, and its flags outside the fit stay
+    plain = fit.to_dataset(high, name="y_hat", flags=False, metadata=False)
+    assert plain.flag("y_hat").eq("").all() and plain.variables["y_hat"].label == ""
+    longer = high.frame.reindex(pd.period_range("1998Q1", "2021Q2", freq="Q", name="time")).assign(y=1.0)
+    labelled = Dataset.from_frame(longer, variables={"y": Variable("y", label="my output")}).edit({"y": {"1998Q2": 2.0}})
+    written = fit.to_dataset(labelled)
+    assert written.variables["y"].label == "my output" and written.variables["y"].units == "millions"
+    assert written.flag("y").loc["1998Q2"] == Status.EDITED.value and written["y"].loc["1998Q3"] == 1.0
+
+
+def test_a_fit_with_its_new_parts_is_saved_and_read_back(tmp_path):
+    from pymetrix import load_result, save_result
+
+    low, high = _extrapolating()
+    fit = TemporalDisaggregation("y ~ x").fit(low, high)
+    again = load_result(save_result(fit, tmp_path / "fit.pymxr"))
+    names = [title for title, _ in again.views]
+    assert {"Summary", "Series", "Diagnostics", "Contributions", "Provenance"} <= set(names)
+
+
+def test_contributions_add_up_to_the_series_and_name_the_terms():
+    low, high = _extrapolating()
+    fit = TemporalDisaggregation("y ~ x").fit(low, high)
+    parts = fit.contributions()
+    assert list(parts.columns) == ["const", "x", "adjustment"]
+    np.testing.assert_allclose(parts.sum(axis=1), fit.series, rtol=1e-12)
+    np.testing.assert_allclose(parts["x"], fit.params[1] * high.frame["x"].to_numpy(), rtol=1e-12)
+    denton = TemporalDisaggregation("y ~ 0 + x", method="denton").fit(low, Dataset.from_frame(high.frame.loc["2000Q1":"2019Q4"]))
+    assert list(denton.contributions().columns) == ["preliminary", "adjustment"]
+
+
+def test_diagnostics_compare_each_value_with_the_preliminary_series():
+    low, high = _extrapolating()
+    denton = TemporalDisaggregation("y ~ 0 + x", method="denton").fit(low, Dataset.from_frame(high.frame.loc["2000Q1":"2019Q4"]))
+    table = denton.diagnostics().to_frame()
+    x = high.frame["x"].loc["2000Q1":"2019Q4"].to_numpy()
+    annual_x = x.reshape(-1, 4).sum(axis=1)
+    np.testing.assert_allclose(table["ratio"], denton.low_values / annual_x, rtol=1e-12)  # the BI ratio
+    np.testing.assert_allclose(table["difference"], denton.low_values - annual_x, rtol=1e-12)
+    np.testing.assert_allclose(table["gap after"], 0, atol=1e-8)
+    assert any(n.startswith("High-frequency periods: 80 benchmarked") for n in denton.diagnostics().notes)
+    fit = TemporalDisaggregation("y ~ x").fit(low, high)
+    notes = fit.diagnostics().notes
+    assert any("4 backcast, 80 benchmarked, 6 extrapolated" in n for n in notes)
+    assert any(n.startswith("First-order autocorrelation of the differences") for n in notes)

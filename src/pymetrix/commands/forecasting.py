@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from .session import Session
 
 _TOPICS: tuple[str, ...] = ("forecast-workflow",)
-_LOSS = Literal["squared", "absolute", "lin-lin", "linex", "quantile", "crps", "log score"]
+_LOSS = Literal["squared", "absolute", "lin-lin", "linex", "quantile", "crps", "log score", "crps left", "crps right", "crps centre", "crps tails"]
 _TAU = Widget("number", min=0.01, max=0.99, step=0.05, advanced=True, help="lin-lin loss: the weight on under-forecasts (0.5 is symmetric); quantile score: the level (0.05: the 5% quantile)")
 _LINEX = Widget("number", min=-10, max=10, step=0.5, advanced=True, help="linex loss: a > 0 makes under-forecasts costlier, a < 0 over-forecasts")
 
@@ -889,7 +889,7 @@ class CompareBacktests(Command):
                                                                      "far ahead" + _NOWCAST_HORIZON)] = 1
     test: Annotated[Literal["diebold-mariano", "giacomini-white", "clark-west", "encompassing"],
                     Widget("choice", help="equal accuracy, conditional ability, nested models, or does the first encompass the second")] = "diebold-mariano"
-    loss: Annotated[_LOSS, Widget("choice", help="not used by Clark-West and encompassing; CRPS and log score need density forecasts")] = "squared"
+    loss: Annotated[_LOSS, Widget("choice", help="not used by Clark-West and encompassing; the CRPS (and its tail-weighted versions) and log score need density forecasts")] = "squared"
     tau: Annotated[float, _TAU] = 0.5
     linex_a: Annotated[float, _LINEX] = 1.0
     name: str = "comparison"
@@ -947,7 +947,7 @@ class CompareManyForecasts(Command):
     variable: Annotated[str, Widget("text", help="the variable they all forecast")]
     horizon: Annotated[int, Widget("number", min=1, max=400, help="which horizon to compare; also the shortest default bootstrap block"
                                                                      + _NOWCAST_HORIZON)] = 1
-    loss: Annotated[_LOSS, Widget("choice", help="the loss to compare; CRPS and log score need density forecasts")] = "squared"
+    loss: Annotated[_LOSS, Widget("choice", help="the loss to compare; the CRPS (and its tail-weighted versions) and log score need density forecasts")] = "squared"
     tau: Annotated[float, _TAU] = 0.5
     linex_a: Annotated[float, _LINEX] = 1.0
     alpha: Annotated[float, Widget("number", min=0.01, max=0.5, step=0.05, help="the set holds the best model with probability 1 - alpha")] = 0.1

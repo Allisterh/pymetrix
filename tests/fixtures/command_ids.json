@@ -240,5 +240,6 @@
   "pymetrix:nowcast_components": 1,
   "pymetrix:real_time_gaps": 1,
   "pymetrix:plot_backtests": 1,
-  "pymetrix:evaluate_probability_forecasts": 1
+  "pymetrix:evaluate_probability_forecasts": 1,
+  "pymetrix:density_calibration": 1
 }
