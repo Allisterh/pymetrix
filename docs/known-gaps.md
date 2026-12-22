@@ -11,8 +11,11 @@ blocking you, say so: that is how priorities get set.
   are the plugins pymetrix-finance (0.1.0a6), pymetrix-eviews (0.1.0a5), pymetrix-macro and pymetrix-guide (0.1.0a4),
   pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a3; `pip install --pre pymetrix-seasonal`, say),
   and pymetrix-ha, pymetrix-r, pymetrix-official-stats and pymetrix-text (0.1.0a1); pymetrix-psets is installed from
-  the repository. Alpha versions: APIs may still change. No installer yet; see [installing pymetrix](install.md). A one-step installer for
-  locked-down Windows machines is not started (proposed in a [design note](design/windows-installer.md)); `pymetrix-gui --shortcut` makes a desktop shortcut once installed.
+  the repository. Alpha versions: APIs may still change. The Windows setup (`pymetrix-setup-<version>.exe`, see
+  [installing pymetrix](install.md)) installs the desktop app for one account without administrator rights, but it is
+  not yet signed, so SmartScreen warns before it runs, and it downloads Python and the libraries as it installs, so it
+  needs the internet (no offline setup for locked-down machines yet). There is no installer for macOS or Linux:
+  install with pip, and `pymetrix-gui --shortcut` makes a desktop shortcut.
 - **One developer so far.** Most code was written quickly, with AI assistance, and checked
   against other implementations (see [validation](validation.md)). It has not yet been reviewed
   by anyone else, and some internals will change.
@@ -109,9 +112,10 @@ blocking you, say so: that is how priorities get set.
   use by address only: the terms page (pacificdata.org) could not be reached from the build machine, and a dataflow's
   own licence, where it differs, is not read.
 - **The ABS, the Bundesbank, the ILO and the UN Statistics Division** (`sdmx://ABS/...`, `BBK`, `ILO`, `UNSD`) are
-  written from their published SDMX 2.1 REST conventions, not yet checked against a live answer: none of the four
-  services, nor their documentation or terms pages, could be reached from the build machine, so their tests use
-  hand-written responses with illustrative values. The ABS Data API (`data.api.abs.gov.au/rest`, a .Stat service) is
+  written from their published SDMX 2.1 REST conventions. The Bundesbank's, the ILO's and the UN's data (and the
+  Bundesbank's dataflow and structure) are tested on their own answers, recorded in December 2026; the ABS's data and
+  the four dataflow lists are still hand-written responses with illustrative values, and their terms pages have not
+  been checked. The ABS Data API (`data.api.abs.gov.au/rest`, a .Stat service) is
   read as SDMX-CSV 1.0 with `format=csvfile` in the URL; the Bundesbank (`api.statistiken.bundesbank.de/rest`, its
   structures under `/rest/metadata`), the ILO (`sdmx.ilo.org/rest`) and UNSD are asked for SDMX-CSV 1.0 by the Accept
   header (`application/vnd.sdmx.data+csv;version=1.0.0`). For UNSD the endpoint used is `data.un.org/ws/rest`, its
@@ -398,12 +402,13 @@ blocking you, say so: that is how priorities get set.
   soft constraints the regression methods' coefficient covariance is the maximum-likelihood one, without the
   degrees-of-freedom factor of the exact fit. Seasonal differences are for quarterly (lag 4) and monthly (lag 12) data
   only, and proportional Denton keeps the ratio's seasonal changes smooth rather than the pattern exactly; without the
-  level penalty (`level_penalty=0`) the within-year pattern is the minimum-norm one. No Santos Silva-Cardoso dynamic method, and no multivariate (several low-frequency
-  series at once) Chow-Lin. Reconciliation is in first differences or least squares (variances in proportion to the
-  values, or one constant variance per component: no variances that differ by period, and no covariances between
-  components or periods), with exact constraints only
-  (no reliability weights on the total or on the low-frequency values), no ratio (RAS) or non-negativity constraints,
-  and dense matrices: a few hundred periods and a dozen components are quick, much larger systems are slow. Denton
+  level penalty (`level_penalty=0`) the within-year pattern is the minimum-norm one. No Santos Silva-Cardoso dynamic method in the core (the experimental pymetrix-mixedfreq
+  plugin's `MixedFrequencyRegression` with a lag of the outcome is that method, checked against tempdisagg); joint
+  multivariate disaggregation (`JointDisaggregation`) is by maximum likelihood with one residual process for every component (a
+  random walk, AR(1) or white noise). Reconciliation takes a method's criterion or any error covariance (`covariance=`), soft
+  rows, bounds (non-negativity among them) and smoothness, but no ratio (RAS) balancing; from 300 values it is solved
+  sparsely (twenty components over 360 months in about 0.6 s). `intervals` and `draws` of a disaggregation
+  take rho as known, and those of penalised fits take the coefficients as known too. Denton
   with no low-frequency totals to meet has no unique answer (a constant can move between components), and the one
   returned depends on the linear-algebra library. An
   aggregation matrix entered in code is not part of a saved project unless a step made it.
@@ -508,13 +513,17 @@ an audit of the nowcasting workflow against central-bank practice):
   sorting, not by a joint estimate; the quantiles treat the months filled by AR forecasts as known.
 - **At risk.** Fitting the skewed t takes about 0.15 s for each period and horizon, so a long backtest over several
   horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`kupiec`, `dynamic_quantile`) are
-  functions only: the At risk dialog does not offer them.
+  functions only: the At risk dialog does not offer them. On a panel the coefficients are common to every entity
+  (each has its own intercept at each quantile, no slopes of its own), Canay's two-step assumes the effects shift the
+  location alone, and the bootstrap resamples blocks of periods, not entities; fitting the distributions costs about a
+  tenth of a second per entity and period (`workers=` spreads it over processes).
 - **Targeted predictors.** Thresholding is by each indicator's quarterly average; the factor model's sample is the
   kept series' common one, and soft thresholding keeps a number given (`keep`), not one chosen by an information
   criterion. No diffusion-index helper on unbalanced panels (principal components still need a balanced one).
-- **The mixed-frequency BVAR** is a first version: monthly and quarterly only, the conjugate Minnesota prior (no
-  sum-of-coefficients or single-unit-root dummies, no GLP hierarchical sampling of the hyperparameters: they are fixed
-  or chosen once by the marginal likelihood after the burn-in), no stochastic volatility, no news decomposition; its
+- **The mixed-frequency BVAR** takes two frequencies at a time (months with quarters, months with years, or quarters
+  with years; not months, quarters and years together), the conjugate Minnesota prior with its sum-of-coefficients and
+  single-unit-root dummies or Villani's steady-state prior (no GLP hierarchical sampling of the hyperparameters: they
+  are fixed or chosen once by the marginal likelihood after the burn-in), no stochastic volatility, no news decomposition; its
   simulation smoother works on the whole monthly path at once, so long samples with many variables are slow
   (about 20 ms a draw for three variables over 25 years).
 - **Weekly and daily data** enter as monthly means and a month-to-date series (`weekly_to_monthly`), not in their own
@@ -537,7 +546,9 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Anchored and guarded combinations** ([design note](design/combination-anchor-guards.md)): the anchor weight is
   on a grid (no continuous weight); the spread guard's scale is the range of past outcomes, which loosens for a
   trending level; `nowcast.combine` has neither (combine a `NowcastBacktest` through `as_backtest()`); a guarded
-  pool's density is the linear pool of the members kept.
+  pool's density is the linear pool of the members kept. Combining nowcast backtests (origins that are days), an
+  outcome counts as known from the end of the period `publication_lag` periods after its target: one lag, in whole
+  periods, for every variable and target, not the release calendar's days or the outcome's own vintages.
 - **Forecast rounds** carry their own record (data end, judgement, notes, conditions) and a provenance: the
   forecast's own when it has one (a model `Solution`'s), otherwise the data the forecast started from (vintages, the
   rows up to the data end, a fingerprint). A VAR's or an equation's forecast is a dataset without the model's
@@ -625,14 +636,14 @@ an audit of the nowcasting workflow against central-bank practice):
   categorical features). The settings search (`tune_learner`) is a full grid (no random or Bayesian search, no
   nested cross-validation to correct the chosen error's optimism; tuning inside the learner race, `tune=`, re-runs it
   at every origin); its block bootstrap (`cv="block_bootstrap"`) is for regression learners only, not penalised
-  regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`;
-  IMFNow also rounds it up and keeps it between 4 and n/4, pymetrix rounds it as `np::b.star` does), and
+  regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`,
+  rounded as `np::b.star` does; `block="imfnow"` also keeps it between 4 and n/4, as IMFNow does), and
   scores periods next to the training blocks, so it is optimistic with persistent errors; IMFNow's held-out blocks
   (`cv="block_holdout"`) keep training blocks off the scored periods, though not off later ones.
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
   with `vintages` one learner at a time), ranks at one horizon (by RMSE, or the mean CRPS or log score of the forecast
-  densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. The race's own
-  tuning with the block bootstrap (`tune_cv=`) uses the cube-root block, not `block="auto"`.
+  densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. A penalised
+  regression in a race tuned by blocks is searched on expanding windows (the provenance's `tuned by` says so).
   Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `workers`
   cut it); the record judges the tuned learner honestly, but the search's own chosen errors (`race.tuning`) are
   optimistic as in `tune_learner`. `workers` parallelises the searches only, not the learners' backtests.
@@ -644,8 +655,7 @@ an audit of the nowcasting workflow against central-bank practice):
   ([design note](design/pls-bart-cubist.md)). `PLS` gives no standard errors for its coefficients.
 - **BART** (`[bart]`, experimental, not in `[all]`): its posterior intervals (`uncertainty="simulation"`) use an
   error variance estimated in sample, with nothing for breaks or misspecification, so they may be too narrow out of
-  sample (check a backtest's PITs); they are opt-in, the default staying the cross-validated RMSE. The learner race
-  ranks on point errors only. Paths that feed on their own lags are simulated one path at a time (seconds per origin with
+  sample (check a backtest's PITs); they are opt-in, the default staying the cross-validated RMSE. Paths that feed on their own lags are simulated one path at a time (seconds per origin with
   hundreds of draws). It has no heteroskedastic or categorical-outcome variants, and its chains run on one thread.
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold
   cross-validation for cross-sections or panels; no SHAP values, conformal sets, dynamic forecasts or backtests of
@@ -936,12 +946,33 @@ an audit of the nowcasting workflow against central-bank practice):
   neutral name until its authors agree to its being named after them. It needs a jargon list in which each term belongs to
   one topic; the paper's list merges published glossaries, so none is shipped beyond a small example.
 
+## Official statistics (plugin)
+
+- **SDMX output** (`pymetrix_official_stats.sdmx`, the `[sdmx]` extra) is in code only: no dialog or menu writes
+  SDMX yet. It needs the office's own data structure and code lists as a structure message (it never invents one),
+  takes one code dimension from a compiled table with the others fixed (`sdmx_frame`), and checks codes against their
+  code lists, mandatory values, numbers, periods against the frequency and duplicate keys, but not content
+  constraints. It writes SDMX-CSV 1.0 and 2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no
+  upload to a registry. Core pymetrix reads SDMX and writes none.
+
+## Mixed-frequency estimation (plugin)
+
+- **pymetrix-mixedfreq is experimental and unpublished:** it is in the repository only (`pip install -e
+  packages/pymetrix-mixedfreq`), not on PyPI and not in `[all]`. `MixedFrequencyRegression` takes lags 0 to 2 and
+  white or AR(1) errors; whether annual data identify quarterly dynamics depends on the data, which
+  `identification()` reports, and inference on an ECM's adjustment speed from annual data is not established in
+  general. `MultiCountryBVAR` is a reduced form only (no identification or impulse responses), with every country at
+  one frequency. The models are linear and Gaussian.
+
 ## Reports and figures
 
 - **Reports** write Word, Excel, HTML and Markdown, but not PowerPoint or PDF. Charts are
   images. There are five built-in themes and four templates (plugins add their own); custom templates are a list of view
   titles written in code, and there is no template editor or institutional branding (logos, fonts
   shipped with the report).
+- **The numbers behind the charts** (`plot_data`, [chart data](chart-data.md)) cover the principal charts listed on
+  that page; another chart's numbers come from `Figure.data()` of the figure it draws, with less labelling. A chart
+  saved in a `.pymxr` file is the one drawn with no options, so options are refused on a loaded result.
 
 ## App and dialogs
 

@@ -560,7 +560,7 @@ SDMX_TERMS = {
 def register_sdmx_provider(name: str, url: str, structure_url: str = "", agency: str = "all") -> None:
     """Add an SDMX web service, e.g. an institution's own: ``url`` has ``{flow}`` and ``{key}`` placeholders
     and returns SDMX-CSV or SDMX-ML structure-specific data. ``structure_url``, the service's REST root (where
-    ``/dataflow/{agency}`` answers), makes its dataflows searchable in the Series browser; ``agency`` is the
+    ``/dataflow/{agency}`` answers), makes its dataflows searchable in Data → Get data…; ``agency`` is the
     maintenance agency to list ("all" for every one)."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", str(name)):
         raise SpecificationError(f"an SDMX provider's name is letters, digits, '_', '-' and '.', as sdmx://NAME/FLOW/KEY "
