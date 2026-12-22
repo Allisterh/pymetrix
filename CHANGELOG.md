@@ -571,6 +571,18 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **At risk: a skewed-t fit no longer sticks where the previous period's ended.** `at_risk` starts each period's fit
+  from the previous period's parameters; when those had reached the edge of their range (nu at 60), the search could
+  not move, alpha ran to its bound and the period's quantiles were missed (on a simulated growth-at-risk series, 22 of
+  160 periods at four quarters, one 5% quantile 0.18 above its target and its expected shortfall -1.06 against -3.33).
+  The start is now kept off those edges; the fits match a fresh fit of the same quantiles. Periods that were affected
+  get new skewed-t parameters, tail measures and term structures.
+- **At risk: `risk_bands` hold the mode** given with `mode=`, as the estimate does; the draws were fitted without it,
+  so the band could lie wholly away from the estimate.
+- **At risk: a regressor named like a generated coefficient name** (a series called `x1` beside an expression) no
+  longer gives two coefficients the same name, which failed (`repeated terms`, or a shape error on a panel).
+- **`Predictive.fit` takes the levels in any order.** Given in descending order, each value was paired with the wrong
+  level and the distribution came out reflected.
 - **The quantile-weighted CRPS of a normal scores an outcome far in the tail where it fell.** `crps_normal(y, m, s,
   weight=...)` (and a normal-density backtest's `crps left`, `crps right`, `crps centre` and `crps tails`) scored any
   outcome more than 12 standard deviations out as if it were at 12: `crps_normal(15, 0, 1, weight="left")` and

@@ -103,6 +103,21 @@ def test_parameters_from_their_quantiles():
     assert g.fit_skewt(imf, g.skewt_quantiles(imf, *p)) == pytest.approx(p, rel=1e-3, abs=1e-3)
 
 
+def test_a_warm_start_in_a_flat_corner_still_finds_the_quantiles():
+    """at_risk starts each period's fit from the previous period's; one that ended at nu = 60 held the next one there,
+    with alpha run to its bound of -50 and the 5% quantile 0.18 above its target."""
+    levels, values = (0.05, 0.25, 0.75, 0.95), [-0.4244, 1.7720, 2.9974, 3.5784]
+    warm = Predictive("skewt", tuple(g.fit_skewt(levels, values, start=(1.6, 1.3, 1.48, 60.0))))
+    assert warm.quantile(levels) == pytest.approx(values, abs=1e-4)
+    assert warm.params == pytest.approx(Predictive.fit(levels, values).params, rel=1e-4, abs=1e-4)
+
+
+def test_levels_in_any_order_keep_their_values():
+    down = Predictive.fit((0.95, 0.75, 0.25, 0.05), [3.4, 2.6, 0.9, -1.2], "normal")
+    up = Predictive.fit((0.05, 0.25, 0.75, 0.95), [-1.2, 0.9, 2.6, 3.4], "normal")
+    assert down.quantile([0.05, 0.95]) == pytest.approx(up.quantile([0.05, 0.95]), abs=1e-12)  # was reflected
+
+
 def test_the_measures_identities():
     p = (0.7, 1.3, 2.5, 5.0)
     # longrise of y is minus the shortfall of -y (location -xi, shape -alpha)
@@ -306,6 +321,11 @@ def test_constraints_and_the_mode():
     m = at_risk(data, "infl", ["lag", "gap"], horizons=(1,), mode={"latest": 2.0})
     assert m.predictive(horizon=1).mode() == pytest.approx(2.0, abs=1e-6)
     assert m.modes == {str(m.quantiles(1).index[-1]): {1: 2.0}}
+    # a series named like a generated coefficient name (x1) beside an expression: distinct names, no repeated terms
+    named = Dataset.from_frame(frame.rename(columns={"gap": "x1"}))
+    clash = at_risk(named, "infl", ["x1", "lag * 2"], horizons=(1,))
+    names = list(clash.fits[(1, 0.5)].params.names)
+    assert "x1" in names and len(set(names)) == len(names) == 3
 
 
 def test_bootstrap_bands():
@@ -326,6 +346,10 @@ def test_bootstrap_bands():
     rb = r.risk_bands(2, level=0.05)
     assert (rb["lower"] <= rb["upper"]).all()
     assert rb.loc["lower at risk", "estimate"] == pytest.approx(r.at_risk(2)["at risk"].iloc[-1])
+    held = at_risk(data, "g", ["nfci"], horizons=(2,), mode={"latest": 1.5}, bootstrap=Bootstrap("block", draws=40, seed=3))
+    hb = held.risk_bands(2)  # each draw holds the mode too, so the band is around the estimate (it was the unheld one's)
+    assert held.predictive(horizon=2).mode() == pytest.approx(1.5, abs=1e-6)
+    assert hb.loc["median", "lower"] - 1e-9 <= hb.loc["median", "estimate"] <= hb.loc["median", "upper"] + 1e-9
     with pytest.raises(Exception, match="kind 'block' or 'pairs'"):
         at_risk(data, "g", ["nfci"], horizons=(1,), bootstrap=Bootstrap("wild", draws=5))
 
