@@ -48,6 +48,9 @@ NEURAL_NETWORK = _spec("sklearn.neural_network.MLPRegressor (standardized inputs
 NEAREST_NEIGHBOURS = _spec("sklearn.neighbors.KNeighborsRegressor (standardized inputs)", Option("k", "n_neighbors"),
                            Option("distance_weighted", "weights", "True → 'distance', False → 'uniform'"),
                            Option("power", "p", _UNLESS))
+PLS = _spec("sklearn.cross_decomposition.PLSRegression", Option("components", "n_components"),
+            Option("scale", "scale", _UNLESS), Option("max_iter", "max_iter", _UNLESS),
+            outputs={"predict()": "fitted, forecasts", "coef_": "the coefficients of the original regressors (fit.coefficients())"})
 
 DECISION_TREE = _spec("sklearn.tree.DecisionTreeRegressor", Option("max_depth", "max_depth"), Option("min_leaf", "min_samples_leaf"),
                       Option("seed", "random_state"), Option("pruning", "ccp_alpha", _UNLESS),
@@ -97,7 +100,7 @@ SUPPORT_VECTOR_CLASSIFIER = _classifier(
     Option("coef0", "coef0", _UNLESS), Option("calibration_folds", "cv", "of CalibratedClassifierCV: the folds that fit the sigmoid"))
 
 SPECS = {"Ridge": RIDGE, "Lasso": LASSO, "ElasticNet": ELASTIC_NET, "RandomForest": RANDOM_FOREST, "GradientBoosting": GRADIENT_BOOSTING,
-         "NeuralNetwork": NEURAL_NETWORK, "NearestNeighbours": NEAREST_NEIGHBOURS, "DecisionTree": DECISION_TREE, "ExtraTrees": EXTRA_TREES,
+         "NeuralNetwork": NEURAL_NETWORK, "NearestNeighbours": NEAREST_NEIGHBOURS, "PLS": PLS, "DecisionTree": DECISION_TREE, "ExtraTrees": EXTRA_TREES,
          "SupportVectorMachine": SUPPORT_VECTOR_MACHINE, "DecisionTreeClassifier": DECISION_TREE_CLASSIFIER,
          "RandomForestClassifier": RANDOM_FOREST_CLASSIFIER, "ExtraTreesClassifier": EXTRA_TREES_CLASSIFIER,
          "GradientBoostingClassifier": GRADIENT_BOOSTING_CLASSIFIER, "NearestNeighboursClassifier": NEAREST_NEIGHBOURS_CLASSIFIER,

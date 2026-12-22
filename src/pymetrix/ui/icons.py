@@ -65,13 +65,14 @@ _GROUPS = {
               "HASteadyState", "HALinear", "HADecomposition", "HATransition",  # the heterogeneous-agent plugin's (pymetrix-ha)
               "DebtPath", "StressTestResult", "CyclicalAdjustment",  # the fiscal plugin's (pymetrix-fiscal)
               "RecoveryExperiment"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
-    "forecast": ("Forecast", "ForecastRound", "Backtest", "ForecastStore", "FanChart", "Nowcast", "ComponentNowcast", "AtRisk"),
+    "forecast": ("Forecast", "ForecastRound", "Backtest", "ForecastStore", "FanChart", "Nowcast", "ComponentNowcast", "AtRisk",
+                 "LearnerRace"),
     "figure": ("Figure", "SurveillanceHeatmap"),
     "report": ("Report", "ReportTemplate"),
     "test": ("TestResult", "JohansenResult", "RevisionAnalysis", "RealTimeEstimates", "EarlyWarning", "ROCAnalysis", "ThresholdChoice", "ClassificationTable",
              "QNARevisions",  # the official-statistics plugin's (pymetrix-official-stats)
              "BootstrapResult"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
-    "table": ("Table", "DataFrame", "ndarray", "Matrix", "PivotTable", "ReleaseCalendar", "KMeansClusters", "KMeansChoice", "LearnerTuning",
+    "table": ("Table", "DataFrame", "ndarray", "Matrix", "PivotTable", "ReleaseCalendar", "KMeansClusters", "KMeansChoice", "LearnerTuning", "StationarityTable",
               "CycleDating", "ShapleyR2", "SelectionStability", "RoundingDiagnostics",
               "Classification", "WeightSet", "QualityAdjustment", "QNARound",  # the official-statistics plugin's (pymetrix-official-stats)
               "DocumentTermMatrix", "Dictionary", "TopicComparison"),  # the text plugin's (pymetrix-text)

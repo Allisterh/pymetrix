@@ -324,6 +324,7 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",SmoothTransitionAR,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",spectrum,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",StateSpace,class,pymetrix,yes
+"Time series: ARIMA, volatility, state space, local projections",stationarity_table,function,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",STLForecast,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",TARCH,class,pymetrix,yes
 "Time series: ARIMA, volatility, state space, local projections",terasvirta,function,pymetrix,yes
@@ -355,6 +356,7 @@ Causal inference & treatment effects,ShiftShareIV,dialog,Estimate → Shift-shar
 "Time series: ARIMA, volatility, state space, local projections",LongMemory,dialog,Estimate → Long memory…,
 "Time series: ARIMA, volatility, state space, local projections",SelectOrder,dialog,Estimate → ARMA order selection…,
 "Time series: ARIMA, volatility, state space, local projections",SpectralAnalysis,dialog,Test → Spectrum…,
+"Time series: ARIMA, volatility, state space, local projections",UnitRootTable,dialog,Test → Stationarity table…,
 VARs & structural identification,AB,class,pymetrix,
 VARs & structural identification,Bounds,class,pymetrix,
 VARs & structural identification,Cholesky,class,pymetrix,
@@ -553,11 +555,15 @@ Large models & policy simulation,PolicyRuleBenchmarks,dialog,Model → Policy ru
 Large models & policy simulation,SolveModel,dialog,Model → Solve model…,
 Large models & policy simulation,SolveOptimalPolicy,dialog,Model → Optimal policy…,
 Machine learning,Bagging,class,pymetrix,yes
+Machine learning,BART,class,pymetrix,yes
+Machine learning,block_bootstrap_splits,function,pymetrix,
+Machine learning,block_holdout_splits,function,pymetrix,
 Machine learning,causal_forest,function,pymetrix,yes
 Machine learning,classification_scores,function,pymetrix,yes
 Machine learning,conformal,function,pymetrix,yes
 Machine learning,DecisionTree,class,pymetrix,yes
 Machine learning,DecisionTreeClassifier,class,pymetrix,yes
+Machine learning,default_learners,function,pymetrix,
 Machine learning,dml_sensitivity,function,pymetrix,yes
 Machine learning,double_ml,function,pymetrix,yes
 Machine learning,ElasticNet,class,pymetrix,yes
@@ -569,12 +575,15 @@ Machine learning,GradientBoostingClassifier,class,pymetrix,yes
 Machine learning,kmeans,function,pymetrix,yes
 Machine learning,kmeans_k,function,pymetrix,yes
 Machine learning,Lasso,class,pymetrix,yes
+Machine learning,learner_race,function,pymetrix,yes
 Machine learning,LightGBM,class,pymetrix,yes
 Machine learning,LightGBMClassifier,class,pymetrix,yes
 Machine learning,NearestNeighbours,class,pymetrix,yes
 Machine learning,NearestNeighboursClassifier,class,pymetrix,yes
 Machine learning,NeuralNetwork,class,pymetrix,yes
 Machine learning,PCA,class,pymetrix,yes
+Machine learning,PLS,class,pymetrix,yes
+Machine learning,posterior_draws,function,pymetrix,yes
 Machine learning,RandomForest,class,pymetrix,yes
 Machine learning,RandomForestClassifier,class,pymetrix,yes
 Machine learning,Ridge,class,pymetrix,yes
@@ -593,6 +602,7 @@ Machine learning,FitCausalForest,dialog,Estimate → Causal forest…,
 Machine learning,FitFactorModel,dialog,Estimate → Factor analysis…,
 Machine learning,FitKMeans,dialog,Estimate → K-means clusters…,
 Machine learning,FitPCA,dialog,Estimate → Principal components…,
+Machine learning,RaceLearners,dialog,Forecast → Learner race…,
 Machine learning,TuneLearner,dialog,Estimate → Settings search…,
 Finance (plugin),pymetrix_finance.abnormal_returns,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.backtest_strategy,function,pymetrix-finance,
