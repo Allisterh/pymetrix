@@ -1414,6 +1414,15 @@ add_topic("programs-and-projects", "Reading and writing projects from programs",
     of the save (a Lab Book's "saved" entry) is taken back too. A new project, a save to
     another file, a file deleted since, and autosave copies are saved without the check.
 
+    Before opening a project, a program can ask what it needs and what this installation
+    has. `pymetrix.inspect_project(path)` reads only the project's manifest and step
+    list, runs nothing, and reports each step as ok, migrated, needing a missing or
+    disabled plugin, removed (with what to use instead) or newer than this pymetrix, and
+    the plugins it was saved with against those installed. `pymetrix.capabilities()`
+    describes the installation as plain data (JSON-ready): the pymetrix and extension
+    API versions, the plugins with their versions and status, and the model and
+    estimation families with whether each can be exchanged.
+
     These names (Call, make_call, the codec's encode and decode, Session.attachments) are
     a public interface, provisional before version 1.0: documented and tested as public,
     but still free to change before 1.0. The user guide's section "Reading and writing
@@ -1440,8 +1449,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     at an end of the range is noted in the summary: often a sign that the data say little
     about rho. Denton (in Cholette's form) moves a preliminary series, the indicator or a
     constant, as little as possible in first differences (proportional or additive) to meet
-    the totals: no regression, just benchmarking. In second differences it keeps the
-    adjustment's growth steady rather than its level. In seasonal differences (lag 4 or 12) it
+    the totals: no regression, just benchmarking, so one low-frequency total is enough (the
+    regression methods need three). In second differences it keeps the adjustment's growth
+    steady rather than its level. In seasonal differences (lag 4 or 12) it
     keeps the indicator's seasonal pattern, with a light weight on first differences to pin
     what seasonal differences leave free. Where the indicators continue past the last year,
     the regression methods extrapolate, giving early estimates for the current year. The
@@ -1477,7 +1487,9 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     up to the total disaggregated on its own. Data → Transform → Reconcile components…
     moves them as little as possible, each keeping its own annual totals, so that they add
     up every quarter; components known well can be held fixed. Least squares moves each
-    value in proportion to its size; weighted least squares gives each component a share of
+    value in proportion to its size; relative least squares moves each by about the same
+    percentage (the IMF QNA Manual's balancing step, after benchmarking each component by
+    Denton; components with zeros are refused); weighted least squares gives each component a share of
     every gap set by its weight, whatever its level or sign (imports, entered as negative
     values, move as any other component). Its summary gives the size of each component's
     adjustment.
@@ -1797,7 +1809,9 @@ add_topic("nowcast-evaluation", "Nowcast backtests and tracking", """
     one after it, before the official figure, a backcast. Errors are grouped by days from the quarter's end: their
     RMSE should fall as the quarter's data arrive, and the gain over a benchmark (an autoregression of the quarterly
     series, or its mean) is tested by Diebold and Mariano at each horizon (Harvey, Leybourne and Newbold's version;
-    the errors at one horizon are a quarter apart). The data are not revised, so this is a pseudo-real-time
+    the errors at one horizon are a quarter apart, and a forecast made in the quarter before
+    its target is two quarters ahead, so the test allows for the overlap of consecutive
+    errors: h - 1 lags for h quarters ahead). The data are not revised, so this is a pseudo-real-time
     evaluation: real-time data would give larger errors. With few quarters the tests have little power.
 
     Estimate → Mixed frequency → Track a nowcast… follows one quarter's nowcast day by day. A dynamic factor model's
@@ -2282,9 +2296,21 @@ add_topic("data-connectors", "Data connectors", """
     (UNSD: the SDG Global Database and UNdata) or an institution's own SDMX service, dbnomics:// for DBnomics, which gathers many
     providers' series (dbnomics://IMF/CPI/M.FJ.PCPI_IX), statcan:// for Statistics
     Canada's vectors (v and a number, shown on every table: statcan://v62305752 is real
-    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), and those
-    plugins add. Statistics Canada and the Bank of Canada need no key; their series are
-    read by code (Data → Get data… does not search them). A series read through
+    GDP), boc:// for the Bank of Canada's Valet series (boc://V39079,FXUSDCAD), the Rates
+    and markets sources (treasury:// for the U.S. Treasury's yield curves, bill rates, debt
+    and auctions, nyfed:// for the New York Fed's SOFR, EFFR and other reference rates,
+    operations and SOMA holdings, gsw:// for the Federal Reserve Board's Gürkaynak-Sack-Wright
+    curves, ofr:// for the OFR's Financial Stress Index and Short-term Funding Monitor, mof://
+    for Japan's JGB yields and boj:// for the Bank of Japan's API: boj://FM01'STRDCLUCON),
+    the Emerging markets central banks (bcb:// for the Banco Central do Brasil's SGS series
+    by number: bcb://432 is the Selic target, bcb://433 the IPCA; bcrp:// for the Banco
+    Central de Reserva del Perú's BCRPData codes: bcrp://PD04637PD, the interbank exchange
+    rate; hkma:// for the Hong Kong Monetary Authority's HIBOR fixings, Exchange Fund
+    yields, Monetary Base and exchange rates: hkma://hibor_3m), and those plugins add. None
+    of these needs a key; the HKMA's terms allow non-commercial use only. Statistics
+    Canada's series are read by code; the Rates and markets sources, with ready-made ECB
+    and Bank of Canada series, are one source in Data → Get data…, and the Emerging markets
+    banks another. A series read through
     DBnomics is described as the original provider's ("International Monetary Fund
     (IMF) / CPI via DBnomics"), with the provider's terms of use and the DBnomics address
     it came from. File → Load from connector…
@@ -2520,9 +2546,10 @@ add_topic("defaults", "Defaults, and other packages' defaults", """
     horizon or 4 periods if longer, 90 per cent percentile bands; Adrian, Grinberg,
     Liang and Malik use 10,000 draws (Bootstrap("block", draws=10000)).
 
-    Coefficient tests: t distributions for single-equation least squares; normal (z)
-    for systems, GMM and maximum likelihood. Intervals and bands are 95 per cent unless
-    stated (fan charts 30, 60 and 90).
+    Coefficient tests: t distributions for single-equation least squares, quantile and
+    robust regression and MIDAS; normal (z) for systems, GMM and maximum likelihood.
+    params.interval() uses the same distribution as the summary's p-values. Intervals
+    and bands are 95 per cent unless stated (fan charts 30, 60 and 90).
     """, (), ("least-squares", "unit-roots", "var", "systems", "trend-cycle-filters", "seasonal-adjustment", "bayesian-var", "at-risk"))
 add_topic("ardl", "ARDL models and the bounds test", """
     An autoregressive distributed lag (ARDL) model regresses a series on its own lags and
@@ -3332,9 +3359,23 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     coefficients, the quantiles and, for one period, the tail measures. Out of sample, gar.backtest(data, (first,
     last)) re-estimates at each origin and scores each forecast's whole distribution: its CRPS, log score and PIT,
     and the share of outturns below the 5% quantile (about one in twenty when the tail is right).
+
+    On a panel (countries by quarter), the coefficients are common and each country has its own intercept at each
+    quantile, its fixed effect, as in the IMF's panel growth at risk (Adrian, Grinberg, Liang and Malik). By default
+    (fixed_effects="dummies") the effects come from one linear programme with a dummy per country, so countries can
+    differ in tail risk as well as in mean growth; this suits the usual panel of 10 to 40 countries over 100 or more
+    quarters. With short panels, penalty= shrinks the effects towards a common intercept (Koenker's penalty), and
+    fixed_effects="canay" removes each country's mean effect before a pooled quantile regression (Canay's two-step:
+    it assumes the effects shift the whole distribution equally). Each country's quantiles, distributions and
+    measures follow from the common coefficients and its effects: gar.at_risk(4, entity="US"), gar.entity("US"),
+    gar.by_entity(4) for every country at once, gar.fixed_effects(4) for the effects. The bootstrap draws the same
+    blocks of quarters for every country, keeping the correlation across countries. Fitting the distributions takes
+    about a tenth of a second for each country and quarter; workers= spreads the countries over processes.
     """, ("Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923",
           "Azzalini, A. and Capitanio, A. (2003). Distributions generated by perturbation of symmetry with emphasis on a multivariate skew t-distribution. Journal of the Royal Statistical Society, Series B (Statistical Methodology) 65(2), 367-389. doi:10.1111/1467-9868.00391",
+          "Canay, I. A. (2011). A simple approach to quantile regression for panel data. Econometrics Journal 14(3), 368-386. doi:10.1111/j.1368-423x.2011.00349.x",
           "Chernozhukov, V., Fernández-Val, I. and Galichon, A. (2010). Quantile and probability curves without crossing. Econometrica 78(3), 1093-1125. doi:10.3982/ecta7880",
+          "Koenker, R. (2004). Quantile regression for longitudinal data. Journal of Multivariate Analysis 91(1), 74-89. doi:10.1016/j.jmva.2004.05.006",
           "Koenker, R. and Ng, P. (2005). Inequality constrained quantile regression. Sankhyā 67(2), 418-440.",
           "López-Salido, D. and Loria, F. (2020). Inflation at risk. Finance and Economics Discussion Series 2020-013, Board of Governors of the Federal Reserve System. doi:10.17016/FEDS.2020.013",
           "Adrian, T., Grinberg, F., Liang, N. and Malik, S. (2018). The term structure of growth-at-risk. IMF Working Paper 18/180.",

@@ -1,0 +1,50 @@
+[
+{
+"mnemonic": "REPO-DVP_AR_G30-P",
+"series_name": "DVP Service Average Rate: Term, >30 Days (Preliminary)"
+},
+{
+"mnemonic": "REPO-DVP_AR_G30-F",
+"series_name": "DVP Service Average Rate: Term, >30 Days (Final)"
+},
+{
+"mnemonic": "REPO-DVP_AR_LE30-P",
+"series_name": "DVP Service Average Rate: Term, <=30 Days (Preliminary)"
+},
+{
+"mnemonic": "REPO-DVP_AR_LE30-F",
+"series_name": "DVP Service Average Rate: Term, <=30 Days (Final)"
+},
+{
+"mnemonic": "REPO-DVP_AR_OO-P",
+"series_name": "DVP Service Average Rate: Overnight/Open (Preliminary)"
+},
+{
+"mnemonic": "REPO-DVP_AR_OO-F",
+"series_name": "DVP Service Average Rate: Overnight/Open (Final)"
+},
+{
+"mnemonic": "REPO-DVP_AR_TOT-P",
+"series_name": "DVP Service Average Rate: Total (Preliminary)"
+},
+{
+"mnemonic": "REPO-DVP_AR_TOT-F",
+"series_name": "DVP Service Average Rate: Total (Final)"
+},
+{
+"mnemonic": "REPO-DVP_OV_G30-P",
+"series_name": "DVP Service Outstanding Volume: Term, >30 Days (Preliminary)"
+},
+{
+"mnemonic": "REPO-DVP_OV_G30-F",
+"series_name": "DVP Service Outstanding Volume: Term, >30 Days (Final)"
+},
+{
+"mnemonic": "REPO-DVP_OV_LE30-P",
+"series_name": "DVP Service Outstanding Volume: Term, <=30 Days (Preliminary)"
+},
+{
+"mnemonic": "REPO-DVP_OV_LE30-F",
+"series_name": "DVP Service Outstanding Volume: Term, <=30 Days (Final)"
+}
+]

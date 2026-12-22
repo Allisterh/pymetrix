@@ -1,5 +1,5 @@
 """Reference plugin: data from FRED, the World Bank and SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific
-Data Hub, the ABS, the Bundesbank, the ILO and the UN Statistics Division); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``.
+Data Hub, the ABS, the Bundesbank, the ILO and the UN Statistics Division); Statistics Canada and the Bank of Canada are in ``canada`` (statcan://, boc://), DBnomics in ``dbnomics``, the rates and markets sources in ``rates`` (treasury://, nyfed://, gsw://, ofr://, mof://, boj://), the emerging markets' central banks in ``emerging`` (bcb://, bcrp://, hkma://).
 
     Dataset.read("fred://GDPC1,UNRATE")                          # FRED series; ?vintage=2020-01-30 for ALFRED
     Dataset.read("fred://GDPC1?start=1990Q1&end=2019Q4")         # the periods between (kept after the download)
@@ -40,7 +40,7 @@ import pandas as pd
 from ..errors import SpecificationError
 from .._version import __version__
 from ..io.registry import Connector, register_reader
-from ..metadata import DatasetMeta, Variable, Vintage
+from ..metadata import Adjustment, DatasetMeta, Variable, Vintage
 from ..plugins import PluginInfo, add_plugin
 from . import safe_xml
 
@@ -54,7 +54,9 @@ PLUGIN = PluginInfo(
     maintainer="Geoffrey Heenan",
     description="Data from FRED, the World Bank, SDMX providers (ECB, Eurostat, OECD, IMF, BIS, the Pacific Data Hub, the ABS, "
                 "the Bundesbank, the ILO, the UN Statistics Division, or your own), "
-                "DBnomics, Statistics Canada and the Bank of Canada",
+                "DBnomics, Statistics Canada and the Bank of Canada, and rates and markets (the U.S. Treasury, the New York Fed, "
+                "the Federal Reserve Board's GSW curves, the OFR, Japan's Ministry of Finance, the Bank of Japan), and emerging "
+                "markets' central banks (Banco Central do Brasil, Banco Central de Reserva del Perú, Hong Kong Monetary Authority)",
     install="included with pymetrix",
 )
 
@@ -389,6 +391,11 @@ def _fred_extras(info: Mapping[str, Any]) -> dict[str, Any]:
     return {"fred": {mine: str(info[theirs]) for mine, theirs in names.items() if info.get(theirs)}}
 
 
+# FRED's seasonal_adjustment_short: SA, SAAR (annual rate) and SSA (smoothed) are seasonally adjusted, NSA is not;
+# anything else (or a read without the key, which has no metadata) leaves the series' adjustment unset
+_FRED_ADJUSTMENT = {"SA": "sa", "SAAR": "sa", "SSA": "sa", "NSA": "nsa"}  # Adjustment values
+
+
 def read_fred(source: str, **kw: Any) -> Dataset:
     """``fred://ID1,ID2``; ``?vintage=YYYY-MM-DD`` gives the data as they were on that date (ALFRED); ``start=`` and
     ``end=`` (periods, e.g. 1990Q1) keep the periods between them: FRED's answer is the whole history, cut here.
@@ -423,6 +430,9 @@ def read_fred(source: str, **kw: Any) -> Dataset:
         if info:
             more = {"description": str(info.get("title") or ""), "units": str(info.get("units") or ""),
                     "extra": _fred_extras(info)}
+            adjustment = _FRED_ADJUSTMENT.get(str(info.get("seasonal_adjustment_short") or "").upper())
+            if adjustment:
+                more["adjustment"] = Adjustment(adjustment)
         variables[name] = Variable(name, label=sid, source=f"FRED, Federal Reserve Bank of St. Louis: {sid}{note}", source_key=sid,
                                    vintage=_vintage(released), retrieved=_now(), **more)
     if len(freqs) > 1:
@@ -766,6 +776,8 @@ register_reader("sdmx", read_sdmx, Connector("SDMX (ECB, Eurostat, OECD, IMF, BI
 
 from . import connector_search  # noqa: E402,F401  (the searchers of these three connectors)
 from . import canada  # noqa: E402,F401  (statcan:// and boc://: Statistics Canada and the Bank of Canada)
+from . import rates  # noqa: E402,F401  (treasury://, nyfed://, gsw://, ofr://, mof://, boj://: rates and markets)
+from . import emerging  # noqa: E402,F401  (bcb://, bcrp://, hkma://: emerging markets' central banks)
 from . import dbnomics  # noqa: E402,F401  (dbnomics://: DBnomics, which keeps each original provider's name and terms)
 from . import philly  # noqa: E402,F401  (philly://: the Philadelphia Fed's Real-Time Data Set for Macroeconomists)
 from . import ecb_rtd  # noqa: E402,F401  (ecb-rtd://: the ECB's Real-Time Database for the euro area)
