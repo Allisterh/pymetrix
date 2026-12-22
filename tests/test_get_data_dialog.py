@@ -53,7 +53,7 @@ def test_search_basket_and_read_record_an_ordinary_dataset_read(net, qapp):
     read = []
     g = _dialog(s, on_read=read.extend)
     sources = [g.source.itemData(i) for i in range(g.source.count())]
-    assert sources[:5] == ["sdmx", "fred", "worldbank", "philly", "dbnomics"]
+    assert sources[:6] == ["sdmx", "fred", "worldbank", "philly", "rates", "dbnomics"]
     asked = len(net)
     g.set_source("philly")
     g.wait()
@@ -478,6 +478,56 @@ def test_the_dialog_opens_on_the_source_chosen_last(net, qapp):
     again = _dialog()
     assert again.scheme() == "philly"
     again.dialog.reject()
+
+
+def test_the_rates_group_browses_searches_and_reads_each_series_by_its_own_connector(net, qapp, monkeypatch):
+    """Rates and markets: one tree of several sources, each series kept with its own scheme (treasury://, nyfed://,
+    boc://...), and read by its own connector."""
+    import test_connectors_rates as R
+
+    from pymetrix.ext import rates
+
+    def fetch(url):
+        for pattern, answer in R.ROUTES:
+            if pattern in url:
+                return answer(url) if callable(answer) else (R.FIX / answer).read_bytes()
+        raise AssertionError(url)
+
+    monkeypatch.setattr(rates, "_fetch", fetch)
+    s = Session()
+    g = _dialog(s)
+    g.set_source("rates")
+    g.wait()
+    assert [g.tree.topLevelItem(i).data(0, 0x0100) for i in range(g.tree.topLevelItemCount())][:3] == ["treasury", "nyfed", "gsw"]
+    g.open_node("treasury")
+    g.wait()
+    g.open_node("treasury/par")
+    g.wait()
+    g._tree_activated(g.find_item("treasury://par_10y"))  # a double-click: described, then added
+    g.wait()
+    g.open_node("boc")
+    g.wait()
+    g._tree_activated(g.find_item("boc://AVG.INTWO"))
+    g.wait()
+    g.search("secured overnight financing")
+    g.wait()
+    assert g.results[0].address == "nyfed://sofr"
+    g.select_rows([0])
+    g.wait()
+    assert "newyorkfed.org" in g.details.toPlainText()
+    g.add_selected()
+    assert [(d.address, n) for d, n in g.basket] == [("treasury://par_10y", "par_10y"), ("boc://AVG.INTWO", "avg_intwo"),
+                                                    ("nyfed://sofr", "sofr")]
+    g.name.setText("r")
+    assert g.preview.toPlainText().splitlines() == [
+        "r = Dataset.read('treasury://par_10y', vintage='latest')",
+        "r_2 = Dataset.read('boc://AVG.INTWO', vintage='latest', names={'AVG.INTWO': 'avg_intwo'})",  # Valet names it avg.intwo
+        "r_3 = Dataset.read('nyfed://sofr', vintage='latest')"]
+    g.basket_table.selectRow(1)  # Valet is not recorded here: the Bank of Canada's series leaves the basket
+    g._remove_selected()
+    assert g.read() == ["r", "r_2"] and g.last_error == ""
+    assert s["r"].names == ["par_10y"] and s["r_2"].names == ["sofr"]
+    assert "Dataset.read('nyfed://sofr', vintage='latest')" in s.script()
 
 
 @pytest.mark.parametrize("entry", ["get_data_qt:get_data"])

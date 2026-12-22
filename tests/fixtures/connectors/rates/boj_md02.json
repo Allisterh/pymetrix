@@ -1,0 +1,39 @@
+{
+"STATUS": 200,
+"MESSAGEID": "M181000I",
+"MESSAGE": "Successfully completed",
+"DATE": "2026-12-21T23:05:28.275+09:00",
+"PARAMETER": {
+"FORMAT": "JSON",
+"LANG": "EN",
+"DB": "MD02",
+"STARTDATE": "202608",
+"ENDDATE": "",
+"STARTPOSITION": ""
+},
+"NEXTPOSITION": null,
+"RESULTSET": [
+{
+"SERIES_CODE": "MAM1NAM2M2MO",
+"NAME_OF_TIME_SERIES": "M2/Average Amounts Outstanding/Money Stock",
+"UNIT": "100 million yen",
+"FREQUENCY": "MONTHLY",
+"CATEGORY": "Money Stock",
+"LAST_UPDATE": 20261209,
+"VALUES": {
+"SURVEY_DATES": [
+202608,
+202609,
+202610,
+202611
+],
+"VALUES": [
+12964452,
+12949049,
+12912009,
+12952985
+]
+}
+}
+]
+}

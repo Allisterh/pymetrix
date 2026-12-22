@@ -7,6 +7,7 @@
     store.compare("2026Q2 baseline", "2026Q3 baseline")                       # revisions (what changed in the notes)
     store.changes("2026Q2 baseline", "2026Q3 baseline")                       # what changed: data, model, judgement...
     store.accuracy("gdp", data)                                               # real-time track record
+    store.scores("gdp", vintages, rounds=["2026Q3 baseline"], outcomes="first")  # official rounds, first releases
 
     bt = backtest(fit, data, ("2015Q1", "2022Q4"), horizon=8)                 # rolling-origin evaluation
     bt.accuracy(); bt.compare(other_bt, "gdp", horizon=4)                     # Diebold-Mariano
@@ -930,28 +931,65 @@ class ForecastStore:
             layers.append(Line(paths[col].dropna(), col, color=PALETTE[(i % (len(PALETTE) - 1)) + 1], width=1.1))
         return Figure((Panel(tuple(layers), title=f"{variable}: forecasts by round"),))
 
-    def accuracy(self, variable: str, data: Dataset, horizons: int | None = None) -> Table:
-        """``scores`` as a table."""
-        frame = self.scores(variable, data, horizons)
+    def accuracy(self, variable: str, data: Any, horizons: int | None = None, *, rounds: str | Sequence[str] | None = None,
+                 outcomes: Any = None, path: str = "issued") -> Table:
+        """``scores`` as a table, with which rounds were scored and against which outcomes in its notes."""
+        frame = self.scores(variable, data, horizons, rounds=rounds, outcomes=outcomes, path=path)
         rows = [[h, int(r["n"]), r["RMSE"], r["MAE"], r["mean error"]] for h, r in frame.iterrows()]
-        return Table(["horizon", "n", "RMSE", "MAE", "mean error"], rows, title=f"Real-time accuracy of the rounds: {variable}")
+        prov = frame.attrs.get("provenance")
+        spec = dict(getattr(prov, "spec", None) or {})
+        notes = [f"Rounds: {', '.join(spec.get('rounds') or []) or 'none'}.", f"Outcomes: {spec.get('outcomes', '')}."]
+        if path == "model":
+            notes.append("Paths: the model's, before judgement.")
+        return Table(["horizon", "n", "RMSE", "MAE", "mean error"], rows, title=f"Real-time accuracy of the rounds: {variable}",
+                     notes=tuple(notes))
 
-    def scores(self, variable: str, data: Dataset, horizons: int | None = None) -> pd.DataFrame:
-        """Real-time accuracy of the rounds by horizon (periods after each round's last data): n, RMSE, MAE, mean error."""
-        rows: dict[int, list[float]] = {}
-        actual = data[variable]
-        for name in self.names():
-            r = self.load(name)
-            if variable not in r.variables or r.data_end is None:
-                continue
-            end = pd.Period(r.data_end, freq=r.paths.index.freq)
-            for period, value in r.paths[variable].items():
-                h = (period - end).n
-                if (horizons is None or h <= horizons) and period in actual.index and np.isfinite(actual[period]):
-                    rows.setdefault(h, []).append(float(actual[period] - value))
-        out = {h: {"n": len(e), "RMSE": float(np.sqrt(np.mean(np.square(e)))), "MAE": float(np.mean(np.abs(e))), "mean error": float(np.mean(e))}
-               for h, e in sorted(rows.items())}
-        return pd.DataFrame.from_dict(out, orient="index", columns=["n", "RMSE", "MAE", "mean error"]).rename_axis("horizon")
+    def scores(self, variable: str, data: Any, horizons: int | None = None, *, rounds: str | Sequence[str] | None = None,
+               outcomes: Any = None, path: str = "issued") -> pd.DataFrame:
+        """Real-time accuracy of the rounds by horizon (periods after each round's last data): n, RMSE, MAE, mean error.
+
+        The rows scored are ``errors``' rows with no exclusion reason: ``rounds`` chooses the rounds (default: every
+        round in the store), ``outcomes`` the release each forecast is scored against (default: ``data`` as given) and
+        ``path`` the issued paths (``"issued"``, the default) or the model's before judgement (``"model"``). Both
+        paths are scored on the same targets, so the two can be compared directly. The frame's ``attrs["provenance"]``
+        records the choices, the rounds and the outcomes' vintage."""
+        if path not in ("issued", "model"):
+            raise SpecificationError(f"path is 'issued' (the paths as published) or 'model' (before judgement), not {path!r}")
+        frame = self.errors(variable, data, horizons, rounds=rounds, outcomes=outcomes)
+        scored = frame[frame["excluded"] == ""]
+        column = "error" if path == "issued" else "model error"
+        out = {int(h): {"n": len(g), "RMSE": float(np.sqrt(np.mean(np.square(g)))), "MAE": float(np.mean(np.abs(g))),
+                        "mean error": float(np.mean(g))}
+               for h, g in scored.groupby("horizon")[column]}
+        result = pd.DataFrame.from_dict(out, orient="index", columns=["n", "RMSE", "MAE", "mean error"]).rename_axis("horizon")
+        prov = frame.attrs.get("provenance")
+        result.attrs["provenance"] = None if prov is None else replace(prov, method={**dict(prov.method), "path": path})
+        return result
+
+    def errors(self, variable: str, data: Any, horizons: int | None = None, *, rounds: str | Sequence[str] | None = None,
+               outcomes: Any = None) -> pd.DataFrame:
+        """Every stored forecast of ``variable`` matched with its outcome: one row per round and target period.
+
+        Columns: ``round``, ``made``, ``data_end``, ``target``, ``horizon`` (periods after the round's last data),
+        ``forecast`` (the issued path), ``model`` (the path before judgement), ``actual``, ``error`` and ``model
+        error`` (actual less each), ``outcome`` (which release ``actual`` is), ``release date`` (the day that release
+        was published, where the outcomes are vintages) and ``excluded`` (why a row is not scored; empty when it is).
+        A row is scored only when the issued forecast, the model's and the outcome are all known, so the issued and
+        model paths are scored on the same targets.
+
+        ``rounds``: the rounds to score, by name (default: every round in the store, as before). Name only the official
+        rounds to leave a stress scenario saved beside the baseline out of the record; an unknown or repeated name is
+        refused.
+
+        ``outcomes``: what each forecast is scored against. None (the default) scores against ``data`` as given, as
+        before. With the series' vintages (``data`` a ``VintageTable``, or a mapping of variable to one), choose the
+        release: ``"first"`` (each period's first release), ``"latest"`` (the latest vintage, the default with
+        vintages) or a fixed maturity, ``k`` (an integer: each period's k-th release). A period whose chosen release is
+        not yet published is excluded and said so, never scored against a later release instead.
+
+        The frame's ``attrs["provenance"]`` records the rounds, the outcome selection, the outcomes' source and vintage,
+        a fingerprint of the outcomes and the rows excluded, by reason."""
+        return _store_errors(self, variable, data, horizons, rounds, outcomes)
 
     def __repr__(self) -> str:
         return f"<ForecastStore {self.folder}: {len(self.names()) if self.folder.exists() else 0} rounds>"
@@ -1239,6 +1277,138 @@ def _round_scores(rnd: ForecastRound, data: Any, variables: Sequence[str] | None
     if not rows:
         raise DataError(f"no outturns yet for {rnd.name}'s forecasts ({rnd.paths.index[0]} to {rnd.paths.index[-1]})")
     return pd.DataFrame(rows)
+
+
+_ERROR_COLUMNS = ["round", "made", "data_end", "target", "horizon", "forecast", "model", "actual", "error", "model error", "outcome",
+                  "release date", "excluded"]
+
+
+def _chosen_rounds(store: ForecastStore, rounds: str | Sequence[str] | None) -> list[str]:
+    """The rounds asked for, by name, checked: every round in the store (in the order made) when None."""
+    names = store.names() if store.folder.exists() else []
+    if rounds is None:
+        return names
+    asked = [rounds] if isinstance(rounds, str) else [str(r) for r in rounds]
+    repeated = sorted({r for r in asked if asked.count(r) > 1})
+    if repeated:
+        raise SpecificationError(f"rounds named more than once: {', '.join(repeated)}")
+    unknown = [r for r in asked if r not in names]
+    if unknown:
+        raise NotFoundError(f"no round {', '.join(map(repr, unknown))} in {store.folder}; rounds: {names}")
+    return asked
+
+
+def _release_dates(table: Any, k: int | None) -> pd.Series:
+    """The day each period's chosen release was published: its k-th vintage with a value (k None: its last)."""
+    values = table.values
+    dates = list(values.columns)
+    out = []
+    for _, row in values.iterrows():
+        seen = [d for d, v in zip(dates, row.to_numpy(float)) if np.isfinite(v)]
+        if k is None:
+            out.append(seen[-1] if seen else pd.NaT)
+        else:
+            out.append(seen[k - 1] if len(seen) >= k else pd.NaT)
+    return pd.Series(pd.DatetimeIndex(out), index=values.index)
+
+
+def _outcome_choice(variable: str, data: Any, outcomes: Any) -> dict[str, Any]:
+    """What forecasts of ``variable`` are scored against: the values, the day each was published (where known), the
+    selection in words, why a period has none, and the record for the provenance."""
+    from .vintages import VintageTable
+
+    table = data.get(variable) if isinstance(data, Mapping) else data
+    if isinstance(data, Mapping) and table is None:
+        raise NotFoundError(f"no vintages of {variable} given; given: {', '.join(map(str, data))}")
+    if isinstance(table, VintageTable):
+        choice = "latest" if outcomes is None else outcomes
+        if isinstance(choice, str) and choice.lower() in ("first", "first release"):
+            k: int | None = 1
+        elif isinstance(choice, str) and choice.lower() in ("latest", "last"):
+            k = None
+        elif isinstance(choice, (int, np.integer)) and not isinstance(choice, bool) and int(choice) >= 1:
+            k = int(choice)
+        else:
+            raise SpecificationError(f"outcomes is 'first', 'latest' or a release number (1, 2, ...), not {choice!r}")
+        values = table.latest() if k is None else table.release(k)
+        text = "latest" if k is None else ("first release" if k == 1 else f"release {k}")
+        missing = "no outturn yet" if k in (None, 1) else f"release {k} not yet published"
+        record = {"selection": text, "source": table.source or "vintages", "vintages": len(table.vintage_dates),
+                  "last vintage": str(table.vintage_dates[-1].date()) if table.vintage_dates else None}
+        return {"values": values.astype(float), "dates": _release_dates(table, k), "text": text, "missing": missing,
+                "record": record, "frame": table.values}
+    if outcomes is not None:
+        raise SpecificationError("choose a release (outcomes=) only with the series' vintages: give data as a VintageTable "
+                                 "(pymetrix.read_vintages, VintageTable.from_datasets), or a mapping of variable to one")
+    from .data import Dataset
+
+    if not isinstance(table, Dataset):
+        raise SpecificationError("give the outcomes as a dataset, a VintageTable or a mapping of variable to a VintageTable")
+    if variable not in table.names:
+        raise NotFoundError(f"the data have no series {variable!r}")
+    request = dict(table.meta.vintage or {"policy": "unknown"})
+    return {"values": table.frame[variable].astype(float), "dates": None, "text": "data as given", "missing": "no outturn yet",
+            "record": {"selection": "data as given", "vintage": request}, "frame": table.frame[[variable]]}
+
+
+def _store_errors(store: ForecastStore, variable: str, data: Any, horizons: int | None, rounds: str | Sequence[str] | None,
+                  outcomes: Any) -> pd.DataFrame:
+    """``ForecastStore.errors``: the rows, with their provenance."""
+    from ._capture import fingerprint
+    from ._version import __version__
+    from .metadata import Provenance
+
+    names = _chosen_rounds(store, rounds)
+    chosen = _outcome_choice(variable, data, outcomes)
+    actual, dates = chosen["values"], chosen["dates"]
+    rows: list[dict[str, Any]] = []
+    skipped: dict[str, str] = {}
+    for name in names:
+        r = store.load(name)
+        if variable not in r.variables:
+            skipped[name] = f"no {variable}"
+            continue
+        if r.data_end is None:
+            skipped[name] = "no last period of data recorded"
+            continue
+        end = pd.Period(r.data_end, freq=r.paths.index.freq)
+        for period, value in r.paths[variable].items():
+            h = (period - end).n
+            if horizons is not None and h > horizons:
+                continue
+            model = float(r.base[variable].get(period, np.nan)) if variable in r.base.columns else np.nan
+            known = period in actual.index and np.isfinite(actual[period])
+            a = float(actual[period]) if known else np.nan
+            if not np.isfinite(value):
+                why = "no forecast"
+            elif not np.isfinite(model):
+                why = "no model forecast"
+            elif not known:
+                why = chosen["missing"]
+            else:
+                why = ""
+            when = dates.get(period, pd.NaT) if dates is not None else pd.NaT
+            rows.append({"round": r.name, "made": r.made, "data_end": r.data_end, "target": str(period), "horizon": int(h),
+                         "forecast": float(value), "model": model, "actual": a, "error": a - float(value), "model error": a - model,
+                         "outcome": chosen["text"], "release date": pd.NaT if pd.isna(when) else pd.Timestamp(when),
+                         "excluded": why})
+    frame = pd.DataFrame(rows, columns=_ERROR_COLUMNS)
+    frame["release date"] = pd.to_datetime(frame["release date"])
+    left = frame[frame["excluded"] != ""]
+    by_reason = {str(k): int(v) for k, v in left["excluded"].value_counts().items()}
+    dropped = ({"by_reason": by_reason, "rows": [[f"{x.round} at {x.target}", x.excluded] for x in left.head(50).itertuples()],
+                **({"more": len(left) - 50} if len(left) > 50 else {})} if len(left) else None)
+    spec = {"variable": variable, "rounds": names, "rounds asked for": "all" if rounds is None else "named",
+            "outcomes": chosen["text"], "horizons": horizons, "store": str(store.folder)}
+    if skipped:
+        spec["rounds not scored"] = skipped
+    frame.attrs["provenance"] = Provenance(
+        data_vintages={}, spec=spec, method={"type": "real-time accuracy of stored forecast rounds", "outcomes": chosen["record"]},
+        sample=(str(frame["target"].min()), str(frame["target"].max())) if len(frame) else None,
+        nobs=int(len(frame) - len(left)), dropped=int(len(left)), package_version=__version__,
+        data_fingerprint=fingerprint(chosen["frame"]), dropped_rows=dropped,
+        vintage_request={"outcomes": chosen["record"]})
+    return frame
 
 
 def _store_codec() -> None:

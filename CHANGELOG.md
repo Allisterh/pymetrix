@@ -121,6 +121,26 @@
   deviation at its 90% quantile, as dbarts, and checked against values recorded from dbarts; with too few rows for
   least squares, the outcome's standard deviation, where dbarts stops), not stochtree's improper default, under which a bootstrap sample that
   repeats a few periods let the variance fall to zero and stopped the fit. Experimental.
+- **Choose which forecast rounds are scored, and against which release (#26).** `ForecastStore.scores` and
+  `accuracy` take `rounds=` (the official rounds by name, so a stress scenario saved beside the baseline can be left out of
+  the record; by default every round, as before; an unknown or repeated name is refused), `outcomes=` (with the series' vintages, a
+  `VintageTable` or a mapping of variable to one: `"first"`, `"latest"` or a fixed maturity `k`, each period's k-th
+  release; a release not yet out is excluded, never replaced by a later one) and `path="model"` (the paths before
+  judgement, scored on the same targets as the issued ones). The new `ForecastStore.errors` gives every forecast
+  matched with its outcome: round, target, horizon, forecast, model, actual, error, outcome, release date and why a
+  row is not scored. Each frame records the choices, the outcomes' vintage and fingerprint and the rows left out in
+  `attrs["provenance"]`. Called as before, the scores do not change.
+- **`pymetrix.capabilities()` and `pymetrix.inspect_project(path)` (#21).** `capabilities()` describes the
+  installation as plain data for a client's integration layer: the pymetrix version, the extension API version and
+  the major versions supported, each plugin with its version, extension API, first-party flag and status, plugins
+  that failed to load, the model and estimation families (methods, systems, models and variance models) with their
+  plugin, availability and exchange flags (`inspect`, `edit`, `refit`, `fixed_parameters`, `forecast`, as a family
+  declares them; none does yet, so none is reported as supporting exchange), the recorded calls with their schema
+  versions and the project format. `inspect_project(path)` reads a saved project's manifest and step list without
+  running a step, reading its data or saved results or changing the file: its format, who saved it, the plugins it
+  needs (saved and installed versions), each step's status (`ok`, `migrated`, `missing plugin`, `disabled plugin`,
+  `removed`, as `growth_at_risk` was in this release, with what replaces it, or `newer`) and whether saved results
+  would be reused or computed again.
 
 - **Density calibration tests and tail-weighted scores.** Forecast → Evaluate → Density calibration tests… tests
   whether a backtest's density forecasts are calibrated and scores them where it matters. Calibration tests
@@ -140,6 +160,25 @@
   `crps_normal`, `crps_sample` and `crps_mixture` with `weight=` or `threshold=` and `tail=`. Help topic
   *Evaluating density forecasts*. The scores are checked against SciPy's integration and values recorded from
   scoringrules, the tests against SciPy and statsmodels, and their size in a Monte Carlo.
+
+- **Rates and markets: six connectors and a Get data group.** Official, free sources of interest rates, yield curves
+  and money-market data, none needing a key (`pymetrix.ext.rates`): `treasury://` (the U.S. Treasury's daily par and
+  real yield curves, bill rates and long-term rates from home.treasury.gov, and from its Fiscal Data API Debt to the
+  Penny, average interest rates on Treasury securities and auction results), `nyfed://` (the New York Fed's Markets
+  Data API: SOFR, EFFR, OBFR, TGCR and BGCR with their percentiles and volumes, EFFR's target range, SOFR averages and
+  index, repo and reverse repo operations, SOMA holdings), `gsw://` (the Federal Reserve Board's Gürkaynak-Sack-Wright
+  nominal and TIPS curves, by the Board's mnemonics), `ofr://` (the Office of Financial Research's Financial Stress
+  Index and its Short-term Funding Monitor API), `mof://` (Japan's Ministry of Finance JGB benchmark yields, 1 to 40
+  years, since 1974) and `boj://` (the Bank of Japan's Time-Series Data Search API, opened in February 2026:
+  `boj://FM01'STRDCLUCON`). Each series is labelled with its source's title, units and source line, and each dataset
+  carries its source's terms (the New York Fed's reference-rate notice and the Bank of Japan's credit line among
+  them); a series' vintage is the source's stated release time where it gives one. Data → Get data… lists them as one
+  source, **Rates and markets**, with ready-made ECB series (€STR, the euro-area AAA and all-issuer yield curves,
+  spot and forward, MFI interest rates, M1 to M3, reference exchange rates, the CISS) and Bank of Canada ones (the
+  policy rate, CORRA, Government of Canada benchmark yields, USD/CAD), each read by its own connector. The weekly live
+  provider checks have a `rates` group. pymetrix-finance's `treasury_yields` example points to `treasury://par` for
+  the latest curve (the bundled data stay).
+
 - **Extension API 1.19 (additive):** `kupiec` and `dynamic_quantile`, the hit tests of quantile forecasts, from
   `pymetrix.extension`, which pymetrix-finance's VaR backtests now use (`PluginInfo.api="1.19"`).
 - **A setup for Windows, for people without Python.** `pymetrix-setup-<version>.exe`, attached to each pymetrix
@@ -162,8 +201,8 @@
   two-step reconciliation after univariate Denton. Also a choice of the Reconcile dialog. Components with zeros are
   refused. (`least-squares` stays Stone's variance proportional to the value.)
 - **Denton benchmarking with fewer than three years.** `TemporalDisaggregation(method="denton")` and
-  `"denton-additive"` need one covered low-frequency period, not three, since they estimate nothing; the regression
-  methods still need three.
+  `"denton-additive"` need one covered low-frequency period (or one row of an aggregation matrix), not three, since
+  they estimate nothing; the regression methods still need three.
 - **SDMX output from the official-statistics plugin.** With `pip install "pymetrix-official-stats[sdmx]"`,
   `pymetrix_official_stats.sdmx` reads an office's SDMX data structure and code lists (`read_structure`), turns a
   compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure (`validate`: codes outside
@@ -192,6 +231,18 @@
   the targets known then, expanding or rolling, and returns a `Backtest` whose rows keep each predictive distribution,
   scored by CRPS, log score and PIT like any density forecast. The help page is *At risk: growth, inflation and
   unemployment*.
+- **At risk on a panel** (countries by quarter: Adrian, Grinberg, Liang and Malik 2018's panel growth at risk). On a
+  panel `Dataset`, `at_risk` estimates common coefficients and each entity's own intercept at each quantile:
+  `fixed_effects="dummies"` (the default; one linear programme with a dummy per entity, so the effects differ by
+  quantile), with Koenker's (2004) `penalty=` shrinking them towards a common intercept, or `fixed_effects="canay"`
+  (Canay's 2011 two-step: each entity's mean effect removed, then pooled quantile regressions). Each entity's
+  quantiles, distributions and measures follow: `entity=` on every method (the first entity by default),
+  `entity(name)` for one entity's whole result, `by_entity(h, measure)` for every entity at once and
+  `fixed_effects(h)` for the effects. `bootstrap=` draws the same blocks of periods for every entity, keeping the
+  correlation across entities. `workers=` fits the entities' distributions in several processes (about a tenth of a
+  second per entity and period otherwise). The At risk dialog gains Fixed effects and Penalty under Advanced (Panel).
+  `quantile_lp` takes `penalty=` (Koenker's L1 penalty, as quantreg's `rq.fit.lasso`, whose lambda is twice it), and
+  `panel_quantile_lp` and `canay_effects` (pymetrix.estimation.quantile) solve the panel programmes.
 - **`Predictive` (pymetrix.stats): a fitted predictive distribution** (skewed t, skew normal, normal or interpolated)
   with `quantile`, `cdf`, `pdf`, `shortfall`, `longrise`, `moments`, `mode`, `crps`, `log_score`, `pit` and `sample`;
   `Predictive.fit(levels, values, kind)` matches one to quantiles. The quantile nowcasts use the same skewed t.
@@ -205,7 +256,7 @@
 by a different criterion (below), so their rho, coefficients and series change; soft constraints with these two
 methods are refused unless rho is fixed. Translated EViews programs (pymetrix-eviews) give NA where a series' divisor is 0, as EViews
 does (`series q = x/(x > 3)`; inf or NaN before), run `for` loops over numbers that are not whole as EViews does (they
-were left out, or cut to whole numbers when the bounds were known only as the program ran), and leave the loop's
+were left out, or refused when the program ran if a bound known only then was not whole), and leave the loop's
 variable where EViews leaves it (one step past the end: `!i` is 4 after `for !i = 1 to 3`, where it was 3);
 `params.interval()` of a MIDAS regression uses Student's t on its residual degrees of freedom, as its summary's
 p-values (it used the normal). Breusch-Godfrey without a constant (the uncentred R-squared, `dc ~ dy - 1` on
@@ -222,8 +273,9 @@ dropped from, is refused with the reason. See Changed and Fixed.
 **Results that change (at risk):** `growth_at_risk` is gone; `at_risk(data, outcome, regressors, ...)` gives the same
 quantile regressions and the same skewed-t fit by default. The skewed t's quantiles, distribution function and expected
 shortfall are now computed more accurately (to about 1e-8 of the scale against R's sn, from a finer grid with a
-Newton step), so heavy-tailed fits move a little: at the 1% and 99% quantiles with few degrees of freedom by up to
-about 1.6% of the scale, at the 5% quantile far less. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
+Newton step), so heavy-tailed fits move: at the 1% and 99% quantiles by up to about 11% of the scale at 2 degrees
+of freedom (the fit's lower bound; -9.92 where 0.1.0a30 gave -9.81 with shape -10), 2.5% at 2.3 and under 1% from
+2.5, and at the 5% quantile by under 1% of the scale. Quantile nowcasts (`nowcast_quantiles`) use the same code; the
 how-to's numbers are unchanged. The At risk dialog's steps saved with the old Growth at risk dialog open with
 *Growth* as *Outcome*.
 
@@ -371,6 +423,19 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   0.43 and 0.34, while the likelihood with an indicator gave -0.03 and +0.02 with coverage of 0.95 and 0.96 (the guide
   has the table). `pymetrix.extension` gains `TimeVaryingSystem` and `conversion_for` (API 1.22).
 
+### Removed (breaking)
+
+- **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
+  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. `AtRisk.at_risk()` names its
+  quantile column `at risk` (`GrowthAtRisk.at_risk()` said `growth at risk`; the quantile nowcasts' still does). A saved project holding a
+  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
+  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
+  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
+- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
+  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
+  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
+  change.
+
 ### Changed
 
 - **Get data searches within a DBnomics dataset.** Choosing a dataset in the tree, or a dimension, code or series
@@ -415,6 +480,10 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
 
 ### Fixed
 
+- **A penalised fit with no residual degrees of freedom no longer fails.** An elastic net (or another penalised
+  learner) keeping as many coefficients as observations, as in the early windows of a backtest with many regressors,
+  raised `ZeroDivisionError` computing the standard error of the regression; that and the adjusted R-squared are now
+  missing when the residual degrees of freedom are zero or fewer, and the backtest runs.
 - **The quantile-process plot's band uses the summary's critical values.** `QuantileProcess.plot()` drew each
   quantile's band with the normal's critical value while its fits' summaries and `params.interval()` use Student's t
   on the residual degrees of freedom; the band is now each fit's `params.interval(alpha)`, so the plot and the table
@@ -545,18 +614,6 @@ how-to's numbers are unchanged. The At risk dialog's steps saved with the old Gr
   independent quarterly GDP at current prices through `Constraints` (imports with a minus sign) and the fits'
   covariances, keeping every annual value; then chain-linked, where the components no longer add up and the identity
   is refused. See the package README.
-
-### Removed (breaking)
-
-- **`growth_at_risk` and `GrowthAtRisk`, and their recorded call (`pymetrix:growth_at_risk`).** `at_risk` replaces
-  them, with no alias: write `at_risk(data, outcome, regressors, horizons=...)`. A saved project holding a
-  `GrowthAtRisk` result or a recorded `growth_at_risk` call no longer opens it; refit with `at_risk`. The dialog
-  (Estimate → At risk…, formerly Growth at risk…) is now the step `pymetrix:fit_at_risk` (schema 1); steps saved
-  under `pymetrix:fit_growth_at_risk` do not open, and there is no migration of its `predictors` or `growth` fields.
-- **pymetrix-finance: its own `risk.kupiec` and `risk.dynamic_quantile`.** The VaR backtests (`RiskForecast.backtests`)
-  use `kupiec` and `dynamic_quantile` from `pymetrix.extension` (extension API 1.19, additive), which return a
-  `TestResult`, so the next pymetrix-finance needs pymetrix 0.1.0a31 (API 1.19). The backtest table's numbers do not
-  change.
 
 ## 0.1.0a30: a security fix, checks against outside references and users' journeys, and consolidation (18 December 2026)
 
