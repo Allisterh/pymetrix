@@ -292,17 +292,22 @@ def test_the_six_week_bill_includes_the_42_day_cash_management_bills(net, monkey
         asked = urllib.parse.unquote(url)
         if "42-Day" in asked:
             assert "cash_management_bill_cmb:eq:Yes" in asked
+            floors.append(re.search(r"auction_date:gte:([\d-]+)", asked).group(1))
             rows = [{"auction_date": "2024-12-17", "high_investment_rate": "4.301"}]
         else:
             assert "-Week" in asked and "cash_management_bill_cmb:eq:No" in asked
             rows = [{"auction_date": "2025-02-18", "high_investment_rate": "4.299"}]
         return json.dumps({"data": rows, "meta": {"total-pages": 1}}).encode()
 
+    floors: list[str] = []
     monkeypatch.setattr(rates, "_fetch", fetch)
     data = Dataset.read("treasury://auction_6w_bill")
+    assert floors == ["2022-10-01"]  # the irregular 42-day bills before the regular six-week bill are left out
+    Dataset.read("treasury://auction_6w_bill?start=2024-01-01")
+    assert floors[-1] == "2024-01-01"
     assert [str(p) for p in data.frame.index] == ["2024-12-17", "2025-02-18"]
     assert data.frame["auction_6w_bill"].tolist() == [4.301, 4.299]
-    assert "42-day cash management bills" in data.variables["auction_6w_bill"].description
+    assert "From October 2022 to 18 February 2025, the 42-day cash management bills" in data.variables["auction_6w_bill"].description
     Dataset.read("treasury://auction_13w_bill")
     assert "42-Day" not in urllib.parse.unquote(net[-1])
 

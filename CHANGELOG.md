@@ -686,8 +686,8 @@ how-to's numbers are unchanged.
   "IncompatibleFrequency"; it is now a `Y-MAR` year (April to March). `SEMIANNUAL(SEP)` halves (April to September,
   October to March) were dated from January and July, a quarter early.
 - **`treasury://auction_6w_bill` has its history before February 2025.** Fiscal Data files the six-week bill
-  auctions before 18 February 2025 as 42-day cash management bills, which the series left out; they are now read
-  with it (the variable's description says so).
+  auctions from October 2022 to 18 February 2025 as 42-day cash management bills, which the series left out; they
+  are now read with it (the variable's description says so). The irregular 42-day bills before October 2022 are not.
 - **Units of two rates series.** The extrapolation factor of `treasury://lt` was labelled "percent"; it is a
   factor. A `bcrp://` series' units are now the parenthesis in its dataset's title, else the first in its name, not
   the last (`PN38705PM` was "IPC"; it is "índice Dic.2021 = 100").

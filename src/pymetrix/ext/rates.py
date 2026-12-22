@@ -301,6 +301,7 @@ def _auctions() -> dict[str, tuple[str, str, str, str, str, str]]:
 
 
 FISCAL_AUCTIONS = _auctions()
+SIX_WEEK_CMB_FROM = "2022-10-01"  # the regular six-week bill, first as a 42-day cash management bill
 
 
 def _treasury_table(prefix: str) -> tuple[pd.DataFrame, list[str]]:
@@ -412,10 +413,12 @@ def read_treasury(source: str, **kw: Any) -> Dataset:
             filters = [f"security_type:eq:{kind}", f"{by_term}:eq:{term}", f"inflation_index_security:eq:{indexed}",
                        f"floating_rate:eq:{floating}"] + (["cash_management_bill_cmb:eq:No"] if kind == "Bill" else []) + since
             rows = _fiscal_rows("v1/accounting/od/auctions_query", f"auction_date,{field}", filters, "auction_date")
-            if code == "auction_6w_bill":  # before 18 February 2025 the six-week bill was a 42-day cash management bill
+            if code == "auction_6w_bill":  # from October 2022 to 18 February 2025 the six-week bill was a 42-day cash
+                # management bill; the irregular 42-day bills before then are not the series
+                floor = max(str(start or SIX_WEEK_CMB_FROM)[:10], SIX_WEEK_CMB_FROM)
                 rows += _fiscal_rows("v1/accounting/od/auctions_query", f"auction_date,{field}",
-                                     ["security_type:eq:Bill", "security_term:eq:42-Day", "cash_management_bill_cmb:eq:Yes", *since],
-                                     "auction_date")
+                                     ["security_type:eq:Bill", "security_term:eq:42-Day", "cash_management_bill_cmb:eq:Yes",
+                                      f"auction_date:gte:{floor}"], "auction_date")
                 rows.sort(key=lambda r: r["auction_date"])
             rows = [r for r in rows if not np.isnan(_number(r.get(field)))]  # announced, not yet held
             name = _short(code)
@@ -424,7 +427,8 @@ def read_treasury(source: str, **kw: Any) -> Dataset:
                                         "Treasury Securities Auctions Data", code,
                                         description="One value on the date of each auction (reopenings included), the "
                                                     "series' original term; no value between auctions."
-                                                    + (" Before 18 February 2025, the 42-day cash management bills."
+                                                    + (" From October 2022 to 18 February 2025, the 42-day cash management "
+                                                       "bills that stood for it."
                                                        if code == "auction_6w_bill" else ""))
         else:  # a curve's column of a table that is not listed (an older tenor): checked above
             raise SpecificationError(f"treasury:// has no series {code!r}")
