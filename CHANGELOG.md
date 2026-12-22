@@ -571,6 +571,9 @@ how-to's numbers are unchanged.
 
 ### Fixed
 
+- **The stationarity table no longer calls a series stationary with `alpha` below 0.01.** KPSS's p-value stops at
+  0.01 for any statistic beyond the 1% critical value, and `stationarity_table(..., alpha=0.005)` read that 0.01 as
+  not rejecting, so an I(2) series got d = 0. A p-value at the table's floor is now a rejection at any `alpha`.
 - **A FRED series read with an API key carries its seasonal adjustment.** FRED's web service says whether a series
   is seasonally adjusted (SA, SAAR or SSA) or not (NSA), and the series' `adjustment` now follows it; it was always
   `nsa`. Read without a key, FRED's download says nothing of it, so the adjustment stays the default.

@@ -111,6 +111,18 @@ def test_kpss_at_its_tables_top_does_not_reject(panel):
     assert table.frame.loc["w", "KPSS p (d=0)"] == 0.1 and table.codes() == {"w": 1}  # was 3: two differences of white noise
 
 
+def test_kpss_at_its_tables_floor_rejects_below_one_percent(panel):
+    """KPSS's p-value also stops at 0.01 (any statistic beyond the 1% critical value): that is a rejection at any
+    alpha, so with alpha = 0.005 an I(2) series is not called stationary at its level (it was: 0.01 > 0.005)."""
+    from pymetrix.stationarity import _stationary
+
+    assert not _stationary("kpss", 0.9, 0.01, 0.005) and _stationary("kpss", 0.9, 0.012, 0.005)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        table = stationarity_table(panel, ["i2"], alpha=0.005)
+    assert table.frame.loc["i2", "KPSS p (d=0)"] == 0.01 and table.codes() == {"i2": 3}
+
+
 def test_settings_are_checked(panel):
     for kwargs, message in (({"rule": "pp"}, "rule"), ({"trend": "n"}, "trend"), ({"alpha": 1.5}, "alpha"), ({"max_diff": 3}, "max_diff"),
                             ({"names": ["nope"]}, "no series"), ({"names": ["ar"], "log": ["ar"]}, "at or below zero"),
