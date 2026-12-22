@@ -74,6 +74,8 @@ ml = ["scikit-learn>=1.5"]  # 1.5.0 fixes PYSEC-2024-110 (TfidfVectorizer)
 # scikit-learn 1.6; shap 0.48.0 is the first with wheels for every Python pymetrix supports
 lightgbm = ["lightgbm>=4.6", "scikit-learn>=1.5"]
 xgboost = ["xgboost>=2.1.4", "scikit-learn>=1.5"]
+# Bayesian additive regression trees (pymetrix.ext.bart; MIT): not in all until it has been through a release
+bart = ["stochtree>=0.4.5"]
 shap = ["shap>=0.48", "scikit-learn>=1.5"]
 mcp = ["mcp>=2.3"]  # the MCP server for AI assistants (pymetrix-mcp)
 jdemetra = ["pymetrix-seasonal[jdemetra]"]  # TRAMO-SEATS through JDemetra+, in the seasonal plugin (Java 21; pymetrix_seasonal.jdemetra.install() fetches its jars)
@@ -88,7 +90,7 @@ all = ["linearmodels>=6", "arch>=7", "scikit-learn>=1.5", "mcp>=2.3", "openpyxl>
        "pymetrix-seasonal>=0.1.0a1", "pymetrix-eviews>=0.1.0a3", "pymetrix-fiscal>=0.1.0a1",
        "pymetrix-macro>=0.1.0a2", "pymetrix-r>=0.1.0a1", "pymetrix-text>=0.1.0a1"]
 dev = ["pytest>=9.0.3", "pytest-xdist>=3.5", "openpyxl>=3.1", "linearmodels>=6", "arch>=7", "scikit-learn>=1.5", "mcp>=2.3", "python-docx>=1.1",
-       "lightgbm>=4.6", "shap>=0.48",
+       "lightgbm>=4.6", "shap>=0.48", "stochtree>=0.4.5",
        # XGBoost's Linux wheel pulls NVIDIA's NCCL (hundreds of MB) for GPUs the tests never use: xgboost-cpu is the same
        # module without it (Linux and Windows wheels only; macOS's xgboost has no NCCL)
        "xgboost-cpu>=2.1.4; platform_system != 'Darwin'", "xgboost>=2.1.4; platform_system == 'Darwin'"]
@@ -119,7 +121,7 @@ markers = ["timing: a wall-clock check, with generous slack (best of three runs)
            "slow: over about 20 seconds; skipped unless --run-slow or PYMETRIX_SLOW=1 (CI runs them nightly)",
            "macro: uses the DSGE layer (the pymetrix-macro plugin); skipped where the plugin is not installed",
            "without_macro: simulates the pymetrix-macro plugin's absence, so a failure naming the plugin is a failure, not a skip",
-           "network: the test may reach hosts other than this machine (tests/network_guard.py refuses them otherwise); none does today",
+           "network: the test may reach hosts other than this machine (tests/network_guard.py refuses them otherwise); only tests that also need a key, such as FRED_API_KEY",
            "release_gate: an end-to-end workflow run through the commands, its script and a reopened project, which must agree before any release (docs/releasing.md)"]
 
 # Ruff finds bugs here, not style: the rules below are the bug-finding ones (CI's lint job runs `ruff check`; the version
