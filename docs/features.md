@@ -4,7 +4,7 @@ What pymetrix does, area by area, and what is only planned. For the checks behin
 [validation.md](validation.md); for what is missing, [known-gaps.md](known-gaps.md), whose sections follow the same
 areas.
 
-## Status (version 0.1.0a30)
+## Status (version 0.1.0a31)
 
 Each feature carries a proposed maturity tier (for the project lead's approval):
 

@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Heenan
     given-names: Geoffrey
-version: "0.1.0a30"
-date-released: "2026-12-18"
+version: "0.1.0a31"
+date-released: "2026-12-22"
 license: BSD-3-Clause
 repository-code: "https://github.com/GeoffHeenan/pymetrix"
 url: "https://pymetrix.org"

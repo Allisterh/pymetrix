@@ -1,6 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
+
+A release of analysis and data. The main changes, each detailed in its section below:
+
+- **At risk:** growth, inflation and unemployment at risk (`at_risk`, which replaces `growth_at_risk`), on a panel
+  too, with a fitted predictive distribution (`Predictive`), density calibration tests and tail-weighted scores, and
+  the Kupiec and dynamic quantile tests in `pymetrix.stats`.
+- **Forecasting and machine learning:** a horse race of learners and forecasting models, ranked by forecast densities
+  if asked, with tuning, block bootstrap and IMFNow's held-out blocks; anchored and guarded forecast combinations
+  that use only outcomes already published; expanding-window conformal intervals; BART and partial least squares.
+- **Temporal disaggregation and reconciliation:** linear identities among series reconciled together, with bounds,
+  covariances and large problems solved sparsely; intervals and simulated paths; penalised and sparse methods for many
+  indicators; averaging and pseudo-real-time checks; state-space and joint disaggregation. The experimental
+  pymetrix-mixedfreq plugin (not yet on PyPI) adds mixed-frequency BVARs beyond months and quarters, an annual-target
+  DFM and a multi-country BVAR.
+- **Data:** vintages from six real-time databases (Bundesbank, ECB, OECD, ONS, Bank of Canada, Statistics Canada);
+  rates and markets (six connectors) and three emerging-market central banks in Get data; SDMX output from the
+  official-statistics plugin.
+- **The numbers behind the charts:** `plot_data` gives every principal chart's series, unrounded, without drawing it.
+- **For integration:** `pymetrix.capabilities()` and `pymetrix.inspect_project(path)`.
+- **A setup for Windows** for people without Python.
+- **Plugins:** pymetrix-eviews 0.1.0a6, pymetrix-finance 0.1.0a7, pymetrix-fiscal 0.1.0a4 and
+  pymetrix-official-stats 0.1.0a2, each needing pymetrix 0.1.0a31.
 
 **Results that change:** `growth_at_risk` is gone (Removed, below); `at_risk(data, outcome, regressors, ...)` gives
 the same quantile regressions and the same skewed-t fit by default, but the skewed t's quantiles, distribution function

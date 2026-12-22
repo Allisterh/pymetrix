@@ -4,11 +4,11 @@ Draft roadmap for discussion, October 2026.
 
 This roadmap is founder-led until the project has active maintainers beyond the project lead. It is intended to make early review more concrete, not to lock the project into a fixed public plan.
 
-> **Where things stand (18 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
-> the development build 0.1.0a30 is on PyPI as a pre-release (`pip install --pre pymetrix`), with twelve first-party
-> plugins (pymetrix-finance 0.1.0a6; pymetrix-eviews 0.1.0a5; pymetrix-macro and pymetrix-guide 0.1.0a4;
-> pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal 0.1.0a3; pymetrix-ha,
-> pymetrix-official-stats, pymetrix-r and pymetrix-text 0.1.0a1). The first demos have not been scheduled yet.** The three demos, built from a wheel into
+> **Where things stand (22 December 2026): Stage 0 done; the repository is public and open source (BSD-3-Clause);
+> the development build 0.1.0a31 is on PyPI as a pre-release (`pip install --pre pymetrix`), with twelve first-party
+> plugins (pymetrix-finance 0.1.0a7; pymetrix-eviews 0.1.0a6; pymetrix-macro, pymetrix-guide and pymetrix-fiscal
+> 0.1.0a4; pymetrix-labbook, pymetrix-assistant and pymetrix-seasonal 0.1.0a3; pymetrix-official-stats 0.1.0a2;
+> pymetrix-ha, pymetrix-r and pymetrix-text 0.1.0a1). The first demos have not been scheduled yet.** The three demos, built from a wheel into
 > a clean environment, run end to end as notebooks and in the app, and the modelling side is checked against Dynare
 > 6.0 (fs2000, Smets-Wouters). The documentation is published as a site, [docs.pymetrix.org](https://docs.pymetrix.org),
 > with a [design principles](principles.md) page, How do I walkthroughs, API pages by area and a validation register.
@@ -42,6 +42,12 @@ This roadmap is founder-led until the project has active maintainers beyond the 
 >   checks of the live data providers, lint, coverage and tests kept off the network in CI, sixteen consolidation
 >   decisions (one dialog per job, shorter menus, a year as a span's end meaning its last period, the old development
 >   names removed), an update check in the app and a page per public class on the documentation site.
+> - **0.1.0a31** adds analysis and data: at risk (growth, inflation, unemployment, on a panel too) with density
+>   calibration tests, a horse race of learners and forecasting models, anchored and guarded forecast combinations,
+>   BART and partial least squares; temporal disaggregation with constraints, reconciliation, intervals and many
+>   indicators, and the experimental pymetrix-mixedfreq; vintages from six real-time databases; rates and markets and
+>   three emerging-market central banks in Get data; the numbers behind every chart (`plot_data`); SDMX output from
+>   the official-statistics plugin; and a setup for Windows for people without Python.
 >
 > The [changelog](../CHANGELOG.md) has the detail. Decisions already taken are recorded in
 > [GOVERNANCE.md](../GOVERNANCE.md#decided); this page marks them below.

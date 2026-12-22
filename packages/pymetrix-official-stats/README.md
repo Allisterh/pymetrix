@@ -1,7 +1,7 @@
 # pymetrix-official-stats
 
 Official statistics production for [pymetrix](https://github.com/GeoffHeenan/pymetrix): compiling a consumer price
-index (CPI) and quarterly national accounts (QNA), with every step recorded. Experimental, 0.1.0a1, on PyPI:
+index (CPI) and quarterly national accounts (QNA), with every step recorded. Experimental, 0.1.0a2, on PyPI:
 
 ```bash
 python -m pip install "pymetrix[official-stats]"
