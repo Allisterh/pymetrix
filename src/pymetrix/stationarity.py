@@ -183,7 +183,9 @@ def stationarity_table(data: Dataset, names: Sequence[str] | str | None = None, 
     differences; the order of integration d is the fewest differences at which ``rule`` ("kpss": KPSS does not reject;
     "adf": ADF rejects; "both") holds at ``alpha``, and the FRED-MD code follows (logged first for the series in
     ``log``, or every positive series with ``log=True``). ``trend`` ("c" or "ct") is for the levels; differences are
-    tested with a constant. ``span`` limits the periods tested."""
+    tested with a constant. ``span`` limits the periods tested. KPSS uses trunc(3 sqrt(n) / 13) Bartlett lags on the n
+    periods tested, as R's ``forecast::ndiffs`` does, and a KPSS p-value at its table's floor (0.01) rejects at any
+    ``alpha``."""
     from ._capture import fit_provenance
     from .data import Dataset
     from .stats.data_tests import ADF, KPSS

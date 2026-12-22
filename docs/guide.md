@@ -638,6 +638,15 @@ pp = contributions_to_growth(values, prices, method="annual-overlap", year_start
 
 In the dialog it is **Year starts in**, under Advanced. January, the default, is the calendar year.
 
+**Compiling official statistics, and SDMX output.** The plugin pymetrix-official-stats (`pip install
+"pymetrix[official-stats]"`, not in `[all]`) compiles price indices and quarterly national accounts rounds (benchmarking
+by Denton or Cholette-Dagum, and reconciliation with control totals, as in the IMF QNA Manual). With its `[sdmx]`
+extra (pysdmx), `pymetrix_official_stats.sdmx` takes an office's own SDMX data structure and code lists
+(`read_structure`), turns a compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure
+(`validate`) and writes SDMX-CSV 1.0 or 2.0 or SDMX-ML 2.1 or 3.0 for transmission (`write_sdmx`). It is in code only
+for now; the [plugin's README](../packages/pymetrix-official-stats/README.md) has a worked example. Core pymetrix reads
+SDMX (`sdmx://`) and writes none.
+
 ### Samples
 
 ```python
@@ -972,7 +981,13 @@ from `bt.samples`) gives the rows each origin's refit was estimated on, a differ
 kept from the fit (inherited from the dataset's active sample, or overridden by the fit's own span) and the window.
 
 Combination weights (equal, inverse MSE, or regression weights summing to one) are
-estimated in real time: at each origin only from outcomes known by then. With
+estimated in real time: at each origin only from outcomes known by then. For backtests whose origins are periods, a
+target's outcome is known once the origin has reached it. For nowcast backtests (`NowcastBacktest.as_backtest()`),
+whose origins are days, an outcome counts as known from the day after the end of the period `publication_lag` periods
+after its target: with the default 1, a quarter's outcome once the next quarter has ended
+(`combine_forecasts({"dfm": dfm_bt.as_backtest(), "bridge": bridge_bt.as_backtest()}, publication_lag=2)` waits a
+quarter more; in Forecast → Evaluate → Combine forecasts…, the advanced **Publication lag**, shown when a backtest
+chosen has days as origins). With
 non-negative weights the combination's density is the linear pool of the members'
 densities. The tests are also functions in `pymetrix.stats` for any forecasts
 (`mincer_zarnowitz`, `encompassing`, `giacomini_white`, `clark_west`, `christoffersen`,
@@ -2648,6 +2663,11 @@ st = stationarity_table(levels, log=True)                  # or choose them from
 st.codes(); panel = st.apply(levels)                       # keep the codes in the script, so later runs transform the same way
 ```
 
+`stationarity_table` tests each series at its level and at up to `max_diff` differences and takes the fewest at which
+`rule=` holds: `"kpss"` (the default: KPSS does not reject, the rule of R's `forecast::ndiffs` and of IMFNow), `"adf"`
+(ADF rejects) or `"both"`. ADF's lags are chosen by AIC; KPSS's are ndiffs's, trunc(3 sqrt(n) / 13) Bartlett lags on
+the n periods tested, so its decisions match ndiffs's (`data.test("kpss", ...)` keeps statsmodels' automatic lags).
+
 A factor model's `mask` sets chosen periods to missing before EM (a range for every series, a list of periods, or a
 dict per series; a quarter is masked when any of its months is), and `outliers=k` sets values more than k
 interquartile ranges from each series' median to missing (`outlier_method="mad"`: scaled median absolute
@@ -3217,6 +3237,20 @@ fig = (data.plot(["c", "i"])
 - **Checking:** each value is checked by matplotlib when it is set, so `linestyle="dottted"` fails at once, with
   matplotlib's own suggestion.
 - **The data:** styling never changes what is plotted (`fig.data()` is the same).
+
+**The numbers behind a chart.** The principal charts (the surveillance heat map, fan charts, at risk, temporal
+disaggregation, a debt path) give their numbers, unrounded and labelled, without drawing anything:
+
+```python
+gar = at_risk(data, "gy", ["gc", "gy"], horizons=(1, 4))
+plot_kinds(gar)                            # {'distribution': 'plot', 'term_structure': 'plot_term_structure'}
+gar.plot_data("distribution").data         # every series drawn, side by side, by period
+plot_data(gar, "term_structure").to_frame()   # long form, one row per value with its panel, label, role and units
+```
+
+A result saved with `save_result` keeps each chart's data, so `load_result(path).plot_data(kind)` gives the same
+values. The page [The numbers behind the charts](chart-data.md) maps each chart to its accessors (help topic *The
+numbers behind a chart*).
 
 **In the app:** a figure's **Edit… → Style** opens **Figure style**, with tabs for a series, the axes, the legend
 and the size. Each change is recorded as the chain of calls above.
