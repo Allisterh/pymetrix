@@ -211,11 +211,11 @@ GROUPS: dict[str, Group] = {
     "forecast": Group(
         "Forecasting & forecast evaluation",
         modules=("pymetrix.forecasting", "pymetrix.stats.evaluation", "pymetrix.stats.forecast", "pymetrix.stats.signals",
-                 "pymetrix.quantile_risk", "pymetrix.fan_charts"),
+                 "pymetrix.quantile_risk", "pymetrix.fan_charts", "pymetrix.fci"),
         commands=("AdjustRound", "RunBacktest", "CombineForecasts", "CompareBacktests",
                   "CompareManyForecasts", "CompareRounds", "ConditionalForecast", "Forecast", "MakeFanChart", "MakeRound", "RoundRevisions", "SaveRound", "ScoreRound",
                   "SuperiorPredictiveAbility", "FitAtRisk", "BacktestAtRisk", "EvaluateEarlyWarning", "PlotBacktests",
-                  "EvaluateProbabilityForecasts", "DensityCalibration"),
+                  "EvaluateProbabilityForecasts", "DensityCalibration", "BuildPartitions", "BuildGlobalIndex"),
         examples=(Example("Forecast accuracy (RMSE, MAE, bias)", "forecast_accuracy", "topic:forecast-workflow"),
                   Example("Diebold-Mariano test of equal accuracy", "diebold_mariano", "topic:forecast-workflow"),
                   Example("Growth, inflation or unemployment at risk: quantile projections with skewed-t densities",
