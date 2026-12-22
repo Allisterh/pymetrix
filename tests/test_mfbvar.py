@@ -167,4 +167,8 @@ def test_the_specification_is_checked(growth):
         MixedFrequencyBVAR(monthly=("gr",), quarterly=("gy",), prior=SteadyStatePrior(mean={"gr": 2.0}))
     with pytest.raises(MixedFrequencyBVARError, match="months with quarters or years"):
         MixedFrequencyBVAR(monthly=("gr",), quarterly=("gip",)).fit(monthly, monthly)
+    empty = quarterly.frame.copy()
+    empty["gy"] = np.nan  # the refusal names the series with no values
+    with pytest.raises(MixedFrequencyBVARError, match="gy has no values"):
+        MixedFrequencyBVAR(monthly=("gr",), quarterly=("gy",)).fit(Dataset.from_frame(empty), monthly)
     assert issubclass(MixedFrequencyBVARError, PyMetrixError)

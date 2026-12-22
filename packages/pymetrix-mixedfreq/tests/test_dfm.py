@@ -112,3 +112,21 @@ def test_refusals(economy):
     short = Dataset.from_frame(annual.frame.iloc[:3])
     with pytest.raises(DataError, match="too few"):
         AnnualTargetDFM(["gdp"], IND).fit(short, quarterly)
+
+
+def test_refusals_name_the_series_and_the_frequencies(economy):
+    """An indicator or a component with no values, and low-frequency data at the indicators' own frequency, are refused
+    by name before the optimiser starts (they were "the likelihood could not be evaluated at the starting values")."""
+    annual, quarterly, _ = economy
+    q = quarterly.frame.copy()
+    q["x2"] = np.nan
+    with pytest.raises(DataError, match="x2 has no values"):
+        AnnualTargetDFM(["cons", "inv", "gov"], IND, total="gdp").fit(annual, Dataset.from_frame(q))
+    a = annual.frame.copy()
+    a["inv"] = np.nan
+    with pytest.raises(DataError, match="inv has no low-frequency value"):
+        AnnualTargetDFM(["cons", "inv", "gov"], IND).fit(Dataset.from_frame(a), quarterly)
+    same = annual.frame.copy()
+    same.index = pd.period_range("2000Q1", periods=len(same), freq="Q", name="time")
+    with pytest.raises(SpecificationError, match="lower frequency"):
+        AnnualTargetDFM(["gdp"], IND).fit(Dataset.from_frame(same), quarterly)

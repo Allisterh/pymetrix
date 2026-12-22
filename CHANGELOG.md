@@ -679,6 +679,15 @@ how-to's numbers are unchanged.
   against the maximum at 0.391 (log likelihood 1.3e-4 lower), and the DFM's three-component example was 2.9e-4
   short. A second, tightly toleranced run now starts from the first's optimum. Replication checks against R tempdisagg (Chow-Lin, Santos Silva-Cardoso) and
   statsmodels' `DynamicFactorMQ` added (research/mixedfreq-replications.md).
+- **`pymetrix-mixedfreq`: `MultiCountryBVAR` names the countries it leaves out, and refuses mixed frequencies.** A
+  country with no period in which every variable is observed, or too few periods for the lags, was dropped without
+  a word; the summary's notes, the provenance (`left out`), `fit.dropped` and the refusal when fewer than two
+  remain now name each one and why. Countries whose data have different frequencies (one monthly, the others
+  quarterly) were pooled as if their lags meant the same; they are now refused.
+- **`pymetrix-mixedfreq`: `AnnualTargetDFM` refuses empty series and same-frequency data by name.** An indicator or
+  a component with no values in the sample, and low-frequency data at the indicators' own frequency, failed with
+  "the likelihood could not be evaluated at the starting values"; the refusal now names the series or the
+  frequencies. `MixedFrequencyBVAR`'s refusal for a series with no values names it too.
 
 ### Validation
 

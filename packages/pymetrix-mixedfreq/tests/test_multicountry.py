@@ -131,3 +131,24 @@ def test_refusals(panel):
     one = Dataset.from_frame(panel.frame.loc[["C3"]].reset_index(), time="time", entity="country")
     with pytest.raises(DataError, match="two or more"):
         MultiCountryBVAR(V, draws=10, burn=0).fit(one)
+
+
+def test_countries_left_out_are_reported_and_frequencies_must_agree(panel):
+    """A country without a period with every variable observed is left out and named in the summary and the
+    provenance (it was dropped without a word); countries at different frequencies are refused."""
+    frame = panel.frame
+    names = sorted(set(frame.index.get_level_values(0)))
+    data = {n: Dataset.from_frame(frame.xs(n, level=0)) for n in names}
+    empty = data[names[0]].frame.copy()
+    empty["gdp"] = np.nan
+    fit = MultiCountryBVAR(V, lags=1, draws=20, burn=5).fit({**data, names[0]: Dataset.from_frame(empty)})
+    assert names[0] not in fit.countries
+    assert fit.dropped == {names[0]: "no values of gdp"}
+    assert any(names[0] in n and "Left out" in n for n in fit.summary().notes)
+    assert fit.provenance.method["left out"] == {names[0]: "no values of gdp"}
+    with pytest.raises(DataError, match="left out"):
+        MultiCountryBVAR(V, lags=1, draws=20, burn=5).fit({names[0]: Dataset.from_frame(empty), names[1]: data[names[1]]})
+    monthly = data[names[1]].frame.copy()
+    monthly.index = pd.period_range("2000-01", periods=len(monthly), freq="M", name="time")
+    with pytest.raises(SpecificationError, match="different frequencies"):
+        MultiCountryBVAR(V, lags=1, draws=20, burn=5).fit({**data, names[1]: Dataset.from_frame(monthly)})
