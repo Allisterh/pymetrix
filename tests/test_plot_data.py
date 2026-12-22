@@ -315,6 +315,15 @@ def test_saved_result_keeps_the_chart_data(tmp_path, name, request):
     assert plot_data(saved).kind == saved.plot_kinds[0]
 
 
+def test_saved_result_refuses_options_rather_than_ignoring_them(tmp_path, fan):
+    """A saved chart is the one drawn with no options: plot_data(saved, history=2) is refused, not the whole fan."""
+    from pymetrix.errors import SpecificationError
+
+    saved = load_result(save_result(fan, tmp_path / "fan.pymxr"))
+    with pytest.raises(SpecificationError, match="history"):
+        plot_data(saved, "fan", history=2)
+
+
 def test_saved_debt_path_keeps_its_charts(tmp_path, debt_path):
     saved = load_result(save_result(debt_path, tmp_path / "dsa.pymxr"))
     assert saved.plot_kinds == ["path", "decomposition", "financing"]

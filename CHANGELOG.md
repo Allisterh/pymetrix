@@ -17,7 +17,8 @@
   debt path (`"path"`, `"decomposition"`, `"financing"`; with pymetrix 0.1.0a31 or later). `plot_data(result, kind)`
   and `plot_kinds(result)` do the same for any result with `plot` and `plot_*` methods. `save_result` keeps each
   chart's data in the `.pymxr` file (`charts/`), so `load_result(path).plot_data(kind)` gives the same values,
-  labels, units and provenance; a result made from confidential data exports a provenance that names no rows.
+  labels, units and provenance (a saved chart is the one drawn with no options: `plot_data(saved, kind, history=2)`
+  is refused rather than ignored); a result made from confidential data exports a provenance that names no rows.
   `Figure.columns_drawn()` is what `Figure.data()` and `plot_data` share; a fan's bands record their `coverage`
   (`Band.coverage`). The page *The numbers behind the charts* (`docs/chart-data.md`) maps each figure to its
   accessors; help topic *The numbers behind a chart*. Issue #23.
