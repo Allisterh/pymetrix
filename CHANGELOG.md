@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Results that change:** Johansen tests with no lagged differences (`johansen(..., lags=0)`, `Dataset.johansen`, the
+Johansen dialog with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
+levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
+Lags of 1 or more give the same results as before.
+
 ### Added
 
 - **A replication gallery** ([replications](docs/replications.md)): nine published results reproduced end to end, each
@@ -24,6 +29,15 @@
 
 ### Fixed
 
+- **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,
+  statsmodels' `coint_johansen` (`k_ar_diff=0`) regresses the differences on the levels at t rather than t - 1, so
+  `johansen(..., lags=0)`, `Dataset.johansen(..., lags=0)`, the Johansen dialog with lags 0 and the rank selection of
+  `VECM(..., lags=0, rank="trace" or "maxeig")` gave statistics that are not Johansen's. pymetrix now computes that
+  case itself, with Y(t-1); the statistics agree with a hand computation from Johansen (1988) and with the
+  likelihoods of statsmodels' VECM at each rank. On the Danish money data with a constant, the trace statistic for
+  r0 = 0 is 54.80 where it was 54.86, and for r0 = 1 25.02 where it was 27.17. Projects and recorded steps with such
+  a test replay with the corrected statistics (and a VECM's rank can change with them). Lags of 1 or more are
+  unchanged and still computed by statsmodels.
 - The Markov-switching summary called the AR lags switching when statsmodels' `switching_ar` was turned off
   (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
 

@@ -130,7 +130,8 @@ FISHER_ADF = AdapterSpec(
 
 JOHANSEN = AdapterSpec(
     "statsmodels.tsa.vector_ar.vecm.coint_johansen", "statsmodels", {"the variables": "endog"},
-    (Option("variables", None, "the series pymetrix takes from the dataset"), Option("lags", "k_ar_diff"),
+    (Option("variables", None, "the series pymetrix takes from the dataset"),
+     Option("lags", "k_ar_diff", "0: pymetrix computes the statistics, with the levels lagged once"),
      Option("det_order", "det_order", "-1 none, 0 constant, 1 linear trend"),
      Option("signif", None, "picks the tabulated critical values that choose the rank"),
      Option("seasons", None, "centred seasonal dummies: with them pymetrix computes the statistics"),

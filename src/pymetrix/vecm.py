@@ -103,8 +103,10 @@ def johansen(data: Dataset, variables: Sequence[str], lags: int = 1, det_order: 
     position of the first row in the seasonal cycle (0 to seasons - 1). Centred dummies do not change the asymptotic
     distributions, so the critical values are those without them (Johansen 1995, section 5.7).
     ``restricted_constant``: the constant only inside the cointegrating relations (Johansen's case 2, ``det_order``
-    0), with Osterwald-Lenum's (1992) Table 1* critical values, for up to 11 variables. With either option pymetrix
-    computes the statistics itself (the reduced-rank regression of Johansen 1988); without them statsmodels does."""
+    0), with Osterwald-Lenum's (1992) Table 1* critical values, for up to 11 variables. With either option, or with
+    ``lags=0``, pymetrix computes the statistics itself (the reduced-rank regression of Johansen 1988); otherwise
+    statsmodels does. (statsmodels' ``coint_johansen`` with no lagged differences regresses the differences on the
+    current levels, Y_t, rather than the lagged levels, Y_t-1.)"""
     endog, _, _, index = _frame(variables, data, span)
     return _johansen(data, variables, endog, index, lags, det_order, signif, span, seasons=seasons,
                      first_season=first_season, restricted_constant=restricted_constant)
@@ -198,7 +200,8 @@ def _johansen(data: Dataset, variables: Sequence[str], endog: np.ndarray, index:
         raise SpecificationError("seasons must be 0 (none) or the number of seasons, 2 or more")
     if restricted_constant and det_order != 0:
         raise SpecificationError("a restricted constant (case 2) needs det_order 0: it replaces the unrestricted constant")
-    own = bool(seasons) or restricted_constant
+    # statsmodels' coint_johansen with k_ar_diff=0 takes the levels at t rather than t - 1: pymetrix computes that case
+    own = bool(seasons) or restricted_constant or lags == 0
     if own:
         with statsmodels_adapter.ADAPTER.run(statsmodels_adapter.JOHANSEN) as run:  # records the versions; pymetrix computes
             res = _reduced_rank(np.asarray(endog, float), lags, det_order, seasons, first_season, restricted_constant)
@@ -237,6 +240,8 @@ def _johansen(data: Dataset, variables: Sequence[str], endog: np.ndarray, index:
     if own:
         spec.update({"seasons": seasons, "first_season": first_season, "restricted_constant": restricted_constant,
                      "computed by": "pymetrix (reduced-rank regression)"})
+        if not (seasons or restricted_constant):  # lags=0 alone: the arguments are what they were
+            spec = {k: v for k, v in spec.items() if k not in ("seasons", "first_season", "restricted_constant")}
     prov = _backend_provenance(data, variables, index, lags + 1, span, {"test": "johansen", "settings": spec}, run.record)
     return JohansenResult(table, r_trace, r_max, np.real(np.asarray(res.eig)), signif, prov)  # NumPy 2.5: complex, zero imaginary part
 

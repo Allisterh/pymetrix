@@ -150,7 +150,7 @@ can be fetched from NIST.
 | Phillips-Perron, DF-GLS, variance ratio, Zivot-Andrews | arch (wrapped) | default |
 | Phillips-Ouliaris Zt and Za | the formulas of Phillips and Ouliaris (1990), coded in the test; arch (wrapped), whose version the details record | 1e-10 |
 | Johansen trace and maximum eigenvalue | statsmodels (wrapped) | default |
-| Johansen with centred seasonal dummies or a restricted constant (computed by pymetrix) | without the options, statsmodels' `coint_johansen` (det_order −1, 0, 1; lags 1 to 3); with them, R urca 1.3.4 `ca.jo` (`season=4`, `ecdet="const"` and `"none"`) on the Danish money data; case 2's critical values, Osterwald-Lenum (1992) Table 1* | 1e-8 |
+| Johansen with centred seasonal dummies, a restricted constant or no lagged differences (computed by pymetrix) | lags=0: a hand computation in R from Johansen (1988) and statsmodels' VECM likelihoods at each rank; without the options, statsmodels' `coint_johansen` (det_order −1, 0, 1; lags 1 to 3); with them, R urca 1.3.4 `ca.jo` (`season=4`, `ecdet="const"` and `"none"`) on the Danish money data; case 2's critical values, Osterwald-Lenum (1992) Table 1* | 1e-8 |
 | Levin-Lin-Chu | gretl 2026b `levinlin`: 10 cases, T = 27 to 120, every trend option | 1e-5 |
 | Im-Pesaran-Shin t-bar | gretl 2026b `adf` on a panel | 1e-5 |
 | Im-Pesaran-Shin W t-bar (moments simulated, not tabled) | gretl 2026b | within simulation error (about 0.01) |

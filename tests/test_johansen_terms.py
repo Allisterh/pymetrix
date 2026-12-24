@@ -141,3 +141,55 @@ def test_the_dialogs_record_and_replay_the_options(data):
     exec(script, ns)
     assert np.allclose(ns["johansen_result"].eigenvalues, URCA_CONST["eigenvalues"], atol=1e-10)
     assert ns["vecm"].rank == session["vecm"].rank == 1
+
+
+# lags=0: Johansen's statistics by hand in base R (R 4, no packages): R0 = dY_t and R1 = Y_t-1, each demeaned for a
+# constant, then the eigenvalues of S11^-1 S10 S00^-1 S01 (urca's ca.jo needs K >= 2, so it cannot be used here)
+R_LAGS0 = {
+    -1: {"eigenvalues": [0.299414790887, 0.175287210306, 0.148558087948, 0.016045461495],
+         "trace": [39.1801833235, 19.9648621935, 9.5579774975, 0.8734815200],
+         "maxeig": [19.2153211300, 10.4068846961, 8.6844959775, 0.8734815200]},
+    0: {"eigenvalues": [0.423967117024, 0.242871997076, 0.161696995239, 0.008637675001],
+        "trace": [54.8026742419, 25.0167855455, 9.9927463821, 0.4684605805],
+        "maxeig": [29.7858886965, 15.0240391633, 9.5242858017, 0.4684605805]},
+}
+
+
+@pytest.mark.reference("johansen", ref="hand computation in R (Johansen 1988), lags=0",
+                       what="eigenvalues, trace and max-eig with no lagged differences (the levels lagged once), det_order -1 and 0",
+                       tol="1e-8")
+@pytest.mark.parametrize("det_order", [-1, 0])
+def test_no_lagged_differences_use_the_lagged_levels(data, det_order):
+    result = johansen(data, VARIABLES, lags=0, det_order=det_order)
+    table = result.table.to_frame()
+    ref = R_LAGS0[det_order]
+    assert np.allclose(result.eigenvalues, ref["eigenvalues"], atol=1e-10)
+    assert np.allclose(table["trace"], ref["trace"], atol=1e-8) and np.allclose(table["max-eig"], ref["maxeig"], atol=1e-8)
+    assert result.provenance.method["settings"]["computed by"] == "pymetrix (reduced-rank regression)"
+
+
+@pytest.mark.reference("johansen", ref="statsmodels VECM log likelihoods at each rank (lags=0, deterministic='co')",
+                       what="eigenvalues with no lagged differences: 2 (logL(r) - logL(r - 1)) = -T ln(1 - lambda_r)",
+                       tol="1e-8")
+def test_no_lagged_differences_match_the_vecm_likelihoods(frame, data):
+    from statsmodels.tsa.vector_ar.vecm import VECM as SMVECM
+
+    y = frame[VARIABLES].to_numpy()
+    dy = np.diff(y, axis=0)
+    T, K = dy.shape
+    e = dy - dy.mean(axis=0)
+    loglike = [-T / 2 * (K * np.log(2 * np.pi) + np.log(np.linalg.det(e.T @ e / T)) + K)]  # rank 0: a constant only
+    loglike += [SMVECM(y, k_ar_diff=0, coint_rank=r, deterministic="co").fit().llf for r in range(1, K + 1)]
+    implied = [1 - np.exp(-2 * (loglike[r] - loglike[r - 1]) / T) for r in range(1, K + 1)]
+    assert np.allclose(johansen(data, VARIABLES, lags=0).eigenvalues, implied, atol=1e-8)
+
+
+def test_no_lagged_differences_in_the_dialog_and_the_vecm(data):
+    session = Session()
+    session.objects["data"] = data
+    session.run(Johansen("lrm, lry, ibo, ide", lags=0))
+    assert np.allclose(session["johansen_result"].table.to_frame()["trace"], R_LAGS0[0]["trace"], atol=1e-8)
+    test = VECM(VARIABLES, lags=0, rank="trace").johansen(data)
+    assert np.allclose(test.table.to_frame()["trace"], R_LAGS0[0]["trace"], atol=1e-8)
+    fitted = VECM(VARIABLES, lags=0, rank="trace").fit(data)
+    assert fitted.rank == test.rank_trace
