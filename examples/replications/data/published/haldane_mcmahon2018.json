@@ -1,0 +1,31 @@
+{
+  "paper": "Haldane, A. and McMahon, M. (2018), Central bank communications and the general public, AEA Papers and Proceedings 108, 578-583",
+  "where": "the authors' final manuscript as posted on McMahon's website (mcmahonecon.com, HaldaneMcMahon_FinalManuscript-1.pdf); not checked against the AEA's printed pages. Section III: the Flesch-Kincaid grade of the November 2017 layered content and of the Monetary Policy Summary. Table 1, columns (1) to (4): the coefficients on knowledge and satisfaction, the observations and the R-squared (column (5), credibility in 2017, uses a question the published survey file does not have; the constants depend on the categories left out, which the paper does not give)",
+  "units": "grades (years of schooling); coefficients in percentage points of expected inflation (columns 1-3) and points of satisfaction (column 4)",
+  "printed_decimals": {"fk_layered": 1, "fk_mps": 1,
+                       "c1_knowledge": 3, "c1_satisfaction": 2, "c1_observations": 0, "c1_r_squared": 3,
+                       "c2_knowledge": 3, "c2_satisfaction": 2, "c2_observations": 0, "c2_r_squared": 3,
+                       "c3_knowledge": 3, "c3_satisfaction": 2, "c3_observations": 0, "c3_r_squared": 3,
+                       "c4_knowledge": 2, "c4_observations": 0, "c4_r_squared": 3},
+  "values": {
+    "fk_layered": 7.8,
+    "fk_mps": 13.4,
+    "c1_knowledge": -0.032, "c1_satisfaction": -0.14, "c1_observations": 52146, "c1_r_squared": 0.081,
+    "c2_knowledge": -0.068, "c2_satisfaction": -0.19, "c2_observations": 24168, "c2_r_squared": 0.057,
+    "c3_knowledge": -0.066, "c3_satisfaction": -0.22, "c3_observations": 21533, "c3_r_squared": 0.044,
+    "c4_knowledge": 0.12, "c4_observations": 58730, "c4_r_squared": 0.118
+  },
+  "documented_differences": {
+    "why": "The paper names neither the readability tool nor the exact text scored, and the Bank's pages have been edited since (last updated 2023). Its knowledge index, sample rules and expectation scale are not given: examples/replications/haldane_mcmahon.py states the assumptions used here, and the survey file is the Bank's current release, not the 2017 one. So these are pymetrix's numbers under those assumptions, pinned so that a change shows, not a match.",
+    "readability": {
+      "pymetrix-text's counters": {"fk_layered": 7.95, "fk_mps": 15.16},
+      "textstat's sentences, pyphen's syllables": {"fk_layered": 6.65, "fk_mps": 13.20}
+    },
+    "table1": {
+      "c1_knowledge": -0.0400, "c1_satisfaction": -0.1963, "c1_observations": 58537, "c1_r_squared": 0.1021,
+      "c2_knowledge": -0.0681, "c2_satisfaction": -0.2399, "c2_observations": 28671, "c2_r_squared": 0.0688,
+      "c3_knowledge": -0.0642, "c3_satisfaction": -0.2600, "c3_observations": 25663, "c3_r_squared": 0.0479,
+      "c4_knowledge": 0.0961, "c4_observations": 65840, "c4_r_squared": 0.1104
+    }
+  }
+}

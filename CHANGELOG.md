@@ -9,14 +9,18 @@ Lags of 1 or more give the same results as before.
 
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): nine published results reproduced end to end, each
+- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
   a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
   numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
   Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
   yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
   (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
-  Smets and Wouters (2007) against Dynare. One documented difference: the Fed's 2017Q3 balanced-approach
-  prescription (0.022, a data vintage).
+  Smets and Wouters (2007) against Dynare, and, in part, Haldane and McMahon's (2018) readability grades and survey
+  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
+  Attitudes Survey). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage),
+  and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
+  each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
+  published signs, two of them within 0.003.
 - **Johansen tests with centred seasonal dummies and a restricted constant.** `johansen(..., seasons=4,
   first_season=0, restricted_constant=True)` (and `Dataset.johansen`) include centred seasonal dummies and put the
   constant inside the cointegrating relations (case 2), with Osterwald-Lenum's (1992) Table 1* critical values for

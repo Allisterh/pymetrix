@@ -707,6 +707,7 @@ The [replication gallery](replications.md) reproduces nine published results end
 | Johansen and Juselius (1990), Danish money demand | `VECM`, `johansen` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); trace statistics (seasonal dummies, restricted constant) within 0.015 of those the published eigenvalues imply |
 | IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
 | Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
+| Haldane and McMahon (2018), readability and Table 1 (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
 
 ## Results that look wrong but are not
 

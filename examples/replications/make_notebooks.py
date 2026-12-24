@@ -597,6 +597,80 @@ posterior mode, standard errors, Laplace density and Metropolis-Hastings posteri
 ], network=True)
 
 
+# -- Haldane and McMahon (2018) ---------------------------------------------------------------------------------------
+
+notebook("haldane_mcmahon_2018", "Haldane and McMahon (2018): central bank communication and the public", [
+    ("md", """\
+# Haldane and McMahon (2018): central bank communication and the public
+
+Haldane, A. and McMahon, M. (2018), "Central bank communications and the general public", *AEA Papers and
+Proceedings* 108, 578-583. The numbers are from the authors' final manuscript (on McMahon's website), not checked
+against the printed pages.
+
+The paper argues that central banks' communication has largely missed the general public. Two of its pieces of
+evidence can be redone from public material: how hard the Bank of England's November 2017 documents are to read
+(Flesch-Kincaid grades), and regressions on the Bank's Inflation Attitudes Survey linking what people know about the
+monetary policy institutions, how satisfied they are with the Bank, and how far their inflation expectations are from
+the 2% target (Table 1, columns 1 to 4). Its experiment (Table 2) used a private survey and cannot be redone.
+
+**A partial replication.** The paper names neither its readability tool nor the exact text it scored, and does not
+give the rules behind its knowledge index, its samples or its expectation scale. So this notebook states its own
+choices (in `haldane_mcmahon.py`) and records the results as documented differences, not matches.
+
+**Data.** The Bank of England's pages and its survey file (the individual responses, current release), **fetched by
+the notebook** into `~/.cache/pymetrix/replications/haldane_mcmahon/` and not kept here: the Bank's terms are not an
+open licence. The test (`tests/test_replication_haldane_mcmahon.py`) reads them from there and is skipped without them.
+
+**In pymetrix.** `pymetrix_text.complexity` for the grades; `Equation(...).fit(data, method=OLS(cov="white"))` for
+the regressions."""),
+    ("code", SETUP + """
+import haldane_mcmahon as hm
+
+folder = hm.fetch()
+pub = published("haldane_mcmahon2018")
+texts = hm.texts(folder)
+{name: f"{len(paras)} paragraphs, {sum(len(p.split()) for p in paras)} words" for name, paras in texts.items()}"""),
+    ("md", """\
+**Readability.** In November 2017 the Bank added a plain-language layer to its Inflation Report (the "Visual
+summary"); the paper scores it at grade 7.8 against 13.4 for the Monetary Policy Summary. The text scored here is each
+page's visible paragraphs, without headings, chart captions, the quotation or the site's navigation (the summary page
+also holds a hidden paragraph from another quarter, left out). Both readability formulas depend on how sentences and
+syllables are counted, so the grades are given by pymetrix-text's own counters and by textstat's sentence rules with
+pyphen's syllables:"""),
+    ("code", """\
+grades = hm.readability(folder)
+grades"""),
+    ("code", """\
+fk = grades.xs("flesch_kincaid", axis=1, level=1)
+published_fk = {"layered content": pub["values"]["fk_layered"], "Monetary Policy Summary": pub["values"]["fk_mps"]}
+pd.concat({counters: compare(published_fk, fk[counters].to_dict())[["published", "pymetrix", "difference"]]
+           for counters in fk.columns}, axis=1)"""),
+    ("md", """\
+Each document comes within a quarter of a grade of its published score, but under different counters: the layered
+content under the plugin's own, the Monetary Policy Summary under textstat's and pyphen's. The paper's conclusion holds
+either way: the new layer reads five to seven grades easier, around the level of a political speech rather than of a
+university text. The Bank's pages have been edited since 2017 (the summary page was last updated in 2023), another
+reason not to expect the published decimals.
+
+**Table 1.** The survey asks, in February each year, three questions about who sets interest rates and what the
+Monetary Policy Committee is. `hm.survey` builds a knowledge score from 0 to 6 from them (2 points for a full answer,
+1 for a partly right one), turns satisfaction round so that 5 is most satisfied, and measures expectations by the
+distance of the Bank's bucket midpoints (its wider scale) from 2%, with demographic categories and year effects:"""),
+    ("code", """\
+frame = hm.survey(folder)
+results = hm.table1(frame)
+ours = {f"c{column[1]}_{name}": value for column, row in results.items() for name, value in row.items() if name != "constant"}
+table1 = {k: v for k, v in pub["values"].items() if k.startswith("c")}
+compare(table1, ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every coefficient has the paper's sign: people who know more about the institutions, and those more satisfied with
+the Bank, expect inflation closer to the target, and knowledge goes with satisfaction. The knowledge coefficients for
+two- and five-year expectations come within 0.003 of the published ones; the others, the samples (larger here) and the
+fit differ, as they would if the paper's index, sample rules or data release differ from these. Column (5),
+credibility in 2017, needs a question that the published survey file does not have."""),
+], network=True)
+
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()
