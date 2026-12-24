@@ -535,6 +535,62 @@ MacKinnon, Haug and Michelis 1999), which pymetrix does not tabulate."""),
 ])
 
 
+# -- Smets and Wouters (2007) ---------------------------------------------------------------------------------------
+
+notebook("smets_wouters_2007", "Smets and Wouters (2007): a medium-scale DSGE model of the US", [
+    ("md", """\
+# Smets and Wouters (2007): a medium-scale DSGE model of the US
+
+Smets, F. and Wouters, R. (2007), "Shocks and frictions in US business cycles: a Bayesian DSGE approach", *American
+Economic Review* 97(3), 586-606.
+
+The model has sticky prices and wages with indexation, habits, investment adjustment costs, variable capacity
+utilisation and seven shocks, estimated by Bayesian methods on seven US quarterly series, 1966Q1-2004Q4.
+
+**Reference.** Dynare 6.0's output for the same model, data and priors, recorded (numbers only) in
+`tests/fixtures/dynare-sw2007.json`: Dynare's log posterior at the mode in the replication files and at Dynare's
+own mode, and its decision rules. Dynare is the program the paper's replication files are written for, so this
+checks pymetrix's reading of the model file, its solution and its likelihood against the reference implementation;
+the paper's tables print posterior modes and means to two decimals, which this notebook does not compare.
+
+**Data.** The model, data and mode files are Johannes Pfeifer's Dynare replication (github.com/JohannesPfeifer/
+DSGE_mod, GPL), which may not be kept in this repository. This notebook downloads them, at the commit Dynare's
+numbers were recorded with, into `~/.cache/pymetrix/replications/sw2007/`; its test reads them from there and is
+skipped when they are absent.
+
+**In pymetrix.** `read_mod` reads the Dynare file (model, priors, observables, estimation options and data);
+`log_posterior` evaluates the posterior kernel, the likelihood with Dynare's presample and initialisation."""),
+    ("code", SETUP + """
+import json
+import urllib.request
+
+from gallery import CACHE
+
+reference = json.loads((DATA.parents[2] / "tests" / "fixtures" / "dynare-sw2007.json").read_text(encoding="utf-8"))
+folder = CACHE / "sw2007"
+folder.mkdir(parents=True, exist_ok=True)
+base = f"https://raw.githubusercontent.com/JohannesPfeifer/DSGE_mod/{reference['source']['commit']}/Smets_Wouters_2007"
+for name in ("Smets_Wouters_2007.mod", "usmodel_data.mat", "usmodel_mode.mat"):
+    if not (folder / name).exists():
+        with urllib.request.urlopen(f"{base}/{name}", timeout=60) as response:
+            (folder / name).write_bytes(response.read())
+sw = pmx.read_mod(folder / "Smets_Wouters_2007.mod")"""),
+    ("code", """\
+at, mode = reference["at_published_mode"], reference["mode"]
+ours = {"log posterior at the replication files' mode": sw.log_posterior(at["posterior_mode"]),
+        "log posterior at Dynare's mode": sw.log_posterior(mode["posterior_mode"])}
+dynare = {"log posterior at the replication files' mode": at["log_posterior_at_mode"],
+          "log posterior at Dynare's mode": mode["log_posterior_at_mode"]}
+pd.set_option("display.float_format", lambda v: f"{v:.6f}")
+compare(dynare, ours, label="Dynare 6.0")"""),
+    ("md", """\
+Dynare prints the first value to three decimals; pymetrix agrees to that, and to 1e-9 at Dynare's own mode (recorded
+to full precision). The plugin's tests (`packages/pymetrix-macro/tests/test_dynare_sw2007.py`) also check the
+decision rules and steady state to 1e-10, the posterior at sixteen points, and, in the slow suite, pymetrix's own
+posterior mode, standard errors, Laplace density and Metropolis-Hastings posterior against Dynare's."""),
+], network=True)
+
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()

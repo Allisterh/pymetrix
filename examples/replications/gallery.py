@@ -22,15 +22,20 @@ def published(name: str) -> dict:
     return json.loads((DATA / "published" / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def compare(values: dict, ours: dict, decimals: int | dict | None = None) -> pd.DataFrame:
+def compare(values: dict, ours: dict, decimals: int | dict | None = None, label: str = "published") -> pd.DataFrame:
     """Published value, pymetrix's value and the difference, one row per name in ``values``; ``decimals`` (a number,
-    or one per name) rounds pymetrix's value as the paper printed it, in the column "pymetrix (as printed)"."""
+    or one per name) rounds pymetrix's value as the paper printed it, in the column "pymetrix (as printed)". ``label`` names the reference's column."""
     rows = []
     for name, value in values.items():
         mine = float(ours[name])
-        row = {"published": value, "pymetrix": mine, "difference": mine - value}
+        row = {label: value, "pymetrix": mine, "difference": mine - value}
         if decimals is not None:
             d = decimals.get(name) if isinstance(decimals, dict) else decimals
             row["pymetrix (as printed)"] = round(mine, d)
         rows.append(pd.Series(row, name=name))
     return pd.DataFrame(rows)
+
+
+# Files that may not be kept in this repository (licences that do not allow it, such as the GPL replication files of
+# Smets and Wouters 2007), fetched by the notebooks that need them and read from here by their tests
+CACHE = Path.home() / ".cache" / "pymetrix" / "replications"
