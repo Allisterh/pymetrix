@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A replication gallery** ([replications](docs/replications.md)): nine published results reproduced end to end, each
+  a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
+  numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
+  Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
+  yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
+  (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
+  Smets and Wouters (2007) against Dynare. Two documented differences: the Fed's 2017Q3 balanced-approach
+  prescription (0.022, a data vintage), and the Johansen rank test, which has no seasonal dummies or restricted
+  constant (see known gaps).
+
+### Fixed
+
+- The Markov-switching summary called the AR lags switching when statsmodels' `switching_ar` was turned off
+  (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
+
 ## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
 
 A release of analysis and data. The main changes, each detailed in its section below:

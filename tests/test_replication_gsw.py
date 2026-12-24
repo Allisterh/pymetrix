@@ -41,7 +41,7 @@ def _published(row, kind, n):
     return row[[f"{kind}{k:02d}" for k in n]].to_numpy(float)
 
 
-@pytest.mark.reference("yield_curve", ref="Published: Federal Reserve Board, the GSW (2007) Treasury yield curve (feds200628.csv)",
+@pytest.mark.reference("pymetrix_finance.yield_curve", ref="Published: Federal Reserve Board, the GSW (2007) Treasury yield curve (feds200628.csv)",
                        what="zero-coupon yields, instantaneous forwards and par yields from the published Svensson parameters, ten days 1961-2026",
                        tol="5e-5 (half a unit in the fourth, last published decimal)")
 @pytest.mark.parametrize("day", DAYS)
@@ -57,7 +57,7 @@ def test_the_published_curves_from_the_published_parameters(day):
     assert np.abs(par - _published(row, "SVENPY", n)).max() <= 5e-5
 
 
-@pytest.mark.reference("yield_curve", ref="Published: Federal Reserve Board, the GSW (2007) Treasury yield curve (feds200628.csv)",
+@pytest.mark.reference("pymetrix_finance.yield_curve", ref="Published: Federal Reserve Board, the GSW (2007) Treasury yield curve (feds200628.csv)",
                        what="the Svensson (Nelson-Siegel before 1980) factors fitted to the published yields with the published decays",
                        tol="1e-3 where TAU2 / TAU1 > 1.05; fitted yields 1.5e-4")
 @pytest.mark.parametrize("day", DAYS)

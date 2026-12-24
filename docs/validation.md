@@ -689,6 +689,24 @@ of the last warmup window for 36 parameters, is noisy (a longer warmup should he
 mode misstates some parameters' spread. On the template about one draw in ten ends a trajectory at the edge of
 determinacy (counted as a divergence; the posterior there is zero, and the means agree with Metropolis-Hastings's).
 
+## Replications of published results
+
+The [replication gallery](replications.md) reproduces nine published results end to end, each with a notebook in
+`examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
+(or name the program, where the reference is Dynare or R):
+
+| Replication | Method | Agreement |
+| --- | --- | --- |
+| Hamilton (1989), Table I; Hansen (1992), Table II | `MarkovSwitching` | 0.0012; Hansen's printed digits (half a unit in the third decimal), log likelihood included |
+| Durbin and Koopman (2012), the Nile | `UnobservedComponents` | the printed variances (half a unit in the last decimal) |
+| Gürkaynak, Sack and Wright (2007), the Board's yield curve, ten days | finance `yield_curve` | yields, forwards and par yields 5e-5 (the published four decimals) |
+| Federal Reserve Board (2018), policy rules | `policy_rules` | 0.01 (two published decimals); one documented difference of 0.022 (2017Q3, balanced approach) |
+| Card (1995) as Wooldridge's Example 15.4; R | `IV`, `OLS` | the printed three decimals; R's seven |
+| Zellner (1962) as Theil (1971) prints it | `SUR`, `OLS` | the printed four decimals, all 24 numbers |
+| Johansen and Juselius (1990), Danish money demand | `VECM` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); the rank test's specification a documented difference |
+| IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
+| Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
+
 ## Results that look wrong but are not
 
 Two outputs of the modelling demos surprise people:
