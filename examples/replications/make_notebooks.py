@@ -521,17 +521,23 @@ ln(1 - lambda) over the smaller eigenvalues:"""),
 trace = pd.Series({f"r <= {r}": 2 * (loglike[4] - loglike[r]) for r in range(4)}, name="trace")
 trace"""),
     ("md", """\
-**A documented difference: pymetrix's own rank test.** `VECM(rank="trace")` and `johansen(...)` test the rank with
-statsmodels' Johansen procedure, which has no seasonal dummies and no constant restricted to the relation (the
-summary says the test leaves the dummies out). On these data it gives different statistics, though the same
-conclusion, one relation:"""),
+**The rank test in the paper's model.** `johansen(..., seasons=4, restricted_constant=True)` includes the centred
+seasonal dummies and puts the constant inside the relations, with Osterwald-Lenum's (1992) critical values for that
+case (Table 1*). Its trace statistics are those above, and they are compared with the ones implied by the published
+eigenvalues (rounding to four decimals moves them by up to about 0.01):"""),
+    ("code", """\
+test = pmx.johansen(data, variables, lags=1, seasons=4, restricted_constant=True)
+print(test)
+lam = np.array([pub["values"][f"eigenvalue{r}"] for r in range(1, 5)])
+implied = {f"trace r0 = {r}": -T * np.log(1 - lam[r:]).sum() for r in range(4)}
+compare(implied, dict(zip(implied, test.table.to_frame()["trace"])), label="implied by the published eigenvalues")"""),
+    ("md", """\
+At 5% the trace test does not reject r = 0 (49.14 against 53.12) while the maximum-eigenvalue test chooses one
+relation (30.09 against 28.14), the paper's conclusion. `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the
+rank with the same test. Without `seasons` and `restricted_constant` (the
+defaults) the test is statsmodels', with an unrestricted constant and no dummies, and its statistics differ:"""),
     ("code", """\
 print(pmx.johansen(data, variables, lags=1, det_order=0))"""),
-    ("md", """\
-So the gallery checks the estimation, whose likelihoods reproduce the paper's eigenvalues, and records the rank
-test's specification as a gap: to test the rank in JJ's model, compute the trace statistics from the fits at each
-rank, as above, and compare them with critical values for a restricted constant (Johansen and Juselius's Table A2 or
-MacKinnon, Haug and Michelis 1999), which pymetrix does not tabulate."""),
 ])
 
 

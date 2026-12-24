@@ -298,11 +298,6 @@ blocking you, say so: that is how priorities get set.
 
 ## Time series and macro
 
-- **The Johansen rank test** (`johansen`, `VECM(rank="trace")`) is statsmodels' and has no seasonal dummies and no
-  constant restricted to the cointegrating relations, though the VECM itself takes both (`seasons=`,
-  `deterministic="ci"`): with them, the trace statistics follow from the fits' log likelihoods at each rank (the
-  [replication gallery](replications.md)'s Johansen and Juselius notebook shows how), with critical values from the
-  literature.
 - **Surveillance heatmaps and k-means:** the heatmap takes time series, not a panel (take one entity first); a release
   calendar (`calendar=`) dates only the lower-frequency readings under `fill="latest"` (a series at the heatmap's own
   frequency is shown in its own period, as before); a window longer than a series' history leaves it blank rather than shortening the window; the

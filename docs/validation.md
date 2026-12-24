@@ -150,6 +150,7 @@ can be fetched from NIST.
 | Phillips-Perron, DF-GLS, variance ratio, Zivot-Andrews | arch (wrapped) | default |
 | Phillips-Ouliaris Zt and Za | the formulas of Phillips and Ouliaris (1990), coded in the test; arch (wrapped), whose version the details record | 1e-10 |
 | Johansen trace and maximum eigenvalue | statsmodels (wrapped) | default |
+| Johansen with centred seasonal dummies or a restricted constant (computed by pymetrix) | without the options, statsmodels' `coint_johansen` (det_order −1, 0, 1; lags 1 to 3); with them, R urca 1.3.4 `ca.jo` (`season=4`, `ecdet="const"` and `"none"`) on the Danish money data; case 2's critical values, Osterwald-Lenum (1992) Table 1* | 1e-8 |
 | Levin-Lin-Chu | gretl 2026b `levinlin`: 10 cases, T = 27 to 120, every trend option | 1e-5 |
 | Im-Pesaran-Shin t-bar | gretl 2026b `adf` on a panel | 1e-5 |
 | Im-Pesaran-Shin W t-bar (moments simulated, not tabled) | gretl 2026b | within simulation error (about 0.01) |
@@ -703,7 +704,7 @@ The [replication gallery](replications.md) reproduces nine published results end
 | Federal Reserve Board (2018), policy rules | `policy_rules` | 0.01 (two published decimals); one documented difference of 0.022 (2017Q3, balanced approach) |
 | Card (1995) as Wooldridge's Example 15.4; R | `IV`, `OLS` | the printed three decimals; R's seven |
 | Zellner (1962) as Theil (1971) prints it | `SUR`, `OLS` | the printed four decimals, all 24 numbers |
-| Johansen and Juselius (1990), Danish money demand | `VECM` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); the rank test's specification a documented difference |
+| Johansen and Juselius (1990), Danish money demand | `VECM`, `johansen` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); trace statistics (seasonal dummies, restricted constant) within 0.015 of those the published eigenvalues imply |
 | IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
 | Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
 

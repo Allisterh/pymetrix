@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-556 checks of 289 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+560 checks of 289 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -243,6 +243,10 @@ Each row is one test that checks an estimator or function against something outs
 | `IV` | hand calculation (statsmodels first-stage F and HC0 / clustered Wald statistics) | Cragg-Donald F as the first-stage F, Kleibergen-Paap F as the robust Wald F with ivreg2's factors (one endogenous regressor) | 1e-10 | `tests/test_weak_iv_diagnostics.py::test_with_one_endogenous_regressor_they_are_the_first_stage_f_and_the_robust_wald_f` |  |
 | `IVGMM` | linearmodels IVGMM | two-step coefficients, standard errors, J statistic | 1e-8 (s.e. 1e-6) | `tests/test_gmm.py::test_two_step_gmm_matches_linearmodels` | panel |
 | `j_test` | statsmodels compare_j_test, compare_cox | statistics and p-values | 1e-10 (p 1e-8) | `tests/test_regression_extras.py::test_non_nested_against_statsmodels` |  |
+| `johansen` | R urca 1.3.4 ca.jo (ecdet='const', season=4) | eigenvalues, trace and max-eig statistics with a restricted constant and centred seasonal dummies | 1e-8 | `tests/test_johansen_terms.py::test_restricted_constant_and_seasons_match_urca` |  |
+| `johansen` | R urca 1.3.4 ca.jo (ecdet='none', season=4) | eigenvalues and trace statistics with an unrestricted constant and centred seasonal dummies | 1e-8 | `tests/test_johansen_terms.py::test_seasons_with_an_unrestricted_constant_match_urca` |  |
+| `johansen` | statsmodels coint_johansen | pymetrix's own reduced-rank computation without seasons or restricted constant: trace, max-eig and critical values, det_order -1, 0, 1 | 1e-8 | `tests/test_johansen_terms.py::test_the_computation_matches_statsmodels_without_the_options` |  |
+| `johansen` | Published: Johansen and Juselius (1990), Danish money demand (H1*) | trace statistics with centred seasonal dummies and a restricted constant, against those implied by the published eigenvalues | 0.015 (the eigenvalues' four decimals) | `tests/test_replication_johansen_juselius.py::test_the_rank_tests_trace_statistics` |  |
 | `johansen` | statsmodels coint_johansen | trace and maximum eigenvalue statistics, eigenvalues | default | `tests/test_vecm.py::test_johansen_matches_statsmodels` |  |
 | `JointDisaggregation` | none | no outside implementation of joint multivariate disaggregation to compare with: checked against GLS written out in the test for given Sigma and rho, against each component's own fit (matched to tempdisagg) where the likelihood separates, and by Monte Carlo |  |  |  |
 | `kaplan_meier` | statsmodels PHReg, SurvfuncRight | estimates with entry times, strata and clusters | 1e-12 | `tests/test_survival.py::test_entry_strata_and_clusters_against_statsmodels` |  |

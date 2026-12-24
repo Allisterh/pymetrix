@@ -10,9 +10,17 @@
   Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
   yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
   (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
-  Smets and Wouters (2007) against Dynare. Two documented differences: the Fed's 2017Q3 balanced-approach
-  prescription (0.022, a data vintage), and the Johansen rank test, which has no seasonal dummies or restricted
-  constant (see known gaps).
+  Smets and Wouters (2007) against Dynare. One documented difference: the Fed's 2017Q3 balanced-approach
+  prescription (0.022, a data vintage).
+- **Johansen tests with centred seasonal dummies and a restricted constant.** `johansen(..., seasons=4,
+  first_season=0, restricted_constant=True)` (and `Dataset.johansen`) include centred seasonal dummies and put the
+  constant inside the cointegrating relations (case 2), with Osterwald-Lenum's (1992) Table 1* critical values for
+  that case (up to 11 variables). `VECM(..., rank_test_terms=True)` chooses the rank with the model's seasonal dummies
+  and, for `deterministic="ci"`, the restricted constant in the test. The Johansen dialog gets a "restricted
+  constant" choice and the seasonal fields; the VECM dialog a checkbox. pymetrix computes these statistics itself;
+  they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
+  results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
+  an unrestricted constant unless `rank_test_terms=True`).
 
 ### Fixed
 

@@ -5,8 +5,10 @@ maximised likelihoods against the published four decimals, and the first cointeg
 with the restricted constant) against the published three: half a unit in the last printed decimal for the
 eigenvalues, a whole unit for the vector (two of its coefficients, -1.0329 and -4.2159, are as transcribed truncated
 rather than rounded, -1.032 and -4.215). The published
-values' transcription is still to be checked against the article (see the JSON file); the rank test's specification
-(no seasonal dummies, an unrestricted constant) is a documented difference, pinned here so that a change shows.
+values' transcription is still to be checked against the article (see the JSON file). The rank test, with the paper's
+centred seasonal dummies and restricted constant, gives trace statistics that are compared with those implied by the
+published eigenvalues (-T times the sum of ln(1 - lambda), T = 53): rounding the eigenvalues to four decimals moves
+them by up to about 0.01.
 """
 
 import numpy as np
@@ -44,8 +46,24 @@ def test_the_eigenvalues_and_the_relation(data):
     assert 2 * (loglike[4] - loglike[0]) == pytest.approx(49.14, abs=0.005)  # the trace statistic for r = 0
 
 
-def test_the_rank_tests_specification_is_a_documented_difference(data):
-    """pymetrix's Johansen test (statsmodels' coint_johansen) has no seasonal dummies and no restricted constant: its
-    statistics are not the paper's, though the rank chosen is the same. If this changes, update the notebook."""
+@pytest.mark.reference("johansen", ref="Published: Johansen and Juselius (1990), Danish money demand (H1*)",
+                       what="trace statistics with centred seasonal dummies and a restricted constant, against those implied by the published eigenvalues",
+                       tol="0.015 (the eigenvalues' four decimals)")
+def test_the_rank_tests_trace_statistics(data):
+    result = johansen(data, VARIABLES, lags=1, seasons=4, restricted_constant=True)
+    values = gallery.published("johansen_juselius1990")["values"]
+    eigenvalues = np.array([values[f"eigenvalue{r}"] for r in range(1, 5)])
+    T = 53
+    implied = [-T * np.log(1 - eigenvalues[r:]).sum() for r in range(4)]
+    ours = result.table.to_frame()["trace"].to_numpy()
+    assert np.abs(ours - implied).max() <= 0.015, (ours, implied)
+    assert ours[0] == pytest.approx(49.14, abs=0.005)
+    # the 5% critical value for r = 0 (Osterwald-Lenum's Table 1*) is 53.12: the trace test does not reject at 5%
+    assert result.rank_trace == 0 and result.rank_maxeig == 1
+
+
+def test_the_rank_test_without_the_papers_terms_is_unchanged(data):
+    """With no seasonal dummies and an unrestricted constant (statsmodels' coint_johansen, the default) the statistics
+    are not the paper's. Pinned so that a change shows."""
     result = johansen(data, VARIABLES, lags=1, det_order=0)
     assert "0.4482" in str(result) and "Rank at 5%: trace 1" in str(result)
