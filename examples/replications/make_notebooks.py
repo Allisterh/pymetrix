@@ -56,7 +56,10 @@ ships it (BSD-3-Clause; the GNP figures are the BEA's, in the public domain): `d
 `data/make_hamilton_gnp.py`.
 
 **In pymetrix.** `MarkovSwitching("g ~ 1", regimes=2, ar=4)` with statsmodels' `switching_ar=False` (through
-`backend_options`), so that only the mean switches, as in Hamilton's model."""),
+`backend_options`), so that only the mean switches, as in Hamilton's model.
+
+**Published numbers.** `data/published/hamilton1989.json` and `hansen1992.json`, which say where each was
+transcribed from."""),
     ("code", SETUP),
     ("code", """\
 frame = pd.read_csv(DATA / "hamilton_gnp.csv", comment="#")
@@ -70,18 +73,22 @@ of staying in expansion, q of staying in recession; he reports sigma, the standa
 c = fit.inference["coef"]
 up = int(c["const[1]"] > c["const[0]"])  # the expansion regime
 down = 1 - up
-ours = {"mu_expansion": c[f"const[{up}]"], "mu_recession": c[f"const[{down}]"],
+ours = {"alpha0": c[f"const[{down}]"], "alpha1": c[f"const[{up}]"] - c[f"const[{down}]"],
         "phi1": c["g[-1]"], "phi2": c["g[-2]"], "phi3": c["g[-3]"], "phi4": c["g[-4]"],
         "sigma": np.sqrt(c["sigma2"]),
-        "p": fit.transition.iloc[up, up], "q": fit.transition.iloc[down, down]}
+        "p": fit.transition.iloc[up, up], "q": fit.transition.iloc[down, down], "loglike": fit.stats["loglike"]}
 pub = published("hamilton1989")
 compare(pub["values"], ours, pub["printed_decimals"])"""),
     ("md", """\
-Every estimate agrees with Table I to within 0.001, one unit in the last decimal Hamilton printed; six of the nine
-round to the printed value. The log likelihood is -181.26, as EViews and statsmodels give on the same data (their
-recorded fits are in statsmodels' test suite). Hamilton maximised the likelihood with his own EM-style algorithm in
-1989; the last-digit differences are of the size a different optimiser's stopping point gives.
-
+Every estimate is within 0.0011 of Table I: the largest differences are alpha0 (-0.3588 against -0.3577) and p
+(0.9041 against 0.9049), in the fourth decimal Hamilton printed for them. Hamilton maximised the likelihood with
+his own algorithm in 1989, and the differences are of the size a different optimiser's stopping point gives:
+Hansen (1992) re-estimated the same model on the same data, and his Table II agrees with pymetrix to every digit he
+printed, including the log likelihood:"""),
+    ("code", """\
+pub = published("hansen1992")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
 The quarters with a smoothed probability of recession above one half fall in the NBER's recessions of the
 period:"""),
     ("code", """\
@@ -104,7 +111,7 @@ y(t) = mu(t) + epsilon(t), mu(t+1) = mu(t) + eta(t). The book estimates the two 
 the first level diffuse, and uses the example throughout its first part.
 
 **Data.** The Nile series ships with pymetrix (`Dataset.example("nile")`, from statsmodels' public-domain copy;
-Cobb 1978).
+Cobb 1978). The variances are on page 37 of the 2012 edition (`data/published/durbin_koopman_nile.json`).
 
 **In pymetrix.** `UnobservedComponents("volume", trend="local level", cycle=0)`: a local level with an irregular,
 estimated by exact diffuse maximum likelihood. pymetrix reports standard deviations; their squares are the
@@ -201,6 +208,78 @@ The factors come back to within 0.001 on every day but two, 1985-12-31 and 2026-
 almost equal (TAU2 / TAU1 near one): there the two curvature terms are nearly the same function of maturity, the
 published BETA2 and BETA3 are large and of opposite signs (about -600 and +600 in 1985), and yields rounded to four
 decimals cannot pin them down separately. The fitted yields still match the published ones to rounding."""),
+])
+
+
+# -- The Federal Reserve Board's policy rules (2018) ----------------------------------------------------------------
+
+notebook("fed_policy_rules_2018", "Taylor-type rules: the Federal Reserve Board's 2018 prescriptions", [
+    ("md", """\
+# Taylor-type rules: the Federal Reserve Board's 2018 prescriptions
+
+Board of Governors of the Federal Reserve System (2018), "Policy Rules and How Policymakers Use Them", *Monetary
+Policy: Principles and Practice* (last updated 24 January 2018), Figure 1. The rules are Taylor's (1993), the
+"balanced approach" (Taylor 1999's coefficient on the output gap) and a first-difference rule after Orphanides (2003).
+
+The Board's page gives the prescriptions of five rules each quarter from 2000Q1 to 2017Q3, to two decimals, and says
+how they were computed: inflation is the four-quarter log change of the quarterly average of the core PCE price
+index, the output gap the log difference between real GDP and CBO's potential GDP, and the neutral real rate in the
+longer run, r*, comes from Blue Chip Economic Indicators' long-term forecasts. In the page's notation:
+
+- Taylor (1993): R = r* + pi + 0.5 (pi - 2) + 0.5 gap
+- balanced approach: R = r* + pi + 0.5 (pi - 2) + gap
+- first difference: R = R(t-1) + 0.1 (pi - 2) + 0.1 (y - y(t-4)), y 100 times log real GDP and R(t-1) the actual
+  federal funds rate a quarter earlier.
+
+**Data.** The inputs as they stood when the page was last updated: ALFRED's vintage of 24 January 2018 of core PCE
+prices, real GDP and CBO's potential GDP (public domain: BEA, CBO), `data/fed_rules_2018_inputs.csv`, made by
+`data/make_fed_rules_2018_inputs.py`. The published prescriptions and the federal funds rate are the page's own
+(`data/fed_policy_rules_2018.csv`). Blue Chip's forecasts are proprietary and not used: r* is backed out of the
+published Taylor prescriptions instead, which leaves two checks that do not depend on it.
+
+**In pymetrix.** `policy_rules`: the balanced approach with the r* backed out of the Taylor rule (so the check is of
+the gap and the coefficient on it), and the first-difference rule as a custom rule, which needs no r* and no potential
+output at all."""),
+    ("code", SETUP + """
+
+inputs = pd.read_csv(DATA / "fed_rules_2018_inputs.csv", comment="#", index_col="quarter")
+inputs.index = pd.PeriodIndex(inputs.index, freq="Q")
+pub = pd.read_csv(DATA / "fed_policy_rules_2018.csv", comment="#", index_col="period")
+pub.index = pd.PeriodIndex(pub.index, freq="Q")
+frame = pd.DataFrame({"infl": 100 * np.log(inputs["pcepilfe"] / inputs["pcepilfe"].shift(4)),
+                      "gap": 100 * np.log(inputs["gdpc1"] / inputs["gdppot"]),
+                      "y": 100 * np.log(inputs["gdpc1"]),
+                      "ffr": pub["ffr"]}).loc["1999Q1":]
+# r*, backed out of the published Taylor (1993) prescriptions
+frame["rstar"] = pub["taylor"] - (frame["infl"] + 0.5 * (frame["infl"] - 2) + 0.5 * frame["gap"])
+data = pmx.Dataset.from_frame(frame)"""),
+    ("code", """\
+rules = pmx.policy_rules(data, rate="ffr", inflation="infl", gap="gap", neutral_rate="rstar",
+                         rules=["taylor", "balanced_approach"])
+first = pmx.policy_rules(data, rate="ffr", inflation="infl", gap="y", rules=[],
+                         custom={"First difference": {"inflation": 0.1, "gap": 0.1, "difference": True}})
+table = pd.DataFrame({"balanced approach, published": pub["balanced_approach"],
+                      "balanced approach, pymetrix": rules.prescriptions["Balanced approach"],
+                      "first difference, published": pub["first_difference"],
+                      "first difference, pymetrix": first.prescriptions["First difference"]}).loc["2000Q1":]
+table["difference (BA)"] = table.iloc[:, 1] - table.iloc[:, 0]
+table["difference (FD)"] = table.iloc[:, 3] - table.iloc[:, 2]
+pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+table.round(3)"""),
+    ("code", """\
+table[["difference (BA)", "difference (FD)"]].abs().describe().loc[["count", "mean", "max"]]"""),
+    ("md", """\
+The first-difference prescriptions agree in every quarter to within 0.008, inside the 0.01 that rounding the
+published rule and funds rate to two decimals allows. The balanced-approach prescriptions agree to within 0.009 in
+every quarter but the last, 2017Q3, where pymetrix is 0.022 higher: the published gap for that quarter (twice the
+published balanced-approach less Taylor prescriptions, 0.18) is 0.04 below the gap in ALFRED's vintage of 24 January
+2018 (0.22). The Board's figure was presumably made with data a little older than the page's last update for that
+quarter; this is recorded as a documented difference, not a fudge.
+
+The r* backed out of the published Taylor prescriptions is a smooth series, falling from about 3 percent in 2000 to
+0.8 in 2017, as the Blue Chip long-run forecasts did:"""),
+    ("code", """\
+frame["rstar"].loc["2000Q1":].iloc[::4].round(2)"""),
 ])
 
 

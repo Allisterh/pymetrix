@@ -1,10 +1,12 @@
 """Replication: Hamilton (1989), the Markov-switching AR(4) of US GNP growth (examples/replications/hamilton_1989.ipynb).
 
 Hamilton's own series (as statsmodels ships it: examples/replications/data/hamilton_gnp.csv), the model as he specified
-it (the mean switches, the AR coefficients and the variance do not), against Table I's estimates, printed to three
-decimals. Tolerance 0.0011: one unit in the last printed decimal, the size of the difference a different optimiser's
-stopping point makes (Hamilton's 1989 algorithm against statsmodels' BFGS from many starts); the log likelihood against
-EViews' recorded fit of the same model (in statsmodels' test suite), 1e-4.
+it (the mean switches, the AR coefficients and the variance do not), against Table I's estimates, printed to
+three or four decimals (as reproduced in MarkovRegimes.jl's test targets). Tolerance 0.0012: within about a unit
+in the last printed decimal, the size of the difference a different optimiser's stopping point makes (Hamilton's
+1989 algorithm against statsmodels' BFGS from many starts). Against Hansen's (1992) re-estimate of the same model,
+Table II, half a unit in the third decimal, the log likelihood included; and against EViews' recorded fit (in
+statsmodels' test suite), 1e-4.
 """
 
 import numpy as np
@@ -22,18 +24,29 @@ def fit():
     return MarkovSwitching("g ~ 1", regimes=2, ar=4, backend_options={"model.switching_ar": False}).fit(data)
 
 
-@pytest.mark.reference("MarkovSwitching", ref="Published: Hamilton (1989), Table I",
-                       what="regime means, AR(4) coefficients, sigma, p and q on Hamilton's GNP series",
-                       tol="0.0011 (one unit in the third, last printed decimal)")
-def test_table_one(fit):
+def _ours(fit):
     c = fit.inference["coef"]
     up = int(c["const[1]"] > c["const[0]"])
     down = 1 - up
-    ours = {"mu_expansion": c[f"const[{up}]"], "mu_recession": c[f"const[{down}]"],
+    return {"alpha0": c[f"const[{down}]"], "alpha1": c[f"const[{up}]"] - c[f"const[{down}]"],
             "phi1": c["g[-1]"], "phi2": c["g[-2]"], "phi3": c["g[-3]"], "phi4": c["g[-4]"],
-            "sigma": np.sqrt(c["sigma2"]), "p": fit.transition.iloc[up, up], "q": fit.transition.iloc[down, down]}
-    table = compare("hamilton1989", ours)
-    assert table["difference"].abs().max() <= 0.0011, table
+            "sigma": np.sqrt(c["sigma2"]), "p": fit.transition.iloc[up, up], "q": fit.transition.iloc[down, down],
+            "loglike": fit.stats["loglike"]}
+
+
+@pytest.mark.reference("MarkovSwitching", ref="Published: Hamilton (1989), Table I",
+                       what="regime means, AR(4) coefficients, sigma, p and q on Hamilton's GNP series",
+                       tol="0.0012 (Hamilton's 1989 optimiser; within a unit or so of the last printed decimal)")
+def test_table_one(fit):
+    table = compare("hamilton1989", _ours(fit))
+    assert table["difference"].abs().max() <= 0.0012, table
+
+
+@pytest.mark.reference("MarkovSwitching", ref="Published: Hansen (1992), Table II (Hamilton's model re-estimated)",
+                       what="the same estimates and the log likelihood", tol="half a unit in the third, last printed decimal")
+def test_hansens_re_estimate(fit):
+    table = compare("hansen1992", _ours(fit))
+    assert table["difference"].abs().max() <= 0.0005 + 1e-9, table
 
 
 @pytest.mark.reference("MarkovSwitching", ref="EViews (recorded in statsmodels' test suite), Hamilton's model",
