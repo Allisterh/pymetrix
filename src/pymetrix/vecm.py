@@ -94,23 +94,118 @@ class JohansenResult:
 
 
 def johansen(data: Dataset, variables: Sequence[str], lags: int = 1, det_order: Literal[-1, 0, 1] = 0,
-             signif: float = 0.05, span: tuple | None = None) -> JohansenResult:
+             signif: float = 0.05, span: tuple | None = None, seasons: int = 0, first_season: int = 0,
+             restricted_constant: bool = False) -> JohansenResult:
     """Johansen cointegration tests (statsmodels ``coint_johansen``). ``lags``: lags in differences;
-    ``det_order``: -1 none, 0 constant, 1 linear trend. Critical values are tabulated for 10%, 5% and 1%."""
+    ``det_order``: -1 none, 0 constant, 1 linear trend. Critical values are tabulated for 10%, 5% and 1%.
+
+    ``seasons``: centred seasonal dummies (4 for quarterly data, 12 for monthly; 0 = none), with ``first_season`` the
+    position of the first row in the seasonal cycle (0 to seasons - 1). Centred dummies do not change the asymptotic
+    distributions, so the critical values are those without them (Johansen 1995, section 5.7).
+    ``restricted_constant``: the constant only inside the cointegrating relations (Johansen's case 2, ``det_order``
+    0), with Osterwald-Lenum's (1992) Table 1* critical values, for up to 11 variables. With either option pymetrix
+    computes the statistics itself (the reduced-rank regression of Johansen 1988); without them statsmodels does."""
     endog, _, _, index = _frame(variables, data, span)
-    return _johansen(data, variables, endog, index, lags, det_order, signif, span)
+    return _johansen(data, variables, endog, index, lags, det_order, signif, span, seasons=seasons,
+                     first_season=first_season, restricted_constant=restricted_constant)
+
+
+# Osterwald-Lenum (1992), Table 1*: the constant restricted to the cointegrating relations (case 2), by the number
+# of common trends p - r = 1 .. 11; columns 10%, 5%, 1%. Transcribed from the table as reproduced in urca 1.3.4
+# (ca.jo's cv.const) and checked against the Danish money results of Johansen and Juselius (1990).
+_OL_CASE2_MAXEIG = np.array([
+    [7.52, 9.24, 12.97], [13.75, 15.67, 20.20], [19.77, 22.00, 26.81], [25.56, 28.14, 33.24], [31.66, 34.40, 39.79],
+    [37.45, 40.30, 46.82], [43.25, 46.45, 51.91], [48.91, 52.00, 57.95], [54.35, 57.42, 63.71], [60.25, 63.57, 69.94],
+    [66.02, 69.74, 76.63]])
+_OL_CASE2_TRACE = np.array([
+    [7.52, 9.24, 12.97], [17.85, 19.96, 24.60], [32.00, 34.91, 41.07], [49.65, 53.12, 60.16], [71.86, 76.07, 84.45],
+    [97.18, 102.14, 111.01], [126.58, 131.70, 143.09], [159.48, 165.58, 177.20], [196.37, 202.92, 215.74],
+    [236.54, 244.15, 257.68], [282.45, 291.40, 307.64]])
+
+
+@dataclass(frozen=True)
+class _JohansenStats:
+    eig: np.ndarray
+    lr1: np.ndarray
+    lr2: np.ndarray
+    cvt: np.ndarray
+    cvm: np.ndarray
+
+
+def _reduced_rank(endog: np.ndarray, lags: int, det_order: int, seasons: int, first_season: int,
+                  restricted_constant: bool) -> _JohansenStats:
+    """Johansen's trace and maximum-eigenvalue statistics by reduced-rank regression (Johansen 1988; Johansen and
+    Juselius 1990): the differences and the lagged levels are each regressed on the lagged differences and the
+    unrestricted deterministic terms, and the eigenvalues solve |lambda S11 - S10 S00^-1 S01| = 0. With no seasonal
+    dummies and an unrestricted constant this is what statsmodels' ``coint_johansen`` computes (its ``det_order`` 1
+    removes a linear trend from the levels first, as here)."""
+    vecm = require("statsmodels.tsa.vector_ar.vecm")
+    y = np.asarray(endog, dtype=float)
+    n_all, K = y.shape
+    if det_order == 1:
+        trend = np.vander(np.linspace(-1, 1, n_all), 2)
+        y = y - trend @ np.linalg.lstsq(trend, y, rcond=None)[0]
+    dy = np.diff(y, axis=0)
+    T = n_all - lags - 1
+    if T <= K * (lags + 1) + seasons + 1:
+        raise SpecificationError("too few observations for the Johansen tests with these lags and terms")
+    z0 = dy[lags:]
+    z1 = y[lags:n_all - 1]
+    z2 = [dy[lags - i:n_all - 1 - i] for i in range(1, lags + 1)]
+    if restricted_constant:
+        z1 = np.column_stack([z1, np.ones(T)])
+    elif det_order >= 0:
+        z2.append(np.ones((T, 1)))
+    if seasons:
+        z2.append(vecm.seasonal_dummies(seasons, n_all, first_season, centered=True)[lags + 1:])
+    if z2:
+        x = np.column_stack(z2)
+        r0 = z0 - x @ np.linalg.lstsq(x, z0, rcond=None)[0]
+        r1 = z1 - x @ np.linalg.lstsq(x, z1, rcond=None)[0]
+    else:
+        r0, r1 = z0, z1
+    s00, s01, s11 = r0.T @ r0 / T, r0.T @ r1 / T, r1.T @ r1 / T
+    # the eigenvalues of S11^-1 S10 S00^-1 S01, through the symmetric form L^-1 S10 S00^-1 S01 L^-T (S11 = L L')
+    chol = np.linalg.cholesky(s11)
+    m = np.linalg.solve(chol, s01.T @ np.linalg.solve(s00, s01))
+    m = np.linalg.solve(chol, m.T).T
+    eig = np.sort(np.clip(np.linalg.eigvalsh((m + m.T) / 2), 0.0, 1.0 - 1e-15))[::-1][:K]
+    logs = np.log(1 - eig)
+    lr1 = np.array([-T * logs[r:].sum() for r in range(K)])
+    lr2 = -T * logs
+    if restricted_constant:
+        if K > len(_OL_CASE2_TRACE):
+            raise SpecificationError(f"critical values for a restricted constant are tabulated for up to "
+                                     f"{len(_OL_CASE2_TRACE)} variables")
+        cvt = np.array([_OL_CASE2_TRACE[K - r - 1] for r in range(K)])
+        cvm = np.array([_OL_CASE2_MAXEIG[K - r - 1] for r in range(K)])
+    else:
+        tables = require("statsmodels.tsa.coint_tables")
+        cvt = np.array([tables.c_sjt(K - r, det_order) for r in range(K)])
+        cvm = np.array([tables.c_sja(K - r, det_order) for r in range(K)])
+    return _JohansenStats(eig, lr1, lr2, cvt, cvm)
 
 
 def _johansen(data: Dataset, variables: Sequence[str], endog: np.ndarray, index: pd.Index, lags: int, det_order: int,
-              signif: float, span: tuple | None, unmodelled: Sequence[str] = ()) -> JohansenResult:
+              signif: float, span: tuple | None, unmodelled: Sequence[str] = (), *, seasons: int = 0,
+              first_season: int = 0, restricted_constant: bool = False) -> JohansenResult:
     """The Johansen tests on the rows ``endog`` (labelled ``index``, the first lags + 1 of them presample).
     ``unmodelled``: terms of the model being fitted that the test leaves out, named in its notes."""
-    vecm = require("statsmodels.tsa.vector_ar.vecm")
-    with statsmodels_adapter.ADAPTER.run(statsmodels_adapter.JOHANSEN) as run:
-        res = run.call("test", vecm.coint_johansen, endog, det_order=det_order, k_ar_diff=lags)
     level = {0.10: 0, 0.05: 1, 0.01: 2}.get(round(signif, 2))
     if level is None:
         raise SpecificationError("signif must be 0.10, 0.05 or 0.01 (the tabulated critical values)")
+    if seasons < 0 or seasons == 1:
+        raise SpecificationError("seasons must be 0 (none) or the number of seasons, 2 or more")
+    if restricted_constant and det_order != 0:
+        raise SpecificationError("a restricted constant (case 2) needs det_order 0: it replaces the unrestricted constant")
+    own = bool(seasons) or restricted_constant
+    if own:
+        with statsmodels_adapter.ADAPTER.run(statsmodels_adapter.JOHANSEN) as run:  # records the versions; pymetrix computes
+            res = _reduced_rank(np.asarray(endog, float), lags, det_order, seasons, first_season, restricted_constant)
+    else:
+        vecm = require("statsmodels.tsa.vector_ar.vecm")
+        with statsmodels_adapter.ADAPTER.run(statsmodels_adapter.JOHANSEN) as run:
+            res = run.call("test", vecm.coint_johansen, endog, det_order=det_order, k_ar_diff=lags)
     K = len(variables)
     rows = []
     for r in range(K):
@@ -125,14 +220,23 @@ def _johansen(data: Dataset, variables: Sequence[str], endog: np.ndarray, index:
 
     r_trace, r_max = rank(res.lr1, res.cvt), rank(res.lr2, res.cvm)
     det = {-1: "no deterministic terms", 0: "constant", 1: "linear trend"}[det_order]
+    if restricted_constant:
+        det = "constant restricted to the cointegrating relations (case 2)"
+    if seasons:
+        det += f"; {seasons} centred seasonal dummies"
     notes = [
         f"{', '.join(variables)}; {lags} lagged difference{'s' * (lags != 1)}; {det}; {len(index)} observations",
         f"Rank at {signif:.0%}: trace {r_trace}, maximum eigenvalue {r_max} (sequential tests from r0 = 0)",
     ]
+    if restricted_constant:
+        notes.append("Critical values: Osterwald-Lenum (1992), Table 1*.")
     if unmodelled:
         notes.append(f"The test does not model {', '.join(unmodelled)}: its critical values allow only for the deterministic terms above.")
     table = Table(columns, [[int(row[0]), *row[1:]] for row in rows], title="Johansen cointegration test", notes=notes)
     spec = {"variables": list(variables), "lags": lags, "det_order": det_order, "signif": signif}
+    if own:
+        spec.update({"seasons": seasons, "first_season": first_season, "restricted_constant": restricted_constant,
+                     "computed by": "pymetrix (reduced-rank regression)"})
     prov = _backend_provenance(data, variables, index, lags + 1, span, {"test": "johansen", "settings": spec}, run.record)
     return JohansenResult(table, r_trace, r_max, np.real(np.asarray(res.eig)), signif, prov)  # NumPy 2.5: complex, zero imaginary part
 
@@ -180,6 +284,7 @@ class VECM:
     seasons: Annotated[int, Widget("number", min=0, max=52, advanced=True, help="seasonal dummies, e.g. 4 for quarterly data; 0 = none")] = 0
     first_season: Annotated[int, Widget("number", min=0, max=51, advanced=True, help="position of the first observation in the seasonal cycle (0 to seasons - 1), aligning the dummies")] = 0
     signif: Annotated[float, Widget("number", min=0.01, max=0.1, step=0.01, advanced=True, help="significance level for choosing the rank: 0.10, 0.05 or 0.01")] = 0.05
+    rank_test_terms: Annotated[bool, Widget("checkbox", advanced=True, help="the Johansen tests that choose the rank include the seasonal dummies and, in case 2, the restricted constant")] = False
     backend_options: Annotated[BackendOptions, Widget("", advanced=True, help="other statsmodels arguments; model.x for the constructor")] = field(default_factory=dict)
 
     adapter_spec: ClassVar[AdapterSpec] = statsmodels_adapter.VECM
@@ -196,15 +301,24 @@ class VECM:
     def johansen(self, data: Dataset, span: tuple | None = None) -> JohansenResult:
         """The Johansen tests that choose the rank in ``fit``: on the rows the model is fitted to (those complete in
         the exogenous terms too), with its lags and deterministic case. The test does not model ``exog``,
-        ``exog_coint`` or seasonal dummies; its notes say so when the model has them."""
+        ``exog_coint`` or, unless ``rank_test_terms``, seasonal dummies; its notes say so when the model has them. With
+        ``rank_test_terms`` the test includes the model's centred seasonal dummies and, in case 2 ("ci"), puts the
+        constant inside the relations, with Osterwald-Lenum's critical values; without it, case 2 is tested with an
+        unrestricted constant."""
         endog, _, _, index = _frame(self.variables, data, span, self.exog, self.exog_coint)
         return _johansen(data, self.variables, endog, index, self.lags, _DET_ORDER[self.deterministic], self.signif, span,
-                         self._unmodelled())
+                         self._unmodelled(), **self._test_terms())
+
+    def _test_terms(self) -> dict[str, Any]:
+        """The seasonal dummies and restricted constant the Johansen tests include (``rank_test_terms``)."""
+        if not self.rank_test_terms:
+            return {}
+        return {"seasons": self.seasons, "first_season": self.first_season, "restricted_constant": self.deterministic == "ci"}
 
     def _unmodelled(self) -> list[str]:
         """The model's terms that the Johansen tests leave out."""
         return [*(f"exog {e}" for e in self.exog), *(f"exog_coint {e}" for e in self.exog_coint),
-                *([f"{self.seasons} seasonal dummies"] if self.seasons else [])]
+                *([f"{self.seasons} seasonal dummies"] if self.seasons and not self.rank_test_terms else [])]
 
     @api("pymetrix:vecm.select_order")
     def select_order(self, data: Dataset, max_lags: int = 8, span: tuple | None = None) -> LagSelection:
@@ -238,7 +352,7 @@ class VECM:
             # the test runs on the rows the model is fitted to (complete in the exogenous terms too), with the same presample
             unmodelled = self._unmodelled()
             johansen_result = _johansen(data, self.variables, endog, index, self.lags, _DET_ORDER[self.deterministic],
-                                        self.signif, span, unmodelled)
+                                        self.signif, span, unmodelled, **self._test_terms())
             rank = johansen_result.rank_trace if rank == "trace" else johansen_result.rank_maxeig
             tested = johansen_result.provenance.sample
             where = f"{tested[0]} to {tested[1]}"
@@ -252,6 +366,8 @@ class VECM:
                          "observations": int(johansen_result.provenance.nobs), "presample": self.lags + 1}
             if unmodelled:
                 selection["not modelled by the test"] = unmodelled
+            if self.rank_test_terms:
+                selection["terms in the test"] = {k: v for k, v in self._test_terms().items() if v}
         with statsmodels_adapter.ADAPTER.run(self.adapter_spec, self) as run:
             model = run.call("model", vecm.VECM, endog, exog=X, exog_coint=XC, k_ar_diff=self.lags, coint_rank=rank,
                              deterministic=self.deterministic, seasons=self.seasons, first_season=self.first_season)

@@ -57,7 +57,8 @@ VECM = AdapterSpec(
      Option("exog_coint", None, "evaluated by pymetrix"), Option("lags", "k_ar_diff", stage="model"),
      Option("rank", "coint_rank", "a number, or chosen by Johansen tests (trace or maxeig)", stage="model"),
      Option("deterministic", "deterministic", stage="model"), Option("seasons", "seasons", stage="model"),
-     Option("first_season", "first_season", stage="model"), Option("signif", None, "significance of the Johansen tests that choose the rank")),
+     Option("first_season", "first_season", stage="model"), Option("signif", None, "significance of the Johansen tests that choose the rank"),
+     Option("rank_test_terms", None, "the Johansen tests that choose the rank include seasons and case 2's restricted constant (computed by pymetrix)")),
     outputs={"alpha": "alpha", "beta": "beta", "gamma": "gamma", "sigma_u": "sigma", "llf": "stats['loglike']", "nobs": "stats['nobs']"})
 
 SARIMAX = AdapterSpec(
@@ -131,7 +132,10 @@ JOHANSEN = AdapterSpec(
     "statsmodels.tsa.vector_ar.vecm.coint_johansen", "statsmodels", {"the variables": "endog"},
     (Option("variables", None, "the series pymetrix takes from the dataset"), Option("lags", "k_ar_diff"),
      Option("det_order", "det_order", "-1 none, 0 constant, 1 linear trend"),
-     Option("signif", None, "picks the tabulated critical values that choose the rank")),
+     Option("signif", None, "picks the tabulated critical values that choose the rank"),
+     Option("seasons", None, "centred seasonal dummies: with them pymetrix computes the statistics"),
+     Option("first_season", None, "aligns the seasonal dummies"),
+     Option("restricted_constant", None, "case 2: pymetrix computes the statistics, Osterwald-Lenum (1992) critical values")),
     outputs={"eig": "eigenvalues", "lr1": "table['trace']", "lr2": "table['max-eig']", "cvt": "table (trace critical values)",
              "cvm": "table (max-eig critical values)"},
     default_stage="test", stages=("test",))

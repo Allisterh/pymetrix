@@ -1905,11 +1905,14 @@ class Dataset:
         return select_order(self, name, max_ar, max_ma, exog, intercept, span)
 
     @api("pymetrix:dataset.johansen")
-    def johansen(self, variables: Sequence[str], lags: int = 1, det_order: Literal[-1, 0, 1] = 0, signif: float = 0.05, span: Span | None = None) -> Any:
-        """Johansen cointegration tests (trace and maximum eigenvalue) for ``variables``."""
+    def johansen(self, variables: Sequence[str], lags: int = 1, det_order: Literal[-1, 0, 1] = 0, signif: float = 0.05, span: Span | None = None,
+                 seasons: int = 0, first_season: int = 0, restricted_constant: bool = False) -> Any:
+        """Johansen cointegration tests (trace and maximum eigenvalue) for ``variables``; ``seasons``: centred seasonal
+        dummies; ``restricted_constant``: the constant inside the relations (case 2). See ``pymetrix.johansen``."""
         from ..vecm import johansen
 
-        return johansen(self, variables, lags, det_order, signif, span)
+        return johansen(self, variables, lags, det_order, signif, span, seasons=seasons, first_season=first_season,
+                        restricted_constant=restricted_constant)
 
     @api()
     def test(self, name: str, *args: Any, **opts: Any) -> TestResult:
