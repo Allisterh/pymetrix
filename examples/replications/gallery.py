@@ -13,6 +13,8 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
+# the IMF QNA Manual's worked examples, transcribed once for the test suite and read from there
+QNA_EXAMPLES = HERE.parents[1] / "tests" / "fixtures" / "reference" / "imf_qna_2017.json"
 
 
 def published(name: str) -> dict:

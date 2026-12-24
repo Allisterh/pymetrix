@@ -403,10 +403,143 @@ the ones that match Theil's least-squares column.)"""),
 ])
 
 
+# -- IMF Quarterly National Accounts Manual (2017): benchmarking ----------------------------------------------------
+
+notebook("imf_qna_benchmarking", "The IMF QNA Manual's benchmarking examples: Denton and Cholette-Dagum", [
+    ("md", """\
+# The IMF QNA Manual's benchmarking examples: Denton and Cholette-Dagum
+
+International Monetary Fund (2018), *Quarterly National Accounts Manual*, 2017 edition, chapter 6 (Benchmarking and
+Reconciliation): Example 6.2, the proportional Denton method (p. 95), and Example 6.3, the proportional
+Cholette-Dagum method with an autoregressive error (p. 101). The methods are Denton (1971) and Dagum and Cholette
+(2006).
+
+Both examples take one quarterly indicator for 2010-2013 and annual benchmarks for 2010-2012, and print the
+benchmarked quarterly series: the back series, whose quarters add to the benchmarks, and 2013, extrapolated. The
+Denton method keeps the ratio of the benchmarked series to the indicator as smooth as possible, and carries the last
+ratio forward; Cholette-Dagum adjusts the indicator for its average bias first and lets the error die out at the rate
+of an AR(1) with parameter 0.84, which the example uses.
+
+**Data and published numbers.** The examples' printed inputs and results, transcribed (numbers only) from the
+manual's chapter for pymetrix's test suite, `tests/fixtures/reference/imf_qna_2017.json`, which records the page
+and table each comes from.
+
+**In pymetrix.** `TemporalDisaggregation("y ~ x", method="denton")` and `method="cholette-dagum"`, whose defaults
+(proportional, a multiplicative bias, rho 0.84 for quarters) are the manual's."""),
+    ("code", SETUP + """
+import json
+
+from gallery import QNA_EXAMPLES
+
+examples = json.loads(QNA_EXAMPLES.read_text(encoding="utf-8"))
+
+
+def benchmark(example, method):
+    quarters = pd.period_range(example["first_quarter"], periods=len(example["indicator"]), freq="Q", name="time")
+    years = pd.period_range(example["first_year"], periods=len(example["annual"]), freq="Y", name="time")
+    high = pmx.Dataset.from_frame(pd.DataFrame({"x": example["indicator"]}, index=quarters))
+    low = pmx.Dataset.from_frame(pd.DataFrame({"y": example["annual"]}, index=years))
+    fit = pmx.TemporalDisaggregation("y ~ x", method=method).fit(low, high)
+    return pd.DataFrame({"indicator": example["indicator"], "published": example["benchmarked"],
+                         "pymetrix": np.asarray(fit.series, float)}, index=quarters.astype(str))"""),
+    ("md", "**Example 6.2, proportional Denton.** The benchmarked series, printed to one decimal:"),
+    ("code", """\
+denton = benchmark(examples["denton"], "denton")
+denton["difference"] = denton["pymetrix"] - denton["published"]
+denton"""),
+    ("md", "**Example 6.3, proportional Cholette-Dagum with an AR(1) error (rho 0.84):**"),
+    ("code", """\
+cholette = benchmark(examples["cholette_dagum"], "cholette-dagum")
+cholette["difference"] = cholette["pymetrix"] - cholette["published"]
+cholette"""),
+    ("code", """\
+pd.DataFrame({"largest |difference|": [denton["difference"].abs().max(), cholette["difference"].abs().max()],
+              "annual benchmarks met to": [
+                  np.abs(denton["pymetrix"].to_numpy()[:12].reshape(3, 4).sum(axis=1) - examples["denton"]["annual"]).max(),
+                  np.abs(cholette["pymetrix"].to_numpy()[:12].reshape(3, 4).sum(axis=1) - examples["cholette_dagum"]["annual"]).max()]},
+             index=["Denton (Example 6.2)", "Cholette-Dagum (Example 6.3)"])"""),
+    ("md", """\
+Every quarter rounds to the printed value (within 0.05, half the last printed decimal), and the back series meet
+the benchmarks exactly. The test suite checks the rest of the two tables too (the ratios, the bias-adjusted
+indicator, the growth rates and the AR extrapolation terms) in `tests/test_qna_manual_examples.py`, with the
+manual's reconciliation and chain-linking examples. One erratum the replication turned up: Example 6.3's column
+heading gives the AR parameter as 0.8, while the box beneath it says the example uses 0.84; only 0.84 reproduces the
+table."""),
+])
+
+
+# -- Johansen and Juselius (1990) -----------------------------------------------------------------------------------
+
+notebook("johansen_juselius_1990", "Johansen and Juselius (1990): Danish money demand", [
+    ("md", """\
+# Johansen and Juselius (1990): Danish money demand
+
+Johansen, S. and Juselius, K. (1990), "Maximum likelihood estimation and inference on cointegration, with
+applications to the demand for money", *Oxford Bulletin of Economics and Statistics* 52(2), 169-210.
+
+Real money (M2), real income, the bond rate and the deposit rate in Denmark, 1974Q1-1987Q3, as a VAR with two lags,
+centred seasonal dummies and a constant restricted to the cointegration space. The paper finds one cointegrating
+relation, a money-demand function: real money moves one for one with real income, falls with the bond rate and rises
+with the deposit rate.
+
+**Data.** The paper's data as statsmodels ships them (public domain), `data/danish_money.csv`, made by
+`data/make_danish_money.py`.
+
+**Published numbers.** The eigenvalues of the reduced-rank problem and the first cointegrating vector, normalised on
+money (`data/published/johansen_juselius1990.json`). They were transcribed from widely reproduced versions of the
+results, not checked against the article's printed tables, which could not be reached where this was written: that
+check is still to do.
+
+**In pymetrix.** `VECM(..., lags=1, deterministic="ci", seasons=4)`: one lagged difference (two lags in levels), the
+constant in the relation, centred seasonal dummies. The eigenvalues follow from the maximised likelihoods at
+successive ranks: 2 (logL(r) - logL(r - 1)) = -T ln(1 - lambda_r)."""),
+    ("code", SETUP + """
+
+frame = pd.read_csv(DATA / "danish_money.csv", comment="#", index_col="quarter")
+frame.index = pd.PeriodIndex(frame.index, freq="Q")
+data = pmx.Dataset.from_frame(frame)
+variables = ["lrm", "lry", "ibo", "ide"]
+fits = {r: pmx.VECM(variables, lags=1, rank=r, deterministic="ci", seasons=4).fit(data) for r in range(5)}
+print(fits[1].summary())"""),
+    ("code", """\
+T = fits[1].stats["nobs"]
+loglike = {r: f.stats["loglike"] for r, f in fits.items()}
+eigenvalues = [1 - np.exp(-2 * (loglike[r] - loglike[r - 1]) / T) for r in range(1, 5)]
+beta = fits[1].beta["ce1"]
+ours = {f"eigenvalue{i + 1}": v for i, v in enumerate(eigenvalues)}
+ours |= {"beta_lry": beta["lry"], "beta_ibo": beta["ibo"], "beta_ide": beta["ide"],
+         "beta_const": float(np.asarray(fits[1].backend_result.det_coef_coint).ravel()[0])}
+pub = published("johansen_juselius1990")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+The eigenvalues agree to the four decimals. The cointegrating vector agrees to within a unit in the third decimal:
+two of the published coefficients as transcribed (-1.032 and -4.215) are pymetrix's -1.0329 and -4.2159 truncated
+rather than rounded, one more thing to settle against the printed table. The money-demand relation is
+m = 1.03 y - 5.21 ibo + 4.22 ide + 6.06. The trace statistics follow from the same likelihoods, -T times the sum of
+ln(1 - lambda) over the smaller eigenvalues:"""),
+    ("code", """\
+trace = pd.Series({f"r <= {r}": 2 * (loglike[4] - loglike[r]) for r in range(4)}, name="trace")
+trace"""),
+    ("md", """\
+**A documented difference: pymetrix's own rank test.** `VECM(rank="trace")` and `johansen(...)` test the rank with
+statsmodels' Johansen procedure, which has no seasonal dummies and no constant restricted to the relation (the
+summary says the test leaves the dummies out). On these data it gives different statistics, though the same
+conclusion, one relation:"""),
+    ("code", """\
+print(pmx.johansen(data, variables, lags=1, det_order=0))"""),
+    ("md", """\
+So the gallery checks the estimation, whose likelihoods reproduce the paper's eigenvalues, and records the rank
+test's specification as a gap: to test the rank in JJ's model, compute the trace statistics from the fits at each
+rank, as above, and compare them with critical values for a restricted constant (Johansen and Juselius's Table A2 or
+MacKinnon, Haug and Michelis 1999), which pymetrix does not tabulate."""),
+])
+
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()
     nb.metadata["kernelspec"] = {"display_name": "Python 3", "language": "python", "name": "python3"}
+    nb.metadata["replication"] = {"network": spec["network"]}  # tests/test_replication_notebooks.py runs the others
     nb.cells = [nbformat.v4.new_markdown_cell(src) if kind == "md" else nbformat.v4.new_code_cell(src)
                 for kind, src in spec["cells"]]
     return nb
