@@ -283,6 +283,126 @@ frame["rstar"].loc["2000Q1":].iloc[::4].round(2)"""),
 ])
 
 
+# -- Card (1995) ----------------------------------------------------------------------------------------------------
+
+notebook("card_1995", "Card (1995): college proximity as an instrument for schooling", [
+    ("md", """\
+# Card (1995): college proximity as an instrument for schooling
+
+Card, D. (1995), "Using geographic variation in college proximity to estimate the return to schooling", in
+Christofides, Grant and Swidinsky (eds), *Aspects of Labour Market Behaviour: Essays in Honour of John Vanderkamp*,
+University of Toronto Press, 201-222.
+
+Men who grew up near a four-year college got more schooling. If living near one affects wages only through
+schooling, it is an instrument for education in a wage equation. Card's estimates of the return to schooling by
+instrumental variables are higher than by least squares. Wooldridge's textbook (*Introductory Econometrics*,
+Example 15.4) re-estimates it on Card's data with a fixed set of controls and prints the result; that is the
+specification compared here.
+
+**Data.** Card's 3,010 men from the National Longitudinal Survey of Young Men, 1976, as Wooldridge distributes them,
+shipped with pymetrix (`Dataset.example("card")`, from linearmodels' copy, NCSA licence).
+
+**In pymetrix.** `Equation(...).fit(method=OLS())` and `method=IV(endog=["educ"], instruments=["nearc4"])`."""),
+    ("code", SETUP + """
+
+data = pmx.Dataset.example("card")
+controls = ("exper + expersq + black + smsa + south + smsa66 + reg662 + reg663 + reg664 + reg665 + reg666 + reg667"
+            " + reg668 + reg669")
+ols = pmx.Equation(f"lwage ~ educ + {controls}").fit(data, method=pmx.OLS())
+iv = pmx.Equation(f"lwage ~ educ + {controls}").fit(data, method=pmx.IV(endog=["educ"], instruments=["nearc4"]))
+print(iv.summary())"""),
+    ("code", """\
+def estimates(fit):
+    return dict(zip(fit.params.names, fit.params.values)), dict(zip(fit.params.names, np.sqrt(np.diag(fit.params.cov))))
+
+
+(b_ols, se_ols), (b_iv, se_iv) = estimates(ols), estimates(iv)
+ours = {"ols_educ": b_ols["educ"], "ols_educ_se": se_ols["educ"], "iv_educ": b_iv["educ"], "iv_educ_se": se_iv["educ"]}
+pub = published("card1995")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every number rounds to Wooldridge's: a return of 7.5 percent a year by least squares and 13.2 percent by
+instrumental variables, with a standard error of 5.5 points. To more digits, against R's output for the same
+regressions (the ivreg2r package's vignette, whose standard errors leave out the small-sample correction n / (n - k)
+that pymetrix, like Stata's and R's defaults, applies):"""),
+    ("code", """\
+n, k = iv.stats["nobs"], len(b_iv)
+scale = np.sqrt((n - k) / n)  # R's ivreg2r: standard errors without the n / (n - k) factor
+more = {"ols_educ": b_ols["educ"], "ols_educ_se": se_ols["educ"] * scale, "iv_educ": b_iv["educ"],
+        "iv_educ_se": se_iv["educ"] * scale, "iv_exper": b_iv["exper"], "iv_black": b_iv["black"], "iv_const": b_iv["const"]}
+pd.set_option("display.float_format", lambda v: f"{v:.8f}")
+compare(pub["r_ivreg2r"], more)"""),
+    ("md", """\
+All agree to the seven decimals printed. The first-stage F of nearc4 is 13.3 (in the summary above): above the
+rule-of-thumb 10, but not by much, which is why pymetrix's notes add the weak-instrument-robust Anderson-Rubin and
+conditional likelihood ratio sets."""),
+])
+
+
+# -- Zellner (1962) -------------------------------------------------------------------------------------------------
+
+ZELLNER_SETUP = """
+grunfeld = pmx.Dataset.example("grunfeld").frame
+wide = {}
+for firm, tag in [("General Electric", "ge"), ("Westinghouse", "wh")]:
+    for column in ["invest", "value", "capital"]:
+        wide[f"{column}_{tag}"] = grunfeld.loc[firm, column].to_numpy()
+data = pmx.Dataset.from_frame(pd.DataFrame(wide, index=pd.period_range("1935", periods=20, freq="Y")))
+equations = {tag: pmx.Equation(f"invest_{tag} ~ value_{tag} + capital_{tag}") for tag in ("ge", "wh")}
+
+
+def named(prefix, tag, params):
+    se = np.sqrt(np.diag(params.cov))
+    out = {}
+    for name, value, error in zip(params.names, params.values, se):
+        short = name.split(".")[-1].removesuffix(f"_{tag}")
+        out[f"{prefix}_{tag}_{short}"], out[f"{prefix}_{tag}_{short}_se"] = value, error
+    return out
+
+
+ours = {}
+for tag, equation in equations.items():  # least squares equation by equation (s^2 with n - k, as Theil)
+    ours |= named("ols", tag, equation.fit(data, method=pmx.OLS()).params)
+sur = pmx.System(equations).fit(data, method=pmx.SUR())  # Zellner's two-step GLS, the covariance divided by T
+for tag in ("ge", "wh"):
+    keep = [i for i, n in enumerate(sur.params.names) if n.startswith(f"{tag}.")]
+    params = type(sur.params)(tuple(sur.params.names[i] for i in keep), sur.params.values[keep], sur.params.cov[np.ix_(keep, keep)])
+    ours |= named("sur", tag, params)"""
+
+notebook("zellner_1962", "Zellner (1962): seemingly unrelated regressions on Grunfeld's investment data", [
+    ("md", """\
+# Zellner (1962): seemingly unrelated regressions on Grunfeld's investment data
+
+Zellner, A. (1962), "An efficient method of estimating seemingly unrelated regressions and tests for aggregation
+bias", *Journal of the American Statistical Association* 57, 348-368. Theil, H. (1971), *Principles of
+Econometrics*, Wiley, pp. 295 and 300.
+
+Zellner's example: the investment of General Electric and of Westinghouse, 1935-1954, each on the firm's market
+value and capital stock. The two equations have different regressors but their errors are correlated (0.73), so
+generalised least squares on the pair (SUR) is more precise than least squares one equation at a time. Theil's
+textbook prints the example's estimates, by least squares and by Zellner's two-step SUR, to four decimals.
+
+**Data.** Grunfeld's investment data, shipped with pymetrix (`Dataset.example("grunfeld")`, Kleiber and Zeileis's
+recreation of the original 11 firms, public domain via statsmodels). For these two firms they are the numbers Zellner
+and Theil used.
+
+**Published numbers.** Theil's, as the systemfit package's recorded test output repeats them
+(`data/published/zellner1962.json` says where).
+
+**In pymetrix.** Each equation by `OLS()` (s^2 with n - k, as Theil), and the pair by `System(...).fit(method=SUR())`,
+whose residual covariance is divided by T (`df_correction=False`, the default), as Zellner's and Theil's."""),
+    ("code", SETUP + ZELLNER_SETUP),
+    ("code", """\
+pub = published("zellner1962")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every coefficient and standard error rounds to Theil's four decimals. SUR lowers the standard errors on both firms'
+slopes, as Zellner's argument predicts. (pymetrix's `SystemOLS`, least squares on the system, divides the residual
+covariance by T as SUR does, so its standard errors are sqrt((T - k) / T) times these: the single-equation fits are
+the ones that match Theil's least-squares column.)"""),
+])
+
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()
