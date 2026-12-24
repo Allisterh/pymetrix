@@ -1,0 +1,17 @@
+{
+  "paper": "Hamilton, J. D. (1989), A new approach to the economic analysis of nonstationary time series and the business cycle, Econometrica 57(2), 357-384",
+  "where": "Table I, maximum likelihood estimates of the Markov-switching AR(4), 1952Q2-1984Q4",
+  "units": "growth in percent a quarter (100 x the change in log real GNP); p and q the probabilities of staying in expansion and in recession",
+  "printed_decimals": 3,
+  "values": {
+    "mu_expansion": 1.164,
+    "mu_recession": -0.358,
+    "phi1": 0.014,
+    "phi2": -0.058,
+    "phi3": -0.247,
+    "phi4": -0.213,
+    "sigma": 0.769,
+    "p": 0.904,
+    "q": 0.755
+  }
+}
