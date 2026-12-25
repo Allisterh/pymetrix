@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/make_capabilities.py from the code: edit the script's groups, then rerun it. -->
 
-508 functions in 20 groups, with 276 dialogs in the app's menus; 281 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
+508 functions in 20 groups, with 276 dialogs in the app's menus; 282 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
 
 | Group | Basic | Mid-level | Cutting edge | Functions | Dialogs |
 | --- | --- | --- | --- | ---: | ---: |

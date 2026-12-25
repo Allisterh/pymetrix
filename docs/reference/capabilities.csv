@@ -632,7 +632,7 @@ Finance (plugin),pymetrix_finance.tv_copula,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.value_at_risk,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.vine_copula,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.vol_surface,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.yield_curve,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.yield_curve,function,pymetrix-finance,yes
 Finance (plugin),BacktestStrategy,dialog,Finance → Strategy backtest…,
 Finance (plugin),BlackLitterman,dialog,Finance → Black-Litterman…,
 Finance (plugin),BondMeasures,dialog,Finance → Bond measures…,

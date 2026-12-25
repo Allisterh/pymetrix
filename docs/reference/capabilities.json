@@ -5,7 +5,7 @@
     "functions": 508,
     "dialogs": 276,
     "groups": 20,
-    "validated": 281,
+    "validated": 282,
     "public_names": 850
   },
   "rows": [
@@ -349,7 +349,7 @@
       "group": "Finance (plugin)",
       "functions": 28,
       "dialogs": 28,
-      "validated": 6,
+      "validated": 7,
       "basic": {
         "label": "Value at risk with backtests",
         "name": "pymetrix_finance.value_at_risk",
