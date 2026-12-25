@@ -150,6 +150,7 @@ can be fetched from NIST.
 | Phillips-Perron, DF-GLS, variance ratio, Zivot-Andrews | arch (wrapped) | default |
 | Phillips-Ouliaris Zt and Za | the formulas of Phillips and Ouliaris (1990), coded in the test; arch (wrapped), whose version the details record | 1e-10 |
 | Johansen trace and maximum eigenvalue | statsmodels (wrapped) | default |
+| Johansen with centred seasonal dummies, a restricted constant or no lagged differences (computed by pymetrix) | lags=0: a hand computation in R from Johansen (1988) and statsmodels' VECM likelihoods at each rank; without the options, statsmodels' `coint_johansen` (det_order −1, 0, 1; lags 1 to 3); with them, R urca 1.3.4 `ca.jo` (`season=4`, `ecdet="const"` and `"none"`) on the Danish money data; case 2's critical values, Osterwald-Lenum (1992) Table 1* | 1e-8 |
 | Levin-Lin-Chu | gretl 2026b `levinlin`: 10 cases, T = 27 to 120, every trend option | 1e-5 |
 | Im-Pesaran-Shin t-bar | gretl 2026b `adf` on a panel | 1e-5 |
 | Im-Pesaran-Shin W t-bar (moments simulated, not tabled) | gretl 2026b | within simulation error (about 0.01) |
@@ -688,6 +689,25 @@ of the last warmup window for 36 parameters, is noisy (a longer warmup should he
 150 warmup draws) but poor on Smets and Wouters (smallest effective sample 5 of 1,000), where the curvature at the
 mode misstates some parameters' spread. On the template about one draw in ten ends a trajectory at the edge of
 determinacy (counted as a divergence; the posterior there is zero, and the means agree with Metropolis-Hastings's).
+
+## Replications of published results
+
+The [replication gallery](replications.md) reproduces nine published results end to end, each with a notebook in
+`examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
+(or name the program, where the reference is Dynare or R):
+
+| Replication | Method | Agreement |
+| --- | --- | --- |
+| Hamilton (1989), Table I; Hansen (1992), Table II | `MarkovSwitching` | 0.0012; Hansen's printed digits (half a unit in the third decimal), log likelihood included |
+| Durbin and Koopman (2012), the Nile | `UnobservedComponents` | the printed variances (half a unit in the last decimal) |
+| Gürkaynak, Sack and Wright (2007), the Board's yield curve, ten days | finance `yield_curve` | yields, forwards and par yields 5e-5 (the published four decimals) |
+| Federal Reserve Board (2018), policy rules | `policy_rules` | 0.01 (two published decimals); one documented difference of 0.022 (2017Q3, balanced approach) |
+| Card (1995) as Wooldridge's Example 15.4; R | `IV`, `OLS` | the printed three decimals; R's seven |
+| Zellner (1962) as Theil (1971) prints it | `SUR`, `OLS` | the printed four decimals, all 24 numbers |
+| Johansen and Juselius (1990), Danish money demand | `VECM`, `johansen` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); trace statistics (seasonal dummies, restricted constant) within 0.015 of those the published eigenvalues imply |
+| IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
+| Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
+| Haldane and McMahon (2018), readability and Table 1 (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
 
 ## Results that look wrong but are not
 

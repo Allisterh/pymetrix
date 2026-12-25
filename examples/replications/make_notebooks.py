@@ -1,0 +1,700 @@
+"""Write the replication notebooks (examples/replications/*.ipynb) from the cells below, and run them.
+
+    python examples/replications/make_notebooks.py            # write and run every notebook
+    python examples/replications/make_notebooks.py hamilton_1989 --no-run
+
+Each notebook loads its data, estimates the model as the paper does and prints the published numbers beside
+pymetrix's. The notebooks that need the network (they fetch data that may not be kept in this repository) are written
+but run only with --network. tests/test_replication_*.py assert the same comparisons, offline.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import nbformat
+
+HERE = Path(__file__).resolve().parent
+
+SETUP = """\
+import warnings
+
+import numpy as np  # noqa: F401 - the same first cell in every notebook
+import pandas as pd
+
+import pymetrix as pmx
+from gallery import DATA, compare, published  # noqa: F401
+
+pd.set_option("display.float_format", lambda v: f"{v:.4f}")
+warnings.simplefilter("ignore")"""
+
+
+NOTEBOOKS: dict[str, dict] = {}
+
+
+def notebook(name: str, title: str, cells: list[tuple[str, str]], network: bool = False) -> None:
+    NOTEBOOKS[name] = {"title": title, "cells": cells, "network": network}
+
+
+# -- Hamilton (1989) -----------------------------------------------------------------------------------------------
+
+notebook("hamilton_1989", "Hamilton (1989): a Markov-switching model of US GNP growth", [
+    ("md", """\
+# Hamilton (1989): a Markov-switching model of US GNP growth
+
+Hamilton, J. D. (1989), "A new approach to the economic analysis of nonstationary time series and the business
+cycle", *Econometrica* 57(2), 357-384.
+
+Hamilton models quarterly growth of US real GNP as an AR(4) around a mean that switches between two unobserved
+regimes, expansion and recession, which follow a first-order Markov chain. The autoregressive coefficients and the
+variance are the same in both regimes. He estimates it by maximum likelihood on 1952Q2-1984Q4 (the first four
+quarters of the series are the presample) and reports the estimates in Table I.
+
+**Data.** 100 times the change in the log of real GNP, 1951Q2-1984Q4, the series Hamilton used, as statsmodels
+ships it (BSD-3-Clause; the GNP figures are the BEA's, in the public domain): `data/hamilton_gnp.csv`, made by
+`data/make_hamilton_gnp.py`.
+
+**In pymetrix.** `MarkovSwitching("g ~ 1", regimes=2, ar=4)` with statsmodels' `switching_ar=False` (through
+`backend_options`), so that only the mean switches, as in Hamilton's model.
+
+**Published numbers.** `data/published/hamilton1989.json` and `hansen1992.json`, which say where each was
+transcribed from."""),
+    ("code", SETUP),
+    ("code", """\
+frame = pd.read_csv(DATA / "hamilton_gnp.csv", comment="#")
+data = pmx.Dataset.from_frame(frame.set_index(pd.PeriodIndex(frame.pop("quarter"), freq="Q")))
+fit = pmx.MarkovSwitching("g ~ 1", regimes=2, ar=4, backend_options={"model.switching_ar": False}).fit(data)
+print(fit.summary())"""),
+    ("md", """\
+Regimes are numbered as estimated: the one with the higher mean is the expansion. Hamilton's p is the probability
+of staying in expansion, q of staying in recession; he reports sigma, the standard deviation of the shocks."""),
+    ("code", """\
+c = fit.inference["coef"]
+up = int(c["const[1]"] > c["const[0]"])  # the expansion regime
+down = 1 - up
+ours = {"alpha0": c[f"const[{down}]"], "alpha1": c[f"const[{up}]"] - c[f"const[{down}]"],
+        "phi1": c["g[-1]"], "phi2": c["g[-2]"], "phi3": c["g[-3]"], "phi4": c["g[-4]"],
+        "sigma": np.sqrt(c["sigma2"]),
+        "p": fit.transition.iloc[up, up], "q": fit.transition.iloc[down, down], "loglike": fit.stats["loglike"]}
+pub = published("hamilton1989")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every estimate is within 0.0011 of Table I: the largest differences are alpha0 (-0.3588 against -0.3577) and p
+(0.9041 against 0.9049), in the fourth decimal Hamilton printed for them. Hamilton maximised the likelihood with
+his own algorithm in 1989, and the differences are of the size a different optimiser's stopping point gives:
+Hansen (1992) re-estimated the same model on the same data, and his Table II agrees with pymetrix to every digit he
+printed, including the log likelihood:"""),
+    ("code", """\
+pub = published("hansen1992")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+The quarters with a smoothed probability of recession above one half fall in the NBER's recessions of the
+period:"""),
+    ("code", """\
+recession = fit.probabilities()[f"regime {down}"]
+print(", ".join(str(q) for q in recession.index[recession > 0.5]))"""),
+])
+
+
+# -- Durbin and Koopman: the Nile -----------------------------------------------------------------------------------
+
+notebook("durbin_koopman_nile", "Durbin and Koopman: the local level model of the Nile", [
+    ("md", """\
+# Durbin and Koopman: the local level model of the Nile
+
+Durbin, J. and Koopman, S. J. (2012), *Time Series Analysis by State Space Methods*, 2nd edition, Oxford University
+Press, Section 2.10 (the same example is in Section 2.10 of the 2001 first edition).
+
+The annual flow of the Nile at Aswan, 1871-1970, is modelled as a random walk (the level) observed with noise:
+y(t) = mu(t) + epsilon(t), mu(t+1) = mu(t) + eta(t). The book estimates the two variances by maximum likelihood, with
+the first level diffuse, and uses the example throughout its first part.
+
+**Data.** The Nile series ships with pymetrix (`Dataset.example("nile")`, from statsmodels' public-domain copy;
+Cobb 1978). The variances are on page 37 of the 2012 edition (`data/published/durbin_koopman_nile.json`).
+
+**In pymetrix.** `UnobservedComponents("volume", trend="local level", cycle=0)`: a local level with an irregular,
+estimated by exact diffuse maximum likelihood. pymetrix reports standard deviations; their squares are the
+variances."""),
+    ("code", SETUP),
+    ("code", """\
+fit = pmx.UnobservedComponents("volume", trend="local level", cycle=0).fit(pmx.Dataset.example("nile"))
+print(fit.summary())"""),
+    ("code", """\
+sd = dict(zip(fit.params.names, fit.params.values))
+ours = {"var_epsilon": sd["sd_irregular"] ** 2, "var_eta": sd["sd_trend"] ** 2}
+pub = published("durbin_koopman_nile")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+Both variances round to the published values (15099 and 1469.1). The signal-to-noise ratio, var_eta / var_epsilon,
+is 0.097, as in the book."""),
+])
+
+
+# -- Gurkaynak, Sack and Wright (2007) -------------------------------------------------------------------------------
+
+notebook("gsw_2007", "Gürkaynak, Sack and Wright (2007): the Fed's Treasury yield curve", [
+    ("md", """\
+# Gürkaynak, Sack and Wright (2007): the Fed's Treasury yield curve
+
+Gürkaynak, R. S., Sack, B. and Wright, J. H. (2007), "The U.S. Treasury yield curve: 1961 to the present", *Journal of
+Monetary Economics* 54(8), 2291-2304.
+
+The paper fits a Svensson curve (Nelson-Siegel's level, slope and curvature, plus a second curvature term) to
+off-the-run Treasury coupon securities each day since 1961; the Federal Reserve Board keeps publishing it. For each
+day the Board gives the six parameters (BETA0 to BETA3, TAU1, TAU2) and the curves they imply: zero-coupon yields
+(SVENY, continuously compounded), instantaneous forward rates (SVENF) and par yields (SVENPY, coupon-equivalent), at
+1 to 30 years, to four decimals. Before 1980 the curve is Nelson-Siegel (BETA3 0, TAU2 -999.99).
+
+**Data.** Ten days of the Board's file, `data/gsw_yield_curve.csv` (public domain, the Board's website terms; made by
+`data/make_gsw_yield_curve.py`).
+
+**In pymetrix.** The finance plugin's `yield_curve(..., model="svensson", lam=1/TAU1, lam2=1/TAU2)`: its loadings are
+the paper's equations with the decays written as rates. Two checks: (1) from the published parameters, pymetrix's
+curve, forwards and par coupons against the Board's published yields; (2) fitted to the published zero-coupon yields
+with the published decays, the factors pymetrix estimates against the published BETAs."""),
+    ("code", SETUP + """
+from dataclasses import replace
+
+from pymetrix_finance import yield_curve
+
+table = pd.read_csv(DATA / "gsw_yield_curve.csv", comment="#")
+BETAS = ["BETA0", "BETA1", "BETA2", "BETA3"]
+
+
+def curve_on(row):
+    \"\"\"The day's published zero-coupon yields fitted with the published decays.\"\"\"
+    n = [k for k in range(1, 31) if pd.notna(row[f"SVENY{k:02d}"])]
+    names = [f"SVENY{k:02d}" for k in n]
+    day = pd.Period(row["Date"], "D")
+    data = pmx.Dataset.from_frame(pd.DataFrame([row[names].astype(float).to_numpy()], columns=names, index=pd.PeriodIndex([day])))
+    svensson = row["TAU2"] > 0
+    yc = yield_curve(data, names, n, model="svensson" if svensson else "nelson_siegel", lam=1 / row["TAU1"],
+                     lam2=1 / row["TAU2"] if svensson else None)
+    return yc, n, day"""),
+    ("md", "**(1) The published curves from the published parameters.** The largest absolute difference, in percentage points, each day:"),
+    ("code", """\
+rows = {}
+for _, row in table.iterrows():
+    yc, n, day = curve_on(row)
+    k = len(yc.factors.columns)
+    yc = replace(yc, factors=pd.DataFrame([row[BETAS[:k]].to_numpy(float)], index=yc.factors.index, columns=yc.factors.columns))
+    rows[row["Date"]] = {
+        "zero-coupon": np.abs(yc.curve(day, n).to_numpy() - row[[f"SVENY{k:02d}" for k in n]].to_numpy(float)).max(),
+        "forward": np.abs(yc.forwards(n, day).to_numpy() - row[[f"SVENF{k:02d}" for k in n]].to_numpy(float)).max(),
+        "par": np.abs(np.array([yc.par_coupon(k, period=day) for k in n]) - row[[f"SVENPY{k:02d}" for k in n]].to_numpy(float)).max(),
+        "maturities": len(n)}
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+pd.DataFrame(rows).T"""),
+    ("md", """\
+Every difference is below 0.00005, half a unit in the fourth decimal the Board publishes: the formulas are the
+paper's, and the par yields' semi-annual coupons are the Board's convention. (On two of these days the Board's file
+gives the yields unrounded, and pymetrix matches them exactly.)
+
+**(2) The parameters back from the yields.** Fitted to the published zero-coupon yields with the published decays,
+pymetrix's factors against the published BETAs:"""),
+    ("code", """\
+rows = {}
+for _, row in table.iterrows():
+    yc, n, day = curve_on(row)
+    k = len(yc.factors.columns)
+    rows[row["Date"]] = {"largest |factor - BETA|": np.abs(yc.factors.iloc[0].to_numpy() - row[BETAS[:k]].to_numpy(float)).max(),
+                         "TAU2 / TAU1": row["TAU2"] / row["TAU1"] if row["TAU2"] > 0 else np.nan,
+                         "largest |fitted - SVENY|": np.abs(yc.residuals.iloc[0]).max()}
+pd.set_option("display.float_format", lambda v: f"{v:.4f}")
+pd.DataFrame(rows).T"""),
+    ("md", """\
+The factors come back to within 0.001 on every day but two, 1985-12-31 and 2026-11-30, where the two decays are
+almost equal (TAU2 / TAU1 near one): there the two curvature terms are nearly the same function of maturity, the
+published BETA2 and BETA3 are large and of opposite signs (about -600 and +600 in 1985), and yields rounded to four
+decimals cannot pin them down separately. The fitted yields still match the published ones to rounding."""),
+])
+
+
+# -- The Federal Reserve Board's policy rules (2018) ----------------------------------------------------------------
+
+notebook("fed_policy_rules_2018", "Taylor-type rules: the Federal Reserve Board's 2018 prescriptions", [
+    ("md", """\
+# Taylor-type rules: the Federal Reserve Board's 2018 prescriptions
+
+Board of Governors of the Federal Reserve System (2018), "Policy Rules and How Policymakers Use Them", *Monetary
+Policy: Principles and Practice* (last updated 24 January 2018), Figure 1. The rules are Taylor's (1993), the
+"balanced approach" (Taylor 1999's coefficient on the output gap) and a first-difference rule after Orphanides (2003).
+
+The Board's page gives the prescriptions of five rules each quarter from 2000Q1 to 2017Q3, to two decimals, and says
+how they were computed: inflation is the four-quarter log change of the quarterly average of the core PCE price
+index, the output gap the log difference between real GDP and CBO's potential GDP, and the neutral real rate in the
+longer run, r*, comes from Blue Chip Economic Indicators' long-term forecasts. In the page's notation:
+
+- Taylor (1993): R = r* + pi + 0.5 (pi - 2) + 0.5 gap
+- balanced approach: R = r* + pi + 0.5 (pi - 2) + gap
+- first difference: R = R(t-1) + 0.1 (pi - 2) + 0.1 (y - y(t-4)), y 100 times log real GDP and R(t-1) the actual
+  federal funds rate a quarter earlier.
+
+**Data.** The inputs as they stood when the page was last updated: ALFRED's vintage of 24 January 2018 of core PCE
+prices, real GDP and CBO's potential GDP (public domain: BEA, CBO), `data/fed_rules_2018_inputs.csv`, made by
+`data/make_fed_rules_2018_inputs.py`. The published prescriptions and the federal funds rate are the page's own
+(`data/fed_policy_rules_2018.csv`). Blue Chip's forecasts are proprietary and not used: r* is backed out of the
+published Taylor prescriptions instead, which leaves two checks that do not depend on it.
+
+**In pymetrix.** `policy_rules`: the balanced approach with the r* backed out of the Taylor rule (so the check is of
+the gap and the coefficient on it), and the first-difference rule as a custom rule, which needs no r* and no potential
+output at all."""),
+    ("code", SETUP + """
+
+inputs = pd.read_csv(DATA / "fed_rules_2018_inputs.csv", comment="#", index_col="quarter")
+inputs.index = pd.PeriodIndex(inputs.index, freq="Q")
+pub = pd.read_csv(DATA / "fed_policy_rules_2018.csv", comment="#", index_col="period")
+pub.index = pd.PeriodIndex(pub.index, freq="Q")
+frame = pd.DataFrame({"infl": 100 * np.log(inputs["pcepilfe"] / inputs["pcepilfe"].shift(4)),
+                      "gap": 100 * np.log(inputs["gdpc1"] / inputs["gdppot"]),
+                      "y": 100 * np.log(inputs["gdpc1"]),
+                      "ffr": pub["ffr"]}).loc["1999Q1":]
+# r*, backed out of the published Taylor (1993) prescriptions
+frame["rstar"] = pub["taylor"] - (frame["infl"] + 0.5 * (frame["infl"] - 2) + 0.5 * frame["gap"])
+data = pmx.Dataset.from_frame(frame)"""),
+    ("code", """\
+rules = pmx.policy_rules(data, rate="ffr", inflation="infl", gap="gap", neutral_rate="rstar",
+                         rules=["taylor", "balanced_approach"])
+first = pmx.policy_rules(data, rate="ffr", inflation="infl", gap="y", rules=[],
+                         custom={"First difference": {"inflation": 0.1, "gap": 0.1, "difference": True}})
+table = pd.DataFrame({"balanced approach, published": pub["balanced_approach"],
+                      "balanced approach, pymetrix": rules.prescriptions["Balanced approach"],
+                      "first difference, published": pub["first_difference"],
+                      "first difference, pymetrix": first.prescriptions["First difference"]}).loc["2000Q1":]
+table["difference (BA)"] = table.iloc[:, 1] - table.iloc[:, 0]
+table["difference (FD)"] = table.iloc[:, 3] - table.iloc[:, 2]
+pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+table.round(3)"""),
+    ("code", """\
+table[["difference (BA)", "difference (FD)"]].abs().describe().loc[["count", "mean", "max"]]"""),
+    ("md", """\
+The first-difference prescriptions agree in every quarter to within 0.008, inside the 0.01 that rounding the
+published rule and funds rate to two decimals allows. The balanced-approach prescriptions agree to within 0.009 in
+every quarter but the last, 2017Q3, where pymetrix is 0.022 higher: the published gap for that quarter (twice the
+published balanced-approach less Taylor prescriptions, 0.18) is 0.04 below the gap in ALFRED's vintage of 24 January
+2018 (0.22). The Board's figure was presumably made with data a little older than the page's last update for that
+quarter; this is recorded as a documented difference, not a fudge.
+
+The r* backed out of the published Taylor prescriptions is a smooth series, falling from about 3 percent in 2000 to
+0.8 in 2017, as the Blue Chip long-run forecasts did:"""),
+    ("code", """\
+frame["rstar"].loc["2000Q1":].iloc[::4].round(2)"""),
+])
+
+
+# -- Card (1995) ----------------------------------------------------------------------------------------------------
+
+notebook("card_1995", "Card (1995): college proximity as an instrument for schooling", [
+    ("md", """\
+# Card (1995): college proximity as an instrument for schooling
+
+Card, D. (1995), "Using geographic variation in college proximity to estimate the return to schooling", in
+Christofides, Grant and Swidinsky (eds), *Aspects of Labour Market Behaviour: Essays in Honour of John Vanderkamp*,
+University of Toronto Press, 201-222.
+
+Men who grew up near a four-year college got more schooling. If living near one affects wages only through
+schooling, it is an instrument for education in a wage equation. Card's estimates of the return to schooling by
+instrumental variables are higher than by least squares. Wooldridge's textbook (*Introductory Econometrics*,
+Example 15.4) re-estimates it on Card's data with a fixed set of controls and prints the result; that is the
+specification compared here.
+
+**Data.** Card's 3,010 men from the National Longitudinal Survey of Young Men, 1976, as Wooldridge distributes them,
+shipped with pymetrix (`Dataset.example("card")`, from linearmodels' copy, NCSA licence).
+
+**In pymetrix.** `Equation(...).fit(method=OLS())` and `method=IV(endog=["educ"], instruments=["nearc4"])`."""),
+    ("code", SETUP + """
+
+data = pmx.Dataset.example("card")
+controls = ("exper + expersq + black + smsa + south + smsa66 + reg662 + reg663 + reg664 + reg665 + reg666 + reg667"
+            " + reg668 + reg669")
+ols = pmx.Equation(f"lwage ~ educ + {controls}").fit(data, method=pmx.OLS())
+iv = pmx.Equation(f"lwage ~ educ + {controls}").fit(data, method=pmx.IV(endog=["educ"], instruments=["nearc4"]))
+print(iv.summary())"""),
+    ("code", """\
+def estimates(fit):
+    return dict(zip(fit.params.names, fit.params.values)), dict(zip(fit.params.names, np.sqrt(np.diag(fit.params.cov))))
+
+
+(b_ols, se_ols), (b_iv, se_iv) = estimates(ols), estimates(iv)
+ours = {"ols_educ": b_ols["educ"], "ols_educ_se": se_ols["educ"], "iv_educ": b_iv["educ"], "iv_educ_se": se_iv["educ"]}
+pub = published("card1995")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every number rounds to Wooldridge's: a return of 7.5 percent a year by least squares and 13.2 percent by
+instrumental variables, with a standard error of 5.5 points. To more digits, against R's output for the same
+regressions (the ivreg2r package's vignette, whose standard errors leave out the small-sample correction n / (n - k)
+that pymetrix, like Stata's and R's defaults, applies):"""),
+    ("code", """\
+n, k = iv.stats["nobs"], len(b_iv)
+scale = np.sqrt((n - k) / n)  # R's ivreg2r: standard errors without the n / (n - k) factor
+more = {"ols_educ": b_ols["educ"], "ols_educ_se": se_ols["educ"] * scale, "iv_educ": b_iv["educ"],
+        "iv_educ_se": se_iv["educ"] * scale, "iv_exper": b_iv["exper"], "iv_black": b_iv["black"], "iv_const": b_iv["const"]}
+pd.set_option("display.float_format", lambda v: f"{v:.8f}")
+compare(pub["r_ivreg2r"], more)"""),
+    ("md", """\
+All agree to the seven decimals printed. The first-stage F of nearc4 is 13.3 (in the summary above): above the
+rule-of-thumb 10, but not by much, which is why pymetrix's notes add the weak-instrument-robust Anderson-Rubin and
+conditional likelihood ratio sets."""),
+])
+
+
+# -- Zellner (1962) -------------------------------------------------------------------------------------------------
+
+ZELLNER_SETUP = """
+grunfeld = pmx.Dataset.example("grunfeld").frame
+wide = {}
+for firm, tag in [("General Electric", "ge"), ("Westinghouse", "wh")]:
+    for column in ["invest", "value", "capital"]:
+        wide[f"{column}_{tag}"] = grunfeld.loc[firm, column].to_numpy()
+data = pmx.Dataset.from_frame(pd.DataFrame(wide, index=pd.period_range("1935", periods=20, freq="Y")))
+equations = {tag: pmx.Equation(f"invest_{tag} ~ value_{tag} + capital_{tag}") for tag in ("ge", "wh")}
+
+
+def named(prefix, tag, params):
+    se = np.sqrt(np.diag(params.cov))
+    out = {}
+    for name, value, error in zip(params.names, params.values, se):
+        short = name.split(".")[-1].removesuffix(f"_{tag}")
+        out[f"{prefix}_{tag}_{short}"], out[f"{prefix}_{tag}_{short}_se"] = value, error
+    return out
+
+
+ours = {}
+for tag, equation in equations.items():  # least squares equation by equation (s^2 with n - k, as Theil)
+    ours |= named("ols", tag, equation.fit(data, method=pmx.OLS()).params)
+sur = pmx.System(equations).fit(data, method=pmx.SUR())  # Zellner's two-step GLS, the covariance divided by T
+for tag in ("ge", "wh"):
+    keep = [i for i, n in enumerate(sur.params.names) if n.startswith(f"{tag}.")]
+    params = type(sur.params)(tuple(sur.params.names[i] for i in keep), sur.params.values[keep], sur.params.cov[np.ix_(keep, keep)])
+    ours |= named("sur", tag, params)"""
+
+notebook("zellner_1962", "Zellner (1962): seemingly unrelated regressions on Grunfeld's investment data", [
+    ("md", """\
+# Zellner (1962): seemingly unrelated regressions on Grunfeld's investment data
+
+Zellner, A. (1962), "An efficient method of estimating seemingly unrelated regressions and tests for aggregation
+bias", *Journal of the American Statistical Association* 57, 348-368. Theil, H. (1971), *Principles of
+Econometrics*, Wiley, pp. 295 and 300.
+
+Zellner's example: the investment of General Electric and of Westinghouse, 1935-1954, each on the firm's market
+value and capital stock. The two equations have different regressors but their errors are correlated (0.73), so
+generalised least squares on the pair (SUR) is more precise than least squares one equation at a time. Theil's
+textbook prints the example's estimates, by least squares and by Zellner's two-step SUR, to four decimals.
+
+**Data.** Grunfeld's investment data, shipped with pymetrix (`Dataset.example("grunfeld")`, Kleiber and Zeileis's
+recreation of the original 11 firms, public domain via statsmodels). For these two firms they are the numbers Zellner
+and Theil used.
+
+**Published numbers.** Theil's, as the systemfit package's recorded test output repeats them
+(`data/published/zellner1962.json` says where).
+
+**In pymetrix.** Each equation by `OLS()` (s^2 with n - k, as Theil), and the pair by `System(...).fit(method=SUR())`,
+whose residual covariance is divided by T (`df_correction=False`, the default), as Zellner's and Theil's."""),
+    ("code", SETUP + ZELLNER_SETUP),
+    ("code", """\
+pub = published("zellner1962")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every coefficient and standard error rounds to Theil's four decimals. SUR lowers the standard errors on both firms'
+slopes, as Zellner's argument predicts. (pymetrix's `SystemOLS`, least squares on the system, divides the residual
+covariance by T as SUR does, so its standard errors are sqrt((T - k) / T) times these: the single-equation fits are
+the ones that match Theil's least-squares column.)"""),
+])
+
+
+# -- IMF Quarterly National Accounts Manual (2017): benchmarking ----------------------------------------------------
+
+notebook("imf_qna_benchmarking", "The IMF QNA Manual's benchmarking examples: Denton and Cholette-Dagum", [
+    ("md", """\
+# The IMF QNA Manual's benchmarking examples: Denton and Cholette-Dagum
+
+International Monetary Fund (2018), *Quarterly National Accounts Manual*, 2017 edition, chapter 6 (Benchmarking and
+Reconciliation): Example 6.2, the proportional Denton method (p. 95), and Example 6.3, the proportional
+Cholette-Dagum method with an autoregressive error (p. 101). The methods are Denton (1971) and Dagum and Cholette
+(2006).
+
+Both examples take one quarterly indicator for 2010-2013 and annual benchmarks for 2010-2012, and print the
+benchmarked quarterly series: the back series, whose quarters add to the benchmarks, and 2013, extrapolated. The
+Denton method keeps the ratio of the benchmarked series to the indicator as smooth as possible, and carries the last
+ratio forward; Cholette-Dagum adjusts the indicator for its average bias first and lets the error die out at the rate
+of an AR(1) with parameter 0.84, which the example uses.
+
+**Data and published numbers.** The examples' printed inputs and results, transcribed (numbers only) from the
+manual's chapter for pymetrix's test suite, `tests/fixtures/reference/imf_qna_2017.json`, which records the page
+and table each comes from.
+
+**In pymetrix.** `TemporalDisaggregation("y ~ x", method="denton")` and `method="cholette-dagum"`, whose defaults
+(proportional, a multiplicative bias, rho 0.84 for quarters) are the manual's."""),
+    ("code", SETUP + """
+import json
+
+from gallery import QNA_EXAMPLES
+
+examples = json.loads(QNA_EXAMPLES.read_text(encoding="utf-8"))
+
+
+def benchmark(example, method):
+    quarters = pd.period_range(example["first_quarter"], periods=len(example["indicator"]), freq="Q", name="time")
+    years = pd.period_range(example["first_year"], periods=len(example["annual"]), freq="Y", name="time")
+    high = pmx.Dataset.from_frame(pd.DataFrame({"x": example["indicator"]}, index=quarters))
+    low = pmx.Dataset.from_frame(pd.DataFrame({"y": example["annual"]}, index=years))
+    fit = pmx.TemporalDisaggregation("y ~ x", method=method).fit(low, high)
+    return pd.DataFrame({"indicator": example["indicator"], "published": example["benchmarked"],
+                         "pymetrix": np.asarray(fit.series, float)}, index=quarters.astype(str))"""),
+    ("md", "**Example 6.2, proportional Denton.** The benchmarked series, printed to one decimal:"),
+    ("code", """\
+denton = benchmark(examples["denton"], "denton")
+denton["difference"] = denton["pymetrix"] - denton["published"]
+denton"""),
+    ("md", "**Example 6.3, proportional Cholette-Dagum with an AR(1) error (rho 0.84):**"),
+    ("code", """\
+cholette = benchmark(examples["cholette_dagum"], "cholette-dagum")
+cholette["difference"] = cholette["pymetrix"] - cholette["published"]
+cholette"""),
+    ("code", """\
+pd.DataFrame({"largest |difference|": [denton["difference"].abs().max(), cholette["difference"].abs().max()],
+              "annual benchmarks met to": [
+                  np.abs(denton["pymetrix"].to_numpy()[:12].reshape(3, 4).sum(axis=1) - examples["denton"]["annual"]).max(),
+                  np.abs(cholette["pymetrix"].to_numpy()[:12].reshape(3, 4).sum(axis=1) - examples["cholette_dagum"]["annual"]).max()]},
+             index=["Denton (Example 6.2)", "Cholette-Dagum (Example 6.3)"])"""),
+    ("md", """\
+Every quarter rounds to the printed value (within 0.05, half the last printed decimal), and the back series meet
+the benchmarks exactly. The test suite checks the rest of the two tables too (the ratios, the bias-adjusted
+indicator, the growth rates and the AR extrapolation terms) in `tests/test_qna_manual_examples.py`, with the
+manual's reconciliation and chain-linking examples. One erratum the replication turned up: Example 6.3's column
+heading gives the AR parameter as 0.8, while the box beneath it says the example uses 0.84; only 0.84 reproduces the
+table."""),
+])
+
+
+# -- Johansen and Juselius (1990) -----------------------------------------------------------------------------------
+
+notebook("johansen_juselius_1990", "Johansen and Juselius (1990): Danish money demand", [
+    ("md", """\
+# Johansen and Juselius (1990): Danish money demand
+
+Johansen, S. and Juselius, K. (1990), "Maximum likelihood estimation and inference on cointegration, with
+applications to the demand for money", *Oxford Bulletin of Economics and Statistics* 52(2), 169-210.
+
+Real money (M2), real income, the bond rate and the deposit rate in Denmark, 1974Q1-1987Q3, as a VAR with two lags,
+centred seasonal dummies and a constant restricted to the cointegration space. The paper finds one cointegrating
+relation, a money-demand function: real money moves one for one with real income, falls with the bond rate and rises
+with the deposit rate.
+
+**Data.** The paper's data as statsmodels ships them (public domain), `data/danish_money.csv`, made by
+`data/make_danish_money.py`.
+
+**Published numbers.** The eigenvalues of the reduced-rank problem and the first cointegrating vector, normalised on
+money (`data/published/johansen_juselius1990.json`). They were transcribed from widely reproduced versions of the
+results, not checked against the article's printed tables, which could not be reached where this was written: that
+check is still to do.
+
+**In pymetrix.** `VECM(..., lags=1, deterministic="ci", seasons=4)`: one lagged difference (two lags in levels), the
+constant in the relation, centred seasonal dummies. The eigenvalues follow from the maximised likelihoods at
+successive ranks: 2 (logL(r) - logL(r - 1)) = -T ln(1 - lambda_r)."""),
+    ("code", SETUP + """
+
+frame = pd.read_csv(DATA / "danish_money.csv", comment="#", index_col="quarter")
+frame.index = pd.PeriodIndex(frame.index, freq="Q")
+data = pmx.Dataset.from_frame(frame)
+variables = ["lrm", "lry", "ibo", "ide"]
+fits = {r: pmx.VECM(variables, lags=1, rank=r, deterministic="ci", seasons=4).fit(data) for r in range(5)}
+print(fits[1].summary())"""),
+    ("code", """\
+T = fits[1].stats["nobs"]
+loglike = {r: f.stats["loglike"] for r, f in fits.items()}
+eigenvalues = [1 - np.exp(-2 * (loglike[r] - loglike[r - 1]) / T) for r in range(1, 5)]
+beta = fits[1].beta["ce1"]
+ours = {f"eigenvalue{i + 1}": v for i, v in enumerate(eigenvalues)}
+ours |= {"beta_lry": beta["lry"], "beta_ibo": beta["ibo"], "beta_ide": beta["ide"],
+         "beta_const": float(np.asarray(fits[1].backend_result.det_coef_coint).ravel()[0])}
+pub = published("johansen_juselius1990")
+compare(pub["values"], ours, pub["printed_decimals"])"""),
+    ("md", """\
+The eigenvalues agree to the four decimals. The cointegrating vector agrees to within a unit in the third decimal:
+two of the published coefficients as transcribed (-1.032 and -4.215) are pymetrix's -1.0329 and -4.2159 truncated
+rather than rounded, one more thing to settle against the printed table. The money-demand relation is
+m = 1.03 y - 5.21 ibo + 4.22 ide + 6.06. The trace statistics follow from the same likelihoods, -T times the sum of
+ln(1 - lambda) over the smaller eigenvalues:"""),
+    ("code", """\
+trace = pd.Series({f"r <= {r}": 2 * (loglike[4] - loglike[r]) for r in range(4)}, name="trace")
+trace"""),
+    ("md", """\
+**The rank test in the paper's model.** `johansen(..., seasons=4, restricted_constant=True)` includes the centred
+seasonal dummies and puts the constant inside the relations, with Osterwald-Lenum's (1992) critical values for that
+case (Table 1*). Its trace statistics are those above, and they are compared with the ones implied by the published
+eigenvalues (rounding to four decimals moves them by up to about 0.01):"""),
+    ("code", """\
+test = pmx.johansen(data, variables, lags=1, seasons=4, restricted_constant=True)
+print(test)
+lam = np.array([pub["values"][f"eigenvalue{r}"] for r in range(1, 5)])
+implied = {f"trace r0 = {r}": -T * np.log(1 - lam[r:]).sum() for r in range(4)}
+compare(implied, dict(zip(implied, test.table.to_frame()["trace"])), label="implied by the published eigenvalues")"""),
+    ("md", """\
+At 5% the trace test does not reject r = 0 (49.14 against 53.12) while the maximum-eigenvalue test chooses one
+relation (30.09 against 28.14), the paper's conclusion. `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the
+rank with the same test. Without `seasons` and `restricted_constant` (the
+defaults) the test is statsmodels', with an unrestricted constant and no dummies, and its statistics differ:"""),
+    ("code", """\
+print(pmx.johansen(data, variables, lags=1, det_order=0))"""),
+])
+
+
+# -- Smets and Wouters (2007) ---------------------------------------------------------------------------------------
+
+notebook("smets_wouters_2007", "Smets and Wouters (2007): a medium-scale DSGE model of the US", [
+    ("md", """\
+# Smets and Wouters (2007): a medium-scale DSGE model of the US
+
+Smets, F. and Wouters, R. (2007), "Shocks and frictions in US business cycles: a Bayesian DSGE approach", *American
+Economic Review* 97(3), 586-606.
+
+The model has sticky prices and wages with indexation, habits, investment adjustment costs, variable capacity
+utilisation and seven shocks, estimated by Bayesian methods on seven US quarterly series, 1966Q1-2004Q4.
+
+**Reference.** Dynare 6.0's output for the same model, data and priors, recorded (numbers only) in
+`tests/fixtures/dynare-sw2007.json`: Dynare's log posterior at the mode in the replication files and at Dynare's
+own mode, and its decision rules. Dynare is the program the paper's replication files are written for, so this
+checks pymetrix's reading of the model file, its solution and its likelihood against the reference implementation;
+the paper's tables print posterior modes and means to two decimals, which this notebook does not compare.
+
+**Data.** The model, data and mode files are Johannes Pfeifer's Dynare replication (github.com/JohannesPfeifer/
+DSGE_mod, GPL), which may not be kept in this repository. This notebook downloads them, at the commit Dynare's
+numbers were recorded with, into `~/.cache/pymetrix/replications/sw2007/`; its test reads them from there and is
+skipped when they are absent.
+
+**In pymetrix.** `read_mod` reads the Dynare file (model, priors, observables, estimation options and data);
+`log_posterior` evaluates the posterior kernel, the likelihood with Dynare's presample and initialisation."""),
+    ("code", SETUP + """
+import json
+import urllib.request
+
+from gallery import CACHE
+
+reference = json.loads((DATA.parents[2] / "tests" / "fixtures" / "dynare-sw2007.json").read_text(encoding="utf-8"))
+folder = CACHE / "sw2007"
+folder.mkdir(parents=True, exist_ok=True)
+base = f"https://raw.githubusercontent.com/JohannesPfeifer/DSGE_mod/{reference['source']['commit']}/Smets_Wouters_2007"
+for name in ("Smets_Wouters_2007.mod", "usmodel_data.mat", "usmodel_mode.mat"):
+    if not (folder / name).exists():
+        with urllib.request.urlopen(f"{base}/{name}", timeout=60) as response:
+            (folder / name).write_bytes(response.read())
+sw = pmx.read_mod(folder / "Smets_Wouters_2007.mod")"""),
+    ("code", """\
+at, mode = reference["at_published_mode"], reference["mode"]
+ours = {"log posterior at the replication files' mode": sw.log_posterior(at["posterior_mode"]),
+        "log posterior at Dynare's mode": sw.log_posterior(mode["posterior_mode"])}
+dynare = {"log posterior at the replication files' mode": at["log_posterior_at_mode"],
+          "log posterior at Dynare's mode": mode["log_posterior_at_mode"]}
+pd.set_option("display.float_format", lambda v: f"{v:.6f}")
+compare(dynare, ours, label="Dynare 6.0")"""),
+    ("md", """\
+Dynare prints the first value to three decimals; pymetrix agrees to that, and to 1e-9 at Dynare's own mode (recorded
+to full precision). The plugin's tests (`packages/pymetrix-macro/tests/test_dynare_sw2007.py`) also check the
+decision rules and steady state to 1e-10, the posterior at sixteen points, and, in the slow suite, pymetrix's own
+posterior mode, standard errors, Laplace density and Metropolis-Hastings posterior against Dynare's."""),
+], network=True)
+
+
+# -- Haldane and McMahon (2018) ---------------------------------------------------------------------------------------
+
+notebook("haldane_mcmahon_2018", "Haldane and McMahon (2018): central bank communication and the public", [
+    ("md", """\
+# Haldane and McMahon (2018): central bank communication and the public
+
+Haldane, A. and McMahon, M. (2018), "Central bank communications and the general public", *AEA Papers and
+Proceedings* 108, 578-583. The numbers are from the authors' final manuscript (on McMahon's website), not checked
+against the printed pages.
+
+The paper argues that central banks' communication has largely missed the general public. Two of its pieces of
+evidence can be redone from public material: how hard the Bank of England's November 2017 documents are to read
+(Flesch-Kincaid grades), and regressions on the Bank's Inflation Attitudes Survey linking what people know about the
+monetary policy institutions, how satisfied they are with the Bank, and how far their inflation expectations are from
+the 2% target (Table 1, columns 1 to 4). Its experiment (Table 2) used a private survey and cannot be redone.
+
+**A partial replication.** The paper names neither its readability tool nor the exact text it scored, and does not
+give the rules behind its knowledge index, its samples or its expectation scale. So this notebook states its own
+choices (in `haldane_mcmahon.py`) and records the results as documented differences, not matches.
+
+**Data.** The Bank of England's pages and its survey file (the individual responses, current release), **fetched by
+the notebook** into `~/.cache/pymetrix/replications/haldane_mcmahon/` and not kept here: the Bank's terms are not an
+open licence. The test (`tests/test_replication_haldane_mcmahon.py`) reads them from there and is skipped without them.
+
+**In pymetrix.** `pymetrix_text.complexity` for the grades; `Equation(...).fit(data, method=OLS(cov="white"))` for
+the regressions."""),
+    ("code", SETUP + """
+import haldane_mcmahon as hm
+
+folder = hm.fetch()
+pub = published("haldane_mcmahon2018")
+texts = hm.texts(folder)
+{name: f"{len(paras)} paragraphs, {sum(len(p.split()) for p in paras)} words" for name, paras in texts.items()}"""),
+    ("md", """\
+**Readability.** In November 2017 the Bank added a plain-language layer to its Inflation Report (the "Visual
+summary"); the paper scores it at grade 7.8 against 13.4 for the Monetary Policy Summary. The text scored here is each
+page's visible paragraphs, without headings, chart captions, the quotation or the site's navigation (the summary page
+also holds a hidden paragraph from another quarter, left out). Both readability formulas depend on how sentences and
+syllables are counted, so the grades are given by pymetrix-text's own counters and by textstat's sentence rules with
+pyphen's syllables:"""),
+    ("code", """\
+grades = hm.readability(folder)
+grades"""),
+    ("code", """\
+fk = grades.xs("flesch_kincaid", axis=1, level=1)
+published_fk = {"layered content": pub["values"]["fk_layered"], "Monetary Policy Summary": pub["values"]["fk_mps"]}
+pd.concat({counters: compare(published_fk, fk[counters].to_dict())[["published", "pymetrix", "difference"]]
+           for counters in fk.columns}, axis=1)"""),
+    ("md", """\
+Each document comes within a quarter of a grade of its published score, but under different counters: the layered
+content under the plugin's own, the Monetary Policy Summary under textstat's and pyphen's. The paper's conclusion holds
+either way: the new layer reads five to seven grades easier, around the level of a political speech rather than of a
+university text. The Bank's pages have been edited since 2017 (the summary page was last updated in 2023), another
+reason not to expect the published decimals.
+
+**Table 1.** The survey asks, in February each year, three questions about who sets interest rates and what the
+Monetary Policy Committee is. `hm.survey` builds a knowledge score from 0 to 6 from them (2 points for a full answer,
+1 for a partly right one), turns satisfaction round so that 5 is most satisfied, and measures expectations by the
+distance of the Bank's bucket midpoints (its wider scale) from 2%, with demographic categories and year effects:"""),
+    ("code", """\
+frame = hm.survey(folder)
+results = hm.table1(frame)
+ours = {f"c{column[1]}_{name}": value for column, row in results.items() for name, value in row.items() if name != "constant"}
+table1 = {k: v for k, v in pub["values"].items() if k.startswith("c")}
+compare(table1, ours, pub["printed_decimals"])"""),
+    ("md", """\
+Every coefficient has the paper's sign: people who know more about the institutions, and those more satisfied with
+the Bank, expect inflation closer to the target, and knowledge goes with satisfaction. The knowledge coefficients for
+two- and five-year expectations come within 0.003 of the published ones; the others, the samples (larger here) and the
+fit differ, as they would if the paper's index, sample rules or data release differ from these. Column (5),
+credibility in 2017, needs a question that the published survey file does not have."""),
+], network=True)
+
+
+def build(name: str) -> nbformat.NotebookNode:
+    spec = NOTEBOOKS[name]
+    nb = nbformat.v4.new_notebook()
+    nb.metadata["kernelspec"] = {"display_name": "Python 3", "language": "python", "name": "python3"}
+    nb.metadata["replication"] = {"network": spec["network"]}  # tests/test_replication_notebooks.py runs the others
+    nb.cells = [nbformat.v4.new_markdown_cell(src) if kind == "md" else nbformat.v4.new_code_cell(src)
+                for kind, src in spec["cells"]]
+    return nb
+
+
+def main(argv: list[str]) -> None:
+    run = "--no-run" not in argv
+    network = "--network" in argv
+    names = [a for a in argv if not a.startswith("--")] or list(NOTEBOOKS)
+    for name in names:
+        nb = build(name)
+        if run and (network or not NOTEBOOKS[name]["network"]):
+            from nbclient import NotebookClient
+
+            NotebookClient(nb, timeout=1800, kernel_name="python3", resources={"metadata": {"path": str(HERE)}}).execute()
+        path = HERE / f"{name}.ipynb"
+        nbformat.write(nb, path)
+        print("wrote", path.relative_to(HERE.parents[1]))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

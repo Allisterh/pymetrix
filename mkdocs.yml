@@ -191,6 +191,7 @@ nav:
       - Defaults: defaults.md
       - Validation: validation.md
       - Validation register: reference/validation-register.md
+      - Replication gallery: replications.md
   - Project:
       - Roadmap: roadmap.md
       - Known gaps: known-gaps.md

@@ -2717,11 +2717,15 @@ class FitVECM(Command):
     first_season: Annotated[int, Widget("number", min=0, max=51, advanced=True,
                                         help="season of the sample's first period, counting from 0: 2 for data starting in Q3 or March")] = 0
     signif: Annotated[Literal[0.05, 0.10, 0.01], Widget("choice", advanced=True, help="significance level for choosing the rank")] = 0.05
+    rank_test_terms: Annotated[bool, Widget("checkbox", advanced=True,
+                                            help=("the Johansen tests that choose the rank include the seasonal dummies and, "
+                                                  "in case 2, the restricted constant"))] = False
 
     def _spec(self) -> tuple[Any, str]:
         rank: Any = int(self.rank) if self.rank.strip().isdigit() else self.rank.strip().lower()
         return _vecm_spec(self.variables, self.deterministic, self.exog, self.exog_coint, self.seasons,
-                          lags=self.lags, rank=rank, first_season=self.first_season, signif=self.signif)
+                          lags=self.lags, rank=rank, first_season=self.first_season, signif=self.signif,
+                          rank_test_terms=self.rank_test_terms)
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -2903,6 +2907,8 @@ class Johansen(Command):
         # trace and maximum-eigenvalue statistics for each r0, their critical values, and the rank at 5%
         print(data.johansen(["lip", "lemp", "lret"], lags=4))
         data.johansen(["lip", "lemp", "lret"], lags=4, det_order=1)   # with a linear trend; -1 for none
+        # the constant inside the relations (case 2) and centred monthly dummies (data starting in January)
+        data.johansen(["lip", "lemp", "lret"], lags=4, restricted_constant=True, seasons=12)
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
         ("trace, max-eig", ("statistics for rank r0 (trace: against full rank; max-eig: against r0 + 1), with 10%, 5% "
@@ -2918,17 +2924,22 @@ class Johansen(Command):
 
     variables: Annotated[str, Widget("series", depends_on="data", multiple=True, ordered=True)]
     lags: Annotated[int, Widget("number", min=0, max=24, help="lags in first differences")] = 1
-    trend: Annotated[Literal["none", "constant", "linear trend"],
-                     Widget("", help="deterministic terms: none, a constant, or a linear trend; match how the series trend")] = "constant"
+    trend: Annotated[Literal["none", "constant", "linear trend", "restricted constant"],
+                     Widget("", help=("deterministic terms: none, a constant, or a linear trend; match how the series trend. "
+                                      "restricted constant: the constant only inside the relations (case 2)"))] = "constant"
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     name: str = "johansen_result"
     signif: Annotated[Literal[0.05, 0.10, 0.01], Widget("choice", advanced=True,
                                                                help="significance level of the sequential tests that suggest the rank")] = 0.05
     start: Annotated[str, Widget("period", advanced=True)] = ""
     end: Annotated[str, Widget("period", advanced=True)] = ""
+    seasons: Annotated[int, Widget("number", min=0, max=52, advanced=True,
+                                   help="centred seasonal dummies: 4 quarterly, 12 monthly; 0 = none")] = 0
+    first_season: Annotated[int, Widget("number", min=0, max=51, advanced=True,
+                                        help="season of the sample's first period, counting from 0: 2 for data starting in Q3 or March")] = 0
 
     def _det(self) -> int:
-        return {"none": -1, "constant": 0, "linear trend": 1}[self.trend]
+        return {"none": -1, "constant": 0, "linear trend": 1, "restricted constant": 0}[self.trend]
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -2936,7 +2947,8 @@ class Johansen(Command):
 
         return make_call("pymetrix:dataset.johansen", Ref(self.data), output=self.name, recorded_by=self.command_id,
                          variables=_names(self.variables), lags=self.lags, det_order=self._det(), signif=self.signif,
-                         span=_span(self.start, self.end))
+                         span=_span(self.start, self.end), seasons=self.seasons, first_season=self.first_season,
+                         restricted_constant=self.trend == "restricted constant")
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

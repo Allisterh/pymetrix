@@ -2,6 +2,49 @@
 
 ## Unreleased
 
+**Results that change:** Johansen tests with no lagged differences (`johansen(..., lags=0)`, `Dataset.johansen`, the
+Johansen dialog with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
+levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
+Lags of 1 or more give the same results as before.
+
+### Added
+
+- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
+  a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
+  numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
+  Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
+  yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
+  (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
+  Smets and Wouters (2007) against Dynare, and, in part, Haldane and McMahon's (2018) readability grades and survey
+  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
+  Attitudes Survey). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage),
+  and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
+  each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
+  published signs, two of them within 0.003.
+- **Johansen tests with centred seasonal dummies and a restricted constant.** `johansen(..., seasons=4,
+  first_season=0, restricted_constant=True)` (and `Dataset.johansen`) include centred seasonal dummies and put the
+  constant inside the cointegrating relations (case 2), with Osterwald-Lenum's (1992) Table 1* critical values for
+  that case (up to 11 variables). `VECM(..., rank_test_terms=True)` chooses the rank with the model's seasonal dummies
+  and, for `deterministic="ci"`, the restricted constant in the test. The Johansen dialog gets a "restricted
+  constant" choice and the seasonal fields; the VECM dialog a checkbox. pymetrix computes these statistics itself;
+  they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
+  results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
+  an unrestricted constant unless `rank_test_terms=True`).
+
+### Fixed
+
+- **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,
+  statsmodels' `coint_johansen` (`k_ar_diff=0`) regresses the differences on the levels at t rather than t - 1, so
+  `johansen(..., lags=0)`, `Dataset.johansen(..., lags=0)`, the Johansen dialog with lags 0 and the rank selection of
+  `VECM(..., lags=0, rank="trace" or "maxeig")` gave statistics that are not Johansen's. pymetrix now computes that
+  case itself, with Y(t-1); the statistics agree with a hand computation from Johansen (1988) and with the
+  likelihoods of statsmodels' VECM at each rank. On the Danish money data with a constant, the trace statistic for
+  r0 = 0 is 54.80 where it was 54.86, and for r0 = 1 25.02 where it was 27.17. Projects and recorded steps with such
+  a test replay with the corrected statistics (and a VECM's rank can change with them). Lags of 1 or more are
+  unchanged and still computed by statsmodels.
+- The Markov-switching summary called the AR lags switching when statsmodels' `switching_ar` was turned off
+  (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
+
 ### Plugins
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
