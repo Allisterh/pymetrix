@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -186,6 +186,19 @@ class DisaggregationAverage:
         layers = [Line(f.series, n, style="--") for n, f in self.fits.items()]
         layers.append(Line(self.series, "average"))
         return Figure((Panel(tuple(layers), title=str(self.series.name)),))
+
+    plot_kinds: ClassVar[Mapping[str, str]] = {"comparison": "plot"}  # the charts plot_data gives the numbers of
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The chart's numbers as drawn, unrounded (``pymetrix.plot_data``): each specification's series and the
+        average."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **_: Any) -> dict[str, Any]:
+        return {"roles": {"average": "average", **{str(n): "specification" for n in self.fits}},
+                "transformations": {"average": f"weighted average ({self.rule} weights)"}}
 
     def __repr__(self) -> str:
         return f"<DisaggregationAverage {self.series.name}: {len(self.fits)} specifications, {self.rule} weights>"

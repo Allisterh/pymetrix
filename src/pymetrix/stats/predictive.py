@@ -9,7 +9,7 @@ quantiles joined by a monotone spline with location-scale tails; and ``Predictiv
 **The skewed t** (Azzalini and Capitanio 2003) has location xi, scale omega, shape alpha and degrees of freedom nu, and
 density 2 / omega t_nu(z) T_(nu+1)(alpha z sqrt((nu + 1) / (nu + z^2))), z = (x - xi) / omega. Its distribution and
 quantile functions are computed on a fixed grid of 1,201 standardised points, uniform in arctan(z) over the whole line
-(Simpson's rule), with Gauss-Legendre quadrature from the nearest node and two Newton steps for the quantiles (within
+(Simpson's rule), with Gauss-Legendre quadrature from the nearest node and a Newton step for the quantiles (within
 1e-6 of the scale of sn's qst at the 1% to 99% levels); its expected shortfall by adaptive quadrature of x f(x) below
 the quantile. Fitted to quantiles as Adrian, Boyarchenko and
 Giannone (2019) fit it: least squares on the quantiles, with location and scale solved linearly for each (alpha, nu)
@@ -225,8 +225,10 @@ def fit_skewt(levels: Sequence[float], values: Sequence[float], start: Any = Non
         return err if omega > 0 else 1e6
 
     if start is not None:
-        nu0 = min(max(float(start[3]), 2.01), 59.99)
-        starts = [np.array([start[2], np.log((nu0 - 2.0) / (60.0 - nu0))])]
+        # kept off the flat corners (nu near 60, |alpha| near 50), where Nelder-Mead cannot move: a previous period's fit
+        # that ended there would otherwise hold the next one there, far from its quantiles
+        nu0 = min(max(float(start[3]), 2.01), 30.0)
+        starts = [np.array([float(np.clip(start[2], -10.0, 10.0)), np.log((nu0 - 2.0) / (60.0 - nu0))])]
     else:
         starts = [np.array([a0, np.log(2.0 / 56.0)]) for a0 in (-2.0, 0.0, 2.0)]  # nu = 4
     best = None
@@ -345,8 +347,9 @@ class Predictive:
     def fit(cls, levels: Sequence[float], values: Sequence[float], kind: str = "skewt", start: Any = None,
             mode: float | None = None) -> Predictive:
         """The distribution of ``kind`` matched to the quantiles ``values`` at ``levels`` (sorted where they cross)."""
-        levels = tuple(float(x) for x in levels)
-        values = np.sort(np.asarray(values, float))
+        order = np.argsort(np.asarray(levels, float), kind="stable")  # levels in any order, each value kept with its own
+        levels = tuple(float(levels[i]) for i in order)
+        values = np.sort(np.asarray(values, float)[order])
         if kind == "skewt":
             return cls("skewt", tuple(fit_skewt(levels, values, start if start is not None and len(start) == 4 else None, mode)))
         if kind == "skewnormal":

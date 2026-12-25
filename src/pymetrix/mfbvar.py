@@ -31,7 +31,7 @@ drawn the same way, so the nowcast's draws are posterior predictive draws.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -50,9 +50,31 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
 
-__all__ = ["FittedMixedFrequencyBVAR", "MixedFrequencyBVAR", "MixedFrequencyBVARError"]
+__all__ = ["FittedMixedFrequencyBVAR", "MixedFrequencyBVAR", "MixedFrequencyBVARError", "SteadyStatePrior", "aggregation_weights"]
 
-_WEIGHTS = {"mean": np.array([1.0, 1.0, 1.0]) / 3, "growth": np.array([1.0, 2.0, 3.0, 2.0, 1.0]) / 9}  # lag 0 first
+AGGREGATIONS = ("mean", "sum", "growth")
+_HIGH = {"M": "month", "Q": "quarter"}  # the frequencies the VAR runs at
+_LOW = {"Q": "quarter", "Y": "year", "A": "year"}  # and those of the low-frequency figures
+
+
+def aggregation_weights(aggregation: str, k: int) -> np.ndarray:
+    """The weights, lag 0 first, that make a low-frequency figure from the last high-frequency periods: ``mean`` (the
+    k periods averaged), ``sum`` (added: flows such as annual GDP from quarterly), ``growth`` (Mariano and Murasawa's
+    triangle 1, 2, ..., k, ..., 2, 1 over 2k - 1 periods, divided by k^2: the low-frequency growth of an average level
+    from high-frequency growth rates, both in the same units, such as annualised rates)."""
+    if aggregation == "mean":
+        return np.full(k, 1.0 / k)
+    if aggregation == "sum":
+        return np.ones(k)
+    if aggregation == "growth":
+        return np.concatenate([np.arange(1, k + 1), np.arange(k - 1, 0, -1)]).astype(float) / k**2
+    raise SpecificationError(f"aggregation is one of {', '.join(AGGREGATIONS)}, not {aggregation!r}")
+
+
+def _code(freqstr: str) -> str:
+    """'M', 'Q' or 'Y' from a pandas frequency string ('Q-DEC', 'Y-DEC', 'A-DEC', 'M', 'ME')."""
+    head = freqstr.split("-")[0].upper()
+    return {"A": "Y", "AS": "Y", "YS": "Y", "QS": "Q", "MS": "M", "ME": "M", "QE": "Q", "YE": "Y"}.get(head, head)
 
 
 class MixedFrequencyBVARError(DataError):  # so a PyMetrixError and a ValueError, as before
@@ -61,9 +83,10 @@ class MixedFrequencyBVARError(DataError):  # so a PyMetrixError and a ValueError
 
 @dataclass(frozen=True, eq=False)
 class _Panel:
-    """The monthly panel: values (T, K) with NaN where unknown, and the aggregation constraints."""
+    """The high-frequency panel (months, or quarters): values (T, K) with NaN where unknown, and the aggregation
+    constraints."""
 
-    index: pd.PeriodIndex  # months
+    index: pd.PeriodIndex  # months (or quarters)
     values: np.ndarray  # (T, K): monthly variables, then the quarterly variables' months (all NaN)
     names: tuple[str, ...]
     rows: np.ndarray  # constraints: for each, the flat positions (t * K + k) and weights
@@ -71,6 +94,9 @@ class _Panel:
     weights: list[np.ndarray]
     targets: np.ndarray  # the quarterly figures
     quarters: dict[str, pd.PeriodIndex]  # quarters to nowcast, by quarterly variable
+    high: str = "M"  # the frequencies: of the VAR (months, or quarters) and of the figures (quarters, or years)
+    low: str = "Q"
+    w: Any = None  # the aggregation's weights, lag 0 first
 
 
 def _panel(spec: MixedFrequencyBVAR, low: Dataset | None, high: Dataset, through: Any) -> _Panel:
@@ -86,33 +112,44 @@ def _panel(spec: MixedFrequencyBVAR, low: Dataset | None, high: Dataset, through
     m = active_frame(high, monthly).astype(float)  # each dataset's active sample, as if trimmed to it
     history, begins = history_frame(high, monthly)  # the same, with the months before the sample's start kept
     mindex = pd.PeriodIndex(m.index)
-    if mindex.freqstr != "M":
-        raise MixedFrequencyBVARError(f"the monthly data are by {mindex.freqstr}, not by month")
+    hf = _code(mindex.freqstr)
+    if hf not in _HIGH:
+        raise MixedFrequencyBVARError(f"the high-frequency data are by {mindex.freqstr}: give monthly data (or quarterly, "
+                                      "with annual low-frequency data)")
+    unit = _HIGH[hf]
     complete = m.notna().all(axis=1).to_numpy()
     if not complete.any():
-        raise MixedFrequencyBVARError("no month in which every monthly series is observed")
+        empty = [c for c in monthly if not m[c].notna().any()]
+        raise MixedFrequencyBVARError(f"no {unit} in which every high-frequency series is observed"
+                                      + (f": {', '.join(empty)} has no values in the sample" if empty else ""))
     start = mindex[np.flatnonzero(complete)[0]]
     last = max(m[c].last_valid_index() for c in monthly)
     q = None
+    lf = "Q" if hf == "M" else "Y"
     if quarterly:
         q = active_frame(low, quarterly).astype(float)
         qindex = pd.PeriodIndex(q.index)
-        if qindex.freqstr[0] != "Q":
-            raise MixedFrequencyBVARError(f"the quarterly data are by {qindex.freqstr}, not by quarter")
+        lf = _code(qindex.freqstr)
+        if lf not in _LOW or lf == hf or (hf, lf) not in (("M", "Q"), ("M", "Y"), ("Q", "Y")):
+            raise MixedFrequencyBVARError(f"the low-frequency data are by {qindex.freqstr} and the high-frequency by "
+                                          f"{mindex.freqstr}: give months with quarters or years, or quarters with years")
         observed = q.notna().all(axis=1).to_numpy()
         if not observed.any():
-            raise MixedFrequencyBVARError("no quarter in which every quarterly series is observed")
+            empty = [c for c in quarterly if not q[c].notna().any()]
+            raise MixedFrequencyBVARError(f"no {_LOW[lf]} in which every low-frequency series is observed"
+                                          + (f": {', '.join(empty)} has no values in the sample" if empty else ""))
         first_q = qindex[np.flatnonzero(observed)[0]]
-        start = max(start, first_q.asfreq("M", "s"))
-        start = start.asfreq("Q").asfreq("M", "s") if (start.month - 1) % 3 == 0 else (start.asfreq("Q") + 1).asfreq("M", "s")
+        start = max(start, first_q.asfreq(hf, "s"))
+        own = start.asfreq(lf)
+        start = own.asfreq(hf, "s") if own.asfreq(hf, "s") == start else (own + 1).asfreq(hf, "s")
     end = last
     if through is not None:
-        end = max(end, pd.Period(str(through), freq="Q").asfreq("M", "e"))
+        end = max(end, pd.Period(str(through), freq=lf).asfreq(hf, "e"))
     elif quarterly:
-        end = max(end, last.asfreq("Q").asfreq("M", "e"))  # through the quarter of the latest month
-    index = pd.period_range(start, end, freq="M")
+        end = max(end, last.asfreq(lf).asfreq(hf, "e"))  # through the low-frequency period of the latest month
+    index = pd.period_range(start, end, freq=hf)
     if len(index) < spec.lags + 12:
-        raise MixedFrequencyBVARError(f"only {len(index)} months in the common sample")
+        raise MixedFrequencyBVARError(f"only {len(index)} {unit}s in the common sample")
     if begins is not None:
         # lag history: the VAR's first equation is for the sample's first month (``start``), its lags the p months
         # before it, from the data before the sample where there are any (as Bridge keeps them); without such months
@@ -120,29 +157,31 @@ def _panel(spec: MixedFrequencyBVAR, low: Dataset | None, high: Dataset, through
         earliest = pd.PeriodIndex(history.index)[0]
         lead = max(start - int(spec.lags), earliest)
         if lead < begins:
-            index = pd.period_range(lead, end, freq="M")
+            index = pd.period_range(lead, end, freq=hf)
     K = len(monthly) + len(quarterly)
     values = np.full((len(index), K), np.nan)
     values[:, : len(monthly)] = (history.astype(float) if begins is not None else m).reindex(index).to_numpy()
-    w = _WEIGHTS[spec.aggregation]
+    k_ratio = len(pd.period_range(index[-1].asfreq(lf).asfreq(hf, "s"), index[-1].asfreq(lf).asfreq(hf, "e"), freq=hf))
+    w = aggregation_weights(spec.aggregation, k_ratio)
     positions, weights, targets, quarters = [], [], [], {}
     month_of = {p: i for i, p in enumerate(index)}
     for j, name in enumerate(quarterly):
         k = len(monthly) + j
         series = q[name]
         known = series.dropna()
-        known = known[(known.index >= index[0].asfreq("Q")) & (known.index <= index[-1].asfreq("Q"))]
+        known = known[(known.index >= index[0].asfreq(lf)) & (known.index <= index[-1].asfreq(lf))]
         for period, value in known.items():
-            t = month_of[period.asfreq("M", "e")]
+            t = month_of[period.asfreq(hf, "e")]
             if t - (len(w) - 1) < 0:
                 continue  # the window starts before the sample
             positions.append(np.array([(t - lag) * K + k for lag in range(len(w))]))
             weights.append(w)
             targets.append(float(value))
         after = series.last_valid_index()
-        first = (after + 1) if after is not None else index[0].asfreq("Q")
-        quarters[name] = pd.period_range(max(first, index[0].asfreq("Q")), index[-1].asfreq("Q"), freq="Q")
-    return _Panel(index, values, tuple(monthly + quarterly), np.arange(len(targets)), positions, weights, np.asarray(targets), quarters)
+        first = (after + 1) if after is not None else index[0].asfreq(lf)
+        quarters[name] = pd.period_range(max(first, index[0].asfreq(lf)), index[-1].asfreq(lf), freq=lf)
+    return _Panel(index, values, tuple(monthly + quarterly), np.arange(len(targets)), positions, weights,
+                  np.asarray(targets), quarters, hf, lf, w)
 
 
 def _lagged(Z: np.ndarray, p: int) -> tuple[np.ndarray, np.ndarray]:
@@ -164,13 +203,114 @@ def _scales(Z: np.ndarray, p: int, lags: int) -> np.ndarray:
     return out
 
 
-def _setup(Z: np.ndarray, p: int, prior: Minnesota, K: int, psi: np.ndarray | None = None) -> _Setup:
+def _setup(Z: np.ndarray, p: int, prior: Minnesota, K: int, psi: np.ndarray | None = None,
+           ybar: np.ndarray | None = None) -> _Setup:
+    """The regression on the completed panel; ``ybar`` (the dummy-observation priors' presample means) held fixed
+    across sweeps when given, so the prior does not move with the drawn months."""
     Y, X = _lagged(Z, p)
     mean = np.full(K, float(prior.own_mean)) if not isinstance(prior.own_mean, dict) else None
     if mean is None:
         raise SpecificationError("own_mean is one number for a mixed-frequency BVAR")
-    ybar = X[0, 1 : 1 + K * p].reshape(p, K).mean(axis=0)
+    if ybar is None:
+        ybar = X[0, 1 : 1 + K * p].reshape(p, K).mean(axis=0)
     return _Setup(Y, X, _scales(Z, p, prior.scale_lags) if psi is None else psi, ybar, mean, ["const"], p)
+
+
+@dataclass(frozen=True)
+class SteadyStatePrior:
+    """Villani's (2009) steady-state prior for a mixed-frequency BVAR: the VAR in deviations from its steady state mu,
+    z_t - mu = A_1 (z_(t-1) - mu) + ... + e_t, with a normal prior on mu itself (``mean`` and ``sd``, each a number
+    for every variable or a dict by variable), the Minnesota prior on the A's in its independent form (``tightness``,
+    ``cross_tightness``, ``decay``, ``own_mean``, as ``NormalWishart``) and Sigma inverse Wishart with mean
+    diag(psi). Where the long-run level is known better than the dynamics (an inflation target, potential growth),
+    this is what the data cannot pin down in a short sample; Ankargren, Unosson and Yang (2020) use it for
+    mixed-frequency VARs. Sampled by Gibbs: Sigma, then the A's, then mu, each given the others and the completed
+    data."""
+
+    mean: float | Mapping[str, float]
+    sd: float | Mapping[str, float] = 1.0
+    tightness: float = 0.2
+    cross_tightness: float = 0.5
+    decay: float = 2.0
+    own_mean: float = 0.0
+    scale_lags: int = 1
+
+    def __post_init__(self) -> None:
+        sds = self.sd.values() if isinstance(self.sd, Mapping) else [self.sd]
+        if not all(float(v) > 0 for v in sds):
+            raise SpecificationError("the steady state's prior sd must be positive")
+        for name in ("tightness", "cross_tightness"):
+            if not getattr(self, name) > 0:
+                raise SpecificationError(f"{name} must be positive")
+
+    def values(self, names: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
+        """The prior mean and sd of each variable's steady state, in the model's order."""
+        out = []
+        for what in (self.mean, self.sd):
+            if isinstance(what, Mapping):
+                missing = [n for n in names if n not in what]
+                unknown = [n for n in what if n not in names]
+                if missing or unknown:
+                    raise SpecificationError(f"the steady-state prior gives every variable ({', '.join(names)}); "
+                                             + (f"missing {', '.join(missing)}" if missing else f"unknown {', '.join(unknown)}"))
+                out.append(np.array([float(what[n]) for n in names]))
+            else:
+                out.append(np.full(len(names), float(what)))
+        return out[0], out[1]
+
+
+@dataclass(frozen=True, eq=False)
+class _SteadyStateParts:
+    """The steady-state prior's pieces: the A's prior mean b and variances V (rows lag-major, no constant), Sigma's
+    IW(Psi, d), and mu's normal prior."""
+
+    b: np.ndarray
+    V: np.ndarray
+    Psi: np.ndarray
+    d: float
+    mu0: np.ndarray
+    mu_var: np.ndarray
+
+
+def _steady_state_parts(prior: SteadyStatePrior, names: Sequence[str], psi: np.ndarray, p: int) -> _SteadyStateParts:
+    from .bvar import NormalWishart, _independent_prior
+
+    K = len(names)
+    nw = NormalWishart(tightness=prior.tightness, cross_tightness=prior.cross_tightness, decay=prior.decay,
+                       own_mean=prior.own_mean, scale_lags=prior.scale_lags)
+    s = _Setup(np.zeros((1, K)), np.zeros((1, K * p)), psi, np.zeros(K), np.full(K, float(prior.own_mean)), [], p)
+    b, V, Psi, d, _ = _independent_prior(s, nw)
+    mu0, sd = prior.values(names)
+    return _SteadyStateParts(b, V, Psi, d, mu0, sd**2)
+
+
+def _steady_state_sweep(Z: np.ndarray, p: int, parts: _SteadyStateParts, A: np.ndarray, mu: np.ndarray,
+                        rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """One Gibbs sweep of the steady-state VAR given the completed data Z: Sigma | A, mu; A | Sigma, mu (both by
+    ``bvar._gibbs_step`` on the data in deviations from mu); mu | A, Sigma. Returns A (lag-major rows, K * p by K),
+    Sigma and mu."""
+    from .bvar import _gibbs_step
+
+    K = Z.shape[1]
+    Y, X = _lagged(Z - mu, p)
+    A, Sigma = _gibbs_step(Y, X[:, 1:], parts.b, parts.V, parts.Psi, parts.d, A, rng)
+    # z_t - sum_l A_l' z_(t-l) = U mu + e_t, U = I - sum_l A_l' (each lag's block transposed: z_t = A_l' z_(t-l))
+    Yr, Xr = _lagged(Z, p)
+    y = Yr - Xr[:, 1:] @ A
+    U = np.eye(K) - sum(A[l * K : (l + 1) * K].T for l in range(p))
+    Si = np.linalg.inv(Sigma)
+    prec = np.diag(1.0 / parts.mu_var) + len(y) * U.T @ Si @ U
+    rhs = parts.mu0 / parts.mu_var + U.T @ Si @ y.sum(axis=0)
+    c = linalg.cho_factor(prec)
+    mu = linalg.cho_solve(c, rhs) + linalg.solve_triangular(c[0], rng.standard_normal(K), lower=c[1])
+    return A, Sigma, mu
+
+
+def _with_constant(A: np.ndarray, mu: np.ndarray, p: int) -> np.ndarray:
+    """The VAR's coefficients with the constant first, c = (I - sum_l A_l') mu."""
+    K = len(mu)
+    U = np.eye(K) - sum(A[l * K : (l + 1) * K].T for l in range(p))
+    return np.vstack([(U @ mu)[None, :], A])
 
 
 def _draw_parameters(s: _Setup, prior: Minnesota, hyper: dict[str, float], rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, Any]:
@@ -245,7 +385,7 @@ def _initial(panel: _Panel, quarterly: Sequence[str], low: Dataset | None, month
     Z = pd.DataFrame(panel.values).ffill().bfill().to_numpy(copy=True)
     for j, name in enumerate(quarterly):
         series = active_frame(low, [name])[name].astype(float).ffill().bfill()  # the figures the sampler is given, no later ones
-        quarter = panel.index.asfreq("Q")
+        quarter = panel.index.asfreq(panel.low)
         Z[:, monthly_count + j] = series.reindex(quarter).ffill().bfill().to_numpy()
     return Z
 
@@ -255,16 +395,23 @@ class MixedFrequencyBVAR:
     """A monthly VAR of ``monthly`` series and monthly versions of the ``quarterly`` ones, under a Minnesota prior,
     estimated by Gibbs sampling with a simulation smoother (see the module notes).
 
-    ``lags``: the VAR's lags, in months; ``prior``: a ``Minnesota`` prior (own_mean 0 for growth rates, the default
-    here; ``optimize=True`` chooses its hyperparameters by the marginal likelihood); ``aggregation``: "mean" (the
-    quarter's three months averaged) or "growth" (Mariano and Murasawa's weights); ``draws`` kept after ``burn``;
+    The frequencies come from the data: monthly with quarterly (the usual case), monthly with annual, or quarterly
+    with annual figures. ``monthly`` names the high-frequency series and ``quarterly`` the low-frequency ones in
+    each case (so with quarterly and annual data, ``monthly`` takes the quarterly indicators).
+
+    ``lags``: the VAR's lags, in its own periods; ``prior``: a ``Minnesota`` prior (own_mean 0 for growth rates, the
+    default here; ``optimize=True`` chooses its hyperparameters by the marginal likelihood; ``sum_of_coefficients`` and
+    ``initial_observation`` add the dummy-observation priors, their presample means taken from the first completed
+    panel and held fixed) or a ``SteadyStatePrior`` (a normal prior on each variable's long-run mean, Villani 2009);
+    ``aggregation``: "mean" (the low-frequency period's months averaged), "sum" (added: flows such as annual GDP from
+    quarterly) or "growth" (Mariano and Murasawa's triangle weights for growth rates); ``draws`` kept after ``burn``;
     ``seed`` for the sampler (the same seed, the same draws)."""
 
     monthly: tuple[str, ...]
     quarterly: tuple[str, ...] = ()
     lags: int = 3
-    prior: Minnesota = field(default_factory=lambda: Minnesota(own_mean=0.0))
-    aggregation: Literal["mean", "growth"] = "mean"
+    prior: Minnesota | SteadyStatePrior = field(default_factory=lambda: Minnesota(own_mean=0.0))
+    aggregation: Literal["mean", "sum", "growth"] = "mean"
     draws: int = 1000
     burn: int = 500
     seed: int = 0
@@ -277,12 +424,12 @@ class MixedFrequencyBVAR:
             raise SpecificationError("a mixed-frequency BVAR needs at least one monthly series")
         if self.lags < 1 or self.draws < 1 or self.burn < 0:
             raise SpecificationError("lags and draws are 1 or more, burn 0 or more")
-        if self.aggregation not in _WEIGHTS:
-            raise SpecificationError(f"aggregation is 'mean' or 'growth', not {self.aggregation!r}")
-        if not isinstance(self.prior, Minnesota):
-            raise SpecificationError(f"a mixed-frequency BVAR takes a Minnesota prior, not {type(self.prior).__name__}")
-        if self.prior.sum_of_coefficients is not None or self.prior.initial_observation is not None:
-            raise SpecificationError("the dummy-observation priors are not taken by the mixed-frequency BVAR (yet)")
+        if self.aggregation not in AGGREGATIONS:
+            raise SpecificationError(f"aggregation is one of {', '.join(AGGREGATIONS)}, not {self.aggregation!r}")
+        if not isinstance(self.prior, (Minnesota, SteadyStatePrior)):
+            raise SpecificationError(f"a mixed-frequency BVAR takes a Minnesota or SteadyStatePrior prior, not {type(self.prior).__name__}")
+        if isinstance(self.prior, SteadyStatePrior):
+            self.prior.values([*self.monthly, *self.quarterly])  # every variable has a steady state
 
     @api("pymetrix:mixed_frequency_bvar.fit")
     def fit(self, low: Dataset | None, high: Dataset, through: Any = None) -> FittedMixedFrequencyBVAR:
@@ -302,32 +449,52 @@ class MixedFrequencyBVAR:
         Z = _initial(panel, self.quarterly, low, len(self.monthly))
         m0, v0 = np.nanmean(Z, axis=0), 10.0 * np.var(Z, axis=0) + 1e-6
         psi = _scales(Z, p, self.prior.scale_lags)
-        hyper = {"tightness": self.prior.tightness}
         total = int(self.burn) + int(self.draws)
         Bs, Ss = np.empty((self.draws, 1 + K * p, K)), np.empty((self.draws, K, K))
         Zs = np.empty((self.draws, *Z.shape))
-        burned = []
-        for i in range(total):
-            if i % 100 == 0:
-                report(i / total, f"mixed-frequency BVAR: draw {i} of {total}")
-            if self.prior.optimize and i == int(self.burn):
-                completed = np.mean(burned, axis=0) if burned else Z
-                hyper, _ = _choose(_setup(completed, p, self.prior, K, psi), self.prior)
-                hyper = {k: float(v) for k, v in hyper.items()}
-            s = _setup(Z, p, self.prior, K, psi)
-            B, Sigma, _ = _draw_parameters(s, self.prior, hyper, rng)
-            Z = _draw_states(panel, B, Sigma, p, m0, v0, rng)
-            if i >= self.burn:
-                Bs[i - self.burn], Ss[i - self.burn], Zs[i - self.burn] = B, Sigma, Z
-            elif self.prior.optimize and i >= self.burn // 2:
-                burned.append(Z)
+        mus = None
+        if isinstance(self.prior, SteadyStatePrior):
+            parts = _steady_state_parts(self.prior, panel.names, psi, p)
+            hyper = {"tightness": self.prior.tightness, "cross_tightness": self.prior.cross_tightness}
+            A, mu = parts.b.copy(), parts.mu0.copy()
+            mus = np.empty((self.draws, K))
+            for i in range(total):
+                if i % 100 == 0:
+                    report(i / total, f"mixed-frequency BVAR: draw {i} of {total}")
+                A, Sigma, mu = _steady_state_sweep(Z, p, parts, A, mu, rng)
+                B = _with_constant(A, mu, p)
+                Z = _draw_states(panel, B, Sigma, p, m0, v0, rng)
+                if i >= self.burn:
+                    j = i - self.burn
+                    Bs[j], Ss[j], Zs[j], mus[j] = B, Sigma, Z, mu
+        else:
+            ybar = Z[:p].mean(axis=0)  # the dummy priors' presample means: from the first completed panel, then fixed
+            hyper = {"tightness": self.prior.tightness}
+            for name in ("sum_of_coefficients", "initial_observation"):
+                if getattr(self.prior, name) is not None:
+                    hyper[name] = float(getattr(self.prior, name))
+            burned = []
+            for i in range(total):
+                if i % 100 == 0:
+                    report(i / total, f"mixed-frequency BVAR: draw {i} of {total}")
+                if self.prior.optimize and i == int(self.burn):
+                    completed = np.mean(burned, axis=0) if burned else Z
+                    hyper, _ = _choose(_setup(completed, p, self.prior, K, psi, ybar), self.prior)
+                    hyper = {k: float(v) for k, v in hyper.items()}
+                s = _setup(Z, p, self.prior, K, psi, ybar)
+                B, Sigma, _ = _draw_parameters(s, self.prior, hyper, rng)
+                Z = _draw_states(panel, B, Sigma, p, m0, v0, rng)
+                if i >= self.burn:
+                    Bs[i - self.burn], Ss[i - self.burn], Zs[i - self.burn] = B, Sigma, Z
+                elif self.prior.optimize and i >= self.burn // 2:
+                    burned.append(Z)
         prov = _provenance(self, low, high, panel, hyper)
         from .nowcast import historical
 
         note = historical(low, high, list(self.quarterly), through)[2]
         if note:
             prov = replace(prov, method={**prov.method, "nowcast": note})
-        return FittedMixedFrequencyBVAR(self, panel, Bs, Ss, Zs, hyper, (m0, v0), prov)
+        return FittedMixedFrequencyBVAR(self, panel, Bs, Ss, Zs, hyper, (m0, v0), prov, mus)
 
 
 def _provenance(spec: MixedFrequencyBVAR, low: Dataset | None, high: Dataset, panel: _Panel, hyper: dict[str, float]) -> Any:
@@ -358,6 +525,34 @@ class FittedMixedFrequencyBVAR:
     hyperparameters: dict[str, float] = field(default_factory=dict)
     initial: tuple[np.ndarray, np.ndarray] = field(default=(np.zeros(0), np.zeros(0)), repr=False)
     provenance: Any = None
+    draws_mean: np.ndarray | None = field(default=None, repr=False)  # the steady states' draws (a SteadyStatePrior prior)
+
+    def steady_state(self, coverage: float = 0.9) -> pd.DataFrame:
+        """Each variable's steady state (long-run mean): its draws under a ``SteadyStatePrior`` prior, else the mean the
+        drawn coefficients imply, (I - A_1 - ... - A_p)^-1 c, from the draws that are stationary. Posterior mean,
+        median and the central ``coverage`` band; ``stationary``: the share of draws used."""
+        from ._api import check_coverage
+
+        check_coverage(coverage)
+        K, p = len(self.names), self.spec.lags
+        if self.draws_mean is not None:
+            mu, used = self.draws_mean, np.ones(len(self.draws_mean), dtype=bool)
+        else:
+            rows = []
+            used = np.zeros(len(self.draws_B), dtype=bool)
+            for i, B in enumerate(self.draws_B):
+                A = [B[1 + l * K : 1 + (l + 1) * K].T for l in range(p)]
+                top = np.hstack(A)
+                comp = np.vstack([top, np.eye(K * (p - 1), K * p)]) if p > 1 else top
+                if np.max(np.abs(np.linalg.eigvals(comp))) < 1:
+                    rows.append(np.linalg.solve(np.eye(K) - sum(A), B[0]))
+                    used[i] = True
+            mu = np.array(rows).reshape(-1, K)
+        if not len(mu):
+            raise SpecificationError("no draw is stationary: the steady state is not defined")
+        lo, hi = np.quantile(mu, [(1 - coverage) / 2, (1 + coverage) / 2], axis=0)
+        return pd.DataFrame({"mean": mu.mean(axis=0), "median": np.median(mu, axis=0), "lower": lo, "upper": hi,
+                             "stationary": float(used.mean())}, index=pd.Index(list(self.names), name="variable"))
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -421,16 +616,16 @@ class FittedMixedFrequencyBVAR:
         if name not in self.spec.quarterly:
             raise SpecificationError(f"{name} is monthly; its months are in monthly()")
         k = panel.names.index(name)
-        w = _WEIGHTS[self.spec.aggregation]
+        w = panel.w
         position = {m: i for i, m in enumerate(panel.index)}
         out = {}
         for quarter in panel.quarters[name]:
-            t = position.get(quarter.asfreq("M", "e"))
+            t = position.get(quarter.asfreq(panel.high, "e"))
             if t is None or t - (len(w) - 1) < 0:
                 continue
             out[quarter] = sum(w[lag] * Zs[:, t - lag, k] for lag in range(len(w)))
         frame = pd.DataFrame(out)
-        frame.columns = pd.PeriodIndex(list(out), freq="Q")
+        frame.columns = pd.PeriodIndex(list(out), freq=panel.low)
         return frame
 
     @api("pymetrix:fitted_mixed_frequency_bvar.nowcast")
@@ -464,9 +659,18 @@ class FittedMixedFrequencyBVAR:
         frame = self.params
         rows = frame.to_numpy(float).tolist()
         hyper = ", ".join(f"{k} {v:.4g}" for k, v in self.hyperparameters.items())
-        notes = [f"Posterior means; {self.spec.draws} draws after {self.spec.burn} (seed {self.spec.seed}); Minnesota prior ({hyper}"
-                 f"{', chosen by the marginal likelihood' if self.spec.prior.optimize else ''}), own_mean {self.spec.prior.own_mean:g}",
-                 f"{len(self.panel.index)} months, {self.panel.index[0]} to {self.panel.index[-1]}; {len(self.panel.targets)} quarterly "
+        prior = self.spec.prior
+        if isinstance(prior, SteadyStatePrior):
+            ss = self.steady_state()
+            described = (f"steady-state prior ({hyper}, own_mean {prior.own_mean:g}); steady states (posterior mean): "
+                         + ", ".join(f"{n} {v:.3f}" for n, v in ss["mean"].items()))
+        else:
+            described = (f"Minnesota prior ({hyper}{', chosen by the marginal likelihood' if prior.optimize else ''}), "
+                         f"own_mean {prior.own_mean:g}")
+        unit = {"M": "months", "Q": "quarters"}[self.panel.high]
+        figures = {"Q": "quarterly", "Y": "annual"}[self.panel.low]
+        notes = [f"Posterior means; {self.spec.draws} draws after {self.spec.burn} (seed {self.spec.seed}); {described}",
+                 f"{len(self.panel.index)} {unit}, {self.panel.index[0]} to {self.panel.index[-1]}; {len(self.panel.targets)} {figures} "
                  f"figures as constraints ({self.spec.aggregation})"]
         for name in self.spec.quarterly:
             try:

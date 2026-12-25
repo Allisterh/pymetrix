@@ -1894,7 +1894,26 @@ add_topic("real-time-data", "Real-time data: masks, release calendars and vintag
     (no key; ?vintages=monthly for its monthly vintages) into the same table, each vintage dated as the Bank's
     documentation dates it: the 15th of the quarter's middle month (1965Q4: 15 November 1965) or of the month
     (1998M11: 15 November 1998). Dataset.read("philly://ROUTPUT?vintage=1998Q4") reads one vintage.
-    revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
+    read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E") reads the ECB's Real-Time Database for the euro area (no
+    key): every vintage since January 2001 of a series named by its key in the ECB's RTD dataflow (euro area real
+    GDP here), each dated the day the ECB published it; Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")
+    reads the vintage in force that day. read_vintages("oecd-rev://USA.Q.B1GQ_Q") reads the OECD's revisions
+    database (no key): every monthly edition since February 1999 of a series named by its key (area, frequency,
+    measure; US real GDP here), each dated the last day of its month, the first day it is sure to have been out;
+    Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31") reads the edition in force that day.
+    read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I") reads the Deutsche Bundesbank's real-time data for Germany (no key): each vintage of a series named by its key in the Bundesbank's
+    BBKRT dataflow (German real GDP here) as published, dated that day (the first of the next month where the
+    Bundesbank did not record the day); the early vintages cover a few recent years only and the index base changes
+    with the vintages. Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31") reads the vintage in force
+    that day. read_vintages("ons-rt://ABMI") reads the ONS's revisions triangle for UK GDP (no key): quarterly
+    growth as published every month since 1992 (ABMI_ANNUAL annual growth, MGDP and MGDP_3M monthly GDP's growth since
+    2018; the ONS's other triangles, from GDP's components and the balance of payments to production, the labour
+    market, earnings and migration, by the names in pymetrix.ext.ons_rt.TRIANGLES), each vintage dated the last day of
+    the month it was published. read_vintages("boc-rt://GDP") reads the Bank of Canada's real-time data (no key):
+    the history kept with each of its staff's quarterly projections, five years behind (GDP, the CPI, the
+    unemployment rate and others in pymetrix.ext.boc_rt.VARIABLES), each dated its quarter's last day. read_vintages("statcan-rt://GDP") reads Statistics Canada's GDP
+    vintages (no key): every release since November 2012 (monthly GDP by industry, GDP_MONTHLY, since March 2015),
+    each dated the day it came out. revision_analysis() describes the revisions (their mean, spread and size relative to the series) and tests
     Mankiw and Shapiro's two views of them: news (the first release is an efficient forecast, so the revision is
     unrelated to it) and noise (the first release is the truth measured with error, so the revision is unrelated to
     the final value). nowcast_backtest(..., vintages=) uses on each day the vintage then in force: a real-time
@@ -2001,7 +2020,11 @@ add_topic("nowcasting-models", "Quantile nowcasts, targeted predictors, weekly d
     The mixed-frequency BVAR (Schorfheide and Song) is a monthly VAR in which GDP has unobserved monthly values that
     average to the quarterly figures. A Gibbs sampler draws the coefficients from the Minnesota posterior given the
     months, then the unknown months (GDP's, and the indicators' ragged edge) from their distribution given the data,
-    the averages imposed exactly; the nowcast and its band come from those draws.
+    the averages imposed exactly; the nowcast and its band come from those draws. The same model runs on quarters
+    with annual figures, or months with annual ones (the frequencies come from the data); the low-frequency figures
+    can be averages, sums (flows) or growth rates of levels (Aggregation), and the Minnesota prior can take
+    sum-of-coefficients and initial-observation dummies. In Python, `SteadyStatePrior` puts the prior on each
+    variable's long-run mean instead (Villani 2009), and `fit.steady_state()` gives its posterior.
 
     In the app, Estimate → Mixed frequency: Quantile bridge equation (growth at risk)…, then Next ▸ Quantile nowcast
     and growth at risk… or Nowcast backtest by release day…; Targeted predictors…; Mixed-frequency BVAR…; Weekly to
@@ -2263,7 +2286,13 @@ add_topic("early-warning-signals", "Early-warning signals and ROC analysis", """
 add_topic("data-connectors", "Data connectors", """
     Data services are read through connectors, each named by the start of an address:
     fred:// for FRED (and ALFRED's vintages), philly:// for the Philadelphia Fed's
-    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), worldbank:// for the World Bank's
+    Real-Time Data Set for Macroeconomists (philly://ROUTPUT?vintage=1998Q4), ecb-rtd:// for the ECB's
+    Real-Time Database for the euro area (ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31), oecd-rev:// for the
+    OECD's revisions database (oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31), bbk-rt:// for the Bundesbank's
+    real-time data for Germany (bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31), ons-rt:// for
+    the ONS's revisions triangles (ons-rt://ABMI?vintage=2009-01-31), boc-rt:// for the Bank of
+    Canada's real-time data (boc-rt://GDP?vintage=2009-06-30), statcan-rt:// for Statistics Canada's GDP
+    vintages (statcan-rt://GDP?vintage=2020-06-30), worldbank:// for the World Bank's
     indicators, sdmx:// for the ECB, Eurostat, the OECD, the IMF, the BIS, the Pacific
     Data Hub (SPC .Stat: sdmx://SPC/DF_CPI/A.FJ.INF._T is Fiji's inflation), the
     Australian Bureau of Statistics (ABS: sdmx://ABS/CPI/1.10001.10.50.Q is the CPI), the
@@ -2479,6 +2508,38 @@ add_topic("chart-look", "How charts look", """
     starts at the first forecast period either way; its central path joins the last actual
     value.
     """, ("Okabe, M. and Ito, K. (2008). Color Universal Design (CUD): how to make figures and presentations that are friendly to colorblind people. J*Fly, jfly.uni-koeln.de/color.",), ())
+add_topic("chart-data", "The numbers behind a chart", """
+    Every principal chart can be rebuilt from its numbers, unrounded, without drawing it
+    or reading a formatted table. result.plot_data(kind) (or plot_data(result, kind) for
+    any result with plot methods) calls the result's own plot method and reads the series
+    off the figure it returns, so the numbers are exactly the ones drawn. It gives a
+    PlotData: data (every series drawn, side by side; a heat map as its table, rows the
+    indicators and columns the periods), series (one row per column: panel, layer, legend
+    label, role such as history, central, lower, upper, median, at risk, contribution or
+    total, a band's coverage, a quantile's level, units and transformation), marks (zero
+    lines, thresholds, the dashed line where a forecast starts), forecast_start, missing
+    (where nothing is drawn: a gap stays a gap, never a zero), and the result's
+    provenance. to_frame() gives the long form, one row per value with its description.
+
+    The kinds: a surveillance heat map's "heatmap" (group=), "latest" and "dendrogram";
+    a fan chart's "fan" (history=); a stochastic simulation's "fan" (Solution.fan's
+    options); at risk's "distribution" and "term_structure"; a debt path's "path",
+    "decomposition" (style=) and "financing" (pymetrix-fiscal); a disaggregation's
+    "series"; a pseudo-disaggregation study's and an average of disaggregations'
+    "comparison". plot_kinds(result) lists a result's kinds. Several numbers also have
+    accessors of their own, which plot_data's numbers match: SurveillanceHeatmap.values,
+    raw, history and weights; FanChart.band_edges() and quantiles(); Solution.bands()
+    and quantiles(); AtRisk.quantiles(h) and at_risk(h); DebtPath.decomposition(style);
+    FittedDisaggregation.series; DisaggregationStudy.actual and fits.
+
+    Display settings never change the numbers: a table's decimals, a heat map's cell
+    format, pandas' display precision, a figure's limits or theme. A result saved with
+    save_result keeps each chart's data, so load_result(path).plot_data(kind) gives the
+    same values, labels, units and provenance without the live result. A result made from
+    data marked confidential exports a provenance that counts rows and never names them.
+    Colour bands, thresholds of concern, house styles and spreadsheet templates stay with
+    the application that uses the numbers.
+    """, (), ("chart-look", "fan-charts"))
 add_topic("defaults", "Defaults, and other packages' defaults", """
     Results that differ from another package's usually differ in a default, not in the
     method. These are PyMetrix's defaults where packages are known to differ; set the

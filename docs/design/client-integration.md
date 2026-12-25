@@ -2,14 +2,15 @@
 
 > **Status (21 December 2026).** The owner's four questions are answered, and R9–R12, the framework stream and the
 > phases are added from the owner's review, which recommends this note as the foundation for client integration.
-> Nothing here is built yet beyond what is marked *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned client application, a separate program
+> In 0.1.0a31, #20, #21, #23 and #26 are built (the table below); the rest is not yet built beyond what is marked
+> *exists*. Prompted by fourteen issues (#20–#33) drafted for a planned client application, a separate program
 > that would use pymetrix for its analysis. This note sets the rules those issues are built to and the order to
 > build them in. That client is the first in view; the rules are for any.
 
 ## Why a note first
 
 A client application is not a plugin. A plugin runs inside pymetrix and imports only `pymetrix.extension` and the
-stable modules (`STABLE` in `src/pymetrix/extension.py`; the extension API is 1.19). A client sits outside: it
+stable modules (`STABLE` in `src/pymetrix/extension.py`; the extension API is 1.22). A client sits outside: it
 calls pymetrix, keeps the results, shows them in its own way and decides what is official. It needs four things
 plugins mostly do not:
 
@@ -79,7 +80,8 @@ raise the minor version; anything else waits for a major one and is listed in th
 
 **R2. Every number a result reports is readable as labelled data.** Results already keep their own numbers
 (`docs/design/results-record.md`, *exists*) and most have `to_frame(view=...)` (*exists*). A chart's numbers come from
-the same place the renderer takes them, with units, series roles and transformations named (#23). A view that does
+the same place the renderer takes them, with units, series roles and transformations named (#23; built in a31:
+`result.plot_data(kind)`, read off the figure the plot method returns, mapped figure by figure in `docs/chart-data.md`). A view that does
 not exist is a gap to fill, not a reason to parse `summary()`.
 
 **R3. Failures carry a code and details.** Errors stay in the `pymetrix.errors` hierarchy (*exists*:
@@ -157,16 +159,16 @@ result records its seed (R9).
 
 | Order | Issue | What | Depends on | Size | Notes |
 |---|---|---|---|---|---|
-| done | #20 | `Paths.from_draws` aligns by label | — | small | Fixed on PR #17's branch; lands with it. Not an a31 blocker: `Paths` is not on main. |
-| a31 | #21 (part) | an a30 project with a removed step gives a clear, read-only message | — | small | In the a31 end-to-end QA. The rest of #21 is below. |
-| 1 | #26 | `ForecastStore.scores(rounds=, outcomes=)`, `errors()` | — | small | A stress round saved beside the baseline changes its scores today. |
-| 1 | #23 | audit `to_frame` views against charts; `plot_data` for the gaps | — | medium | Document the mapping first; most charts already have their data. |
+| done | #20 | `Paths.from_draws` aligns by label | — | small | Fixed on PR #17's branch, which landed: `Paths` is in 0.1.0a31. |
+| done | #21 (part) | an a30 project with a removed step gives a clear message | — | small | In 0.1.0a31: the step is kept in the History marked as removed and not run, with what replaces it; the rest of the project runs. |
+| done | #26 | `ForecastStore.scores(rounds=, outcomes=, path=)`, `errors()` | — | small | In 0.1.0a31. Not recorded calls (they only read). `backtest(outcomes=)` is left for a later release. |
+| done | #23 | audit `to_frame` views against charts; `plot_data` for the gaps | — | medium | In 0.1.0a31: `plot_data` and `PlotData`, mapped chart by chart in `docs/chart-data.md`. |
 | 2 | #22 | `model.plan(...)`; standard `solution.convergence`; `ModelError.code/details` | — | medium | Core model engine and pymetrix-macro. |
-| 1 | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | Raised to order 1 by the version decision: the integration layer checks the installed set against its range or pin. |
+| done | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | In 0.1.0a31. Not recorded calls. No family declares exchange support yet, so none is reported as supporting it. |
 | 2 | #29 | calibration evidence for heat maps and at-risk forecasts | density evaluation (landing) | medium | Much exists after a31 (`at_risk` backtests, Kupiec, dynamic quantile, PIT tests); document, then fill gaps such as `heatmap.diagnostics()`. |
 | 3 | #27 | nowcast refresh with frozen parameters | — | large | Start with one bridge and one factor model. Anything learnt from IMFNow is clean-room only (GPL). |
-| 3 | #24 | joint innovations with stable draw IDs | `Paths` on main (PRs #16–#18) | large | |
-| 3 | #28 | aggregation with coverage, fiscal years | `Paths` on main | medium | Audit `Constraints`, `reconcile_paths` first. |
+| 3 | #24 | joint innovations with stable draw IDs | `Paths` (on main since 0.1.0a31) | large | |
+| 3 | #28 | aggregation with coverage, fiscal years | `Paths` (on main since 0.1.0a31) | medium | Audit `Constraints`, `reconcile_paths` first. |
 | 3 | #25 | stochastic DSA over joint paths | #24 | large | pymetrix-fiscal. |
 | later | #30 | inspect IRIS and Dynare files without running them | #22 | medium | Raise if a pilot needs legacy QPM models. |
 | later | #31 | revision decomposition by grouped reruns | #24 | medium | |

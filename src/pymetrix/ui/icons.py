@@ -56,7 +56,7 @@ _GROUPS = {
                "FittedDSGEVAR", "FittedDynamicFactor", "FittedMixedFrequencyBVAR", "FittedComponentBridge", "FittedFactorModel", "Partitions", "FittedLocalProjection",
                "FittedSmoothLocalProjection", "IRF", "GeneralisedIRF", "FEVD", "ImpulseResponse", "VarianceDecomposition",
                "HistoricalDecomposition", "LagSelection", "VARLagOrder", "VECMLagOrder",
-               "AggregatedVAR"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
+               "AggregatedVAR", "FittedAnnualTargetDFM", "FittedMultiCountryBVAR"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "model": ("Model", "Template", "DynareModel", "ModelSystem", "FittedModel", "Solution", "LinearSolution", "LinearModel",
               "SecondOrderSolution", "ThirdOrderSolution", "PanelSolution", "StateSpace", "StateSpaceSystem", "FittedStateSpace", "Decomposition",
               "SweepResult", "Scenario", "ScenarioSet", "ParticleFilter", "OptimalPolicy", "OSRResult", "OptimalControl", "PolicyRules",

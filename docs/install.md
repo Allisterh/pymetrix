@@ -1,13 +1,13 @@
 # Installing pymetrix
 
 pymetrix needs Python 3.11 or later (3.13 is the main test platform) on Windows, macOS or Linux. It
-is on PyPI as a pre-release (0.1.0a30: `pip install --pre pymetrix`, or `"pymetrix[all]"`), and the same builds are
+is on PyPI as a pre-release (0.1.0a31: `pip install --pre pymetrix`, or `"pymetrix[all]"`), and the same builds are
 attached to releases of the GitHub repository. The plugins pymetrix-eviews, pymetrix-seasonal, pymetrix-finance,
-pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal, pymetrix-macro, pymetrix-r and pymetrix-text are on PyPI too (0.1.0a6 for
-pymetrix-finance, 0.1.0a5 for pymetrix-eviews, 0.1.0a4 for pymetrix-macro and pymetrix-guide, 0.1.0a3 for
-pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal: `pip install --pre pymetrix-finance`,
-say; 0.1.0a1 for pymetrix-r and pymetrix-text, in `[all]` from 0.1.0a31), and so are pymetrix-ha and
-pymetrix-official-stats (0.1.0a1, not in `[all]`).
+pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal, pymetrix-macro, pymetrix-r and pymetrix-text are on PyPI too (0.1.0a7 for
+pymetrix-finance, 0.1.0a6 for pymetrix-eviews, 0.1.0a4 for pymetrix-macro, pymetrix-guide and pymetrix-fiscal, 0.1.0a3 for
+pymetrix-labbook, pymetrix-assistant and pymetrix-seasonal: `pip install --pre pymetrix-finance`,
+say; 0.1.0a1 for pymetrix-r and pymetrix-text, in `[all]` from 0.1.0a31), and so are pymetrix-ha (0.1.0a1) and
+pymetrix-official-stats (0.1.0a2), not in `[all]`.
 Install into a virtual environment of its own, so nothing else on your machine changes.
 On Windows without Python, [the setup](#on-windows-without-python-the-setup) brings its own and installs the
 desktop app in one step.
@@ -97,23 +97,23 @@ python -m pip install --pre "pymetrix[all]"
 installs the newest pre-release, which may be newer than the course was written for). For example:
 
 ```bash
-python -m pip install "pymetrix[all]==0.1.0a30"
+python -m pip install "pymetrix[all]==0.1.0a31"
 python -c "import pymetrix; print(pymetrix.__version__)"
 ```
 
 The second line is the first check: it should print the version your instructor named.
 
-**Or from the release's wheel.** Download `pymetrix-0.1.0a30-py3-none-any.whl` from the release page,
+**Or from the release's wheel.** Download `pymetrix-0.1.0a31-py3-none-any.whl` from the release page,
 then, in the folder where it is:
 
 ```bash
-python -m pip install "pymetrix-0.1.0a30-py3-none-any.whl[all]"
+python -m pip install "pymetrix-0.1.0a31-py3-none-any.whl[all]"
 ```
 
 **Or straight from the repository** (git must be installed):
 
 ```bash
-python -m pip install "pymetrix[all] @ git+https://github.com/GeoffHeenan/pymetrix@v0.1.0a30"
+python -m pip install "pymetrix[all] @ git+https://github.com/GeoffHeenan/pymetrix@v0.1.0a31"
 ```
 
 `[all]` adds the desktop app (PySide6), linearmodels, arch, scikit-learn, Jupyter forms and the report
@@ -159,7 +159,7 @@ package of its own, `pymetrix-finance`, in `[all]`: `python -m pip install --pre
 in a clone, `python -m pip install -e packages/pymetrix-finance`.
 
 **EViews workfiles and programs** come in through the EViews plugin, `pymetrix-eviews`, a package of its own (in `[all]`):
-`python -m pip install --pre pymetrix-eviews` (0.1.0a5, which needs pymetrix 0.1.0a30), or, in a clone,
+`python -m pip install --pre pymetrix-eviews` (0.1.0a6, which needs pymetrix 0.1.0a31), or, in a clone,
 `python -m pip install -e packages/pymetrix-eviews`.
 Its export program, run in EViews, writes a bundle that File → Import EViews workfile… reads. The program is experimental (it
 has not been run in EViews); saving the workfile from EViews as CSV or Excel needs no plugin and is the supported way.

@@ -255,6 +255,10 @@ class FitMixedFrequencyBVAR(_Runs, Command):
     quarterly averages imposed exactly. The nowcast and its band come from those draws. Use growth rates (own-lag
     prior mean 0); Choose the tightness by the marginal likelihood picks the overall tightness once, after the
     burn-in. A long sample with many series is slow: about 20 ms a draw for three series over 25 years.
+
+    The same model runs on quarterly indicators with annual figures (or monthly with annual): the frequencies come
+    from the two datasets. In Python, ``prior=SteadyStatePrior(mean=..., sd=...)`` puts a prior on each variable's
+    long-run mean instead (Villani 2009).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -270,8 +274,9 @@ class FitMixedFrequencyBVAR(_Runs, Command):
     tightness: Annotated[float, Widget("number", min=1e-4, max=10, step=0.05, help="the Minnesota prior's overall tightness (lambda); "
                                                                                     "smaller shrinks more")] = 0.2
     optimize: Annotated[bool, Widget("checkbox", help="choose the tightness by the marginal likelihood, once, after the burn-in")] = False
-    aggregation: Annotated[Literal["mean", "growth"], Widget("choice", help="mean: the quarter's three months averaged; growth: Mariano "
-                                                                            "and Murasawa's weights, for growth rates of levels")] = "mean"
+    aggregation: Annotated[Literal["mean", "sum", "growth"], Widget("choice", help="mean: the quarter's months averaged; sum: "
+                                                                                   "added (flows); growth: Mariano and Murasawa's "
+                                                                                   "weights, for growth rates of levels")] = "mean"
     draws: Annotated[int, Widget("number", min=1, max=100000, help="draws kept after the burn-in")] = 1000
     burn: Annotated[int, Widget("number", min=0, max=100000, help="draws discarded at the start")] = 500
     name: str = "mfbvar"
@@ -377,7 +382,14 @@ class ReadVintages(_Runs, Command):
     session only, never saved; the step's code does not hold it). Give dates under Vintages for the data as they
     stood on those days only, instead of every vintage. ALFRED's answer is kept on disk (~/.pymetrix/cache/alfred,
     never the key): a day for every vintage, for good for vintages all in the past; Read ALFRED afresh (under Advanced)
-    reads it afresh. Next ▸ Revision analysis describes the revisions; the table
+    reads it afresh. An address instead of a FRED ID reads another real-time database, with no key: philly://ROUTPUT
+    the Philadelphia Fed's, ecb-rtd://Q.S0.S.G_GDPM_TO_C.E the ECB's for the euro area (a series' key in its RTD
+    dataflow, listed in Data → Get data… under SDMX, ECB), oecd-rev://USA.Q.B1GQ_Q the OECD's revisions database
+    (monthly editions since 1999, each dated its month's last day), bbk-rt://Q.DE.Y.A.AG1.CA010.A.I the Bundesbank's
+    for Germany (a series' key in its BBKRT dataflow, without the release), ons-rt://ABMI the ONS's revisions triangle
+    for UK GDP growth (MGDP, IOP, UNEMPLOYMENT_RATE and the others in ons_rt.TRIANGLES), boc-rt://GDP the Bank of
+    Canada's (its staff projections' history, quarterly since the 1970s and 1980s, five years behind), statcan-rt://GDP Statistics Canada's GDP vintages (every release since 2012, GDP_MONTHLY and the
+    others in statcan_rt.SERIES). Next ▸ Revision analysis describes the revisions; the table
     makes a nowcast backtest real-time (vintages=, in code) and its first releases the outturns it is scored against
     (outturn="first").
     """
@@ -387,7 +399,9 @@ class ReadVintages(_Runs, Command):
     results: ClassVar[tuple[tuple[str, str], ...]] = (("Summary", "each period's first, second and latest release"),
                                                       ("Graph", "the vintages of the latest periods"))
 
-    series: Annotated[str, Widget("text", help="a FRED series ID, e.g. GDPC1")]
+    series: Annotated[str, Widget("text", help="a FRED series ID, e.g. GDPC1; or philly://ROUTPUT, "
+                                               "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E, oecd-rev://USA.Q.B1GQ_Q, "
+                                               "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I, ons-rt://ABMI, boc-rt://GDP, statcan-rt://GDP (no key)")]
     vintages: Annotated[str, Widget("text", help="vintage dates, e.g. 2020-01-30, 2020-04-29: the data as they stood on each; "
                                                  "empty = every vintage")] = ""
     start: Annotated[str, Widget("period", help="the first period kept, e.g. 2000Q1; empty = from the start")] = ""
@@ -406,7 +420,8 @@ class ReadVintages(_Runs, Command):
         errors = [] if self.series.strip() else ["give a FRED series ID, e.g. GDPC1"]
         for d in self._dates():
             errors += _day_errors(d, True)
-        if not self.series.strip().lower().startswith("philly://") and not api_key("fred"):  # the Philadelphia Fed's needs none
+        keyless = self.series.strip().lower().startswith(("philly://", "ecb-rtd://", "oecd-rev://", "bbk-rt://", "ons-rt://", "boc-rt://", "statcan-rt://"))  # these need none
+        if not keyless and not api_key("fred"):
             errors.append("ALFRED needs a FRED API key: set FRED_API_KEY, or enter it in Data → Get data… (kept for this session only)")
         return errors
 
@@ -1009,7 +1024,8 @@ class UnitRootTable(_Runs, Command):
     """ADF and KPSS for each series of a panel, at its level and differences: the order of integration and the transformation code.
 
     Each series is tested as it is, then differenced once and twice (up to Most differences), until the rule says it
-    is stationary: KPSS does not reject (the rule of R's ndiffs), ADF rejects a unit root, or both. Trend sets the
+    is stationary: KPSS does not reject (the rule of R's ndiffs, with its Bartlett lags, trunc(3 sqrt(n) / 13)), ADF
+    rejects a unit root, or both. Trend sets the
     terms for the levels (ct for trending series); differences are tested with a constant. Series ticked under Log are
     logged first (or every series with positive values). The code is FRED-MD's: 1, 2, 3 for 0, 1, 2 differences, or
     4, 5, 6 when logged; apply them with Data → Transform → Apply transformation codes…, or in code with ``table.apply(data)``.
