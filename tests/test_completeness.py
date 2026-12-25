@@ -184,7 +184,6 @@ NO_FUNCTION_HELP: dict[str, str] = {
     "indirect_inference": "an estimator or test with no dialog and no help topic yet",
     "intervention": "a data helper: no dialog or help topic yet",
     "knn_weights": "a data helper: no dialog or help topic yet",
-    "load_result": "input and output: no dialog or help topic yet",
     "minimum_distance": "an estimator or test with no dialog and no help topic yet",
     "model_confidence_set": "an estimator or test with no dialog and no help topic yet",
     "nonparametric_autoregression": "an estimator or test with no dialog and no help topic yet",

@@ -11,7 +11,7 @@ license = "BSD-3-Clause"
 license-files = ["LICENSE", "THIRD-PARTY-NOTICES.md"]  # in the sdist and the wheel (*.dist-info/licenses/)
 requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
-dependencies = ["pymetrix>=0.1.0a30"]  # the latest pymetrix release (docs/releasing.md)
+dependencies = ["pymetrix>=0.1.0a31"]  # the latest pymetrix release (docs/releasing.md)
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

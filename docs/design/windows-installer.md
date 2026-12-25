@@ -1,7 +1,8 @@
 # A one-step installer for Windows
 
-> **Status (6 December 2026).** Proposed, not started. Decisions D1 to D6 below are open; nothing is built until
-> they are answered.
+> **Status (22 December 2026).** Built, and shipping with 0.1.0a31: `pymetrix-setup-<version>.exe`, attached to each release
+> (`installer/windows/`; see [installing pymetrix](../install.md)). Not yet signed. The note below is the proposal as written on
+> 6 December 2026.
 
 Design note, 6 December 2026 · follows [known gaps](../known-gaps.md) ("A one-step installer for locked-down Windows
 machines is not started") · builds on the `release` workflow (`.github/workflows/release.yml`) and its `github-release` job, which

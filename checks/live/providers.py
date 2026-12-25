@@ -275,6 +275,94 @@ def philly_read() -> str:
     return msg
 
 
+def ecb_rtd_read() -> str:
+    data = _read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # euro area real GDP as it stood that day
+    name = "q_s0_s_g_gdpm_to_c_e"
+    msg = expect_series(data, names=[name], freq="Q", low=1_000_000, high=5_000_000, min_obs=90,
+                        fields=("label", "source", "units"))
+    released = str(data.variables[name].vintage.released)
+    expect(released == "2020-01-22", f"the vintage in force on 2020-01-31 is of {released}, expected 2020-01-22")
+    last = str(data.frame[name].dropna().index.max())
+    expect(last == "2019Q3", f"the vintage of 2020-01-22 ends in {last}, expected 2019Q3")
+    return msg
+
+
+def bbk_rt_read() -> str:
+    data = _read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # German real GDP as it stood that day
+    name = "q_de_y_a_ag1_ca010_a_i"
+    msg = expect_series(data, names=[name], freq="Q", low=50, high=150, min_obs=100, fields=("label", "source", "units"))
+    var = data.variables[name]
+    released = str(var.vintage.released)
+    expect(released == "2019-11-14", f"the vintage in force on 2020-01-31 is of {released}, expected 2019-11-14")
+    expect(var.units == "2015=100", f"the vintage of 2019-11-14 is in {var.units!r}, expected '2015=100'")
+    last = str(data.frame[name].dropna().index.max())
+    expect(last == "2019Q3", f"the vintage of 2019-11-14 ends in {last}, expected 2019Q3")
+    return msg
+
+
+def bbk_rt_vintages() -> str:
+    from pymetrix import read_vintages
+
+    table = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I", vintages=["2020-01-31", "2024-01-31"], cache=False)
+    late, early = table.values.iloc[:, 1], table.values.iloc[:, 0]
+    expect(table.units.endswith("=100"), f"the vintages' units are {table.units!r}, expected an index (base=100)")
+    expect(early.last_valid_index() is not None and str(early.last_valid_index()) == "2019Q3",
+           f"the vintage in force on 2020-01-31 ends in {early.last_valid_index()}, expected 2019Q3")
+    expect(late.count() > early.count(), "the vintage of January 2024 has no more quarters than that of January 2020")
+    return f"two vintages, {early.count()} and {late.count()} quarters; units {table.units}"
+
+
+def oecd_rev_read() -> str:
+    data = _read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")  # US real GDP in the OECD's edition of March 2009
+    name = "usa_q_b1gq_q"
+    msg = expect_series(data, names=[name], freq="Q", low=1e12, high=2e13, min_obs=150, fields=("label", "source", "units"))
+    edition = data.variables[name].extra.get("oecd_edition")
+    expect(edition == "200903", f"the edition in force on 2009-03-31 is {edition}, expected 200903")
+    last = str(data.frame[name].dropna().index.max())
+    expect(last == "2008Q4", f"the edition of March 2009 ends in {last}, expected 2008Q4")
+    return msg
+
+
+def ons_rt_read() -> str:
+    data = _read("ons-rt://ABMI?vintage=2009-01-31")  # UK GDP growth as published in January 2009 (the latest edition's triangle)
+    msg = expect_series(data, names=["abmi"], freq="Q", low=-3, high=3, min_obs=60, fields=("label", "source", "units"))
+    month = data.variables["abmi"].extra.get("ons_vintage")
+    expect(month == "2009-01", f"the vintage in force on 2009-01-31 was published in {month}, expected 2009-01")
+    last = str(data.frame["abmi"].dropna().index.max())
+    expect(last == "2008Q4", f"the vintage of January 2009 ends in {last}, expected 2008Q4")
+    return msg
+
+
+def ons_rt_labour() -> str:
+    data = _read("ons-rt://UNEMPLOYMENT_RATE?vintage=2020-06-30")  # a labour-market triangle: its own layout, monthly
+    msg = expect_series(data, names=["unemployment_rate"], freq="M", low=2, high=10, min_obs=100, fields=("label", "source", "units"))
+    month = data.variables["unemployment_rate"].extra.get("ons_vintage")
+    expect(month == "2020-06", f"the vintage in force on 2020-06-30 was published in {month}, expected 2020-06")
+    last = str(data.frame["unemployment_rate"].dropna().index.max())
+    expect(last == "2020-04", f"the vintage of June 2020 ends in {last}, expected 2020-04")
+    return msg
+
+
+def boc_rt_read() -> str:
+    data = _read("boc-rt://GDP?vintage=2009-06-30")  # Canada's real GDP as the Bank's staff had it in 2009Q2
+    msg = expect_series(data, names=["gdp"], freq="Q", low=300_000, high=2_000_000, min_obs=100, fields=("label", "source", "units"))
+    quarter = data.variables["gdp"].extra.get("boc_projection")
+    expect(quarter == "2009Q2", f"the projection in force on 2009-06-30 is {quarter}, expected 2009Q2")
+    last = str(data.frame["gdp"].dropna().index.max())
+    expect(last == "2009Q1", f"the projection of 2009Q2 has history to {last}, expected 2009Q1 (its forecasts left out)")
+    return msg
+
+
+def statcan_rt_read() -> str:
+    data = _read("statcan-rt://GDP?vintage=2020-06-30")  # Canada's real GDP as released on 29 May 2020
+    msg = expect_series(data, names=["gdp"], freq="Q", low=200_000, high=3_000_000, min_obs=200, fields=("label", "source", "units"))
+    day = data.variables["gdp"].extra.get("statcan_release")
+    expect(day == "2020-05-29", f"the release in force on 2020-06-30 is of {day}, expected 2020-05-29")
+    last = str(data.frame["gdp"].dropna().index.max())
+    expect(last == "2020Q1", f"the release of 29 May 2020 ends in {last}, expected 2020Q1")
+    return msg
+
+
 def philly_catalogue() -> str:
     found = _search("philly", "real output")
     expect_found(found, "ROUTPUT", "the RTDSM catalogue's search for 'real output'")
@@ -391,8 +479,16 @@ CHECKS: list[Check] = [
     Check("dbnomics", "DBnomics", "catalogue search and dimensions of ECB/EXR", dbnomics_search),
     Check("canada", "Statistics Canada", "read statcan://v41690973 (CPI, 2023)", statcan_read),
     Check("canada", "Bank of Canada", "read boc://FXUSDCAD (January 2024)", boc_read),
+    Check("canada", "Bank of Canada", "read boc-rt://GDP?vintage=2009-06-30", boc_rt_read),
+    Check("canada", "Statistics Canada", "read statcan-rt://GDP?vintage=2020-06-30", statcan_rt_read),
+    Check("ecb", "ECB", "read ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31", ecb_rtd_read),
+    Check("bbk", "Bundesbank", "read bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31", bbk_rt_read),
+    Check("bbk", "Bundesbank", "read_vintages of bbk-rt://Q.DE.Y.A.AG1.CA010.A.I on two days", bbk_rt_vintages),
+    Check("oecd", "OECD", "read oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31", oecd_rev_read),
     Check("philly", "Philadelphia Fed", "read philly://ROUTPUT?vintage=2020Q1", philly_read),
     Check("philly", "Philadelphia Fed", "catalogue search finds ROUTPUT", philly_catalogue),
+    Check("ons", "ONS", "read ons-rt://ABMI?vintage=2009-01-31", ons_rt_read),
+    Check("ons", "ONS", "read ons-rt://UNEMPLOYMENT_RATE?vintage=2020-06-30", ons_rt_labour),
     Check("rates", "U.S. Treasury", "read treasury://par_2y,par_10y (January 2024)", treasury_read),
     Check("rates", "U.S. Treasury Fiscal Data", "read treasury://avg_rate_notes,avg_rate_bills (2024)", fiscaldata_read),
     Check("rates", "New York Fed", "read nyfed://sofr,effr (January 2024)", nyfed_read),
@@ -416,7 +512,8 @@ CHECKS: list[Check] = [
 COVERS = {
     "schemes": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "statcan": "canada",
                 "boc": "canada", "philly": "philly", "treasury": "rates", "nyfed": "rates", "gsw": "rates", "ofr": "rates",
-                "mof": "rates", "boj": "rates", "bcb": "emerging", "bcrp": "emerging", "hkma": "emerging"},
+                "mof": "rates", "boj": "rates", "bcb": "emerging", "bcrp": "emerging", "hkma": "emerging", "ecb-rtd": "ecb",
+                "bbk-rt": "bbk", "oecd-rev": "oecd", "ons-rt": "ons", "boc-rt": "canada", "statcan-rt": "canada"},
     "catalogues": {"fred": "fred", "worldbank": "worldbank", "sdmx": "ecb", "dbnomics": "dbnomics", "philly": "philly",
                    "rates": "rates", "emerging": "emerging"},
 }

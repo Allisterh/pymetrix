@@ -41,7 +41,9 @@ PLUGIN = PluginInfo(
 
 with plugin_context(PLUGIN):
     from .aggregation import AggregatedARMA, AggregatedVAR, aggregate_arma, aggregate_var, arma_autocovariances  # noqa: E402
+    from .dfm import AnnualTargetDFM, FittedAnnualTargetDFM, example_economy  # noqa: E402
     from .experiment import RecoveryExperiment, example_data, recovery_experiment  # noqa: E402
+    from .multicountry import FittedMultiCountryBVAR, MultiCountryBVAR, example_countries  # noqa: E402
     from .regression import BootstrapResult, FittedMixedFrequency, MixedFrequencyECM, MixedFrequencyRegression  # noqa: E402
 
 _registered = False
@@ -59,6 +61,7 @@ def register() -> None:
 
 register()
 
-__all__ = ["PLUGIN", "AggregatedARMA", "AggregatedVAR", "BootstrapResult", "FittedMixedFrequency", "MixedFrequencyECM",
+__all__ = ["PLUGIN", "AggregatedARMA", "AggregatedVAR", "AnnualTargetDFM", "BootstrapResult", "FittedAnnualTargetDFM",
+           "FittedMixedFrequency", "FittedMultiCountryBVAR", "MultiCountryBVAR", "MixedFrequencyECM",
            "MixedFrequencyRegression", "RecoveryExperiment", "__version__", "aggregate_arma", "aggregate_var",
-           "arma_autocovariances", "example_data", "recovery_experiment", "register"]
+           "arma_autocovariances", "example_countries", "example_data", "example_economy", "recovery_experiment", "register"]

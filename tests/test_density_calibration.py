@@ -170,6 +170,15 @@ def test_quantile_weighted_crps_of_a_normal_by_direct_integration():
     assert w["tails"] == pytest.approx(crps - 4 * w["centre"], abs=1e-12)
 
 
+def test_quantile_weighted_crps_of_a_normal_far_in_the_tail():
+    """An outcome more than 12 standard deviations out is scored where it fell, not at 12 (both 15 and 30 gave 2.0495)."""
+    for y, name in ((15.0, "left"), (30.0, "left"), (-30.0, "tails"), (20.0, "right")):
+        coef = CRPS_WEIGHTS[name]
+        direct = integrate.quad(lambda t: 2 * ((y < st.norm.ppf(t)) - t) * (st.norm.ppf(t) - y) * np.polynomial.polynomial.polyval(t, coef),
+                                0, 1, limit=200)[0]
+        assert float(crps_normal(y, 0.0, 1.0, weight=name)) == pytest.approx(direct, rel=1e-8)
+
+
 # scoringrules 0.12.0: crps_cnormal(min(y, r), m, s, upper=r) and crps_cnormal(max(y, r), m, s, lower=r)
 TWCRPS_NORMAL = [((0.3, -0.2, 1.4, -1.0), 0.03937033599741592, 0.3582946500251246),
                  ((0.3, -0.2, 1.4, 1.0), 0.3812641858289718, 0.016400800193568578),
@@ -321,6 +330,10 @@ def test_probability_backtests_have_a_non_randomised_pit():
     assert frame["share"].iloc[0] == pytest.approx(cdf(0.5), abs=1e-12)
     assert frame["share"].sum() == pytest.approx(1.0) and frame["band low"].isna().all()
     assert "non-randomised" in bt.plot_pit(["rec"]).panels[0].title
+    # a probability of exactly 0 given to a 1 puts its PIT mass at 1: it is counted (the shares summed to 0.75)
+    edge = Backtest(pd.DataFrame([{**rows[0], "forecast": 0.0, "error": 1.0}, *rows[1:]]), "probit").pit_histogram("rec", 1, bins=2)
+    assert edge["share"].sum() == pytest.approx(1.0)
+    assert edge["share"].iloc[0] == pytest.approx(np.mean([0.0, 0.5 / 0.8, 1.0, 0.0]), abs=1e-12)  # the point mass at 1 is in the top bin
 
 
 @pytest.mark.reference("nowcast_backtest", ref="hand calculation",

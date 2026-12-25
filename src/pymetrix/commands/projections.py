@@ -271,6 +271,27 @@ class FitAtRisk(Command):
         return make_call("pymetrix:at_risk", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
                          outcome=self.outcome, regressors=_names(self.regressors), horizons=horizons, span=span, **extra)
 
+    def validate(self, session: Session) -> list[str]:
+        from . import _checks
+
+        data, problems = _checks.dataset(session, self.data)
+        if data is not None:
+            if not self.outcome.strip():
+                problems.append("give the outcome, e.g. dlog(gdp)*400")
+            problems += _checks.missing_series(data, self.data, [*_checks.formula_series(self.outcome), *_names(self.regressors)])
+            problems += _checks.period_problems(data, {"the sample's start": self.start, "the sample's end": self.end})
+        if not _names(self.regressors):
+            problems.append("choose at least one regressor")
+        try:
+            self.to_call()  # the horizons, quantiles and bounds can be read
+        except Exception as exc:  # noqa: BLE001 - its message is the reason
+            return problems + [str(exc)]
+        if any(int(h) < 1 for h in self.horizons.replace(";", ",").split(",") if h.strip()):
+            problems.append("the horizons are 1 or more periods ahead")
+        if any(not 0 < float(q) < 1 for q in self.quantiles.replace(";", ",").split(",") if q.strip()):
+            problems.append("the quantiles are between 0 and 1")
+        return problems
+
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
 
@@ -306,6 +327,25 @@ class BacktestAtRisk(Command):
         extra = {"window": int(self.window)} if int(self.window) else {}
         return make_call("pymetrix:at_risk.backtest", Ref(self.model), output=self.name, recorded_by=self.command_id, data=Ref(self.data),
                          origins=(self.first, self.last), **extra)
+
+    def validate(self, session: Session) -> list[str]:
+        from . import _checks
+
+        problems = []
+        model = session.objects.get(self.model)
+        if model is None:
+            problems.append(f"no at-risk model named {self.model!r}" if self.model else "choose an at-risk model")
+        elif type(model).__name__ != "AtRisk":
+            problems.append(f"{self.model} is a {type(model).__name__}, not an at-risk model (Estimate → At risk…)")
+        data, more = _checks.dataset(session, self.data)
+        problems += more
+        if not (self.first.strip() and self.last.strip()):
+            problems.append("give the first and last origins")
+        if data is not None:
+            problems += _checks.period_problems(data, {"the first origin": self.first, "the last origin": self.last})
+            if model is not None and type(model).__name__ == "AtRisk":
+                problems += _checks.missing_series(data, self.data, list(getattr(model, "regressors", ()) or ()))
+        return problems
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

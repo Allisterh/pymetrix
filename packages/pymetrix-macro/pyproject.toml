@@ -13,7 +13,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Geoffrey Heenan" }]
 # the latest pymetrix release (docs/releasing.md); the plugin needs extension API 1.16 and the core's model_layer
 # registry, first in 0.1.0a26
-dependencies = ["pymetrix>=0.1.0a30", "numpy>=1.26", "pandas>=2.2", "scipy>=1.11"]
+dependencies = ["pymetrix>=0.1.0a31", "numpy>=1.26", "pandas>=2.2", "scipy>=1.11"]
 
 [project.urls]
 Homepage = "https://github.com/GeoffHeenan/pymetrix"

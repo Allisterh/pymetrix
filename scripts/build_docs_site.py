@@ -93,7 +93,7 @@ HOWTO_PREFIX = "howto-"
 
 # the help topics' groups in the navigation, in order; a topic in none of them goes under "Other topics"
 HELP_GROUPS: list[tuple[str, tuple[str, ...]]] = [
-    ("Getting oriented", ("start-here", "coming-from-eviews", "coming-from-iris", "coming-from-r-stata", "terms", "algebraic-notation", "chart-look",
+    ("Getting oriented", ("start-here", "coming-from-eviews", "coming-from-iris", "coming-from-r-stata", "terms", "algebraic-notation", "chart-look", "chart-data",
                           "exercises")),
     ("Data and workflow", ("data-connectors", "get-data", "large-data", "derived-series", "samples", "selections-and-loops",
                            "generate-for-each", "frequency-conversion", "temporal-disaggregation", "index-numbers", "matrices",

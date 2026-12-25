@@ -51,7 +51,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -418,6 +418,9 @@ class SurveillanceHeatmap:
     bands: pd.DataFrame | None = None
     provenance: Any = None
 
+    # the charts plot_data gives the numbers of: kind -> method
+    plot_kinds: ClassVar[Mapping[str, str]] = {"heatmap": "plot", "latest": "latest_plot", "dendrogram": "dendrogram"}
+
     # tables
 
     @property
@@ -640,6 +643,25 @@ class SurveillanceHeatmap:
         fig = Figure((Panel(lines, ylabel="1 - correlation", legend=False),), title="Clustering of the indicators", width=6.0, height=3.4)
         ticks = [5.0 + 10.0 * k for k in range(len(tree["ivl"]))]
         return fig.call("set_xticks", ticks, labels=list(tree["ivl"]), rotation=45, ha="right")
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The numbers a chart draws, unrounded (``pymetrix.plot_data``): ``"heatmap"`` (``plot``; ``group=``),
+        ``"latest"`` (``latest_plot``) or ``"dendrogram"``. ``rows`` says what each row is: a series, a group's
+        average or the composite, its group and whether it was flipped (higher is better)."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, group: str | None = None, **_: Any) -> dict[str, Any]:
+        if kind == "dendrogram":
+            return {"roles": {"*": "link"}, "transformations": "average linkage on 1 - correlation", "units": "1 - correlation"}
+        names = [r for r in self.values.index if group is None or self.groups.get(r) == group]
+        flipped = set(self._flipped)
+        rows = pd.DataFrame({"name": names, "kind": [self.kinds.get(r, "series") for r in names],
+                             "group": [self.groups.get(r, "") for r in names], "flipped": [r in flipped for r in names]},
+                            index=pd.Index(self._shown(names), name="row"))
+        rows["transformation"] = [self.label + (", flipped (higher is better)" if f else "") for f in rows["flipped"]]
+        return {"units": self.label, "transformations": self.label, "rows": rows}
 
     def redraw(self, data: Any, span: tuple[Any, Any] | None = None, regimes: Any = None) -> SurveillanceHeatmap:
         """The same heatmap (``spec``) on newer data."""

@@ -107,6 +107,12 @@ add_help_topic("price-index-compilation", "Compiling a consumer price index (pym
     cpi.tree(); cpi.contributions("2026-12", over=12); cpi.plot_contributions()
     ```
 
+    **SDMX output, in Python.** With the plugin's `[sdmx]` extra (`pip install "pymetrix-official-stats[sdmx]"`,
+    which brings pysdmx), `pymetrix_official_stats.sdmx` writes a compiled index for transmission: `read_structure`
+    reads the office's own data structure and code lists from a structure message, `sdmx_frame` turns the index into
+    SDMX's long form, `validate` checks it against the structure (codes, mandatory values, numbers, periods,
+    duplicate keys) and `write_sdmx` writes SDMX-CSV 1.0 or 2.0 or SDMX-ML 2.1 or 3.0. There is no dialog for it yet.
+
     **Not yet.** The seasonal-item methods (the Manual's chapter 11), and the recorded-output checks against other
     implementations, come next.
     """, REFERENCES, ())

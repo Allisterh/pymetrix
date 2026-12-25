@@ -42,7 +42,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 
 import numpy as np
 import pandas as pd
@@ -487,6 +487,8 @@ class DisaggregationStudy:
     notes: tuple[str, ...] = ()
     provenance: Any = None
 
+    plot_kinds: ClassVar[Mapping[str, str]] = {"comparison": "plot"}  # the charts plot_data gives the numbers of
+
     def table(self) -> pd.DataFrame:
         """The statistics averaged over replications, a row per (method, scenario)."""
         cols = [c for c in METRICS if c in self.results.columns]
@@ -623,6 +625,20 @@ class DisaggregationStudy:
         if growth:
             panels.append(Panel(tuple(rates), title="Growth rates"))
         return Figure(tuple(panels))
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The comparison's numbers as drawn, unrounded (``pymetrix.plot_data``; ``scenario=``, ``growth=``): the
+        withheld series and each method's reconstruction, in levels and growth rates."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, scenario: str | None = None, **_: Any) -> dict[str, Any]:
+        label = scenario or self.scenarios[0].label
+        shown = [f for m in self.methods if (f := self.fits.get((m, label, 0))) is not None]
+        log = bool((self.actual.dropna() > 0).all()) and all(bool((f.series > 0).all()) for f in shown)
+        return {"roles": {"actual": "actual", **{m: "reconstruction" for m in self.methods}},
+                "transformations": {"Growth rates": "100 x log difference" if log else "first difference", "*": "level"}}
 
     def __repr__(self) -> str:
         return (f"<DisaggregationStudy {self.variable}: {len(self.methods)} method(s), {len(self.scenarios)} scenario(s), "

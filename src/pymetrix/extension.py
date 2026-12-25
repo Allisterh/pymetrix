@@ -1,4 +1,4 @@
-"""The extension API (1.19): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
+"""The extension API (1.22): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
 
 A plugin registers its calls, dialogs, results' views, help, report templates, example datasets, workspace, menu and
 panels through this module alone, so pymetrix can change its internals without breaking plugins:
@@ -161,6 +161,15 @@ them at the limit the core's connectors use (``download_limit``, ``DownloadTooLa
 
 1.19 adds the hit tests of quantile forecasts, ``kupiec`` and ``dynamic_quantile`` (each returns a ``TestResult``),
 which at risk's backtests and pymetrix-finance's VaR backtests share.
+
+1.20 lets ``solve_balancing`` take a ``Constraints`` (soft rows included) and ``covariance=`` (the conditional mean
+given the constraints, for a covariance that may be singular), with ``None`` as the criterion.
+
+1.21 adds ``bounds=(lower, upper)`` to ``solve_balancing``: the balanced cells kept within them (an exact quadratic
+programme).
+
+1.22 adds ``TimeVaryingSystem``, the time-varying state-space engine (exact diffuse start, simulation smoother) under
+``TemporalDisaggregation(engine="state-space")``, and ``conversion_for``, the conversion a target's measure implies.
 """
 
 from __future__ import annotations

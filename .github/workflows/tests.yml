@@ -77,7 +77,7 @@ jobs:
     name: ${{ needs.scope.outputs.scope == 'slow' && 'slow tests' || 'full' }} (${{ matrix.os }}, Python ${{ matrix.python }})
     needs: scope
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120  # a test that waits for a person (a modal dialog) fails the job instead of holding it for hours
+    timeout-minutes: 180  # Windows full runs now take close to two hours; a test that waits for a person (a modal dialog) still fails the job
     strategy:
       fail-fast: false
       matrix:

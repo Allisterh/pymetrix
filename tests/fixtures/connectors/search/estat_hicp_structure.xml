@@ -1,0 +1,307 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mes:Structure xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <mes:Header>
+    <mes:ID>DF1797375182</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-15T22:53:02.719Z</mes:Prepared>
+    <mes:Sender id="ESTAT" />
+  </mes:Header>
+  <mes:Structures>
+    <str:Dataflows>
+      <str:Dataflow id="PRC_HICP_MANR" urn="urn:sdmx:org.sdmx.infomodel.datastructure.Dataflow=ESTAT:PRC_HICP_MANR(1.0)" agencyID="ESTAT" version="1.0" isFinal="false">
+        <com:Name xml:lang="en">HICP - monthly data (annual rate of change) (1997-2025)</com:Name>
+        <com:Description xml:lang="en">&lt;p&gt;The Harmonised Index of Consumer Prices (HICP) measures price changes of various consumer goods and services over time (inflation). The annual rate of change is the percentage change in one month compared to the same month of the previous year, also called annual inflation. It is calculated from the monthly indices and rounded to one decimal place. &lt;/p&gt;&lt;p&gt;Please note that this dataset is no longer updated and replaced by dataset &lt;a href="https://ec.europa.eu/eurostat/databrowser/bookmark/60ebcdf2-9eb8-4901-b98e-46b62b318ea4?lang=en&amp;createdAt=2026-05-20T13:19:44Z" rel="noopener noreferrer" target="_blank" style="color: rgb(36, 36, 36);"&gt;prc_hicp_minr&lt;/a&gt;&lt;/p&gt;</com:Description>
+        <str:Structure>
+          <Ref id="PRC_HICP_MANR" version="108.0" agencyID="ESTAT" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+    </str:Dataflows>
+    <str:Codelists>
+      <str:Codelist agencyID="ESTAT" id="FREQ" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ESTAT:FREQ(3.9)" version="3.9">
+        <com:Name xml:lang="en">Time frequency</com:Name>
+        <com:Description xml:lang="en">This code list contains the periodicity that refers to the frequency.</com:Description>
+        <str:Code id="P" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:FREQ(3.9).P">
+          <com:Name xml:lang="en">Pluri-annual</com:Name>
+        </str:Code>
+        <str:Code id="A" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:FREQ(3.9).A">
+          <com:Name xml:lang="en">Annual</com:Name>
+        </str:Code>
+        <str:Code id="S" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:FREQ(3.9).S">
+          <com:Name xml:lang="en">Half-yearly, semesterly</com:Name>
+        </str:Code>
+        <str:Code id="Q" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:FREQ(3.9).Q">
+          <com:Name xml:lang="en">Quarterly</com:Name>
+        </str:Code>
+        <str:Code id="M" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:FREQ(3.9).M">
+          <com:Name xml:lang="en">Monthly</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist agencyID="ESTAT" id="UNIT" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ESTAT:UNIT(70.0)" version="70.0">
+        <com:Name xml:lang="en">Unit of measure</com:Name>
+        <com:Description xml:lang="en">This code list specifies the standard measurement unit that is used to count inventoried items and express them in specific quantities.</com:Description>
+        <str:Code id="TOTAL" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).TOTAL">
+          <com:Name xml:lang="en">Total</com:Name>
+        </str:Code>
+        <str:Code id="NR" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).NR">
+          <com:Name xml:lang="en">Number</com:Name>
+        </str:Code>
+        <str:Code id="NR_HAB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).NR_HAB">
+          <com:Name xml:lang="en">Number per inhabitant</com:Name>
+        </str:Code>
+        <str:Code id="NR_HHAB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).NR_HHAB">
+          <com:Name xml:lang="en">Number per hundred inhabitants</com:Name>
+        </str:Code>
+        <str:Code id="NR_HTHAB" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).NR_HTHAB">
+          <com:Name xml:lang="en">Number per hundred thousand persons</com:Name>
+        </str:Code>
+        <str:Code id="M" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).M">
+          <com:Name xml:lang="en">Metre</com:Name>
+        </str:Code>
+        <str:Code id="RCH_A" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:UNIT(70.0).RCH_A">
+          <com:Name xml:lang="en">Annual rate of change</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist agencyID="ESTAT" id="COICOP" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ESTAT:COICOP(6.3)" version="6.3">
+        <com:Name xml:lang="en">Classification of individual consumption by purpose (COICOP)</com:Name>
+        <com:Description xml:lang="en">The classification of individual consumption by purpose, abbreviated as COICOP, is a classification developed by the United Nations Statistics Division to classify and analyse individual consumption expenditures incurred by households, non-profit institutions serving households and general government according to their purpose. It includes categories such as clothing and footwear, housing, water, electricity, gas and other fuels.</com:Description>
+        <str:Code id="TOTAL" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:COICOP(6.3).TOTAL">
+          <com:Name xml:lang="en">Total</com:Name>
+        </str:Code>
+        <str:Code id="TOT_X_CP041_042" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:COICOP(6.3).TOT_X_CP041_042">
+          <com:Name xml:lang="en">Total except actual rents</com:Name>
+        </str:Code>
+        <str:Code id="CP00_X_042" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:COICOP(6.3).CP00_X_042">
+          <com:Name xml:lang="en">All items HICP excluding imputed rentals for housing</com:Name>
+        </str:Code>
+        <str:Code id="CP00" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:COICOP(6.3).CP00">
+          <com:Name xml:lang="en">All-items HICP</com:Name>
+        </str:Code>
+        <str:Code id="CP01" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:COICOP(6.3).CP01">
+          <com:Name xml:lang="en">Food and non-alcoholic beverages</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist agencyID="ESTAT" id="GEO" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ESTAT:GEO(27.0)" version="27.0">
+        <com:Name xml:lang="en">Geopolitical entity (reporting)</com:Name>
+        <com:Description xml:lang="en">This code list defines the reporting geopolitical entities.</com:Description>
+        <str:Code id="EUR" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EUR">
+          <com:Name xml:lang="en">Europe</com:Name>
+        </str:Code>
+        <str:Code id="EU" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EU">
+          <com:Name xml:lang="en">European Union (EU6-1958, EU9-1973, EU10-1981, EU12-1986, EU15-1995, EU25-2004, EU27-2007, EU28-2013, EU27-2020)</com:Name>
+        </str:Code>
+        <str:Code id="EU_V" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EU_V">
+          <com:Name xml:lang="en">European Union (aggregate changing according to the context)</com:Name>
+        </str:Code>
+        <str:Code id="EU_V_NO" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EU_V_NO">
+          <com:Name xml:lang="en">European Union (aggregate changing according to the context) and Norway</com:Name>
+        </str:Code>
+        <str:Code id="EU27_2020_EFTA" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EU27_2020_EFTA">
+          <com:Name xml:lang="en">European Union - 27 countries (from 2020) and European Free Trade Association (EFTA) countries</com:Name>
+        </str:Code>
+        <str:Code id="EA" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EA">
+          <com:Name xml:lang="en">Euro area (EA11-1999, EA12-2001, EA13-2007, EA15-2008, EA16-2009, EA17-2011, EA18-2014, EA19-2015, EA20-2023, EA21-2026)</com:Name>
+        </str:Code>
+        <str:Code id="EA20" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).EA20">
+          <com:Name xml:lang="en">Euro area – 20 countries (2023-2025)</com:Name>
+        </str:Code>
+        <str:Code id="DE" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).DE">
+          <com:Name xml:lang="en">Germany</com:Name>
+        </str:Code>
+        <str:Code id="FR" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:GEO(27.0).FR">
+          <com:Name xml:lang="en">France</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist agencyID="ESTAT" id="OBS_FLAG" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ESTAT:OBS_FLAG(1.39)" version="1.39">
+        <com:Name xml:lang="en">Observation status (Flag) V2 structure</com:Name>
+        <str:Code id="b" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:OBS_FLAG(1.39).b">
+          <com:Name xml:lang="en">break in time series</com:Name>
+        </str:Code>
+        <str:Code id="bd" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:OBS_FLAG(1.39).bd">
+          <com:Name xml:lang="en">break in time series, definition differs (see metadata)</com:Name>
+        </str:Code>
+        <str:Code id="bde" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:OBS_FLAG(1.39).bde">
+          <com:Name xml:lang="en">break in time series, definition differs (see metadata), estimated</com:Name>
+        </str:Code>
+        <str:Code id="bdep" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:OBS_FLAG(1.39).bdep">
+          <com:Name xml:lang="en">break in time series, definition differs (see metadata), estimated, provisional</com:Name>
+        </str:Code>
+        <str:Code id="bdf" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:OBS_FLAG(1.39).bdf">
+          <com:Name xml:lang="en">break in time series, definition differs (see metadata), forecast</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist agencyID="ESTAT" id="CONF_STATUS" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.codelist.Codelist=ESTAT:CONF_STATUS(1.2)" version="1.2">
+        <com:Name xml:lang="en">Confidentiality status (flag)</com:Name>
+        <str:Code id="C" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:CONF_STATUS(1.2).C">
+          <com:Name xml:lang="en">confidential</com:Name>
+        </str:Code>
+        <str:Code id="N" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:CONF_STATUS(1.2).N">
+          <com:Name xml:lang="en">not for publication</com:Name>
+        </str:Code>
+        <str:Code id="P" urn="urn:sdmx:org.sdmx.infomodel.codelist.Code=ESTAT:CONF_STATUS(1.2).P">
+          <com:Name xml:lang="en">information under non-statistical secrecy arrangements</com:Name>
+        </str:Code>
+      </str:Codelist>
+    </str:Codelists>
+    <str:Concepts>
+      <str:ConceptScheme agencyID="ESTAT" id="PRC_HICP_MANR" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.ConceptScheme=ESTAT:PRC_HICP_MANR(69.0)" version="69.0">
+        <com:Name xml:lang="en">List of concepts for dataset 'PRC_HICP_MANR'</com:Name>
+        <str:Concept id="freq" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).freq">
+          <com:Name xml:lang="en">Time frequency</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref agencyID="ESTAT" class="Codelist" id="FREQ" package="codelist" version="3.9" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="unit" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).unit">
+          <com:Name xml:lang="en">Unit of measure</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref agencyID="ESTAT" class="Codelist" id="UNIT" package="codelist" version="70.0" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="coicop" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).coicop">
+          <com:Name xml:lang="en">Classification of individual consumption by purpose (COICOP)</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref agencyID="ESTAT" class="Codelist" id="COICOP" package="codelist" version="6.3" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="geo" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).geo">
+          <com:Name xml:lang="en">Geopolitical entity (reporting)</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref agencyID="ESTAT" class="Codelist" id="GEO" package="codelist" version="27.0" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="TIME_PERIOD" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).TIME_PERIOD">
+          <com:Name xml:lang="en">Time</com:Name>
+          <str:CoreRepresentation>
+            <str:TextFormat textType="ObservationalTimePeriod" />
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="OBS_FLAG" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).OBS_FLAG">
+          <com:Name xml:lang="en">Observation status (Flag) V2 structure</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref agencyID="ESTAT" class="Codelist" id="OBS_FLAG" package="codelist" version="1.39" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="CONF_STATUS" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).CONF_STATUS">
+          <com:Name xml:lang="en">Confidentiality status (flag)</com:Name>
+          <str:CoreRepresentation>
+            <str:Enumeration>
+              <Ref agencyID="ESTAT" class="Codelist" id="CONF_STATUS" package="codelist" version="1.2" />
+            </str:Enumeration>
+          </str:CoreRepresentation>
+        </str:Concept>
+        <str:Concept id="OBS_VALUE" urn="urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=ESTAT:PRC_HICP_MANR(69.0).OBS_VALUE">
+          <com:Name xml:lang="en">Observation value</com:Name>
+        </str:Concept>
+      </str:ConceptScheme>
+    </str:Concepts>
+    <str:DataStructures>
+      <str:DataStructure agencyID="ESTAT" id="PRC_HICP_MANR" isFinal="true" urn="urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ESTAT:PRC_HICP_MANR(108.0)" version="108.0">
+        <com:Name xml:lang="en">PRC_HICP_MANR data structure</com:Name>
+        <str:DataStructureComponents>
+          <str:DimensionList id="DimensionDescriptor" urn="urn:sdmx:org.sdmx.infomodel.datastructure.DimensionDescriptor=ESTAT:PRC_HICP_MANR(108.0).DimensionDescriptor">
+            <str:Dimension id="freq" position="1" urn="urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ESTAT:PRC_HICP_MANR(108.0).freq">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="freq" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref agencyID="ESTAT" class="Codelist" id="FREQ" package="codelist" version="3.9" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="unit" position="2" urn="urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ESTAT:PRC_HICP_MANR(108.0).unit">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="unit" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref agencyID="ESTAT" class="Codelist" id="UNIT" package="codelist" version="70.0" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="coicop" position="3" urn="urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ESTAT:PRC_HICP_MANR(108.0).coicop">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="coicop" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref agencyID="ESTAT" class="Codelist" id="COICOP" package="codelist" version="6.3" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="geo" position="4" urn="urn:sdmx:org.sdmx.infomodel.datastructure.Dimension=ESTAT:PRC_HICP_MANR(108.0).geo">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="geo" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref agencyID="ESTAT" class="Codelist" id="GEO" package="codelist" version="27.0" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:TimeDimension id="TIME_PERIOD" position="5" urn="urn:sdmx:org.sdmx.infomodel.datastructure.TimeDimension=ESTAT:PRC_HICP_MANR(108.0).TIME_PERIOD">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="TIME_PERIOD" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="ObservationalTimePeriod" />
+              </str:LocalRepresentation>
+            </str:TimeDimension>
+          </str:DimensionList>
+          <str:AttributeList id="AttributeDescriptor" urn="urn:sdmx:org.sdmx.infomodel.datastructure.AttributeDescriptor=ESTAT:PRC_HICP_MANR(108.0).AttributeDescriptor">
+            <str:Attribute assignmentStatus="Conditional" id="OBS_FLAG" urn="urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ESTAT:PRC_HICP_MANR(108.0).OBS_FLAG">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="OBS_FLAG" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref agencyID="ESTAT" class="Codelist" id="OBS_FLAG" package="codelist" version="1.39" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute assignmentStatus="Conditional" id="CONF_STATUS" urn="urn:sdmx:org.sdmx.infomodel.datastructure.DataAttribute=ESTAT:PRC_HICP_MANR(108.0).CONF_STATUS">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="CONF_STATUS" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref agencyID="ESTAT" class="Codelist" id="CONF_STATUS" package="codelist" version="1.2" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+          </str:AttributeList>
+          <str:MeasureList id="MeasureDescriptor" urn="urn:sdmx:org.sdmx.infomodel.datastructure.MeasureDescriptor=ESTAT:PRC_HICP_MANR(108.0).MeasureDescriptor">
+            <str:PrimaryMeasure id="OBS_VALUE" urn="urn:sdmx:org.sdmx.infomodel.datastructure.PrimaryMeasure=ESTAT:PRC_HICP_MANR(108.0).OBS_VALUE">
+              <str:ConceptIdentity>
+                <Ref agencyID="ESTAT" class="Concept" id="OBS_VALUE" maintainableParentID="PRC_HICP_MANR" maintainableParentVersion="69.0" package="conceptscheme" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="Double" />
+              </str:LocalRepresentation>
+            </str:PrimaryMeasure>
+          </str:MeasureList>
+        </str:DataStructureComponents>
+      </str:DataStructure>
+    </str:DataStructures>
+  </mes:Structures>
+</mes:Structure>

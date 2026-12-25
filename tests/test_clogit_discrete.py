@@ -150,9 +150,10 @@ def anes():
     return ref, fit, xs
 
 
-def _nan_report(fit, at):
+def _nan_report(fit, at, changes=None):
     """Where a NaN in the discrete changes starts: each step recomputed, with what is not finite in it (all-NaN changes
-    were seen twice on Windows CI and never reproduced, so the failure itself has to say which step gave them)."""
+    were seen three times on Windows CI, in the full run only, and never reproduced alone (9,000 recomputations
+    on a Windows runner, with Java and Qt started or not), so the failure itself has to say which step gave them)."""
     from pymetrix import clogit_effects as ce_module  # the function's module, for its steps
     ce = sys.modules[ce_module.__module__]
 
@@ -171,9 +172,12 @@ def _nan_report(fit, at):
                   f"einsum: {bad(np.einsum('r,rna->na', beta, np.nan_to_num(base.x)))}", f"z @ gamma: {bad(base.z @ gamma)}",
                   f"P: {bad(ce.choice_probabilities(theta, fit.design, base))}"]
         plan = ce._discrete_plan(fit.design, list(fit.design["regressors"]) + list(fit.design["case_variables"]),
-                                 [*c.x, *c.z.T], True, None)
+                                 [*c.x, *c.z.T], changes is None, changes)
         lines += [f"plan: {plan}"] + [f"{k}: {bad(v)}" for k, v in ce._choice_discrete(theta, fit.design, base, plan).items()]
-        lines += [f"again, the whole result: {bad(fit.marginal_effects(at='average' if at == 'overall' else 'mean', dummy=True).table('vote', 'discrete change')['vote'])}"]
+        again = (fit.marginal_effects(at="average" if at == "overall" else "mean", dummy=True).table("vote", "discrete change")["vote"]
+                 if changes is None else
+                 fit.marginal_effects(at="average" if at == "overall" else "mean", changes=changes).table("educ", "discrete change")["educ"])
+        lines += [f"again, the whole result: {bad(again)}"]
     except Exception as exc:  # noqa: BLE001 - the report must not hide the failure it reports
         lines.append(f"report stopped: {exc!r}")
     return "discrete changes not finite; " + "; ".join(lines)
@@ -200,6 +204,7 @@ def test_anes96_dummy_and_count_changes_against_statsmodels(anes):
         up = X.copy()
         up[:, 1 + xs.index("educ")] += 2
         theirs = (ref.model.predict(ref.params, up) - ref.model.predict(ref.params, X)).mean(axis=0)
+        assert np.isfinite(mine.to_numpy()).all(), _nan_report(fit, at, {"educ": 2})  # the same rare NaN, seen here on 21 Dec
         np.testing.assert_allclose(mine.to_numpy(), theirs, atol=1e-8)
 
 

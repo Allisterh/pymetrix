@@ -179,6 +179,10 @@ def three_ways(root: Path, steps: list, summary: str, reports=()) -> dict:
     out["b2"], out["b2 reports"] = json.loads((root / "b2.json").read_text()), _read_and_remove(reports)
     project = save_project(session, root / "journey.pymx")
     opened, out["c warnings"] = _reopen(project)
+    # a step that took 2 s or more (EXPENSIVE) and whose saved result is not taken (another build, a result that
+    # cannot be pickled) is deferred on opening in Manual mode: the app's Compute. Without it, a slow runner (gate 7's
+    # tracking on macOS) leaves the result out and the summary fails with a KeyError
+    opened.compute()
     out["opened"], out["c"], out["c reports"] = opened, view(opened.objects), _read_and_remove(reports)
     return out
 
