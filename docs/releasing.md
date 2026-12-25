@@ -250,11 +250,9 @@ for project", as 0.1.0a22's first upload was).
 
 **The plugins in `[all]`.** `pip install "pymetrix[all]"` installs the first-party plugins that are on PyPI:
 pymetrix-finance, -labbook, -guide, -assistant, -seasonal (without `[jdemetra]`, which needs Java), -eviews, -fiscal and
--macro (the DSGE layer, in the core until 0.1.0a25), -r and -text (both from 0.1.0a31), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
+-macro (the DSGE layer, in the core until 0.1.0a25), -r and -text (both from 0.1.0a31), -official-stats (from 0.1.0a32), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
 everyone, so a plugin joins `[all]` only after its first release. Not in `[all]` yet (tests/test_packaging.py,
 `NOT_IN_ALL`, lists the same):
-- **pymetrix-official-stats**: on PyPI (0.1.0a1, published 21 December 2026), but its QNA round's two-step reconcile
-  needs pymetrix 0.1.0a31; add it to `[all]` once a release of it with that floor is published;
 - **pymetrix-mixedfreq** (experimental, 0.1.0a1): not published; it needs the pymetrix release with extension API 1.22;
 - **pymetrix-psets**: not published, since PSETS, which it reads, is private (0.1.0a1 in the repository);
 - **pymetrix-ha**: on PyPI (0.1.0a1, published 21 December 2026), and kept out of `[all]`, as it

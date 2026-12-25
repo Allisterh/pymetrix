@@ -28,7 +28,7 @@ CONSTRAINTS = ROOT / ".github" / "oldest-supported.txt"
 # workflow's install line names the same packages
 PLUGINS = ("pymetrix-finance", "pymetrix-labbook", "pymetrix-guide", "pymetrix-assistant", "pymetrix-psets",
            "pymetrix-seasonal", "pymetrix-eviews", "pymetrix-fiscal", "pymetrix-macro", "pymetrix-r",
-           "pymetrix-text")
+           "pymetrix-text", "pymetrix-official-stats")
 TEST_TOOLS = ("pytest>=9.0.3", "pytest-xdist>=3.5")
 
 

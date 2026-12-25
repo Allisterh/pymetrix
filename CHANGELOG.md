@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Plugins
+
+- **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
+  `pip install "pymetrix[all]"` now installs it.
+
 ## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
 
 A release of analysis and data. The main changes, each detailed in its section below:
