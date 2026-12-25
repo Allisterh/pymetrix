@@ -2323,7 +2323,9 @@ class Backtest:
         p, y = rows["forecast"].to_numpy(float), rows["actual"].to_numpy(float)
         lo, hi = np.where(y == 1, 1 - p, 0.0), np.where(y == 1, 1.0, 1 - p)
         edges = np.linspace(0, 1, bins + 1)
-        cdf = np.array([np.mean(np.clip((e - lo) / np.maximum(hi - lo, 1e-300), 0, 1)) for e in edges])
+        # a point mass (p of 0 or 1 exactly) is a step at lo: e = 1 counts a 1 forecast with probability 0
+        cdf = np.array([np.mean(np.where(hi > lo, np.clip((e - lo) / np.where(hi > lo, hi - lo, 1.0), 0, 1), (e >= lo).astype(float)))
+                        for e in edges])
         share = np.diff(cdf)
         n = len(rows)
         frame = pd.DataFrame({"from": edges[:-1], "to": edges[1:], "count": share * n, "share": share, "height": share * bins,
@@ -2482,7 +2484,7 @@ class Backtest:
                  "tails (2 tau - 1)^2. Compare models on one weight with Compare backtests (loss: a weighted CRPS)."]
         if threshold is not None:
             notes.append(f"{names['threshold'].capitalize()}: the threshold-weighted CRPS, int (F(z) - 1{{y <= z}})^2 dz over z "
-                         f"{names['threshold']}; for normal and skewed-t densities only (draws and pools are not kept to score again).")
+                         f"{names['threshold']}; for normal densities and fitted predictive distributions (skewed t, skew normal, interpolated) only (draws and pools are not kept to score again).")
         return Table([cols[0], *[names.get(c, c) for c in cols[1:]]], rows, index=[f"{v}, h={h}" for v, h in frame.index],
                      title=f"Weighted CRPS{': ' + self.label if self.label else ''}", notes=self._status_notes(notes, densities=True))
 
@@ -2962,10 +2964,19 @@ def forecast_confidence_set(backtests: Mapping[str, Backtest] | Sequence[Backtes
 _COMBINATIONS = ("equal", "inverse_mse", "regression")
 
 
+def _origin_days(origins: pd.Series) -> pd.Series | None:
+    """The origins as days when every one is an ISO date (a nowcast backtest's), else None (periods)."""
+    text = origins.astype(str)
+    if not text.str.fullmatch(r"\d{4}-\d{2}-\d{2}").all():
+        return None
+    return pd.to_datetime(text, format="%Y-%m-%d")
+
+
 @api("pymetrix:combine_forecasts")
 def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], method: str = "equal", min_history: int = 4,
                       label: str = "", outturn: Any = None, anchor: str | None = None, anchor_history: int = 8,
-                      anchor_step: float = 0.1, guard_loss: float | None = None, guard_spread: float | None = None) -> Backtest:
+                      anchor_step: float = 0.1, guard_loss: float | None = None, guard_spread: float | None = None,
+                      publication_lag: int = 1) -> Backtest:
     """Combine the forecasts of several backtests into one, and evaluate it as a backtest of its own.
 
     ``method``: ``"equal"`` (the simple average, hard to beat in practice), ``"inverse_mse"`` (weights in
@@ -2974,6 +2985,13 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     variable and horizon: at each origin only from forecasts whose outcomes were known by then (targets up to the
     origin), and equal until ``min_history`` such forecasts exist (and more than the number of members, for
     regression weights). Forecasts are matched on origin, target, horizon and variable.
+
+    **Nowcasts** (``NowcastBacktest.as_backtest()``: each origin a day, the horizon days from the target quarter's
+    end): a target's outcome counts as known from the day after the end of the period ``publication_lag`` periods of
+    the target after it (default 1: a quarter's outcome from the end of the next quarter, when a first estimate is
+    out), so no nowcast is weighted with its own outcome or a later one. Rows are taken in the order of their days.
+    ``publication_lag`` applies only to such dated origins; a backtest whose origins are periods knows the outcomes up
+    to its origin.
 
     Where every member has a predictive standard deviation and no weight is negative, the combination's density is
     the linear pool of the members' normal densities (their weighted mixture), and it is scored. ``weights`` holds
@@ -3019,7 +3037,10 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     grid = _anchor_grid(anchor, members, anchor_history, anchor_step)
     _check_guard("guard_loss", guard_loss, 1.0)
     _check_guard("guard_spread", guard_spread, 0.0)
+    if isinstance(publication_lag, (bool, np.bool_)) or not isinstance(publication_lag, (int, np.integer)) or publication_lag < 0:
+        raise SpecificationError(f"publication_lag is a whole number of periods of the target, 0 or more; not {publication_lag!r}")
     guarding = guard_loss is not None or guard_spread is not None
+    dated_origins = False
     keys = ["origin", "target", "horizon", "variable"]
     frames = []
     for i, bt in enumerate(members.values()):
@@ -3033,7 +3054,14 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     k, names = len(members), list(members)
     rows, weight_rows = [], []
     for (variable, horizon), g in merged.groupby(["variable", "horizon"], sort=False):
-        g = g.assign(_o=[t - int(horizon) for t in g["target"]]).sort_values("_o")
+        made = _origin_days(g["origin"])
+        if made is not None:  # nowcasts: the origin is a day and the horizon counts days, so known-by is by date
+            dated_origins = True
+            g = g.assign(_o=made).sort_values("_o", kind="stable")
+            out_by = np.array([(pd.Period(t) + int(publication_lag)).end_time for t in g["target"]], dtype="datetime64[ns]")
+            day = g["_o"].to_numpy("datetime64[ns]")
+        else:
+            g = g.assign(_o=[t - int(horizon) for t in g["target"]]).sort_values("_o")
         F = g[[f"f{i}" for i in range(k)]].to_numpy(float)
         S = g[[f"s{i}" for i in range(k)]].to_numpy(float)
         A = g["a0"].to_numpy(float)
@@ -3041,7 +3069,8 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
         inner = [i for i in range(k) if names[i] != anchor]
         combined, anchor_used = np.full(len(g), np.nan), np.zeros(len(g), int)
         for r in range(len(g)):
-            known = np.array([t <= origins[r] for t in targets]) & np.isfinite(A) & np.all(np.isfinite(F), axis=1)
+            known = ((out_by < day[r]) if made is not None else np.array([t <= origins[r] for t in targets])) \
+                & np.isfinite(A) & np.all(np.isfinite(F), axis=1)
             kept, why = _guarded(F[r, inner], F[known][:, inner], A[known], min_history, guard_loss, guard_spread)
             v, used = _combination_weights(method, F[known][:, inner][:, kept], A[known], min_history)
             w = np.zeros(k)
@@ -3072,7 +3101,7 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                                 if anchor is not None else {}),
                              **({"guarded": guarded.get(names[i], "")} if guarding else {})} for i in range(k)]
     errors = pd.DataFrame(rows)
-    order = [t - h for t, h in zip(errors["target"], errors["horizon"])]
+    order = (pd.to_datetime(errors["origin"]) if dated_origins else [t - h for t, h in zip(errors["target"], errors["horizon"])])
     errors = errors.assign(_o=order).sort_values(["_o", "variable", "horizon"], kind="stable").drop(columns="_o").reset_index(drop=True)
     first = next(iter(members.values())).provenance
     prov = Provenance(data_vintages=dict(getattr(first, "data_vintages", None) or {}),
@@ -3080,6 +3109,7 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                             **({"anchor": anchor, "anchor history": int(anchor_history), "anchor step": float(anchor_step)}
                                if anchor is not None else {}),
                             **({"guards": {"loss": guard_loss, "spread": guard_spread}} if guarding else {}),
+                            **({"publication lag": int(publication_lag)} if dated_origins else {}),
                             "re-estimates": {"over": "origins", "note": f"{len(names)} backtests combined"},
                             **({"outturn": _outturn_text(outturn)} if outturn is not None else
                                {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {})},

@@ -94,6 +94,7 @@ def test_a_learner_that_fails_is_reported_and_left_out(data, learners):
     race = learner_race(FORMULA, data, ORIGINS, learners={**learners, "broken": "no such method"}, horizon=1, mcs=False)
     assert set(race.failed) == {"broken"} and "broken" not in race.table.index and "broken" not in race.backtests
     assert any("Left out: broken" in n for n in race.summary().notes)
+    assert "No model confidence set: not requested (mcs=False)." in race.summary().notes  # not "needs the arch package"
     with pytest.raises(SpecificationError, match="fewer than two"):
         learner_race(FORMULA, data, ORIGINS, learners={"ols": None, "broken": "no such method"}, mcs=False)
 

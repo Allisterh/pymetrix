@@ -399,6 +399,36 @@ def test_anchored_combination_by_hand(backtests):
     assert cb.provenance.spec["anchor"] == "ols" and cb.provenance.method["anchored on"] == "ols"
 
 
+def test_combined_nowcasts_use_only_outcomes_published_by_each_day():
+    """Nowcast backtests have days as origins and days from the quarter's end as horizons; the weights subtracted the
+    days from the quarter, so at 30 days before the end the first day already used all 24 outcomes, and at the end
+    each nowcast its own. An outcome is now known from the end of the quarter after it (publication_lag=1)."""
+    from pymetrix.nowcast import Bridge
+    from pymetrix.nowcast_backtest import nowcast_backtest
+
+    q = Dataset.example("sample_macro").with_series(gy="400*dlog(y)")
+    m = Dataset.example("sample_monthly").with_series(gr="1200*dlog(retail)", gip="1200*dlog(ip)")
+    kw = dict(quarters=("2019Q1", "2024Q4"), days=(-30, 0), step=30)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        a = nowcast_backtest(Bridge("gy ~ gr"), q, m, "gy", **kw).as_backtest()
+        b = nowcast_backtest(Bridge("gy ~ gr + gip"), q, m, "gy", **kw).as_backtest()
+    for lag in (1, 0, 2):
+        c = combine_forecasts({"a": a, "b": b}, method="inverse_mse", min_history=2, anchor="a", anchor_history=3, publication_lag=lag)
+        w = c.weights[c.weights["member"] == "a"]
+        first = w.groupby("horizon").head(1)
+        assert (first["history"] == 0).all() and (first["anchor history"] == 0).all()
+        for _, row in w.iterrows():  # by hand: the targets whose quarter, plus the lag, ended before the day
+            day = pd.Timestamp(row["origin"])
+            targets = a.errors.loc[a.errors["horizon"] == row["horizon"], "target"]
+            assert row["history"] == sum((pd.Period(t) + lag).end_time < day for t in targets)
+            own = a.errors.loc[(a.errors["horizon"] == row["horizon"]) & (a.errors["origin"] == row["origin"]), "target"].iloc[0]
+            assert (pd.Period(own) + lag).end_time >= day  # never its own outcome (or a later one): days are at or before the quarter's end
+    assert c.provenance.spec["publication lag"] == 2 and list(c.errors["origin"]) == sorted(c.errors["origin"])
+    with pytest.raises(SpecificationError, match="publication_lag"):
+        combine_forecasts({"a": a, "b": b}, publication_lag=-1)
+
+
 def test_anchored_combination_starts_unanchored_and_prefers_the_smaller_weight(backtests):
     from pymetrix.forecasting import _anchor_weight
 

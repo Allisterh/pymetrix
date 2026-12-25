@@ -13,7 +13,7 @@ import pytest
 from pymetrix import VAR, Bayes, Dataset, nowcast_backtest
 from pymetrix.bvar import Minnesota
 from pymetrix.errors import PyMetrixError
-from pymetrix.mfbvar import MixedFrequencyBVAR, MixedFrequencyBVARError, _draw_states, _panel
+from pymetrix.mfbvar import MixedFrequencyBVAR, MixedFrequencyBVARError, SteadyStatePrior, _draw_states, _panel
 
 DAY = "2025-02-15"
 
@@ -158,9 +158,17 @@ def test_the_backtest_takes_it(growth):
 def test_the_specification_is_checked(growth):
     quarterly, monthly = growth
     with pytest.raises(PyMetrixError, match="aggregation"):
-        MixedFrequencyBVAR(monthly=("gr",), aggregation="sum")
+        MixedFrequencyBVAR(monthly=("gr",), aggregation="last")
     with pytest.raises(PyMetrixError, match="Minnesota"):
         MixedFrequencyBVAR(monthly=("gr",), prior="flat")
     with pytest.raises(MixedFrequencyBVARError, match="not in the data"):
         MixedFrequencyBVAR(monthly=("nope",), quarterly=("gy",)).fit(quarterly, monthly)
+    with pytest.raises(PyMetrixError, match="every variable"):
+        MixedFrequencyBVAR(monthly=("gr",), quarterly=("gy",), prior=SteadyStatePrior(mean={"gr": 2.0}))
+    with pytest.raises(MixedFrequencyBVARError, match="months with quarters or years"):
+        MixedFrequencyBVAR(monthly=("gr",), quarterly=("gip",)).fit(monthly, monthly)
+    empty = quarterly.frame.copy()
+    empty["gy"] = np.nan  # the refusal names the series with no values
+    with pytest.raises(MixedFrequencyBVARError, match="gy has no values"):
+        MixedFrequencyBVAR(monthly=("gr",), quarterly=("gy",)).fit(Dataset.from_frame(empty), monthly)
     assert issubclass(MixedFrequencyBVARError, PyMetrixError)

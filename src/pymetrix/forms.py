@@ -357,14 +357,15 @@ def whole_number(value: Any, automatic: Any = 0, field: str = "") -> Any:
 
 def table_rows(text: Any, width: int) -> list[list[str]]:
     """The rows of a "table" field's text, each ``width`` cells: ``"a: 0.25; b: 1"`` -> ``[["a", "0.25"], ["b", "1"]]``.
-    Rows are separated by semicolons, the first cell from the others by a colon and the others by commas; missing
-    cells are empty, empty rows are dropped, and the rows keep their order."""
+    Rows are separated by semicolons, the first cell from the others by a colon and the others by commas, the last
+    cell keeping any commas after it (a learner's settings, ``alpha=[0.01, 0.1]``, as ``table_text`` wrote them);
+    missing cells are empty, empty rows are dropped, and the rows keep their order."""
     rows = []
     for part in str(text or "").split(";"):
         if not part.strip():
             continue
         first, colon, rest = part.partition(":") if width > 1 else (part, "", "")
-        cells = [first.strip(), *(c.strip() for c in rest.split(","))] if colon else [first.strip()]
+        cells = [first.strip(), *(c.strip() for c in rest.split(",", max(width - 2, 0)))] if colon else [first.strip()]
         rows.append((cells + [""] * width)[:width])
     return rows
 
