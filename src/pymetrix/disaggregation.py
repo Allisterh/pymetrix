@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -1263,6 +1263,21 @@ class FittedDisaggregation:
                 even.iloc[np.flatnonzero(row)] = level[i]
             layers.append(Line(even.dropna(), "low-frequency, spread evenly", style="--"))
         return Figure((Panel(tuple(layers), title=str(self.series.name or "")),))
+
+    plot_kinds: ClassVar[Mapping[str, str]] = {"series": "plot"}  # the charts plot_data gives the numbers of
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The chart's numbers as drawn, unrounded (``pymetrix.plot_data``): the disaggregated series and the
+        low-frequency values spread evenly over their periods."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **_: Any) -> dict[str, Any]:
+        spread = ("each low-frequency value divided by its number of periods" if self.conversion == "sum" else
+                  "each low-frequency value repeated in its periods")
+        return {"roles": {"disaggregated": "disaggregated", "low-frequency, spread evenly": "low-frequency"},
+                "transformations": {"low-frequency, spread evenly": spread}}
 
     def __repr__(self) -> str:
         return f"<FittedDisaggregation {self.spec.formula}, {self.spec.method}: {len(self.series)} periods>"

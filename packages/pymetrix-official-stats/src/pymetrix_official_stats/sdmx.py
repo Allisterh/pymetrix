@@ -2,7 +2,7 @@
 checked against it, and the dataset written as SDMX. Needs the optional extra: ``pip install
 "pymetrix-official-stats[sdmx]"`` (pysdmx, the BIS's Apache-2.0 SDMX library, with its data and XML extras).
 
-Core pymetrix *reads* SDMX (``sdmx://`` addresses, the Series browser); this module does what core does not:
+Core pymetrix *reads* SDMX (``sdmx://`` addresses, Data → Get data…); this module does what core does not:
 
 - ``read_structure``: an SDMX-ML (2.1 or 3.0) or SDMX-JSON structure message with the data structure definition and
   its code lists, from a file, a string or bytes (a recorded answer or the office's own registry export). Codes are

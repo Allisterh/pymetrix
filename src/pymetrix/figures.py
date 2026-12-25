@@ -163,10 +163,15 @@ class _Columns(dict):
     """A figure's data columns by name: a name given twice keeps both, the later as "name (2)", "name (3)"..."""
 
     def __setitem__(self, key: str, value: Any) -> None:
+        self.add(key, value)
+
+    def add(self, key: str, value: Any) -> str:
+        """Add ``value`` under ``key`` (or "key (2)"... when taken); the name it went in under."""
         name, n = key, 2
         while name in self:
             name, n = f"{key} ({n})", n + 1
         super().__setitem__(name, value)
+        return name
 
 
 @dataclass(frozen=True, eq=False)
@@ -180,6 +185,7 @@ class Band:
     alpha: float = 0.18
     axis: str = "left"
     step: bool = False  # a step band: each bound held until the next point, as a step line (survival curves)
+    coverage: float | None = None  # the share of the distribution between the bounds (0.9), when it is one; for plot_data
 
 
 @dataclass(frozen=True, eq=False)
@@ -485,7 +491,7 @@ class Fan:
         color = self.color or PALETTE[0]
         order = sorted(range(len(self.coverages)), key=lambda k: -self.coverages[k])
         bands = [Band(self.lower[k], self.upper[k], f"{int(round(100 * self.coverages[k]))}%", color=color, alpha=0.22,
-                      axis=self.axis) for k in order]
+                      axis=self.axis, coverage=float(self.coverages[k])) for k in order]
         out: list[Any] = [*bands, Line(self.center, self.label, color=color, axis=self.axis)]
         known = pd.concat([s.notna() for s in self.lower], axis=1).any(axis=1)
         if self.start and known.any() and isinstance(self.center.index, pd.PeriodIndex):
@@ -1088,39 +1094,64 @@ class Figure:
 
     def data(self) -> pd.DataFrame:
         """Every series drawn, side by side (to copy into a spreadsheet). Two series with the same name (two unnamed
-        bands, say) both appear, the second as "name (2)"."""
-        cols: dict[str, pd.Series] = _Columns()
+        bands, say) both appear, the second as "name (2)". ``pymetrix.plot_data`` adds what each column is (its
+        panel, layer, role, coverage and units) to the same columns."""
+        cols = _Columns()
+        for name, s, _ in self.columns_drawn():
+            cols[name] = s
+        return pd.concat(cols, axis=1) if cols else pd.DataFrame()
+
+    def columns_drawn(self) -> list[tuple[str, pd.Series, dict[str, Any]]]:
+        """Every series drawn, as ``data()`` names it, with what it is: ``(column, series, info)``, ``info`` holding
+        the panel (its title, or "panel 2"), the layer's type ("line", "band", "bars", "heatmap"...), its label, the
+        series' role in it ("line", "central", "lower", "upper", "contribution", "cell", "x"...), the band's
+        ``coverage`` (or None) and the axis. The values are the layers' own: nothing is rounded or recomputed."""
+        cols = _Columns()
+        out: list[tuple[str, pd.Series, dict[str, Any]]] = []
+        centres = [{layer.label for layer in p.layers if isinstance(layer, Fan)} for p in self.panels]
+
+        def put(key: str, s: pd.Series, panel: str, layer: Any, role: str, label: str = "") -> None:
+            info = {"panel": panel, "layer": type(layer).__name__.lower(), "label": label, "role": role,
+                    "coverage": getattr(layer, "coverage", None), "axis": getattr(layer, "axis", "left")}
+            out.append((cols.add(key, s), s, info))
+
         for p, panel in enumerate(self._panels()):
             prefix = f"{panel.title}: " if panel.title and len(self.panels) > 1 else ""
+            where = panel.title or f"panel {p + 1}"
             for layer in panel.layers:
                 if isinstance(layer, (Line, Bars)):
-                    cols[prefix + (layer.label or str(layer.y.name or f"series {len(cols) + 1}"))] = layer.y
+                    label = layer.label or str(layer.y.name or f"series {len(cols) + 1}")
+                    role = ("central" if isinstance(layer, Line) and layer.label in centres[p] else
+                            "contribution" if isinstance(layer, Bars) and layer.stacked else type(layer).__name__.lower())
+                    put(prefix + label, layer.y, where, layer, role, label)
                 elif isinstance(layer, Band):
                     name = prefix + (layer.label or "band")
-                    cols[f"{name} lower"], cols[f"{name} upper"] = layer.lower, layer.upper
-                elif isinstance(layer, Scatter):
-                    cols[prefix + str(layer.x.name or "x")], cols[prefix + str(layer.y.name or "y")] = layer.x, layer.y
-                elif isinstance(layer, Histogram):
-                    cols[prefix + (layer.label or str(layer.values.name or "values"))] = layer.values
+                    put(f"{name} lower", layer.lower, where, layer, "lower", layer.label)
+                    put(f"{name} upper", layer.upper, where, layer, "upper", layer.label)
+                elif isinstance(layer, (Scatter, Hist2d, Hexbin)):
+                    put(prefix + str(layer.x.name or "x"), layer.x, where, layer, "x", layer.label)
+                    put(prefix + str(layer.y.name or "y"), layer.y, where, layer, "y", layer.label)
+                elif isinstance(layer, (Histogram, Ecdf, QQ)):
+                    label = layer.label or str(layer.values.name or "values")
+                    put(prefix + label, layer.values, where, layer, "values", label)
                 elif isinstance(layer, Estimates):
                     name = prefix + (layer.label or "estimate")
-                    cols[name], cols[f"{name} lower"], cols[f"{name} upper"] = layer.estimate, layer.lower, layer.upper
-                elif isinstance(layer, (Ecdf, QQ)):
-                    cols[prefix + (layer.label or str(layer.values.name or "values"))] = layer.values
-                elif isinstance(layer, (Hist2d, Hexbin)):
-                    cols[prefix + str(layer.x.name or "x")], cols[prefix + str(layer.y.name or "y")] = layer.x, layer.y
+                    put(name, layer.estimate, where, layer, "estimate", layer.label)
+                    put(f"{name} lower", layer.lower, where, layer, "lower", layer.label)
+                    put(f"{name} upper", layer.upper, where, layer, "upper", layer.label)
                 elif isinstance(layer, (Line3d, Scatter3d)):
                     name = prefix + (f"{layer.label}: " if layer.label else "")
                     for axis in ("x", "y", "z"):
                         s = getattr(layer, axis)
-                        cols[name + str(s.name or axis)] = s
+                        put(name + str(s.name or axis), s, where, layer, axis, layer.label)
                 elif isinstance(layer, (Heatmap, Contour, Surface)):
                     for c in layer.values.columns:
-                        cols[prefix + str(c)] = layer.values[c]
+                        put(prefix + str(c), layer.values[c], where, layer, "cell", layer.label)
                 elif isinstance(layer, (Box, Violin)):
                     for i, s in enumerate(layer.series):
-                        cols[prefix + (layer.labels[i] if i < len(layer.labels) else str(s.name or f"series {i + 1}"))] = s
-        return pd.concat(cols, axis=1) if cols else pd.DataFrame()
+                        label = layer.labels[i] if i < len(layer.labels) else str(s.name or f"series {i + 1}")
+                        put(prefix + label, s, where, layer, "values", label)
+        return out
 
     def _repr_png_(self) -> bytes:
         return self.png()
