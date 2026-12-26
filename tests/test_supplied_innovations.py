@@ -1,0 +1,323 @@
+"""Supplied innovations with stable draw IDs (issue #24): ``Model.solve(..., innovations=paths)`` and
+``Solution.simulation.to_paths()``.
+
+- Zero innovations recover the deterministic solution; a one-unit shock in a known linear model gives its analytical
+  response (a backward-looking model's add factor, and a first-order solution's shock).
+- Replayed innovations give the same draws with one and two workers, keeping the IDs, the innovations as given
+  (their cross-series dependence) and the results.
+- Two scenarios solved with the same innovations are compared draw by draw: a zero intervention gives zero paired
+  effects, and in a linear model every draw's effect is the deterministic one.
+- IDs survive selection, reconciliation and export; a failed draw stays identified, in its place, and the draws after
+  it keep their pairing.
+- Options that say how to draw innovations are refused with them; so are paths of values, unknown names, missing
+  periods and equations the scenario fixes."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from pymetrix import Dataset, Equation, Model, Scenario
+from pymetrix.errors import SpecificationError
+from pymetrix.models.solvers import FirstOrder
+from pymetrix.paths import Paths
+
+SPAN = ("2010Q1", "2011Q4")
+PERIODS = pd.period_range(*SPAN, freq="Q")
+A = 0.6  # y's own lag
+
+
+def _data() -> Dataset:
+    idx = pd.period_range("2000Q1", "2011Q4", freq="Q", name="time")
+    rng = np.random.default_rng(4)
+    x = rng.normal(size=len(idx))
+    y, z = np.zeros(len(idx)), np.zeros(len(idx))
+    for t in range(1, len(idx)):
+        y[t] = A * y[t - 1] + x[t] + 0.3 * rng.normal()
+        z[t] = 0.5 * z[t - 1] + 0.4 * y[t] + 0.3 * rng.normal()
+    return Dataset.from_frame(pd.DataFrame({"y": y, "z": z, "x": x, "w": np.exp(y / 10) + 5}, index=idx))
+
+
+def _linear() -> Model:
+    """y = A y[-1] + x, z = 0.5 z[-1] + 0.4 y: known coefficients, so the responses are exact."""
+    return Model([Equation(f"y = {A}*y[-1] + x"), Equation("z = 0.5*z[-1] + 0.4*y")])
+
+
+def _innovations(draws: int = 6, seed: int = 1, ids: list[str] | None = None) -> Paths:
+    """Correlated innovations for y and z, labelled draws."""
+    rng = np.random.default_rng(seed)
+    e = rng.multivariate_normal([0, 0], [[1.0, 0.8], [0.8, 1.0]], size=(draws, len(PERIODS)))
+    rows = ids or [f"id-{k:03d}" for k in range(draws)]
+    return Paths.from_draws({"y": pd.DataFrame(e[:, :, 0], index=rows, columns=PERIODS),
+                             "z": pd.DataFrame(e[:, :, 1], index=rows, columns=PERIODS)},
+                            kind="innovations", seed=seed, units={"y": "percent"})
+
+
+# ---------------------------------------------------------------------------------------------
+# zero innovations, one-unit responses
+
+
+def test_zero_innovations_recover_the_deterministic_solution():
+    data, model = _data(), _linear()
+    zero = Paths.from_draws({"y": np.zeros((3, len(PERIODS)))}, PERIODS, kind="innovations")
+    sol = model.solve(data, SPAN, innovations=zero)
+    det = sol.solved().frame[["y", "z"]].to_numpy()
+    sims = sol.simulation
+    for k in range(3):
+        np.testing.assert_allclose(sims.values[k][:, [sims.names.index("y"), sims.names.index("z")]], det, atol=1e-10)
+    assert sims.draw_ids == ("draw 1", "draw 2", "draw 3") and sims.status == ("ok",) * 3
+
+
+def test_a_one_unit_add_factor_gives_the_analytical_response():
+    data, model = _data(), _linear()
+    e = np.zeros((2, len(PERIODS)))
+    e[1, 0] = 1.0  # draw 2: one unit added to y's equation in the first period
+    sol = model.solve(data, SPAN, innovations=Paths.from_draws({"y": e}, PERIODS, kind="innovations"))
+    effect = sol.simulation.to_paths("variables").select(draws=["draw 2"]).values[0] - sol.simulation.to_paths("variables").select(draws=["draw 1"]).values[0]
+    h = np.arange(len(PERIODS))
+    dy = A ** h
+    dz = np.zeros(len(PERIODS))  # z_t = 0.5 z_{t-1} + 0.4 y_t
+    for t in h:
+        dz[t] = (0.5 * dz[t - 1] if t else 0.0) + 0.4 * dy[t]
+    names = sol.simulation.names
+    n = len(PERIODS)
+    np.testing.assert_allclose(effect[names.index("y") * n:(names.index("y") + 1) * n], dy, atol=1e-10)
+    np.testing.assert_allclose(effect[names.index("z") * n:(names.index("z") + 1) * n], dz, atol=1e-10)
+
+
+def test_a_one_unit_shock_to_a_first_order_solution_gives_the_analytical_response():
+    start = Dataset.from_frame(pd.DataFrame({"y": [0.0], "e": [0.0]}, index=pd.period_range("2024Q4", periods=1, freq="Q", name="time")))
+    span = ("2025Q1", "2026Q4")
+    periods = pd.period_range(*span, freq="Q")
+    e = np.zeros((2, len(periods)))
+    e[1, 0] = 1.0
+    sol = Model([Equation("y = 0.9*y[-1] + e")]).solve(start, span, solver=FirstOrder(),
+                                                       innovations=Paths.from_draws({"e": e}, periods, kind="innovations"))
+    sims = sol.simulation
+    y = sims["y"]
+    np.testing.assert_allclose(y.iloc[:, 0].to_numpy(), sol.solved()["y"].to_numpy(), atol=1e-12)  # zero: the reference
+    np.testing.assert_allclose((y.iloc[:, 1] - y.iloc[:, 0]).to_numpy(), 0.9 ** np.arange(len(periods)), atol=1e-12)
+    back = sims.to_paths()
+    assert back.kind == "innovations" and back.names == ("e",) and np.array_equal(back.values, e)
+
+
+def test_first_order_draws_are_kept_and_replayed():
+    start = Dataset.from_frame(pd.DataFrame({"y": [0.0], "e": [0.0]}, index=pd.period_range("2024Q4", periods=1, freq="Q", name="time")))
+    model = Model([Equation("y = 0.9*y[-1] + e")])
+    drawn = model.solve(start, ("2025Q1", "2026Q4"), solver=FirstOrder(), draws=50, shock_sd={"e": 1.0}, seed=7)
+    again = model.solve(start, ("2025Q1", "2026Q4"), solver=FirstOrder(), innovations=drawn.simulation.to_paths())
+    np.testing.assert_allclose(again.simulation.values, drawn.simulation.values, atol=1e-12)
+    assert again.simulation.draw_ids == drawn.simulation.draw_ids == tuple(f"s7.{k + 1}" for k in range(50))
+
+
+# ---------------------------------------------------------------------------------------------
+# replay with one and several workers
+
+
+def test_replay_with_one_and_two_workers_keeps_ids_dependence_and_results():
+    data = _data()
+    fy = Equation("y ~ y[-1] + x").fit(data.select(span=("2000Q1", "2009Q4")))
+    fz = Equation("z ~ z[-1] + y").fit(data.select(span=("2000Q1", "2009Q4")))
+    model = Model([fy, fz])
+    drawn = model.solve(data, SPAN, draws=40, seed=11)
+    shocks = drawn.simulation.to_paths()
+    assert shocks.kind == "innovations" and set(shocks.names) == {"y", "z"}
+    one = model.solve(data, SPAN, innovations=shocks)
+    two = model.solve(data, SPAN, innovations=shocks, workers=2)
+    for sol in (one, two):
+        sims = sol.simulation
+        assert sims.draw_ids == shocks.draw_ids == drawn.simulation.draw_ids
+        np.testing.assert_allclose(sims.values, drawn.simulation.values, atol=1e-8)
+        realised = sims.to_paths()
+        np.testing.assert_array_equal(realised.values, shocks.values)  # the innovations as given: their dependence too
+    assert two.simulation.info["workers"] == 2 and "workers" not in one.simulation.info
+    e = shocks.values
+    n = len(PERIODS)
+    corr = np.corrcoef(e[:, :n].ravel(), e[:, n:].ravel())[0, 1]
+    realised = two.simulation.to_paths().values
+    assert np.isclose(np.corrcoef(realised[:, :n].ravel(), realised[:, n:].ravel())[0, 1], corr)
+
+
+def test_innovations_built_elsewhere_replay_by_label_in_any_order():
+    data, model = _data(), _linear()
+    shocks = _innovations()
+    sol = model.solve(data, SPAN, innovations=shocks)
+    shuffled = shocks.select(draws=list(reversed(shocks.draw_ids)))
+    other = model.solve(data, SPAN, innovations=shuffled)
+    diff = other.simulation.to_paths("variables").difference(sol.simulation.to_paths("variables"))
+    assert diff.draw_ids == shuffled.draw_ids
+    np.testing.assert_allclose(diff.values, 0.0, atol=1e-10)
+    assert sol.simulation.to_paths().units == {"y": "percent"}  # the units the innovations were given in
+
+
+# ---------------------------------------------------------------------------------------------
+# paired scenario comparison
+
+
+def test_a_zero_intervention_gives_zero_paired_effects():
+    data, model = _data(), _linear()
+    shocks = _innovations(draws=8)
+    base = model.solve(data, SPAN, innovations=shocks)
+    same = model.solve(data, SPAN, scenario=Scenario(shift={"x": 0.0}, name="nothing"), innovations=shocks)
+    effect = same.simulation.to_paths("variables").difference(base.simulation.to_paths("variables"))
+    assert effect.draw_ids == shocks.draw_ids
+    assert np.array_equal(effect.values, np.zeros_like(effect.values))
+
+
+def test_a_linear_models_paired_effect_is_the_deterministic_one_in_every_draw():
+    data, model = _data(), _linear()
+    shocks = _innovations(draws=8)
+    base = model.solve(data, SPAN, innovations=shocks)
+    plan = model.solve(data, SPAN, scenario=Scenario(shift={"x": 1.0}, name="plan"), innovations=shocks)
+    effect = plan.simulation.to_paths("variables").difference(base.simulation.to_paths("variables"))
+    det = (plan.solved().frame[list(effect.names)] - base.solved().frame[list(effect.names)]).to_numpy().T.ravel()
+    np.testing.assert_allclose(effect.values, np.broadcast_to(det, effect.values.shape), atol=1e-10)
+    np.testing.assert_allclose(effect.point, det, atol=1e-10)
+
+
+def test_paired_comparison_refuses_different_draw_ids():
+    data, model = _data(), _linear()
+    a = model.solve(data, SPAN, innovations=_innovations(ids=[f"a{k}" for k in range(6)]))
+    b = model.solve(data, SPAN, innovations=_innovations(ids=[f"b{k}" for k in range(6)]))
+    with pytest.raises(SpecificationError, match="paired by draw ID"):
+        a.simulation.to_paths("variables").difference(b.simulation.to_paths("variables"))
+
+
+# ---------------------------------------------------------------------------------------------
+# IDs through selection, reconciliation and export; failed draws
+
+
+def _fragile() -> Model:
+    """w = 5 + x, then y = log(w): an innovation of -100 to w makes y undefined, so that draw fails."""
+    return Model([Equation("w = 5 + x"), Equation("y = log(w)")])
+
+
+def test_a_failed_draw_stays_identified_and_does_not_shift_the_pairing():
+    data, model = _data(), _fragile()
+    e = np.random.default_rng(2).normal(scale=0.1, size=(5, len(PERIODS)))
+    e[2, 3] = -100.0  # draw "c" fails in its fourth period
+    ids = list("abcde")
+    shocks = Paths.from_draws({"w": pd.DataFrame(e, index=ids, columns=PERIODS)}, kind="innovations")
+    sol = model.solve(data, SPAN, innovations=shocks)
+    sims = sol.simulation
+    assert sims.draw_ids == tuple(ids) and sims.status == ("ok", "ok", "failed", "ok", "ok") and sims.failed == ("c",)
+    assert np.all(np.isnan(sims.values[2])) and np.all(np.isfinite(sims.values[[0, 1, 3, 4]]))
+    values = sims.to_paths("variables")
+    assert values.failed == ("c",) and "1 failed" in repr(values)
+    # the draws after the failed one keep their own innovations: each is its own draw solved alone
+    for k, i in ((3, "d"), (4, "e")):
+        alone = model.solve(data, SPAN, innovations=shocks.select(draws=[i]))
+        np.testing.assert_allclose(alone.simulation.values[0], sims.values[k], atol=1e-10)
+    # replayed under another scenario, the failure stays with its ID
+    other = model.solve(data, SPAN, scenario=Scenario(shift={"x": 0.0}), innovations=sims.to_paths())
+    diff = other.simulation.to_paths("variables").difference(values)
+    assert diff.failed == ("c",) and np.all(np.isnan(diff.select(draws="c").values))
+    np.testing.assert_allclose(diff.select(status="ok").values, 0.0, atol=1e-12)
+    assert values.select(status="ok").draw_ids == ("a", "b", "d", "e")
+    assert np.isfinite(values.mean().to_numpy()).all()
+
+
+def test_ids_survive_selection_reconciliation_and_export(tmp_path):
+    from pymetrix import Constraints, reconcile_paths
+
+    data, model = _data(), _fragile()
+    e = np.random.default_rng(3).normal(scale=0.1, size=(4, len(PERIODS)))
+    e[1, 0] = -100.0
+    shocks = Paths.from_draws({"w": pd.DataFrame(e, index=["k1", "k2", "k3", "k4"], columns=PERIODS)}, kind="innovations")
+    paths = model.solve(data, SPAN, innovations=shocks).simulation.to_paths("variables")
+    picked = paths.select(draws=["k4", "k2", "k1"], names=["w", "y"], span=("2010Q2", "2011Q1"))
+    assert picked.draw_ids == ("k4", "k2", "k1") and picked.status == ("ok", "failed", "ok")
+    assert picked.frame("w").columns.tolist() == ["k4", "k2", "k1"]
+    np.testing.assert_array_equal(picked.frame("w")["k4"].to_numpy(), paths.frame("w").loc[picked.index, "k4"].to_numpy())
+    # reconciliation: each draw moved so that w = y + 4 holds; the failed draw left as it is
+    frame = picked.mean()
+    frame.index.name = "time"
+    rule = Constraints.from_identities(Dataset.from_frame(frame), "w = y + 4")
+    rec = reconcile_paths(picked, rule)
+    assert rec.draw_ids == ("k4", "k2", "k1") and rec.status == ("ok", "failed", "ok")
+    assert np.all(np.isnan(rec.select(draws="k2").values)) and rec.check() < 1e-8
+    ok = rec.select(status="ok")
+    np.testing.assert_allclose(ok.frame("w").to_numpy(), ok.frame("y").to_numpy() + 4, atol=1e-8)
+    # export: long form to CSV and back
+    out = tmp_path / "paths.csv"
+    long = paths.to_frame()
+    assert set(long.columns) == {"draw", "status", "series", "period", "value"}
+    long.to_csv(out, index=False)
+    back = Paths.from_frame(pd.read_csv(out), kind="values", freq="Q")
+    assert back.draw_ids == paths.draw_ids and back.status == paths.status and back.names == paths.names
+    np.testing.assert_array_equal(np.isnan(back.values), np.isnan(paths.values))
+    np.testing.assert_allclose(back.values[np.isfinite(back.values)], paths.values[np.isfinite(paths.values)])
+    again = Paths.from_frame(shocks.to_frame())  # kind and frequency kept in attrs
+    assert again.kind == "innovations" and again.draw_ids == shocks.draw_ids
+
+
+# ---------------------------------------------------------------------------------------------
+# refusals
+
+
+@pytest.mark.parametrize("option", [
+    {"draws": 3}, {"seed": 5}, {"errors": "bootstrap"}, {"shock_sd": {"y": 1.0}}, {"coefficients": True},
+    {"error_scale": {"2010Q1": 0.5}},
+])
+def test_options_that_draw_innovations_are_refused_with_them(option):
+    data, model = _data(), _linear()
+    name = next(iter(option))
+    with pytest.raises(SpecificationError, match=f"leave out {name}"):
+        model.solve(data, SPAN, innovations=_innovations(), **option)
+
+
+def test_the_matching_number_of_draws_is_accepted():
+    data, model = _data(), _linear()
+    assert model.solve(data, SPAN, innovations=_innovations(draws=6), draws=6).simulation.values.shape[0] == 6
+
+
+def test_paths_of_values_are_not_innovations():
+    data, model = _data(), _linear()
+    values = Paths.from_draws({"y": np.zeros((2, len(PERIODS)))}, PERIODS)
+    with pytest.raises(SpecificationError, match="kind='innovations'"):
+        model.solve(data, SPAN, innovations=values)
+
+
+@pytest.mark.parametrize("make, match", [
+    (lambda: Paths.from_draws({"q": np.zeros((2, 8))}, PERIODS, kind="innovations"), "not equations of the model"),
+    (lambda: Paths.from_draws({"y": np.zeros((2, 4))}, PERIODS[:4], kind="innovations"), "no values for 2011Q1"),
+    (lambda: Paths.from_draws({"y": np.full((2, 8), np.nan)}, PERIODS, kind="innovations"), "missing values"),
+])
+def test_bad_innovations_are_refused(make, match):
+    data, model = _data(), _linear()
+    with pytest.raises(SpecificationError, match=match):
+        model.solve(data, SPAN, innovations=make())
+
+
+def test_an_innovation_on_an_equation_the_scenario_fixes_is_refused():
+    data, model = _data(), _linear()
+    plan = Scenario(fix={"y": {"2010Q3": 1.0}}, partial=True)
+    with pytest.raises(SpecificationError, match="imposes the values of y in 2010Q3"):
+        model.solve(data, SPAN, scenario=plan, innovations=_innovations())
+    # the other equation still takes its innovations under the same scenario
+    only_z = _innovations().select(names=["z"])
+    sol = model.solve(data, SPAN, scenario=plan, innovations=only_z)
+    assert sol.simulation.error_names == ("z",)
+
+
+def test_paths_validate_ids_and_status():
+    with pytest.raises(SpecificationError, match="own ID"):
+        Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), draw_ids=("a", "a"))
+    with pytest.raises(SpecificationError, match="'ok' or 'failed'"):
+        Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), status=("ok", "lost"))
+    with pytest.raises(SpecificationError, match="kind is"):
+        Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), kind="levels")
+
+
+def test_paths_and_simulations_pickled_before_ids_get_default_ones():
+    from pymetrix.models.stochastic import Simulations
+
+    p = Paths(np.zeros((2, 2)), ("y",), PERIODS[:2], np.zeros(2))
+    old = Paths.__new__(Paths)
+    old.__setstate__({k: v for k, v in p.__dict__.items() if k not in ("draw_ids", "status", "kind", "units")})
+    assert old.draw_ids == ("draw 1", "draw 2") and old.kind == "values" and old.frame().columns.tolist() == ["draw 1", "draw 2"]
+    s = Simulations(np.zeros((2, 2, 1)), ("y",), PERIODS[:2], {"seed": 4})
+    sims = Simulations.__new__(Simulations)
+    sims.__setstate__({k: v for k, v in s.__dict__.items() if k not in ("draw_ids", "status", "units", "centre")})
+    assert sims.draw_ids == ("s4.1", "s4.2") and sims.status == ("ok", "ok")

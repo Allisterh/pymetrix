@@ -272,7 +272,8 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     total forecast held, say); ``bounds`` and ``smoothness`` as for ``reconcile`` (with bounds, each draw is solved
     on its own: the draws are then projected, not drawn from a truncated distribution). With a covariance, soft rows
     and smoothness are observations with noise, so each draw is conditioned on its own noisy target, drawn with
-    ``seed`` (default the paths' seed), as Matheron's rule needs."""
+    ``seed`` (default the paths' seed), as Matheron's rule needs. Each draw keeps its ID and status; a failed draw
+    (its values missing) is left as it is."""
     from .constraints import Constraints
     from .paths import Paths
 
@@ -297,7 +298,10 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
             raise NotFoundError(f"the fixed series {n!r} is not one of the constrained series")
     m = len(paths.index)
     cols = np.concatenate([np.arange(paths.names.index(n) * m, (paths.names.index(n) + 1) * m) for n in c.names])
-    V = paths.values[:, cols]
+    ok = paths._ok()  # a failed draw keeps its ID and place, its values missing: not reconciled
+    if not ok.any():
+        raise SpecificationError("every draw of these paths failed: there is nothing to reconcile")
+    V = paths.values[ok][:, cols]
     point = paths.point[cols]
     P = pd.DataFrame(point.reshape(len(c.names), m).T, index=c.index, columns=list(c.names))
     label = covariance if isinstance(covariance, str) else None
@@ -315,7 +319,7 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     y, _, info = _solve(c, P, held, method, w, covariance, "the constraints contradict each other", bounds, smoothness, V,
                         rng)
     values = paths.values.copy()
-    values[:, cols] = info.draws
+    values[np.ix_(ok, cols)] = info.draws
     new_point = paths.point.copy()
     new_point[cols] = y
     used = f"covariance ({label})" if label else ("covariance" if covariance is not None else method)
@@ -326,7 +330,7 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     Gh[:, cols] = c.G[hard]
     return Paths(values, paths.names, paths.index, new_point, paths.seed, paths.parameters,
                  f"{paths.source} reconciled" if paths.source else "reconciled", Gh, c.g[hard], notes, paths.provenance,
-                 paths.indicators)
+                 paths.indicators, paths.draw_ids, paths.status, paths.kind, paths.units)
 
 
 def _weights(weights: Mapping[str, float] | None, names: Sequence[str]) -> dict[str, float]:

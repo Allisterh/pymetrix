@@ -8,6 +8,19 @@ reconciliation.
 ``values`` has one row per draw and one column per (series, period). Each draw meets the hard constraints it was
 drawn under (``check()`` gives the largest gap over all draws, zero to rounding). The seed, the random generator and
 whether parameters were drawn are in the provenance.
+
+**Draw IDs, status and kind** (issue #24). Every draw has an ID (``draw_ids``: the row labels of ``from_draws``'s
+frames, the IDs a stochastic simulation gave them, or ``"draw 1"``, ``"draw 2"``, ...) and a status (``"ok"``, or
+``"failed"``: a draw a model could not solve, kept in its place with missing values so it cannot shift the pairing of
+the draws after it). ``select``, ``reconcile_paths``, ``to_frame``/``from_frame`` and ``difference`` keep both, and
+``difference`` pairs two sets of paths by ID. ``kind`` says what the values are: ``"values"``, the series' values
+(imposed, if anything, through a scenario), or ``"innovations"``, additive shocks (an equation's add factor or a
+model's shock) that ``Model.solve(..., innovations=paths)`` adds and replays; ``units`` gives each series' units.
+
+    sol = model.solve(data, span, draws=500, seed=1)
+    shocks = sol.simulation.to_paths()                          # the realised innovations, with their draw IDs
+    other = model_b.solve(data, span, scenario=plan, innovations=shocks)
+    effect = other.simulation.to_paths("variables").difference(sol.simulation.to_paths("variables"))
 """
 
 from __future__ import annotations
@@ -24,7 +37,10 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
 
-__all__ = ["Paths"]
+__all__ = ["Paths", "KINDS", "STATUSES"]
+
+KINDS = ("values", "innovations")  # the series' values, or additive shocks
+STATUSES = ("ok", "failed")
 
 
 @dataclass(frozen=True, eq=False)
@@ -32,7 +48,10 @@ class Paths:
     """``values``: draws by (series, period), the series stacked one after another over ``index``. ``point``: the
     point estimate the draws are spread around. ``G``, ``g``: the hard constraints each draw meets (``check``).
     ``parameters``: what was drawn besides the errors (empty: the parameters were held at their estimates).
-    ``indicators``: the series the model that drew them conditioned on (a disaggregation's indicators)."""
+    ``indicators``: the series the model that drew them conditioned on (a disaggregation's indicators).
+    ``draw_ids``: each draw's ID (default ``"draw 1"``, ``"draw 2"``, ...). ``status``: each draw's, ``"ok"`` or
+    ``"failed"`` (default all ok). ``kind``: ``"values"`` or ``"innovations"`` (additive shocks). ``units``:
+    ``{series: units}``."""
 
     values: np.ndarray
     names: tuple[str, ...]
@@ -46,6 +65,10 @@ class Paths:
     notes: tuple[str, ...] = ()
     provenance: Any = None
     indicators: tuple[str, ...] = ()  # the imputation model's indicator series (for Rubin's rules in ``propagate``)
+    draw_ids: tuple[str, ...] = ()  # each draw's ID, kept through selection, reconciliation, export and replay
+    status: tuple[str, ...] = ()  # each draw's: "ok", or "failed" (kept in place, its values missing)
+    kind: str = "values"  # "values" (the series' values) or "innovations" (additive shocks)
+    units: Any = None  # {series: units}
 
     def __post_init__(self) -> None:
         values = np.atleast_2d(np.asarray(self.values, dtype=float))
@@ -57,9 +80,36 @@ class Paths:
         object.__setattr__(self, "index", pd.PeriodIndex(self.index))
         object.__setattr__(self, "point", np.asarray(self.point, dtype=float).ravel())
         object.__setattr__(self, "indicators", tuple(self.indicators))
+        d = values.shape[0]
+        ids = tuple(str(i) for i in self.draw_ids) if len(self.draw_ids) else tuple(f"draw {i + 1}" for i in range(d))
+        if len(ids) != d:
+            raise SpecificationError(f"draw_ids has an ID per draw ({d}), not {len(ids)}")
+        if len(set(ids)) != d:
+            twice = sorted({i for i in ids if ids.count(i) > 1})[:3]
+            raise SpecificationError(f"each draw has its own ID; {', '.join(twice)} repeat")
+        status = tuple(str(v) for v in self.status) if len(self.status) else ("ok",) * d
+        if len(status) != d or any(v not in STATUSES for v in status):
+            raise SpecificationError(f"status is 'ok' or 'failed' for each of the {d} draws")
+        if self.kind not in KINDS:
+            raise SpecificationError(f"kind is 'values' (the series' values) or 'innovations' (additive shocks), not {self.kind!r}")
+        units = {str(k): str(v) for k, v in dict(self.units or {}).items() if v}
+        unknown = [k for k in units if k not in self.names]
+        if unknown:
+            raise SpecificationError(f"units names {', '.join(unknown)}, which are not series of these paths")
+        object.__setattr__(self, "draw_ids", ids)
+        object.__setattr__(self, "status", status)
+        object.__setattr__(self, "units", units)
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Paths pickled before draws had IDs get the default IDs, status, kind and units."""
+        self.__dict__.update(state)
+        if "draw_ids" not in state:
+            self.__dict__.update(draw_ids=(), status=(), kind="values", units=None)
+            self.__post_init__()
 
     @classmethod
-    def from_draws(cls, draws: Any, index: Any = None, *, point: Any = None, seed: int | None = None, source: str = "") -> Paths:
+    def from_draws(cls, draws: Any, index: Any = None, *, point: Any = None, seed: int | None = None, source: str = "",
+                   kind: str = "values", units: Any = None, draw_ids: Any = None, status: Any = None) -> Paths:
         """Paths from simulated draws made elsewhere (a forecast's simulated paths, scenarios): ``draws`` is
         ``{series: draws by periods}``, ``index`` the periods (taken from the first DataFrame's columns when not
         given). ``point``: ``{series: values by period}`` (default: the draws' mean). No constraints are attached;
@@ -71,7 +121,11 @@ class Paths:
         DataFrame's rows, so a frame whose rows or columns come in another order is lined up rather than paired
         by position. Every frame must have the same periods and the same draw labels, each once; otherwise the
         series and the axis that differ are named. A labelled ``point`` (a Series by period) is lined up the same
-        way. The inputs are not changed."""
+        way. The inputs are not changed.
+
+        The draws' IDs are the first DataFrame's row labels (as text), or ``draw_ids`` for arrays (default ``"draw 1"``,
+        ...). ``kind="innovations"`` marks the draws as additive shocks, for ``Model.solve(..., innovations=...)``;
+        ``units`` is ``{series: units}``; ``status`` each draw's (``"ok"`` or ``"failed"``)."""
         if not isinstance(draws, dict) or not draws:
             raise SpecificationError("draws is {series: draws by periods}")
         names = list(draws)
@@ -86,6 +140,9 @@ class Paths:
             index = _periods(first.columns, names[0]) if index is None else pd.PeriodIndex(index)
             rows = first.index
             blocks = [_aligned(draws[n], n, index, rows) for n in names]
+            if draw_ids is not None:
+                raise SpecificationError("the draws' IDs are the frames' row labels: leave out draw_ids, or give arrays")
+            draw_ids = [str(r) for r in rows]
         else:
             if index is None:
                 raise SpecificationError("give index (the periods) when the draws are arrays")
@@ -104,7 +161,8 @@ class Paths:
             centre = np.concatenate([_point(point[n], n, index) for n in names])
             if centre.size != values.shape[1]:
                 raise SpecificationError("point has a value per series and period")
-        return cls(values, tuple(names), index, centre, seed, (), source or "draws")
+        return cls(values, tuple(names), index, centre, seed, (), source or "draws", draw_ids=tuple(draw_ids or ()),
+                   status=tuple(status or ()), kind=kind, units=units)
 
     @property
     def draws(self) -> int:
@@ -123,37 +181,41 @@ class Paths:
 
     def frame(self, name: str | None = None) -> pd.DataFrame:
         """One series' draws: a column per draw, a row per period (the only series when there is one)."""
-        return pd.DataFrame(self._block(name).T, index=self.index, columns=[f"draw {i + 1}" for i in range(self.draws)])
+        return pd.DataFrame(self._block(name).T, index=self.index, columns=pd.Index(self.draw_ids, name="draw"))
 
     def mean(self) -> pd.DataFrame:
-        """The draws' mean, by period and series."""
+        """The draws' mean, by period and series (failed draws left out)."""
         n = len(self.index)
-        m = self.values.mean(axis=0)
+        m = self._solved().mean(axis=0)
         return pd.DataFrame({c: m[j * n : (j + 1) * n] for j, c in enumerate(self.names)}, index=self.index)
 
     def quantiles(self, q: Any = (0.05, 0.5, 0.95), name: str | None = None) -> pd.DataFrame:
-        """The draws' quantiles by period: a column per quantile (one series), or per (series, quantile)."""
+        """The draws' quantiles by period, failed draws left out: a column per quantile (one series), or per (series, quantile)."""
         qs = np.atleast_1d(np.asarray(q, dtype=float))
         if np.any((qs < 0) | (qs > 1)):
             raise SpecificationError("quantiles are between 0 and 1")
         names = [name] if name is not None else list(self.names)
-        parts = {(c, float(p)): np.quantile(self._block(c), p, axis=0) for c in names for p in qs}
+        ok = self._ok()
+        parts = {(c, float(p)): np.quantile(self._block(c)[ok], p, axis=0) for c in names for p in qs}
         if len(names) == 1:
             return pd.DataFrame({p: v for (_, p), v in parts.items()}, index=self.index)
         return pd.DataFrame(parts, index=self.index)
 
     def check(self) -> float:
         """The largest gap, over all draws, from the hard constraints they were drawn under (zero to rounding)."""
-        if self.G is None or not len(self.g):
+        if self.G is None or not len(self.g) or not self._ok().any():
             return 0.0
-        return float(np.max(np.abs(self.values @ self.G.T - self.g)))
+        return float(np.max(np.abs(self._solved() @ self.G.T - self.g)))
 
     def to_dataset(self, high: Dataset, draw: int, name: str | None = None) -> Dataset:
         """``high`` with one draw (counting from 1) written over the series' periods (as ``name`` when there is one
-        series), those periods flagged ``estimated``: one possible history, to run an analysis on."""
+        series), those periods flagged ``estimated``: one possible history, to run an analysis on. ``draw`` may also be a
+        draw's ID (text)."""
         from .data import Dataset
         from .metadata import Status
 
+        if isinstance(draw, str):
+            draw = self._positions([draw])[0] + 1
         if not 1 <= int(draw) <= self.draws:
             raise SpecificationError(f"draw is from 1 to {self.draws}, not {draw}")
         if name is not None and len(self.names) != 1:
@@ -193,17 +255,151 @@ class Paths:
 
         return propagate(self, estimator, data, draws=draws, statistic=statistic, variables=variables)
 
+    def _ok(self) -> np.ndarray:
+        return np.array([v == "ok" for v in self.status], dtype=bool)
+
+    def _solved(self) -> np.ndarray:
+        return self.values[self._ok()]
+
+    def _positions(self, ids: Any) -> list[int]:
+        """The rows of the draws with these IDs, in the order given; a NotFoundError naming those not here."""
+        where = {d: i for i, d in enumerate(self.draw_ids)}
+        wanted = [str(i) for i in ids]
+        lacking = [i for i in wanted if i not in where]
+        if lacking:
+            raise NotFoundError(f"no draw {', '.join(map(repr, lacking[:3]))} in these paths"
+                                + (f"; their IDs run {self.draw_ids[0]} to {self.draw_ids[-1]}" if self.draws else ""))
+        return [where[i] for i in wanted]
+
+    @property
+    def failed(self) -> tuple[str, ...]:
+        """The IDs of the draws that failed."""
+        return tuple(d for d, v in zip(self.draw_ids, self.status) if v == "failed")
+
+    def select(self, draws: Any = None, names: Any = None, span: Any = None, status: str | None = None) -> Paths:
+        """Some of the draws, series or periods, each draw keeping its ID and status.
+
+        ``draws``: IDs, in the order wanted. ``names``: series. ``span``: ``(first, last)`` periods. ``status``:
+        ``"ok"`` for the draws that did not fail, ``"failed"`` for those that did. The hard constraints are kept when every series and period is; otherwise they are dropped, as they
+        no longer apply, and a note says so."""
+        rows = list(range(self.draws)) if draws is None else self._positions([draws] if isinstance(draws, str) else draws)
+        if status is not None:
+            if status not in STATUSES:
+                raise SpecificationError(f"status is 'ok' or 'failed', not {status!r}")
+            rows = [r for r in rows if self.status[r] == status]
+        keep = list(self.names) if names is None else [names] if isinstance(names, str) else list(names)
+        for c in keep:
+            if c not in self.names:
+                raise NotFoundError(f"no series {c!r} in these paths; they hold {', '.join(self.names)}")
+        index = self.index
+        if span is not None:
+            first, last = (pd.Period(str(p), freq=self.index.freq) for p in span)
+            index = self.index[(self.index >= first) & (self.index <= last)]
+            if not len(index):
+                raise SpecificationError(f"no period of these paths ({self.index[0]} to {self.index[-1]}) is in {first} to {last}")
+        n = len(self.index)
+        at = [self.index.get_loc(p) for p in index]
+        cols = np.array([self.names.index(c) * n + i for c in keep for i in at], dtype=int)
+        whole = keep == list(self.names) and len(index) == n
+        G, g, notes = self.G, self.g, self.notes
+        if not whole and G is not None:
+            G, g, notes = None, None, (*notes, "Constraints dropped: they were on series or periods left out")
+        units = {k: v for k, v in self.units.items() if k in keep}
+        return Paths(self.values[rows][:, cols], tuple(keep), index, self.point[cols], self.seed, self.parameters,
+                     self.source, G if G is None else G[:, cols], g, notes, self.provenance,
+                     self.indicators, tuple(self.draw_ids[r] for r in rows), tuple(self.status[r] for r in rows),
+                     self.kind, units)
+
+    def to_frame(self) -> pd.DataFrame:
+        """The draws in long form, one row per draw, series and period.
+
+        The columns are ``draw``, ``status``, ``series``, ``period`` and ``value``, as a CSV or a database takes them; ``from_frame`` reads them back. ``attrs`` hold the kind, units,
+        seed and source."""
+        n, d = len(self.index), self.draws
+        out = pd.DataFrame({
+            "draw": np.repeat(np.array(self.draw_ids, dtype=object), len(self.names) * n),
+            "status": np.repeat(np.array(self.status, dtype=object), len(self.names) * n),
+            "series": np.tile(np.repeat(np.array(self.names, dtype=object), n), d),
+            "period": np.tile(np.tile(self.index.astype(str).to_numpy(dtype=object), len(self.names)), d),
+            "value": self.values.ravel(),
+        })
+        out.attrs.update({"kind": self.kind, "units": dict(self.units), "seed": self.seed, "source": self.source,
+                          "freq": self.index.freqstr})
+        return out
+
+    @classmethod
+    def from_frame(cls, frame: pd.DataFrame, *, kind: str | None = None, units: Any = None, freq: str | None = None,
+                   source: str = "") -> Paths:
+        """Paths from draws in long form, as ``to_frame`` writes them, each draw keeping its ID.
+
+        The columns are ``draw``, ``series``, ``period``, ``value``, and ``status`` if any; ``kind``, ``units`` and ``freq`` default to the frame's
+        ``attrs`` (``"values"``, none, and the periods' own). Every draw needs every series and period, once."""
+        need = [c for c in ("draw", "series", "period", "value") if c not in frame.columns]
+        if need:
+            raise SpecificationError(f"the frame needs the columns draw, series, period and value; {', '.join(need)} missing")
+        attrs = dict(frame.attrs or {})
+        f = frame.copy()
+        f["draw"] = f["draw"].astype(str)
+        freq = freq or attrs.get("freq")
+        f["period"] = list(_periods(pd.Index(f["period"]), "the frame", freq))
+        if f.duplicated(["draw", "series", "period"]).any():
+            raise SpecificationError("the frame gives a draw's series in a period more than once")
+        ids = list(dict.fromkeys(f["draw"]))
+        names = list(dict.fromkeys(f["series"].astype(str)))
+        index = pd.PeriodIndex(sorted(set(f["period"])))
+        wide = f.pivot_table(index="draw", columns=["series", "period"], values="value", aggfunc="first", dropna=False)
+        cols = pd.MultiIndex.from_product([names, index])
+        if len(f) != len(ids) * len(cols):
+            raise SpecificationError("every draw needs a value for every series and period")
+        values = wide.reindex(index=ids, columns=cols).to_numpy(dtype=float)
+        status = None
+        if "status" in f.columns:
+            per = f.groupby("draw", sort=False)["status"].agg(lambda s: "failed" if (s == "failed").any() else "ok")
+            status = tuple(per.loc[ids])
+        ok = np.array([v == "ok" for v in status], dtype=bool) if status else np.ones(len(ids), dtype=bool)
+        point = values[ok].mean(axis=0) if ok.any() else np.full(values.shape[1], np.nan)
+        return cls(values, tuple(names), index, point, attrs.get("seed"), (), source or attrs.get("source") or "frame",
+                   draw_ids=tuple(ids), status=status or (), kind=kind or attrs.get("kind", "values"),
+                   units=units if units is not None else attrs.get("units"))
+
+    def difference(self, other: Paths) -> Paths:
+        """These draws minus ``other``'s, paired by draw ID rather than by position.
+
+        This is the paired effect of one scenario against another solved with the same innovations. Both must hold the same draw IDs (in any order), series and
+        periods; a draw that failed in either is failed in the difference, its values missing. The point is this
+        point minus the other's."""
+        if not isinstance(other, Paths):
+            raise SpecificationError(f"other is a Paths, not {type(other).__name__}")
+        if set(other.draw_ids) != set(self.draw_ids):
+            extra = [d for d in self.draw_ids if d not in set(other.draw_ids)][:3]
+            lacking = [d for d in other.draw_ids if d not in set(self.draw_ids)][:3]
+            raise SpecificationError("the paths are paired by draw ID, and these differ: "
+                                     + "; ".join(x for x in (f"only here {', '.join(extra)}" if extra else "",
+                                                             f"only in other {', '.join(lacking)}" if lacking else "") if x))
+        if list(other.names) != list(self.names) or len(other.index) != len(self.index) or not (other.index == self.index).all():
+            raise SpecificationError("the paths to compare hold the same series over the same periods")
+        rows = other._positions(self.draw_ids)
+        theirs = other.values[rows]
+        status = tuple("failed" if "failed" in (a, other.status[r]) else "ok" for a, r in zip(self.status, rows))
+        values = self.values - theirs
+        values[np.array([s == "failed" for s in status], dtype=bool)] = np.nan
+        return Paths(values, self.names, self.index, self.point - other.point, self.seed, self.parameters,
+                     f"{self.source} minus {other.source}", None, None, (*self.notes, "Paired by draw ID"),
+                     self.provenance, self.indicators, self.draw_ids, status, "values", self.units)
+
     def summary(self) -> Table:
         """By series: the draws' mean, median and 90% band at the first, middle and last period, and the notes."""
         rows, index = [], []
         n = len(self.index)
         for c in self.names:
-            block = self._block(c)
+            block = self._block(c)[self._ok()]
             for i in sorted({0, n // 2, n - 1}):
                 lo, med, hi = np.quantile(block[:, i], [0.05, 0.5, 0.95])
                 rows.append([float(self.point[self.names.index(c) * n + i]), float(block[:, i].mean()), float(med), float(lo), float(hi)])
                 index.append(f"{c} {self.index[i]}")
-        notes = [f"{self.draws} draws from {self.source}" + (f", seed {self.seed}" if self.seed is not None else ""),
+        failed = self.status.count("failed")
+        notes = [f"{self.draws} draws from {self.source}" + (f", seed {self.seed}" if self.seed is not None else "")
+                 + (f"; {failed} failed (kept in place, their values missing)" if failed else ""),
                  ("Parameters drawn: " + ", ".join(self.parameters)) if self.parameters else "Parameters held at their estimates",
                  f"Every draw meets the hard constraints to within {self.check():.2e}", *self.notes]
         return Table(["point estimate", "mean", "median", "5%", "95%"], rows, index=index, title="Simulated paths", notes=notes)
@@ -222,8 +418,10 @@ class Paths:
         return Figure(tuple(panels))
 
     def __repr__(self) -> str:
-        return (f"<Paths: {self.draws} draws of {', '.join(self.names)}, {self.index[0]} to {self.index[-1]}"
-                + (f", seed {self.seed}" if self.seed is not None else "") + ">")
+        failed = self.status.count("failed")
+        return (f"<Paths: {self.draws} {'innovation ' if self.kind == 'innovations' else ''}draws of {', '.join(self.names)}, "
+                f"{self.index[0]} to {self.index[-1]}" + (f", seed {self.seed}" if self.seed is not None else "")
+                + (f", {failed} failed" if failed else "") + ">")
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()

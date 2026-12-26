@@ -9,6 +9,21 @@ Lags of 1 or more give the same results as before.
 
 ### Added
 
+- **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
+  innovations=paths)` adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them: to a
+  backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's shocks,
+  so banking, external and fiscal models, or two scenarios of one, see exactly the same dated shocks, which a common
+  seed cannot promise. `Solution.simulation.to_paths()` gives the realised innovations back, and
+  `to_paths("variables")` the simulated variables; both keep each draw's ID (`draw_ids`: the innovations' own, or
+  `s<seed>.<n>` for drawn ones), status (`"ok"` or `"failed"`: a draw that could not be solved stays in its place,
+  its values missing, so the draws after it keep their pairing), names, units and periods. `Paths` gains `draw_ids`,
+  `status`, `kind` (`"values"` or `"innovations"`: additive shocks are kept apart from a scenario's imposed values,
+  and an innovation on an equation the scenario fixes is refused rather than lost) and `units`, with
+  `Paths.select(draws=, names=, span=, status=)`, `Paths.to_frame`/`Paths.from_frame` (long form, for CSV) and
+  `Paths.difference` (paired by ID). `reconcile_paths` keeps the IDs and leaves failed draws as they are. `draws`,
+  `seed`, `errors`, `shock_sd`, `shock_corr`, `coefficients` and `error_scale` are refused with `innovations`;
+  regimes, perfect foresight and models solved per entity do not take them yet. Draws made without innovations are
+  unchanged; `Paths.mean`, `quantiles` and `check` leave failed draws out. See `pymetrix.models.innovations`.
 - **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
