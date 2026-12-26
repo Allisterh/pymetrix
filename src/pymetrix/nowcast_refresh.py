@@ -57,6 +57,16 @@ fingerprint, and ``other`` (the change not explained by the news and revisions) 
 nowcast of the previous refresh's day from today's parameters (on the data as known then, as read today) less the
 stored one, which is re-estimation under "refit" and zero under "frozen" when the earlier nowcast is reproduced; and
 ``residual``, the rest (zero up to rounding when the news is exact). So change = news + revisions + parameters + residual.
+
+**What a frozen refresh holds, and says.** ``freeze_fills = true`` (or ``freeze_fills=True``) also holds the models
+that fill a bridge equation's missing months, as estimated on the data it was fitted on (re-estimating them each day
+stays the default, so stores keep their numbers). ``[weights]`` (or ``weights=``), approved combination weights, one
+per model and summing to one, add a row named "combined": the weighted nowcast, the same weights at every refresh,
+its change split into the weighted sums of the models' parts, a change of weights showing in its ``parameters``.
+Each row carries a ``transformation fingerprint`` (how its series were made, ``transformations_of``), checked under
+"frozen" against the transformations the fit recorded, and ``fills``: the months it filled in because they were not
+yet published, and how; month by month in ``NowcastRefresh.fills`` and ``<store>_fills.csv``. Filled months are
+never news.
 """
 
 from __future__ import annotations
@@ -83,7 +93,10 @@ if TYPE_CHECKING:
 __all__ = ["NowcastRefresh", "NowcastRefreshError", "main", "nowcast_refresh"]
 
 STORE_COLUMNS = ["run", "day", "model", "variable", "quarter", "nowcast", "se", "lower", "upper", "level", "previous", "previous day",
-                 "change", "news", "revisions", "other", "news order", "parameters", "residual", "policy", "parameter fingerprint"]
+                 "change", "news", "revisions", "other", "news order", "parameters", "residual", "policy", "parameter fingerprint",
+                 "transformation fingerprint", "fills", "weights"]
+FILL_COLUMNS = ["run", "day", "model", "variable", "quarter", "series", "period", "value", "how", "reason", "counted as news"]
+COMBINED = "combined"  # the model name of the row that combines the models with approved weights
 NEWS_COLUMNS = ["run", "day", "model", "variable", "quarter", "period", "series", "release", "observed", "expected", "news", "weight",
                 "impact"]
 SHAPLEY_COLUMNS = ["run", "day", "model", "variable", "quarter", "player", "kind", "released", "figures", "series", "shapley", "ordered", "se"]
@@ -92,7 +105,15 @@ ALL_AT_ONCE = "all at once (a factor model's Kalman filter)"  # a factor model's
 
 
 class NowcastRefreshError(SpecificationError):  # so a PyMetrixError and a ValueError, as before
-    """A refresh that cannot run as specified (an unreadable specification, a model of an unknown type)."""
+    """A refresh that cannot run as specified (an unreadable specification, a model of an unknown type).
+
+    ``code`` says which kind, for code that handles some: "weights" (approved weights that do not match the models or
+    do not sum to one), "transformations" (a frozen model estimated on series transformed otherwise than the day's),
+    "fills" (fill models that cannot be held), "specification" (anything else)."""
+
+    def __init__(self, message: str = "", *, code: str = "specification") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 # -- the specification ------------------------------------------------------------------------------------------------
@@ -262,6 +283,7 @@ class NowcastRefresh:
     report: str = ""
     provenance: Any = None
     shapley: pd.DataFrame | None = None  # the order-free split of the news (asked for), by model and quarter
+    fills: pd.DataFrame | None = None  # the indicator months each model filled in (not yet published), with how and why
 
     def summary(self) -> Table:
         frame = self.rows.set_index("model")[["variable", "quarter", "nowcast", "se", "lower", "upper", "previous", "change", "news",
@@ -274,6 +296,14 @@ class NowcastRefresh:
         if orders:
             notes.append("News: " + "; ".join(orders))
         return Table.from_frame(frame, title=f"Nowcast refresh: {self.day}", notes=notes)
+
+    def fills_table(self) -> Table:
+        """The indicator months each nowcast filled in because they were not yet published on the day, with how each
+        was made; none of them is counted as news."""
+        frame = (self.fills if self.fills is not None else pd.DataFrame(columns=FILL_COLUMNS)).drop(columns=["run"], errors="ignore")
+        return Table.from_frame(frame.set_index("series") if len(frame) else frame, title="Months filled in, not yet published",
+                                notes=["a factor model's missing months are its Kalman filter's estimates (no value here); a MIDAS "
+                                       "model reads only the months published"])
 
     def news_table(self) -> Table:
         frame = self.news.drop(columns=["run"], errors="ignore")
@@ -365,16 +395,160 @@ def _held(name: str, model: Any, given: Any) -> Any:
     return given
 
 
+def _model_series(fitted: Any, low: Dataset, high: Dataset) -> list[str]:
+    """The series a fitted model reads: those its formula names, or its monthly and quarterly series."""
+    from .midas import FittedMIDAS
+    from .nowcast import FittedBridge, FittedDynamicFactor, _named
+
+    if isinstance(fitted, FittedBridge):
+        return [*_named(fitted.spec.formula, low.names), *fitted.spec._indicators(high)]
+    if isinstance(fitted, FittedDynamicFactor):
+        return [*fitted.spec.monthly, *fitted.spec.quarterly]
+    if isinstance(fitted, FittedMIDAS):
+        target, names, _ = fitted.spec._parts()
+        return [target, *names]
+    return []
+
+
+def _check_transformations(name: str, given: Any, today: Mapping[str, str]) -> None:
+    """Refuse a frozen model estimated on series transformed otherwise than the day's data (when the fit recorded how)."""
+    recorded = getattr(given, "transformations", None)
+    if recorded is None:
+        return
+    differ = sorted(n for n in set(recorded) | set(today) if recorded.get(n) != today.get(n))
+    if differ:
+        detail = "; ".join(f"{n}: fitted on {recorded.get(n, 'absent')!r}, today {today.get(n, 'absent')!r}" for n in differ)
+        raise NowcastRefreshError(f"{name}: the frozen model was estimated on series transformed otherwise than today's data ({detail}); "
+                                  "transform the data as when it was fitted, or refit", code="transformations")
+
+
+def _fills(fitted: Any, low: Dataset, high: Dataset, quarter: str) -> pd.DataFrame:
+    """The indicator months the nowcast of ``quarter`` fills in, not yet published: series, period, value, how."""
+    from .nowcast import FittedBridge, FittedDynamicFactor
+
+    columns = ["series", "period", "value", "how"]
+    if isinstance(fitted, FittedBridge):
+        try:
+            return fitted.fill_cells(low, high, through=quarter)
+        except SpecificationError:
+            return pd.DataFrame(columns=columns)
+    if isinstance(fitted, FittedDynamicFactor):
+        months = pd.period_range(pd.Period(quarter).asfreq("M", "s"), pd.Period(quarter).asfreq("M", "e"), freq="M")
+        frame = high.frame.reindex(months)
+        rows = [{"series": n, "period": str(p), "value": np.nan, "how": "Kalman filter estimate (the factor model's state)"}
+                for n in fitted.spec.monthly if n in frame for p in months if pd.isna(frame.at[p, n])]
+        return pd.DataFrame(rows, columns=columns)
+    return pd.DataFrame(columns=columns)  # MIDAS reads only the months published
+
+
+def _fills_text(cells: pd.DataFrame, day: str) -> str:
+    """The fill reasons of one row in a line: how, then the months so filled."""
+    if not len(cells):
+        return "none"
+    parts = [f"{how} (not published by {day}): " + ", ".join(f"{r.series} {r.period}" for r in g.itertuples(index=False))
+             for how, g in cells.groupby("how", sort=False)]
+    return "; ".join(parts)
+
+
+def _approved(weights: Any, named: Sequence[str]) -> dict[str, float] | None:
+    """Approved combination weights, checked: one for each model, finite, non-negative and summing to one."""
+    if weights is None:
+        return None
+    if not isinstance(weights, Mapping):
+        raise NowcastRefreshError(f"weights are a mapping of model name to weight, not {weights!r}", code="weights")
+    given = {str(k): v for k, v in weights.items()}
+    unknown = [k for k in given if k not in named]
+    missing = [n for n in named if n not in given]
+    if unknown or missing:
+        raise NowcastRefreshError("weights name each of the specification's models once ("
+                                  + ", ".join(named) + ")" + (f"; not among them: {', '.join(unknown)}" if unknown else "")
+                                  + (f"; no weight for {', '.join(missing)}" if missing else ""), code="weights")
+    if COMBINED in named:
+        raise NowcastRefreshError(f"a model is named {COMBINED!r}, the name of the combined row: rename it", code="weights")
+    try:
+        out = {n: float(given[n]) for n in named}
+    except (TypeError, ValueError):
+        raise NowcastRefreshError(f"weights are numbers, not {given!r}", code="weights") from None
+    if any(not np.isfinite(w) or w < 0 for w in out.values()):
+        raise NowcastRefreshError(f"weights are finite and non-negative, not {out!r}", code="weights")
+    if abs(sum(out.values()) - 1.0) > 1e-9:
+        raise NowcastRefreshError(f"approved weights sum to 1, not {sum(out.values()):.12g}: they are used as given, never "
+                                  "rescaled", code="weights")
+    return out
+
+
+def _combined_rows(rows: Sequence[Mapping[str, Any]], weights: Mapping[str, float], history: pd.DataFrame, today: str,
+                   level: float) -> list[dict[str, Any]]:
+    """The rows combining today's models with the approved ``weights``, one per quarter every model nowcasts.
+
+    The nowcast is the weighted sum of the models'; the standard error the weighted sum of theirs (an upper bound: the
+    models' errors taken as perfectly correlated). The change since the stored combined nowcast splits as the models'
+    changes do, each part the weighted sum of theirs, with the parameters part also holding the change made by the
+    weights (today's weights on the models' previous nowcasts, less the stored combined nowcast: zero while they are
+    held). So change = news + revisions + parameters + residual, the residual the weighted sum of the models'."""
+    from scipy import stats
+
+    from .nowcast import parameter_fingerprint, transformation_fingerprint
+
+    z = float(stats.norm.ppf(0.5 + level / 2))
+    by = {(r["model"], r["quarter"]): r for r in rows}
+    quarters = [q for q in dict.fromkeys(r["quarter"] for r in rows) if all((m, q) in by for m in weights)]
+    prints = parameter_fingerprint(pd.Series({f"weight {m}": w for m, w in weights.items()}))
+    shown = json.dumps(weights, sort_keys=True)
+    out = []
+    for q in quarters:
+        parts = {m: by[m, q] for m in weights}
+        nowcast = sum(w * parts[m]["nowcast"] for m, w in weights.items())
+        se = sum(w * parts[m]["se"] for m, w in weights.items())
+        before = history[(history["model"] == COMBINED) & (history["quarter"].astype(str) == q) & (history["day"].astype(str) < today)] \
+            if len(history) else history
+        previous = float(before["nowcast"].iloc[-1]) if len(before) else np.nan
+        previous_day = str(before["day"].iloc[-1]) if len(before) else ""
+        news = revisions = other = parameters = residual = np.nan
+        if previous_day:
+            other = nowcast - previous
+            same = all(str(p["previous day"]) == previous_day for p in parts.values())
+            known = same and all(np.isfinite([p["news"], p["revisions"], p["parameters"]]).all() for p in parts.values())
+            if known:
+                news = sum(w * parts[m]["news"] for m, w in weights.items())
+                revisions = sum(w * parts[m]["revisions"] for m, w in weights.items())
+                reweighted = sum(w * parts[m]["previous"] for m, w in weights.items()) - previous
+                parameters = sum(w * parts[m]["parameters"] for m, w in weights.items()) + reweighted
+                other = nowcast - previous - news - revisions
+                residual = other - parameters
+        record = {}
+        for p in parts.values():
+            record.update(json.loads(p.get("_transformations") or "{}"))
+        out.append({"run": parts[next(iter(weights))]["run"], "day": today, "model": COMBINED, "variable": parts[next(iter(weights))]["variable"],
+                    "quarter": q, "nowcast": nowcast, "se": se, "lower": nowcast - z * se, "upper": nowcast + z * se, "level": level,
+                    "previous": previous, "previous day": previous_day, "change": nowcast - previous if previous_day else np.nan,
+                    "news": news, "revisions": revisions, "other": other, "news order": "weighted sum of the models' news",
+                    "parameters": parameters, "residual": residual, "policy": parts[next(iter(weights))]["policy"],
+                    "parameter fingerprint": prints, "transformation fingerprint": transformation_fingerprint(record),
+                    "fills": "as each model's", "weights": shown})
+    return out
+
+
 @api("pymetrix:nowcast_refresh")
 def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, shapley: bool | str | None = None,
-                    fitted: Mapping[str, Any] | None = None, update_policy: str | None = None) -> NowcastRefresh:
-    """Read the data the specification ``spec`` names (a TOML or JSON file, or a dict), keep what was known on ``day``
-    (default today), estimate each model, and append each quarter's nowcast, band and news to ``store`` (CSV or
-    Parquet); ``report``: a Markdown file to write. ``shapley``: order-free news (True or "release", "figure"), or
-    False for the order published; None (the default) takes the specification's ``shapley`` (false when absent).
-    ``update_policy``: "refit" (re-estimate each model on the day's data) or "frozen" (hold the parameters of the
-    fitted models given in ``fitted``, by model name); None (the default) takes the specification's
-    ``update_policy`` ("refit" when absent). See the module's documentation for the specification."""
+                    fitted: Mapping[str, Any] | None = None, update_policy: str | None = None, *,
+                    weights: Mapping[str, float] | None = None, freeze_fills: bool | None = None) -> NowcastRefresh:
+    """Read the data the specification ``spec`` names, keep what was known on ``day``, run each model and store the nowcasts.
+
+    ``spec`` is a TOML or JSON file, or a dict; ``day`` defaults to today. Each quarter's nowcast, band and news is
+    appended to ``store`` (CSV or Parquet); ``report``: a Markdown file to write. ``shapley``: order-free news (True or
+    "release", "figure"), or False for the order published; None (the default) takes the specification's ``shapley``
+    (false when absent). ``update_policy``: "refit" (re-estimate each model on the day's data) or "frozen" (hold the
+    parameters of the fitted models given in ``fitted``, by model name); None (the default) takes the specification's
+    ``update_policy`` ("refit" when absent).
+
+    ``weights``: approved combination weights, one per model by name, summing to one (None: the specification's
+    ``weights``; no combination when absent). A row named "combined" then holds their weighted nowcast, the weights
+    the same at every refresh they are given, and its change split as the models' are. ``freeze_fills``: with
+    "frozen", also hold the models that fill a bridge equation's missing months, as estimated on the data it was fitted
+    on (``FittedBridge.update(freeze_fills=True)``); False (the default when the specification does not say) re-estimates
+    them on each day's data, as before. Each row records its fill reasons and a fingerprint of how its series were
+    transformed; a frozen model whose fit recorded other transformations is refused. See the module's documentation."""
     from ._version import __version__
     from .metadata import Provenance
     from .nowcast_backtest import _Known
@@ -397,6 +571,10 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     held = dict(fitted or {})
     if held and policy != "frozen":
         raise NowcastRefreshError("fitted models are held only with update_policy='frozen'; under 'refit' each model is re-estimated")
+    hold_fills = bool(freeze_fills if freeze_fills is not None else settings.get("freeze_fills", False))
+    if hold_fills and policy != "frozen":
+        raise NowcastRefreshError("fill models are held only with update_policy='frozen'; under 'refit' each model is re-estimated",
+                                  code="fills")
     draws = int(settings["draws"]) if settings.get("draws") else None
     seed = int(settings.get("seed", 0))
     when = pd.Timestamp(str(day) if day is not None else datetime.now().date().isoformat()).normalize()
@@ -415,25 +593,44 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     stray = [str(k) for k in held if k not in named]
     if stray:
         raise NowcastRefreshError(f"fitted names {', '.join(stray)}, not among the specification's models ({', '.join(named)})")
+    approved = _approved(weights if weights is not None else settings.get("weights"), named)
     store_path = Path(store).expanduser()
     history = _read_store(store_path, STORE_COLUMNS)
     news_history = _read_store(_news_path(store_path), NEWS_COLUMNS)
     shapley_history = _read_store(_news_path(store_path, "shapley"), SHAPLEY_COLUMNS) if order_free else None
     run = datetime.now().isoformat(timespec="seconds")
     today = str(when.date())
-    rows, news_rows, shapley_rows = [], [], []
+    rows, news_rows, shapley_rows, fill_rows = [], [], [], []
     record: dict[str, Any] = {}
+    from .nowcast import FittedBridge, transformation_fingerprint, transformations_of
+
     for entry in models:
         name, spec_ = _model(entry)
         if policy == "frozen":
-            fitted = _held(name, spec_, held.get(name)).update(lo, hi)
+            given = _held(name, spec_, held.get(name))
+            transformed = transformations_of(_model_series(given, lo, hi), lo, hi)
+            _check_transformations(name, given, transformed)
+            if hold_fills and isinstance(given, FittedBridge):
+                try:
+                    fitted = given.update(lo, hi, freeze_fills=True)
+                except SpecificationError as exc:
+                    raise NowcastRefreshError(f"{name}: {exc}", code="fills") from None
+            else:
+                fitted = given.update(lo, hi)
         else:
             fitted = spec_.fit(lo, hi)
+            transformed = transformations_of(_model_series(fitted, lo, hi), lo, hi)
         prints = getattr(fitted, "parameter_fingerprint", "")
+        transform_print = transformation_fingerprint(transformed)
         estimated = getattr(getattr(held.get(name), "provenance", None) if policy == "frozen" else getattr(fitted, "provenance", None),
                             "sample", None)
+        fills_how = ("held from the fit" if fitted.fills_held else "re-estimated on each day's data") if isinstance(fitted, FittedBridge) \
+            else "none (the model reads the gaps itself)"
         record[name] = {"policy": policy, "parameter fingerprint": prints,
-                        "estimated on": list(estimated) if estimated else None}
+                        "estimated on": list(estimated) if estimated else None,
+                        "transformations": transformed, "transformation fingerprint": transform_print,
+                        "transformations checked": policy == "refit" or getattr(held.get(name), "transformations", None) is not None,
+                        "fill models": fills_how, **({"weight": approved[name]} if approved else {})}
         density = _density(fitted, lo, hi, variable, level)
         frame = density.to_frame()
         for quarter, r in frame.iterrows():
@@ -461,12 +658,22 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                                           "news": d.news, "weight": d.weight, "impact": d.impact})
                 else:
                     other = float(r["forecast"]) - previous  # a model without news: new data and re-estimation together
+            cells = _fills(fitted, lo, hi, q)
+            released = {(str(n["series"]), str(n["period"])) for n in news_rows if n["model"] == name and n["quarter"] == q and n["day"] == today}
+            for c in cells.itertuples(index=False):
+                fill_rows.append({"run": run, "day": today, "model": name, "variable": variable, "quarter": q, "series": c.series,
+                                  "period": c.period, "value": c.value, "how": c.how, "reason": f"not published by {today}",
+                                  "counted as news": (str(c.series), str(c.period)) in released})
             rows.append({"run": run, "day": today, "model": name, "variable": variable, "quarter": q, "nowcast": float(r["forecast"]),
                          "se": float(r["se"]), "lower": float(r["lower"]), "upper": float(r["upper"]), "level": level,
                          "previous": previous, "previous day": previous_day,
                          "change": float(r["forecast"]) - previous if previous_day else np.nan,
                          "news": news, "revisions": revisions, "other": other, "news order": order, "parameters": parameters,
-                         "residual": residual, "policy": policy, "parameter fingerprint": prints})
+                         "residual": residual, "policy": policy, "parameter fingerprint": prints,
+                         "transformation fingerprint": transform_print, "fills": _fills_text(cells, today), "weights": "",
+                         "_transformations": json.dumps(transformed)})
+    if approved:
+        rows += _combined_rows(rows, approved, history, today, level)
     new = pd.DataFrame(rows, columns=STORE_COLUMNS)
     new_news = pd.DataFrame(news_rows, columns=NEWS_COLUMNS)
     names = set(new["model"])
@@ -477,6 +684,12 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     keep_news = news_history[~((news_history["day"].astype(str) == today) & news_history["model"].isin(names))] if len(news_history) else news_history
     all_news = pd.concat([keep_news, new_news], ignore_index=True) if len(keep_news) else new_news.copy()
     _write_store(all_news, _news_path(store_path))
+    new_fills = pd.DataFrame(fill_rows, columns=FILL_COLUMNS)
+    fills_path = _news_path(store_path, "fills")
+    fills_history = _read_store(fills_path, FILL_COLUMNS)
+    keep_fills = fills_history[~((fills_history["day"].astype(str) == today) & fills_history["model"].isin(names))] \
+        if len(fills_history) else fills_history
+    _write_store(pd.concat([keep_fills, new_fills], ignore_index=True) if len(keep_fills) else new_fills.copy(), fills_path)
     new_shapley = None
     if shapley_history is not None:
         new_shapley = pd.DataFrame(shapley_rows, columns=SHAPLEY_COLUMNS)
@@ -491,12 +704,15 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
               **({"release calendar": str(settings["calendar"])} if settings.get("calendar") else {}),
               "update policy": f"{policy}: {UPDATE_POLICIES[policy]}", "parameters": record,
               "transformations": _transformations(settings),
+              "transformation fingerprint": transformation_fingerprint(_transformations(settings)),
+              "weights": dict(approved) if approved else None,
+              "fill models": "held from each bridge equation's fit" if hold_fills else "re-estimated on each day's data",
               "news order": (f"order-free (Shapley values of each {'figure' if order_free == 'figure' else 'release'} and each series' "
                              f"revisions; draws {draws or 'automatic'}, seed {seed})") if order_free else IN_ORDER},
         method={"type": "nowcast refresh: data as known on the day, each model " + ("re-estimated" if policy == "refit"
                                                                                       else "with its parameters held")},
         sample=(today, today), nobs=len(new), dropped=0, package_version=__version__)
-    result = NowcastRefresh(today, new, new_news, history, str(store_path), str(report) if report else "", prov, new_shapley)
+    result = NowcastRefresh(today, new, new_news, history, str(store_path), str(report) if report else "", prov, new_shapley, new_fills)
     if report:
         _report(Path(report).expanduser(), result)
     return result

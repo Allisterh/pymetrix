@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from .data import Dataset
 
 __all__ = ["UPDATE_POLICIES", "Bridge", "DynamicFactor", "FittedBridge", "FittedDynamicFactor", "News", "NowcastDensity", "as_of", "combine", "cross_edge_fills",
-           "fill_edge", "fill_edge_cross", "parameter_fingerprint", "ragged_edge", "realign"]
+           "fill_edge", "fill_edge_cross", "parameter_fingerprint", "ragged_edge", "realign", "transformation_fingerprint", "transformations_of"]
 
 
 MASK_COLUMN = "masked_period"  # the indicator a bridge equation's mask adds to its quarterly data (where: masked_period == 0)
@@ -59,6 +59,44 @@ def parameter_fingerprint(params: Any) -> str:
         params = params.as_dict()
     series = pd.Series(params, dtype=float) if not isinstance(params, pd.Series) else params.astype(float)
     return fingerprint(series.rename("parameter"))
+
+
+def _how_made(variable: Any) -> str:
+    """How a series was made from what was read: its recipe (``derive``), its transformation code (``apply_tcodes``),
+    or "as read"."""
+    recipe = getattr(variable, "recipe", None)
+    if recipe is not None:
+        return str(recipe.describe()) if hasattr(recipe, "describe") else repr(recipe)
+    extra = dict(getattr(variable, "extra", None) or {})
+    if "tcode" in extra:
+        return f"tcode {extra['tcode']}" + (f", scale {float(extra['scale']):g}" if "scale" in extra else "")
+    return "as read"
+
+
+def transformations_of(names: Sequence[str], *datasets: Any) -> dict[str, str]:
+    """How each of ``names`` was made, from the first of ``datasets`` that has it: ``{series: recipe}``, sorted by name."""
+    out = {}
+    for name in names:
+        variable = next((d.variables.get(name) for d in datasets if d is not None and name in d.names), None)
+        out[str(name)] = _how_made(variable)
+    return dict(sorted(out.items()))
+
+
+def transformation_fingerprint(transformations: Mapping[str, Any]) -> str:
+    """A short hash of how each series was transformed (``{series: how}``, as ``transformations_of`` records it): equal
+    when the records are, whatever their order."""
+    import hashlib
+    import json
+
+    text = json.dumps({str(k): v for k, v in transformations.items()}, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def _named(formula: str, names: Sequence[str]) -> list[str]:
+    """The series of ``names`` that ``formula`` names."""
+    import re
+
+    return [n for n in names if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w(])", formula)]
 
 
 def updated_data(low: Dataset | None, high: Dataset, day: Any) -> tuple[Dataset | None, Dataset]:
@@ -330,6 +368,22 @@ def fill_edge(data: Dataset, lags: int = 2, through: Any = None, names: Any = No
     """Missing values at the end of each series forecast by an autoregression with ``lags`` lags (and a constant),
     estimated on the series' own history, up to ``through`` (default: the last period of any series). The way
     bridge equations complete the current quarter's months."""
+    return _fill_ar(data, lags, through, names)
+
+
+def _ar(y: np.ndarray, lags: int, name: str) -> tuple[np.ndarray, np.ndarray]:
+    """An AR(``lags``) with a constant by least squares on ``y``: its coefficients (constant first) and residuals."""
+    if len(y) <= lags + 2:
+        raise SpecificationError(f"{name}: too few observations for an AR({lags})")
+    X = np.column_stack([np.ones(len(y) - lags)] + [y[lags - k - 1:len(y) - k - 1] for k in range(lags)])
+    beta, *_ = np.linalg.lstsq(X, y[lags:], rcond=None)
+    return beta, y[lags:] - X @ beta
+
+
+def _fill_ar(data: Dataset, lags: int, through: Any = None, names: Any = None,
+             held: Mapping[str, Sequence[float]] | None = None) -> Dataset:
+    """``fill_edge``, with the AR coefficients of the series in ``held`` (constant first) held as given instead of
+    estimated on the data."""
     index = _time_index(data)
     end = pd.Period(str(through), freq=index.freq) if through is not None else index[-1]
     frame = data.frame.reindex(pd.period_range(index[0], max(end, index[-1]), freq=index.freq, name=index.name))
@@ -339,10 +393,12 @@ def fill_edge(data: Dataset, lags: int = 2, through: Any = None, names: Any = No
         if known.empty or known.index[-1] >= end:
             continue
         y = known.to_numpy(float)
-        if len(y) <= lags + 2:
-            raise SpecificationError(f"{name}: too few observations for an AR({lags})")
-        X = np.column_stack([np.ones(len(y) - lags)] + [y[lags - k - 1:len(y) - k - 1] for k in range(lags)])
-        beta, *_ = np.linalg.lstsq(X, y[lags:], rcond=None)
+        if held is not None and name in held:
+            beta = np.asarray(held[name], dtype=float)
+            if len(y) < lags:
+                raise SpecificationError(f"{name}: fewer than {lags} observations to start its AR({lags}) from")
+        else:
+            beta, _ = _ar(y, lags, name)
         history = list(y[-lags:])
         for period in pd.period_range(known.index[-1] + 1, end, freq=index.freq):
             value = beta[0] + sum(beta[k + 1] * history[-k - 1] for k in range(lags))
@@ -353,41 +409,84 @@ def fill_edge(data: Dataset, lags: int = 2, through: Any = None, names: Any = No
     return Dataset(frame, data.axes, data.variables, None, data.meta)
 
 
-def _fill_errors(data: Dataset, lags: int, through: pd.Period, names: Sequence[str]) -> tuple[list[tuple[str, pd.Period]], np.ndarray]:
+def _ar_shocks(residuals: Mapping[str, pd.Series], lags: int) -> dict[tuple[str, str], float]:
+    """The covariance of the AR shocks of each pair of series: each one's residual variance, and across series their
+    residuals' correlation over the months both have (none if fewer than ten)."""
+    variance = {a: float(r.to_numpy() @ r.to_numpy() / max(len(r) - lags - 1, 1)) for a, r in residuals.items()}
+    shock = {}
+    for a in residuals:
+        for b in residuals:
+            if a == b:
+                shock[a, b] = variance[a]
+                continue
+            both = pd.concat([residuals[a], residuals[b]], axis=1, join="inner")
+            corr = float(np.corrcoef(both.to_numpy().T)[0, 1]) if len(both) >= 10 else 0.0
+            shock[a, b] = corr * np.sqrt(variance[a] * variance[b])
+    return shock
+
+
+def _fill_models(data: Dataset, fill: str, lags: int, names: Sequence[str]) -> dict[str, Any] | None:
+    """The models that complete the indicators' missing months, estimated on ``data`` as a bridge equation's fill
+    estimates them (``fill`` "ar": each series' AR(``lags``), "var": a VAR(``lags``) of them together), for holding
+    them on newer data (``FittedBridge.update(freeze_fills=True)``): their coefficients (constant first) and the
+    covariance of their shocks, in plain lists. None when they cannot be estimated on these data."""
+    names = [n for n in names if data.frame[n].notna().any()]
+    if not names:
+        return None
+    try:
+        if fill == "var":
+            beta, sigma, _ = _var_estimate(data.frame, names, lags)
+            return {"fill": "var", "lags": int(lags), "names": list(names), "coefficients": beta.tolist(), "covariance": sigma.tolist()}
+        coefficients, residuals = {}, {}
+        for name in names:
+            known = data.frame[name].dropna()
+            beta, resid = _ar(known.to_numpy(float), lags, name)
+            coefficients[name] = beta.tolist()
+            residuals[name] = pd.Series(resid, index=known.index[lags:])
+    except SpecificationError:
+        return None
+    shock = _ar_shocks(residuals, lags)
+    return {"fill": "ar", "lags": int(lags), "names": list(names), "coefficients": coefficients,
+            "covariance": [[shock[a, b] for b in names] for a in names]}
+
+
+def _fill_errors(data: Dataset, lags: int, through: pd.Period, names: Sequence[str],
+                 held: Mapping[str, Any] | None = None) -> tuple[list[tuple[str, pd.Period]], np.ndarray]:
     """The values ``fill_edge`` forecasts for ``names`` (series, period) and the covariance of their forecast errors.
 
-    Each series' AR(``lags``) as ``fill_edge`` estimates it; an h-step error is the sum of the shocks since the series'
-    last observation through the AR's moving-average weights. Shocks of different series in the same period are
-    correlated as their residuals are over the months both have (uncorrelated if fewer than ten). The AR coefficients
-    are taken as known."""
+    Each series' AR(``lags``) as ``fill_edge`` estimates it (or as ``held``, fill models from ``_fill_models``, holds
+    it); an h-step error is the sum of the shocks since the series' last observation through the AR's moving-average
+    weights. Shocks of different series in the same period are correlated as their residuals are over the months both
+    have (uncorrelated if fewer than ten). The AR coefficients are taken as known."""
     frame = data.frame
-    info = {}
+    info, residuals = {}, {}
+    kept = held["coefficients"] if held is not None else {}
     for name in names:
         known = frame[name].dropna()
         if known.empty or known.index[-1] >= through:
             continue
         y = known.to_numpy(float)
-        if len(y) <= lags + 2:
-            raise SpecificationError(f"{name}: too few observations for an AR({lags})")
-        X = np.column_stack([np.ones(len(y) - lags)] + [y[lags - k - 1:len(y) - k - 1] for k in range(lags)])
-        beta, *_ = np.linalg.lstsq(X, y[lags:], rcond=None)
-        resid = y[lags:] - X @ beta
+        if name in kept:
+            beta = np.asarray(kept[name], dtype=float)
+        else:
+            beta, resid = _ar(y, lags, name)
+            residuals[name] = pd.Series(resid, index=known.index[lags:])
         steps = (through - known.index[-1]).n
         psi = np.zeros(steps)
         psi[0] = 1.0
         for j in range(1, steps):
             psi[j] = sum(beta[k + 1] * psi[j - k - 1] for k in range(min(j, lags)))
-        info[name] = (known.index[-1], steps, psi, pd.Series(resid, index=known.index[lags:]),
-                      float(resid @ resid / max(len(resid) - lags - 1, 1)))
-    shock = {}
-    for a in info:
-        for b in info:
-            if a == b:
-                shock[a, b] = info[a][4]
-                continue
-            both = pd.concat([info[a][3], info[b][3]], axis=1, join="inner")
-            corr = float(np.corrcoef(both.to_numpy().T)[0, 1]) if len(both) >= 10 else 0.0
-            shock[a, b] = corr * np.sqrt(info[a][4] * info[b][4])
+        info[name] = (known.index[-1], steps, psi)
+    shock = _ar_shocks(residuals, lags)
+    if held is not None:  # the held series' shocks as estimated with their coefficients
+        order = list(held["names"])
+        cov = np.asarray(held["covariance"], dtype=float)
+        for a in info:
+            for b in info:
+                if a in kept and b in kept:
+                    shock[a, b] = float(cov[order.index(a), order.index(b)])
+                elif (a, b) not in shock:
+                    shock[a, b] = 0.0  # a held series and one estimated afresh: no common residuals to correlate
     cells = [(name, last + i) for name, (last, steps, *_) in info.items() for i in range(1, steps + 1)]
     cov = np.zeros((len(cells), len(cells)))
     for i, (a, t) in enumerate(cells):
@@ -400,7 +499,34 @@ def _fill_errors(data: Dataset, lags: int, through: pd.Period, names: Sequence[s
     return cells, cov
 
 
-def _var_edge(data: Dataset, lags: int, through: pd.Period, names: Sequence[str]) -> tuple[pd.DataFrame, list[tuple[str, pd.Period]], np.ndarray]:
+def _var_block(frame: pd.DataFrame, names: Sequence[str]) -> tuple[np.ndarray, pd.Period]:
+    """The months up to the balanced edge (the last month every series of ``names`` has) where every series has a
+    value, the latest unbroken stretch, and the edge."""
+    ends = {n: frame[n].last_valid_index() for n in names}
+    if any(e is None for e in ends.values()):
+        raise SpecificationError(f"no values for {', '.join(n for n, e in ends.items() if e is None)}")
+    edge = min(ends.values())
+    block = frame.loc[:edge, list(names)]
+    full = block.notna().all(axis=1).to_numpy()
+    start = len(full) - int(np.argmin(full[::-1])) if not full.all() else 0  # the latest unbroken stretch ending at the edge
+    return block.iloc[start:].to_numpy(float), edge
+
+
+def _var_estimate(frame: pd.DataFrame, names: Sequence[str], lags: int) -> tuple[np.ndarray, np.ndarray, pd.Period]:
+    """A VAR(``lags``) of ``names`` with a constant, by least squares on ``_var_block``'s months: the coefficients
+    (rows: the constant, then each lag's series), the residuals' covariance, and the balanced edge."""
+    y, edge = _var_block(frame, names)
+    k, n = len(names), len(y)
+    if n - lags <= k * lags + 1 + 2:
+        raise SpecificationError(f"too few months in which {', '.join(names)} all have values for a VAR({lags}) ({n})")
+    X = np.column_stack([np.ones(n - lags)] + [y[lags - j - 1:n - j - 1] for j in range(lags)])
+    beta, *_ = np.linalg.lstsq(X, y[lags:], rcond=None)
+    resid = y[lags:] - X @ beta
+    return beta, resid.T @ resid / max(n - lags - X.shape[1], 1), edge
+
+
+def _var_edge(data: Dataset, lags: int, through: pd.Period, names: Sequence[str],
+              held: Mapping[str, Any] | None = None) -> tuple[pd.DataFrame, list[tuple[str, pd.Period]], np.ndarray]:
     """The missing values at the end of ``names`` through ``through`` from a VAR(``lags``) of the series together, and
     the covariance of their errors (as ``_fill_errors``): the expected value of each missing month given the history
     to the last month every series has (the balanced edge) and every figure published after it, the VAR's
@@ -421,17 +547,17 @@ def _var_edge(data: Dataset, lags: int, through: pd.Period, names: Sequence[str]
     out = frame.reindex(pd.period_range(frame.index[0], max(through, frame.index[-1]), freq=frame.index.freq, name=frame.index.name))
     if edge >= through:
         return out, [], np.zeros((0, 0))
-    block = frame.loc[:edge, names]
-    full = block.notna().all(axis=1).to_numpy()
-    start = len(full) - int(np.argmin(full[::-1])) if not full.all() else 0  # the latest unbroken stretch ending at the edge
-    y = block.iloc[start:].to_numpy(float)
-    k, n = len(names), len(y)
-    if n - lags <= k * lags + 1 + 2:
-        raise SpecificationError(f"too few months in which {', '.join(names)} all have values for a VAR({lags}) ({n})")
-    X = np.column_stack([np.ones(n - lags)] + [y[lags - j - 1:n - j - 1] for j in range(lags)])
-    beta, *_ = np.linalg.lstsq(X, y[lags:], rcond=None)
-    resid = y[lags:] - X @ beta
-    sigma = resid.T @ resid / max(n - lags - X.shape[1], 1)
+    k = len(names)
+    if held is not None:  # the VAR as estimated when it was held (``_fill_models``), started from the data's history
+        if list(held["names"]) != names:
+            raise SpecificationError(f"the held VAR is of {', '.join(held['names'])}, not {', '.join(names)}")
+        beta, sigma = np.asarray(held["coefficients"], dtype=float), np.asarray(held["covariance"], dtype=float)
+        y, _ = _var_block(frame, names)
+        if len(y) < lags:
+            raise SpecificationError(f"fewer than {lags} months in which {', '.join(names)} all have values to start the held VAR from")
+    else:
+        beta, sigma, _ = _var_estimate(frame, names, lags)
+        y, _ = _var_block(frame, names)
     coefs = [beta[1 + j * k:1 + (j + 1) * k].T for j in range(lags)]  # A_j: y_t = c + sum A_j y_{t-j}
     steps = (through - edge).n
     history = [row for row in y[-lags:]]
@@ -930,18 +1056,27 @@ class Bridge:
 
     def _indicators(self, high: Dataset) -> list[str]:
         """The monthly series the formula names."""
-        import re
+        return _named(self.formula, high.names)
 
-        return [n for n in high.names if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w(])", self.formula)]
-
-    def _fill(self, high: Dataset, through: Any) -> Dataset:
-        """The monthly data with the missing months through ``through`` forecast, as ``fill`` says."""
+    def _fill(self, high: Dataset, through: Any, held: Mapping[str, Any] | None = None) -> Dataset:
+        """The monthly data with the missing months through ``through`` forecast, as ``fill`` says; with ``held`` (fill
+        models from ``_fill_models``), by those models instead of ones estimated on these data."""
         if self.fill == "var":
-            return fill_edge_var(high, self.fill_lags, through=through, names=self._indicators(high))
-        return fill_edge(high, self.fill_lags, through=through)
+            if held is None:
+                return fill_edge_var(high, self.fill_lags, through=through, names=self._indicators(high))
+            from .data import Dataset
 
-    def _fill_text(self) -> str:
-        return f"VAR({self.fill_lags}) of the indicators, given the figures out" if self.fill == "var" else f"AR({self.fill_lags})"
+            index = _time_index(high)
+            end = pd.Period(str(through), freq=index.freq) if through is not None else index[-1]
+            frame, _, _ = _var_edge(high, self.fill_lags, end, self._indicators(high), held)
+            filled = Dataset(frame, high.axes, high.variables, None, high.meta)
+            others = [n for n in high.names if n not in self._indicators(high)]
+            return fill_edge(filled, self.fill_lags, through=end, names=others) if others else filled
+        return _fill_ar(high, self.fill_lags, through, held=held["coefficients"] if held is not None else None)
+
+    def _fill_text(self, held: bool = False) -> str:
+        text = f"VAR({self.fill_lags}) of the indicators, given the figures out" if self.fill == "var" else f"AR({self.fill_lags})"
+        return text + (", coefficients held from the fit" if held else "")
 
     def _quarterly(self, low: Dataset, high: Dataset, through: Any = None) -> Dataset:
         filled = self._fill(high, through) if through is not None else high
@@ -992,8 +1127,11 @@ class Bridge:
         if span is not None or low.meta.sample is not None:  # a historical fit: its nowcasts start after this quarter
             rows = np.asarray(data.sample_mask(span), dtype=bool)
             last = str(pd.PeriodIndex(data.frame.index)[np.flatnonzero(rows)[-1]]) if rows.any() else None
+        # how the series the formula names were made, and the fill models on these indicators, for a frozen refresh
+        record = {"transformations": transformations_of([*_named(self.formula, low.names), *self._indicators(high)], low, high),
+                  "fill_models": _fill_models(high, self.fill, self.fill_lags, self._indicators(high))}
         if self.mask is None:
-            return FittedBridge(self, Equation(self.formula).fit(data, method=self.method or OLS(), span=span), sample_end=last)
+            return FittedBridge(self, Equation(self.formula).fit(data, method=self.method or OLS(), span=span), sample_end=last, **record)
         from .data import Dataset
         from .nowcast_masks import mask_ranges, masked_rows
 
@@ -1002,7 +1140,7 @@ class Bridge:
         frame[MASK_COLUMN] = hit.astype(float)
         data = Dataset.from_frame(frame, variables=data.variables)
         fit = Equation(self.formula).fit(data, method=self.method or OLS(), span=span, where=f"{MASK_COLUMN} == 0")
-        return FittedBridge(self, fit, tuple(str(p) for p in data.frame.index[hit]), sample_end=last)
+        return FittedBridge(self, fit, tuple(str(p) for p in data.frame.index[hit]), sample_end=last, **record)
 
 
 @dataclass(frozen=True, eq=False)
@@ -1013,6 +1151,9 @@ class FittedBridge:
     equation: Any  # FittedEquation on the quarterly averages
     masked: tuple[str, ...] = ()  # the quarters the mask left out of the estimation sample
     sample_end: str | None = None  # the last quarter of an active sample or span the fit was made on (None: all quarters)
+    transformations: Mapping[str, str] | None = None  # how each series the formula names was made (None: not recorded)
+    fill_models: Mapping[str, Any] | None = None  # the fill's AR (or VAR) models as estimated on the fit's indicators
+    fills_held: bool = False  # True: the missing months are forecast by ``fill_models``, not re-estimated on each day's data
 
     update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see UPDATE_POLICIES
 
@@ -1023,19 +1164,70 @@ class FittedBridge:
 
     @property
     def parameter_fingerprint(self) -> str:
-        """A short hash of the equation's estimated coefficients: the same while they are held (``update``)."""
-        return parameter_fingerprint(self.equation.params)
+        """A short hash of the equation's estimated coefficients, and of the fill models' when they are held
+        (``fills_held``): the same while they are held (``update``)."""
+        params = pd.Series(self.equation.params.as_dict() if hasattr(self.equation.params, "as_dict") else self.equation.params,
+                           dtype=float)
+        if self.fills_held and self.fill_models is not None:
+            held = self.fill_models
+            names = list(held["names"])
+            extra = {}
+            if held["fill"] == "var":
+                for i, row in enumerate(np.asarray(held["coefficients"], float)):
+                    extra.update({f"fill VAR[{i}] {n}": v for n, v in zip(names, row)})
+            else:
+                for n in names:
+                    extra.update({f"fill AR {n}[{j}]": v for j, v in enumerate(held["coefficients"][n])})
+            cov = np.asarray(held["covariance"], float)
+            extra.update({f"fill shocks {a},{b}": cov[i, j] for i, a in enumerate(names) for j, b in enumerate(names) if j >= i})
+            params = pd.concat([params, pd.Series(extra, dtype=float)])
+        return parameter_fingerprint(params)
 
-    def update(self, low: Dataset, high: Dataset, *, as_of: Any = None, refit: bool = False) -> FittedBridge:
-        """This bridge equation for newer data (as known on ``as_of``, a day, when given). With ``refit=False`` (frozen
-        parameters) it is this fit itself: a bridge equation's nowcasts take the data as arguments, so its coefficients
-        are held by nowcasting with it; the autoregressions (or VAR) that fill the missing months are estimated on the
-        data each nowcast is given, as part of reading them. ``refit=True``: a new fit of the same specification on the
-        data (``spec.fit``); this one is unchanged."""
-        if not refit:
+    def update(self, low: Dataset, high: Dataset, *, as_of: Any = None, refit: bool = False, freeze_fills: bool = False) -> FittedBridge:
+        """This bridge equation for newer data (as known on ``as_of``, a day, when given).
+
+        With ``refit=False`` (frozen parameters) it is this fit itself: a bridge equation's nowcasts take the data as
+        arguments, so its coefficients are held by nowcasting with it. The autoregressions (or VAR) that fill the
+        missing months are by default estimated on the data each nowcast is given, as part of reading them;
+        ``freeze_fills=True`` holds them too, as estimated on the indicators the fit was given (``fill_models``), and
+        their coefficients join ``parameter_fingerprint``. A fit whose fills are held keeps them held.
+        ``refit=True``: a new fit of the same specification on the data (``spec.fit``), its own fill models held with
+        ``freeze_fills``; this one is unchanged."""
+        if refit:
+            low, high = updated_data(low, high, as_of)
+            fresh = self.spec.fit(low, high)
+            return fresh.update(low, high, freeze_fills=True) if freeze_fills else fresh
+        if not freeze_fills or self.fills_held:
             return self
-        low, high = updated_data(low, high, as_of)
-        return self.spec.fit(low, high)
+        if self.fill_models is None:
+            raise SpecificationError("this bridge equation has no fill models to hold: its indicators were too short to "
+                                     "estimate them on, or it was fitted before they were recorded; fit it again")
+        return replace(self, fills_held=True)
+
+    def _held(self) -> Mapping[str, Any] | None:
+        return self.fill_models if self.fills_held else None
+
+    def _fill(self, high: Dataset, through: Any) -> Dataset:
+        """The monthly data with the missing months through ``through`` forecast: by held fill models or afresh."""
+        return self.spec._fill(high, through, self._held())
+
+    def fill_cells(self, low: Dataset, high: Dataset, through: Any = None) -> pd.DataFrame:
+        """Which indicator months the nowcast of the quarters through ``through`` (as ``nowcast``) fills in, because
+        they were not yet published in ``high``: one row per cell, with the series, the month, the value filled in
+        and how it was made (the fill's AR or VAR model, estimated on these data or held). These values are forecasts,
+        never figures: the news counts only months published (``news``)."""
+        low, high, _ = self._historical(low, high, through)
+        _, _, month = self._edge(low, high, through)
+        filled = self._fill(high, month).frame
+        how = f"{self.spec._fill_text()} forecast" + (", coefficients held from the fit" if self.fills_held else "")
+        rows = []
+        for name in self.spec._indicators(high):
+            known = high.frame[name].reindex(filled.index)
+            last = high.frame[name].last_valid_index()
+            for period in filled.index[(filled.index <= month) & known.isna().to_numpy() & filled[name].notna().to_numpy()]:
+                if last is not None and period > last:
+                    rows.append({"series": name, "period": str(period), "value": float(filled.at[period, name]), "how": how})
+        return pd.DataFrame(rows, columns=["series", "period", "value", "how"])
 
     @property
     def params(self) -> Any:
@@ -1071,7 +1263,7 @@ class FittedBridge:
         the series' ``attrs["nowcast"]`` says so. For a strict real-time exercise give data as of a day (``as_of``)."""
         low, high, note = self._historical(low, high, through)
         start, end, month = self._edge(low, high, through)
-        data = self.spec._quarterly(low, high, through=month)
+        data = self.spec._combine(low, self._fill(high, month))
         forecast = self.equation.forecast(data, (str(start), str(end)))
         out = forecast["forecast"].rename(self._label())
         if note:
@@ -1098,14 +1290,14 @@ class FittedBridge:
         low, high, note = self._historical(low, high, through)
         start, end, month = self._edge(low, high, through)
         span = (str(start), str(end))
-        filled = self.spec._fill(high, month)
+        filled = self._fill(high, month)
         forecast = self.equation.forecast(self.spec._combine(low, filled), span)
         point, variance = forecast["forecast"], forecast["se"].astype(float) ** 2
         used = [n for n in high.names if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w(])", self.spec.formula)]
         if self.spec.fill == "var":
-            _, cells, cov = _var_edge(high, self.spec.fill_lags, month, used)
+            _, cells, cov = _var_edge(high, self.spec.fill_lags, month, used, self._held())
         else:
-            cells, cov = _fill_errors(high, self.spec.fill_lags, month, used)
+            cells, cov = _fill_errors(high, self.spec.fill_lags, month, used, self._held())
         if cells:
             grads = np.zeros((len(point), len(cells)))
             for j, (name, period) in enumerate(cells):
@@ -1118,7 +1310,7 @@ class FittedBridge:
                                                         span)["forecast"].to_numpy(float))
                 grads[:, j] = (moved[0] - moved[1]) / (2 * step)
             variance = variance + np.einsum("ij,jk,ik->i", grads, cov, grads)
-        source = (f"the equation's forecast error, and {len(cells)} missing indicator month(s) filled by {self.spec._fill_text()} "
+        source = (f"the equation's forecast error, and {len(cells)} missing indicator month(s) filled by {self.spec._fill_text(self.fills_held)} "
                   "forecasts (delta method)") if cells else "the equation's forecast error (no months filled)"
         prov = density_provenance(self, source, coverage, nowcast=note)
         if prov is not None:  # the data nowcast from (cut to its day), which may be later than the data fitted on
@@ -1138,7 +1330,7 @@ class FittedBridge:
         """The nowcast of ``period`` (as ``nowcast(low, high, through=period)``), and the monthly data as completed."""
         low, high, _ = self._historical(low, high, period)
         start, end, month = self._edge(low, high, period)
-        filled = self.spec._fill(high, month)
+        filled = self._fill(high, month)
         forecast = self.equation.forecast(self.spec._combine(low, filled), (str(start), str(end)))["forecast"]
         index = pd.PeriodIndex([pd.Period(str(p), freq=period.freq) for p in forecast.index])
         return float(pd.Series(forecast.to_numpy(float), index=index)[period]), filled
@@ -1173,7 +1365,7 @@ class FittedBridge:
     def summary(self) -> Table:
         table = self.equation.summary()
         notes = [*table.notes, f"Bridge equation: indicators averaged within quarters ({self.spec.how}); missing months "
-                 f"forecast by {self.spec._fill_text()}"]
+                 f"forecast by {self.spec._fill_text(self.fills_held)}"]
         cut = cutoff_text(getattr(self.provenance, "vintage_request", None))
         if cut and cut not in notes:
             notes.append(cut)
@@ -1392,7 +1584,8 @@ class DynamicFactor:
             elif burn:
                 result = model.smooth(result.params)
         prov = with_backend(_provenance(self, high, month, quarter, caught, em_iterations, masked, low, burn, refined), run.record)
-        return FittedDynamicFactor(self, result, _with_nowcast_note(prov, low, high, self.quarterly), masked)
+        return FittedDynamicFactor(self, result, _with_nowcast_note(prov, low, high, self.quarterly), masked,
+                                   transformations_of([*self.monthly, *self.quarterly], high, low))
 
 
 
@@ -1451,6 +1644,7 @@ class FittedDynamicFactor(BackendResult):
     result: Any  # statsmodels DynamicFactorMQResults
     provenance: Any = None
     masked: pd.DataFrame | None = None  # the values set to missing (series, period, value, reason); None: no mask or outlier rule
+    transformations: Mapping[str, str] | None = None  # how each series was made when the parameters were estimated (None: not recorded)
 
     needs_backend: ClassVar[bool] = True  # nowcasts and news call statsmodels' DynamicFactorMQResults: kept when pickled; projects recompute it
     update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see UPDATE_POLICIES
@@ -1572,7 +1766,7 @@ class FittedDynamicFactor(BackendResult):
         prov = with_backend(_provenance(self.spec, high, month, quarter, caught, iterations, masked, low, burn), run.record)
         prov = replace(prov, method={**prov.method, "parameters": f"estimated on {old.sample[0]} to {old.sample[1]}, not re-estimated"},
                        converged=old.converged)
-        return FittedDynamicFactor(self.spec, result, _with_nowcast_note(prov, low, high, self.spec.quarterly), masked)
+        return FittedDynamicFactor(self.spec, result, _with_nowcast_note(prov, low, high, self.spec.quarterly), masked, self.transformations)
 
     def news(self, previous: FittedDynamicFactor, variable: str, period: Any = None) -> News:
         """How the new figures in this model's data, compared with ``previous`` (an earlier ``update``), moved the

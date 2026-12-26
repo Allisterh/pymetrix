@@ -138,6 +138,26 @@ Lags of 1 or more give the same results as before.
   `save`) were held this way; a plugin's dialog could mark its own step, but its call typed as code ran on opening.
 
 
+- **Approved weights, fill reasons, transformation fingerprints and held fill models in nowcast refreshes** (#27,
+  #26). `nowcast_refresh(..., weights={"dfm": 0.6, "bridge": 0.4})` (or a `[weights]` table in the specification)
+  adds a row named `combined`: the models' nowcasts weighted as approved, the same weights at every refresh, never
+  rescaled; weights that miss a model, name another, are negative or do not sum to one are refused
+  (`NowcastRefreshError`, now with a `code`: "weights", "transformations", "fills" or "specification"). Its change
+  splits as the models' do, each part the weighted sum of theirs, and a change of weights shows in its `parameters`.
+  Each row says which indicator months were filled in because they were not yet published, and how (`fills`; the
+  result's `fills` table and `<store>_fills.csv`, with a `counted as news` column that is always false), and carries
+  a `transformation fingerprint` of how its series were made (`transformations_of`, `transformation_fingerprint`).
+  Fitted bridge equations, factor models and MIDAS models record their series' transformations
+  (`.transformations`), and a frozen refresh refuses a fit made on series transformed otherwise. A bridge equation
+  can hold the models that fill its missing months too: `FittedBridge.update(..., freeze_fills=True)`, or
+  `nowcast_refresh(..., update_policy="frozen", freeze_fills=True)`; their coefficients then join its
+  `parameter_fingerprint`. The default stays re-estimating the fill on each day's data, so frozen refreshes give the
+  numbers they gave. `FittedBridge.fill_cells` lists the months a nowcast fills in. Stores gain three columns. An
+  example, `examples/nowcasting/information_sets.py`, runs three within-quarter GDP information sets against twelve
+  monthly inflation horizons on simulated data; [Monthly drivers and production refreshes](docs/tutorials/monthly-drivers-and-refreshes.md)
+  says how to interpolate monthly drivers without breaking the quarter's endpoint rules, and what stays the
+  institution's to decide.
+
 - **Nowcast refreshes with frozen parameters** (#27). `nowcast_refresh(..., update_policy="frozen", fitted={"dfm":
   fit, ...})` (or `update_policy = "frozen"` in the specification) holds each model's estimated parameters instead of
   re-estimating it: a factor model's Kalman filter runs on the day's data with them, so its state and nowcast move

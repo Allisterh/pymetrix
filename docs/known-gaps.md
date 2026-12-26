@@ -455,13 +455,17 @@ an audit of the nowcasting workflow against central-bank practice):
   equation's revisions are by series, not by figure. Component bridges still split a non-factor component's change
   into new data and re-estimation only.
 - **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
-  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, but a bridge equation's fill (the
-  autoregressions or VAR that forecast its missing months) is still estimated on each day's data, as part of reading
-  them: freezing those too would need the fill's coefficients kept with the fit. The refresh has no ensemble, so no
-  approved combination weights to hold (`nowcast.combine` takes weights as given); the command line cannot hold
-  parameters (fitted models are Python objects); and the transformations are recorded (provenance
-  `transformations`), not checked against those the fit was made with. The `parameters` part of the change reads
-  the previous day's data as known today, so a source without vintages folds its revisions to that day's figures into it.
+  hold a factor model's, bridge equation's or MIDAS model's estimated parameters. A bridge equation's fill (the
+  autoregressions or VAR that forecast its missing months) is still estimated on each day's data by default; it is
+  held only when asked (`freeze_fills=True`), as estimated on the data the fit was given. A fit made before fill
+  models and transformations were recorded cannot hold its fill and is not checked for its transformations. The
+  combined row's standard error is the weighted sum of the models' (their errors taken as perfectly correlated, an
+  upper bound), and its band is normal around it; the weights are the caller's (no weights are estimated, and
+  `nowcast.combine` is not used, since it rescales). A factor model's filled months are listed without values (they
+  are its Kalman filter's). The command line cannot hold parameters or pass weights other than the specification's
+  (fitted models are Python objects). The `parameters` part of the change reads the previous day's data as known
+  today, so a source without vintages folds its revisions to that day's figures into it. A MIDAS refresh stores a
+  row for every quarter it has a fitted value for, published ones included, without news for those.
 - **Fat tails after the pandemic.** Masks and the outlier rule set values to missing; there are no fat-tailed or
   stochastic-volatility idiosyncratic errors, and no dummies in the factor model. A bridge equation's or MIDAS
   model's mask leaves quarters out of the sample but keeps their values as lags.

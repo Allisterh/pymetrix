@@ -17,7 +17,7 @@ least squares.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -120,7 +120,9 @@ class MIDAS:
         method = {"type": "MIDAS", "weights": self.weights, **({"mask": self.mask} if self.mask is not None else {})}
         prov = provenance_for(self, low, [target], fitted.resid.index, used, caught, method, converged, span=span)
         vintages = {**prov.data_vintages, **{n: high.variables[n].vintage for n in names if n in high.variables}}  # indicators too
-        return replace(fitted, provenance=replace(prov, data_vintages=vintages))
+        from .nowcast import transformations_of
+
+        return replace(fitted, provenance=replace(prov, data_vintages=vintages), transformations=transformations_of([target, *names], low, high))
 
     def _fit(self, low: Dataset, high: Dataset, span: tuple[Any, Any] | None = None) -> FittedMIDAS:
         target, names, intercept = self._parts()
@@ -225,6 +227,7 @@ class FittedMIDAS:
     fitted: pd.Series
     stats: dict[str, float] = field(default_factory=dict)
     provenance: Any = None
+    transformations: Mapping[str, str] | None = None  # how each series was made when the parameters were estimated (None: not recorded)
 
     update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see pymetrix.nowcast.UPDATE_POLICIES
 
