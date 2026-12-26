@@ -267,7 +267,7 @@ def test_density_by_hand(density):
     assert set(a["nbt"]["density"]) == {"skewt"}
     assert all(0 <= p <= 1 for p in a["nbt"]["pit"] if p is not None)
     script = density["script"]
-    assert "cal_now = nbt.as_backtest().density_calibration(interval=[0.0, 1.0], draws=99)" in script, script
+    assert "cal_now = nbt.as_backtest().density_calibration(draws=99)" in script, script
 
 
 def test_the_skewed_ts_degrees_of_freedom_never_warn():
@@ -323,7 +323,7 @@ def test_a_reopened_projects_saved_results_keep_the_nowcast_backtests_code(densi
     saved = project.save_project(density["session"], tmp_path / "cached.pymx", as_copy=True)
     opened = project.load_project(saved, trust=True)
     lines = [line for line in opened.script().splitlines() if line.startswith(("cal_now =", "wcrps_now ="))]
-    assert lines == ["cal_now = nbt.as_backtest().density_calibration(interval=[0.0, 1.0], draws=99)",
+    assert lines == ["cal_now = nbt.as_backtest().density_calibration(draws=99)",
                      "wcrps_now = nbt.as_backtest().weighted_accuracy()"], lines
     code = lambda script: [line for line in script.splitlines() if not line.startswith("#")]  # noqa: E731 - notes aside
     assert code(opened.script()) == code(density["script"])

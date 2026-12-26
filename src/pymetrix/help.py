@@ -870,12 +870,16 @@ add_topic("systems", "Systems of equations: SUR and 3SLS", """
 add_topic("panel-data", "Panel data estimators", """
     Panels follow many entities over time.
 
-    - Fixed effects (fe() terms) remove each entity's mean.
+    - Fixed effects (fe() terms) remove each entity's mean. FixedEffects gives the same coefficients through
+      linearmodels' PanelOLS, with time effects if asked, and adds Driscoll and Kraay's covariance (cov='hac',
+      hac_lags periods): the scores are summed over entities each period, so the errors may be correlated across
+      entities and over time.
     - Random effects treat entity effects as random and uncorrelated with the regressors (test with Hausman).
     - First differences remove fixed effects by differencing.
     - The between estimator uses entity means.
     - Fama-MacBeth averages period-by-period cross-section regressions.
-    """, ("Wooldridge, J. M. (2010). Econometric Analysis of Cross Section and Panel Data, 2nd ed., chapter 10, \"Basic linear unobserved effects panel data models\". MIT Press.",))
+    """, ("Wooldridge, J. M. (2010). Econometric Analysis of Cross Section and Panel Data, 2nd ed., chapter 10, \"Basic linear unobserved effects panel data models\". MIT Press.",
+          "Driscoll, J. C. and Kraay, A. C. (1998). Consistent covariance matrix estimation with spatially dependent panel data. Review of Economics and Statistics 80(4), 549-560. doi:10.1162/003465398557825"))
 add_topic("panel-data-tools", "Working with panel data", """
     A panel holds the same series for several entities (countries, firms, sectors) over
     time. PyMetrix keeps it in long form, one row per entity and period, indexed by a
@@ -3401,7 +3405,12 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     (bootstrap="block", 999 draws) re-estimates every regression on resampled blocks of periods, giving bands for the
     coefficients, the quantiles and, for one period, the tail measures. Out of sample, gar.backtest(data, (first,
     last)) re-estimates at each origin and scores each forecast's whole distribution: its CRPS, log score and PIT,
-    and the share of outturns below the 5% quantile (about one in twenty when the tail is right).
+    and the share of outturns below the 5% quantile (about one in twenty when the tail is right). Its hit tests
+    (bt.quantile_hits(), the backtest window's Hit tests, or Forecast → Evaluate → Quantile hit tests…) count, for
+    each quantile and horizon, the outturns below it (above it for a quantile above the median), with Kupiec's test
+    of their share and Engle and Manganelli's dynamic quantile test of whether they can be predicted from their own
+    past and the quantile. With a few dozen forecasts only a handful of hits are expected at 5%, so neither test has
+    much power; beyond one step ahead the hits overlap and the dynamic quantile test rejects too often.
 
     On a panel (countries by quarter), the coefficients are common and each country has its own intercept at each
     quantile, its fixed effect, as in the IMF's panel growth at risk (Adrian, Grinberg, Liang and Malik). By default
@@ -3414,6 +3423,37 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     gar.by_entity(4) for every country at once, gar.fixed_effects(4) for the effects. The bootstrap draws the same
     blocks of quarters for every country, keeping the correlation across countries. Fitting the distributions takes
     about a tenth of a second for each country and quarter; workers= spreads the countries over processes.
+
+    What drives the tail? gar.contributions(4) splits each period's predicted quantile (the 5% one by default) into
+    each regressor's coefficient times its value, beside the intercept (a country's fixed effect on a panel);
+    centred=True measures each from its mean, and plot_contributions draws the bars. With financial conditions indices
+    as the regressors (Estimate → Factors → Financial conditions indices…), these are the IMF's bars of which group of
+    indicators moves the lower tail.
+
+    What if conditions tightened? A scenario holds the quantile regressions' coefficients, moves the conditions at one
+    period (the latest by default) and fits the distribution again: gar.scenario(shift={"nfci": 1}) adds to a
+    regressor, scale={"nfci": 0.5} multiplies it by 1.5 (the IMF tool's shock to a partition, X(1 + s), which moves an
+    index away from zero: it eases one below its mean), and set={"nfci": 2} replaces it, with a number, a value by
+    horizon ({1: 0.5, 4: 2}) or a series such as a forecast round's path, read at the period. Its risk() gives the
+    measures by horizon with the probability below a threshold (below=0: a contraction), change() the same less the
+    baseline (the conditions as they are), and plot() the two densities. covariance= ("sample": the regressors'
+    covariance; or standard deviations by name) with draws= adds correlated shocks around the scenario and pools the
+    draws' distributions as one mixture: the uncertainty about where conditions will be on top of the uncertainty
+    about growth given them; each draw is one more fit, about a tenth of a second per draw and horizon for the skewed
+    t. gar.scenarios({"tight": {"shift": {"nfci": 1}}, "easy": {"shift": {"nfci": -1}}}) runs several into a
+    scenario set compared with a baseline, whose Impact, Densities and policy brief read them (Estimate → VARs and local
+    projections → At-risk scenarios…, where "tight: nfci + 1; imf: nfci * 1.5; held: nfci = 0" types them).
+
+    Is the quantile regression better than the alternatives? gar.benchmark(data, ("2005Q1", "2019Q4")) backtests a
+    benchmark on the same target, predictors and horizons: kind="garch" (the default) is a regression of the target on
+    the predictors with skewed-t GARCH errors, whose distribution moves only in location and scale; kind="bvar-sv" a
+    VAR in the outcome and predictors with stochastic volatility (BVARSV), slow because every origin is a Gibbs run.
+    Both keep each forecast's simulated distribution; compare them with the model's backtest by
+    bt.compare(bench, "g", 1, loss="quantile", tau=0.05), the 5% quantile's tick loss (the tail), or loss="crps"
+    (Estimate → VARs and local projections → At-risk benchmark…). at_risk(..., bayes=True) estimates the quantile
+    regressions as Bayesian quantile regressions (BayesQuantile: the asymmetric Laplace likelihood, Kozumi and
+    Kobayashi's Gibbs sampler), whose posterior draws give the bands in place of a bootstrap: Bayesian under that
+    working likelihood, not frequentist intervals.
     """, ("Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923",
           "Azzalini, A. and Capitanio, A. (2003). Distributions generated by perturbation of symmetry with emphasis on a multivariate skew t-distribution. Journal of the Royal Statistical Society, Series B (Statistical Methodology) 65(2), 367-389. doi:10.1111/1467-9868.00391",
           "Canay, I. A. (2011). A simple approach to quantile regression for panel data. Econometrics Journal 14(3), 368-386. doi:10.1111/j.1368-423x.2011.00349.x",
@@ -3422,8 +3462,48 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
           "Koenker, R. and Ng, P. (2005). Inequality constrained quantile regression. Sankhyā 67(2), 418-440.",
           "López-Salido, D. and Loria, F. (2020). Inflation at risk. Finance and Economics Discussion Series 2020-013, Board of Governors of the Federal Reserve System. doi:10.17016/FEDS.2020.013",
           "Adrian, T., Grinberg, F., Liang, N. and Malik, S. (2018). The term structure of growth-at-risk. IMF Working Paper 18/180.",
-          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001"),
-          ("quantile-regression", "local-projections", "forecast-workflow"))
+          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001",
+          "Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. Journal of Derivatives 3(2), 73-84. doi:10.3905/jod.1995.407942",
+          "Engle, R. F. and Manganelli, S. (2004). CAViaR: conditional autoregressive value at risk by regression quantiles. Journal of Business and Economic Statistics 22(4), 367-381. doi:10.1198/073500104000000370"),
+          ("quantile-regression", "local-projections", "forecast-workflow", "financial-conditions"))
+add_topic("financial-conditions", "Financial conditions indices", """
+    A financial conditions index sums up many indicators (spreads, volatility, credit, house prices) in one number,
+    higher when conditions are tighter. Growth at risk conditions on such indices, and the IMF's methodology builds
+    them by partitions: the indicators are grouped by what they measure (the price of risk, leverage, external
+    conditions), and each group becomes one index, its first principal component (Estimate → Factors → Financial
+    conditions indices…; partitions(data, {"price_of_risk": [...], "leverage": [...]}) in code). Each index has mean 0
+    and standard deviation 1.
+
+    Indicators rarely start together. Rather than cut every group to its shortest series, the EM algorithm for
+    principal components fills the missing values (Stock and Watson): each starts at its series' mean, is replaced by
+    the first component's fit, and the component is recomputed until the filled values settle. An index then covers
+    every period with at least one of its series, and the Observed tab says how many lie behind each period: the early
+    periods rest on fewer series. A component's sign is arbitrary, so name a series each index rises with (a spread;
+    -name for one it falls with, such as equity returns), and it keeps its meaning from one vintage to the next.
+
+    On a panel each country's groups are reduced on its own data. Estimate → Factors → Global index… (global_index)
+    takes the first principal component of one index across the countries, the IMF's Global FCI. Add the indices to the
+    dataset (Data → Add results to dataset…, or fci.add_to(data)) and use them as regressors in Estimate → VARs and local projections → At risk…;
+    the Contributions tabs then split each period's tail quantile into what each index adds, beta_j(q) x_j,t, which
+    group drives the lower tail.
+
+    The IMF's other reduction, linear discriminant analysis (Method: LDA; method="lda", outcome="gdp"), weighs each
+    group's series to separate low-growth periods from the rest rather than to explain their variance. As the IMF's
+    tool forms them, a period is low when GDP's annualized growth over the next four quarters (Horizon) is below its 30%
+    quantile (Cutoff), each country's own on a panel; the Classes tab gives the threshold and the periods in each
+    class, and the index rises as a period looks more like the low ones. Because growth chose the weights, an LDA index
+    explains growth better in sample than it will out of sample: judge it by At risk's Backtest, not its fit.
+
+    An index in the style of the Chicago Fed's NFCI is a dynamic factor of many indicators instead: in Estimate →
+    Mixed frequency → Dynamic factor model (nowcasting)…, give the monthly indicators, one factor and Keep each
+    series' full history (under Advanced settings), so that the months before an indicator starts are missing rather than cut; the Factors
+    tab is the index. The adjusted form (the ANFCI) first regresses each indicator on current activity and inflation
+    and takes the factor of the residuals, so that it measures conditions beyond the state of the economy. The task
+    page Build a financial conditions index takes all of this step by step.
+    """, ("Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001",
+          "Stock, J. H. and Watson, M. W. (2002). Macroeconomic forecasting using diffusion indexes. Journal of Business and Economic Statistics 20(2), 147-162. doi:10.1198/073500102317351921",
+          "Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923"),
+          ("at-risk", "factor-analysis", "nowcasting"))
 add_topic("panel-var", "Panel VARs", """
     A panel VAR fits one VAR to many entities (firms, countries, regions), each with its own fixed effect. With few
     periods per entity, demeaning biases the lags towards zero (Nickell), so the standard estimator transforms each

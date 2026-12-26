@@ -98,7 +98,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Panel estimators (linearmodels, `[panel]`): random effects, between, first differences, Fama-MacBeth, Hausman | `RandomEffects`, `compare(fe, re, test="hausman")` | stable | *Panel data estimators* |
+| Panel estimators (linearmodels, `[panel]`): fixed effects with Driscoll-Kraay errors, random effects, between, first differences, Fama-MacBeth, Hausman | `FixedEffects(cov="hac", hac_lags=8)`, `RandomEffects`, `compare(fe, re, test="hausman")` | stable | *Panel data estimators* |
 | Dynamic panel GMM: Arellano-Bond and Blundell-Bond | `method=ArellanoBond(...)` | experimental | *Dynamic panels: Arellano-Bond and system GMM* |
 | Interactive fixed effects (Bai 2009) | `interactive_fe` | experimental | *Interactive fixed effects* |
 | Limited dependent variables: negative binomial, ZIP, ordered, multinomial, Tobit, Heckman | `ML` families | stable | *Maximum likelihood* |
@@ -147,7 +147,8 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Proxy SVARs (external instruments) | `var.proxy_svar` | beta | *Proxy SVARs* |
 | Panel VARs (GMM on forward orthogonal deviations) | `VAR(..., by=entity)` | beta | *Panel VARs* |
 | Local projections, smooth local projections, LP-IV | `LocalProjection`, `fit_smooth`, `instruments=` | beta | *Local projections* |
-| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests; panels with fixed effects (dummies, Koenker's penalty, Canay's two-step) | `at_risk`; Estimate → VARs and local projections → At risk… | beta | *At risk* |
+| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests; panels with fixed effects (dummies, Koenker's penalty, Canay's two-step); each regressor's contribution to the tail; scenarios with the coefficients held and correlated shocks pooled as a mixture; GARCH and BVAR-SV benchmarks backtested alike and compared on the quantile score; Bayesian quantile regressions with posterior bands | `at_risk`, `AtRisk.scenario`, `AtRisk.scenarios`, `AtRisk.benchmark`, `BayesQuantile`; Estimate → VARs and local projections → At risk…, At-risk scenarios…, At-risk benchmark… | beta | *At risk* |
+| Financial conditions indices: the IMF's partitions (each group's first principal component, or its first linear discriminant between low-growth periods and the rest; late series filled by EM, signs set by a named series) and a global index across countries | `partitions`, `global_index`; Estimate → Factors → Financial conditions indices…, Global index… | beta | *Financial conditions indices* |
 | State space written as equations; unobserved components | `StateSpace` | beta | *State space and the Kalman filter* |
 | Filters: HP (and one-sided), Baxter-King, Christiano-Fitzgerald, Hamilton | `ds.filter(...)` | stable | *Trend-cycle filters* |
 | Seasonal adjustment: STL, classical, X-13ARIMA-SEATS and TRAMO-SEATS (plugin), calendar regressors | `ds.seasonal_adjust(...)` | beta | *Seasonal adjustment and calendar effects* |
@@ -348,7 +349,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Plugins: a template and a public surface; Extension API 1.23 (1.3 to 1.23 the newest, may still change) | `pymetrix.extension`, `pymetrix-new-plugin` | beta | [guide](guide.md#plugins-extension-api-v1) |
+| Plugins: a template and a public surface; Extension API 1.24 (1.3 to 1.24 the newest, may still change) | `pymetrix.extension`, `pymetrix-new-plugin` | beta | [guide](guide.md#plugins-extension-api-v1) |
 | Plugin management: status, enable or disable, a question before a plugin first runs | Help → Plugins… | beta | [guide](guide.md#plugins-extension-api-v1) |
 | Your own estimators and solvers | `pymetrix.plugins.register` | beta | *Writing your own estimator or solver* |
 | The translation framework for another language's programs | `pymetrix.translation` | beta | *Writing a translator for another language* |

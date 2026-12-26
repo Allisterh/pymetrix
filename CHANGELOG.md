@@ -4,7 +4,135 @@
 
 ### Added
 
-- **Functions and recorded calls carry a maturity tier, as classes do** (extension API 1.23, additive).
+- **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
+- **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
+  chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
+  saved), and Word, Excel and HTML reports draw them as a line above each group's first row. Without groups, the chart
+  and its tables now also draw a line above the composite, which sat straight under the indicators. Only the pictures
+  and report tables change; no number does. The app's window still shows its tables without colours or lines
+  (docs/known-gaps.md).
+- **Hit tests of an at-risk backtest in the app.** `Backtest.quantile_hits(variables=None, quantiles=None, lags=4)`
+  tests the quantiles an at-risk backtest keeps, by variable, horizon and quantile: the hits (outturns below a
+  quantile at or below the median, above one above it, whose tail has probability 1 - q), Kupiec's proportion-of-
+  failures test and Engle and Manganelli's dynamic quantile test, as `pymetrix.stats.kupiec` and `dynamic_quantile`
+  compute them. The at-risk backtest's window has a **Hit tests** tab, and **Forecast → Evaluate → Quantile hit
+  tests…** chooses the quantiles and lags, recorded as `hit_tests = atrisk_backtest.quantile_hits(quantiles=[0.05],
+  lags=1)`; the At risk help says how to read them. They were functions only (docs/known-gaps.md). No result changes.
+- **A backtest scored against a chosen release.** `backtest(..., vintages=..., outcomes=)` takes the release each
+  forecast is scored against, as `ForecastStore.scores` does: `"first"` (each period's first release, from the
+  origins' vintages in order), `"latest"` (the data, as before) or a fixed maturity `k` (its k-th release). A target
+  whose chosen release is not in the vintages (one after the last origin, or not yet released k times) is not scored
+  and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
+  `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
+  as the nowcast backtest has. By default nothing changes.
+- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
+
+  a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
+  numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
+  Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
+  yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
+  (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
+  Smets and Wouters (2007) against Dynare, and, in part, Haldane and McMahon's (2018) readability grades and survey
+  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
+  Attitudes Survey), and Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
+  the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the
+  Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
+  data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
+  each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
+  published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the
+  rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
+  coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
+  the paper's.
+- **Fixed effects with Driscoll-Kraay standard errors.** `FixedEffects` (linearmodels' PanelOLS, in the
+  `[panel]` extra) estimates entity fixed effects, and time effects with `time_effects=True`. Its `cov="hac"` with
+  `hac_lags` periods is Driscoll and Kraay's (1998) covariance, robust to correlation across entities and over time;
+  clustering by entity, time or both is also offered. The coefficients equal those of OLS with `fe()` terms; the
+  standard errors match R's sandwich `vcovPL` and linearmodels.
+- **Johansen tests with centred seasonal dummies and a restricted constant.** `johansen(..., seasons=4,
+  first_season=0, restricted_constant=True)` (and `Dataset.johansen`) include centred seasonal dummies and put the
+  constant inside the cointegrating relations (case 2), with Osterwald-Lenum's (1992) Table 1* critical values for
+  that case (up to 11 variables). `VECM(..., rank_test_terms=True)` chooses the rank with the model's seasonal dummies
+  and, for `deterministic="ci"`, the restricted constant in the test. The Johansen dialog gets a "restricted
+  constant" choice and the seasonal fields; the VECM dialog a checkbox. pymetrix computes these statistics itself;
+  they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
+  results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
+  an unrestricted constant unless `rank_test_terms=True`).
+- **Fiscal-year labels and the year a plain fiscal year is named by.** A time column of fiscal years written as
+  `2022-23`, `2022/23`, `2022/2023` or `FY2022/23` is read at a fiscal frequency (`Y-JUN`, `Y-MAR`, `Y-SEP`) as the
+  years it names; before, such labels were refused (or, for `2000-01, 2001-02...`, read as January and February at
+  `Y-JUN`, a year early). `Dataset.read`, `read_csv`, `read_excel`, `Dataset.from_frame`
+  and `to_periods` take `fiscal_label="start"` for files that name a fiscal year by the calendar year it starts in, as
+  the IMF's databases do for years ending by June; the default, `"end"` (pandas' naming), is unchanged. File → Load
+  data… gets Fiscal years named by, and offers April-March (`Y-MAR`) and October-September (`Y-SEP`) years beside
+  July-June, as do File → New dataset… and Convert frequency. Labels at calendar years (`Y`) are refused with the
+  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example. A
+  chain-linking reference year may now also be written `FY2020/21`.
+
+- **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
+  `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first
+  linear discriminant between low-growth periods and the rest, as the IMF's growth-at-risk tool does: low when the
+  outcome's annualized growth over the next `horizon` periods (4) is below its `cutoff` quantile (0.3), each country's
+  own on a panel. `Partitions.classes` gives each group's threshold and class sizes, and the dialog (Estimate → Factors
+  → Financial conditions indices…) gains Method, Outcome, Horizon and Cutoff, with Separation and Classes tabs. The
+  weekly live-providers workflow gains a replications group, which rebuilds Adrian, Boyarchenko and Giannone's growth
+  at risk and López-Salido and Loria's inflation at risk from FRED and the Federal Reserve Board's data and checks
+  the papers' findings (docs/validation.md records a run).
+- **At-risk benchmarks and Bayesian quantile regression (growth at risk, phase 6).** `AtRisk.benchmark(data, origins,
+  kind=)` backtests a benchmark on the model's target, predictors and horizons: `"garch"`, a location-scale regression
+  with skewed-t GARCH errors whose predictive distribution is simulated, or `"bvar-sv"`, a BVAR with stochastic
+  volatility re-estimated at each origin. `FittedBVARSV` gains `predictive_draws` (paths with the volatilities carried
+  on along their random walks) and `predictive`, and `BVARSV` a `backtest`. Forecasts from draws are kept as
+  `pymetrix.stats.predictive.Empirical`. `Backtest.losses` and `compare` take `loss="quantile"` (the tick loss of the
+  `tau` quantile), the test of an at-risk forecast's tail. `BayesQuantile` is Bayesian quantile regression
+  (asymmetric Laplace, Kozumi and Kobayashi's Gibbs sampler, bayesQR's prior), a method of any linear equation, and
+  `at_risk(..., bayes=True)` uses it, with bands from the posterior. Dialogs: Estimate → VARs and local projections →
+  At-risk benchmark…; Bayesian quantile regressions under Advanced in At risk….
+- **At-risk scenarios (growth at risk, phase 5).** `AtRisk.scenario(shift=, scale=, set=)` holds the quantile
+  regressions' coefficients, moves the conditions at one period (an addition, the IMF tool's X(1 + s), or a value or
+  another model's path) and fits the distribution again, returning a `ScenarioDensity`: the measures by horizon, the
+  same less the baseline, the probability below a threshold and the two densities. `covariance=` and `draws=` add
+  correlated shocks, pooled as a mixture of the draws' distributions (`pymetrix.stats.predictive.Mixture`, with
+  `Predictive`'s methods). `AtRisk.scenarios` runs several into a `ScenarioSet` compared with a baseline, which gains
+  the scenarios' distributions (`densities`, `plot_densities`) and Densities tabs. Dialog: Estimate → VARs and local
+  projections → At-risk scenarios… (Next ▸ from an at-risk result), the scenarios typed as `tight: nfci + 1; imf:
+  nfci * 1.5`. The task page *Build a financial conditions index* gains a stress scenario.
+- **Financial conditions indices (growth at risk, phase 4).** `partitions(data, {"price_of_risk": [...], "leverage":
+  [...]}, sign={...})` makes one index per group of indicators, its first principal component, as the IMF's
+  growth-at-risk methodology builds its partitions: series that start late or end early are filled by the EM algorithm
+  for principal components (Stock and Watson; statsmodels' `PCA(missing="fill-em")`, which the tests match), each index
+  is signed by a named series, and on a panel each country's indices come from its own data. `global_index` takes the
+  first component of one series across a panel's countries (the IMF's Global FCI). `AtRisk.contributions` and
+  `plot_contributions` split a tail quantile into each regressor's part, and the at-risk window gains Contributions
+  tabs. Dialogs: Estimate → Factors → Financial conditions indices… and Global index…; Data → Add results to dataset…
+  takes the indices. A help topic and a task page (*Build a financial conditions index and see what moves growth at
+  risk*, with an NFCI-style dynamic factor index) use two new simulated example datasets, `fci_panel` and
+  `fci_monthly`.
+- **Projects keep the vintages a step read.** A project now saves the vintage table each Vintages from ALFRED… step
+  (`read_vintages`, and the `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://`, `boc-rt://` and
+  `statcan-rt://` readers) read, as it read it (`vintages/<sha>.json`, every value exact, with its source and retrieval
+  time; never an API key), and opening restores it rather than asking the database again. A project with a revision
+  analysis or a real-time backtest now opens offline, and gives the same results after the database has published
+  new vintages or revised old ones. **File → Refresh data…** (`session.refresh`) lists vintage reads and reads the
+  database again for the latest vintages. **File > Export > Script with its inputs...** writes the same copy beside
+  the script (`inputs/vintages/<name>.json`, checked by its SHA-256) and the step reads it with the new
+  `VintageTable.read` (`VintageTable.write` writes one), so the exported script runs offline and gives the project's
+  numbers. Projects saved before keep no copy and read the database on opening, as before.
+- **Compile → Write SDMX…** (pymetrix-official-stats, with its `[sdmx]` extra): a compiled price index, or a dataset
+  with a column per code, written as SDMX-CSV 1.0 or 2.0 or SDMX-ML 2.1 or 3.0 for transmission, from a dialog. It
+  takes the office's own structure message (the data structure and its code lists; nothing is made up), the
+  dimension the table's codes belong to, the other dimensions' fixed values and any codes to recode, and checks the
+  data against the structure first (codes, mandatory values, numbers, periods against the frequency, duplicate keys):
+  each problem is listed and nothing is written until it is fixed. The step is recorded as `write_sdmx_file(...)`,
+  and a saved project keeps it without writing the file on opening, as other exports. Without pysdmx installed, the
+  dialog says how to get the extra. `write_sdmx_file(...)` typed as code is held on opening too (with extension API
+  1.23).
+- **Extension API 1.23: `register_writing_call`.** A plugin says which of its recorded calls write a file
+  (`register_writing_call("prefix:name", "path")`, the argument naming the file, or `"$receiver"`), and a step making
+  one, typed as code or nested in another call, is then held when a project opens and run to the file it names or
+  another, as the core's own exports are. Until now only the core's calls (`figure.save`, a forecast store's
+  `save`) were held this way; a plugin's dialog could mark its own step, but its call typed as code ran on opening.
+
+- **Functions and recorded calls carry a maturity tier, as classes do** (extension API 1.24, additive).
   `@maturity("beta")` (`pymetrix.extension.maturity`) sets a function's tier (stable, beta or experimental) and adds
   it to its docstring, so `help()` shows it as a class's help page does; docs/features.md's test now holds rows to
   the functions they name as well as the classes. Plugins can tier their functions the same way
@@ -57,7 +185,7 @@
   Python 3.11 to 3.14). `python scripts/public_surface.py --pin` rewrites it after a deliberate change; a name it
   removes or changes is listed in `tests/fixtures/public_surface_changes.json`, and the test fails until that
   release's CHANGELOG section names it.
-- **The extension API's names are supported or provisional** (extension API 1.23; docs/design/beta-plan.md, decision
+- **The extension API's names are supported or provisional** (extension API 1.24; docs/design/beta-plan.md, decision
   12 and item 10). `pymetrix.extension.SUPPORTED` (142 names) only gain within major 1: nothing removed, renamed or
   changed so that a call written for an earlier minor version breaks. `PROVISIONAL` (69: the EViews reader's
   expression helpers, and the dialog, plan, MCMC and model internals pymetrix-macro takes from the core) may change in
@@ -96,6 +224,12 @@
   list gains the six settings-class fields renamed in 0.1.0a23 (`TreatmentEffect(reps=)`, `NowcastDensity(level=)`...),
   which its scan had missed.
 
+- **Signatures that gained an argument in this release** (as the public surface's pin records them), besides those
+  named above: `Solution.from_frame` (`fiscal_label`) and `Solution.johansen` (`seasons`, `first_season`,
+  `restricted_constant`), which `Solution` inherits from `Dataset`; the dialogs `FitVECM` (`rank_test_terms`),
+  `LoadData` (`fiscal_label`) and `RunBacktest` (`outturn`, `release`); and `PluginInfo`, whose `api` defaults to the
+  current extension API, now 1.24. Each new argument has a default, so code written before runs unchanged.
+
 ### Deprecated
 
 - **Options by keyword: passing one by position warns, and 0.2 makes it keyword-only** (docs/design/beta-plan.md,
@@ -118,8 +252,8 @@
   records pymetrix builds (`TestResult`, `Call`, `PointEstimate`...) keep their fields by position. The warning points
   at the first line outside pymetrix, so `data.test("adf", "y", 4)` warns at yours. The plugins' recorded calls
   (`@api`: `value_at_risk(data, "r", level=0.95)`, a DSGE solution's `irf(...)`) are checked the same way, by pymetrix, and the extension
-  API exports `positional` (1.23) for their other functions; the first-party plugins take it up once their floor is
-  a pymetrix with 1.23. A recorded call's generated code stays within what it takes by position
+  API exports `positional` (1.24) for their other functions; the first-party plugins take it up once their floor is
+  a pymetrix with 1.24. A recorded call's generated code stays within what it takes by position
   (`estimated.decompose(start='presample')`). No result changes.
 
 - **`PlannedError` is deprecated, to be removed in 0.2.** pymetrix has not raised it since 0.1.0a30 (a request it
@@ -127,6 +261,43 @@
   `DeprecationWarning`; importing it and catching it stay silent, so code that catches it keeps working until 0.2
   (docs/design/beta-plan.md, decision 17). The package docstring no longer says unbuilt features are exported as
   placeholders raising `NotImplementedError`.
+
+### Results that change
+
+- **Johansen tests with no lagged differences** (`johansen(..., lags=0)`, `Dataset.johansen`, the Johansen dialog
+  with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
+  levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
+  Lags of 1 or more give the same results as before.
+
+### Fixed
+
+- **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
+  `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
+  nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that
+  fails is not kept as a step", and Undo and Redo are as they were. Other failed steps, typed code included, stay in
+  History as failed, and a read that fails while a project opens or recalculates is recorded as before. No result
+  changes.
+- **Density calibration steps no longer write `interval=[0.0, 1.0]`.** The Density calibration tests dialog
+  recorded the whole unit interval, the default, as `interval=[0.0, 1.0]` in its Python
+  (`cal = bt.density_calibration(interval=[0.0, 1.0], draws=999)`). A recorded argument given as a list is now left
+  out when it equals a tuple default, as any other default is, so the line reads `cal = bt.density_calibration()`;
+  a tail is still written (`interval=[0.0, 0.25]`). Only the Python shown changes; the results do not.
+- **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,
+  statsmodels' `coint_johansen` (`k_ar_diff=0`) regresses the differences on the levels at t rather than t - 1, so
+  `johansen(..., lags=0)`, `Dataset.johansen(..., lags=0)`, the Johansen dialog with lags 0 and the rank selection of
+  `VECM(..., lags=0, rank="trace" or "maxeig")` gave statistics that are not Johansen's. pymetrix now computes that
+  case itself, with Y(t-1); the statistics agree with a hand computation from Johansen (1988) and with the
+  likelihoods of statsmodels' VECM at each rank. On the Danish money data with a constant, the trace statistic for
+  r0 = 0 is 54.80 where it was 54.86, and for r0 = 1 25.02 where it was 27.17. Projects and recorded steps with such
+  a test replay with the corrected statistics (and a VECM's rank can change with them). Lags of 1 or more are
+  unchanged and still computed by statsmodels.
+- The Markov-switching summary called the AR lags switching when statsmodels' `switching_ar` was turned off
+  (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
+
+### Plugins
+
+- **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
+  `pip install "pymetrix[all]"` now installs it.
 
 ## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
 

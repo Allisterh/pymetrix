@@ -113,6 +113,7 @@ Transformations & seasonal adjustment,SeasonalAdjust,dialog,Data → Seasonal ad
 Transformations & seasonal adjustment,WeeklyToMonthly,dialog,Estimate → Weekly to monthly…,
 Single equations & tests,ARCH,class,tests registry (pymetrix),
 Single equations & tests,bai_perron,function,pymetrix,yes
+Single equations & tests,BayesQuantile,class,pymetrix,yes
 Single equations & tests,Bootstrap,class,pymetrix,
 Single equations & tests,BreuschGodfrey,class,tests registry (pymetrix),
 Single equations & tests,BreuschPagan,class,tests registry (pymetrix),
@@ -222,6 +223,7 @@ Panels & microeconometrics,duration_model,function,pymetrix,yes
 Panels & microeconometrics,FamaMacBeth,class,pymetrix,yes
 Panels & microeconometrics,FirstDifference,class,pymetrix,yes
 Panels & microeconometrics,FisherADF,class,tests registry (pymetrix),
+Panels & microeconometrics,FixedEffects,class,pymetrix,yes
 Panels & microeconometrics,Hadri,class,tests registry (pymetrix),
 Panels & microeconometrics,hausman_mcfadden,function,pymetrix,yes
 Panels & microeconometrics,Heckman,class,pymetrix,yes
@@ -422,13 +424,20 @@ Forecasting & forecast evaluation,fan_chart,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_accuracy,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_confidence_set,function,pymetrix,yes
 Forecasting & forecast evaluation,ForecastStore,class,pymetrix,
+Forecasting & forecast evaluation,global_index,function,pymetrix,yes
 Forecasting & forecast evaluation,model_confidence_set,function,pymetrix,yes
+Forecasting & forecast evaluation,partitions,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_analysis,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_compare,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_test,function,pymetrix,yes
+Forecasting & forecast evaluation,ScenarioDensity,class,pymetrix,yes
 Forecasting & forecast evaluation,spa,function,pymetrix,yes
 Forecasting & forecast evaluation,AdjustRound,dialog,Forecast → Adjust round…,
+Forecasting & forecast evaluation,AtRiskScenarios,dialog,Estimate → At-risk scenarios…,
 Forecasting & forecast evaluation,BacktestAtRisk,dialog,Estimate → At-risk backtest…,
+Forecasting & forecast evaluation,BenchmarkAtRisk,dialog,Estimate → At-risk benchmark…,
+Forecasting & forecast evaluation,BuildGlobalIndex,dialog,Estimate → Global index…,
+Forecasting & forecast evaluation,BuildPartitions,dialog,Estimate → Financial conditions indices…,
 Forecasting & forecast evaluation,CombineForecasts,dialog,Forecast → Combine forecasts…,
 Forecasting & forecast evaluation,CompareBacktests,dialog,Forecast → Compare backtests…,
 Forecasting & forecast evaluation,CompareManyForecasts,dialog,Forecast → Compare many forecasts…,
@@ -442,6 +451,7 @@ Forecasting & forecast evaluation,Forecast,dialog,Forecast → Forecast…,
 Forecasting & forecast evaluation,MakeFanChart,dialog,Forecast → Fan chart…,
 Forecasting & forecast evaluation,MakeRound,dialog,Forecast → Make round…,
 Forecasting & forecast evaluation,PlotBacktests,dialog,Forecast → Plot forecasts and outturns…,
+Forecasting & forecast evaluation,QuantileHitTests,dialog,Forecast → Quantile hit tests…,
 Forecasting & forecast evaluation,RoundRevisions,dialog,Forecast → Revisions to a round…,
 Forecasting & forecast evaluation,RunBacktest,dialog,Forecast → Backtest…,
 Forecasting & forecast evaluation,SaveRound,dialog,Forecast → Save round…,
@@ -632,7 +642,7 @@ Finance (plugin),pymetrix_finance.tv_copula,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.value_at_risk,function,pymetrix-finance,yes
 Finance (plugin),pymetrix_finance.vine_copula,function,pymetrix-finance,
 Finance (plugin),pymetrix_finance.vol_surface,function,pymetrix-finance,
-Finance (plugin),pymetrix_finance.yield_curve,function,pymetrix-finance,
+Finance (plugin),pymetrix_finance.yield_curve,function,pymetrix-finance,yes
 Finance (plugin),BacktestStrategy,dialog,Finance → Strategy backtest…,
 Finance (plugin),BlackLitterman,dialog,Finance → Black-Litterman…,
 Finance (plugin),BondMeasures,dialog,Finance → Bond measures…,
@@ -687,6 +697,7 @@ Official statistics (plugin),LinkPriceIndices,dialog,Compile → Link price indi
 Official statistics (plugin),ReadClassification,dialog,Compile → Classification…,
 Official statistics (plugin),ReadWeights,dialog,Compile → Weights…,
 Official statistics (plugin),SetQualityAdjustment,dialog,Compile → Quality adjustment…,
+Official statistics (plugin),WriteSdmx,dialog,Compile → Write SDMX…,
 Text as data (plugin),pymetrix_text.Cleaning,class,pymetrix-text,
 Text as data (plugin),pymetrix_text.complexity,function,pymetrix-text,yes
 Text as data (plugin),pymetrix_text.conceptual_complexity,function,pymetrix-text,yes

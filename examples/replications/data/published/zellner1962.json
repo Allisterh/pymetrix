@@ -1,0 +1,16 @@
+{
+  "paper": "Zellner, A. (1962), An efficient method of estimating seemingly unrelated regressions and tests for aggregation bias, Journal of the American Statistical Association 57, 348-368; the numbers compared are Theil's printing of the same example",
+  "where": "Theil, H. (1971), Principles of Econometrics, Wiley, pp. 295 and 300: the investment equations of General Electric and Westinghouse, 1935-1954, on the firm's market value and capital stock, by least squares equation by equation and by SUR (Zellner's two-step GLS, the residual covariance divided by T = 20). Transcribed from the systemfit package's recorded test output (tests/test_panel.Rout.save on CRAN), which repeats Theil's estimations and says it matches his tables",
+  "units": "Grunfeld's units (millions of 1947 dollars); standard errors in the keys ending _se",
+  "printed_decimals": 4,
+  "values": {
+    "ols_ge_const": -9.9563, "ols_ge_value": 0.0266, "ols_ge_capital": 0.1517,
+    "ols_ge_const_se": 31.3742, "ols_ge_value_se": 0.0156, "ols_ge_capital_se": 0.0257,
+    "ols_wh_const": -0.5094, "ols_wh_value": 0.0529, "ols_wh_capital": 0.0924,
+    "ols_wh_const_se": 8.0153, "ols_wh_value_se": 0.0157, "ols_wh_capital_se": 0.0561,
+    "sur_ge_const": -27.7193, "sur_ge_value": 0.0383, "sur_ge_capital": 0.1390,
+    "sur_ge_const_se": 27.0328, "sur_ge_value_se": 0.0133, "sur_ge_capital_se": 0.0230,
+    "sur_wh_const": -1.2520, "sur_wh_value": 0.0576, "sur_wh_capital": 0.0640,
+    "sur_wh_const_se": 6.9563, "sur_wh_value_se": 0.0134, "sur_wh_capital_se": 0.0489
+  }
+}

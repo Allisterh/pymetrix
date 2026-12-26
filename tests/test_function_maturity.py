@@ -1,4 +1,4 @@
-"""Maturity tiers on functions and recorded calls (pymetrix._maturity; extension API 1.23; docs/design/beta-plan.md,
+"""Maturity tiers on functions and recorded calls (pymetrix._maturity; extension API 1.24; docs/design/beta-plan.md,
 decision 5): ``@maturity`` sets the tier a class declares with ``maturity: ClassVar[str]``, adds it to the docstring,
 and works above or below ``@api``."""
 

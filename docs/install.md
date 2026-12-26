@@ -6,8 +6,8 @@ attached to releases of the GitHub repository. The plugins pymetrix-eviews, pyme
 pymetrix-guide, pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal, pymetrix-macro, pymetrix-r and pymetrix-text are on PyPI too (0.1.0a7 for
 pymetrix-finance, 0.1.0a6 for pymetrix-eviews, 0.1.0a4 for pymetrix-macro, pymetrix-guide and pymetrix-fiscal, 0.1.0a3 for
 pymetrix-labbook, pymetrix-assistant and pymetrix-seasonal: `pip install --pre pymetrix-finance`,
-say; 0.1.0a1 for pymetrix-r and pymetrix-text, in `[all]` from 0.1.0a31), and so are pymetrix-ha (0.1.0a1) and
-pymetrix-official-stats (0.1.0a2), not in `[all]`.
+say; 0.1.0a1 for pymetrix-r and pymetrix-text, in `[all]` from 0.1.0a31), and so are pymetrix-official-stats (0.1.0a2, in `[all]` from 0.1.0a32) and
+pymetrix-ha (0.1.0a1, not in `[all]`).
 Install into a virtual environment of its own, so nothing else on your machine changes.
 On Windows without Python, [the setup](#on-windows-without-python-the-setup) brings its own and installs the
 desktop app in one step.

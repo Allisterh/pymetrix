@@ -1,5 +1,5 @@
 {
- "1.23": {
+ "1.24": {
   "provisional": [
    "EViewsBinary",
    "EViewsBrackets",
@@ -659,6 +659,10 @@
     "fn=",
     "*",
     "plugin="
+   ],
+   "register_writing_call": [
+    "call_id",
+    "destination="
    ],
    "renamed_arguments": [
     "**renames"

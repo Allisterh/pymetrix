@@ -415,8 +415,8 @@ pymetrix's recorded methods too (what the method works on, its data and span; `@
 and help examples are scanned for them, and a run of 158 test files with the warning as an error found the callers.
 Settings classes: `@positional()` above `@dataclass` on 291 (required fields, or `code_positional`, or `n`), checked
 for every tiered settings class; new fields `kw_only` (docs/adding-features.md). Plugins: their recorded calls are
-checked by `@api`; `positional` is in the extension API (1.23). Left: `@positional()` on the first-party plugins'
-84 unrecorded public functions and their settings classes, once their floor is the release with 1.23 (0.1.0a31 has
+checked by `@api`; `positional` is in the extension API (1.24). Left: `@positional()` on the first-party plugins'
+84 unrecorded public functions and their settings classes, once their floor is the release with 1.24 (0.1.0a31 has
 1.22; using it before would make every plugin need the next pymetrix).*
 
 **Phase 3: pinning the surface (0.1.0a34).**
@@ -435,7 +435,7 @@ public name and public method with its parameters, the same on Python 3.11 to 3.
 `scripts/public_surface.py --pin` rewrites it and lists what it removes or changes, which the CHANGELOG must name.
 Item 10: `pymetrix.extension.SUPPORTED` (142) and `PROVISIONAL` (69: aliases of a private attribute that at most one
 first-party plugin uses, and pymetrix-macro's helpers from private modules); `tests/test_extension_api.py` pins each
-minor version from 1.23 (`tests/fixtures/extension_api.json`), checks the 91 private definitions name their alias, and
+minor version from 1.24 (`tests/fixtures/extension_api.json`), checks the 91 private definitions name their alias, and
 the plugins' `pymetrix>=0.1.0a31,<0.2`. Item 11: `tests/fixtures/deprecations.json` (84 names: the 81 of 0.1.0a23,
 going in 0.1.0b1, and three going in 0.2), `tests/test_deprecations.py` and `tests/test_changelog.py` (the newest
 section's layout, and a removal version in each Deprecated entry). Not done: switching a deprecation to `FutureWarning`

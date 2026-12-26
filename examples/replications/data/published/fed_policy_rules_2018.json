@@ -1,0 +1,7 @@
+{
+  "paper": "Board of Governors of the Federal Reserve System (2018), Policy Rules and How Policymakers Use Them, Monetary Policy: Principles and Practice (last updated 24 January 2018); the rules follow Taylor (1993), Taylor (1999) and Orphanides (2003)",
+  "where": "Figure 1, Prescriptions of Simple Rules for the Federal Funds Rate, 2000Q1-2017Q3, the data of its accessible version (fed_policy_rules_2018.csv)",
+  "units": "percent; two decimals",
+  "printed_decimals": 2,
+  "values": {}
+}

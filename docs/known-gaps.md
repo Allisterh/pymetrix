@@ -140,14 +140,11 @@ blocking you, say so: that is how priorities get set.
   dialog: type the names, pick them in the series list, or pass `data.series(units=...)` to `with_each` in code. The
   preview checks names, parsing and that the series a formula uses exist; a formula that fails only when computed (a
   function given the wrong arguments) fails at OK, with the step not recorded.
-- **Fiscal years in files** are read as pandas reads them. A label written as `2021-22` or `2021/22` is refused
-  ("is not a date or period"); give the year instead. A plain year at a fiscal frequency (`freq="Y-MAR"`, `"Y-JUN"`,
-  `"Y-SEP"`) is the year the fiscal year *ends*: with `Y-MAR`, 2023 is April 2022 to March 2023. Some publishers,
-  including the IMF for fiscal years that end by 30 June, label a fiscal year by the year it *starts*, so such data
-  read as `Y-MAR` or `Y-JUN` come out one year early, with no warning: shift the years before reading. The Bank of
-  Japan's fiscal years (`boj://`) follow the same end-year rule and say so in their description. The read and Convert
-  frequency dialogs offer `Y-JUN` only; `Y-MAR` and `Y-SEP` work from Python. A later release will read the
-  `2021-22` forms, take the labelling convention as an option and offer the other fiscal years in the dialogs.
+- **Fiscal years in files**: a plain year at a fiscal frequency (`Y-MAR`, `Y-JUN`, `Y-SEP`) is the year the fiscal
+  year *ends*, as pandas names it (with `Y-MAR`, 2023 is April 2022 to March 2023), and no warning is given. Data
+  labelled by the start year, as the IMF labels fiscal years that end by 30 June, need `fiscal_label="start"`
+  (File → Load data…: Fiscal years named by). Labels such as `2021-22` say both years and are read as written. The
+  Bank of Japan's fiscal years (`boj://`) follow the end-year rule and say so in their description.
 
 ## Single equations
 
@@ -302,7 +299,9 @@ blocking you, say so: that is how priorities get set.
   calendar (`calendar=`) dates only the lower-frequency readings under `fill="latest"` (a series at the heatmap's own
   frequency is shown in its own period, as before); a window longer than a series' history leaves it blank rather than shortening the window; the
   composite's PCA weights come from the periods where every series is observed; the heatmap is a picture in reports,
-  with its tables coloured cell by cell; there is no interactive drill-down from a cell to its series. K-means uses
+  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables show neither the
+  colours nor the lines between the groups (the chart has both); there is no interactive drill-down from a cell to
+  its series. K-means uses
   Euclidean distances only (no k-medoids, Gaussian mixtures or other linkages), drops or refuses dates with missing
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
@@ -512,8 +511,9 @@ an audit of the nowcasting workflow against central-bank practice):
   than a normal the match is not exact (`knot_gap`; the degrees of freedom stop at 60); quantile crossing is fixed by
   sorting, not by a joint estimate; the quantiles treat the months filled by AR forecasts as known.
 - **At risk.** Fitting the skewed t takes about 0.15 s for each period and horizon, so a long backtest over several
-  horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`kupiec`, `dynamic_quantile`) are
-  functions only: the At risk dialog does not offer them. On a panel the coefficients are common to every entity
+  horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`quantile_hits`: Kupiec, dynamic
+  quantile) take the hits beyond one step ahead as if independent (no allowance for their overlap), and the dynamic
+  quantile test has no calendar version (a skipped origin joins the forecasts either side of it). On a panel the coefficients are common to every entity
   (each has its own intercept at each quantile, no slopes of its own), Canay's two-step assumes the effects shift the
   location alone, and the bootstrap resamples blocks of periods, not entities; fitting the distributions costs about a
   tenth of a second per entity and period (`workers=` spreads it over processes).
@@ -948,12 +948,14 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Official statistics (plugin)
 
-- **SDMX output** (`pymetrix_official_stats.sdmx`, the `[sdmx]` extra) is in code only: no dialog or menu writes
-  SDMX yet. It needs the office's own data structure and code lists as a structure message (it never invents one),
-  takes one code dimension from a compiled table with the others fixed (`sdmx_frame`), and checks codes against their
-  code lists, mandatory values, numbers, periods against the frequency and duplicate keys, but not content
-  constraints. It writes SDMX-CSV 1.0 and 2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no
-  upload to a registry. Core pymetrix reads SDMX and writes none.
+- **SDMX output** (`pymetrix_official_stats.sdmx`, the `[sdmx]` extra; Compile → Write SDMX…) needs the office's
+  own data structure and code lists as a structure message (it never invents one), takes one code dimension from a
+  compiled table with the others fixed (`sdmx_frame`), and checks codes against their code lists, mandatory values,
+  numbers, periods against the frequency and duplicate keys, but not content constraints. It writes SDMX-CSV 1.0 and
+  2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no upload to a registry. The dialog writes one table
+  with the same fixed values and attributes for every observation (no observation status or per-code attributes);
+  for those, build the long table in Python and call `validate` and `write_sdmx`. Core pymetrix reads SDMX and
+  writes none.
 
 ## Mixed-frequency estimation (plugin)
 

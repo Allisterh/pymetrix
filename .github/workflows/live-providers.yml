@@ -10,6 +10,9 @@ name: live providers
 # Without it those checks are skipped (shown as skipped, not failed). Reading FRED and one ALFRED vintage use the key
 # too (FRED's web service); the anonymous downloads are checked on their own, FRED's refusal shown as skipped.
 #
+# The replications group rebuilds published at-risk results from FRED and the Federal Reserve Board's data
+# (checks/live/replications.py); it needs FRED_API_KEY too.
+#
 # These checks are not tests: they live in checks/live/, outside pytest's testpaths, and only this workflow runs them.
 # Their logic is tested offline in the normal suite (tests/test_live_checks.py), which also checks that the groups
 # below are those of checks/live/providers.py.
@@ -36,7 +39,7 @@ jobs:
       fail-fast: false  # every provider is checked, whichever fails
       matrix:
         # the groups of checks/live/providers.py (python checks/live/run.py list), in the same order
-        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly, ons, rates, emerging]
+        group: [fred, worldbank, ecb, estat, oecd, imf, bis, spc, abs, bbk, ilo, unsd, dbnomics, canada, philly, ons, rates, emerging, replications]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

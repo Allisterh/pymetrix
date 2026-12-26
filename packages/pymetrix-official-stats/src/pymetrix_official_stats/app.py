@@ -74,7 +74,8 @@ add_help_topic("price-index-compilation", "Compiling a consumer price index (pym
       basket part of the year) and regulated prices, strata and their weights, and the higher-level aggregation:
       *Lowe* (the weight period's quantities at the price reference period's prices: price-updated weights) or
       *Young* (the weight period's expenditure shares as they are);
-    - Compile → Link price indices… links a re-weighted index onto an earlier one at the link month.
+    - Compile → Link price indices… links a re-weighted index onto an earlier one at the link month;
+    - Compile → Write SDMX… writes the index as SDMX for transmission (below).
     Different settings for some aggregates go in *Settings by aggregate*, one aggregate a line or separated by
     semicolons: `01.1.3: carli direct seasonal; 07.1.2: regulated carry-forward max=6; 01.1.2: urban=60 rural=40`;
     `replace=bridged-overlap` (or another method) changes how an aggregate's replacements are linked in.
@@ -107,11 +108,17 @@ add_help_topic("price-index-compilation", "Compiling a consumer price index (pym
     cpi.tree(); cpi.contributions("2026-12", over=12); cpi.plot_contributions()
     ```
 
-    **SDMX output, in Python.** With the plugin's `[sdmx]` extra (`pip install "pymetrix-official-stats[sdmx]"`,
-    which brings pysdmx), `pymetrix_official_stats.sdmx` writes a compiled index for transmission: `read_structure`
-    reads the office's own data structure and code lists from a structure message, `sdmx_frame` turns the index into
-    SDMX's long form, `validate` checks it against the structure (codes, mandatory values, numbers, periods,
-    duplicate keys) and `write_sdmx` writes SDMX-CSV 1.0 or 2.0 or SDMX-ML 2.1 or 3.0. There is no dialog for it yet.
+    **SDMX output.** Compile → Write SDMX… writes a compiled index (or a dataset with a column per code) for
+    transmission. It needs the plugin's `[sdmx]` extra (`pip install "pymetrix-official-stats[sdmx]"`, which brings
+    pysdmx); without it the dialog says so and writes nothing. Give the office's own structure message (SDMX-ML or
+    SDMX-JSON, with the data structure and its code lists; pymetrix never makes one up), the dimension the table's
+    columns are codes of (COMMODITY), the other dimensions' values as `ID=code` (`FREQ=M, GEO_PICT=FJ,
+    INDICATOR=IDX`), any codes that differ from the code list's (`all=_T`), the format (SDMX-CSV 1.0 or 2.0, SDMX-ML
+    2.1 or 3.0) and the file. The data are checked against the structure first (codes in their code lists, mandatory
+    values, numbers, periods against the frequency, duplicate keys): each problem is listed and nothing is written
+    until it is fixed. Content constraints are not checked, and nothing is sent to a registry. The step writes a
+    file, so opening a project does not run it again: it is kept as held until you run it. In Python,
+    `pymetrix_official_stats.sdmx` has the same steps: `read_structure`, `sdmx_frame`, `validate` and `write_sdmx`.
 
     **Not yet.** The seasonal-item methods (the Manual's chapter 11), and the recorded-output checks against other
     implementations, come next.
@@ -781,22 +788,23 @@ register_view(WeightSet, _weights_views, plugin=PLUGIN)
 register_view(QualityAdjustment, lambda obj: [("Summary", obj.summary())], plugin=PLUGIN)
 
 
-from . import qna_app  # noqa: E402 - the QNA dialogs and views, in the same menu and workspace
+from . import qna_app, sdmx_app  # noqa: E402 - the QNA dialogs and views, and SDMX output: the same menu and workspace
 
 
 def _workspace_menu_and_report() -> None:
     from pymetrix.extension import MenuLayout, ReportTemplate, Workspace
 
     dialogs = ("ReadClassification", "ReadWeights", "SetQualityAdjustment", "CompilePriceIndex", "LinkPriceIndices",
-               *qna_app.DIALOGS)
+               *qna_app.DIALOGS, *sdmx_app.DIALOGS)
     register("workspaces", Workspace("official_statistics", "Official statistics", ("Compile",),
                                      ("Objects", "History", "Problems"), dialogs,
                                      "compiling a consumer price index (classification, weights, quality adjustment, "
-                                     "the index and linking) and quarterly national accounts (a round, its "
-                                     "compilation and revisions)"),
+                                     "the index and linking), quarterly national accounts (a round, its "
+                                     "compilation and revisions) and SDMX output for transmission"),
              name="official_statistics", plugin=PLUGIN)
     register("menus", MenuLayout("Compile", ["ReadClassification", "ReadWeights", None, "SetQualityAdjustment",
-                                             "CompilePriceIndex", "LinkPriceIndices", None, *qna_app.DIALOGS]),
+                                             "CompilePriceIndex", "LinkPriceIndices", None, *qna_app.DIALOGS, None,
+                                             *sdmx_app.DIALOGS]),
              name="official_statistics", plugin=PLUGIN)
     register("report_templates", ReportTemplate(
         "qna_release", "A QNA release: the summary, each total's levels and growth, contributions to growth, the chain "

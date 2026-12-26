@@ -708,8 +708,31 @@ the same for each of several series.
 
 **An empty dataset.** `Dataset.empty("Q", "1990Q1", "2030Q4")` (**File → New dataset…**; EViews' `wfcreate q 1990q1
 2030q4`) has every period from the first to the last and no series; its time axis is named `time`. The frequency is
-`Y`, `Q`, `M`, `W` or `D` (`Y-JUN` for a July-June year; `A` reads as `Y`). Fill it with `with_series`, or type
-values in with the spreadsheet. The step is recorded, so the script and the project rebuild it.
+`Y`, `Q`, `M`, `W` or `D` (`Y-JUN`, `Y-MAR` or `Y-SEP` for fiscal years from July, April or October; `A` reads as
+`Y`). Fill it with `with_series`, or type values in with the spreadsheet. The step is recorded, so the script and the
+project rebuild it.
+
+**Fiscal years.** Read a column of fiscal years at their frequency: `Y-JUN` (July to June: Australia, New Zealand's
+government, Pakistan), `Y-MAR` (April to March: India, Japan, the UK's government, Canada) or `Y-SEP` (October to
+September: the US federal government). A label that names both calendar years is read as written: `2022-23`,
+`2022/23`, `2022/2023` and `FY2022/23` are all the year from 2022 into 2023. A plain year is ambiguous, and sources
+differ:
+
+- pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
+  2023. This is the default.
+- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
+  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
+  `fiscal_label="start"`:
+
+```python
+imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
+abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                             # 2022-23 is July 2022 - June 2023
+```
+
+Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
+In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
+call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
+naming the fiscal frequencies, rather than read as months.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,
@@ -861,7 +884,10 @@ ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
-(a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
+(a rolling window) instead of all of them. With the vintages, `outcomes=` chooses the release the forecasts are
+scored against, as for stored rounds: `"first"` (each period's first release among the origins' data), `"latest"`
+(the data, as by default) or `k` (its k-th release); a target whose release is not in the vintages, such as one after
+the last origin, is not scored (the dialog's **Score against** under Advanced settings). The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
@@ -3696,9 +3722,11 @@ the latest period's mode at a value (a scenario's central path).
 `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (at least the horizon) and
 refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` give percentile bands. `gar.backtest(data,
 ("2005Q1", "2019Q4"))` refits at each origin on what was known then (or a rolling `window=`) and scores each predictive
-distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
-the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
-tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
+distribution like any density forecast (CRPS, log score, PIT); `bt.quantile_hits()` tests each quantile's hits
+(Kupiec's test of their share and Engle and Manganelli's dynamic quantile test, `kupiec` and `dynamic_quantile` in
+pymetrix.stats), by horizon. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
+tail for unemployment and both tails for inflation), **Estimate → VARs and local projections → At-risk backtest…**,
+whose window has the **Hit tests**, and **Forecast → Evaluate → Quantile hit tests…** to choose the quantiles and lags.
 
 On a panel (`Dataset` of kind "panel", countries by quarter), the coefficients are common and each entity has its own
 intercept at each quantile. `fixed_effects="dummies"` (the default) puts a dummy per entity in one linear programme;
@@ -3708,6 +3736,103 @@ entity's mean effect first and assumes the effects shift location alone (Canay).
 entity) and `gar.fixed_effects(4)`. The bootstrap draws the same blocks of periods for every entity. Fitting the
 distributions costs about a tenth of a second per entity and period; `workers=4` spreads the entities over four
 processes with the same numbers. The dialog's Fixed effects and Penalty are under Advanced.
+
+`gar.contributions(4)` splits each period's tail quantile (the 5% one by default; `quantile=` for another) into each
+regressor's coefficient times its value beside the intercept (on a panel, `entity=` and its fixed effect), summing to
+the regression's prediction; `centred=True` measures each regressor from its mean, and `gar.plot_contributions(4)`
+draws the bars (the window's Contributions tabs).
+
+### Scenarios
+
+```python
+tight = gar.scenario(shift={"nfci": 1.0})                     # the latest period, conditions a standard deviation tighter
+tight.risk(); tight.change(); tight.plot(4)                   # measures by horizon, less the baseline, the two densities
+gar.scenario(scale={"price_of_risk": 0.5})                    # the IMF tool's X(1 + s)
+gar.scenario(set={"nfci": round_path}, period="2025Q1")       # another model's path, read at the period
+gar.scenario(shift={"nfci": 1.0}, covariance="sample", draws=200)   # correlated shocks: a mixture of the draws' fits
+s = gar.scenarios({"tight": {"shift": {"nfci": 1}}, "easy": {"shift": {"nfci": -1}}})
+s.impact(["lower at risk", "P(< 0)"]); s.plot_densities(4)
+```
+
+A scenario holds the quantile regressions' coefficients and moves the conditions at one period: each regressor becomes
+(`set` or its value) * (1 + `scale`) + `shift`, a number, `{horizon: value}` or a series read at the period. Each
+horizon's quantiles move by the coefficients times the change and the distribution is fitted to them again (`mode=`
+holds its mode); with nothing moved it is the model's own prediction. `covariance=` (a matrix, standard deviations by
+name, or "sample") and `draws=` add correlated shocks around the scenario: each draw is fitted, and the scenario's
+distribution is their equal-weight mixture (`pymetrix.stats.predictive.Mixture`, whose quantiles, tail means and
+moments are computed from a tabulated distribution function). `risk()` gives the median, both at-risk quantiles, the
+shortfall and longrise, the mean and P(< `below`) by horizon. `scenarios` puts several into a `ScenarioSet` with a
+"baseline" (nothing moved) unless one is named, so `impact`, `deviations` and the policy brief work as for a model's
+scenarios, and its Densities tabs overlay the distributions. In the app: **Estimate → VARs and local projections →
+At-risk scenarios…** (Next ▸ from an at-risk result), scenarios typed as `tight: nfci + 1; imf: nfci * 1.5; held:
+nfci = 0`.
+
+### Benchmarks and Bayesian quantile regression
+
+```python
+model = gar.backtest(data, ("2005Q1", "2019Q4"))
+garch = gar.benchmark(data, ("2005Q1", "2019Q4"))                    # location-scale regression, skewed-t GARCH errors
+bvar = gar.benchmark(data, ("2005Q1", "2019Q4"), kind="bvar-sv", lags=2)   # a BVAR with stochastic volatility
+model.compare(garch, "g", 1, loss="quantile", tau=0.05)               # the 5% quantile's tick loss: the lower tail
+model.compare(bvar, "g", 4, loss="crps"); garch.density_accuracy()
+gb = at_risk(data, "g", ["nfci"], bayes=True)                          # Bayesian quantile regressions: posterior bands
+gb.bands(4); gb.risk_bands(4)
+```
+
+`benchmark` forecasts the model's target, at its horizons, from the same predictors by another model, backtested as
+`backtest` is (expanding or rolling, re-estimated at each origin). `kind="garch"` regresses the target on the
+predictors with GARCH(`arch`, `garch`) errors (`asym` GJR terms; `dist` Hansen's skewed t by default), so only the
+mean and scale move; the origin's target is h rows past the last known error, so the variance recursion is run on and
+the errors drawn (`draws`, 2,000). `kind="bvar-sv"` is `BVARSV([outcome, *predictors], lags)` re-estimated by its
+Gibbs sampler at each origin (`draws`, `burn`; seconds per origin), its predictive distribution from paths simulated
+with the volatilities carried on along their random walks (`FittedBVARSV.predictive_draws`, `predictive`). Each row
+keeps its distribution (`pymetrix.stats.predictive.Empirical`: quantiles, shortfall, CRPS and PIT of the draws, a
+kernel density for the log score). `Backtest.losses` and `compare` take `loss="quantile"` with `tau`: the tick loss of
+each forecast's `tau` quantile.
+
+`bayes=True` (or `bayes=BayesQuantile(draws=, burn=, chains=, prior_sd=, seed=)`) estimates each quantile regression by
+`BayesQuantile`, Kozumi and Kobayashi's Gibbs sampler for the asymmetric Laplace likelihood with bayesQR's prior
+(coefficients N(0, 100), sigma IG(0.01, 0.01)); the coefficients are the posterior means and `bands`,
+`coefficient_bands` and `risk_bands` use up to 1,000 posterior draws instead of a bootstrap. The asymmetric Laplace is a
+working likelihood: the bands are Bayesian under it, not frequentist intervals. `BayesQuantile` is also a method of
+any linear equation: `Equation("y ~ x").fit(data, method=BayesQuantile(q=0.05))`. In the app: **Estimate → VARs and
+local projections → At-risk benchmark…**, and **Bayesian quantile regressions** under Advanced in **At risk…**.
+
+### Financial conditions indices
+
+```python
+fci = partitions(panel, {"price_of_risk": ["corp_spread", "bank_spread", "equity_vol"], "leverage": ["credit_gap", "house_gap"]},
+                 sign={"price_of_risk": "corp_spread", "leverage": "credit_gap"})
+fci.indices; fci.loadings; fci.explained; fci.observed     # each group's index, its weights, its share, the series behind it
+data = fci.add_to(panel)                                    # the indices as series, for at_risk
+world = global_index(data, "price_of_risk")                 # the first component across the entities: a Global FCI
+```
+
+Each group of indicators becomes one index, its first principal component of the standardized series, scaled to mean 0
+and standard deviation 1: the IMF's partitions. Series that start late or end early are filled by the EM algorithm for
+principal components (Stock and Watson 2002; statsmodels' `PCA(missing="fill-em")` is the same), so an index covers
+every period with any of its series, and `observed` counts the series behind each one (`fill="balanced"` keeps only
+complete periods). `sign` names the series each index rises with ("-name": falls with it); without it the largest
+loading is positive. On a panel each entity's groups are reduced on its own data, and a series an entity lacks is left
+out of its groups (`dropped`). `global_index(data, variable)` takes the first component of one series across a panel's
+entities, signed so the loadings sum to a positive number. In the app: **Estimate → Factors → Financial conditions
+indices…** and **Global index…**, then **Data → Add results to dataset…** (items `index:<group>`). An NFCI-style
+dynamic factor index is `DynamicFactor(monthly=[...], factors=1, full_sample=True).fit(None, monthly)`; the task page
+*Build a financial conditions index* has it, with the adjusted form purged of current activity and inflation.
+
+```python
+fci = partitions(data, groups, method="lda", outcome="gdp")    # weights that separate low growth a year ahead
+fci.classes                                                     # each group's threshold, and the periods low and fitted
+```
+
+`method="lda"` is the IMF's supervised reduction, as its growth-at-risk tool fits it (the technical appendix to WP
+19/36): a period is low when the outcome's annualized compound growth over the next `horizon` periods (4) is below its
+`cutoff` quantile (0.3), each entity's own on a panel, and each index is the group's first linear discriminant of the
+standardized series between the two classes, rising towards the low periods unless `sign` says otherwise.
+`growth="given"` takes the outcome as it is, `horizon` periods ahead. The weights are fitted where the outcome is
+known; the index covers every period, the last `horizon` included. `explained` then holds each index's separation,
+the share of its variance between the classes. The outcome chose the weights, so judge an LDA index by
+`AtRisk.backtest` rather than by its fit.
 
 ## Bayesian single equations
 
@@ -6831,7 +6956,9 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   after its dialog, says what went wrong and what to try, and keeps the technical
   text under **Show Details…**; the dialog stays open to correct.
 - **History** lists every step, from dialogs and code alike, with failed steps
-  in red. Select steps to copy their code (Ctrl+C, imports included), send them
+  in red. A dialog's read from a file or a data service that fails (a file not
+  there, a connector that refuses) is not kept: it made nothing and would only
+  fail again, and its message says that nothing was added to History. Select steps to copy their code (Ctrl+C, imports included), send them
   to the Immediate or Code window, drag them, re-run them, or reopen a step's
   dialog filled in as it was. It shows From (the dialog; its tooltip gives the
   menu path, the step's number and time), Code and Made; right-click the header
@@ -6970,6 +7097,17 @@ code) is kept the same way: the project holds a copy of the `.mod` or `.model` f
 the files are missing or have moved, and gives the same model if they have been edited since: then the step says the
 file has changed and the copy was used (a warning, and a caution in History), and **File → Refresh data…**
 (`session.refresh("nk")`) reads the file as it is now.
+
+Vintages read from a real-time database (Data → Real-time data → Vintages from ALFRED…, `read_vintages`, and the
+`philly://`, `ecb-rtd://`, `ons-rt://` and other addresses) are kept too: the project holds the vintage table as the
+step read it, and opening restores it without asking the database. The project opens offline, and gives the same
+revision analysis and real-time backtest after the database has published new vintages or revised old ones.
+**File → Refresh data…** (`session.refresh("gdp")`) reads the database again for the vintages published since. A
+script exported with its inputs (File → Export → Script with its inputs…) gets the same copy,
+`inputs/vintages/gdp.json`, which its step reads with `VintageTable.read`, so it too runs offline with the project's
+vintages (`VintageTable.write(path)` writes such a file from any table).
+Projects saved before 0.1.0a32 keep no such copy: opening reads the database again, and where it cannot be reached
+the step is listed as not computed, with a note naming the host, until you compute it.
 
 Opening does only the work needed. Dead ends stay in the history and the script but
 are not run. Results of slow steps (two seconds or more, such as Metropolis-Hastings
@@ -7346,13 +7484,18 @@ names that stay put as pymetrix changes:
   smoother, with GLS's estimates; draws from the simulation smoother. `pymetrix.extension.TimeVaryingSystem` (the
   time-varying state-space engine: exact diffuse filter, smoother, likelihoods, simulation smoother) and
   `conversion_for` (how a series' low-frequency values aggregate its periods), as the mixed-frequency plugin uses
-- (API 1.23) `@maturity("beta")`: a function's or recorded call's maturity tier (stable, beta or experimental), as a
+- (API 1.23) `register_writing_call(call_id, destination="path")`: a plugin's recorded call that writes a file or
+  folder (named by the argument `destination`, or `"$receiver"` for the object the method is called on) is held when
+  a project opens, typed as code or nested in another call, as the core's exports are, and can be run to another
+  file; as pymetrix-official-stats's `write_sdmx_file` is. A dialog step that writes says so itself
+  (`writes_files = True`)
+- (API 1.24) `@maturity("beta")`: a function's or recorded call's maturity tier (stable, beta or experimental), as a
   class declares its own with `maturity: ClassVar[str]`; `help()` shows it, and a recorded call writes it into its
   result's provenance (`Provenance.maturity`)
-- (API 1.23) `@positional(n)`: the arguments a public function takes by position (default: those without a default);
+- (API 1.24) `@positional(n)`: the arguments a public function takes by position (default: those without a default);
   passing one of the rest by position warns `DeprecationWarning` until 0.2 makes them keyword-only. Recorded calls
   (`@api`) are checked without it, their methods taking what they work on, their data and span by position
-- (API 1.23) `SUPPORTED` and `PROVISIONAL`: the names a plugin can rely on within major 1, and those (a core feature's
+- (API 1.24) `SUPPORTED` and `PROVISIONAL`: the names a plugin can rely on within major 1, and those (a core feature's
   internals, for one first-party plugin) that may change in a minor version of pymetrix
 
 Its other imports come from the stable modules,

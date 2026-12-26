@@ -13,6 +13,9 @@ Contents::
                           refreshed after a revision): each step's data is kept once by content, the manifest's
                           "loads" maps its SHA-256 to the file (the last load of a name is data/<name>.parquet) and
                           the step's "loaded" names it, so each step replays on the data it read
+    vintages/<sha>.json   the vintages each vintage read (Vintages from ALFRED…, read_vintages) read, as it read them,
+                      kept once by content: the manifest's "vintage_reads" maps the SHA-256 to the file and the step's
+                      "vintages" names it, so opening restores them rather than reading the real-time database again
     opened/<n>.pymxr  every saved result an Open result step read (pymetrix.saved), and every vintage file an Import
                       vintages step read (pymetrix.vintage_files), as it was read
     sources/<n>.txt   every model file an import step read (a Dynare .mod and the files it @#includes, an IRIS
@@ -99,6 +102,7 @@ from ..errors import ProjectChangedOnDisk, SpecificationError
 from .._version import __version__
 from .registry import COMMAND_IDS, COMMANDS, MigrationError, upgrade
 from .session import (HELD_NOTE, USES_NOTE, CommandRecord, Session, _deferred, _mentioned, _wait_note, _waits_for, load_target,
+                      vintage_target,
                       written_files)
 
 EXPENSIVE = 2.0  # seconds: slower steps have their results saved with the project, and are deferred on opening in Manual mode
@@ -286,6 +290,7 @@ def _save(session: Session, path: Path, as_copy: bool, guarded: bool) -> Path:
     roots = {n: ds for n, ds in roots.items() if n not in references}
     root_files = {name: _parquet_bytes(ds) for name, ds in roots.items()}
     loads, step_loads = _step_loads(records, needed, roots, root_files)
+    vintage_reads, step_vintages = _step_vintage_reads(records, needed)
     cache = _cache(session, records, needed)
     manifest = {
         "format_version": FORMAT_VERSION,
@@ -322,7 +327,9 @@ def _save(session: Session, path: Path, as_copy: bool, guarded: bool) -> Path:
         manifest["source_texts"] = {**last, **{sha: f"sources/v{i}.txt" for i, sha in enumerate(texts)}}
     if loads:  # each load step's data as it read it, once each by content (the last of each name is data/<name>.parquet)
         manifest["loads"] = {sha: file for sha, (file, _) in loads.items()}
-    commands = [_saved_entry(r, needed.get(id(r), False), step_loads.get(id(r))) for r in records]
+    if vintage_reads:  # each vintage read's vintages, once each by content
+        manifest["vintage_reads"] = {sha: file for sha, (file, _) in vintage_reads.items()}
+    commands = [_saved_entry(r, needed.get(id(r), False), step_loads.get(id(r)), step_vintages.get(id(r))) for r in records]
     if cache:
         from ..trust import code_fingerprint
 
@@ -336,7 +343,8 @@ def _save(session: Session, path: Path, as_copy: bool, guarded: bool) -> Path:
 
     try:
         with replacing(path, None if as_copy else check) as written:  # the whole archive first: a failed save leaves the previous copy as it was
-            _write_archive(written, session, manifest, commands, root_files, loads, cache, opened, sources, texts, attachments)
+            _write_archive(written, session, manifest, commands, root_files, {**loads, **vintage_reads}, cache, opened, sources, texts,
+                           attachments)
             revision = file_digest(written)
     except LockTimeout as exc:
         raise ProjectChangedOnDisk(f"{exc}: it was not replaced, and your unsaved changes are kept", path) from None
@@ -526,10 +534,63 @@ def _step_loads(records: list[CommandRecord], needed: dict[int, bool], roots: di
     return out, keys
 
 
-def _saved_entry(record: CommandRecord, needed: bool, loaded: str | None = None) -> dict[str, Any]:
+def _vintage_json(obj: Any) -> bytes | None:
+    """A vintage read's result as the project keeps it (a table, or tables by series), or None when it is neither."""
+    from ..vintages import VintageTable
+
+    if isinstance(obj, VintageTable):
+        content: dict[str, Any] = {"table": obj.to_dict()}
+    elif isinstance(obj, dict) and obj and all(isinstance(v, VintageTable) for v in obj.values()):
+        content = {"tables": {str(k): v.to_dict() for k, v in obj.items()}}
+    else:
+        return None
+    return json.dumps({"format": 1, **content}, sort_keys=True).encode("utf-8")
+
+
+def _vintage_object(blob: bytes) -> Any:
+    from ..vintages import VintageTable
+
+    content = json.loads(blob)
+    if "table" in content:
+        return VintageTable.from_dict(content["table"])
+    return {k: VintageTable.from_dict(v) for k, v in content["tables"].items()}
+
+
+def _step_vintage_reads(records: list[CommandRecord], needed: dict[int, bool]) -> tuple[dict[str, tuple[str, bytes]], dict[int, str]]:
+    """The vintages each vintage read read (``CommandRecord.loaded``), by the SHA-256 of their JSON: ``(sha -> (archive
+    file, bytes), id(record) -> sha)``. Dead ends are left out."""
+    out: dict[str, tuple[str, bytes]] = {}
+    keys: dict[int, str] = {}
+    for r in records:
+        if r.loaded is None or not r.ok or r.pruned or not needed.get(id(r), False) or vintage_target(r.command) is None:
+            continue
+        blob = _vintage_json(r.loaded)
+        if blob is None:
+            continue
+        sha = hashlib.sha256(blob).hexdigest()
+        out.setdefault(sha, (f"vintages/{sha[:16]}.json", blob))
+        keys[id(r)] = sha
+    return out, keys
+
+
+def _read_vintage_reads(z: zipfile.ZipFile, manifest: dict[str, Any], path: Path) -> dict[str, Any]:
+    """The vintages each vintage read read, by SHA-256 (the manifest's "vintage_reads"), checked."""
+    out = {}
+    for sha, name in manifest.get("vintage_reads", {}).items():
+        blob = z.read(name)
+        if hashlib.sha256(blob).hexdigest() != sha:
+            raise SpecificationError(f"{path.name}: the project's copy {name} of the vintages a step read is damaged (its "
+                                     "SHA-256 does not match the one saved)")
+        out[sha] = _vintage_object(blob)
+    return out
+
+
+def _saved_entry(record: CommandRecord, needed: bool, loaded: str | None = None, vintages: str | None = None) -> dict[str, Any]:
     entry = _entry(record.command, record.call)
     if loaded:  # a load step: the SHA-256 of the data it read (the manifest's "loads" names the file)
         entry["loaded"] = loaded
+    if vintages:  # a vintage read: the SHA-256 of the vintages it read (the manifest's "vintage_reads" names the file)
+        entry["vintages"] = vintages
     entry["seconds"] = round(record.seconds, 3)
     entry["outputs"] = list(record.outputs)
     if record.pruned or not needed:
@@ -649,6 +710,7 @@ def load_project(path: str | Path, trust: bool | None = None, changed_data: str 
         _check_references(path, manifest, changed_data, outside)
         datasets = {name: read_parquet(io.BytesIO(z.read(f"data/{name}.parquet"))) for name in manifest.get("datasets", [])}
         loads = _read_loads(z, manifest, path, datasets)  # each load step's data as read (projects saved before: none)
+        vintage_reads = _read_vintage_reads(z, manifest, path)  # each vintage read's vintages (projects saved before: none)
         course_dirs = _unpack_courses(z, manifest.get("courses", []))
         opened = {p: z.read(name) for p, name in manifest.get("opened", {}).items()}  # plain files: no trust needed
         sources = _read_sources(z, manifest, path)  # model files as read (projects saved before kept only their paths)
@@ -672,7 +734,7 @@ def load_project(path: str | Path, trust: bool | None = None, changed_data: str 
     # linked files that changed: refused, or read as now; not trusted: nothing outside the project is read
     with quiet_show(), reading_changed_files(changed_data == "read"), confined_to_project(not outside):
         session = _replay(path, manifest, commands, datasets, course_dirs, run_code, cache, opened, attachments, sources,
-                          source_texts, loads)
+                          source_texts, loads, vintage_reads)
     session._revision = revision  # saving it again checks the file is still this revision (ProjectChangedOnDisk)
     return session
 
@@ -764,7 +826,8 @@ def _usable_cache(z: zipfile.ZipFile, manifest: dict[str, Any], path: Path, trus
 def _replay(path: Path, manifest: dict[str, Any], commands: list[Any], datasets: dict[str, Any], course_dirs: list[Path],
             run_code: bool = True, cache: dict[str, bytes] | None = None, opened: dict[str, bytes] | None = None,
             attachments: dict[str, dict[str, bytes]] | None = None, sources: dict[str, str] | None = None,
-            source_texts: dict[str, str] | None = None, loads: dict[str, Any] | None = None) -> Session:
+            source_texts: dict[str, str] | None = None, loads: dict[str, Any] | None = None,
+            vintage_reads: dict[str, Any] | None = None) -> Session:
     session = Session()
     session.opened.update(opened or {})  # Open result steps read these copies, not the files
     from ..models.source_files import source_key
@@ -779,11 +842,13 @@ def _replay(path: Path, manifest: dict[str, Any], commands: list[Any], datasets:
 
     session._untrusted_open = outside_reads_refused()  # opened confined to the project: its saves stay untrusted
     session._step_loads = dict(loads or {})  # load steps replay the data each read (CommandRecord.loaded)
+    session._step_vintages = dict(vintage_reads or {})  # and vintage reads the vintages each read
     try:
         _replay_steps(session, path, manifest, commands, datasets, course_dirs, run_code, cache)
     finally:
         session._opening = False
         session._step_loads = {}
+        session._step_vintages = {}
     session._emit("opened", path=str(path), records=tuple(session.history))
     return session
 
@@ -981,7 +1046,10 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
         session.history.append(CommandRecord(command, command.to_code(), ok=False, pruned=True, outputs=outputs, seconds=seconds))
         return
     if str(i) in cache:
-        session.restore(command, pickle.loads(cache[str(i)]), seconds)  # noqa: S301 - trusted: saved by this user
+        record = session.restore(command, pickle.loads(cache[str(i)]), seconds)  # noqa: S301 - trusted: saved by this user
+        kept = session._step_vintages.get(entry.get("vintages") or "") if vintage_target(command) else None
+        if kept is not None:  # a vintage read keeps its copy, to be saved again
+            session.history[-1] = replace(record, loaded=kept)
         return
     from ..errors import PluginUnavailable
 
@@ -1015,10 +1083,13 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
     read_into = load_target(command)
     # the data this step read (projects saved before 0.1.0a25 keep only the last load of each name: that one)
     read = session._step_loads.get(entry.get("loaded") or "", datasets.get(read_into)) if read_into else None
+    vintages_into = vintage_target(command)
+    kept = session._step_vintages.get(entry.get("vintages") or "") if vintages_into else None  # the vintages it read
     if (_mentioned(stub, sorted(deferred))  # it uses results not computed yet: it cannot run in its place
             or (added and mode == "manual")  # computed later against its inputs as they are here (Session.compute)
             # a slow step is deferred, but not a slow load whose data the project keeps: the copy is taken, as below
-            or (mode == "manual" and seconds >= EXPENSIVE and read is None and not _mentioned(stub, sorted(later - set(outputs))))):
+            or (mode == "manual" and seconds >= EXPENSIVE and read is None and kept is None
+                and not _mentioned(stub, sorted(later - set(outputs))))):
         session.history.append(_deferred(session, stub))
         deferred |= set(outputs)
         return
@@ -1039,6 +1110,11 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
         session.history.append(CommandRecord(command, command.to_code(), ok=True, writes={read_into: version}, outputs=(read_into,),
                                              call=command if type(command).__name__ == "Call" else None, loaded=read,
                                              cautions=(changed,) if changed else ()))
+        return
+    if kept is not None:  # the project's copy stands in for the real-time database: the vintages as they were read
+        session.made.add(vintages_into)
+        record = session.restore(command, {vintages_into: kept}, seconds)
+        session.history[-1] = replace(record, loaded=kept)
         return
     waits = _waits_for(session.history, stub)
     if waits:  # it reads what held steps write (a comparison of rounds held saves write): it waits with them

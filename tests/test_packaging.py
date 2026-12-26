@@ -33,7 +33,6 @@ def _first_party(req: str) -> str | None:
 # an unpublished one there would make pip install pymetrix[all] fail for everyone
 NOT_IN_ALL = {
     "pymetrix-ha": "brings numba, which supports new Python versions late",
-    "pymetrix-official-stats": "on PyPI (0.1.0a1), but its QNA round needs pymetrix 0.1.0a31; joins [all] after that release",
     "pymetrix-psets": "not yet on PyPI; PSETS itself installs from its repository",
     "pymetrix-mixedfreq": "experimental; not yet on PyPI (P11 of docs/design/temporal-disaggregation-stage0.md)",
 }
@@ -50,7 +49,7 @@ def test_all_installs_the_published_first_party_plugins():
         f"in both {sorted(in_all & set(NOT_IN_ALL))}")
     for r in extras["all"]:
         if _first_party(r):
-            assert re.fullmatch(r"pymetrix-[a-z]+>=[0-9][^,;\s]*", r), f"a plugin in [all] with a floor only: {r!r}"
+            assert re.fullmatch(r"pymetrix-[a-z-]+>=[0-9][^,;\s]*", r), f"a plugin in [all] with a floor only: {r!r}"
     for name in plugins:
         assert any(_first_party(r) == name for key, reqs in extras.items() if key != "all" for r in reqs), \
             f"{name}: an extra of its own (pymetrix[{name.removeprefix('pymetrix-')}])"
