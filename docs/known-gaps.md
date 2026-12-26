@@ -954,9 +954,8 @@ an audit of the nowcasting workflow against central-bank practice):
   numbers, periods against the frequency and duplicate keys, but not content constraints. It writes SDMX-CSV 1.0 and
   2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no upload to a registry. The dialog writes one table
   with the same fixed values and attributes for every observation (no observation status or per-code attributes);
-  for those, build the long table in Python and call `validate` and `write_sdmx`. A recorded `write_sdmx_file(...)`
-  typed as code is not held when a project opens, as the dialog's step is (plugins cannot add to core's list of
-  writing calls). Core pymetrix reads SDMX and writes none.
+  for those, build the long table in Python and call `validate` and `write_sdmx`. Core pymetrix reads SDMX and
+  writes none.
 
 ## Mixed-frequency estimation (plugin)
 

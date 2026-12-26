@@ -187,6 +187,29 @@ def test_a_saved_project_holds_the_step_until_run(tmp_path):
     assert body(elsewhere.read_text(encoding="utf-8")) == body(first)
 
 
+def test_the_call_typed_as_code_is_held_too(tmp_path):
+    """write_sdmx_file(...) run as a recorded call, not through the dialog: registered as writing its path
+    (register_writing_call), so a saved project holds it as it holds the dialog's step."""
+    pytest.importorskip("pysdmx")
+    pytest.importorskip("lxml")
+    from pymetrix.commands import load_project, save_project
+    from pymetrix.commands.session import written_files
+
+    s = _session()
+    out = tmp_path / "cpi.csv"
+    call = _step(out).to_call()
+    assert written_files(call) == (str(out),)
+    s.run(call)
+    assert type(s.history[-1].command).__name__ == "Call" and out.exists()
+    out.unlink()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        opened = load_project(save_project(s, tmp_path / "typed.pymx"))
+    assert [type(r.command).__name__ for r in opened.held()] == ["Call"] and not out.exists()
+    opened.run_held(opened.held()[0])
+    assert out.exists()
+
+
 def test_without_the_sdmx_extra_the_dialog_says_how_to_get_it(tmp_path, monkeypatch):
     monkeypatch.setattr(sdmx_app, "sdmx_available", lambda: False)
     s = _session()

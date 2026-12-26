@@ -3,9 +3,9 @@
 without it the dialog opens and says how to install it, and nothing here imports pysdmx until then.
 
 The step writes a file outside the session, so it is never run while a project is being opened (``writes_files``);
-the project keeps it until it is run, to the file it names or another (``Session.run_held``). The dialog's step is
-what is held: ``write_sdmx_file`` typed as code is not in core's list of writing calls, which plugins cannot add to
-through the extension API."""
+the project keeps it until it is run, to the file it names or another (``Session.run_held``). ``write_sdmx_file``
+typed as code is held too: the call is registered as one that writes its ``path`` (extension API 1.23; with an older
+pymetrix only the dialog's step is held)."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 import pandas as pd
+from pymetrix import extension
 from pymetrix.errors import DataError, SpecificationError
 from pymetrix.extension import Command, Widget, api, command, plugin_context
 
@@ -23,6 +24,9 @@ from .sdmx import FORMATS, INSTALL, ValidationReport
 
 if TYPE_CHECKING:
     from pymetrix.commands import Session
+
+if hasattr(extension, "register_writing_call"):  # extension API 1.23
+    extension.register_writing_call("officialstats:write_sdmx", "path")
 
 # the dialog's format names -> sdmx.FORMATS
 _FORMATS = {"SDMX-CSV 1.0": "csv", "SDMX-CSV 2.0": "csv2", "SDMX-ML 2.1 (structure-specific)": "ml",

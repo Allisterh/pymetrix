@@ -37,7 +37,13 @@ Lags of 1 or more give the same results as before.
   data against the structure first (codes, mandatory values, numbers, periods against the frequency, duplicate keys):
   each problem is listed and nothing is written until it is fixed. The step is recorded as `write_sdmx_file(...)`,
   and a saved project keeps it without writing the file on opening, as other exports. Without pysdmx installed, the
-  dialog says how to get the extra.
+  dialog says how to get the extra. `write_sdmx_file(...)` typed as code is held on opening too (with extension API
+  1.23).
+- **Extension API 1.23: `register_writing_call`.** A plugin says which of its recorded calls write a file
+  (`register_writing_call("prefix:name", "path")`, the argument naming the file, or `"$receiver"`), and a step making
+  one, typed as code or nested in another call, is then held when a project opens and run to the file it names or
+  another, as the core's own exports are. Until now only the core's calls (`figure.save`, a forecast store's
+  `save`) were held this way; a plugin's dialog could mark its own step, but its call typed as code ran on opening.
 
 ### Fixed
 
