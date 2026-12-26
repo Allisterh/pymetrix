@@ -1,4 +1,4 @@
-"""The extension API (1.22): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
+"""The extension API (1.23): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
 
 A plugin registers its calls, dialogs, results' views, help, report templates, example datasets, workspace, menu and
 panels through this module alone, so pymetrix can change its internals without breaking plugins:
@@ -170,6 +170,12 @@ programme).
 
 1.22 adds ``TimeVaryingSystem``, the time-varying state-space engine (exact diffuse start, simulation smoother) under
 ``TemporalDisaggregation(engine="state-space")``, and ``conversion_for``, the conversion a target's measure implies.
+
+1.23 adds ``register_writing_call``: a plugin's recorded call that writes a file (an export) is held when a project
+opens, typed as code or nested in another call, as the core's own exports are; a dialog step says so itself
+(``Command.writes_files``).
+
+    register_writing_call("officialstats:write_sdmx", "path")   # the argument naming the file; or "$receiver"
 """
 
 from __future__ import annotations
@@ -262,6 +268,7 @@ _PUBLIC = {
     "conversion_matrix": ("pymetrix.aggregation", "conversion_matrix"),  # C with C @ high = low: (low, high, "sum"/"average"/"first"/"last")
     "TimeVaryingSystem": ("pymetrix.statespace_tv", "TimeVaryingSystem"),  # 1.22: the time-varying state-space engine
     "conversion_for": ("pymetrix.aggregation", "_conversion_for"),  # 1.22: (conversion or None, low, target) -> (conversion, why)
+    "register_writing_call": ("pymetrix.calls", "register_writing_call"),  # 1.23: a call that writes a file, held on opening
     "solve_balancing": ("pymetrix.reconciliation", "solve_balancing"),  # a table balanced to row, column and linear totals, moved as little as a criterion says
     "BALANCING_CRITERIA": ("pymetrix.reconciliation", "BALANCING_CRITERIA"),  # the named criteria: "least-squares", "weighted"
     "seasonally_adjust": ("pymetrix.seasonal", "adjust_series"),  # (adjusted, seasonal) of one series, as Dataset.seasonal_adjust computes them

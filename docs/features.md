@@ -348,7 +348,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Plugins: a template and a public surface; Extension API 1.22 (1.3 to 1.22 the newest, may still change) | `pymetrix.extension`, `pymetrix-new-plugin` | beta | [guide](guide.md#plugins-extension-api-v1) |
+| Plugins: a template and a public surface; Extension API 1.23 (1.3 to 1.23 the newest, may still change) | `pymetrix.extension`, `pymetrix-new-plugin` | beta | [guide](guide.md#plugins-extension-api-v1) |
 | Plugin management: status, enable or disable, a question before a plugin first runs | Help → Plugins… | beta | [guide](guide.md#plugins-extension-api-v1) |
 | Your own estimators and solvers | `pymetrix.plugins.register` | beta | *Writing your own estimator or solver* |
 | The translation framework for another language's programs | `pymetrix.translation` | beta | *Writing a translator for another language* |

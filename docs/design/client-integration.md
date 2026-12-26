@@ -10,7 +10,7 @@
 ## Why a note first
 
 A client application is not a plugin. A plugin runs inside pymetrix and imports only `pymetrix.extension` and the
-stable modules (`STABLE` in `src/pymetrix/extension.py`; the extension API is 1.22). A client sits outside: it
+stable modules (`STABLE` in `src/pymetrix/extension.py`; the extension API is 1.23). A client sits outside: it
 calls pymetrix, keeps the results, shows them in its own way and decides what is official. It needs four things
 plugins mostly do not:
 

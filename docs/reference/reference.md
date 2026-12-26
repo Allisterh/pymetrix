@@ -1125,7 +1125,7 @@ Passed to a call (`Equation(...).fit(data, method=GMM(...))`) or chosen in a dia
 | `plot_kinds` | function | `plot_kinds(obj)` | pymetrix | The charts ``obj`` can give the data of: kind -> the method that draws it. The result's own ``plot_kinds`` where it has them (the first is the default), else ``plot`` (kind "plot") and each ``plot_<kind>`` method. |
 | `PlotData` | class | `PlotData(kind, data, series, marks=<factory>, rows=None, forecast_start=None, title='', notes=(), source='', provenance=<factory>, confidential=False)` | pymetrix | The numbers a chart draws, unrounded and labelled (see ``pymetrix.chart_data``). |
 | `plugin_table` | function | `plugin_table()` | pymetrix | Installed plugins, their status and what they provide, as a ``Table``. |
-| `PluginInfo` | class | `PluginInfo(name, version, api='1.22', requires=<factory>, license='', maintainer='', description='', install='')` | pymetrix | Who provides a set of extensions, what they need, and under which licence. |
+| `PluginInfo` | class | `PluginInfo(name, version, api='1.23', requires=<factory>, license='', maintainer='', description='', install='')` | pymetrix | Who provides a set of extensions, what they need, and under which licence. |
 | `PointEstimate` | class | `PointEstimate(names, values, cov=None, aliases=None)` | PyMetrix; uses `scipy.stats.norm.ppf`, `scipy.stats.t.ppf` | PointEstimate(names: 'tuple[str, ...]', values: 'np.ndarray', cov: 'np.ndarray \| None' = None, aliases: 'Mapping[str, str] \| None' = None) |
 | `Poisson` | class | `Poisson()` | pymetrix | Poisson() |
 | `PolicyRules` | class | `PolicyRules(prescriptions, actual, inputs, rules, rate, inflation, slack, real_time='', provenance=None)` | pymetrix | The policy rate simple rules prescribe, period by period: ``prescriptions`` (a column per rule, labelled), ``actual`` (the policy rate), ``inputs`` (inflation, the objective, the neutral rate, the gap and, for the adjusted rule, the make-up term Z), ``rules… |
@@ -1434,7 +1434,7 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `xgboost.XGBClassifier` | XGBoostClassifier (estimation methods) |
 | `xgboost.XGBRegressor` | XGBoost (estimation methods) |
 
-## 6. Extension API 1.22 (`pymetrix.extension`)
+## 6. Extension API 1.23 (`pymetrix.extension`)
 
 What a plugin imports from pymetrix besides the stable modules (`pymetrix.extension.STABLE`), under names that stay put as pymetrix changes (docs/design/plugins.md). *Defined in* is where each name lives now; a plugin never imports it from there.
 
@@ -1566,7 +1566,7 @@ What a plugin imports from pymetrix besides the stable modules (`pymetrix.extens
 | `plan_periods` | function | `plan_periods(span, freq=None)` | `pymetrix.models.plans._periods` | The periods of a span (``1990Q1:2019Q4`` or a pair), refused when it ends before it starts. |
 | `plan_state_of` | function | `plan_state_of(name, observed)` | `pymetrix.models.plans._state_of` | The variable and lag a state stands for: ``x`` is x at t-1 (lag 0 beyond the one in the state), ``x_lag2`` is x two periods further back; leads are not states. |
 | `plugin_context` | function | `plugin_context(info)` | `pymetrix.plugins.plugin_context` | Registrations inside the block belong to ``info`` (not those of pymetrix's own modules first imported in it). |
-| `PluginInfo` | class | `PluginInfo(name, version, api='1.22', requires=<factory>, license='', maintainer='', description='', install='')` | `pymetrix.plugins.PluginInfo` | Who provides a set of extensions, what they need, and under which licence. |
+| `PluginInfo` | class | `PluginInfo(name, version, api='1.23', requires=<factory>, license='', maintainer='', description='', install='')` | `pymetrix.plugins.PluginInfo` | Who provides a set of extensions, what they need, and under which licence. |
 | `point_estimate` | function | `point_estimate(names, values, cov=None, aliases=None)` | `pymetrix.estimation.params.point` |  |
 | `POLICY_RULES` | value | `POLICY_RULES` | `pymetrix.policy_rules.RULES` |  |
 | `prepare_model` | function | `prepare_model(model, data, span, sc, lenient=False)` | `pymetrix.models.model._prepare` | The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``). |
@@ -1585,6 +1585,7 @@ What a plugin imports from pymetrix besides the stable modules (`pymetrix.extens
 | `register_reader` | function | `register_reader(key, fn, connector=None)` | `pymetrix.io.registry.register_reader` | ``key`` is a URI scheme ("sdmx") or a file extension (".parquet"). A scheme's ``connector`` describes its addresses for the Load from connector dialog. |
 | `register_real_time` | function | `register_real_time(refilter, hold=None, describe=None, held='held as given', reestimates=True, name=None, plugin=None, inputs=None)` | `pymetrix.real_time_study.register_real_time` | Register how ``real_time`` runs a method of type ``cls``: see the module's docstring. The latest registration for a class wins (a plugin's over the core's); a method's most specific class registered is used. |
 | `register_view` | function | `register_view(fn=None, plugin=None)` | `pymetrix.views.register_view` | Register ``fn(obj) -> [(title, Table), ...]``: the tabs of an object window for result type ``cls``. |
+| `register_writing_call` | function | `register_writing_call(call_id, destination='path')` | `pymetrix.calls.register_writing_call` | Say that the recorded call ``call_id`` (an ``@api`` ID, ``"prefix:name"``) writes a file or folder outside the session, named by its argument ``destination`` (or ``"$receiver"``: the object the method is called on). A step making the call, typed as code or… |
 | `renamed_arguments` | function | `renamed_arguments(**renames)` | `pymetrix._api.renamed_arguments` | Accept keyword arguments by their old names (``old="new"``), with a DeprecationWarning; both names at once raise a SpecificationError (also a TypeError). ``old=("new", convert)`` also converts the value on the way through (``alpha=("coverage", complement)``… |
 | `renamed_call` | function | `renamed_call(call_id, from_version, **renames)` | `pymetrix._api.renamed_call` | Register the ``call_migration`` of a call whose arguments were renamed at ``from_version + 1``, from the same renames as its ``renamed_arguments`` (``old="new"`` or ``old=("new", convert)``): a call saved before replays with the new names and converted valu… |
 | `renamed_fields` | function | `renamed_fields(command_id, from_version, **renames)` | `pymetrix.commands.registry.renamed_fields` | Register the migration of a dialog whose fields were renamed at schema ``from_version + 1``: ``old="new"``, or ``old=("new", convert)`` when the value changes too (``level=("alpha", percent_complement)``). Steps saved before open under the new names, silent… |

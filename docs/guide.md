@@ -7346,6 +7346,11 @@ names that stay put as pymetrix changes:
   smoother, with GLS's estimates; draws from the simulation smoother. `pymetrix.extension.TimeVaryingSystem` (the
   time-varying state-space engine: exact diffuse filter, smoother, likelihoods, simulation smoother) and
   `conversion_for` (how a series' low-frequency values aggregate its periods), as the mixed-frequency plugin uses
+- (API 1.23) `register_writing_call(call_id, destination="path")`: a plugin's recorded call that writes a file or
+  folder (named by the argument `destination`, or `"$receiver"` for the object the method is called on) is held when
+  a project opens, typed as code or nested in another call, as the core's exports are, and can be run to another
+  file; as pymetrix-official-stats's `write_sdmx_file` is. A dialog step that writes says so itself
+  (`writes_files = True`)
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,
