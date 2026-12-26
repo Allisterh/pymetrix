@@ -27,7 +27,8 @@ Errors from other libraries (pandas, NumPy, SciPy, statsmodels) are not wrapped:
 
 from __future__ import annotations
 
-__all__ = ["CommandError", "DataError", "ExpressionError", "FormulaWarning", "MigrationError", "ModelError", "NotFoundError",
+__all__ = ["CommandError", "DataError", "ExpressionError", "FormulaWarning", "MigrationError", "MODEL_ERROR_CODES", "ModelError",
+           "NotFoundError",
            "NotSupportedError", "PlannedError", "PluginUnavailable", "ProjectChangedOnDisk", "PyMetrixError",
            "SpecificationError"]
 
@@ -61,7 +62,54 @@ class ExpressionError(SpecificationError):
 
 
 class ModelError(PyMetrixError, ValueError):
-    """A model could not be built or solved."""
+    """A model could not be built or solved; ``code`` says why and ``details`` gives the facts, both stable.
+
+    An application reads ``code`` (one of ``MODEL_ERROR_CODES``) and ``details`` (a dict: the variable, period,
+    equation, counts...) instead of parsing the message, whose wording may change: ``ModelError(message,
+    code="determinacy_indeterminate", details={"stable": 3, "predetermined": 2})``. An error raised without a code
+    has ``code == "model_error"`` and empty details. Both survive pickling, as the message does."""
+
+    code: str = "model_error"
+
+    def __init__(self, *args: object, code: str | None = None, details: dict[str, object] | None = None) -> None:
+        super().__init__(*args)
+        if code is not None:
+            self.code = code
+        self.details: dict[str, object] = dict(details or {})
+
+
+# the reason codes a ModelError carries (``ModelError.code``), with the keys of its ``details``; an application can
+# rely on them: a code is never renamed or reused, and its keys are only ever added to
+MODEL_ERROR_CODES: dict[str, str] = {
+    "model_error": "no reason code was given (details empty)",
+    "missing_input": "a value the solve needs is missing: variable, period (the first), periods, equation, input "
+                     "(as x[-1]), role (exogenous, lagged, fixed, held, terminal)",
+    "infeasible_hold": "a held variable cannot be put on its path by its free instrument: variable, instrument, "
+                       "period, equation, reason (structural: the instrument does not enter the equations solved; "
+                       "no_solution: the solver found no value that meets it), solver_code",
+    "hold_pairing": "held and free variables are not paired one for one: holds, free (the names)",
+    "unknown_name": "a scenario names a variable the model does not have in that role: field, names, role",
+    "leads_need_forward_solver": "the model has leads (x[+1]) and the solver solves period by period: solver, leads",
+    "terminal_data_missing": "terminal='data' but the data stop before a lead beyond the span: variable, lead, period",
+    "partial_hold_with_leads": "perfect foresight with partial holds (Scenario(partial=...) on hold=): holds",
+    "solver_cannot_hold": "the solver cannot solve for a free instrument (Gauss-Seidel): solver, holds",
+    "no_convergence": "the solver ran out of iterations: period, iterations, residual, equation, solver",
+    "singular_jacobian": "the Jacobian is singular (an equation does not determine its variable): period, iterations, "
+                         "residual, equation, solver",
+    "non_finite_residual": "a residual did not evaluate to a finite number: period, iterations, residual, equation, "
+                           "solver",
+    "line_search_failed": "the line search found no step that reduces the residuals: period, iterations, residual, "
+                          "equation, solver",
+    "fallback_exhausted": "every solver of a Fallback failed: period, attempts (each a dict of solver and code), "
+                          "iterations, residual, equation",
+    "determinacy_explosive": "no stable solution: fewer stable roots than predetermined variables: stable, "
+                             "predetermined",
+    "determinacy_indeterminate": "the solution is not unique: more stable roots than predetermined variables: "
+                                 "stable, predetermined",
+    "determinacy_singular": "as many stable roots as predetermined variables, but they do not determine the lagged "
+                            "variables: stable, predetermined",
+    "no_steady_state": "no steady state was found from the starting values: equation, residual",
+}
 
 
 class CommandError(PyMetrixError, ValueError):

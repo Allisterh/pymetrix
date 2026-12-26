@@ -28,9 +28,10 @@ class PeriodSystem(Protocol):
     def own(self, i: int, x: np.ndarray) -> tuple[float, float, int]: ...
 
 
-def _stopped(message: str, iterations: int) -> ModelError:
-    """A period that could not be solved, with the iterations taken (``Solution.convergence`` of the error)."""
-    exc = ModelError(message)
+def _stopped(message: str, iterations: int, code: str = "no_convergence") -> ModelError:
+    """A period that could not be solved, with the iterations taken (``Solution.convergence`` of the error) and its
+    reason code (``ModelError.code``); the model's solve adds the period, the residual and its equation to ``details``."""
+    exc = ModelError(message, code=code, details={"iterations": iterations})
     exc.iterations = iterations  # type: ignore[attr-defined]
     return exc
 
@@ -137,7 +138,7 @@ class Newton:
             if F is None:
                 F = system.residuals(x)
             if not np.all(np.isfinite(F)):
-                raise _stopped(f"non-finite residual in {_worst(system, F)}", it)
+                raise _stopped(f"non-finite residual in {_worst(system, F)}", it, "non_finite_residual")
             largest = float(np.max(np.abs(F), initial=0.0))
             if _stops(self.convergence, largest, step, self.tol):
                 _note(system, test=self.convergence)
@@ -162,12 +163,14 @@ class Newton:
                         found = _armijo(system, x, dx, F)
                     if found is None:
                         system.residuals(x)  # leave the system at x
-                        raise _stopped(f"the line search found no step that reduces the residuals; worst is {_worst(system, F)}", it)
+                        raise _stopped(f"the line search found no step that reduces the residuals; worst is {_worst(system, F)}", it,
+                                       "line_search_failed")
                     new, F = found
                 else:
                     new, F = x + dx, None
             except np.linalg.LinAlgError:
-                raise _stopped("the Jacobian is singular; check that each equation determines its variable", it) from None
+                raise _stopped("the Jacobian is singular; check that each equation determines its variable", it,
+                               "singular_jacobian") from None
             if self.convergence != "residual":
                 step = _step_size(new, x)
             x, previous = new, largest
@@ -253,9 +256,11 @@ class GaussSeidel:
             for i in range(n):
                 f, d, j = system.own(i, x)
                 if j < 0:
-                    raise ModelError("Gauss-Seidel needs every equation to solve for its own variable; use Newton for target/free scenarios")
+                    raise ModelError("Gauss-Seidel needs every equation to solve for its own variable; use Newton for target/free scenarios",
+                                     code="solver_cannot_hold", details={"solver": "GaussSeidel"})
                 if d == 0 or not np.isfinite(d):
-                    raise ModelError(f"equation {system.equation_names[i]!r} does not depend on its own variable here")
+                    raise _stopped(f"equation {system.equation_names[i]!r} does not depend on its own variable here", it,
+                                   "singular_jacobian")
                 x[j] -= self.damping * f / d
             step = None if before is None else _step_size(x, before)
             if self.convergence == "step":  # no residuals needed
@@ -314,8 +319,9 @@ class Fallback:
     def solve_period(self, system: PeriodSystem) -> tuple[np.ndarray, int]:
         start = system.x0.copy()
         failures: list[str] = []
+        attempts: list[dict[str, Any]] = []
         spent = 0
-        for solver in self.solvers:
+        for k, solver in enumerate(self.solvers):
             system.x0 = start.copy()
             try:
                 x, iterations = solver.solve_period(system)
@@ -327,14 +333,21 @@ class Fallback:
                     if equation:
                         message += f"; worst is equation {equation!r} (residual {residual:.3g})"
                 failures.append(f"{describe(solver)}: {message}")
+                attempts.append({"solver": describe(solver), "code": getattr(exc, "code", "model_error")})
                 continue
             system.x0 = start
             report = getattr(system, "report", None)
             if report is not None:
                 report.setdefault("solver", describe(solver))  # a Fallback inside has named its own
+                report["fallback"] = bool(report.get("fallback")) or k > 0  # solved by a solver after the first
             return x, spent + iterations
         system.x0 = start
-        raise _stopped("every solver failed: " + "; ".join(failures), spent)
+        report = getattr(system, "report", None)
+        if report is not None:
+            report["fallback"] = len(self.solvers) > 1
+        exc = _stopped("every solver failed: " + "; ".join(failures), spent, "fallback_exhausted")
+        exc.details["attempts"] = attempts
+        raise exc
 
 
 def uses_options(solver: Any) -> bool:
