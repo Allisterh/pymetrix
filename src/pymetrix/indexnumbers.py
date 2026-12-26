@@ -661,10 +661,12 @@ def _year_of(vol: _Volumes, reference: Any) -> int:
     if isinstance(reference, float) and reference.is_integer():
         return int(reference)
     text = str(reference).strip()
-    first, slash, second = text.partition("/")
-    if slash and first.isdigit() and second.isdigit() and len(first) == 4 and len(second) in (2, 4):
-        end = int(second) if len(second) == 4 else int(first[:2] + second) + (100 if int(second) < int(first[2:]) else 0)
-        if end != int(first) + 1:
+    from .data.dataset import fiscal_year_label
+
+    pair = fiscal_year_label(text) if "/" in text else None  # "2020-12" is a month: only "2020/21" names a year
+    if pair is not None:
+        first, end = pair
+        if end != first + 1:
             raise SpecificationError(f"{reference!r} is not a year: write 2020/21 for the year from 2020 into 2021")
         if vol.start == 1:
             raise SpecificationError(f"{reference!r} names a year that does not start in January: give year_start too")

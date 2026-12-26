@@ -30,6 +30,16 @@ Lags of 1 or more give the same results as before.
   they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
+- **Fiscal-year labels and the year a plain fiscal year is named by.** A time column of fiscal years written as
+  `2022-23`, `2022/23`, `2022/2023` or `FY2022/23` is read at a fiscal frequency (`Y-JUN`, `Y-MAR`, `Y-SEP`) as the
+  years it names; before, such labels were refused (or, for `2000-01, 2001-02...`, read as January and February at
+  `Y-JUN`, a year early). `Dataset.read`, `read_csv`, `read_excel`, `Dataset.from_frame`
+  and `to_periods` take `fiscal_label="start"` for files that name a fiscal year by the calendar year it starts in, as
+  the IMF's databases do for years ending by June; the default, `"end"` (pandas' naming), is unchanged. File → Load
+  data… gets Fiscal years named by, and offers April-March (`Y-MAR`) and October-September (`Y-SEP`) years beside
+  July-June, as do File → New dataset… and Convert frequency. Labels at calendar years (`Y`) are refused with the
+  fiscal frequencies named; a label whose years are not consecutive (`2022-24`) is refused with an example. A
+  chain-linking reference year may now also be written `FY2020/21`.
 
 - **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
   `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first
