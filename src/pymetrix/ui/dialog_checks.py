@@ -248,8 +248,11 @@ def error_box(parent: Any, title: str, exc: BaseException, values: Any = None, s
     heading, text = titled(failure_title(title), found.text)  # on a Mac, which shows no title, the text says it
     box.setWindowTitle(heading)
     box.setText(text)
-    if found.hint:
-        box.setInformativeText(found.hint)
+    from ..commands.session import READ_NOT_KEPT
+
+    hint = " ".join(h for h in (found.hint, *(n for n in getattr(exc, "__notes__", ()) if n == READ_NOT_KEPT)) if h)
+    if hint:  # and a read that failed says it was not kept in History
+        box.setInformativeText(hint)
     box.setDetailedText(found.details)
     box.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Ok)
     from .feedback_qt import add_report_button

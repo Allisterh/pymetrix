@@ -33,6 +33,12 @@ Lags of 1 or more give the same results as before.
 
 ### Fixed
 
+- **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
+  `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
+  nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that
+  fails is not kept as a step", and Undo and Redo are as they were. Other failed steps, typed code included, stay in
+  History as failed, and a read that fails while a project opens or recalculates is recorded as before. No result
+  changes.
 - **Density calibration steps no longer write `interval=[0.0, 1.0]`.** The Density calibration tests dialog
   recorded the whole unit interval, the default, as `interval=[0.0, 1.0]` in its Python
   (`cal = bt.density_calibration(interval=[0.0, 1.0], draws=999)`). A recorded argument given as a list is now left

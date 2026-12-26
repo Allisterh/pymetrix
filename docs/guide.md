@@ -6831,7 +6831,9 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   after its dialog, says what went wrong and what to try, and keeps the technical
   text under **Show Details…**; the dialog stays open to correct.
 - **History** lists every step, from dialogs and code alike, with failed steps
-  in red. Select steps to copy their code (Ctrl+C, imports included), send them
+  in red. A dialog's read from a file or a data service that fails (a file not
+  there, a connector that refuses) is not kept: it made nothing and would only
+  fail again, and its message says that nothing was added to History. Select steps to copy their code (Ctrl+C, imports included), send them
   to the Immediate or Code window, drag them, re-run them, or reopen a step's
   dialog filled in as it was. It shows From (the dialog; its tooltip gives the
   menu path, the step's number and time), Code and Made; right-click the header
