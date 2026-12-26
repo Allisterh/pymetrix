@@ -708,8 +708,31 @@ the same for each of several series.
 
 **An empty dataset.** `Dataset.empty("Q", "1990Q1", "2030Q4")` (**File → New dataset…**; EViews' `wfcreate q 1990q1
 2030q4`) has every period from the first to the last and no series; its time axis is named `time`. The frequency is
-`Y`, `Q`, `M`, `W` or `D` (`Y-JUN` for a July-June year; `A` reads as `Y`). Fill it with `with_series`, or type
-values in with the spreadsheet. The step is recorded, so the script and the project rebuild it.
+`Y`, `Q`, `M`, `W` or `D` (`Y-JUN`, `Y-MAR` or `Y-SEP` for fiscal years from July, April or October; `A` reads as
+`Y`). Fill it with `with_series`, or type values in with the spreadsheet. The step is recorded, so the script and the
+project rebuild it.
+
+**Fiscal years.** Read a column of fiscal years at their frequency: `Y-JUN` (July to June: Australia, New Zealand's
+government, Pakistan), `Y-MAR` (April to March: India, Japan, the UK's government, Canada) or `Y-SEP` (October to
+September: the US federal government). A label that names both calendar years is read as written: `2022-23`,
+`2022/23`, `2022/2023` and `FY2022/23` are all the year from 2022 into 2023. A plain year is ambiguous, and sources
+differ:
+
+- pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
+  2023. This is the default.
+- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
+  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
+  `fiscal_label="start"`:
+
+```python
+imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
+abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                             # 2022-23 is July 2022 - June 2023
+```
+
+Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
+In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
+call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
+naming the fiscal frequencies, rather than read as months.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,
