@@ -127,6 +127,46 @@ def test_a_recorded_figure_save_is_held_too(tmp_path):
     assert [type(r.command).__name__ for r in reopened.held()] == ["SaveFigure", "Call"]
 
 
+def _dump_csv(data, *, path: str) -> str:
+    """A plugin's export, as a recorded call: the data written to ``path``."""
+    data.frame.to_csv(path)
+    return path
+
+
+def test_a_plugins_writing_call_registered_through_the_extension_api_is_held(tmp_path, monkeypatch):
+    """``register_writing_call`` (extension API 1.23): a plugin's call that writes a file is held on opening, run to
+    the file it names or another, as the core's own exports are."""
+    from pymetrix import calls
+    from pymetrix.extension import api, make_call, Ref, register_writing_call
+
+    monkeypatch.setattr(calls, "WRITING_CALLS", dict(calls.WRITING_CALLS))  # this test's registration only
+    monkeypatch.setitem(calls.API_CALLS, "testplugin:dump_csv", None)  # (replaced by @api below; removed after)
+    api("testplugin:dump_csv")(_dump_csv)
+    out = tmp_path / "dump.csv"
+    step = make_call("testplugin:dump_csv", data=Ref("data"), path=str(out))
+    assert written_files(step) == ()  # not registered yet: an ordinary call
+    register_writing_call("testplugin:dump_csv", "path")
+    register_writing_call("testplugin:dump_csv", "path")  # again, the same: nothing changes
+    assert written_files(step) == (str(out),) and written_files(step.with_destination("b.csv")) == ("b.csv",)
+    s = Session()
+    s.objects["data"] = _data()
+    s.run(step)
+    assert out.exists()
+    out.unlink()
+    reopened = _quiet_load(save_project(s, tmp_path / "dump.pymx"))
+    assert [type(r.command).__name__ for r in reopened.held()] == ["Call"] and not out.exists()
+    assert "dump.csv" in reopened.held()[0].note
+    elsewhere = tmp_path / "elsewhere.csv"
+    reopened.run_held(reopened.held()[0], str(elsewhere))
+    assert elsewhere.exists() and not out.exists()
+    with pytest.raises(SpecificationError, match="registered as writing to 'path'"):
+        register_writing_call("testplugin:dump_csv", "$receiver")
+    for bad in (("dump_csv", "path"), ("testplugin:dump_csv ", "path"), ("testplugin:other", "the file"),
+                ("testplugin:other", "")):
+        with pytest.raises(SpecificationError):
+            register_writing_call(*bad)
+
+
 def test_the_session_refuses_a_writing_step_while_opening(exported):
     _, report = exported
     s = Session()

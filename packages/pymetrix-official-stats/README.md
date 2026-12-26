@@ -140,7 +140,12 @@ print(validate(frame, dsd))                     # codes not in their lists, empt
 write_sdmx(frame, dsd, "cpi.xml", format="ml", sender="FJ_BOS")   # or "csv", "csv2", "ml-generic", "ml3"
 ```
 
-It is not in the app yet. See `docs/design/pysdmx-trial.md` in the repository.
+In the app, Compile → Write SDMX… does the same from a dialog: the compiled index, the structure message, the code
+dimension and the other dimensions' values (`FREQ=M, GEO_PICT=FJ, INDICATOR=IDX`), codes recoded (`all=_T`), the
+format and the file. It lists each problem the check finds and writes nothing until they are fixed, and records the
+step as `write_sdmx_file(...)`; a saved project keeps the step but does not write the file on opening until it is
+run. Without the `[sdmx]` extra the dialog says how to install it. See `docs/design/pysdmx-trial.md` in the
+repository.
 
 ## Validation
 

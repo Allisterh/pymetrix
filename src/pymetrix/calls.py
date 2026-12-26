@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
     from .commands.session import Session
 
 __all__ = ["API_CALLS", "WRITING_CALLS", "Call", "CallSpec", "api", "as_calls", "call_migration", "call_of", "call_record", "make_call", "method_call", "python_code",
-           "recording"]
+           "recording", "register_writing_call"]
 
 VALUE = "pymetrix:value"
 MATRIX_EXPRESSION = "pymetrix:matrix.expression"  # pymetrix.matrix_expr: a matrix step, written as its expression
@@ -75,6 +76,23 @@ def _attribute(obj: Any, name: str) -> Any:
 # the method is called on, such as a forecast store's folder). A step making one of these calls, itself or nested in
 # it, is never run while a project is being opened (``Command.writes_files``). Plugins add theirs here.
 WRITING_CALLS: dict[str, str] = {"pymetrix:figure.save": "path", "pymetrix:forecast_store.save": "$receiver"}
+
+
+def register_writing_call(call_id: str, destination: str = "path") -> None:
+    """Say that the recorded call ``call_id`` (an ``@api`` ID, ``"prefix:name"``) writes a file or folder outside the
+    session, named by its argument ``destination`` (or ``"$receiver"``: the object the method is called on). A step
+    making the call, typed as code or nested in another call, is then held when a project opens, as the core's own
+    exports are, and can be run to another file (``Call.with_destination``). Plugins call it as they register their
+    calls (``pymetrix.extension.register_writing_call``, extension API 1.23). Registering the same call again with the
+    same destination does nothing; with another, it is an error."""
+    if not (isinstance(call_id, str) and re.fullmatch(r"[\w.-]+:[\w.-]+", call_id)):
+        raise SpecificationError(f"a writing call is named by its @api ID, 'prefix:name', not {call_id!r}")
+    if not (isinstance(destination, str) and (destination == "$receiver" or destination.isidentifier())):
+        raise SpecificationError(f"{call_id}: the destination is an argument's name or '$receiver', not {destination!r}")
+    known = WRITING_CALLS.get(call_id)
+    if known is not None and known != destination:
+        raise SpecificationError(f"{call_id} is registered as writing to {known!r}, not {destination!r}")
+    WRITING_CALLS[call_id] = destination
 
 
 def _destination(encoded: Any) -> str:
