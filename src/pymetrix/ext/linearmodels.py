@@ -318,7 +318,8 @@ def _split_at_gaps(pindex: pd.MultiIndex, d: LinearDesign) -> pd.MultiIndex:
     return pd.MultiIndex.from_arrays([pd.Index(labels, dtype=object), pindex.get_level_values(1)], names=pindex.names)
 
 
-def _panel_fit(m: Any, model_name: str, eq: Equation, data: Dataset, span, where, weights, missing, drop_const: bool, **fit_kw: Any) -> FittedEquation:
+def _panel_fit(m: Any, model_name: str, eq: Equation, data: Dataset, span, where, weights, missing, drop_const: bool,
+               model_kw: dict[str, Any] | None = None, **fit_kw: Any) -> FittedEquation:
     _check(eq, model_name)
     if eq.fixed_effects:
         raise SpecificationError(f"{model_name} handles entity effects itself; remove fe() terms")
@@ -342,9 +343,9 @@ def _panel_fit(m: Any, model_name: str, eq: Equation, data: Dataset, span, where
         by_entity = pd.DataFrame({"entity": pd.factorize(entities)[0]}, index=pindex)
         config["clusters"] = pd.concat([config["clusters"], by_entity], axis=1) if "clusters" in config else by_entity
     cls = {"RandomEffects": panel.RandomEffects, "BetweenOLS": panel.BetweenOLS, "FirstDifferenceOLS": panel.FirstDifferenceOLS,
-           "FamaMacBeth": panel.FamaMacBeth}[model_name]
+           "FamaMacBeth": panel.FamaMacBeth, "PanelOLS": panel.PanelOLS}[model_name]
     with specs.ADAPTER.run(m.adapter_spec, m) as run:  # refuses settings the estimator cannot honour (FamaMacBeth clusters)
-        model = run.call("model", cls, y, X, weights=w)
+        model = run.call("model", cls, y, X, weights=w, **(model_kw or {}))
         res = run.call("fit", model.fit, cov_type=cov_type, debiased=m.debiased, **fit_kw, **config)
     # map linearmodels' (entity, timestamp) index back to the dataset's periods;
     # the between estimator has one residual per entity and keeps the entity index
@@ -368,6 +369,37 @@ def _panel_fit(m: Any, model_name: str, eq: Equation, data: Dataset, span, where
     if hasattr(res, "variance_decomposition"):
         extra["variance_decomposition"] = {str(k): float(v) for k, v in res.variance_decomposition.items()}
     return _result(eq, m, data, d, res, index, extra, stats, names, Xu, run.record, weights=weights)
+
+
+@dataclass(frozen=True)
+class FixedEffects(_Wrapped):
+    """Fixed-effects (within) panel estimator: entity effects, and time effects if asked. Its covariances include
+    Driscoll and Kraay's (cov='hac', with hac_lags periods), robust to correlation across entities and over time, and
+    clustering by entity, time or both. The coefficients are those of OLS with fe() terms."""
+
+    maturity: ClassVar[str] = "stable"
+    label: ClassVar[str] = "Fixed effects"
+    wraps: ClassVar[str] = "linearmodels.panel.PanelOLS"
+    docs: ClassVar[str] = "https://bashtage.github.io/linearmodels/"
+    topics: ClassVar[tuple[str, ...]] = ('panel-data',)
+    references: ClassVar[tuple[str, ...]] = (
+        "Driscoll, J. C. and Kraay, A. C. (1998). Consistent covariance matrix estimation with spatially dependent panel data. Review of Economics and Statistics 80(4), 549-560. doi:10.1162/003465398557825",
+        "Wooldridge, J. M. (2010). Econometric Analysis of Cross Section and Panel Data, 2nd ed., chapter 10, \"Basic linear unobserved effects panel data models\". MIT Press.",
+    )
+    kind: ClassVar[str] = "panel"
+    requires: ClassVar[tuple[str, ...]] = ("linearmodels",)
+    adapter_spec: ClassVar[AdapterSpec] = specs.FIXED_EFFECTS
+
+    cov: str | Cluster = "classic"
+    hac_lags: int | None = None
+    time_effects: Annotated[bool, _adv("time effects as well as entity effects")] = False
+    debiased: Annotated[bool, _adv("small-sample (n-k) correction of the covariance")] = True
+
+    backend_options: Annotated[BackendOptions, _BACKEND_OPTIONS] = field(default_factory=dict)
+
+    def estimate(self, eq: Equation, data: Dataset, *, span=None, where=None, weights=None, missing="drop") -> FittedEquation:
+        return _panel_fit(self, "PanelOLS", eq, data, span, where, weights, missing, False,
+                          model_kw={"time_effects": self.time_effects})
 
 
 @dataclass(frozen=True)
@@ -474,5 +506,5 @@ class FamaMacBeth(_Wrapped):
         return _panel_fit(self, "FamaMacBeth", eq, data, span, where, weights, missing, False)
 
 
-for _cls in (LIML, IVGMM, RandomEffects, Between, FirstDifference, FamaMacBeth):
+for _cls in (LIML, IVGMM, FixedEffects, RandomEffects, Between, FirstDifference, FamaMacBeth):
     register("methods", _cls, plugin=PLUGIN)

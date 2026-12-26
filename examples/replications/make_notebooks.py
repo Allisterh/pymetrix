@@ -671,6 +671,89 @@ credibility in 2017, needs a question that the published survey file does not ha
 ], network=True)
 
 
+notebook("hansen_mcmahon_prat_2018", "Hansen, McMahon and Prat (2018): transparency and deliberation within the FOMC", [
+    ("md", """\
+# Hansen, McMahon and Prat (2018): transparency and deliberation within the FOMC
+
+Hansen, S., McMahon, M. and Prat, A. (2018), "Transparency and deliberation within the FOMC: a computational
+linguistics approach", *Quarterly Journal of Economics* 133(2), 801-870. The numbers are from the authors' final
+manuscript (on McMahon's website), not checked against the printed pages.
+
+In October 1993 the members of the Federal Open Market Committee learned that their meetings had been transcribed
+all along, and that the transcripts would be published. The paper uses this as a natural experiment: did members speak
+differently once they knew the record would come out? Its difference regressions (Tables V(a) and VI(a)) relate four
+counts for each member in each meeting's two policy rounds (FOMC1, the economic situation; FOMC2, the policy
+decision) to a dummy for the transparent period, with member fixed effects, macro controls and Driscoll and Kraay's
+standard errors over 8 meetings.
+
+**A partial replication.** The paper's counts were never released, so they are rebuilt here from the transcripts by rules
+the paper describes in outline (where each round starts and ends, what counts as a statement, a word or a number),
+set out in `hansen_mcmahon_prat.py`. The number of members holding PhDs, one of the paper's controls, is counted
+from the biographies on Federal Reserve History (which has none for one president, Roger Guffey, counted without a
+doctorate).
+
+**Data.** The 71 meeting transcripts of 1989-1997 (about 280 MB of PDF) from federalreserve.gov, and FRED's monthly
+EPU index (Baker, Bloom and Davis) and NBER recession indicator, **fetched by the notebook** into
+`~/.cache/pymetrix/replications/hansen_mcmahon_prat/`; reading the PDFs needs poppler's `pdftotext`. The counts (no
+text) are kept in `data/hansen_mcmahon_prat_counts.csv`, on which the test
+(`tests/test_replication_hansen_mcmahon_prat.py`) runs the regressions offline.
+
+**In pymetrix.** `FixedEffects(cov="hac", hac_lags=8)`: entity fixed effects with Driscoll-Kraay standard errors."""),
+    ("code", SETUP + """
+import hansen_mcmahon_prat as hmp
+
+folder = hmp.fetch()
+pub = published("hansen_mcmahon_prat2018")
+words = hmp.word_shares(folder)
+words.to_frame("words").assign(share=words / words.sum())"""),
+    ("md", """\
+**The rounds.** Each transcript is split into speaker turns, and each turn labelled by the round it falls in: FOMC1
+from the staff's economic presentation to the presentation of the policy alternatives (the Bluebook), FOMC2 from that
+presentation to the reading of the directive. Over all speakers and the 71 meetings, FOMC1 holds 2.35 times FOMC2's
+words, the ratio of the paper's totals for 1987-2006 (2,748,030 and 1,169,599):"""),
+    ("code", """\
+round(words["FOMC1"] / words["FOMC2"], 3), pub["values"]["FOMC1_to_FOMC2_words"]"""),
+    ("md", """\
+**The counts.** For the 19 members who served at the meetings either side of October 1993, at each meeting from
+November 1989 to November 1997 that they attended as members: the words they spoke in each round, their statements
+(turns), the question marks and the numbers (tokens of digits only). They attended 919 member-meetings, against the
+paper's 920; a member who did not speak in a round has no observation for it, as in the paper:"""),
+    ("code", """\
+counts = hmp.counts(folder)
+bundled = pd.read_csv(DATA / "hansen_mcmahon_prat_counts.csv", comment="#", dtype={"meeting": str})
+print("same as the bundled counts:", counts.drop(columns="EPU").equals(bundled.drop(columns="EPU")))
+counts.groupby("section")[list(hmp.MEASURES)].mean()"""),
+    ("md", """\
+**The difference regressions.** For each round and count: member fixed effects, D(Trans) (1 from November 1993), an
+NBER recession dummy, the EPU index for the meeting's month, a dummy for two-day meetings and the number of governors
+and presidents present who hold a doctorate, with Driscoll and Kraay's standard errors over 8 meetings:"""),
+    ("code", """\
+table = hmp.table(counts)
+ours = {f"{r.section}_{r.measure}": r.coef for r in table.itertuples()}
+keys = [k for k in pub["printed_decimals"]]
+result = compare({k: pub["values"][k] for k in keys}, ours, pub["printed_decimals"])
+result["published p"] = [pub["p_values"][k] for k in keys]
+result["pymetrix p"] = table.p.to_numpy()
+result["observations"] = table.nobs.to_numpy()
+result"""),
+    ("md", """\
+Six of the eight coefficients have the paper's sign: once transparent, members spoke more words and cited more
+numbers in both rounds (significant at 1% here, as numbers are in the paper), and made fewer statements and asked
+fewer questions in the policy round. The size of the effects differs: the rise in words is about twice the paper's,
+and the falls in statements and questions in FOMC2 are about a half and two-thirds of the paper's, and not
+significant. In FOMC1 the paper's small, insignificant falls in statements and questions come out as small,
+insignificant rises. The rules for the rounds' boundaries and for statements, and the EPU index's revisions since the
+paper, are the likely sources; the observations (913 and 904 against 903 and 895) show the samples are close but not
+the same.
+
+The PhD control behaves as in the paper: all eight of its coefficients have the published sign, and in FOMC1 more
+PhDs at the table go with fewer statements and questions per member (significant at 5% here, at 1% in the paper). The
+coefficients on questions and numbers in FOMC1 come within 0.03 of the published ones:"""),
+    ("code", """\
+compare(pub["phd_values"], {f"{r.section}_{r.measure}": r.phd_coef for r in table.itertuples()})"""),
+], network=True)
+
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()

@@ -696,7 +696,7 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 
 ## Replications of published results
 
-The [replication gallery](replications.md) reproduces nine published results end to end, each with a notebook in
+The [replication gallery](replications.md) reproduces eleven published results end to end, each with a notebook in
 `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
 (or name the program, where the reference is Dynare or R):
 
@@ -712,6 +712,7 @@ The [replication gallery](replications.md) reproduces nine published results end
 | IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
 | Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
 | Haldane and McMahon (2018), readability and Table 1 (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
+| Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (counts rebuilt from the transcripts, in the repository) | `FixedEffects` (Driscoll-Kraay) | documented differences: the paper's sample; six of eight D(Trans) signs and all eight PhD signs as published; pymetrix's numbers pinned to 1e-6 |
 
 ## Results that look wrong but are not
 

@@ -876,12 +876,16 @@ add_topic("systems", "Systems of equations: SUR and 3SLS", """
 add_topic("panel-data", "Panel data estimators", """
     Panels follow many entities over time.
 
-    - Fixed effects (fe() terms) remove each entity's mean.
+    - Fixed effects (fe() terms) remove each entity's mean. FixedEffects gives the same coefficients through
+      linearmodels' PanelOLS, with time effects if asked, and adds Driscoll and Kraay's covariance (cov='hac',
+      hac_lags periods): the scores are summed over entities each period, so the errors may be correlated across
+      entities and over time.
     - Random effects treat entity effects as random and uncorrelated with the regressors (test with Hausman).
     - First differences remove fixed effects by differencing.
     - The between estimator uses entity means.
     - Fama-MacBeth averages period-by-period cross-section regressions.
-    """, ("Wooldridge, J. M. (2010). Econometric Analysis of Cross Section and Panel Data, 2nd ed., chapter 10, \"Basic linear unobserved effects panel data models\". MIT Press.",))
+    """, ("Wooldridge, J. M. (2010). Econometric Analysis of Cross Section and Panel Data, 2nd ed., chapter 10, \"Basic linear unobserved effects panel data models\". MIT Press.",
+          "Driscoll, J. C. and Kraay, A. C. (1998). Consistent covariance matrix estimation with spatially dependent panel data. Review of Economics and Statistics 80(4), 549-560. doi:10.1162/003465398557825"))
 add_topic("panel-data-tools", "Working with panel data", """
     A panel holds the same series for several entities (countries, firms, sectors) over
     time. PyMetrix keeps it in long form, one row per entity and period, indexed by a

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-582 checks of 293 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+567 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -27,8 +27,6 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | atRisk 0.2.0's recorded skewed-t fits (data_param_histo_US), quantiles by sn's qst | the skewed t matched to 5/25/75/95% quantiles | 1e-6 | `tests/test_at_risk.py::test_atrisks_recorded_fits_are_recovered_from_their_quantiles` |  |
 | `at_risk` | statsmodels QuantReg | quantile projections | 1e-6 | `tests/test_at_risk.py::test_the_projections_against_quantreg_and_by_construction` |  |
 | `at_risk` | R sn 2.1.3 (qst, pst, st.cumulants) at atRisk 0.2.0's recorded fits | quantiles, distribution function, shortfall, longrise, moments | 1e-6 | `tests/test_at_risk.py::test_the_skewed_t_against_sn_at_atrisks_recorded_fits` |  |
-| `at_risk` | R bayesQR 2.4 (normal.approx=FALSE), 100,000 draws | posterior means and standard deviations of the coefficients and sigma at the 0.05 and 0.9 quantiles | 0.02 (means), 6% (sds) | `tests/test_at_risk_benchmarks.py::test_bayesian_quantile_regression_matches_bayesqr` |  |
-| `at_risk` | by construction: the GARCH(1, 1) and GJR variance recursions | the benchmark's simulated errors one and two steps on | 1e-12 | `tests/test_at_risk_benchmarks.py::test_garch_error_simulation_is_the_variance_recursion` |  |
 | `at_risk` | by construction | panel at risk: each entity's quantiles from the common coefficients and its effects | 1e-10 | `tests/test_at_risk_panel.py::test_each_entity_quantiles_are_the_common_slope_plus_its_effect` |  |
 | `at_risk` | R quantreg 6.1 rq(y ~ x + z + factor(entity) - 1, method = 'br') | panel quantile regressions with entity dummies | objective 1e-8 relative; coefficients 1e-6 where unique | `tests/test_at_risk_panel.py::test_entity_dummies_against_quantreg` |  |
 | `at_risk` | R pqrfe 1.3 pqr(effect = 'fixed') | panel quantile regressions with fixed effects | objective no worse, within 1e-3 relative; common coefficients 0.05 | `tests/test_at_risk_panel.py::test_fixed_effects_against_pqrfe` |  |
@@ -36,10 +34,7 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | R quantreg 6.1 rq.fit.lasso, lambda zero except on the entity dummies | Koenker's penalised fixed effects | objective 1e-8 relative; common coefficients 1e-6 | `tests/test_at_risk_panel.py::test_the_koenker_penalty_against_rq_fit_lasso` |  |
 | `at_risk` | a simulated panel with known conditional quantiles | panel block-bootstrap bands: Monte Carlo coverage of the common slope and the effects | 90% bands cover 0.78 to 0.98 (30 panels each) | `tests/test_at_risk_panel.py::test_the_panel_bootstrap_bands_cover_near_nominal` |  |
 | `at_risk` | by construction | panel quantile regressions: dummies, penalty and Canay's two-step | 1e-9 | `tests/test_at_risk_panel.py::test_the_panel_programmes_by_construction` |  |
-| `at_risk` | by construction | a scenario with nothing moved is the model's prediction | 0 | `tests/test_at_risk_scenarios.py::test_nothing_moved_is_the_baseline` |  |
-| `at_risk` | by construction: the quantile regressions' coefficients | moved conditions: set, scale (the IMF's X(1 + s)) and shift; quantiles and the refitted distribution | 1e-12 | `tests/test_at_risk_scenarios.py::test_the_moved_quantiles_and_the_refit` |  |
 | `at_risk` | direct quadrature of each Predictive kind's quantile function | the weighted and threshold-weighted CRPS of at-risk backtests' predictive distributions | 1e-12 | `tests/test_density_calibration.py::test_predictive_rows_of_every_kind_are_scored_and_rescored` |  |
-| `at_risk` | by construction | at-risk contributions: beta_j(q) x_j,t summing to the predicted quantile | 1e-12 | `tests/test_fci.py::test_the_contributions_add_up_to_the_predicted_quantile` |  |
 | `average_disaggregations` | none | a weighted average of fits that are each checked against tempdisagg; the weights follow their stated formulas, and the benchmarks hold by construction (tested) |  |  |  |
 | `backtest` | statsmodels OLS with HAC (Bartlett) covariance, Wald test | Knüppel's statistic: the raw-moment deviations' mean against zero with a Newey-West covariance | 1e-8 | `tests/test_density_calibration.py::test_knuppels_statistic_is_a_hac_wald_test` |  |
 | `backtest` | scoringrules 0.12.0 crps_quantile and crps_mixnorm (recorded) | CRPS from 99 quantiles and of a two-normal mixture, and its weighted versions by quadrature | 1e-10 | `tests/test_density_calibration.py::test_quantile_and_mixture_crps_against_scoringrules` |  |
@@ -64,8 +59,6 @@ Each row is one test that checks an estimator or function against something outs
 | `BART` | R dbarts 0.9-34 (recorded) | the error variance's prior: dbarts' sigma estimate and its scale lambda, and sd(y) where there are too few rows for least squares | 1e-10 | `tests/test_bart.py::test_the_error_variance_prior_is_dbarts_own` | ml |
 | `BaxterKing` | statsmodels hpfilter, bkfilter, cffilter | trends and cycles | default | `tests/test_filters.py::test_match_statsmodels` |  |
 | `Bayes` | closed form (normal-inverse-gamma posterior) | posterior means and standard deviations | Monte Carlo error | `tests/test_bayes_equation.py::test_normal_priors_against_the_exact_posterior` |  |
-| `BayesQuantile` | random-walk Metropolis on the exact marginal posterior (380,000 draws) | posterior means and standard deviations at the median | 0.02 (means), 6% (sds) | `tests/test_at_risk_benchmarks.py::test_bayesian_median_regression_matches_the_exact_posterior` |  |
-| `BayesQuantile` | R bayesQR 2.4 (normal.approx=FALSE), 100,000 draws | posterior means and standard deviations of the coefficients and sigma at the 0.05 and 0.9 quantiles | 0.02 (means), 6% (sds) | `tests/test_at_risk_benchmarks.py::test_bayesian_quantile_regression_matches_bayesqr` |  |
 | `Between` | statsmodels OLS on entity means | coefficients | default | `tests/test_linearmodels.py::test_between_is_ols_on_entity_means_and_clustering` | panel |
 | `Between` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
 | `bilinear` | hand loop (the bilinear recursion) and recovery | residuals and estimates | 1e-10 | `tests/test_threshold_var_bilinear_bhhh.py::test_bilinear` |  |
@@ -78,7 +71,6 @@ Each row is one test that checks an estimator or function against something outs
 | `Bridge` | hand calculation | news by figure: each impact the change in the nowcast as the figures are added in publication order, expected values the AR fill, revisions by series; the parts add up | 1e-12 | `tests/test_nowcast_news.py::test_a_bridge_equations_news_figure_by_figure` |  |
 | `Bridge` | brute-force average over orders | order-free news: each release's and each series' revisions' Shapley value (each series' figures in period order) against the average over every such order of the nowcast's change; they add up to the change | 1e-10 | `tests/test_nowcast_news_shapley.py::test_a_bridge_equations_order_free_news_is_the_average_over_orders` |  |
 | `Bridge` | statsmodels OLS | standard errors | 1e-10 | `tests/test_nowcast_uncertainty.py::test_the_bridges_standard_error_is_ols_with_nothing_filled` |  |
-| `BVARSV` | by construction: each posterior draw's B'x_T | the simulated one-step mean | 5 standard errors | `tests/test_at_risk_benchmarks.py::test_bvar_sv_simulates_from_its_posterior` |  |
 | `BVARSV` | least squares (a loose prior), and the median of the drawn responses | coefficients and impulse responses | 0.08 (responses 1e-12) | `tests/test_bvar_sv.py::test_coefficients_and_responses` |  |
 | `c_test` | linearmodels IVGMM C statistic, and by hand | difference-in-Sargan statistic | 1e-8 | `tests/test_gmm_flavours.py::test_c_test_against_linearmodels` | panel |
 | `causal_forest` | closed form (the doubly robust scores averaged by hand) | average effect and its standard error | 1e-12 | `tests/test_causal_forest.py::test_the_average_effects_are_the_doubly_robust_scores` | ml |
@@ -211,6 +203,9 @@ Each row is one test that checks an estimator or function against something outs
 | `FirstOrder` | the linear solution's impulse responses | paths | 1e-12 | `tests/test_plans.py::test_an_unanticipated_shock_is_an_impulse_response` |  |
 | `FittedClassifier` | sklearn.metrics (confusion_matrix, roc_curve, roc_auc_score) | confusion counts at a threshold and the ROC curve and area of the cross-validated probabilities | exact | `tests/test_ml_trees_svm_classify.py::test_confusion_and_roc_are_sklearn_metrics` | ml |
 | `FittedClassifier` | sklearn.metrics (log_loss, brier_score_loss, roc_auc_score, accuracy_score) | log loss, Brier score, ROC area and accuracy, binary and multiclass | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_the_scores_are_sklearn_metrics` | ml |
+| `FixedEffects` | R sandwich 3.1.3 vcovPL (Driscoll and Kraay 1998), adjust = TRUE | Driscoll-Kraay standard errors with 0 and 3 lags; coefficients equal to OLS with fe() | 1e-10 | `tests/test_linearmodels.py::test_driscoll_kraay_matches_r_sandwich` | panel |
+| `FixedEffects` | linearmodels PanelOLS with entity effects (wrapped) | coefficients and standard errors: classic, White, Driscoll-Kraay (cov='hac'), clustered by entity and by entity and time, and with time effects | default | `tests/test_linearmodels.py::test_fixed_effects_match_linearmodels` | panel |
+| `FixedEffects` | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (documented difference: counts rebuilt from the transcripts) | D(Trans) in the DIFF regressions with Driscoll-Kraay errors over 8 meetings: the sample, the signs of six of eight coefficients, and of all eight on # of PhDs; pymetrix's numbers pinned | pinned 1e-6 | `tests/test_replication_hansen_mcmahon_prat.py::test_difference_regressions_on_the_bundled_counts` | panel |
 | `forecast_accuracy` | statsmodels OLS predictions | forecasts and accuracy measures | default | `tests/test_single_equation.py::test_static_forecast_matches_statsmodels` |  |
 | `forecast_confidence_set` | hand calculation on a chosen outturn | each backtest's average loss on the common targets and their order | 1e-12 | `tests/test_qa_forecast_outturns.py::test_a_chosen_outturn_scores_every_backtest_on_it` | arch, excel |
 | `GARCH` | arch arch_model | parameters and log likelihood | 5e-4 | `tests/test_arch.py::test_native_garch_agrees_with_arch` | arch |
@@ -219,7 +214,6 @@ Each row is one test that checks an estimator or function against something outs
 | `GaussSeidel` | the data the model was built from | solved paths and identities | default | `tests/test_models.py::test_solve_reproduces_the_data` |  |
 | `GaussSeidel` | the joint (unblocked) solution | solved paths | 1e-10 | `tests/test_solver_options.py::test_blocks_give_the_joint_solution` |  |
 | `gets` | simulation (known data-generating processes) | potency and gauge | Monte Carlo error | `tests/test_gets_interventions.py::test_potency_and_gauge_on_simulated_dgps` |  |
-| `global_index` | by construction: partitions of the entities as columns | the global index: the first component across entities | 1e-12 | `tests/test_fci.py::test_the_global_index_is_the_first_component_across_entities` |  |
 | `GLP` | numerical integration on a grid | posterior of the hyperparameters | Monte Carlo error | `tests/test_bvar_hierarchical.py::test_mcmc_over_the_hyperparameters_matches_their_posterior_on_a_grid` |  |
 | `GMM` | linearmodels IVGMM | two-step coefficients, standard errors, J statistic | 1e-8 (s.e. 1e-6) | `tests/test_gmm.py::test_two_step_gmm_matches_linearmodels` | panel |
 | `GMM` | Bartlett sandwich on dated pairs (by hand) | exactly identified GMM with HAC weighting and calendar holes | 1e-8 | `tests/test_sweep_numerical.py::test_gmm_hac_uses_calendar_lags` |  |
@@ -366,12 +360,6 @@ Each row is one test that checks an estimator or function against something outs
 | `partially_linear` | Robinson's estimator by hand, and recovery | coefficients | 1e-12 | `tests/test_nonparametric.py::test_partially_linear` |  |
 | `particle_filter` | the Kalman filter | filtered means | 0.15 s.d. | `packages/pymetrix-macro/tests/test_particle_filter.py::test_first_order_filtered_means_match_kalman` |  |
 | `particle_filter` | a grid filter (numerical integration) | filtered means | Monte Carlo error | `packages/pymetrix-macro/tests/test_particle_filter.py::test_nonlinear_measurement_against_a_grid_filter` |  |
-| `partitions` | by construction: each entity alone | panel partitions entity by entity | 1e-12 | `tests/test_fci.py::test_a_panel_is_each_entity_alone` |  |
-| `partitions` | by construction: pymetrix PCA | partitions of complete data | 1e-10 | `tests/test_fci.py::test_complete_data_give_the_first_principal_component` |  |
-| `partitions` | scikit-learn LinearDiscriminantAnalysis(n_components=1) on scale(X), the IMF GaR tool's fit | LDA partitions: index and weights | 1e-12 | `tests/test_fci.py::test_lda_is_scikit_learns_discriminant` | ml |
-| `partitions` | by construction: each entity alone | LDA panel partitions, each entity's own classes | 1e-12 | `tests/test_fci.py::test_lda_on_a_panel_is_each_entity_alone` |  |
-| `partitions` | statsmodels 0.15 PCA(ncomp=1, missing='fill-em') | EM fill of series that start late or end early, and the first component | 1e-10 | `tests/test_fci.py::test_the_em_fill_is_statsmodels` |  |
-| `partitions` | a simulated factor with known path | EM-filled index recovers the factor | 0.95 correlation | `tests/test_fci.py::test_the_em_index_follows_the_factor_through_the_filled_periods` |  |
 | `PCA` | hand SVD | factors and loadings | 1e-10 | `tests/test_nowcast.py::test_principal_components_by_hand` |  |
 | `PCA` | scikit-learn PCA | eigenvalues, explained shares, loadings and scores (up to sign), standardised and not | 1e-10 | `tests/test_outside_references.py::test_principal_components_are_scikit_learns` | ml |
 | `PerfectForesight` | Newton period by period on a backward-looking model | solved path | default | `packages/pymetrix-macro/tests/test_forward.py::test_perfect_foresight_equals_newton_on_a_backward_model` |  |
@@ -483,9 +471,6 @@ Each row is one test that checks an estimator or function against something outs
 | `rounding_diagnostics` | exact decimal arithmetic (Python decimal) of McMahon, Petersen and Rholes's R = 1{value mod x = 0}; pandas means and medians | rounding flags, rates, means and medians with and without rounders, by group and tenure | exact (flags), 1e-12 (means) | `tests/test_rounding.py::test_flags_rates_and_means_against_exact_arithmetic` |  |
 | `SARIMA` | hand recursion | forecasts and forecast variances | 1e-6 | `tests/test_arima.py::test_seasonal_ar_forecasts_and_variances_by_hand` |  |
 | `SARIMA` | R arima (recorded) | coefficients and log likelihood of the airline model | as printed | `tests/test_arima.py::test_the_airline_model_matches_r` |  |
-| `ScenarioDensity` | by construction | a scenario with nothing moved is the model's prediction | 0 | `tests/test_at_risk_scenarios.py::test_nothing_moved_is_the_baseline` |  |
-| `ScenarioDensity` | closed forms of a two-normal mixture; quadrature of x f(x) for skewed-t mixtures | the mixture of predictive distributions: quantiles, distribution, shortfall, longrise, moments | 1e-8 (normal); 1e-6 (skewed t, 5+ degrees of freedom) | `tests/test_at_risk_scenarios.py::test_the_mixture` |  |
-| `ScenarioDensity` | by construction: the quantile regressions' coefficients | moved conditions: set, scale (the IMF's X(1 + s)) and shift; quantiles and the refitted distribution | 1e-12 | `tests/test_at_risk_scenarios.py::test_the_moved_quantiles_and_the_refit` |  |
 | `scenarios` | closed form (the three-equation New Keynesian model by undetermined coefficients) | a scenario's paths less the baseline's: the response to a unit demand shock | 1e-10 | `packages/pymetrix-macro/tests/test_sweeps.py::test_a_scenario_less_the_baseline_is_the_closed_form_response` |  |
 | `second_order` | closed form (a model with a known exact solution) | every second-order term | 1e-12 | `packages/pymetrix-macro/tests/test_second_order.py::test_every_term_equals_the_exact_solution` |  |
 | `select_predictors` | statsmodels OLS t-tests in a loop | kept series and t statistics | 1e-10 | `tests/test_nowcast_targeted.py::test_hard_thresholding_is_a_loop_of_t_tests` |  |
@@ -592,7 +577,7 @@ Each row is one test that checks an estimator or function against something outs
 | `TwoSLS` | closed form (exactly identified FIML is 2SLS) | coefficients | 1e-6 | `tests/test_fiml.py::test_exactly_identified_equations_give_2sls` |  |
 | `TwoSLS` | pymetrix OLS and IV equation by equation (closed-form relations) | coefficients | default | `tests/test_systems.py::test_simpler_methods_and_their_relations` |  |
 | `UnobservedComponents` | statsmodels UnobservedComponents | log likelihood and parameters | 1e-8 | `packages/pymetrix-macro/tests/test_diffuse_loglike_convention.py::test_matches_statsmodels_unobserved_components` |  |
-| `UnobservedComponents` | Published: Durbin and Koopman (2012), Section 2.10.3, the Nile | the local level model's two variances by diffuse maximum likelihood | 1 and 0.2 (a flat likelihood: under 1e-9 apart) | `tests/test_replication_nile.py::test_the_variances` |  |
+| `UnobservedComponents` | Published: Durbin and Koopman (2012), Section 2.10.3, the Nile | the local level model's two variances by diffuse maximum likelihood | half a unit in the last printed decimal (0.5 and 0.05) | `tests/test_replication_nile.py::test_the_variances` |  |
 | `usage_summary` | none | a read-out of the local usage counts, not an estimator: nothing to compare |  |  |  |
 | `VAR` | JMulTi (recorded) | every coefficient and standard error | three printed decimals | `tests/reference/test_reference.py::test_var_against_jmulti` |  |
 | `VAR` | statsmodels VAR | coefficients, standard errors, residual covariance, criteria | default | `tests/test_var.py::test_estimates_match_statsmodels` |  |

@@ -98,7 +98,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Panel estimators (linearmodels, `[panel]`): random effects, between, first differences, Fama-MacBeth, Hausman | `RandomEffects`, `compare(fe, re, test="hausman")` | stable | *Panel data estimators* |
+| Panel estimators (linearmodels, `[panel]`): fixed effects with Driscoll-Kraay errors, random effects, between, first differences, Fama-MacBeth, Hausman | `FixedEffects(cov="hac", hac_lags=8)`, `RandomEffects`, `compare(fe, re, test="hausman")` | stable | *Panel data estimators* |
 | Dynamic panel GMM: Arellano-Bond and Blundell-Bond | `method=ArellanoBond(...)` | experimental | *Dynamic panels: Arellano-Bond and system GMM* |
 | Interactive fixed effects (Bai 2009) | `interactive_fe` | experimental | *Interactive fixed effects* |
 | Limited dependent variables: negative binomial, ZIP, ordered, multinomial, Tobit, Heckman | `ML` families | stable | *Maximum likelihood* |

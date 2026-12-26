@@ -22,6 +22,7 @@ from pymetrix import (  # noqa: E402
     Equation,
     FamaMacBeth,
     FirstDifference,
+    FixedEffects,
     RandomEffects,
     compare,
 )
@@ -98,6 +99,51 @@ def test_panel_estimators_match_linearmodels(paneldata, method, cls, drop_const)
     ours = Equation("y ~ x + w").fit(data, method=method)
     names = list(ours.params.names)
     assert np.allclose(ours.params.values, ref.params[names]) and np.allclose(ours.params.se, ref.std_errors[names])
+
+
+@pytest.mark.parametrize("settings, fit_kw", [
+    ({}, {"cov_type": "unadjusted"}),
+    ({"cov": "white"}, {"cov_type": "robust"}),
+    ({"cov": "hac", "hac_lags": 3}, {"cov_type": "kernel", "kernel": "bartlett", "bandwidth": 3}),
+    ({"cov": Cluster("country")}, {"cov_type": "clustered", "cluster_entity": True}),
+    ({"cov": Cluster("country", "year")}, {"cov_type": "clustered", "cluster_entity": True, "cluster_time": True}),
+    ({"time_effects": True, "cov": "white"}, {"cov_type": "robust"}),
+])
+@pytest.mark.reference("FixedEffects", ref="linearmodels PanelOLS with entity effects (wrapped)",
+                       what="coefficients and standard errors: classic, White, Driscoll-Kraay (cov='hac'), clustered by "
+                            "entity and by entity and time, and with time effects", tol="default")
+def test_fixed_effects_match_linearmodels(paneldata, settings, fit_kw):
+    pdf, data = paneldata
+    time_effects = settings.get("time_effects", False)
+    X = pdf[["x", "w"]].assign(const=1.0)[["const", "x", "w"]]
+    ref = lm_panel.PanelOLS(pdf.y, X, entity_effects=True, time_effects=time_effects).fit(debiased=True, **fit_kw)
+    ours = Equation("y ~ x + w").fit(data, method=FixedEffects(**settings))
+    assert np.allclose(ours.params.values, ref.params[["const", "x", "w"]])
+    # two-way clustering can give the constant a negative variance: NaN in both
+    assert np.allclose(ours.params.se, ref.std_errors[["const", "x", "w"]], equal_nan=True)
+    assert ours.provenance.method["backend"].startswith("linearmodels")
+
+
+# R 4.3.3, sandwich 3.1.3, on the panel fixture written to CSV: f <- lm(y ~ x + w + factor(country), data = d);
+# sqrt(diag(vcovPL(f, cluster = ~country, order.by = ~year, lag = L, adjust = TRUE)))[c("x", "w")]
+R_DRISCOLL_KRAAY = {"coef": [0.72921241396175385, 0.00587885196868096],
+                    0: [0.0281772543815709, 0.0255051012986871],
+                    3: [0.0234605772864860, 0.0210526147756018]}
+
+
+@pytest.mark.reference("FixedEffects", ref="R sandwich 3.1.3 vcovPL (Driscoll and Kraay 1998), adjust = TRUE",
+                       what="Driscoll-Kraay standard errors with 0 and 3 lags; coefficients equal to OLS with fe()",
+                       tol="1e-10")
+def test_driscoll_kraay_matches_r_sandwich(paneldata):
+    _, data = paneldata
+    for lags in (0, 3):
+        fit = Equation("y ~ x + w").fit(data, method=FixedEffects(cov="hac", hac_lags=lags))
+        assert np.allclose(fit.params.values[1:], R_DRISCOLL_KRAAY["coef"], rtol=0, atol=1e-10)
+        assert np.allclose(fit.params.se[1:], R_DRISCOLL_KRAAY[lags], rtol=0, atol=1e-10)
+    native = Equation("y ~ x + w + fe(country)").fit(data)
+    assert np.allclose(native.params.values, R_DRISCOLL_KRAAY["coef"], rtol=0, atol=1e-10)
+    with pytest.raises(Exception, match="fe"):
+        Equation("y ~ x + w + fe(country)").fit(data, method=FixedEffects())
 
 
 @pytest.mark.reference("Between", ref="statsmodels OLS on entity means", what="coefficients", tol="default")
