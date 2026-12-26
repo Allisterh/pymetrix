@@ -33,6 +33,11 @@ Lags of 1 or more give the same results as before.
 
 ### Fixed
 
+- **Density calibration steps no longer write `interval=[0.0, 1.0]`.** The Density calibration tests dialog
+  recorded the whole unit interval, the default, as `interval=[0.0, 1.0]` in its Python
+  (`cal = bt.density_calibration(interval=[0.0, 1.0], draws=999)`). A recorded argument given as a list is now left
+  out when it equals a tuple default, as any other default is, so the line reads `cal = bt.density_calibration()`;
+  a tail is still written (`interval=[0.0, 0.25]`). Only the Python shown changes; the results do not.
 - **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,
   statsmodels' `coint_johansen` (`k_ar_diff=0`) regresses the differences on the levels at t rather than t - 1, so
   `johansen(..., lags=0)`, `Dataset.johansen(..., lags=0)`, the Johansen dialog with lags 0 and the rank selection of
