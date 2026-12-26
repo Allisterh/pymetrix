@@ -140,14 +140,11 @@ blocking you, say so: that is how priorities get set.
   dialog: type the names, pick them in the series list, or pass `data.series(units=...)` to `with_each` in code. The
   preview checks names, parsing and that the series a formula uses exist; a formula that fails only when computed (a
   function given the wrong arguments) fails at OK, with the step not recorded.
-- **Fiscal years in files** are read as pandas reads them. A label written as `2021-22` or `2021/22` is refused
-  ("is not a date or period"); give the year instead. A plain year at a fiscal frequency (`freq="Y-MAR"`, `"Y-JUN"`,
-  `"Y-SEP"`) is the year the fiscal year *ends*: with `Y-MAR`, 2023 is April 2022 to March 2023. Some publishers,
-  including the IMF for fiscal years that end by 30 June, label a fiscal year by the year it *starts*, so such data
-  read as `Y-MAR` or `Y-JUN` come out one year early, with no warning: shift the years before reading. The Bank of
-  Japan's fiscal years (`boj://`) follow the same end-year rule and say so in their description. The read and Convert
-  frequency dialogs offer `Y-JUN` only; `Y-MAR` and `Y-SEP` work from Python. A later release will read the
-  `2021-22` forms, take the labelling convention as an option and offer the other fiscal years in the dialogs.
+- **Fiscal years in files**: a plain year at a fiscal frequency (`Y-MAR`, `Y-JUN`, `Y-SEP`) is the year the fiscal
+  year *ends*, as pandas names it (with `Y-MAR`, 2023 is April 2022 to March 2023), and no warning is given. Data
+  labelled by the start year, as the IMF labels fiscal years that end by 30 June, need `fiscal_label="start"`
+  (File → Load data…: Fiscal years named by). Labels such as `2021-22` say both years and are read as written. The
+  Bank of Japan's fiscal years (`boj://`) follow the end-year rule and say so in their description.
 
 ## Single equations
 
