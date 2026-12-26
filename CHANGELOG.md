@@ -208,6 +208,19 @@ Lags of 1 or more give the same results as before.
 
 ### Fixed
 
+- **A forecast combination says when its members leave parameter uncertainty out.** `combine_forecasts` of
+  backtests whose provenance records that their densities leave parameter uncertainty out (a shrinkage fit's backtest,
+  since 0.1.0a31) records the same in its own provenance (`provenance.spec["parameter uncertainty"]`, naming those
+  members), and its evaluation and density-score tables add it to their notes: the pooled density leaves it out of
+  those members' parts. The combination's numbers are unchanged.
+- **A stochastic simulation with coefficient draws keeps a shrinkage fit's coefficients rather than stopping.**
+  `Model.solve(draws=..., coefficients=True)` raised "has no coefficient covariance to draw from" for a model with any
+  `Lasso`, `Ridge` or `ElasticNet` equation, so no equation's parameter uncertainty could be drawn. Such an equation
+  now keeps its estimated coefficients in every draw; the others are drawn as before, from the same random numbers.
+  `Simulations.info["coefficients not drawn"]` names those equations, `info["coefficients"]` says their parameter
+  uncertainty is left out, and the solution's quantiles table adds `info["coefficients"]` to its notes (for any
+  simulation with coefficient draws). An estimated covariance with missing values is still refused. No number
+  computed before changes.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that
@@ -945,19 +958,6 @@ entry that changes results says so ("results change"). See Removed, Changed and 
   evaluation and density-score tables (`summary()`, `evaluation()`, `density_accuracy()`) add it to their notes. No
   number computed before changes; the backtests of shrinkage fits with a plain left-hand side, which ran before, now
   carry this provenance entry and note.
-- **A forecast combination says when its members leave parameter uncertainty out.** `combine_forecasts` of
-  backtests whose provenance records that their densities leave parameter uncertainty out (a shrinkage fit's: see the
-  entry above) records the same in its own provenance (`provenance.spec["parameter uncertainty"]`, naming those
-  members), and its evaluation and density-score tables add it to their notes: the pooled density leaves it out of
-  those members' parts. The combination's numbers are unchanged.
-- **A stochastic simulation with coefficient draws keeps a shrinkage fit's coefficients rather than stopping.**
-  `Model.solve(draws=..., coefficients=True)` raised "has no coefficient covariance to draw from" for a model with any
-  `Lasso`, `Ridge` or `ElasticNet` equation, so no equation's parameter uncertainty could be drawn. Such an equation
-  now keeps its estimated coefficients in every draw; the others are drawn as before, from the same random numbers.
-  `Simulations.info["coefficients not drawn"]` names those equations, `info["coefficients"]` says their parameter
-  uncertainty is left out, and the solution's quantiles table adds `info["coefficients"]` to its notes (for any
-  simulation with coefficient draws). An estimated covariance with missing values is still refused. No number
-  computed before changes.
 - **The Deutsche Bundesbank's data and structures are read.** Its SDMX-CSV came in German, separated by semicolons,
   so no observations were found; pymetrix now asks for English (`Accept-Language: en`), which gives commas and the
   English titles, and still reads an answer separated by semicolons. A dataflow's structure (`structure("BBK/BBEX3")`)
