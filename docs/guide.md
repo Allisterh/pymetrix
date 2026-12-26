@@ -4267,6 +4267,11 @@ fit.extra["volatility"]                                       # the conditional 
 fit.forecast(data, span=("2025-01", "2025-12"), dynamic=True)  # mean from the ARMA, variance from GARCH and the ARMA weights
 ```
 
+The variance before the sample is backcast by default, as the arch package does. With `GARCH(1, 1, start="sample")`
+it is the mean of the squared errors at the parameters being tried, as fGarch and rugarch start it, and as the
+published GARCH benchmark of Bollerslev and Ghysels's DEM/GBP returns does; the estimates then agree with those
+programs' and the benchmark's to several more digits. The two differ little in long samples.
+
 With lags of the dependent variable among the regressors, a dynamic forecast feeds each period's
 forecast into the next period's lags, and its standard errors include those lags' dynamics
 (`Equation("dlog(y) ~ dlog(y)[-1] + x", errors=ARMA(1, 0))`). Other functions of the dependent

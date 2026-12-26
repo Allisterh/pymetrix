@@ -27,6 +27,12 @@ Lags of 1 or more give the same results as before.
   rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
   coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
   the paper's.
+- **GARCH started at the mean squared error.** `GARCH(start="sample")` sets the variance before the sample to the
+  mean of the squared errors at the parameters being tried, as R's rugarch and fGarch do and as Fiorentini,
+  Calzolari and Panattoni (1996) computed Bollerslev and Ghysels's benchmark; the default, `start="backcast"`, is
+  unchanged (the arch package's exponential backcast). On the benchmark's DEM/GBP returns the GARCH(1,1) estimates
+  agree with the published ones to five or more significant digits (two with the backcast), and ARMA-GARCH estimates
+  come within 0.01 of a standard error of fGarch's. Native estimation only.
 - **Fixed effects with Driscoll-Kraay standard errors.** `FixedEffects` (linearmodels' PanelOLS, in the
   `[panel]` extra) estimates entity fixed effects, and time effects with `time_effects=True`. Its `cov="hac"` with
   `hac_lags` periods is Driscoll and Kraay's (1998) covariance, robust to correlation across entities and over time;

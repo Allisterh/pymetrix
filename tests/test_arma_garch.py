@@ -211,3 +211,61 @@ def test_arma_garch_fit_goes_out_of_date_when_a_conditioned_on_period_changes(tm
     assert reopened["fit"].provenance.data_fingerprint != older
     session.run_code("data = data.with_series(x=data['x'].where(data['x'].index != data['x'].index[12], 9.0))")
     assert session.stale() == {"fit": "x in data has changed since fit was computed"}
+
+
+def test_sample_start_matches_fgarch_closely(series):
+    """With start="sample" (the mean squared error before the sample, as fGarch), the ARMA(1,1)-GARCH(1,1) estimates
+    come within 0.01 of a standard error of fGarch's, against 0.2 with the default backcast."""
+    data, _ = series
+    fit = Equation("y ~ 1", errors=ARMA(ar=1, ma=1), variance=GARCH(start="sample")).fit(data)
+    ours, se = fit.params.as_dict(), dict(zip(fit.params.names, fit.params.se))
+    for name, theirs in (("ar[1]", "ar1"), ("ma[1]", "ma1"), ("omega", "omega"), ("alpha[1]", "alpha1"), ("beta[1]", "beta1")):
+        value, error = FGARCH[theirs]
+        assert abs(ours[name] - value) < 0.01 * error, name
+        assert abs(se[name] / error - 1) < 0.05, name
+    assert fit.extra["backcast"] == pytest.approx(float(np.mean(fit.resid.to_numpy() ** 2)))
+
+
+@pytest.mark.reference("GARCH", ref="closed form: the GARCH(1,1) likelihood started at the mean squared error, "
+                       "maximised by scipy", what="start='sample': estimates and log likelihood", tol="1e-5")
+def test_sample_start_maximises_the_likelihood_started_at_the_mean_squared_error():
+    from scipy.optimize import minimize
+
+    rng = np.random.default_rng(11)
+    n = 600
+    r, h = np.zeros(n), np.ones(n)
+    for t in range(1, n):
+        h[t] = 0.1 + 0.12 * r[t - 1] ** 2 + 0.8 * h[t - 1]
+        r[t] = 0.05 + np.sqrt(h[t]) * rng.standard_normal()
+    data = Dataset.from_frame(pd.DataFrame({"r": r}, index=pd.period_range("2000-01-01", periods=n, freq="D", name="time")))
+
+    def negative_loglike(x):
+        mu, omega, alpha, beta = x
+        e = r - mu
+        start = np.mean(e ** 2)
+        s2 = np.empty(n)
+        last_e2, last_s2 = start, start
+        for t in range(n):
+            s2[t] = omega + alpha * last_e2 + beta * last_s2
+            last_e2, last_s2 = e[t] ** 2, s2[t]
+        if np.any(s2 <= 0):
+            return 1e10
+        return 0.5 * np.sum(np.log(2 * np.pi) + np.log(s2) + e ** 2 / s2)
+
+    best = minimize(negative_loglike, [0.0, 0.1, 0.1, 0.8], method="Nelder-Mead",
+                    options={"xatol": 1e-10, "fatol": 1e-12, "maxiter": 20000, "maxfev": 20000})
+    best = minimize(negative_loglike, best.x, method="BFGS", options={"gtol": 1e-9})
+    fit = Equation("r ~ 1", variance=GARCH(1, 1, start="sample")).fit(data)
+    ours = fit.params.as_dict()
+    assert np.allclose([ours["const"], ours["omega"], ours["alpha[1]"], ours["beta[1]"]], best.x, atol=1e-5)
+    assert fit.stats["loglike"] == pytest.approx(-best.fun, abs=1e-7)
+    backcast = Equation("r ~ 1", variance=GARCH(1, 1)).fit(data)
+    assert backcast.stats["loglike"] != pytest.approx(fit.stats["loglike"], abs=1e-6)  # the option does something
+
+
+def test_sample_start_refusals(series):
+    data, _ = series
+    with pytest.raises(SpecificationError, match="native only"):
+        Equation("y ~ 1", variance=GARCH(start="sample", backend="arch")).fit(data)
+    with pytest.raises(SpecificationError, match="start must be"):
+        Equation("y ~ 1", variance=GARCH(start="zero")).fit(data)

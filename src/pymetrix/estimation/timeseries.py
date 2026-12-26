@@ -13,7 +13,10 @@ and are estimated by ``ML()``.
   transformation statsmodels uses; subset lags (``ar=[1, 4]``) are only
   checked.
 * GARCH: conditional likelihood with the pre-sample variance set by
-  exponential backcasting, as in the ``arch`` package.
+  exponential backcasting, as in the ``arch`` package (``start="backcast"``),
+  or by the mean of the squared errors at the current parameters
+  (``start="sample"``), as in rugarch and fGarch and in Fiorentini, Calzolari
+  and Panattoni's (1996) benchmark.
 * Both (``errors=ARMA(...)`` with ``variance=GARCH(...)``): conditional likelihood,
   as fGarch and rugarch: the first p periods are conditioned on, errors before the
   sample are zero, and the innovations of the ARMA filter have the GARCH variance
@@ -85,7 +88,13 @@ class GARCH:
 
     Errors are normal, t, Hansen's (1994) skewed t (``eta``, ``lambda``) or the
     generalised error distribution (``nu``), each of variance 1, estimated natively
-    (cross-checked against the arch package); ``backend="arch"`` uses arch."""
+    (cross-checked against the arch package); ``backend="arch"`` uses arch.
+
+    The variance before the sample is backcast (an exponentially weighted mean of the early squared errors, as
+    arch does) or, with ``start="sample"``, the mean of all the squared errors at the parameters being tried (as
+    R's rugarch and fGarch, and Bollerslev and Ghysels's (1996) benchmark as Fiorentini, Calzolari and Panattoni
+    computed it). The two give the same estimates in long samples and differ in the third digit or so in short
+    ones."""
 
     maturity: ClassVar[str] = "stable"
     example: ClassVar[str] = """
@@ -125,6 +134,7 @@ class GARCH:
     references: ClassVar[tuple[str, ...]] = (
         ("Engle, R. F. (1982). Autoregressive conditional heteroscedasticity with estimates of the variance of United Kingdom inflation. Econometrica 50(4), 987-1007. doi:10.2307/1912773"),
         "Hansen, B. E. (1994). Autoregressive conditional density estimation. International Economic Review 35(3), 705-730. doi:10.2307/2527081",
+        ("Fiorentini, G., Calzolari, G. and Panattoni, L. (1996). Analytic derivatives and the computation of GARCH estimates. Journal of Applied Econometrics 11(4), 399-417."),
         "Nelson, D. B. (1991). Conditional heteroskedasticity in asset returns: a new approach. Econometrica 59(2), 347-370. doi:10.2307/2938260",
         "Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. Journal of Econometrics 31(3), 307-327. doi:10.1016/0304-4076(86)90063-1",
         ("Glosten, L. R., Jagannathan, R. and Runkle, D. E. (1993). On the relation between the expected value and the volatility of the nominal excess return on stocks. Journal of Finance 48(5), 1779-1801. doi:10.1111/j.1540-6261.1993.tb05128.x"),
@@ -136,6 +146,8 @@ class GARCH:
     dist: Dist = "normal"
     backend: Annotated[Literal["native", "arch"], Widget("choice", advanced=True,
                        help="our implementation or the arch package")] = "native"
+    start: Annotated[Literal["backcast", "sample"], Widget("choice", advanced=True,
+                     help="the variance before the sample: backcast (as arch) or the mean squared error (as rugarch)")] = "backcast"
 
     @property
     def native(self) -> bool:
@@ -147,8 +159,12 @@ class GARCH:
         return () if self.native else ("arch",)
 
     def fit(self, method: Any, eq: Equation, data: Dataset, design: LinearDesign) -> FittedEquation:
+        if self.start not in ("backcast", "sample"):
+            raise SpecificationError(f"start must be 'backcast' or 'sample', not {self.start!r}")
         if self.native:
             return _fit_garch(method, eq, data, design)
+        if self.start != "backcast":
+            raise SpecificationError("start='sample' is native only: the arch package backcasts the pre-sample variance")
         from ..ext.arch import fit_volatility
 
         return fit_volatility(method, eq, data, design)
@@ -513,10 +529,13 @@ def _fit_garch(method: Any, eq: Equation, data: Dataset, d: LinearDesign) -> Fit
         beta = x[i + 1 + qa + qg : i + 1 + qa + qg + qb]
         return x[:k], omega, alpha, gamma, beta, x[len(x) - nd :]
 
+    def presample(e: np.ndarray) -> float:
+        return float(np.mean(e ** 2)) if spec.start == "sample" else bc
+
     def loglike(x: np.ndarray) -> np.ndarray:
         b, omega, alpha, gamma, beta, shape = unpack(x)
         e = y - X @ b
-        s2 = garch_variance(e, omega, alpha, gamma, beta, bc)
+        s2 = garch_variance(e, omega, alpha, gamma, beta, presample(e))
         if np.any(s2 <= 0) or not np.all(np.isfinite(s2)):
             return np.full(n, -1e10)
         return _garch_loglike(e, s2, spec.dist, shape)
@@ -549,6 +568,7 @@ def _fit_garch(method: Any, eq: Equation, data: Dataset, d: LinearDesign) -> Fit
     cov = ml_covariance(method.cov, loglike, x)
     b, omega, alpha, gamma, beta, _ = unpack(x)
     e = y - X @ b
+    bc = presample(e)
     s2 = garch_variance(e, omega, alpha, gamma, beta, bc)
     names = (d.names + ["omega"] + [f"alpha[{i}]" for i in range(1, qa + 1)] + [f"gamma[{i}]" for i in range(1, qg + 1)]
              + [f"beta[{i}]" for i in range(1, qb + 1)] + [name for name, _, _ in shape_params])
@@ -623,6 +643,9 @@ def _fit_arma_garch(method: Any, eq: Equation, data: Dataset, d: LinearDesign) -
     v0 = float(np.mean(e0 ** 2))
     m = k + na + nm
 
+    def presample(e: np.ndarray) -> float:
+        return float(np.mean(e ** 2)) if spec.start == "sample" else bc
+
     def unpack(x: np.ndarray):
         i = m
         return (x[:m], x[i], x[i + 1 : i + 1 + qa], x[i + 1 + qa : i + 1 + qa + qg],
@@ -637,7 +660,7 @@ def _fit_arma_garch(method: Any, eq: Equation, data: Dataset, d: LinearDesign) -
         if not admissible(z):
             return np.full(n - p, -1e10)
         e = innovations(z)
-        s2 = garch_variance(e, omega, alpha, gamma, beta, bc)
+        s2 = garch_variance(e, omega, alpha, gamma, beta, presample(e))
         if np.any(s2 <= 0) or not np.all(np.isfinite(s2)):
             return np.full(n - p, -1e10)
         return _garch_loglike(e, s2, spec.dist, shape)
@@ -664,6 +687,7 @@ def _fit_arma_garch(method: Any, eq: Equation, data: Dataset, d: LinearDesign) -
     cov = ml_covariance(method.cov, loglike, x)
     z, omega, alpha, gamma, beta, _ = unpack(x)
     e = innovations(z)
+    bc = presample(e)
     s2 = garch_variance(e, omega, alpha, gamma, beta, bc)
     names = (d.names + [f"ar[{lag}]" for lag in ar_lags] + [f"ma[{lag}]" for lag in ma_lags] + ["omega"]
              + [f"alpha[{i}]" for i in range(1, qa + 1)] + [f"gamma[{i}]" for i in range(1, qg + 1)]

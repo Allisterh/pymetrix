@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-567 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+568 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -210,6 +210,7 @@ Each row is one test that checks an estimator or function against something outs
 | `forecast_confidence_set` | hand calculation on a chosen outturn | each backtest's average loss on the common targets and their order | 1e-12 | `tests/test_qa_forecast_outturns.py::test_a_chosen_outturn_scores_every_backtest_on_it` | arch, excel |
 | `GARCH` | arch arch_model | parameters and log likelihood | 5e-4 | `tests/test_arch.py::test_native_garch_agrees_with_arch` | arch |
 | `GARCH` | arch ARX with GARCH | parameters and log likelihood | 1e-4 | `tests/test_arma_garch.py::test_ar_errors_with_garch_match_arch` | arch |
+| `GARCH` | closed form: the GARCH(1,1) likelihood started at the mean squared error, maximised by scipy | start='sample': estimates and log likelihood | 1e-5 | `tests/test_arma_garch.py::test_sample_start_maximises_the_likelihood_started_at_the_mean_squared_error` |  |
 | `garch_in_mean` | arch GARCH | parameters and log likelihood | 1e-5 | `tests/test_girf_garch_m_nn.py::test_garch_without_the_in_mean_term_is_arch` | arch |
 | `GaussSeidel` | the data the model was built from | solved paths and identities | default | `tests/test_models.py::test_solve_reproduces_the_data` |  |
 | `GaussSeidel` | the joint (unblocked) solution | solved paths | 1e-10 | `tests/test_solver_options.py::test_blocks_give_the_joint_solution` |  |
