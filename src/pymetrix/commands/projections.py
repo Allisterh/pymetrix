@@ -366,13 +366,14 @@ class BenchmarkAtRisk(Command):
     the scale of the distribution move with the predictors, its shape is fixed; the predictive distribution is
     simulated. bvar-sv: a VAR in the outcome and the predictors with stochastic volatility, its predictive distribution
     from simulated paths; each origin is a full Gibbs run, so it is slow (seconds per origin), and the outcome and
-    predictors must be series of the data.
+    predictors must be series of the data. historical: the empirical quantiles of the target's own known past, no
+    predictors: the unconditional reading the conditional tail must beat.
     """
 
     topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")
 
     model: Annotated[str, Widget("object", source="AtRisk", help="an at-risk model (Estimate → VARs and local projections → At risk…)")]
-    kind: Annotated[Literal["garch", "bvar-sv"], Widget("choice", help="garch: a location-scale regression with skewed-t GARCH errors; bvar-sv: a VAR with stochastic volatility")] = "garch"
+    kind: Annotated[Literal["garch", "bvar-sv", "historical"], Widget("choice", help="garch: a location-scale regression with skewed-t GARCH errors; bvar-sv: a VAR with stochastic volatility; historical: the empirical quantiles of the target's own past")] = "garch"
     first: Annotated[str, Widget("period", help="the first origin: forecasts are made from here...")] = ""
     last: Annotated[str, Widget("period", help="...to here")] = ""
     data: Annotated[str, Widget("object", source="Dataset", help="the data the model was estimated on (with the outturns)")] = "data"

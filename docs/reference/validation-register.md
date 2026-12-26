@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-591 checks of 300 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+592 checks of 301 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ Each row is one test that checks an estimator or function against something outs
 | `at_risk` | by construction: the quantile regressions' coefficients | moved conditions: set, scale (the IMF's X(1 + s)) and shift; quantiles and the refitted distribution | 1e-12 | `tests/test_at_risk_scenarios.py::test_the_moved_quantiles_and_the_refit` |  |
 | `at_risk` | direct quadrature of each Predictive kind's quantile function | the weighted and threshold-weighted CRPS of at-risk backtests' predictive distributions | 1e-12 | `tests/test_density_calibration.py::test_predictive_rows_of_every_kind_are_scored_and_rescored` |  |
 | `at_risk` | by construction | at-risk contributions: beta_j(q) x_j,t summing to the predicted quantile | 1e-12 | `tests/test_fci.py::test_the_contributions_add_up_to_the_predicted_quantile` |  |
+| `AtRisk.benchmark` | hand calculation: the running minimum and maximum of the last 10 targets | historical benchmark hits and quantile loss | 1e-12 | `tests/test_at_risk_evidence.py::test_historical_benchmark_on_a_hand_sequence` |  |
 | `AtRisk.calibration` | statsmodels OLS with HAC (Bartlett) standard errors | the hit rate's overlap-aware standard error | 1e-10 | `tests/test_tail_calibration.py::test_overlapping_hits_widen_the_interval_as_newey_west_does` |  |
 | `average_disaggregations` | none | a weighted average of fits that are each checked against tempdisagg; the weights follow their stated formulas, and the benchmarks hold by construction (tested) |  |  |  |
 | `backtest` | statsmodels OLS with HAC (Bartlett) covariance, Wald test | Knüppel's statistic: the raw-moment deviations' mean against zero with a Newey-West covariance | 1e-8 | `tests/test_density_calibration.py::test_knuppels_statistic_is_a_hac_wald_test` |  |

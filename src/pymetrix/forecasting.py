@@ -1812,6 +1812,14 @@ class Backtest:
         frame.index.name = "origin"
         return frame
 
+    @property
+    def exclusions(self) -> pd.DataFrame:
+        """The origins and horizons that made no forecast, one row each: the origin, horizon, reason (such as "too
+        little history" or "regressors missing"), the known targets available and those required (empty when the
+        backtest records none, or none were left out)."""
+        spec = getattr(self.provenance, "spec", None) or {}
+        return pd.DataFrame(list(spec.get("exclusions") or []), columns=["origin", "horizon", "reason", "available", "required"])
+
     def _rows(self, variable: str, horizon: int) -> pd.DataFrame:
         e = self.errors[(self.errors["variable"] == variable) & (self.errors["horizon"] == int(horizon))]
         if e.empty:

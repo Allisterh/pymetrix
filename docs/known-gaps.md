@@ -314,7 +314,10 @@ blocking you, say so: that is how priorities get set.
   Tail calibration scores the quantiles one horizon at a time with an unconditional (Kupiec) test and a Newey-West
   interval; there is no conditional coverage across horizons, no joint calibration of several tails, and in-sample
   calibration is a check of the fit (quantile regression matches its level in sample by construction). Colour
-  bands, thresholds and overrides are left to the client.
+  bands, thresholds and overrides are left to the client. An at-risk backtest's `vintages=`/`outcomes=` choose the
+  release of the outcome only: the regressions are still estimated on the data given, not on each origin's vintage,
+  and the vintages must be of the dependent variable as it is modelled (a growth rate's own vintages, e.g. from
+  `VintageTable.transform`). The historical benchmark has no panel form on `AtRisk` (`evaluate_tail_models` has one).
 
 - **Interventions and transfer functions:** a transfer function's decays come from a short grid of the profile
   likelihood then a joint BFGS (a multimodal likelihood can need other starting decays, not settable yet); the

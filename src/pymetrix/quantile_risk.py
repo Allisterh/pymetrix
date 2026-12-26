@@ -699,18 +699,20 @@ class AtRisk:
 
     @api("pymetrix:at_risk.calibration")
     def calibration(self, horizon: int | None = None, level: float = 0.05, tail: str | None = None,
-                    backtest: Backtest | None = None) -> TailCalibration:
+                    backtest: Backtest | None = None, *, fit_tolerance: float = _FIT_FLAG, coverage: float = 0.95) -> TailCalibration:
         """How often the outcome fell beyond the ``tail``'s at-risk quantile at ``horizon`` (default: the longest):
         below the ``level`` quantile for the lower tail, above the 1 - ``level`` quantile for the upper (``tail`` None:
         this model's own tail, the lower one for "both"). Out of sample from ``backtest`` (this model's ``backtest``),
         or, without one, in sample: the predicted quantiles of the periods estimated on against their own targets, which
         quantile regression fits to about ``level`` by construction, so read them as a check of the fit, not of the
-        forecasts. See ``tail_calibration`` for what the result holds."""
+        forecasts. ``fit_tolerance`` (a share of the interquartile range) and ``coverage`` (of the hit rate's interval)
+        are ``tail_calibration``'s; see it for what the result holds."""
         h = self._h(horizon)
         side = _side(tail if tail is not None else self.tail)
         target = _target_words(self.dependent, self.future, h)
         if backtest is not None:
-            return tail_calibration(backtest, h, level, side, variable=self.dependent, target=target)
+            return tail_calibration(backtest, h, level, side, variable=self.dependent, target=target,
+                                    fit_tolerance=fit_tolerance, coverage=coverage)
         if self.entities:
             raise SpecificationError("in-sample calibration is of one entity's model: calibration(...) on entity(name)")
         rows = self.fits[(h, self.levels[0])].resid.index
@@ -727,26 +729,43 @@ class AtRisk:
         if gaps is not None:
             errors["knot gap"], errors["interquartile range"] = gaps["knot gap"].to_numpy(float), gaps["interquartile range"].to_numpy(float)
         errors["predictive"] = [self._predictive_row(h, self.predicted[h].index.get_loc(p)) for p in index]
+        errors["effective sample"] = len(index)
         from .forecasting import Backtest
 
         inside = Backtest(errors, f"at risk in sample: {self.dependent}", self.provenance)
-        return tail_calibration(inside, h, level, side, variable=self.dependent, target=target, source="in sample")
+        return tail_calibration(inside, h, level, side, variable=self.dependent, target=target, source="in sample",
+                                fit_tolerance=fit_tolerance, coverage=coverage)
 
     # -- out of sample
 
     @api("pymetrix:at_risk.backtest")
     def backtest(self, data: Dataset, origins: Any, window: int | None = None, horizons: Sequence[int] | None = None,
-                 label: str = "") -> Backtest:
+                 label: str = "", *, min_obs: int | None = None, vintages: Any = None, outcomes: Any = None) -> Backtest:
         """Pseudo out-of-sample forecasts: at each origin from ``origins[0]`` to ``origins[1]``, every quantile regression
         is re-estimated on the targets known by then (expanding, or the last ``window`` of them), and the distribution
         fitted to the origin's predicted quantiles is scored against what happened (its CRPS, log score and PIT). The
         forecast is the distribution's median. Returns a ``Backtest``: its ``density_accuracy``, ``pit``, ``berkowitz``,
         ``losses("crps")`` and comparisons apply, and its rows keep each forecast's ``predictive`` distribution and its
-        quantiles, from which tail coverage follows (the 5% quantile's hits are the PITs below 0.05)."""
+        quantiles, from which tail coverage follows (the 5% quantile's hits are the PITs below 0.05).
+
+        Each row keeps the target's definition (``future``: point, average or change), the outcome it is scored against
+        (``outcome``) and the number of targets the origin's regressions were estimated on (``effective sample``).
+        ``min_obs``: the fewest known targets an origin's regressions are estimated on (None: the number of
+        coefficients plus 5, as before). An origin with fewer, or without its regressors, makes no forecast; it is
+        listed in the result's ``exclusions`` with the reason ("too little history", with the targets available and
+        required, or "regressors missing") and counted in the provenance's dropped rows, so that no forecast is a
+        silent gap.
+
+        ``vintages``: the outcome's vintages (a ``VintageTable`` of the model's dependent variable as it is modelled,
+        or a mapping of it to one), and ``outcomes`` the release each target is computed from, as in
+        ``ForecastStore.errors``: ``"first"``, ``"latest"`` (the default with vintages) or a fixed maturity ``k``. The
+        forecasts are the same whichever is chosen (the regressions are estimated on ``data``); only the outcome they
+        are scored against changes. A target whose chosen release is not in the vintages has no outcome: it is left
+        unscored and said so, never scored against a later release."""
         if self.entities or self.effects_method is not None:
             raise SpecificationError("the backtest is of an at-risk model of a time series; for a panel, backtest one "
                                      "entity's series with at_risk on it alone")
-        return _backtest(self, data, origins, window, horizons, label)
+        return _backtest(self, data, origins, window, horizons, label, min_obs=min_obs, vintages=vintages, outcomes=outcomes)
 
     @api("pymetrix:at_risk.benchmark")
     def benchmark(self, data: Dataset, origins: Any, kind: str = "garch", horizons: Sequence[int] | None = None,
@@ -758,10 +777,12 @@ class AtRisk:
 
         ``kind``: ``"garch"``, the location-scale regression of the target on the predictors with GARCH errors
         (``arch``, ``garch``, ``asym`` GJR terms, ``dist`` "skewt" (Hansen's), "t", "normal" or "ged"; ``draws`` 2,000
-        simulated errors), or ``"bvar-sv"``, a VAR in the target variable and the predictors with stochastic volatility
+        simulated errors), ``"bvar-sv"``, a VAR in the target variable and the predictors with stochastic volatility
         (``lags``, 2; ``draws`` 1,000 kept and ``burn`` 500 Gibbs sweeps; ``per_draw`` paths each; the prior's
-        ``tightness``, ``decay``, ``own_mean``, ``kw``), whose predictive distribution comes from simulated paths. See
-        ``pymetrix.risk_benchmarks``."""
+        ``tightness``, ``decay``, ``own_mean``, ``kw``), whose predictive distribution comes from simulated paths, or
+        ``"historical"``, the expanding (or rolling) empirical quantiles of the target's own known past, no predictors
+        (``min_obs``, ``vintages`` and ``outcomes`` as ``backtest``'s): the unconditional reading to compare the
+        conditional tail with by ``calibration(h, backtest=...)``. See ``pymetrix.risk_benchmarks``."""
         from .risk_benchmarks import benchmark
 
         return benchmark(self, data, origins, kind, horizons, window, draws, seed, label, **options)
@@ -1187,7 +1208,54 @@ def _bootstrap(fits: Mapping[tuple[int, float], Any], levels: tuple[float, ...],
     return AtRiskBootstrap(draws, design, report, 0.9)
 
 
-def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, horizons: Sequence[int] | None, label: str) -> Backtest:
+def _min_obs(min_obs: int | None, default: int, least: int) -> int:
+    """The fewest known targets an origin is estimated on: ``default`` when None, never below ``least``."""
+    if min_obs is None:
+        return default
+    if isinstance(min_obs, bool) or int(min_obs) != min_obs or int(min_obs) < least:
+        raise SpecificationError(f"min_obs is a whole number, at least {least} (one more than the coefficients estimated); "
+                                 f"got {min_obs!r}")
+    return int(min_obs)
+
+
+def _outcome_targets(dependent: str, future: str, hs: Sequence[int], futures: Mapping[int, pd.Series], vintages: Any,
+                     outcomes: Any, freq: Any) -> dict[str, Any]:
+    """What a backtest's targets are scored against: the targets computed from ``data`` (no ``vintages``), or from each
+    period's chosen release of the outcome's vintages (``forecasting._outcome_choice``), never another release."""
+    if vintages is None:
+        if outcomes is not None:
+            raise SpecificationError("choose a release (outcomes=) only with the outcome's vintages: give vintages= (a "
+                                     "VintageTable of the dependent variable, or a mapping of it to one)")
+        return {"actual": dict(futures), "text": "data as given", "missing": "no outcome yet", "record": None, "dates": None}
+    from .forecasting import _outcome_choice
+
+    chosen = _outcome_choice(dependent, vintages, outcomes)
+    values = chosen["values"]
+    index = pd.PeriodIndex(values.index)
+    if index.freqstr != pd.PeriodIndex([], freq=freq).freqstr:
+        raise SpecificationError(f"the vintages of {dependent} are by {index.freqstr}, the data by {freq}")
+    values = pd.Series(values.to_numpy(float), index=index)
+    return {"actual": {h: _future(values, h, future) for h in hs}, "text": chosen["text"], "missing": chosen["missing"],
+            "record": chosen["record"], "dates": chosen["dates"]}
+
+
+def _exclusion_rows(exclusions: list[dict[str, Any]], waiting: pd.DataFrame, missing: str) -> dict[str, Any] | None:
+    """The provenance's dropped rows: origins that made no forecast and forecasts with no outcome, each with its reason."""
+    rows = [[f"origin {x['origin']}, h={x['horizon']}", x["reason"]] for x in exclusions]
+    rows += [[f"{r.variable} at {r.target} from {r.origin}", missing] for r in waiting.itertuples()]
+    if not rows:
+        return None
+    by_reason: dict[str, int] = {}
+    for _, why in rows:
+        by_reason[why] = by_reason.get(why, 0) + 1
+    out: dict[str, Any] = {"by_reason": by_reason, "rows": rows[:50]}
+    if len(rows) > 50:
+        out["more"] = len(rows) - 50
+    return out
+
+
+def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, horizons: Sequence[int] | None, label: str,
+              *, min_obs: int | None = None, vintages: Any = None, outcomes: Any = None) -> Backtest:
     """See ``AtRisk.backtest``."""
     from ._capture import data_fingerprint
     from ._version import __version__
@@ -1211,6 +1279,7 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
     if window is not None and int(window) < 10:
         raise SpecificationError("a rolling window is at least 10 periods")
     names = ["const", *safe]
+    need = _min_obs(min_obs, len(names) + 5, len(names) + 1)
     exact = bool(model.restrictions or model.bounds)
     R = r = box = None
     if exact:
@@ -1222,8 +1291,9 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
     from statsmodels.regression.quantile_regression import QuantReg
 
     idx = [model.levels.index(m) for m in model.matched]
-    rows, samples = [], {}
+    rows, samples, exclusions = [], {}, []
     futures = {h: _future(y, h, model.future) for h in hs}
+    scored = _outcome_targets(model.dependent, model.future, hs, futures, vintages, outcomes, index.freq)
     first_fit = model.fits[(model.horizons[0], model.levels[0])]
     bayes = first_fit.method if getattr(first_fit.method, "kind", "") == "bayes" else None
     if bayes is not None:
@@ -1235,6 +1305,8 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
     k = 0
     for o in points:
         if o not in X.index or X.loc[o].isna().any():
+            exclusions += [{"origin": str(o), "horizon": h, "reason": "regressors missing", "available": None,
+                            "required": need} for h in hs]
             continue
         x0 = np.r_[1.0, X.loc[o].to_numpy(float)]
         for h in hs:
@@ -1245,7 +1317,9 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
             frame = frame[known]
             if window is not None:
                 frame = frame.iloc[-int(window):]
-            if len(frame) < len(names) + 5:
+            if len(frame) < need:
+                exclusions.append({"origin": str(o), "horizon": h, "reason": "too little history", "available": len(frame),
+                                   "required": need})
                 continue
             Xe = np.column_stack([np.ones(len(frame)), frame[safe].to_numpy(float)])
             ye = frame["future"].to_numpy(float)
@@ -1263,7 +1337,8 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
             dist = (Predictive("interpolated", (), model.levels, tuple(qs)) if model.fit == "interpolated"
                     else Predictive.fit(model.matched, qs[idx], model.fit))
             target = o + h
-            actual = float(futures[h].get(o, np.nan)) if o in futures[h].index else np.nan
+            outcome = scored["actual"][h]
+            actual = float(outcome.get(o, np.nan)) if o in outcome.index else np.nan
             median = dist.quantile(0.5)
             sd = dist.moments()["sd"]
             row = {"origin": str(o), "target": target, "horizon": h, "variable": model.dependent, "forecast": median,
@@ -1275,27 +1350,45 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
                 row["knot gap"] = float(np.max(np.abs(np.asarray(dist.quantile(list(model.matched))) - qs[idx])))
                 row["interquartile range"] = float(dist.quantile(0.75) - dist.quantile(0.25))
             row["predictive"] = dist
+            row.update({"future": model.future, "outcome": scored["text"], "effective sample": len(frame)})
             rows.append(row)
             samples[f"{o}, h={h}"] = (str(frame.index[0]), str(frame.index[-1]), len(frame))
         check()
     if not rows:
-        raise SpecificationError("no origin had enough known targets to re-estimate on")
+        most = max((x["available"] or 0 for x in exclusions), default=0)
+        raise SpecificationError(f"no origin had enough known targets to re-estimate on: {need} needed (min_obs), "
+                                 f"at most {most} known")
     errors = pd.DataFrame(rows)
     waiting = errors[errors["actual"].isna()]
     spec = {"what": "AtRisk", "origins": [str(points[0]), str(points[-1])], "horizon": max(hs), "real time": False,
             "target": _target_words(model.dependent, model.future, None),
             "window": f"rolling, {int(window)} periods" if window else "expanding", "future": model.future,
             "distribution": model.fit, "forecast": "the predictive distribution's median",
-            "outturn": f"the target ({model.future}) computed from the data given", "estimation samples": samples}
+            "outturn": f"the target ({model.future}) computed from the data given" if vintages is None else
+                       f"the target ({model.future}) computed from the {scored['text']} of the vintages of {model.dependent}",
+            "estimation samples": samples, "min_obs": need, "exclusions": exclusions}
+    if vintages is not None:
+        spec["outcomes"] = scored["text"]
     prov = Provenance(data_vintages={}, spec=spec, method={"type": "pseudo out-of-sample backtest of an at-risk model",
                                                            "re-estimates": "every quantile regression at each origin and horizon"
                                                                            + (" (Bayesian: the posterior mean of one chain)" if bayes is not None else "")},
-                      sample=(str(points[0]), str(points[-1])), nobs=len(errors) - len(waiting), dropped=len(waiting),
-                      package_version=__version__, data_fingerprint=data_fingerprint(data, []))
+                      sample=(str(points[0]), str(points[-1])), nobs=len(errors) - len(waiting), dropped=len(waiting) + len(exclusions),
+                      package_version=__version__, data_fingerprint=data_fingerprint(data, []),
+                      dropped_rows=_exclusion_rows(exclusions, waiting, scored["missing"]),
+                      vintage_request={"outcomes": scored["record"]} if scored["record"] is not None else None)
     return Backtest(errors, label or f"at risk: {model.dependent}", prov)
 
 
 # -- tail calibration --------------------------------------------------------------------------------------------------
+
+
+def _interval_z(coverage: float) -> float:
+    """The normal quantile of a two-sided interval of ``coverage``: 1.96, the conventional value, for 95%."""
+    if coverage == 0.95:
+        return 1.96
+    from scipy import stats
+
+    return float(stats.norm.ppf(0.5 + coverage / 2))
 
 
 def _side(tail: str) -> str:
@@ -1314,8 +1407,9 @@ def _target_words(dependent: str, future: str, h: int | None) -> str:
 class TailCalibration:
     """Whether a tail quantile forecast is calibrated: ``rows`` (each forecast's origin, target period, outcome,
     quantile, ``hit``, quantile loss, whether the regressions' quantiles ``crossed`` and were rearranged, and whether
-    the fitted distribution missed its quantiles, ``fit flagged``), ``stats`` (the hits, hit rate and its
-    overlap-aware interval, Kupiec's test, the mean quantile loss, counts of crossings and flagged fits) and ``target``
+    the fitted distribution missed its quantiles, ``fit flagged``, its horizon and ``effective sample``), ``stats`` (the
+    hits, hit rate and its overlap-aware interval, Kupiec's test, the mean quantile loss, counts of crossings, flagged
+    fits and origins ``excluded`` for too little evidence, the smallest and largest effective sample) and ``target``
     (what was forecast: the variable, the target's definition, horizon, tail, level, quantile, where the outcome came
     from and its vintage). Colour bands, thresholds and overrides are the client's (see ``tail_calibration``)."""
 
@@ -1331,13 +1425,21 @@ class TailCalibration:
         notes = [f"Target: {t['definition']}; horizon {t['horizon']}; outcome: {t['outcome']}",
                  f"A hit: the outcome {'below' if t['tail'] == 'lower' else 'above'} the {t['quantile']:g} quantile "
                  f"({t['quantile from']}); expected rate {t['level']:g}",
-                 f"Interval: the hit rate plus and minus 1.96 Newey-West standard errors with {self.stats['overlap lags']} lag(s) "
+                 f"Interval ({self.stats.get('interval coverage', 0.95):.0%}): the hit rate plus and minus "
+                 f"{self.stats.get('interval z', 1.96):.4g} Newey-West standard errors with {self.stats['overlap lags']} lag(s) "
                  "(forecasts h periods ahead overlap); Kupiec's test takes the hits as independent"]
+        if self.stats.get("excluded"):
+            notes.append(f"{self.stats['excluded']} origin(s) made no forecast at this horizon ("
+                         + ", ".join(f"{k}: {v}" for k, v in self.target.get("exclusions", {}).items())
+                         + "): too little evidence, not a low-risk reading")
+        if self.stats.get("smallest effective sample") is not None:
+            notes.append(f"Effective estimation sample: {self.stats['smallest effective sample']} to "
+                         f"{self.stats['largest effective sample']} targets")
         if self.stats["crossed"]:
             notes.append(f"{self.stats['crossed']} forecast(s) had crossing quantiles, put in order (rearranged)")
         if self.stats["fit flagged"]:
             notes.append(f"{self.stats['fit flagged']} forecast(s) whose fitted distribution misses its quantiles by more than "
-                         f"{_FIT_FLAG:.0%} of the interquartile range")
+                         f"{self.stats.get('fit tolerance', _FIT_FLAG):.0%} of the interquartile range")
         keys = ["observations", "hits", "hit rate", "expected rate", "hit rate lower", "hit rate upper", "Kupiec statistic",
                 "Kupiec p-value", "mean quantile loss", "crossed", "fit flagged"]
         return Table(["value"], [[self.stats[k]] for k in keys], keys, title=f"Tail calibration: {t['variable']}, {t['source']}",
@@ -1383,22 +1485,33 @@ class TailCalibration:
 
 
 def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail: str = "lower", variable: str | None = None,
-                     target: str | None = None, source: str = "out of sample") -> TailCalibration:
+                     target: str | None = None, source: str = "out of sample", *, fit_tolerance: float = _FIT_FLAG,
+                     coverage: float = 0.95) -> TailCalibration:
     """The calibration of a backtest's tail quantile forecasts at ``horizon``: for the lower tail, a hit is an outcome
     below the ``level`` quantile; for the upper tail, above the 1 - ``level`` quantile (so the expected hit rate is
     ``level`` either way). The quantile is the backtest's own column (``q0.05``) where it has one, else each row's
     ``predictive`` distribution's. Each row's quantile loss is (tau - 1{y < q})(y - q) at tau the quantile's level.
 
-    The hit rate's interval is plus and minus 1.96 standard errors from a Newey-West variance with h - 1 lags in
-    calendar periods, since forecasts h periods ahead overlap; Kupiec's test (``stats.evaluation.kupiec``) takes the
-    hits as independent. Rows whose quantiles ``crossed`` (were rearranged) and whose fitted distribution missed the
-    quantiles it was matched to by more than a tenth of its interquartile range (``fit flagged``) are counted, not
-    dropped. Forecasts without an outcome yet are left out and counted (``waiting``)."""
+    The hit rate's interval (``coverage``, 95% by default, which uses the conventional 1.96) is plus and minus the
+    normal quantile times the standard error from a Newey-West variance with h - 1 lags in calendar periods, since
+    forecasts h periods ahead overlap; Kupiec's test (``stats.evaluation.kupiec``) takes the hits as independent. Rows
+    whose quantiles ``crossed`` (were rearranged) and whose fitted distribution missed the quantiles it was matched to
+    by more than ``fit_tolerance`` of its interquartile range (a tenth by default; ``fit flagged``) are counted, not
+    dropped. Forecasts without an outcome yet are left out and counted (``waiting``). Each row keeps its horizon, its
+    ``effective sample`` (the targets its model was estimated on) and, where the backtest says, the target's
+    definition (``future``) and the release it was scored against (``outcome``); origins the backtest left out for
+    too little history or missing regressors are counted (``excluded``) by reason in ``target["exclusions"]``, so too
+    little evidence is not read as a low-risk reading. Thresholds and colour bands for flagging are the client's."""
     from ._version import __version__
     from .metadata import Provenance
     from .stats.evaluation import kupiec, newey_west
 
     side = _side(tail)
+    if not 0 < float(coverage) < 1:
+        raise SpecificationError(f"coverage is the interval's probability, between 0 and 1; got {coverage}")
+    if not float(fit_tolerance) >= 0:
+        raise SpecificationError(f"fit_tolerance is a share of the interquartile range, 0 or more; got {fit_tolerance}")
+    z = _interval_z(float(coverage))
     if not 0 < float(level) < 0.5:
         raise SpecificationError(f"level is the tail's probability, between 0 and 0.5; got {level}")
     h = int(horizon)
@@ -1427,9 +1540,14 @@ def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail
                          "quantile": quantile, "hit": hit.astype(int), "quantile loss": loss,
                          "crossed": e["crossed"].astype(bool).to_numpy() if "crossed" in e else False})
     if "knot gap" in e.columns:
-        rows["fit flagged"] = (e["knot gap"].astype(float) > _FIT_FLAG * e["interquartile range"].astype(float)).to_numpy()
+        rows["fit flagged"] = (e["knot gap"].astype(float) > float(fit_tolerance) * e["interquartile range"].astype(float)).to_numpy()
     else:
         rows["fit flagged"] = False
+    rows["horizon"] = h
+    rows["effective sample"] = e["effective sample"].to_numpy(float) if "effective sample" in e.columns else np.nan
+    for c in ("future", "outcome"):
+        if c in e.columns:
+            rows[c] = e[c].astype(str).to_numpy()
     waiting = int((~known).sum())
     rows = rows[known].reset_index(drop=True)
     n, x = len(rows), int(rows["hit"].sum())
@@ -1444,16 +1562,27 @@ def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail
     se = float(np.sqrt(max(var, 0.0) / n))
     test = kupiec(rows["hit"].to_numpy(int), float(level))
     stats = {"observations": n, "hits": x, "hit rate": rate, "expected rate": float(level), "hit rate se": se,
-             "hit rate lower": max(rate - 1.96 * se, 0.0), "hit rate upper": min(rate + 1.96 * se, 1.0), "overlap lags": lags,
+             "hit rate lower": max(rate - z * se, 0.0), "hit rate upper": min(rate + z * se, 1.0), "overlap lags": lags,
              "Kupiec statistic": float(test.statistic), "Kupiec p-value": float(test.p_value),
              "mean quantile loss": float(rows["quantile loss"].mean()), "crossed": int(rows["crossed"].sum()),
              "fit flagged": int(rows["fit flagged"].sum()), "waiting": waiting}
     spec = dict(getattr(backtest.provenance, "spec", None) or {})
+    left = [x for x in spec.get("exclusions") or [] if int(x["horizon"]) == h]
+    reasons: dict[str, int] = {}
+    for x in left:
+        reasons[x["reason"]] = reasons.get(x["reason"], 0) + 1
+    n_used = rows["effective sample"].to_numpy(float)
+    has_n = bool(np.isfinite(n_used).any())
+    stats = {**stats, "excluded": len(left), "smallest effective sample": int(np.nanmin(n_used)) if has_n else None,
+             "largest effective sample": int(np.nanmax(n_used)) if has_n else None,
+             "interval coverage": float(coverage), "interval z": z, "fit tolerance": float(fit_tolerance)}
     outcome = spec.get("outturn") or ("the targets of the data estimated on" if source == "in sample" else "the outcomes in the backtest")
     vintages = dict(getattr(backtest.provenance, "data_vintages", None) or {})
     target_info = {"variable": variable, "definition": target or str(spec.get("target") or variable), "horizon": h, "tail": side,
                    "level": float(level), "quantile": tau, "quantile from": how, "source": source, "outcome": outcome,
-                   "outcome vintages": vintages, "origins": f"{rows['origin'].iloc[0]} to {rows['origin'].iloc[-1]}"}
+                   "outcome vintages": vintages, "outcome release": str(spec.get("outcomes") or "data as given"),
+                   "future": spec.get("future"), "exclusions": reasons,
+                   "origins": f"{rows['origin'].iloc[0]} to {rows['origin'].iloc[-1]}"}
     prov = Provenance(data_vintages=vintages, spec={"tail calibration": target_info},
                       method={"type": "tail calibration: hits, quantile loss, Kupiec, Newey-West interval of the hit rate",
                               "backtest": backtest.label},
