@@ -10,6 +10,28 @@ Lags of 1 or more give the same results as before.
 ### Added
 
 - **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
+- **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
+  chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
+  saved), and Word, Excel and HTML reports draw them as a line above each group's first row. Without groups, the chart
+  and its tables now also draw a line above the composite, which sat straight under the indicators. Only the pictures
+  and report tables change; no number does. The app's window still shows its tables without colours or lines
+  (docs/known-gaps.md).
+- **Hit tests of an at-risk backtest in the app.** `Backtest.quantile_hits(variables=None, quantiles=None, lags=4)`
+  tests the quantiles an at-risk backtest keeps, by variable, horizon and quantile: the hits (outturns below a
+  quantile at or below the median, above one above it, whose tail has probability 1 - q), Kupiec's proportion-of-
+  failures test and Engle and Manganelli's dynamic quantile test, as `pymetrix.stats.kupiec` and `dynamic_quantile`
+  compute them. The at-risk backtest's window has a **Hit tests** tab, and **Forecast → Evaluate → Quantile hit
+  tests…** chooses the quantiles and lags, recorded as `hit_tests = atrisk_backtest.quantile_hits(quantiles=[0.05],
+  lags=1)`; the At risk help says how to read them. They were functions only (docs/known-gaps.md). No result changes.
+- **A backtest scored against a chosen release.** `backtest(..., vintages=..., outcomes=)` takes the release each
+  forecast is scored against, as `ForecastStore.scores` does: `"first"` (each period's first release, from the
+  origins' vintages in order), `"latest"` (the data, as before) or a fixed maturity `k` (its k-th release). A target
+  whose chosen release is not in the vintages (one after the last origin, or not yet released k times) is not scored
+  and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
+  `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
+  as the nowcast backtest has. By default nothing changes.
+- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
+
   a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
   numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
   Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
@@ -118,6 +140,17 @@ Lags of 1 or more give the same results as before.
 
 ### Fixed
 
+- **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
+  `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
+  nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that
+  fails is not kept as a step", and Undo and Redo are as they were. Other failed steps, typed code included, stay in
+  History as failed, and a read that fails while a project opens or recalculates is recorded as before. No result
+  changes.
+- **Density calibration steps no longer write `interval=[0.0, 1.0]`.** The Density calibration tests dialog
+  recorded the whole unit interval, the default, as `interval=[0.0, 1.0]` in its Python
+  (`cal = bt.density_calibration(interval=[0.0, 1.0], draws=999)`). A recorded argument given as a list is now left
+  out when it equals a tuple default, as any other default is, so the line reads `cal = bt.density_calibration()`;
+  a tail is still written (`interval=[0.0, 0.25]`). Only the Python shown changes; the results do not.
 - **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,
   statsmodels' `coint_johansen` (`k_ar_diff=0`) regresses the differences on the levels at t rather than t - 1, so
   `johansen(..., lags=0)`, `Dataset.johansen(..., lags=0)`, the Johansen dialog with lags 0 and the rank selection of

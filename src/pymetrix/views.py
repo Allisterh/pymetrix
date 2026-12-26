@@ -1254,6 +1254,8 @@ def _register_late() -> None:
         if obj._has_density():
             out += [("Density scores", obj.density_accuracy()), ("Weighted CRPS", obj.weighted_accuracy()),
                     *[("PIT", f) for _, f in _figure(obj.plot_pit)], ("Calibration tests", obj.density_calibration())]
+        if obj._quantile_columns():  # an at-risk backtest keeps its quantiles: their hits, Kupiec's and the DQ test
+            out.append(("Hit tests", obj.quantile_hits()))
         if obj._is_probability():
             out += [("Probability scores", obj.probability_accuracy()), ("Brier decomposition", obj.brier_decomposition()),
                     ("Event forecasts", obj.event_forecasts()), *[("ROC", f) for _, f in _figure(obj.plot_roc)],

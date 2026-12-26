@@ -338,3 +338,46 @@ def test_reports_colour_the_cells(tmp_path, suffix):
     else:
         text = path.read_text(encoding="utf-8")
         assert f"background:{colour}" in text and "<img" in text
+
+
+def test_a_line_above_the_composite_without_groups():
+    """With no groups the composite is still set apart (it was drawn straight under the indicators)."""
+    hm = surveillance_heatmap(_monthly(), NAMES, "zscore", window=24, composite="pca", last=12)
+    assert list(hm.values.index)[-1] == "Composite"
+    assert hm.plot().panels[0].layers[0].separators == (5,) and hm.latest_plot().panels[0].layers[0].separators == (5,)
+    assert hm.table().separators == (5,) and hm.latest_table().separators == (5,)
+    plain = surveillance_heatmap(_monthly(), NAMES, "zscore", window=24, composite="none", last=12)
+    assert plain.table().separators == () and plain.plot().panels[0].layers[0].separators == ()
+
+
+@pytest.mark.parametrize("suffix", [".xlsx", ".docx", ".html"])
+def test_reports_draw_the_groups_lines(tmp_path, suffix):
+    """The heatmap's tables in a report have the chart's lines between the groups and above the composite."""
+    from pymetrix import Report, load_result, save_result
+
+    if suffix == ".xlsx":
+        pytest.importorskip("openpyxl")
+    if suffix == ".docx":
+        pytest.importorskip("docx")
+    groups = {"activity": ["ip", "retail", "pmi"], "labour": ["unemp"], "financial": ["spread"]}
+    hm = surveillance_heatmap(_monthly(), NAMES, "zscore", window=24, groups=groups, last=6)
+    assert hm.table().separators == (4, 6, 8) == hm.latest_table().separators
+    again = load_result(save_result(hm, tmp_path / "hm.pymxr"))  # kept when the result is saved
+    assert tuple(dict(again.views)["Latest"].separators) == (4, 6, 8)
+    path = Report("Surveillance").add(hm, sections=["Latest"]).save(tmp_path / f"r{suffix}")
+    rows = list(hm.latest_table().index)
+    if suffix == ".xlsx":
+        from openpyxl import load_workbook
+
+        sheet = next(ws for ws in load_workbook(path).worksheets if "Latest" in ws.title)
+        ruled = [str(row[0].value) for row in sheet.iter_rows() if row[0].border.top.style == "thin"]
+        assert ruled == [rows[k] for k in (4, 6, 8)]
+    elif suffix == ".docx":
+        import docx
+
+        table = next(t for t in docx.Document(str(path)).tables if t.cell(1, 0).text == rows[0])
+        ruled = [r.cells[0].text for r in table.rows if "w:tcBorders" in r.cells[0]._tc.xml]
+        assert ruled == [rows[k] for k in (4, 6, 8)]
+    else:
+        text = path.read_text(encoding="utf-8")
+        assert text.count("<tr style='border-top:2px solid #444'>") == 3

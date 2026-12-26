@@ -381,6 +381,8 @@ def test_the_dialog_records_replays_and_reopens():
     namespace = {"bt": s["bt"]}
     exec(code, namespace)  # noqa: S102 - the step's own code, replayed
     assert str(namespace["calib"]) == str(s["calib"]) and code in s.script()
+    # the whole interval is the default, so it is not written (a list given for a tuple default is still the default)
+    assert DensityCalibration("bt", draws=199, name="c2").to_code() == "c2 = bt.density_calibration(draws=199)"
     weighted = DensityCalibration("bt", table="weighted CRPS", threshold=0.0, tail="upper", name="w")
     s.run(weighted)
     assert weighted.to_code() == "w = bt.weighted_accuracy(threshold=0.0, tail='upper')" and s["w"].columns[-1] == "above 0"

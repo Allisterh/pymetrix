@@ -884,7 +884,10 @@ ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
-(a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
+(a rolling window) instead of all of them. With the vintages, `outcomes=` chooses the release the forecasts are
+scored against, as for stored rounds: `"first"` (each period's first release among the origins' data), `"latest"`
+(the data, as by default) or `k` (its k-th release); a target whose release is not in the vintages, such as one after
+the last origin, is not scored (the dialog's **Score against** under Advanced settings). The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
@@ -3719,9 +3722,11 @@ the latest period's mode at a value (a scenario's central path).
 `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (at least the horizon) and
 refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` give percentile bands. `gar.backtest(data,
 ("2005Q1", "2019Q4"))` refits at each origin on what was known then (or a rolling `window=`) and scores each predictive
-distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
-the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
-tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
+distribution like any density forecast (CRPS, log score, PIT); `bt.quantile_hits()` tests each quantile's hits
+(Kupiec's test of their share and Engle and Manganelli's dynamic quantile test, `kupiec` and `dynamic_quantile` in
+pymetrix.stats), by horizon. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
+tail for unemployment and both tails for inflation), **Estimate → VARs and local projections → At-risk backtest…**,
+whose window has the **Hit tests**, and **Forecast → Evaluate → Quantile hit tests…** to choose the quantiles and lags.
 
 On a panel (`Dataset` of kind "panel", countries by quarter), the coefficients are common and each entity has its own
 intercept at each quantile. `fixed_effects="dummies"` (the default) puts a dummy per entity in one linear programme;
@@ -6951,7 +6956,9 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   after its dialog, says what went wrong and what to try, and keeps the technical
   text under **Show Details…**; the dialog stays open to correct.
 - **History** lists every step, from dialogs and code alike, with failed steps
-  in red. Select steps to copy their code (Ctrl+C, imports included), send them
+  in red. A dialog's read from a file or a data service that fails (a file not
+  there, a connector that refuses) is not kept: it made nothing and would only
+  fail again, and its message says that nothing was added to History. Select steps to copy their code (Ctrl+C, imports included), send them
   to the Immediate or Code window, drag them, re-run them, or reopen a step's
   dialog filled in as it was. It shows From (the dialog; its tooltip gives the
   menu path, the step's number and time), Code and Made; right-click the header

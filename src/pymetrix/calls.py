@@ -450,7 +450,10 @@ def method_call(cls: type, method: str, receiver: Any, /, *, output: str = "", r
 
 def _same(value: Any, default: Any) -> bool:
     try:
-        return value == encode(default)
+        if value == encode(default):
+            return True
+        # a tuple default given as a list (dialogs record [0.0, 1.0] for (0.0, 1.0)) is still the default
+        return isinstance(default, tuple) and isinstance(value, list) and value == encode(list(default))
     except SerialisationError:
         return False
 

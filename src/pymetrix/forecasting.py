@@ -1312,6 +1312,25 @@ def _release_dates(table: Any, k: int | None) -> pd.Series:
     return pd.Series(pd.DatetimeIndex(out), index=values.index)
 
 
+def _quantile_of(column: str) -> float:
+    """The level of a backtest's quantile column (``q0.05`` -> 0.05), or nan."""
+    try:
+        return float(column[1:])
+    except ValueError:
+        return float("nan")
+
+
+def _release_number(choice: Any) -> int | None:
+    """Which release ``outcomes=`` asks for: 1 for ``"first"``, None for ``"latest"``, k for a release number k."""
+    if isinstance(choice, str) and choice.lower() in ("first", "first release"):
+        return 1
+    if isinstance(choice, str) and choice.lower() in ("latest", "last"):
+        return None
+    if isinstance(choice, (int, np.integer)) and not isinstance(choice, bool) and int(choice) >= 1:
+        return int(choice)
+    raise SpecificationError(f"outcomes is 'first', 'latest' or a release number (1, 2, ...), not {choice!r}")
+
+
 def _outcome_choice(variable: str, data: Any, outcomes: Any) -> dict[str, Any]:
     """What forecasts of ``variable`` are scored against: the values, the day each was published (where known), the
     selection in words, why a period has none, and the record for the provenance."""
@@ -1321,15 +1340,7 @@ def _outcome_choice(variable: str, data: Any, outcomes: Any) -> dict[str, Any]:
     if isinstance(data, Mapping) and table is None:
         raise NotFoundError(f"no vintages of {variable} given; given: {', '.join(map(str, data))}")
     if isinstance(table, VintageTable):
-        choice = "latest" if outcomes is None else outcomes
-        if isinstance(choice, str) and choice.lower() in ("first", "first release"):
-            k: int | None = 1
-        elif isinstance(choice, str) and choice.lower() in ("latest", "last"):
-            k = None
-        elif isinstance(choice, (int, np.integer)) and not isinstance(choice, bool) and int(choice) >= 1:
-            k = int(choice)
-        else:
-            raise SpecificationError(f"outcomes is 'first', 'latest' or a release number (1, 2, ...), not {choice!r}")
+        k = _release_number("latest" if outcomes is None else outcomes)
         values = table.latest() if k is None else table.release(k)
         text = "latest" if k is None else ("first release" if k == 1 else f"release {k}")
         missing = "no outturn yet" if k in (None, 1) else f"release {k} not yet published"
@@ -2433,6 +2444,79 @@ class Backtest:
         return Table(columns, rows, index=index, title=f"Density calibration tests{': ' + self.label if self.label else ''}",
                      notes=self._status_notes(notes, densities=True))
 
+    def _quantile_columns(self) -> dict[float, str]:
+        """The quantiles each forecast keeps (columns ``q0.05``... of an at-risk backtest): level -> column, in order."""
+        found = {_quantile_of(c): c for c in self.errors.columns if isinstance(c, str) and c.startswith("q")}
+        return {q: found[q] for q in sorted(q for q in found if 0 < q < 1)}
+
+    @api("pymetrix:backtest.quantile_hits")
+    def quantile_hits(self, variables: Sequence[str] | None = None, quantiles: Sequence[float] | None = None, lags: int = 4) -> Table:
+        """The hit tests of the quantile forecasts, by variable, horizon and quantile (an at-risk backtest's, which keep
+        their quantiles): the hits, Kupiec's (1995) proportion-of-failures test and Engle and Manganelli's (2004)
+        dynamic quantile test with ``lags`` lagged hits (``pymetrix.stats.kupiec``, ``dynamic_quantile``). A hit is an
+        outturn below a quantile at or below the median (growth below growth at risk), or above one above the median,
+        whose tail then has probability 1 - q. ``quantiles``: the levels to test (default: every one kept)
+        (Forecast > Evaluate > Quantile hit tests)."""
+        import warnings
+
+        from .stats.evaluation import dynamic_quantile, kupiec
+
+        columns = self._quantile_columns()
+        kept = list(columns)
+        if not kept:
+            raise SpecificationError(f"{self.label or 'these forecasts'} keep no quantiles: an at-risk backtest "
+                                     "(Estimate → VARs and local projections → At-risk backtest…) has them")
+        asked = [float(q) for q in quantiles] if quantiles else kept
+        missing = [q for q in asked if not any(np.isclose(q, k) for k in kept)]
+        if missing:
+            raise NotFoundError(f"no {', '.join(f'{q:g}' for q in missing)} quantile kept; kept: {', '.join(f'{q:g}' for q in kept)}")
+        e = self.errors.dropna(subset=["actual"])
+        names = list(variables) if variables else list(dict.fromkeys(e["variable"]))
+        unknown = [v for v in names if v not in set(e["variable"])]
+        if unknown:
+            raise NotFoundError(f"no scored forecasts of {', '.join(unknown)}")
+
+        def test(make: Callable[[], Any]) -> tuple[float, float, dict[str, Any]]:
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    r = make()
+            except (SpecificationError, np.linalg.LinAlgError):
+                return float("nan"), float("nan"), {}  # too few forecasts for the test
+            return float(r.statistic), float(r.p_value), dict(r.details or {})
+
+        rows, index, gaps = [], [], []
+        for v in names:
+            for h in sorted(e.loc[e["variable"] == v, "horizon"].unique()):
+                g = e[(e["variable"] == v) & (e["horizon"] == h)].sort_values("target")
+                targets = pd.PeriodIndex(g["target"]) if isinstance(g["target"].iloc[0], pd.Period) else pd.Index(g["target"].astype(str))
+                for q in asked:
+                    level = next(k for k in kept if np.isclose(q, k))
+                    quantile = g[columns[level]].to_numpy(float)
+                    actual = g["actual"].to_numpy(float)
+                    upper = level > 0.5
+                    hits = (actual > quantile) if upper else (actual < quantile)
+                    tail = 1 - level if upper else level
+                    hit = pd.Series(hits.astype(float), index=targets)
+                    lr, p_lr, _ = test(lambda: kupiec(hit, tail))  # noqa: B023 (called in this iteration)
+                    dq, p_dq, about = test(lambda: dynamic_quantile(hit, pd.Series(quantile, index=targets), tail, lags))  # noqa: B023
+                    if about.get("calendar gaps"):
+                        gaps.append(f"{v}, h={int(h)}")
+                    rows.append([len(g), int(hits.sum()), float(hits.mean()) if len(g) else float("nan"), tail, lr, p_lr, dq, p_dq])
+                    index.append(f"{v}, h={int(h)}, q={level:g}" + (" (above)" if upper else ""))
+        notes = ["Hits: outturns below the quantile (above it for a quantile above the median, marked: its tail has probability "
+                 "1 - q). Expected: the share of hits when the quantile is right.",
+                 "Kupiec: likelihood ratio of the share of hits against the expected share, chi-squared(1). Dynamic quantile "
+                 f"(Engle and Manganelli): the demeaned hits on a constant, {int(lags)} lag{'' if int(lags) == 1 else 's'} of themselves and the quantile, "
+                 "chi-squared with as many degrees of freedom as regressors. Small p-values reject the quantile. Blank: too few forecasts.",
+                 "Beyond one step ahead the hits overlap and are correlated even when the quantile is right: the dynamic quantile "
+                 "test then rejects too often."]
+        if gaps:
+            notes.append(f"Periods missing between the forecasts of {', '.join(dict.fromkeys(gaps))}: the lags join the forecasts "
+                         "either side of a gap.")
+        return Table(["n", "hits", "hit rate", "expected", "Kupiec LR", "Kupiec p-value", "DQ", "DQ p-value"], rows, index=index,
+                     title=f"Quantile hit tests{': ' + self.label if self.label else ''}", notes=tuple(notes))
+
     def weighted_scores(self, variables: Sequence[str] | None = None, threshold: float | None = None, tail: str = "lower") -> pd.DataFrame:
         """By variable and horizon: n, the average CRPS and the averages of Gneiting and Ranjan's (2011) quantile-weighted
         CRPS: ``left`` ((1 - tau)^2, the lower tail), ``right`` (tau^2), ``centre`` (tau (1 - tau)) and ``tails``
@@ -2621,7 +2705,7 @@ class Backtest:
 
 @api("pymetrix:backtest", version=2)
 def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int = 8, vintages: Mapping[Any, Dataset] | None = None,
-             variable: str | None = None, label: str = "", window: int | None = None) -> Backtest:
+             variable: str | None = None, label: str = "", window: int | None = None, outcomes: Any = None) -> Backtest:
     """Re-estimate at each origin from ``origins[0]`` to ``origins[1]`` and forecast ``horizon`` periods ahead.
 
     ``fitted`` is a fitted equation or VAR (its specification and method are re-estimated on data up to each
@@ -2634,6 +2718,13 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
     refused. ``window``: estimate on the last ``window`` periods to each origin (a rolling window, which overrides the
     start) instead of all of them from the start (an expanding window). ``samples`` gives each origin's effective sample. ``variable``
     names a single-equation forecast's column (default: the fit's dependent variable); it was called ``target``.
+
+    ``outcomes``: the release each forecast is scored against. None (the default) scores against ``data``, as before.
+    With ``vintages`` (the series' vintages, one at each origin), choose the release: ``"first"`` (each period's first
+    release: the first origin's data that has it), ``"latest"`` (``data``, as the default does) or a fixed maturity
+    ``k`` (an integer: each period's k-th release among the origins' data). A period whose chosen release is not in
+    the vintages (a target after the last origin, or one not yet released k times) has no outcome: it is not scored,
+    and said so, never scored against a later release instead. The provenance records the selection.
 
     Each forecast keeps its predictive standard deviation (``sd``) and its density is scored against the outcome
     (``log score``, ``crps``, ``pit``): as a normal, or from the simulated draws of fits that make them (Bayesian
@@ -2648,15 +2739,43 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
         raise SpecificationError("horizon must be 1 or more")
     if window is not None and int(window) < 2:
         raise SpecificationError("a rolling window needs at least two periods")
+    release = None if outcomes is None else _release_number(outcomes)
+    if outcomes is not None and vintages is None:
+        raise SpecificationError("choose a release (outcomes=) only with the series' vintages: give vintages= (origin -> "
+                                 "the dataset as it was then)")
     refit, fit_spec = _refit(fitted, window)
     freq = data.frame.index.freq
     start, end = pd.Period(str(origins[0]), freq=freq), pd.Period(str(origins[1]), freq=freq)
     vint = {pd.Period(str(k), freq=freq): v for k, v in (vintages or {}).items()}
     rows = []
-    outcomes: dict[str, pd.Series] = {}
+    actuals: dict[str, pd.Series] = {}
     from .progress import report
 
     origins = pd.period_range(start, end, freq=freq)
+    if release is not None:  # each origin's data must be there before the outturns are taken from them
+        missing_origins = [str(o) for o in origins if o not in vint]
+        if missing_origins:
+            raise NotFoundError(f"no vintage for origin {missing_origins[0]}")
+    outcome_text = "data as given" if outcomes is None else (
+        "latest (data)" if release is None else "first release" if release == 1 else f"release {release}")
+
+    def actual_of(v: str) -> pd.Series:
+        """What forecasts of ``v`` are scored against: ``data``'s values, or each period's chosen release in the
+        origins' vintages (in the order of the origins)."""
+        if release is None:
+            return _outcomes(data, v, actuals)
+        key = f"\0release {release}\0{v}"
+        if key not in actuals:
+            columns = [_outcomes(vint[o], v, {}).astype(float) for o in origins]
+            table = pd.concat(columns, axis=1) if columns else pd.DataFrame()
+            values = table.to_numpy(float)
+            chosen = np.full(len(table), np.nan)
+            for i, row in enumerate(values):
+                seen = row[np.isfinite(row)]
+                if len(seen) >= release:
+                    chosen[i] = seen[release - 1]
+            actuals[key] = pd.Series(chosen, index=table.index)
+        return actuals[key]
     fits: dict[str, Any] = {}  # origin -> the fit made there, for the backtest's provenance
     coefficient_notes: dict[str, list[str]] = {}  # what the forecasts say of their coefficients -> the origins
     for k, origin in enumerate(origins):
@@ -2675,7 +2794,7 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
         for v in _variables(means):
             for period, value in means[v].items():
                 h = (period - origin).n
-                actual = float(_outcomes(data, v, outcomes).get(period, np.nan))
+                actual = float(actual_of(v).get(period, np.nan))
                 sd = float(sds[v].get(period, np.nan)) if v in sds.columns else np.nan
                 row = {"origin": str(origin), "target": period, "horizon": h, "variable": v, "forecast": float(value),
                        "actual": actual, "error": float(actual - value), "sd": sd}
@@ -2695,6 +2814,8 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
     waiting = errors[errors["actual"].isna()] if len(errors) else errors
     spec = {"what": type(fitted).__name__, "origins": [str(o) for o in origins], "horizon": horizon,
             "real time": vintages is not None, "window": f"rolling, {int(window)} periods" if window else "expanding"}
+    if outcomes is not None:  # a release chosen: said, as ForecastStore.errors says it
+        spec["outcomes"] = outcome_text
     if refits["spec"]:
         spec["model"] = refits["spec"]
     spec["re-estimates"] = _reestimates("origins", fits)
@@ -2717,7 +2838,7 @@ def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int 
                       warnings=refits["warnings"], messages=refits["messages"], converged=refits["converged"],
                       backend=refits["backend"], options=refits["options"],
                       rows=[[str(origins[0]), str(origins[-1])]] if len(origins) else None,
-                      dropped_rows=_waiting_rows(waiting),
+                      dropped_rows=_waiting_rows(waiting, outcome_text if release is not None else ""),
                       vintage_request=_vintage_requests(data, vint))
     return Backtest(errors, label, prov)
 
@@ -2768,12 +2889,14 @@ def _refit_record(fits: Mapping[str, Any]) -> dict[str, Any]:
             "messages": gathered("messages"), "converged": all(converged) if converged else None}
 
 
-def _waiting_rows(waiting: pd.DataFrame) -> dict[str, Any] | None:
-    """The forecasts that have no outcome yet: not scored, listed as dropped rows (the first 50)."""
+def _waiting_rows(waiting: pd.DataFrame, release: str = "") -> dict[str, Any] | None:
+    """The forecasts that have no outcome yet: not scored, listed as dropped rows (the first 50). ``release``: the
+    release chosen (``outcomes=``), when it is not the data's."""
     if not len(waiting):
         return None
-    rows = [[f"{r.variable} at {r.target} from {r.origin}", "no outcome yet"] for r in waiting.itertuples()]
-    out: dict[str, Any] = {"by_reason": {"no outcome yet": len(rows)}, "rows": rows[:50]}
+    why = f"no {release} in the vintages" if release else "no outcome yet"
+    rows = [[f"{r.variable} at {r.target} from {r.origin}", why] for r in waiting.itertuples()]
+    out: dict[str, Any] = {"by_reason": {why: len(rows)}, "rows": rows[:50]}
     if len(rows) > 50:
         out["more"] = len(rows) - 50
     return out

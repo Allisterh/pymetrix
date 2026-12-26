@@ -503,7 +503,8 @@ class SurveillanceHeatmap:
         frame.columns = [str(c) for c in frame.columns]
         frame.index = self._shown(frame.index)
         t = Table.from_frame(frame, title=f"{self.spec.title or 'Surveillance heatmap'}: {self.label}", notes=self._notes())
-        return Table(t.columns, t.rows, t.index, t.title, t.notes, "indicator", fills=self._fills(self.values))
+        return Table(t.columns, t.rows, t.index, t.title, t.notes, "indicator", fills=self._fills(self.values),
+                     separators=tuple(self._separators()))
 
     def raw_table(self) -> Table:
         """The readings themselves on the heatmap's calendar (before normalising or flipping)."""
@@ -525,7 +526,8 @@ class SurveillanceHeatmap:
         late = self._late()
         notes = [*self._notes()[:1], *([late] if late else []), *self._notes()[1:]]
         return Table([str(c) for c in frame.columns], frame.to_numpy(object).tolist(), self._shown(frame.index),
-                     title=f"Latest readings: {self.label}", notes=notes, index_name="indicator", fills=fills)
+                     title=f"Latest readings: {self.label}", notes=notes, index_name="indicator", fills=fills,
+                     separators=tuple(self._separators()) if list(frame.index) == list(self.values.index) else ())
 
     def about_table(self) -> Table | None:
         """How the heatmap is made (the spec's ``about``), a paragraph a row; None without one."""
@@ -579,13 +581,13 @@ class SurveillanceHeatmap:
         return None, None, None
 
     def _separators(self) -> list[int]:
+        """The rows a line is drawn above: where the group changes, and above the composite (with groups or not)."""
         rows = list(self.values.index)
-        out = []
-        for k in range(1, len(rows)):
-            a, b = self.groups.get(rows[k - 1]), self.groups.get(rows[k])
-            if a != b:
-                out.append(k)
-        return out
+
+        def key(row: str) -> Any:
+            return ("composite",) if self.kinds.get(row) == "composite" else self.groups.get(row)
+
+        return [k for k in range(1, len(rows)) if key(rows[k - 1]) != key(rows[k])]
 
     def plot(self, group: str | None = None) -> Figure:
         """The heatmap: indicators down the side, dates across, the regimes (if any) as bands above; ``group``, the

@@ -3411,7 +3411,12 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     (bootstrap="block", 999 draws) re-estimates every regression on resampled blocks of periods, giving bands for the
     coefficients, the quantiles and, for one period, the tail measures. Out of sample, gar.backtest(data, (first,
     last)) re-estimates at each origin and scores each forecast's whole distribution: its CRPS, log score and PIT,
-    and the share of outturns below the 5% quantile (about one in twenty when the tail is right).
+    and the share of outturns below the 5% quantile (about one in twenty when the tail is right). Its hit tests
+    (bt.quantile_hits(), the backtest window's Hit tests, or Forecast → Evaluate → Quantile hit tests…) count, for
+    each quantile and horizon, the outturns below it (above it for a quantile above the median), with Kupiec's test
+    of their share and Engle and Manganelli's dynamic quantile test of whether they can be predicted from their own
+    past and the quantile. With a few dozen forecasts only a handful of hits are expected at 5%, so neither test has
+    much power; beyond one step ahead the hits overlap and the dynamic quantile test rejects too often.
 
     On a panel (countries by quarter), the coefficients are common and each country has its own intercept at each
     quantile, its fixed effect, as in the IMF's panel growth at risk (Adrian, Grinberg, Liang and Malik). By default
@@ -3463,7 +3468,9 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
           "Koenker, R. and Ng, P. (2005). Inequality constrained quantile regression. Sankhyā 67(2), 418-440.",
           "López-Salido, D. and Loria, F. (2020). Inflation at risk. Finance and Economics Discussion Series 2020-013, Board of Governors of the Federal Reserve System. doi:10.17016/FEDS.2020.013",
           "Adrian, T., Grinberg, F., Liang, N. and Malik, S. (2018). The term structure of growth-at-risk. IMF Working Paper 18/180.",
-          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001"),
+          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001",
+          "Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. Journal of Derivatives 3(2), 73-84. doi:10.3905/jod.1995.407942",
+          "Engle, R. F. and Manganelli, S. (2004). CAViaR: conditional autoregressive value at risk by regression quantiles. Journal of Business and Economic Statistics 22(4), 367-381. doi:10.1198/073500104000000370"),
           ("quantile-regression", "local-projections", "forecast-workflow", "financial-conditions"))
 add_topic("financial-conditions", "Financial conditions indices", """
     A financial conditions index sums up many indicators (spreads, volatility, credit, house prices) in one number,

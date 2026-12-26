@@ -307,8 +307,9 @@ class BacktestAtRisk(Command):
 
     The result is a backtest of density forecasts: its log score and CRPS (Evaluate), PIT histogram and calibration
     tests, and comparisons with other backtests on the same targets (Diebold-Mariano on the CRPS). The tail's hits,
-    outturns below the 5% quantile, are the PITs below 0.05: about one in twenty when the lower tail is right. A
-    rolling window (in periods) re-estimates on the latest periods only; empty keeps every period known (expanding).
+    outturns below the 5% quantile, are the PITs below 0.05: about one in twenty when the lower tail is right; the
+    window's Hit tests (and Forecast → Evaluate → Quantile hit tests…) test each quantile's hits with Kupiec's and
+    the dynamic quantile test. A rolling window (in periods) re-estimates on the latest periods only; empty keeps every period known (expanding).
     """
 
     topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")

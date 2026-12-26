@@ -623,7 +623,9 @@ class RunBacktest(Command):
 
     For a real-time backtest, give Vintages: for each origin, the dataset as it was then (origin=dataset, separated by
     commas, one for every origin from Start to End). The model is then re-estimated and forecast from the data
-    available at each origin, while the errors are still measured against the latest release (Data).
+    available at each origin, while the errors are measured against the latest release (Data), or, with Score against,
+    against each period's first or k-th release in the Vintages (a period whose release is not among them, such as a
+    target after the last origin, is not scored).
 
     A logit or probit equation's forecasts are probabilities of the event, from its regressors in each target period
     (lag them for genuine forecasts): the result adds their Brier and log scores with Murphy's decomposition, the hit
@@ -647,6 +649,12 @@ class RunBacktest(Command):
     name: str = "backtest_result"
     vintages: Annotated[str, Widget("text", advanced=True, help="real time: origin=dataset for every origin, e.g. 2015Q1=v2015q1, 2015Q2=v2015q2 "
                                                  "(the data as they were then); empty = the latest data throughout")] = ""
+    outturn: Annotated[Literal["latest", "first", "release"], Widget("choice", advanced=True,
+                                                                      help="what the forecasts are scored against: the latest data "
+                                                                           "(Data), each period's first release, or its k-th release; a "
+                                                                           "release is read from the Vintages, in the order of the origins")] = "latest"
+    release: Annotated[int, Widget("number", min=1, max=40, advanced=True, show_if=("outturn", ("release",)),
+                                   help="which release to score against: 1 the first, 2 the second...")] = 2
 
     note_fields: ClassVar[tuple[str, ...]] = ("fit", "data")  # the dialog's lines under these fields (form_notes)
 
@@ -684,15 +692,21 @@ class RunBacktest(Command):
             vintages = _vintages(self.vintages)
         except SpecificationError as exc:
             return problems + [f"vintages: {exc}"]
+        if self.outturn != "latest" and not vintages:
+            problems.append("score against a release only with Vintages: the releases are read from them")
+        if self.outturn == "release" and int(self.release) < 1:
+            problems.append("the release number is 1 or more")
         return problems + [f"vintages: no object named {n!r}" for n in dict.fromkeys(vintages.values()) if n not in session.objects]
 
     def to_call(self) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
+        outcomes = None if self.outturn == "latest" else "first" if self.outturn == "first" else int(self.release)
         return make_call("pymetrix:backtest", output=self.name, recorded_by=self.command_id, fitted=Ref(self.fit),
                          data=Ref(self.data), origins=(self.start, self.end), horizon=self.horizon, label=self.fit,
-                         window=self.window or None, vintages={k: Ref(v) for k, v in _vintages(self.vintages).items()} or None)
+                         window=self.window or None, vintages={k: Ref(v) for k, v in _vintages(self.vintages).items()} or None,
+                         outcomes=outcomes)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

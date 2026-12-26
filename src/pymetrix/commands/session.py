@@ -522,6 +522,10 @@ def _redirected(cmd: Any, old: set[str], new: str) -> Any:
     return replace(cmd, **changes) if changes else cmd
 
 
+# the note added to the error of a read that failed: the app's error box shows it too (ui.dialog_checks.error_box)
+READ_NOT_KEPT = "Nothing was added to History: a read that fails is not kept as a step. Correct it and read again."
+
+
 def load_target(cmd: Any) -> str | None:
     """The dataset a step reads from a file or a data service (Load data, Load from connector, a recorded
     ``Dataset.read``), or from an example that is a snapshot of a data service's (``snapshot_example``), or None for
@@ -957,7 +961,8 @@ class Session:
             self._proposal = before
 
     def _record(self, cmd: Command, code: str, ok: bool, error: str | None, before: dict[str, int], reads: set[str],
-                seconds: float = 0.0, cautions: tuple[str, ...] = (), call: Any = None) -> CommandRecord:
+                seconds: float = 0.0, cautions: tuple[str, ...] = (), call: Any = None, kept: bool = True) -> CommandRecord:
+        """Record a step that ran in the history (``kept`` False: only tell observers, as for a failed read)."""
         after = self._snapshot()
         writes = {n: v for n, v in after.items() if before.get(n) != v}
         if ok:  # what the results it made say about themselves (an optimiser that did not converge...), and those made
@@ -984,7 +989,8 @@ class Session:
         record = CommandRecord(cmd, code, ok, error, reads={n: before[n] for n in reads if n in before}, writes=writes, series=series,
                                schema=_whole_datasets(cmd, call, reads), seconds=seconds, outputs=tuple(sorted(writes)),
                                cautions=cautions, call=call, proposed_by=proposed_by, agent=agent)
-        self.history.append(record)
+        if kept:
+            self.history.append(record)
         if ok:
             self.made |= set(writes)
             self.dirty = True
@@ -1316,7 +1322,12 @@ class Session:
                 raise
             if not isinstance(exc, Cancelled):  # a cancelled step leaves no trace in the history: as if never run
                 shown, shown_code, error = _without_secrets(cmd, code, str(exc), recorder)
-                self._record(shown, shown_code, False, error, before, reads, perf_counter() - started, cautions)
+                # a read from a file or a data service that fails (a connector refused, a file not there) made nothing
+                # and would only fail again: it is not kept in the history, and the error says so
+                kept = load_target(cmd) is None or self._opening or self._recomputing
+                self._record(shown, shown_code, False, error, before, reads, perf_counter() - started, cautions, kept=kept)
+                if not kept:
+                    exc.add_note(READ_NOT_KEPT)
             else:  # but observers hear of it
                 self._emit("cancelled", code=code, detail={"command": type(cmd).__name__})
             raise
