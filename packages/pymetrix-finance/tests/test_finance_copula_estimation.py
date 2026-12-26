@@ -190,12 +190,12 @@ def test_portfolio_var_through_the_margins():
     fit = copula(_data(_clayton_t_sample(5000, theta, nus, scales, locs, rng)), ["x0", "x1"], family="clayton", margins="t")
     true_margins = tuple(cp.Margin("t", {"mu": locs[j], "sigma": scales[j], "nu": nus[j]}) for j in range(2))
     at_truth = replace(fit, params={**fit.params, "theta": theta}, margin_fits=true_margins)
-    got = at_truth.portfolio_var(w, 0.99, n=1_000_000, seed=1)
+    got = at_truth.portfolio_var(w, level=0.99, n=1_000_000, seed=1)
     assert abs(got["var"] - var_true) < 4 * np.hypot(se, _quantile_se(direct, 0.01))
     assert got["es"] == pytest.approx(es_true, rel=0.01)
-    est = fit.portfolio_var(w, 0.99, n=400_000)
+    est = fit.portfolio_var(w, level=0.99, n=400_000)
     assert est["var"] == pytest.approx(var_true, rel=0.06) and est["es"] == pytest.approx(es_true, rel=0.08)
-    assert fit.portfolio_var(w, 0.99, n=400_000, margins="empirical")["var"] == pytest.approx(var_true, rel=0.1)
+    assert fit.portfolio_var(w, level=0.99, n=400_000, margins="empirical")["var"] == pytest.approx(var_true, rel=0.1)
 
 
 def test_compare_copulas():

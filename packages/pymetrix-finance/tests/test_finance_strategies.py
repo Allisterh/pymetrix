@@ -26,9 +26,9 @@ def _monthly(T=200, n=4, seed=0):
 
 def test_equal_weights_and_buy_and_hold_by_hand():
     d, names, R = _monthly()
-    bt = backtest_strategy(d, names, ["equal_weight"], window=24)
+    bt = backtest_strategy(d, names, strategies=["equal_weight"], window=24)
     assert bt.returns["equal_weight"].to_numpy() == pytest.approx(R[24:].mean(axis=1), abs=1e-14)
-    hold = backtest_strategy(d, names, ["equal_weight"], window=24, rebalance=10_000)
+    hold = backtest_strategy(d, names, strategies=["equal_weight"], window=24, rebalance=10_000)
     value = (np.full(4, 0.25) * np.cumprod(1 + R[24:], axis=0)).sum(axis=1)  # each asset's quarter grown, by hand
     assert np.cumprod(1 + hold.returns["equal_weight"].to_numpy()) == pytest.approx(value, rel=1e-12)
     assert hold.turnover["equal_weight"].iloc[1:].eq(0).all()
@@ -36,7 +36,7 @@ def test_equal_weights_and_buy_and_hold_by_hand():
 
 def test_costs_are_charged_on_turnover():
     d, names, R = _monthly(n=2)
-    bt = backtest_strategy(d, names, ["equal_weight"], window=12, rebalance=3, cost=0.01)
+    bt = backtest_strategy(d, names, strategies=["equal_weight"], window=12, rebalance=3, cost=0.01)
     t = bt.turnover["equal_weight"].to_numpy()
     assert bt.returns["equal_weight"].to_numpy() == pytest.approx(bt.gross["equal_weight"].to_numpy() - 0.01 * t, abs=1e-15)
     w = np.array([0.5, 0.5])
@@ -47,7 +47,7 @@ def test_costs_are_charged_on_turnover():
 
 def test_no_look_ahead():
     d, names, R = _monthly(seed=3)
-    bt = backtest_strategy(d, names, ["min_variance", "max_sharpe"], window=36, rebalance=6, rf=0.001)
+    bt = backtest_strategy(d, names, strategies=["min_variance", "max_sharpe"], window=36, rebalance=6, rf=0.001)
     for t in (36, 60, 102):
         past = Dataset.from_frame(d.frame.iloc[t - 36:t])
         row = d.frame.index[t]
@@ -55,7 +55,7 @@ def test_no_look_ahead():
         sharpe = optimize_portfolio(past, names, objective="max_sharpe", rf=0.001).weights
         assert bt.weights["max_sharpe"].loc[row].to_numpy() == pytest.approx(sharpe, abs=1e-5)
     with pytest.raises(SpecificationError, match="unknown strategies"):
-        backtest_strategy(d, names, ["momentum"])
+        backtest_strategy(d, names, strategies=["momentum"])
 
 
 def test_risk_parity():
@@ -79,11 +79,11 @@ def test_black_litterman():
     assert pi == pytest.approx(3.0 * S @ wm) and np.linalg.solve(3.0 * S, pi) == pytest.approx(wm)  # implied returns give back the market
     P, q = np.array([[1.0, -1.0, 0.0], [0.0, 0.0, 1.0]]), np.array([0.002, 0.01])
     Om = np.diag([1e-5, 2e-5])
-    mu, _ = st.black_litterman(S, wm, P, q, Om, delta=3.0, tau=0.05)
+    mu, _ = st.black_litterman(S, wm, views=P, q=q, omega=Om, delta=3.0, tau=0.05)
     tS = 0.05 * S  # the precision-weighted form (Theil's mixed estimation)
     precision = np.linalg.inv(np.linalg.inv(tS) + P.T @ np.linalg.inv(Om) @ P)
     assert mu == pytest.approx(precision @ (np.linalg.solve(tS, pi) + P.T @ np.linalg.solve(Om, q)), rel=1e-9)
-    sure, _ = st.black_litterman(S, wm, P, q, np.diag([1e-14, 1e-14]))
+    sure, _ = st.black_litterman(S, wm, views=P, q=q, omega=np.diag([1e-14, 1e-14]))
     assert P @ sure == pytest.approx(q, abs=1e-9)
     d, names, _ = _monthly(n=3, seed=5)  # the posterior means drive the optimiser
     port = optimize_portfolio(d, names, objective="max_sharpe", mu=mu, bounds=[(-10.0, 10.0)] * 3)

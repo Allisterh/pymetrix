@@ -27,6 +27,7 @@ from ._api import api, renamed_arguments, renamed_call
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -118,6 +119,7 @@ class DiD:
         return f"<DiD {self.treatment} on {self.outcome}: {self.estimate:.4g} (s.e. {self.se:.3g})>"
 
 
+@maturity("beta")
 @api("pymetrix:did")
 def did(data: Dataset, outcome: str, treatment: str, controls: Sequence[str] = ()) -> DiD:
     """Difference-in-differences: ``outcome`` on the 0/1 ``treatment`` (1 where the policy is in force) with unit and
@@ -212,6 +214,7 @@ def _rel_name(r: int) -> str:
     return f"rel_m{-r}" if r < 0 else f"rel_{r}"
 
 
+@maturity("beta")
 @api("pymetrix:event_study")
 def event_study(data: Dataset, outcome: str, treatment: str, window: tuple[int, int] = (-5, 5), reference: int = -1,
                 controls: Sequence[str] = ()) -> EventStudy:
@@ -369,6 +372,7 @@ class RDD:
         return f"<RDD jump {self.estimate:.4g} (s.e. {self.se:.3g}) at {self.running} = {self.cutoff:g}, bandwidth {self.bandwidth:.4g}>"
 
 
+@maturity("beta")
 @api("pymetrix:rdd")
 def rdd(data: Dataset, outcome: str, running: str, cutoff: float = 0.0, bandwidth: float | None = None) -> RDD:
     """A sharp regression discontinuity: the jump in ``outcome`` where ``running`` reaches ``cutoff``, by local linear
@@ -492,6 +496,7 @@ def _ipw_point(y: np.ndarray, d: np.ndarray, X: np.ndarray, estimand: str, metho
     return float(np.sum(w1 * y) / np.sum(w1) - np.sum(w0 * y) / np.sum(w0)), p
 
 
+@maturity("beta")
 @renamed_arguments(covariates="controls", reps="draws")
 @api("pymetrix:treatment_effect", version=2)
 def treatment_effect(data: Dataset, outcome: str, treatment: str, controls: Sequence[str], estimand: Literal["ATE", "ATT"] = "ATE",
@@ -614,6 +619,7 @@ class SyntheticControl:
         return f"<SyntheticControl unit {self.treated}: average gap {self.effect:.4g}, placebo p = {self.p_value:.3f}>"
 
 
+@maturity("beta")
 @api("pymetrix:synthetic_control")
 def synthetic_control(data: Dataset, outcome: str, treated: Any, start: Any, donors: Sequence[Any] | None = None) -> SyntheticControl:
     """The effect on unit ``treated`` from period ``start``: its ``outcome`` against a weighted average of the

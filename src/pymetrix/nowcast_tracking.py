@@ -36,6 +36,7 @@ from ._api import api
 from .errors import SpecificationError
 from .nowcast_backtest import NowcastBacktestError, _estimation_days, _information, _model, _offsets, _quarter_end, _stage
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -490,6 +491,7 @@ def _fit(spec: Any, low: Dataset, high: Dataset) -> Any:
     return fitted.update(low, high) if spec.is_factor else fitted
 
 
+@maturity("beta")
 @api("pymetrix:nowcast_tracking")
 def nowcast_tracking(model: Any, low: Dataset, high: Dataset, variable: str, quarter: Any, days: tuple[int, int] = (-180, 30),
                      step: int = 7, groups: Mapping[str, Sequence[str]] | None = None, reestimate: Any = "once",

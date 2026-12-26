@@ -63,6 +63,7 @@ import pandas as pd
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -243,6 +244,7 @@ def _lhs(fit: Any, data: Dataset, periods: pd.Index) -> np.ndarray:
     return as_series(evaluate(fit.equation.lhs, data.lagged), data.frame.index).reindex(periods).to_numpy(float)
 
 
+@maturity("beta")
 @api("pymetrix:conformal")
 def conformal(fit: Any, data: Dataset, span: tuple[Any, Any], alpha: float = 0.1, method: Literal["split", "cqr", "aci", "expanding"] = "split",
               calibration: float = 0.25, gamma: float = 0.005, window: int = 0, exclude: Any = None) -> ConformalIntervals:

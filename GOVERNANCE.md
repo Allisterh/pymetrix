@@ -165,3 +165,55 @@ a project lead, the lead must also agree.
    tests, examples and documentation. There is no line-by-line tracking, and no required AI line in
    commit messages. The safeguard is review: maintainers may ask for tests, derivations, references
    or independent validation for any contribution.
+8. **The 0.1 beta and what it promises** (24 December 2026; the reasons are in
+   [docs/design/beta-plan.md](docs/design/beta-plan.md)).
+   - **Versions.** The beta is 0.1.0b1, b2, ..., then 0.1.0. After that, a 0.x minor release may break
+     public behaviour, but only through a deprecation, and a 0.1.x patch release may not.
+   - **What is public.** A declared list of public modules: the modules plugins may import
+     (`pymetrix.extension.STABLE`, called "the public modules for plugins" in the documentation, so
+     that "stable" means only a maturity tier) and the modules users are taught, each with an
+     `__all__`. Everything else is internal.
+   - **Tiers.**
+     - Stable: no removal or rename within 0.1.
+     - Beta: changes only through a deprecation.
+     - Experimental: may change with a CHANGELOG entry.
+     - In every tier, results may change as a bug fix marked "results change".
+
+     Functions and recorded calls carry tiers too. A result takes its estimator's tier. Data,
+     output, error and session types are stable as interfaces. A test fails on an untiered public
+     name.
+   - **Experimental features** are marked by their tier, with a badge in dialogs and documentation
+     and the tier in provenance and reports. There is no runtime warning and no `experimental`
+     namespace. A feature moves into a plugin only when it brings a dependency or a release cadence
+     of its own. The experimental plugins stay alpha, outside the promise.
+   - **Positional arguments.** The promise covers only each callable's leading arguments by
+     position. Passing the rest by position warns from the alpha the plan assigns; they become
+     keyword-only in 0.2.
+   - **Deprecation.**
+     - Beta tier: a deprecated name stays until the next minor version, with at least two betas in
+       between before 0.1.0.
+     - Stable tier: nothing is removed before 0.2.
+     - Warnings: a `DeprecationWarning` first, then a `FutureWarning` in the last minor version
+       before removal.
+
+     The renames of 0.1.0a23 go at 0.1.0b1, and their migrations stay.
+   - **Saved projects.** Every project from a public release (0.1.0a20 on) opens in every later
+     release. Migrations are never removed, and removed steps are kept and marked. There is no
+     forward compatibility.
+   - **The extension API.**
+     - The major version stays 1.
+     - Its names are split into supported and provisional, and a test pins them.
+     - A previous major version stays supported for at least one minor version of pymetrix.
+     - First-party plugins declare `pymetrix>=<floor>,<0.2`.
+   - **Python and dependencies.** pymetrix follows SPEC 0 with a lag: each Python version is
+     supported for four years and each dependency for two and a half. Floors rise only in minor
+     releases. The beta adds Python 3.14 and keeps 3.11 through 0.1.
+   - **Names.**
+     - Of the open renames, `start` becomes `start_params` (P1); `variable` stays (V1 dropped).
+     - The core keeps `pymetrix.FactorModel`; pymetrix-finance's is `pymetrix_finance.FactorModel`.
+     - `PlannedError` is deprecated, for removal in 0.2.
+   - **Schedule.** Four alphas (0.1.0a32 to a35), with a feature freeze in the core in the last,
+     then 0.1.0b1.
+   - **Contribution terms.** They stay as in item 4: the DCO, with contributions under
+     BSD-3-Clause. Two questions remain open: whether the sign-off is checked automatically, and
+     when broad code contributions open.

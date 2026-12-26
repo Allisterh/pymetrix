@@ -61,6 +61,7 @@ from ._api import api
 from .errors import NotFoundError, NotSupportedError, PyMetrixError, SpecificationError
 from .output import Table
 from .plugins import CORE, register, registry
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -602,6 +603,7 @@ def _data_type(vintaged: bool, coverage: _Coverage) -> str:
     return "real time: each end from the data vintages published when its figures first came out, cut at the end"
 
 
+@maturity("beta")
 @api("pymetrix:real_time")
 def real_time(method: Any, data: Dataset, ends: Any, vintages: Any = None, reestimate: bool = False, workers: int = 1,
               variable: str | None = None, gap: str | None = None, label: str = "", fixed: Any = None,

@@ -45,6 +45,7 @@ from ._api import api
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["SimulationEstimate", "ar_coefficients", "ar_score", "efficient_method_of_moments", "indirect_inference", "newey_west", "simulated_moments"]
 
@@ -197,6 +198,7 @@ def _names(names: Sequence[str] | None, k: int) -> tuple[str, ...]:
     return tuple(names)
 
 
+@maturity("experimental")
 @api("pymetrix:indirect_inference", as_dataset=False)
 def indirect_inference(data: Any, simulate: Callable[[np.ndarray, np.ndarray], Any], auxiliary: Callable[[Any], Any], theta0: Sequence[float],
                        paths: int = 10, shocks: Callable[[np.random.Generator, int], np.ndarray] | None = None, names: Sequence[str] | None = None,
@@ -252,6 +254,7 @@ def indirect_inference(data: Any, simulate: Callable[[np.ndarray, np.ndarray], A
     return SimulationEstimate("indirect inference", _names(names, k), theta, cov, dist, J, q - k, paths, T, bool(found.success), q, prov)
 
 
+@maturity("experimental")
 @api("pymetrix:simulated_moments", as_dataset=False)
 def simulated_moments(data: Any, simulate: Callable[[np.ndarray, np.ndarray], Any], moments: Callable[[Any], Any], theta0: Sequence[float],
                       paths: int = 10, shocks: Callable[[np.random.Generator, int], np.ndarray] | None = None, names: Sequence[str] | None = None,
@@ -297,6 +300,7 @@ def simulated_moments(data: Any, simulate: Callable[[np.ndarray, np.ndarray], An
     return SimulationEstimate("simulated method of moments", _names(names, k), theta, cov, dist, J, q - k, paths, T, bool(found.success), q, prov)
 
 
+@maturity("experimental")
 @api("pymetrix:efficient_method_of_moments", as_dataset=False)
 def efficient_method_of_moments(data: Any, simulate: Callable[[np.ndarray, np.ndarray], Any], fit_auxiliary: Callable[[Any], Any],
                                 score: Callable[[Any, Any], Any], theta0: Sequence[float], length: int = 10,

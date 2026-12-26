@@ -33,6 +33,7 @@ from pymetrix._lazy import stats as sps
 
 from ..errors import SpecificationError
 from ..forms import Widget
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -55,6 +56,7 @@ def _lag_range(text: str) -> tuple[int, int | None]:
     return lo, hi
 
 
+@positional()
 @dataclass(frozen=True)
 class ArellanoBond:
     """Dynamic panel GMM: difference GMM (Arellano-Bond); ``system=True`` for system GMM (Blundell-Bond).

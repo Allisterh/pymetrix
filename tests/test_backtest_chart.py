@@ -51,12 +51,12 @@ def test_one_backtest_its_forecasts_outturns_and_interval(pair):
 
 def test_several_backtests_in_one_chart(pair):
     ar, wy = pair
-    figure = backtest_figure({"AR": ar, "with y": wy}, "c", 1, title="Which forecast?")
+    figure = backtest_figure({"AR": ar, "with y": wy}, "c", horizon=1, title="Which forecast?")
     labels = [layer.label for layer in figure.panels[0].layers]
     assert labels == ["outturn", "AR", "with y"] and figure.title == "Which forecast?"  # no interval for several
-    assert backtest_figure([ar, wy], "c", 1).panels[0].layers[1].label == "ar"  # a sequence: named by its labels
+    assert backtest_figure([ar, wy], "c", horizon=1).panels[0].layers[1].label == "ar"  # a sequence: named by its labels
     with pytest.raises(NotFoundError):
-        backtest_figure(ar, "c", 5)  # forecast only two ahead
+        backtest_figure(ar, "c", horizon=5)  # forecast only two ahead
     with pytest.raises(SpecificationError):
         backtest_figure({}, "c")
 
@@ -65,7 +65,7 @@ def test_backtests_scored_against_different_outturns_are_refused(pair, data):
     ar, wy = pair
     revised = data.frame["c"] + 1.0
     with pytest.raises(SpecificationError):
-        backtest_figure({"ar": ar, "wy": wy.with_outturn(revised)}, "c", 1)
+        backtest_figure({"ar": ar, "wy": wy.with_outturn(revised)}, "c", horizon=1)
 
 
 def test_probability_forecasts_shade_the_event(data):
@@ -105,9 +105,9 @@ def test_the_dialog_records_a_step_that_replays(data, tmp_path):
     s.run(FitEquation("c ~ c[-1] + y[-1]", name="wy"))
     for name in ("ar", "wy"):
         s.run(RunBacktest(name, *ORIGINS, horizon=2, name=f"bt_{name}"))
-    assert PlotBacktests("bt_ar", "nothing").validate(s)  # said in the dialog
-    assert PlotBacktests("", "c").validate(s) and PlotBacktests("data", "c").validate(s)
-    command = PlotBacktests("bt_ar, bt_wy", "c", horizon=2, name="chart")
+    assert PlotBacktests("bt_ar", variable="nothing").validate(s)  # said in the dialog
+    assert PlotBacktests("", variable="c").validate(s) and PlotBacktests("data", variable="c").validate(s)
+    command = PlotBacktests("bt_ar, bt_wy", variable="c", horizon=2, name="chart")
     assert command.validate(s) == []
     s.run(command)
     assert s.history[-1].ok and [layer.label for layer in s["chart"].panels[0].layers] == ["outturn", "bt_ar", "bt_wy"]
@@ -134,7 +134,7 @@ def test_the_dialog_round_trip_offscreen(data):
     s.objects["data"] = data
     s.run(FitEquation("c ~ c[-1]", name="ar"))
     s.run(RunBacktest("ar", *ORIGINS, horizon=2, name="bt_ar"))
-    step = PlotBacktests("bt_ar", "c", horizon=2, title="AR", name="chart")
+    step = PlotBacktests("bt_ar", variable="c", horizon=2, title="AR", name="chart")
     dialog = command_dialog(PlotBacktests, s, initial=step)
     try:
         assert dialog.code_text() == step.to_code()

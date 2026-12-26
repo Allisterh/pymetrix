@@ -55,6 +55,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["ConditionalLogitEffects", "clogit_effects"]
 
@@ -375,6 +376,7 @@ def _rows(values: np.ndarray, se: np.ndarray, q: float) -> np.ndarray:
     return np.column_stack([values, se, z, p, values - q * se, values + q * se])
 
 
+@maturity("beta")
 @api("pymetrix:clogit_effects")
 def clogit_effects(fit: Any, at: Literal["average", "mean"] = "average", fixed_effect: float | None = None, alpha: float = 0.05,
                    dummy: bool = False, changes: Mapping[str, Any] | None = None) -> ConditionalLogitEffects:

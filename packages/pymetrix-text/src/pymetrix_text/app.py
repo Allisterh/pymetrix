@@ -72,7 +72,7 @@ add_help_topic("text-as-data", "Text as data (pymetrix-text)", """
     corpus undated. `corpus.where(role="answer")` selects documents by their metadata or dates;
     `corpus.sentences()` splits each document into sentences (the plugin's own rules: abbreviations such as Mr. and
     e.g., initials, numbers such as 2.5 and list items do not end a sentence where they should not), each keyed to
-    its document; `corpus.pseudonymise(("speaker",))` replaces names with codes (Speaker 1, Speaker 2), in the text
+    its document; `corpus.pseudonymise(fields=("speaker",))` replaces names with codes (Speaker 1, Speaker 2), in the text
     too, and keeps no key: do it before publishing anything made from press-conference transcripts.
 
     **Kept by reference or embedded.** A project keeps a corpus by reference: the paths of its files and the
@@ -661,7 +661,7 @@ with plugin_context(PLUGIN):  # the module is imported under it already (registe
         example: ClassVar[str] = """
             from pymetrix_text import Corpus
 
-            corpus = Corpus.example("fictional_mpc").pseudonymise(("speaker", "outlet"))
+            corpus = Corpus.example("fictional_mpc").pseudonymise(fields=("speaker", "outlet"))
             sorted({d.meta["speaker"] for d in corpus})[:3]
         """
         results: ClassVar[tuple[tuple[str, str], ...]] = (

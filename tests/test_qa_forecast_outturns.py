@@ -78,14 +78,14 @@ def test_mixed_outturns_are_refused_without_a_chosen_outturn(releases):
     from pymetrix.commands import CompareManyForecasts
 
     with pytest.raises(SpecificationError, match="different outturns") as err:
-        forecast_confidence_set({"ar_first": releases["ar_first"], "arx_latest": releases["arx_latest"]}, "gdp", 4, draws=100)
+        forecast_confidence_set({"ar_first": releases["ar_first"], "arx_latest": releases["arx_latest"]}, "gdp", horizon=4, draws=100)
     assert str(REVISED) in str(err.value)
     session = _session(releases)
-    step = CompareManyForecasts("ar_first, arx_latest", "gdp", 4, draws=200)
+    step = CompareManyForecasts("ar_first, arx_latest", "gdp", horizon=4, draws=200)
     with pytest.raises(Exception, match=str(REVISED)):
         session.run(step)
     assert "confidence_set" not in session.objects
-    assert CompareManyForecasts("ar_first, arx_latest", "gdp", 4, outturn="nope").validate(session) == ["outturn: no object named 'nope'"]
+    assert CompareManyForecasts("ar_first, arx_latest", "gdp", horizon=4, outturn="nope").validate(session) == ["outturn: no object named 'nope'"]
 
 
 @pytest.mark.reference("forecast_confidence_set", ref="hand calculation on a chosen outturn",
@@ -96,7 +96,7 @@ def test_a_chosen_outturn_scores_every_backtest_on_it(releases, outturn, best, t
     from pymetrix.commands import CompareManyForecasts
 
     session = _session(releases)
-    step = CompareManyForecasts("ar_first, arx_latest", "gdp", 4, draws=200, outturn=outturn)
+    step = CompareManyForecasts("ar_first, arx_latest", "gdp", horizon=4, draws=200, outturn=outturn)
     assert step.validate(session) == []
     session.run(step)
     table = session["confidence_set"]
@@ -124,11 +124,11 @@ def test_superior_predictive_ability_dialog_takes_an_outturn(releases):
     from pymetrix.commands import SuperiorPredictiveAbility
 
     session = _session(releases)
-    refused = SuperiorPredictiveAbility("ar_first", "arx_latest", "gdp", 4, draws=200)
+    refused = SuperiorPredictiveAbility("ar_first", "arx_latest", "gdp", horizon=4, draws=200)
     with pytest.raises(Exception, match=str(REVISED)):
         session.run(refused)
-    assert SuperiorPredictiveAbility("ar_first", "arx_latest", "gdp", 4, outturn="nope").validate(session) == ["outturn: no object named 'nope'"]
-    step = SuperiorPredictiveAbility("ar_first", "arx_latest", "gdp", 4, draws=200, outturn="first_release")
+    assert SuperiorPredictiveAbility("ar_first", "arx_latest", "gdp", horizon=4, outturn="nope").validate(session) == ["outturn: no object named 'nope'"]
+    step = SuperiorPredictiveAbility("ar_first", "arx_latest", "gdp", horizon=4, draws=200, outturn="first_release")
     assert step.validate(session) == []
     session.run(step)
     result = session["spa_test"]
@@ -177,7 +177,7 @@ def test_superior_predictive_ability_dialog_shows_the_outturn_field(releases):
 def test_backtests_on_the_same_outturn_need_no_choice(releases):
     pytest.importorskip("arch")
     same = {"ar": releases["ar_first"], "arx": releases["arx_latest"].with_outturn(releases["first_release"])}
-    table = forecast_confidence_set(same, "gdp", 4, draws=100)
+    table = forecast_confidence_set(same, "gdp", horizon=4, draws=100)
     assert table.notes[0].startswith("Outturn: given (outturn=): a dataset, first release, recorded by every backtest.")
 
 

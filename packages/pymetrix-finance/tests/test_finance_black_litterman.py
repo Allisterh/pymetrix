@@ -49,7 +49,7 @@ def test_two_assets_by_hand():
     K = (0.68, -0.08); q - P pi = 0.03 - 0.0376 = -0.0076; mu = pi + K (-0.0076) = (0.047632, 0.015808);
     Sigma = S (1 + tau) - K (P tau S) = [[0.044 - 0.002312, 0.0066 + 0.000272], [., 0.011 - 0.000032]]."""
     S = pd.DataFrame([[0.04, 0.006], [0.006, 0.01]], index=["a", "b"], columns=["a", "b"])
-    bl = black_litterman(S, [0.6, 0.4], [[1, -1]], [0.03], omega=[[0.0012]], delta=2.0, tau=0.1)
+    bl = black_litterman(S, [0.6, 0.4], views=[[1, -1]], q=[0.03], omega=[[0.0012]], delta=2.0, tau=0.1)
     assert np.allclose(bl.prior, [0.0528, 0.0152], atol=1e-15)
     assert np.allclose(bl.posterior_mean, [0.047632, 0.015808], atol=1e-15)
     assert np.allclose(bl.posterior_cov, [[0.041688, 0.006872], [0.006872, 0.010968]], atol=1e-15)
@@ -67,7 +67,7 @@ def test_two_assets_by_hand():
 def test_labels_views_and_confidences():
     data = Dataset.from_frame(pd.DataFrame(np.random.default_rng(0).multivariate_normal([0, 0, 0], S3 / 100, size=300), columns=["a", "b", "c"],
                                            index=pd.period_range("2000-01", periods=300, freq="M", name="time")))
-    bl = black_litterman(data.cov(["a", "b", "c"]), [0.5, 0.3, 0.2], [[1, -1, 0], [0.5, 0, 0.5], [1, -1, 0]], [0.002, 0.006, 0.001])
+    bl = black_litterman(data.cov(["a", "b", "c"]), [0.5, 0.3, 0.2], views=[[1, -1, 0], [0.5, 0, 0.5], [1, -1, 0]], q=[0.002, 0.006, 0.001])
     assert isinstance(bl, BlackLittermanPosterior) and bl.assets == ("a", "b", "c")
     assert list(bl.posterior_mean.index) == ["a", "b", "c"] and list(bl.posterior_cov.columns) == ["a", "b", "c"]
     assert list(bl.views.index) == ["a - b", "0.5 a + 0.5 c", "a - b (2)"] and list(bl.q) == [0.002, 0.006, 0.001]

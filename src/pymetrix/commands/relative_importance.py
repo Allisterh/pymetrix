@@ -157,7 +157,7 @@ class LassoStability(_Call):
 
         data = Dataset.example("mroz")
         eq = Equation("hours ~ age + educ + kidslt6 + kidsge6 + huseduc + husage + huswage + motheduc + fatheduc + exper + expersq")
-        st = selection_stability(eq, data, ElasticNet(l1_ratio=0.99), controls=["age", "educ"], draws=20, seed=1)
+        st = selection_stability(eq, data, method=ElasticNet(l1_ratio=0.99), controls=["age", "educ"], draws=20, seed=1)
         print(st.summary())          # selection frequency and coefficients by regressor
         st.adj_r2_table()            # post-lasso OLS adjusted R-squared over the draws
     """

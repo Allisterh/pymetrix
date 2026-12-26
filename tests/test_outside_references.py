@@ -177,7 +177,7 @@ def test_targeted_predictors_with_a_bridge_are_statsmodels_ols():
     monthly = monthly.with_series(**{f"n{k}": pd.Series(rng.normal(size=len(monthly.frame)), index=monthly.frame.index)
                                      for k in (1, 2)})
     candidates = ("gr", "gip", "gemp", "pmi", "n1", "n2")
-    fit = TargetedPredictors("gy", candidates, model="bridge", threshold=1.65).fit(quarterly, monthly)
+    fit = TargetedPredictors("gy", candidates=candidates, model="bridge", threshold=1.65).fit(quarterly, monthly)
     m = monthly.frame[list(candidates)]
     quarter = m.index.asfreq("Q")
     means = m.groupby(quarter).mean().where(m.groupby(quarter).count() == 3)  # complete quarters only

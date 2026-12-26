@@ -260,7 +260,7 @@ def test_in_the_template_model_dialog():
     made = s.objects["q"]
     assert made.measurement.observables == ("obs_l_gdp", "obs_pi4", "obs_u", "obs_pi4_lte", "prior_g_bar")
     assert made.model.parameters.values()["g_ss"] == 2.5
-    assert "templates.mvf('quarterly', g_ss=2.5, capacity=False, expectations=True)" in s.history[-1].command.to_code()
+    assert "templates.mvf(variant='quarterly', g_ss=2.5, capacity=False, expectations=True)" in s.history[-1].command.to_code()
     s.run(LoadTemplate("mvf", params="consensus=1", name="a"))
     assert s.objects["a"].measurement.observables[-1] == "obs_pi_c1"
     assert "templates.mvf(consensus='both')" in s.history[-1].command.to_code()

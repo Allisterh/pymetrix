@@ -18,6 +18,7 @@ from ..expr import Coef, ExpressionError, diff, evaluate
 from ..forms import Widget
 from ..output import Table
 from .base import Test, TestResult, register
+from .._positional import positional
 
 
 def _split_top_level(text: str) -> list[str]:
@@ -33,6 +34,7 @@ def _split_top_level(text: str) -> list[str]:
     return [p.strip() for p in [*parts, current] if p.strip()]
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Wald(Test):
@@ -153,6 +155,7 @@ def _innovations(fit: FittedEquation) -> np.ndarray:
     return (std if std is not None else fit.resid).to_numpy(float)  # type: ignore[union-attr]
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class LjungBox(Test):
@@ -219,6 +222,7 @@ class LjungBox(Test):
         return TestResult(name, self.null, stat, df, float(sps.chi2.sf(stat, df)), "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class BreuschGodfrey(Test):
@@ -320,6 +324,7 @@ def _has_constant(X: np.ndarray) -> bool:
     return bool(X.shape[0]) and bool(np.any((np.ptp(X, axis=0) == 0) & (X[0] != 0)))
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class JarqueBera(Test):
@@ -381,6 +386,7 @@ def _f_result(name: str, null: str, ssr_r: float, ssr_u: float, q: int, df: int,
     return TestResult(name, null, float(F), (q, df), float(sps.f.sf(F, q, df)), "F", details=details)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class White(Test):
@@ -420,6 +426,7 @@ class White(Test):
         return TestResult("White", self.null, stat, df, float(sps.chi2.sf(stat, df)), "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class BreuschPagan(Test):
@@ -442,6 +449,7 @@ class BreuschPagan(Test):
         return TestResult("Breusch-Pagan (Koenker)", self.null, stat, df, float(sps.chi2.sf(stat, df)), "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class ARCH(Test):
@@ -504,6 +512,7 @@ class ARCH(Test):
         return TestResult("ARCH LM", self.null, stat, p, float(sps.chi2.sf(stat, p)), "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class RESET(Test):
@@ -601,6 +610,7 @@ class NeuralNetwork(Test):
                             "components": q, "seed": self.seed})
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Chow(Test):
@@ -667,6 +677,7 @@ def _iv_parts(fit: FittedEquation, test: str) -> tuple[np.ndarray, np.ndarray, n
     return X @ fit.params.values + u, X, u, Z
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class FirstStage(Test):
@@ -729,6 +740,7 @@ class HansenJ(Test):
         return TestResult("Hansen J", self.null, fit.stats["hansen_j"], fit.extra.get("j_df"), fit.stats["hansen_j_pvalue"], "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Sargan(Test):
@@ -753,6 +765,7 @@ class Sargan(Test):
         return TestResult("Sargan", self.null, stat, df, float(sps.chi2.sf(stat, df)), "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Endogeneity(Test):

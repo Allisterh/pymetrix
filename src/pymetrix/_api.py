@@ -77,6 +77,7 @@ def _snake(name: str) -> str:
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name).lower()
 
 
+# public as pymetrix.extension.api (supported: keep its parameters)
 def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | None = None,
         as_dataset: bool = True, secrets: tuple[str, ...] = (), positional: tuple[str, ...] = ()) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Make a public function or method a recorded call (see the module docstring). ``id`` defaults to
@@ -90,6 +91,7 @@ def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | No
     code gives by position while every argument before them is given (``reconcile(data, ['a', 'b'], 'total')``)."""
 
     def decorate(fn: Callable[..., Any]) -> Callable[..., Any]:
+        from ._maturity import stamp
         from .plugins import _defining_plugin
 
         plugin = _defining_plugin(fn.__module__, id)  # pymetrix's own calls are pymetrix's, whoever imported them
@@ -106,18 +108,32 @@ def api(id: str | None = None, version: int = 1, show: Callable[[Any], Any] | No
         spec = CallSpec(cid, version, fn, plugin.name, plugin.version, show, frozenset(secrets), frozenset(positional))
         API_CALLS[cid] = spec
         data_at = names.index("data") if "data" in names and as_dataset else None  # plain DataFrames are accepted wherever data is
+        # recorded functions and methods (pymetrix's and the plugins') take their leading arguments by position and
+        # warn past them (pymetrix._positional; @positional above @api sets another count)
+        from ._positional import _LEADING, _positional_names, check, leading
+
+        method = spec.kind != "function"  # self or cls first
+        by_position = _positional_names(fn)
+        lead = leading(fn, extra=spec.positional, method=method)
+        shown = fn.__qualname__ if method else fn.__name__
 
         @functools.wraps(fn)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
+            if len(args) > lead:
+                given = _LEADING.get(cid)
+                check(shown, by_position, lead if given is None else given + method, len(args), method)
             if data_at is not None:
                 args, kwargs = _coerce_data(args, kwargs, data_at)
             recorder = _STATE.recorder
             if recorder is None or _STATE.depth:
-                return fn(*args, **kwargs)
+                result = fn(*args, **kwargs)
+                stamp(spec, result)  # the tier of the code that made it, in its provenance
+                return result
             _STATE.depth += 1
             try:
                 call = recorder.make(spec, args, kwargs)
                 result = fn(*args, **kwargs)
+                stamp(spec, result)
             finally:
                 _STATE.depth -= 1
             recorder.done(call, result)
@@ -143,6 +159,7 @@ def _coerce_data(args: tuple[Any, ...], kwargs: dict[str, Any], at: int) -> tupl
     return args, kwargs
 
 
+# public as pymetrix.extension.call_migration (supported: keep its parameters)
 def call_migration(call_id: str, from_version: int):
     """Register a function turning a call's arguments saved at ``from_version`` into those of the next version."""
 
@@ -179,6 +196,7 @@ def check_coverages(xs: Any, what: str = "coverage") -> None:
             check_coverage(x, what)
 
 
+# public as pymetrix.extension.complement (supported: keep its parameters)
 def complement(x: Any) -> Any:
     """``1 - x``, rounded to 12 places so that ``alpha=0.05`` is ``coverage=0.95`` exactly (and back): the conversion
     between a band's coverage and a test's size, each checked to be strictly between 0 and 1 (``check_coverage``).
@@ -225,6 +243,7 @@ def rename_values(values: Mapping[str, Any], renames: Mapping[str, Any]) -> dict
     return out
 
 
+# public as pymetrix.extension.renamed_arguments (supported: keep its parameters)
 def renamed_arguments(**renames: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """Accept keyword arguments by their old names (``old="new"``), with a DeprecationWarning; both names at once raise
     a SpecificationError (also a TypeError). ``old=("new", convert)`` also converts the value on the way through
@@ -264,6 +283,7 @@ def renamed_arguments(**renames: Any) -> Callable[[Callable[..., Any]], Callable
     return decorate
 
 
+# public as pymetrix.extension.renamed_call (supported: keep its parameters)
 def renamed_call(call_id: str, from_version: int, **renames: Any) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """Register the ``call_migration`` of a call whose arguments were renamed at ``from_version + 1``, from the same
     renames as its ``renamed_arguments`` (``old="new"`` or ``old=("new", convert)``): a call saved before replays with

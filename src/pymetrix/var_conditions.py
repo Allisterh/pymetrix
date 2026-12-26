@@ -49,6 +49,8 @@ import pandas as pd
 from scipy import special
 
 from .errors import SpecificationError
+from typing import ClassVar
+from ._positional import positional
 
 __all__ = ["Bounds", "SWEEPS"]
 
@@ -56,10 +58,12 @@ SWEEPS = 100  # Gibbs sweeps of each chain for the ranges (each chain gives one 
 UPDATE_SWEEPS = 5  # sweeps per iteration of the Waggoner-Zha sampler that also updates the posterior (the chain carries on)
 
 
+@positional(2)
 @dataclass(frozen=True)
 class Bounds:
     """A range condition: the variable (or shock) is at least ``lower`` and at most ``upper`` in a period; leave one
     out (None) for a one-sided condition. ``Bounds(3, 4)`` is "between 3 and 4"."""
+    maturity: ClassVar[str] = "beta"
 
     lower: float | None = None
     upper: float | None = None

@@ -39,6 +39,7 @@ from . import _micro
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -186,6 +187,7 @@ class FittedInteractiveFE:
         return f"<FittedInteractiveFE {self.outcome}, {self.factors} factor(s): {dict(zip(self.regressors, np.round(self.beta, 4)))}>"
 
 
+@maturity("experimental")
 @api("pymetrix:interactive_fe")
 def interactive_fe(data: Dataset, outcome: str, regressors: Sequence[str], factors: int | Literal["auto"] = 1,
                    effects: Literal["none", "unit", "time", "twoway"] = "none", cov: Literal["homoskedastic", "robust", "cluster"] = "robust",

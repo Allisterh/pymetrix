@@ -54,6 +54,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
+from ._maturity import maturity
 from .errors import NotFoundError, SpecificationError
 from .output import Table
 
@@ -357,6 +358,7 @@ def _check_options(fill: str, method: str, max_iter: int, tol: float) -> None:
         raise SpecificationError("max_iter is at least 1 and tol between 0 and 1")
 
 
+@maturity("beta")
 @api("pymetrix:partitions")
 def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping[str, str] | None = None,
                standardize: bool = True, fill: str = "em", method: str = "pca", span: Any = None, max_iter: int = 500,
@@ -494,6 +496,7 @@ def partitions(data: Dataset, groups: Mapping[str, Sequence[str]], sign: Mapping
                       table, about)
 
 
+@maturity("beta")
 @api("pymetrix:global_index")
 def global_index(data: Dataset, variable: str, sign: str = "mean", fill: str = "em", span: Any = None, name: str = "global",
                  max_iter: int = 500, tol: float = 5e-8) -> Partitions:

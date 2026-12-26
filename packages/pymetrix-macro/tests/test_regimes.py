@@ -175,10 +175,10 @@ def test_the_regime_filter_is_statsmodels_kalman_filter_with_the_time_varying_ma
     sd = {"ey": 0.5, "epi": 0.3, "ei": 0.2}
     regimes = [Regime("2004Q1", {"phi_pi": 2.0}), Regime("2008Q1", {"rho": 1.0, "phi_pi": 0.0}, end="2008Q4"),
                Regime("2010Q1", {"pistar": 0.5})]
-    result = regime_filter(model, data, regimes, measurement, sd, shocks=shocks)
+    result = regime_filter(model, data, regimes=regimes, measurement=measurement, shock_sd=sd, shocks=shocks)
     params = [{}] * 16 + [{"phi_pi": 2.0}] * 16 + [{"phi_pi": 0.0, "rho": 1.0}] * 4 + [{"phi_pi": 2.0}] * 4 + [{"phi_pi": 2.0, "pistar": 0.5}] * 20
     rules = _hand_rules(model, sol.model.steady, shocks, params, {"phi_pi": 2.0, "pistar": 0.5})
-    system = sol.system(measurement, sd)
+    system = sol.system(measurement, shock_sd=sd)
     n, ns = 60, system.T.shape[0]
     T, c, R = np.repeat(system.T[None], n, 0), np.zeros((n, ns)), np.repeat(system.R[None], n, 0)
     for t, (P, k, Q) in enumerate(rules):
@@ -198,7 +198,7 @@ def test_the_regime_filter_is_statsmodels_kalman_filter_with_the_time_varying_ma
     assert {"ey", "epi", "ei", "y_fitted"} <= set(result.smoothed.frame.columns)
     assert "2010Q1" in str(result.summary())
     # with no regime change in the sample, the ordinary Kalman filter and smoother
-    plain = regime_filter(model, data, None, measurement, sd, shocks=shocks)
+    plain = regime_filter(model, data, regimes=None, measurement=measurement, shock_sd=sd, shocks=shocks)
     assert abs(plain.loglike - system.loglike(data)) < 1e-7
     assert np.max(np.abs(plain.smoothed.frame[COLS].to_numpy() - system.filter(data).frame[COLS].to_numpy())) < 1e-8
 

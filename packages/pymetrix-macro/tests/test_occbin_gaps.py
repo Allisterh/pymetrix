@@ -54,22 +54,22 @@ def _policy_residual(template, frame):
 
 def test_the_iterated_smoother_with_nothing_binding_is_the_linear_smoother():
     far = templates.new_keynesian(lower_bound=-100.0)
-    system = far.solve().system(DIRECT, far.shock_sd)
+    system = far.solve().system(DIRECT, shock_sd=far.shock_sd)
     _, exact = _simulate(templates.new_keynesian(lower_bound=0.0), 80, 1, extra={"ey": {t: -10.0 for t in range(30, 36)}})
-    result = occbin_filter(far, exact, DIRECT, smoother="iterated")
+    result = occbin_filter(far, exact, measurement=DIRECT, smoother="iterated")
     np.testing.assert_allclose(result.smoothed.frame[["y", "pi", "i"]].to_numpy(), system.filter(exact).frame[["y", "pi", "i"]].to_numpy(),
                                atol=1e-10)
     assert result.smoother_iterations == 1 and not result.regimes.to_numpy().any()
     _, noisy = _simulate(far, 100, 2, noise=0.02)
-    result = occbin_filter(far, noisy, NOISY, smoother="iterated")
-    linear = far.solve().system(NOISY, far.shock_sd).filter(noisy)
+    result = occbin_filter(far, noisy, measurement=NOISY, smoother="iterated")
+    linear = far.solve().system(NOISY, shock_sd=far.shock_sd).filter(noisy)
     np.testing.assert_allclose(result.smoothed.frame[["y", "pi", "i"]].to_numpy(), linear.frame[["y", "pi", "i"]].to_numpy(), atol=1e-8)
 
 
 def test_observed_without_error_the_iterated_smoother_recovers_the_truth():
     zlb = templates.new_keynesian(lower_bound=0.0)
     path, data = _simulate(zlb, 80, 1, extra={"ey": {t: -10.0 for t in range(30, 36)}, "epi": {50: -6.0}})
-    result = occbin_filter(zlb, data, DIRECT, smoother="iterated")
+    result = occbin_filter(zlb, data, measurement=DIRECT, smoother="iterated")
     np.testing.assert_allclose(result.smoothed.frame[["y", "pi", "i"]].to_numpy(), path.frame[["y", "pi", "i"]].to_numpy(), atol=1e-10)
     np.testing.assert_array_equal(result.regimes.to_numpy(), path.binding.to_numpy())
     np.testing.assert_array_equal(result.ex_post.to_numpy(), path.binding.to_numpy())
@@ -83,8 +83,8 @@ def test_the_iterated_regimes_respect_the_constraint_on_the_smoothed_path():
         noise = (0.02, 0.1, 0.2, 0.3)[seed % 4]
         path, data = _simulate(zlb, 120, seed, noise)
         measurement = MeasurementMap.direct(["y", "pi", "i"], {v: noise for v in ("y", "pi", "i")})
-        filtered = occbin_filter(zlb, data, measurement)
-        iterated = occbin_filter(zlb, data, measurement, smoother="iterated")
+        filtered = occbin_filter(zlb, data, measurement=measurement)
+        iterated = occbin_filter(zlb, data, measurement=measurement, smoother="iterated")
         truth = path.binding.to_numpy()[:, 0]
         agree_filter += int((filtered.binding.to_numpy()[:, 0] == truth).sum())
         agree_iterated += int((iterated.regimes.to_numpy()[:, 0] == truth).sum())
@@ -105,12 +105,12 @@ def test_the_iterated_smoother_reports_and_refuses():
     # a rate below its floor observed without error: binding there makes the data impossible, so that period keeps
     # the filter's regime and differs ex post
     below = Dataset.from_frame(data.frame.assign(i=data.frame["i"].where(data.frame.index != data.frame.index[60], -2.0)))
-    result = occbin_filter(zlb, below, DIRECT, smoother="iterated")
+    result = occbin_filter(zlb, below, measurement=DIRECT, smoother="iterated")
     assert result.smoother_kept == 1 and not result.regimes.iloc[60, 0] and result.ex_post.iloc[60, 0]
     text = str(result.summary())
     assert "periods binding, smoothed" in text and "the filter's were kept" in text
     with pytest.raises(ModelError, match="'filter'.*'iterated'"):
-        occbin_filter(zlb, data, DIRECT, smoother="smoothed")
+        occbin_filter(zlb, data, measurement=DIRECT, smoother="smoothed")
 
 
 def test_the_dialog_iterates_the_smoother():
@@ -150,12 +150,12 @@ def posterior():
 
 def test_each_posterior_draw_is_occbins_forecast_at_its_parameters(posterior):
     zlb, data, fit, post = posterior
-    result = post.forecast(SPAN, RECESSION, draws=4, shocks=False)
+    result = post.forecast(SPAN, scenario=RECESSION, draws=4, shocks=False)
     assert "OccBin" in result.simulation.info["method"]
     sims = result.simulation
     for values, drawn in zip(post._subsample(4), sims.values):
         model = zlb.model.with_parameters(values)
-        smoothed = occbin_filter(model, data, NOISY, zlb.shock_sd, shocks=list(zlb.shocks)).smoothed.frame
+        smoothed = occbin_filter(model, data, measurement=NOISY, shock_sd=zlb.shock_sd, shocks=list(zlb.shocks)).smoothed.frame
         start = {v: float(smoothed[v].iloc[-1]) for v in ("y", "pi", "i")}
         own = occbin(model, {"ey": {1: -3.0, 2: -3.0}}, periods=12, anticipated=True, initial=start, shock_names=list(zlb.shocks))
         np.testing.assert_allclose(drawn[:, [sims.names.index(v) for v in ("y", "pi", "i")]], own.frame[["y", "pi", "i"]].to_numpy(),
@@ -165,12 +165,12 @@ def test_each_posterior_draw_is_occbins_forecast_at_its_parameters(posterior):
 def test_the_floor_holds_in_every_posterior_draw(posterior):
     zlb, _, fit, post = posterior
     floor = fit.model.parameters["i_floor"].value
-    with_shocks = post.forecast(SPAN, RECESSION, draws=10, seed=5)
+    with_shocks = post.forecast(SPAN, scenario=RECESSION, draws=10, seed=5)
     i = with_shocks.simulation.names.index("i")
     assert with_shocks.simulation.info["failed"] == 0 and with_shocks.simulation.values.shape[0] == 10
     assert np.min(with_shocks.simulation.values[:, :, i]) >= floor - 1e-10
     assert np.min(with_shocks.simulation.values[:, :, i]) <= floor + 1e-10  # the floor binds in some
-    linear = post.forecast(SPAN, RECESSION, draws=10, seed=5, occbin=False)
+    linear = post.forecast(SPAN, scenario=RECESSION, draws=10, seed=5, occbin=False)
     assert np.min(linear.simulation.values[:, :, i]) < floor - 0.05
     assert "OccBin" not in linear.simulation.info["method"]
 
@@ -216,7 +216,7 @@ def test_holds_over_the_span_are_the_perfect_foresight_solution(fitted):
 def test_holds_in_some_periods(fitted):
     floor = fitted.model.parameters["i_floor"].value
     hold = Scenario(hold={"y": {"2025Q1": -2.0, "2025Q2": -2.0, "2025Q3": -1.0}}, free=["ey"])
-    forecast = fitted.forecast(SPAN, hold)
+    forecast = fitted.forecast(SPAN, scenario=hold)
     assert forecast.provenance.method["type"] == "piecewise-linear (OccBin)" and "targets" in forecast.provenance.method
     assert forecast.provenance.method["binding"]["policy (max)"]
     np.testing.assert_allclose(forecast["y"].loc["2025Q1":"2025Q3"].to_numpy(), [-2.0, -2.0, -1.0], atol=1e-10)
@@ -226,19 +226,19 @@ def test_holds_in_some_periods(fitted):
                                solver=PerfectForesight(terminal="steady_state"))
     np.testing.assert_allclose(exact.frame.loc["2025Q1":"2027Q4", ["y", "pi", "i"]].to_numpy(),
                                forecast.frame.loc["2025Q1":"2027Q4", ["y", "pi", "i"]].to_numpy(), atol=1e-8)
-    linear = fitted.forecast(SPAN, hold, occbin=False)
+    linear = fitted.forecast(SPAN, scenario=hold, occbin=False)
     assert linear["i"].loc["2025Q1":].min() < floor - 0.05
 
 
 def test_holds_refused(fitted):
     with pytest.raises(ModelError, match="cannot hold the targets"):  # below the floor, which the policy shock cannot move
-        fitted.forecast(SPAN, Scenario(hold={"i": {"2025Q1": -1.0}}, free=["ei"]))
+        fitted.forecast(SPAN, scenario=Scenario(hold={"i": {"2025Q1": -1.0}}, free=["ei"]))
     with pytest.raises(ModelError, match="anticipated shocks only"):
-        fitted.forecast(SPAN, Scenario(hold={"y": {"2025Q1": -1.0}}, free=["ey"], unanticipated=["ey"]))
+        fitted.forecast(SPAN, scenario=Scenario(hold={"y": {"2025Q1": -1.0}}, free=["ey"], unanticipated=["ey"]))
     with pytest.raises(ModelError, match="no draws"):
-        fitted.forecast(SPAN, Scenario(hold={"y": {"2025Q1": -1.0}}, free=["ey"]), draws=5)
+        fitted.forecast(SPAN, scenario=Scenario(hold={"y": {"2025Q1": -1.0}}, free=["ey"]), draws=5)
     with pytest.raises(ModelError, match="pair each hold"):
-        fitted.forecast(SPAN, Scenario(hold={"y": {"2025Q1": -1.0}}))
+        fitted.forecast(SPAN, scenario=Scenario(hold={"y": {"2025Q1": -1.0}}))
 
 
 # shock decompositions
@@ -247,7 +247,7 @@ def test_the_decomposition_adds_up_and_is_linear_when_nothing_binds():
     zlb = templates.new_keynesian(lower_bound=2.0)
     _, data = _simulate(zlb, 120, 1, 0.02)
     for smoother in ("filter", "iterated"):
-        result = occbin_filter(zlb, data, NOISY, smoother=smoother)
+        result = occbin_filter(zlb, data, measurement=NOISY, smoother=smoother)
         d = result.decompose()
         assert np.max(np.abs(d.residual.to_numpy())) < 1e-10
         np.testing.assert_allclose(d.deviations.to_numpy(), result.smoothed.frame[["y", "pi", "i"]].to_numpy(), atol=1e-10)  # steady state 0
@@ -255,7 +255,7 @@ def test_the_decomposition_adds_up_and_is_linear_when_nothing_binds():
         assert np.abs(d.contributions["i"][BINDING].to_numpy()[binds]).max() > 0.1
         assert "regimes held" in d.title
     far = templates.new_keynesian(lower_bound=-100.0)
-    result = occbin_filter(far, data, NOISY, smoother="iterated")
+    result = occbin_filter(far, data, measurement=NOISY, smoother="iterated")
     d, linear = result.decompose(), far.solve().decompose(result.smoothed)
     for v in ("y", "pi", "i"):
         parts = d.contributions[v]

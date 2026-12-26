@@ -117,6 +117,7 @@ import pandas as pd
 from ._api import api
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -601,6 +602,7 @@ def _observations(sid: str, window: tuple[str, str], key: str) -> list[dict[str,
     return rows
 
 
+@maturity("beta")
 @api("pymetrix:read_vintages", secrets=("api_key",))
 def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = None, start: Any = None, end: Any = None,
                   api_key: str | None = None, cache: bool = True, refresh: bool = False) -> Any:
@@ -1224,6 +1226,7 @@ class RevisionAnalysis:
         return self.summary()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:revision_analysis")
 def revision_analysis(vintages: VintageTable, releases: int = 4, final: Any = "latest", periods: tuple[Any, Any] | None = None) -> RevisionAnalysis:
     """Revisions of a series from its vintages: from the first release to releases 2 ... ``releases`` and to the

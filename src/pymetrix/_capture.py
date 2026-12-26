@@ -27,6 +27,7 @@ NO_DATA = "none (no data)"  # a provenance's sample_source when the result was m
 _ABOUT_LIBRARIES = (DeprecationWarning, PendingDeprecationWarning, FutureWarning)
 
 
+# public as pymetrix.extension.capture (supported: keep its parameters)
 @contextlib.contextmanager
 def capture() -> Iterator[list[str]]:
     """Record the warnings raised inside the block (as ``"Category: message"``), then re-issue them."""
@@ -43,6 +44,7 @@ def capture() -> Iterator[list[str]]:
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno, source=w.source)
 
 
+# public as pymetrix.extension.fingerprint (provisional: may change in a minor version)
 def fingerprint(frame: pd.DataFrame | pd.Series) -> str:
     """A short hash of the values, labels and order of the data a result used."""
     if isinstance(frame, pd.Series):
@@ -88,6 +90,7 @@ def provenance_for(spec: Any, data: Any, names: Any, index: Any, used: Any, caug
     return with_effective_sample(prov, data, index, span=span, where=where, variables=names, presample=presample)
 
 
+# public as pymetrix.extension.fit_provenance (provisional: may change in a minor version)
 def fit_provenance(spec: Any, data: Any, names: Any, index: Any, method: Any, *, span: Any = None, before: int = 0,
                    presample: Any = (), seed: int | None = None, converged: bool | None = None, resolved: Any = None,
                    caught: Any = (), wraps: str = "", where: str | None = None) -> Any:
@@ -116,6 +119,7 @@ def fit_provenance(spec: Any, data: Any, names: Any, index: Any, method: Any, *,
     return with_effective_sample(prov, data, index, span=span, where=where, variables=names, presample=presample)
 
 
+# public as pymetrix.extension.input_provenance (supported: keep its parameters)
 def input_provenance(spec: Any, method: Any, *, wraps: str = "", seed: int | None = None, converged: bool | None = None,
                      resolved: Any = None, caught: Any = (), base: Any = None) -> Any:
     """Provenance for a result made without a dataset: from numbers given directly (an option's inputs, CDS spreads) or
@@ -147,6 +151,7 @@ def replace_seed(prov: Any, seed: int | None) -> Any:
     return replace(prov, seed=seed, random_generator=None) if prov is not None and seed is not None else prov
 
 
+# public as pymetrix.extension.model_record (provisional: may change in a minor version)
 def model_record(model: Any) -> dict[str, Any]:
     """What a result made from a model alone records of it: its equations' names and its parameters' values."""
     out: dict[str, Any] = {}
@@ -168,6 +173,7 @@ def model_record(model: Any) -> dict[str, Any]:
     return out
 
 
+# public as pymetrix.extension.names_in (provisional: may change in a minor version)
 def names_in(data: Any, *texts: Any) -> list[str]:
     """The data's variables that the expressions or names ``texts`` mention (``"100*log(gdp)"``: gdp), in order."""
     import re
@@ -180,6 +186,7 @@ def names_in(data: Any, *texts: Any) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+# public as pymetrix.extension.derived_provenance (supported: keep its parameters)
 def derived_provenance(base: Any, **method: Any) -> Any:
     """A derived result's provenance (a band, a decomposition, an effect): the estimate's ``base``, with ``method``'s
     entries added under its method (``band=``, ``bootstrap=``, ...). None without a base."""
@@ -299,6 +306,7 @@ def with_effective_sample(provenance: Any, data: Any, used: Any, **kw: Any) -> A
 WITHHELD = "[withheld]"  # in place of a confidential row's label in a warning or message
 
 
+# public as pymetrix.extension.is_confidential (supported: keep its parameters)
 def is_confidential(obj: Any) -> bool:
     """True for a dataset marked confidential (``DatasetMeta.confidential``), a provenance made from one, or a result
     whose provenance was."""
@@ -328,6 +336,7 @@ def _unit_labels(data: Any) -> list[str]:
     return sorted(out, key=len, reverse=True)  # the longest first: "Shop 12" before "Shop 1"
 
 
+# public as pymetrix.extension.withhold_row_labels (supported: keep its parameters)
 def withhold_labels(texts: Any, data: Any) -> tuple[str, ...]:
     """``texts`` (warnings, messages) with every label of ``data``'s units written as ``WITHHELD``: for a confidential
     dataset's results. A label is matched as a whole word, so short numeric labels may withhold numbers that only

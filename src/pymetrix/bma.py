@@ -37,6 +37,7 @@ from .errors import SpecificationError
 from .forms import Widget
 from .output import Table
 from .plugins import register
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -52,12 +53,14 @@ def log_marginal_likelihood(r2: Any, n: int, k: Any, g: float, q: int = 1) -> np
     return 0.5 * (n - q - k) * np.log1p(g) - 0.5 * (n - q) * np.log1p(g * (1 - r2))
 
 
+@positional()
 @dataclass(frozen=True)
 class BMA:
     """Bayesian model averaging over every subset of candidate regressors, with Zellner's g-prior.
 
     Each model has an intercept, the ``always`` regressors and a subset of the ``candidates``; all models are equally
     likely a priori. ``g`` 0 means the benchmark prior, max(n, K^2)."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Bayesian model averaging"
     topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)

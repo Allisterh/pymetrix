@@ -86,7 +86,7 @@ def test_the_likelihood_on_the_states_it_needs_equals_the_full_one():
     paths.index = pd.period_range("1990Q1", periods=80, freq="Q", name="time")
     m = MeasurementMap(["ox = x0", "oy = y3", "oq = q5 + q5[-1]", "og = g2"], errors={"ox": 0.05})
     data = m.apply(Dataset.from_frame(paths))
-    system = sol.system(m, sd)
+    system = sol.system(m, shock_sd=sd)
     assert len(system.needed().states) < len(system.states)  # static and led-only variables are not needed
     y, index = system.observations(data)
     assert system.loglike(data) == pytest.approx(loglike(y, system, "auto"), abs=1e-7)

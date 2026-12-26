@@ -27,12 +27,14 @@ from .design import cov_groups, linear_design, provenance
 from .families import CLogLog, Gaussian, Logit, Poisson, Probit
 from .fitted import FittedEquation
 from .params import point
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
     from .equation import Equation
 
 
+@positional()
 @dataclass(frozen=True)
 class ML:
     """Maximum likelihood: Logit, Probit, Poisson, negative binomial, zero-inflated Poisson, ordered, multinomial and

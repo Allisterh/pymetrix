@@ -857,7 +857,7 @@ class SheetWindow(QtWidgets.QWidget):
         buttons.rejected.connect(dialog.reject)
         form.addRow(buttons)
         if dialog.exec() and name.text().strip() and formula.text().strip():
-            self._structural(GenerateSeries(name.text().strip(), formula.text().strip(), self.name, keep.isChecked()))
+            self._structural(GenerateSeries(name.text().strip(), formula.text().strip(), data=self.name, keep_updated=keep.isChecked()))
 
     def rename(self) -> None:
         series = self.current_series()

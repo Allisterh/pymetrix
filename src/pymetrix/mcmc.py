@@ -39,11 +39,13 @@ if TYPE_CHECKING:
 __all__ = ["METRICS", "ess", "ess_quantile", "hpd", "mcse", "mcse_batch", "mcse_quantile", "monte_carlo_errors", "rhat",
            "start_metric"]
 
+# public as pymetrix.extension.MCMC_TARGET (provisional: may change in a minor version)
 _TARGET = 0.3  # acceptance rate aimed at while tuning
 
 
 # --- diagnostics ------------------------------------------------------------------------------------------------
 
+# public as pymetrix.extension.mcmc_autocovariance (provisional: may change in a minor version)
 def _autocovariance(x: np.ndarray) -> np.ndarray:
     """Autocovariances of one chain at every lag (by FFT), divided by n."""
     n = len(x)
@@ -135,6 +137,7 @@ def mcse_quantile(chains: np.ndarray, q: float, method: str = "ess") -> float:
     return float(se * _sparsity(x, q))
 
 
+# public as pymetrix.extension.mcmc_sparsity (provisional: may change in a minor version)
 def _sparsity(x: np.ndarray, q: float) -> float:
     """The derivative of the draws' quantile function at q (1 / density), by a difference of their quantiles over
     Bofinger's bandwidth (Koenker 2005, section 3.4), within (0, 1)."""
@@ -210,6 +213,7 @@ def hpd(draws: np.ndarray, coverage: float = 0.9) -> tuple[float, float]:
 
 # --- the adaptive random-walk Metropolis-Hastings chain ----------------------------------------------------------
 
+# public as pymetrix.extension.mcmc_proposal_factor (provisional: may change in a minor version)
 def _proposal_factor(cov: Any, mode: np.ndarray) -> np.ndarray:
     """Cholesky factor of the proposal covariance: the inverse Hessian at the mode, or a diagonal guess."""
     k = len(mode)
@@ -225,6 +229,7 @@ def _proposal_factor(cov: Any, mode: np.ndarray) -> np.ndarray:
     return np.diag(sd)
 
 
+# public as pymetrix.extension.mcmc_chain (provisional: may change in a minor version)
 def _chain(logpost: Callable[[np.ndarray], float], mode: np.ndarray, factor: np.ndarray, c0: float, scale: float | None,
            burn: int, draws: int, seed: np.random.SeedSequence, adapt: bool = True, modes: np.ndarray | None = None,
            jump: float = 0.0, start: int = 0, progress: Callable[[int], Any] | None = None
@@ -303,6 +308,7 @@ def _chain(logpost: Callable[[np.ndarray], float], mode: np.ndarray, factor: np.
     return kept, kept_lp, accepts / max(steps, 1), c, (tried, made)
 
 
+# public as pymetrix.extension.mcmc_adapted (provisional: may change in a minor version)
 def _adapted(history: np.ndarray, factor: np.ndarray, c0: float) -> tuple[np.ndarray, float]:
     """The proposal's Cholesky factor from burn-in draws (shrunk a tenth towards the old one) and the starting scale;
     the old ones when the draws moved too little to say anything."""

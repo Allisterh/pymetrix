@@ -18,8 +18,8 @@ The repository is public, so its standard GitHub-hosted runners are free.
 
 | Event | Jobs |
 |---|---|
-| push to `main`; pull request; Run workflow with scope `linux` (the default) | full on Linux (Python 3.11 and 3.13) and macOS (3.13), oldest supported versions, installed wheel on Linux, no extras (3.13); tests marked `slow` skipped |
-| Run workflow with scope `release`; weekly (Mondays, 06:00 UTC, on `main`) | full on Linux (3.11, 3.12, 3.13), macOS (3.13) and Windows (3.11), with the `slow` tests; installed wheel on Linux, Windows and macOS, no extras (3.11, 3.13), oldest supported versions, without them |
+| push to `main`; pull request; Run workflow with scope `linux` (the default) | full on Linux (Python 3.11, 3.13 and 3.14) and macOS (3.13), oldest supported versions, installed wheel on Linux, no extras (3.13); tests marked `slow` skipped |
+| Run workflow with scope `release`; weekly (Mondays, 06:00 UTC, on `main`) | full on Linux (3.11, 3.12, 3.13, 3.14), macOS (3.13) and Windows (3.11), with the `slow` tests; installed wheel on Linux, Windows and macOS, no extras (3.11, 3.13, 3.14), oldest supported versions, without them |
 | Run workflow with scope `slow`; nightly (03:00 UTC, on `main`) | the `slow` tests only, on Linux (3.13) with every extra |
 
 The weekly `release` run shows a Windows or macOS problem between releases; when it fails, fix it before the next
@@ -153,7 +153,10 @@ the gate in the same commit and say why in the CHANGELOG.
 2. **Green.** CI (scope `linux`) on the commit to be released is green on every job, and the release gates pass
    (`python -m pytest -m release_gate --run-slow`; see Release gates above).
 3. **Version and notes.** Bump `src/pymetrix/_version.py` (the single source; `pyproject.toml` reads it), move the
-   CHANGELOG's "Unreleased" entries under a heading for the new version with the date, and regenerate the API
+   CHANGELOG's "Unreleased" entries under a heading for the new version with the date (and, in
+   `tests/fixtures/public_surface_changes.json`, the "Unreleased" list under the version, and in
+   `tests/fixtures/deprecations.json` each `"since": "Unreleased"` as the version; the newest section keeps the
+   fixed layout, which `tests/test_changelog.py` checks), and regenerate the API
    reference (`python scripts/make_api_reference.py`) and the defaults snapshot (`python tests/test_defaults_guard.py`); raise
    every plugin's floor to the new version (`pymetrix>=<version>` in `packages/*/pyproject.toml`; see Releasing a
    plugin) and remove the plugins it covers from `PENDING` in `scripts/check_plugin_floors.py`.
@@ -191,7 +194,35 @@ the gate in the same commit and say why in the CHANGELOG.
    upgrades over the previous setup if one is named, uninstalls it, and attaches it to the release; the download
    buttons on the home page and `docs/install.md` find it there. It is not signed: SmartScreen warns, as
    `docs/install.md` says.
-9. **Unfreeze.** Open a new "Unreleased" section in the CHANGELOG.
+9. **Unfreeze.** Open a new "Unreleased" section in the CHANGELOG, and add the release's project: in a virtual
+   environment of its own, `pip install pymetrix==<version>` and
+   `python tests/fixtures/projects/make_release.py tests/fixtures/projects`, then commit the
+   `release_<version>.pymx` and `.json` it writes. `tests/test_release_projects.py` opens every release's project
+   and compares its numbers, so a later change that breaks one fails CI (from the first beta on, one per beta and
+   per 0.1.x release; docs/design/beta-plan.md, section 7).
+
+## The first beta
+
+The last alpha before 0.1.0b1 is a **feature freeze in the core** (docs/design/beta-plan.md, item 14): from the commit
+that opens it, `main` takes fixes, the beta plan's items and documentation, and no new public name, dialog or
+recorded call in `src/pymetrix` (the public surface's pin shows any: `tests/test_public_surface.py`). Plugins may still
+add features; they are released apart. The freeze ends when 0.1.0b1 is tagged.
+
+0.1.0b1 is the release checklist above with these steps in step 3 (beta plan, item 15):
+
+1. **Remove the names due.** `python scripts/deprecations.py 0.1.0b1` lists them (the names renamed in 0.1.0a23,
+   `pymetrix.simulation.Bootstrap` and `DoubleMLSensitivity.level`) and each place that keeps one: take away its
+   `renamed_arguments` entry, its `deprecated_alias` or the code that warns, and keep every `renamed_call` and dialog
+   `@migration`, so projects and recorded calls with the old names still open and replay. Take the names off
+   `tests/fixtures/deprecations.json` (`tests/test_deprecations.py` fails until both are done), and run
+   `python scripts/public_surface.py --pin`.
+2. **The CHANGELOG's "Removed (breaking)" list.** `python scripts/deprecations.py 0.1.0b1 --changelog` prints it, run
+   before step 1 takes the names off the list; the names the pin reports as removed are these.
+3. **Say "beta".** The stability page (`docs/stability.md`) and the README describe 0.1 as a beta: what it promises
+   and to which tiers (docs/design/beta-plan.md, section 3); the release notes and the CHANGELOG's heading say beta,
+   not alpha; the `Development Status` classifier in `pyproject.toml` moves to `4 - Beta`.
+4. **The plugins' floors** rise to `pymetrix>=0.1.0b1,<0.2`, and its project goes in `tests/fixtures/projects`
+   after the release (step 9).
 
 ## Checks by hand on Windows
 
@@ -226,7 +257,8 @@ Each plugin in `packages/` (pymetrix-assistant, -eviews, -finance, -fiscal, -gui
 PyPI, released when it changes, by the same `release` workflow:
 
 1. Set its version in `packages/<plugin>/src/<module>/_version.py`. **Floors follow the latest release.** While
-   pymetrix is an alpha, every plugin needs the latest pymetrix release (`pymetrix>=<this checkout's version>`):
+   pymetrix is an alpha, every plugin needs the latest pymetrix release (`pymetrix>=<this checkout's version>,<0.2`,
+   the ceiling the next minor version, which may break):
    the release commit raises every plugin's floor along with `src/pymetrix/_version.py`
    (`tests/test_packaging.py` checks they agree), so a plugin is released after the pymetrix it was tested with is on
    PyPI. The plugin-floors job (scope `release`, `scripts/check_plugin_floors.py`) installs each plugin's wheel with

@@ -41,6 +41,7 @@ import pandas as pd
 from ._api import api
 from .errors import NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .figures import Figure
@@ -360,6 +361,7 @@ def _fit(X: np.ndarray, k: int, starts: int, seed: int, max_iter: int) -> tuple[
     return labels, C, inertia, tuple(inertias), rounds, converged
 
 
+@maturity("beta")
 @api("pymetrix:kmeans")
 def kmeans(data: Any, series: Sequence[str], k: int = 3, standardize: bool = True, starts: int = 10, seed: int = 0,
            max_iter: int = 300, by: Literal["observations", "series"] = "observations", span: tuple[Any, Any] | None = None,
@@ -393,6 +395,7 @@ def kmeans(data: Any, series: Sequence[str], k: int = 3, standardize: bool = Tru
                           int(seed), inertias, rounds, converged, dropped, prov)
 
 
+@maturity("beta")
 @api("pymetrix:kmeans_k")
 def kmeans_k(data: Any, series: Sequence[str], k: Sequence[int] = (2, 3, 4, 5, 6, 7, 8), standardize: bool = True, starts: int = 10,
              seed: int = 0, max_iter: int = 300, by: Literal["observations", "series"] = "observations",
@@ -402,7 +405,7 @@ def kmeans_k(data: Any, series: Sequence[str], k: Sequence[int] = (2, 3, 4, 5, 6
     ks = sorted({int(x) for x in k})
     if not ks:
         raise SpecificationError("give the numbers of clusters to try, e.g. range(2, 9)")
-    fits = {j: kmeans(data, series, j, standardize, starts, seed, max_iter, by, span, missing) for j in ks}
+    fits = {j: kmeans(data, series, k=j, standardize=standardize, starts=starts, seed=seed, max_iter=max_iter, by=by, span=span, missing=missing) for j in ks}
     frame = pd.DataFrame({"within SS": [fits[j].inertia for j in ks], "silhouette": [fits[j].mean_silhouette for j in ks]},
                          index=pd.Index(ks, name="k"))
     frame.insert(1, "fall in within SS", frame["within SS"].shift(1) - frame["within SS"])

@@ -251,7 +251,7 @@ def test_the_default_is_a_recorded_step_that_a_script_and_a_project_replay(built
     s.objects["data"] = Dataset.from_frame(pd.DataFrame({"y": _omitted()}).rename_axis("time"))
     s.run(FigureDefaults(gaps="connect"))
     s.run(PlotSeries("y", title="Joined"))
-    assert "set_figure_defaults('connect')" in s.script() and s["figure"].gaps == "connect"
+    assert "set_figure_defaults(gaps='connect')" in s.script() and s["figure"].gaps == "connect"
     set_figure_defaults(reset=True)  # another machine: no preference
     frame = pd.DataFrame({"y": _omitted()}).rename_axis("time")
     namespace = {"data": Dataset.from_frame(frame)}

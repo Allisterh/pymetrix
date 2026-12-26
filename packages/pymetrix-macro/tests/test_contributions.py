@@ -81,7 +81,7 @@ def _direct(system, data):
 @pytest.mark.parametrize("errors", [None, {"infl": 0.3, "rate": 0.2, "growth": 0.5}])
 def test_the_parts_equal_the_smoothed_state_weights(nk_fit, errors):
     nk, fit = nk_fit
-    system = fit.system if errors is None else fit.solution.system(nk.measurement.with_errors(errors), fit.shock_sd)
+    system = fit.system if errors is None else fit.solution.system(nk.measurement.with_errors(errors), shock_sd=fit.shock_sd)
     c = system.contributions(fit.data)
     direct = _direct(system, fit.data)
     for o, part in direct.items():
