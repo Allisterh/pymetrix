@@ -2,7 +2,7 @@
 
 <!-- Written by scripts/make_capabilities.py from the code: edit the script's groups, then rerun it. -->
 
-508 functions in 20 groups, with 276 dialogs in the app's menus; 282 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
+508 functions in 20 groups, with 277 dialogs in the app's menus; 282 of the functions are checked against another library, another program's output, a published table or a closed form (the [validation register](validation-register.md) lists each check). Each row gives one example of what every course teaches, one standard professional tool and one method from the recent literature, all of them in the code. The counts come from the code: a test fails when this page falls behind it.
 
 | Group | Basic | Mid-level | Cutting edge | Functions | Dialogs |
 | --- | --- | --- | --- | ---: | ---: |
@@ -22,11 +22,11 @@
 | Machine learning | [Lasso](../features.md#machine-learning) (`Lasso`) | [Gradient boosting (XGBoost)](../features.md#machine-learning) (`XGBoost`) | [Double machine learning](pymetrix:topic/double-ml) (`double_ml`) | 39 | 11 |
 | Finance (plugin) | [Value at risk with backtests](../features.md#finance-plugin) (`pymetrix_finance.value_at_risk`) | [Multivariate GARCH (DCC)](../features.md#finance-plugin) (`pymetrix_finance.mgarch`) | [Vine copulas](../features.md#finance-plugin) (`pymetrix_finance.vine_copula`) | 28 | 28 |
 | Fiscal (plugin) | [Debt dynamics: the change in the debt ratio decomposed](pymetrix:topic/debt-sustainability) (`pymetrix_fiscal.DSA`) | [Cyclically adjusted and structural balances](pymetrix:topic/cyclically-adjusted-balance) (`pymetrix_fiscal.cyclically_adjusted_balance`) | [Stress tests: shocks to growth, interest rates and the primary balance](pymetrix:topic/debt-sustainability) (`pymetrix_fiscal.Shock`) | 7 | 5 |
-| Official statistics (plugin) | [Elementary price indices (Jevons, Dutot, Carli)](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.elementary_index`) | [A consumer price index by Lowe or Young aggregation](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.price_index`) | [Quarterly national accounts: benchmarking, chain-linking and revisions triangles](pymetrix:topic/quarterly-national-accounts) (`pymetrix_official_stats.compile_qna`) | 6 | 8 |
+| Official statistics (plugin) | [Elementary price indices (Jevons, Dutot, Carli)](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.elementary_index`) | [A consumer price index by Lowe or Young aggregation](pymetrix:topic/price-index-compilation) (`pymetrix_official_stats.price_index`) | [Quarterly national accounts: benchmarking, chain-linking and revisions triangles](pymetrix:topic/quarterly-national-accounts) (`pymetrix_official_stats.compile_qna`) | 6 | 9 |
 | Text as data (plugin) | [Dictionary tone of statements, as a time series](pymetrix:topic/text-tone-and-dictionaries) (`pymetrix_text.tone`) | [Readability and jargon](pymetrix:topic/text-complexity) (`pymetrix_text.complexity`) | [Topic models (LDA) with coherence and held-out perplexity](pymetrix:topic/text-topic-models) (`pymetrix_text.TopicModel`) | 8 | 16 |
 | Mixed-frequency econometrics (plugin, experimental) | [A quarterly dynamic regression estimated from annual data](pymetrix:topic/mixed-frequency-regression) (`pymetrix_mixedfreq.MixedFrequencyRegression`) | [Quarterly GDP components never measured quarterly, from a factor model](pymetrix:topic/mixed-frequency-regression) (`pymetrix_mixedfreq.AnnualTargetDFM`) | [A VAR per country, pooled by an exchangeable prior](pymetrix:topic/mixed-frequency-regression) (`pymetrix_mixedfreq.MultiCountryBVAR`) | 11 | 4 |
 | Reporting, reproducibility & translation | [Reports to Excel, Word, HTML or Markdown](pymetrix:topic/reports) (`Report`) | [EViews programs translated to Python](pymetrix:topic/howto-translate-an-eviews-program) (`pymetrix_eviews.translate_program`) | [A hash-chained research lab book, verified by replay](../../packages/pymetrix-labbook/README.md) (`pymetrix_labbook.verify`) | 54 | 3 |
-| **Total** | | | | **508** | **276** |
+| **Total** | | | | **508** | **277** |
 
 ## What is counted
 

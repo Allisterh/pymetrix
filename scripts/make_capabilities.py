@@ -299,7 +299,7 @@ GROUPS: dict[str, Group] = {
         "Official statistics (plugin)",
         modules=("pymetrix_official_stats",),
         commands=("CompilePriceIndex", "CompareQNARounds", "CompileQNA", "DefineQNARound", "LinkPriceIndices",
-                  "ReadClassification", "ReadWeights", "SetQualityAdjustment"),
+                  "ReadClassification", "ReadWeights", "SetQualityAdjustment", "WriteSdmx"),
         examples=(Example("Elementary price indices (Jevons, Dutot, Carli)", "pymetrix_official_stats.elementary_index",
                           "topic:price-index-compilation"),
                   Example("A consumer price index by Lowe or Young aggregation",

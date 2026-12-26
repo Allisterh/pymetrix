@@ -687,6 +687,7 @@ Official statistics (plugin),LinkPriceIndices,dialog,Compile → Link price indi
 Official statistics (plugin),ReadClassification,dialog,Compile → Classification…,
 Official statistics (plugin),ReadWeights,dialog,Compile → Weights…,
 Official statistics (plugin),SetQualityAdjustment,dialog,Compile → Quality adjustment…,
+Official statistics (plugin),WriteSdmx,dialog,Compile → Write SDMX…,
 Text as data (plugin),pymetrix_text.Cleaning,class,pymetrix-text,
 Text as data (plugin),pymetrix_text.complexity,function,pymetrix-text,yes
 Text as data (plugin),pymetrix_text.conceptual_complexity,function,pymetrix-text,yes
