@@ -4,7 +4,6 @@
 
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and Word, Excel and HTML reports draw them as a line above each group's first row. Without groups, the chart
@@ -25,16 +24,16 @@
   and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
   `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
   as the nowcast backtest has. By default nothing changes.
-- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
-
-  a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
-  numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
+- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, and
+  one sketch, each a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a
+  test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
   Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
   yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
   (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
-  Smets and Wouters (2007) against Dynare, and, in part, Haldane and McMahon's (2018) readability grades and survey
-  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
-  Attitudes Survey), and Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
+  Smets and Wouters (2007) against Dynare; a sketch (labelled as such, not a replication, since the paper does not
+  publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on
+  central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes
+  Survey); and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
   the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the
   Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
   data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
