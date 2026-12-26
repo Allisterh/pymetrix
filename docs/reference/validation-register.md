@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-566 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+567 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -205,6 +205,7 @@ Each row is one test that checks an estimator or function against something outs
 | `FittedClassifier` | sklearn.metrics (log_loss, brier_score_loss, roc_auc_score, accuracy_score) | log loss, Brier score, ROC area and accuracy, binary and multiclass | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_the_scores_are_sklearn_metrics` | ml |
 | `FixedEffects` | R sandwich 3.1.3 vcovPL (Driscoll and Kraay 1998), adjust = TRUE | Driscoll-Kraay standard errors with 0 and 3 lags; coefficients equal to OLS with fe() | 1e-10 | `tests/test_linearmodels.py::test_driscoll_kraay_matches_r_sandwich` | panel |
 | `FixedEffects` | linearmodels PanelOLS with entity effects (wrapped) | coefficients and standard errors: classic, White, Driscoll-Kraay (cov='hac'), clustered by entity and by entity and time, and with time effects | default | `tests/test_linearmodels.py::test_fixed_effects_match_linearmodels` | panel |
+| `FixedEffects` | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (documented difference: counts rebuilt from the transcripts, no PhD control) | D(Trans) in the DIFF regressions with Driscoll-Kraay errors over 8 meetings: the sample, the signs of six of eight coefficients; pymetrix's numbers pinned | pinned 1e-6 | `tests/test_replication_hansen_mcmahon_prat.py::test_difference_regressions_on_the_bundled_counts` | panel |
 | `forecast_accuracy` | statsmodels OLS predictions | forecasts and accuracy measures | default | `tests/test_single_equation.py::test_static_forecast_matches_statsmodels` |  |
 | `forecast_confidence_set` | hand calculation on a chosen outturn | each backtest's average loss on the common targets and their order | 1e-12 | `tests/test_qa_forecast_outturns.py::test_a_chosen_outturn_scores_every_backtest_on_it` | arch, excel |
 | `GARCH` | arch arch_model | parameters and log likelihood | 5e-4 | `tests/test_arch.py::test_native_garch_agrees_with_arch` | arch |
