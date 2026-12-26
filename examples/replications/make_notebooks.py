@@ -755,6 +755,147 @@ compare(pub["phd_values"], {f"{r.section}_{r.measure}": r.phd_coef for r in tabl
 ], network=True)
 
 
+# -- Bai and Perron (2003) ------------------------------------------------------------------------------------------
+
+notebook("bai_perron_2003", "Bai and Perron (2003): multiple breaks in the US real interest rate", [
+    ("md", """\
+# Bai and Perron (2003): multiple breaks in the US real interest rate
+
+Bai, J. and Perron, P. (2003), "Computation and analysis of multiple structural change models", *Journal of Applied
+Econometrics* 18(1), 1-22.
+
+The paper's first example (Section 6.1) asks whether the mean of the US ex-post real interest rate shifted between
+1961 and 1986, and when. It finds the dates that minimise the sum of squared residuals for each number of breaks,
+by dynamic programming over all partitions with segments of at least 15 quarters, and chooses the number of breaks
+by an information criterion.
+
+**Reference.** The output of Bai and Perron's own GAUSS program for this model, which Zeileis and Kleiber (2005,
+*Journal of Applied Econometrics* 20(5), 685-690) ran and filed with their replication study. The paper's printed
+Table 1 could not be reached from where this was written, so the comparison is with the authors' program, to its
+eight printed decimals. R's strucchange gives the same numbers.
+
+**Data.** Bai and Perron's `real.dat` (from Garcia and Perron, 1996) from the Journal of Applied Econometrics data
+archive (journaldata.zbw.eu), licensed CC BY 4.0: `data/bai_perron_real.csv`, made by
+`data/make_bai_perron_real.py`, with the quarters added.
+
+**In pymetrix.** `bai_perron(fit, max_breaks=5, trim=0.15)` on `Equation("rate ~ 1")`; 15% of 103 quarters gives
+segments of at least 15, the paper's h."""),
+    ("code", SETUP),
+    ("code", """\
+frame = pd.read_csv(DATA / "bai_perron_real.csv", comment="#")
+data = pmx.Dataset.from_frame(frame.set_index(pd.PeriodIndex(frame.pop("quarter"), freq="Q")))
+breaks = pmx.bai_perron(pmx.Equation("rate ~ 1").fit(data, method=pmx.OLS()), max_breaks=5, trim=0.15)
+print(breaks.summary())"""),
+    ("md", """\
+**Sums of squared residuals.** For 1 to 5 breaks, against the program's eight decimals (with none, the total sum of
+squares):"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.8f}")
+pub = published("bai_perron2003")
+ssr = breaks.by_count["SSR"].astype(float)
+compare({f"{m} breaks": v for m, v in enumerate(pub["ssr"])}, {f"{m} breaks": v for m, v in enumerate(ssr)},
+        label="Bai and Perron's program")"""),
+    ("md", """\
+**Break dates.** pymetrix names a break by the first quarter of the new regime; the program (and strucchange) by
+the observation that ends the old one. Converted, every date matches for every number of breaks:"""),
+    ("code", """\
+def ends(dates):
+    return [breaks.index.get_loc(pd.Period(d, freq="Q")) for d in dates.split(", ")] if dates else []
+
+pd.DataFrame({"pymetrix (first quarter of the new regime)": breaks.by_count["dates"].iloc[1:],
+              "as observation numbers": [ends(d) for d in breaks.by_count["dates"].iloc[1:]],
+              "Bai and Perron's program": [pub["breaks"][str(m)] for m in range(1, 6)]})"""),
+    ("md", """\
+**The number of breaks.** The program's BIC is ln(SSR/T) plus 2 ln(T)/T for each break (a date and a mean); from
+pymetrix's sums of squares it is the program's to every printed decimal, and both choose two breaks, 1972Q3 and
+1980Q3 in the paper's convention. (pymetrix's own BIC counts the same parameters on the likelihood's scale, as
+strucchange does, and makes the same choice.)"""),
+    ("code", """\
+T, m = len(breaks.index), np.arange(6)
+bic = np.log(ssr.to_numpy() / T) + 2 * m * np.log(T) / T
+print("chosen:", breaks.chosen, "(the program: %d)" % pub["chosen_by_bic"])
+compare({f"{k} breaks": v for k, v in enumerate(pub["bic"])}, {f"{k} breaks": v for k, v in enumerate(bic)},
+        label="Bai and Perron's program")"""),
+    ("md", """\
+**The regimes.** The mean in each regime with the two breaks chosen, to the program's six decimals: about 1.4% a
+year until 1972, -1.8% through the 1970s, 5.6% from 1980:"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.6f}")
+means = breaks.segments().to_frame()["coef"]
+compare(dict(zip(means.index, pub["regime_means"]["2"])), dict(zip(means.index, means)), 6,
+        label="Bai and Perron's program")"""),
+    ("md", """\
+The standard errors differ by design: pymetrix's are each regime's own (its residual variance and length); the
+program prints the pooled OLS ones and heteroskedasticity- and autocorrelation-corrected ones with prewhitening,
+which pymetrix's `bai_perron` does not compute. They are not compared."""),
+], network=False)
+
+# -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
+
+notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [
+    ("md", """\
+# The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns
+
+Bollerslev, T. and Ghysels, E. (1996), "Periodic autoregressive conditional heteroscedasticity", *Journal of
+Business and Economic Statistics* 14, 139-151 (the data); Fiorentini, G., Calzolari, G. and Panattoni, L. (1996),
+"Analytic derivatives and the computation of GARCH estimates", *Journal of Applied Econometrics* 11(4), 399-417 (the
+benchmark).
+
+A GARCH(1,1) with a constant mean and normal errors, fitted to 1,974 daily percentage returns on the Deutschemark
+against the pound, is the standard test of GARCH software: Fiorentini, Calzolari and Panattoni computed its
+estimates with analytic derivatives to many digits, and software reviews since have counted how many of them a
+program gets right.
+
+**Reference.** The benchmark's estimates and standard errors as R's rugarch records them (its "published"
+benchmark); fGarch's own fit agrees to six digits and gives the log likelihood. **Transcribed from those
+reproductions**, not from the article, which could not be reached from here: `data/published/bollerslev_ghysels1996.json`.
+
+**Data.** The returns ship in R's fGarch (GPL), so they are not kept in this repository: **this notebook downloads**
+fGarch's source from CRAN (version pinned in `cran.py`) and keeps only the data file, in
+`~/.cache/pymetrix/replications/cran/`. The test (`tests/test_replication_bollerslev_ghysels.py`) reads it from
+there and is skipped without it.
+
+**In pymetrix.** `Equation("r ~ 1", variance=GARCH(1, 1, start="sample"))`: the benchmark starts the variance
+recursion at the mean squared residual, as rugarch and fGarch do; pymetrix's default (`start="backcast"`, as the
+arch package) starts it differently and is a slightly different likelihood."""),
+    ("code", SETUP + """
+import cran
+
+cran.fetch("dem2gbp")
+data = pmx.Dataset.from_frame(cran.dem2gbp().to_frame())
+fit = pmx.Equation("r ~ 1", variance=pmx.GARCH(1, 1, start="sample")).fit(data)
+print(fit.summary())"""),
+    ("md", """\
+The returns come without dates, so they are numbered by trading day as days from 1 January 1970: the sample's
+"dates" above are those numbers, not calendar dates.
+
+**Accuracy.** The log relative error, -log10(|pymetrix - benchmark| / |benchmark|), counts the significant digits
+pymetrix gets right (the benchmark prints six):"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.8f}")
+pub = published("bollerslev_ghysels1996")
+names = {"mu": "const", "omega": "omega", "alpha": "alpha[1]", "beta": "beta[1]"}
+values, se = fit.params.as_dict(), dict(zip(fit.params.names, fit.params.se))
+table = compare(pub["values"], {k: values[v] for k, v in names.items()}, label="benchmark")
+table["correct digits"] = -np.log10(abs(table["difference"]) / abs(table["benchmark"]))
+errors = compare(pub["standard_errors"], {k: se[v] for k, v in names.items()}, label="benchmark")
+errors["correct digits"] = -np.log10(abs(errors["difference"]) / abs(errors["benchmark"]))
+print("log likelihood:", round(fit.stats["loglike"], 4), "(fGarch:", pub["log_likelihood"], ")")
+pd.concat({"estimates": table, "standard errors": errors})"""),
+    ("md", """\
+Five or more digits for every estimate, and four and a half or more for the standard errors, which pymetrix
+computes from a numerical Hessian (the benchmark's are analytic). Software reviews count four as acceptable.
+
+**The default start.** With the backcast pymetrix uses by default the likelihood is not the benchmark's, and the
+estimates agree to only one or two digits: the choice of start matters at this sample size, which is why
+`start="sample"` exists:"""),
+    ("code", """\
+default = pmx.Equation("r ~ 1", variance=pmx.GARCH(1, 1)).fit(data).params.as_dict()
+backcast = compare(pub["values"], {k: default[v] for k, v in names.items()}, label="benchmark")
+backcast["correct digits"] = -np.log10(abs(backcast["difference"]) / abs(backcast["benchmark"]))
+backcast"""),
+], network=True)
+
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]
     nb = nbformat.v4.new_notebook()

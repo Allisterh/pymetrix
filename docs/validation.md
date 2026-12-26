@@ -692,7 +692,7 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 
 ## Replications of published results
 
-The [replication gallery](replications.md) reproduces ten published results end to end, and sketches one (Haldane and
+The [replication gallery](replications.md) reproduces twelve published results end to end, and sketches one (Haldane and
 McMahon), each with a notebook in `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
 (or name the program, where the reference is Dynare or R):
 
@@ -707,6 +707,8 @@ McMahon), each with a notebook in `examples/replications/` and a test, `tests/te
 | Johansen and Juselius (1990), Danish money demand | `VECM`, `johansen` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); trace statistics (seasonal dummies, restricted constant) within 0.015 of those the published eigenvalues imply |
 | IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
 | Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
+| Bai and Perron (2003), Section 6.1, against their GAUSS program's output | `bai_perron` | the sums of squares and BIC to 5e-9 (eight printed decimals), every break date, the regime means to six decimals |
+| The GARCH benchmark on Bollerslev and Ghysels's DEM/GBP returns (data fetched; skipped without them) | `GARCH(start="sample")` | 5 significant digits (estimates), 4 (standard errors), the log likelihood 5e-4; the benchmark transcribed from rugarch and fGarch |
 | Haldane and McMahon (2018), readability and Table 1, **a sketch, not a replication** (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
 | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (counts rebuilt from the transcripts, in the repository) | `FixedEffects` (Driscoll-Kraay) | documented differences: the paper's sample; six of eight D(Trans) signs and all eight PhD signs as published; pymetrix's numbers pinned to 1e-6 |
 

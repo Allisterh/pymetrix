@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-568 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+570 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -55,6 +55,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Bagging` | hand bootstrap aggregation with statsmodels OLS | predictions | 1e-8 | `tests/test_sklearn_plugin.py::test_bagging_by_hand` | ml |
 | `bai_perron` | recovery from simulation | break dates and their number | a few periods | `tests/test_breaks.py::test_bai_perron_recovers_two_breaks_and_chooses_their_number` |  |
 | `bai_perron` | ruptures 1.1.10 Dynp (linear-regression cost, the same minimum segment), recorded | break dates and the sum of squared residuals for each number of breaks | 1e-10 | `tests/test_breaks.py::test_bai_perrons_partitions_are_ruptures_dynamic_programme` |  |
+| `bai_perron` | Bai and Perron's GAUSS program (brcode.src), their Section 6.1 model, output filed by Zeileis and Kleiber (2005) | sums of squared residuals and break dates for 0 to 5 breaks, the BIC values and the BIC's choice, regime means | 5e-9 (eight printed decimals); means 5e-7 | `tests/test_replication_bai_perron.py::test_breaks_in_the_real_interest_rate` |  |
 | `BART` | stochtree BARTModel, sampled directly with the same settings, error-variance prior (by hand) and seed on the same folds | the posterior mean in sample, each window's out-of-sample errors (cross-validated RMSE) and the posterior draws | exact | `tests/test_bart.py::test_bart_is_stochtree_on_the_same_folds` | ml |
 | `BART` | R dbarts 0.9-34 (recorded) | the error variance's prior: dbarts' sigma estimate and its scale lambda, and sd(y) where there are too few rows for least squares | 1e-10 | `tests/test_bart.py::test_the_error_variance_prior_is_dbarts_own` | ml |
 | `BaxterKing` | statsmodels hpfilter, bkfilter, cffilter | trends and cycles | default | `tests/test_filters.py::test_match_statsmodels` |  |
@@ -211,6 +212,7 @@ Each row is one test that checks an estimator or function against something outs
 | `GARCH` | arch arch_model | parameters and log likelihood | 5e-4 | `tests/test_arch.py::test_native_garch_agrees_with_arch` | arch |
 | `GARCH` | arch ARX with GARCH | parameters and log likelihood | 1e-4 | `tests/test_arma_garch.py::test_ar_errors_with_garch_match_arch` | arch |
 | `GARCH` | closed form: the GARCH(1,1) likelihood started at the mean squared error, maximised by scipy | start='sample': estimates and log likelihood | 1e-5 | `tests/test_arma_garch.py::test_sample_start_maximises_the_likelihood_started_at_the_mean_squared_error` |  |
+| `GARCH` | Published: the GARCH(1,1) benchmark on Bollerslev and Ghysels's DEM/GBP returns (Fiorentini, Calzolari and Panattoni, 1996, as rugarch records it) | start='sample': estimates, standard errors and log likelihood | 5 significant digits (estimates), 4 (standard errors); log likelihood 5e-4 | `tests/test_replication_bollerslev_ghysels.py::test_the_garch_benchmark` |  |
 | `garch_in_mean` | arch GARCH | parameters and log likelihood | 1e-5 | `tests/test_girf_garch_m_nn.py::test_garch_without_the_in_mean_term_is_arch` | arch |
 | `GaussSeidel` | the data the model was built from | solved paths and identities | default | `tests/test_models.py::test_solve_reproduces_the_data` |  |
 | `GaussSeidel` | the joint (unblocked) solution | solved paths | 1e-10 | `tests/test_solver_options.py::test_blocks_give_the_joint_solution` |  |
