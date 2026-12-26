@@ -205,7 +205,7 @@ the gate in the same commit and say why in the CHANGELOG.
 
 The last alpha before 0.1.0b1 is a **feature freeze in the core** (docs/design/beta-plan.md, item 14): from the commit
 that opens it, `main` takes fixes, the beta plan's items and documentation, and no new public name, dialog or
-recorded call in `src/pymetrix` (the public surface's pin shows any: `tests/test_public_surface.py`). Plugins may still
+recorded call in `src/pymetrix` (the public surface's pin shows any: `tests/test_public_surface_pin.py`). Plugins may still
 add features; they are released apart. The freeze ends when 0.1.0b1 is tagged.
 
 0.1.0b1 is the release checklist above with these steps in step 3 (beta plan, item 15):
