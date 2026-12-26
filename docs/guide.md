@@ -761,7 +761,7 @@ template and a formula template:
 data = data.with_each("gdp cons inv", "{x}_g", "100*d(log({x}))")   # gdp_g, cons_g, inv_g
 data = data.with_each("ip_*", "{1}_growth", "100*dlog({x})")         # ip_us -> us_growth, ip_de -> de_growth
 data = data.with_each("*_sa", "{x}_r", "{x} / cpi * 100", derived=True)
-from pymetrix.data.each import preview_each
+from pymetrix.data import preview_each
 preview_each(data, "ip_*", "{1}_growth", "100*dlog({x})")   # the rows and their checks; nothing made
 ```
 
@@ -7364,7 +7364,7 @@ wrapper, with a worked example in `examples/custom_wrapper.py`.
 workspace, lay out its own menu, dock a panel and add a report template (1.2):
 
 ```python
-from pymetrix.plugins import register
+from pymetrix.extension import register
 from pymetrix.extension import AppPanel, MenuLayout, Workspace   # plain classes: no window or Qt needed to register
 
 register("workspaces", Workspace("risk", "Risk", ("Risk",), ("Objects", "History", "Risk monitor"), ("ValueAtRisk",), "market risk"))
@@ -7402,7 +7402,7 @@ MCP server alike:
 
 ```python
 from pymetrix.extension import SessionObserver
-from pymetrix.plugins import register
+from pymetrix.extension import register
 
 def handle(event):                  # a SessionEvent
     if event.kind == "step":        # also "failed", "cancelled", "undone", "removed", "opened", "saving"

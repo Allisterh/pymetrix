@@ -171,12 +171,15 @@
 - **The public modules are declared.** `pymetrix._public.PUBLIC_MODULES` lists them: the public modules for plugins
   (`pymetrix.extension.STABLE`) and the modules users are taught (`pymetrix.stats`, `pymetrix.models`,
   `pymetrix.calls`, `pymetrix.codec`, `pymetrix.saved`, `pymetrix.build`, `pymetrix.estimation.priors`,
-  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing` and `pymetrix.exercises`). A
+  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing`, `pymetrix.exercises` and
+  `pymetrix.io`, which the guide teaches for `scan`). A
   module's public names are its `__all__`; anything else is internal and may change in any release (GOVERNANCE.md,
   Decided 8; docs/design/beta-plan.md). `pymetrix.metadata`, `pymetrix.output` and `pymetrix.estimation.priors` gain
   an `__all__` with every public name they define, so `from pymetrix.metadata import *` no longer also brings the
   module's own imports (`dataclass`, `Enum`, ...). A test keeps each public module's `__all__` honest, and the docs
-  and examples to public modules, except the few still listed for the next alpha. The API pages of the documentation
+  and examples to public modules, with no exceptions left: the plugin examples import `Widget`, `register`,
+  `PluginInfo`, `plugin_context` and `require` from `pymetrix.extension`, and `preview_each` is now also in
+  `pymetrix.data`. The API pages of the documentation
   site are built from the same list, so the modules users are taught are documented there too (`pymetrix.models`'
   `Block` and `ModelEquation` gain docstrings for it).
 - **The public surface is pinned** (docs/design/beta-plan.md, item 9). `tests/test_public_surface.py` compares each
