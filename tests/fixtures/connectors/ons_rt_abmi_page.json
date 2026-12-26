@@ -1,0 +1,13 @@
+{
+ "description": {
+  "title": "GDP in chained volume measures - revision triangles (ABMI)"
+ },
+ "datasets": [
+  {
+   "uri": "/economy/grossdomesticproductgdp/datasets/revisionstrianglesforukgdpabmi/quarter2aprtojune2026quarterlynationalaccounts"
+  },
+  {
+   "uri": "/economy/grossdomesticproductgdp/datasets/revisionstrianglesforukgdpabmi/quarter1jantomar2026quarterlynationalaccounts"
+  }
+ ]
+}

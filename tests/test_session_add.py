@@ -147,6 +147,27 @@ def test_saved_results_are_reused_only_by_the_same_build(tmp_path, monkeypatch):
     assert reopened.history[0].deferred or getattr(reopened.objects.get("slow"), "marker", None) is None
 
 
+def test_a_slow_load_is_taken_from_the_projects_copy_not_deferred(tmp_path, monkeypatch):
+    """A load that took 2 s or more (a connector's large answer) reopens in Manual mode from the copy the project
+    keeps, as a fast one does, when its saved result is not taken (another release, another user): it was deferred,
+    and Compute then read the file or service again (offline: an error; online: data revised since)."""
+    from pymetrix.commands import LoadData
+
+    csv = tmp_path / "q.csv"
+    _data().frame.rename_axis("time").reset_index().assign(time=lambda f: f["time"].astype(str)).to_csv(csv, index=False)
+    plain = Session()
+    plain.run(LoadData(str(csv), time="time", freq="Q", name="data"))
+    plain.run(FitEquation("y ~ x", name="fit"))
+    plain.history[0] = __import__("dataclasses").replace(plain.history[0], seconds=project_module.EXPENSIVE + 1)
+    saved = save_project(plain, tmp_path / "p.pymx")
+    csv.write_text("time,y,x\n2000Q1,1,2\n")  # the source has changed since: the copy, not this, comes back
+    monkeypatch.setattr(project_module, "__version__", "0.0.0-other")  # its saved results unused (another release or user)
+    reopened = load_project(saved, trust=True)
+    assert not reopened.history[0].deferred and reopened.pending() == {}
+    pd.testing.assert_frame_equal(reopened["data"].frame, plain["data"].frame)
+    assert np.array_equal(reopened["fit"].params.values, plain["fit"].params.values)
+
+
 def test_automatic_mode_runs_a_deferred_step_on_opening(session, tmp_path):
     session.add(FitEquation("y ~ x", name="slow"), deferred=True)
     session.set_mode("automatic")

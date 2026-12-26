@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from pymetrix import Dataset, Paths, Table
-from pymetrix.errors import NotFoundError, SpecificationError
+from pymetrix.errors import DataError, NotFoundError, SpecificationError
 from pymetrix.estimation import Equation
 from pymetrix.expr import evaluate
 from pymetrix.extension import conversion_for, conversion_matrix, numerical_hessian, random_number_generator
@@ -260,6 +260,9 @@ def _prepare(target: str, names: list[str], cols: list[np.ndarray], low: Dataset
         raise SpecificationError(f"only {len(covered)} low-frequency values fall within the regressors' sample: too few to "
                                  "estimate quarterly dynamics")
     lo = pd.PeriodIndex(covered)
+    if len(lo) and lo[0].end_time <= lo[0].asfreq(hi.freqstr, "s").end_time:
+        raise SpecificationError(f"the low-frequency data are by {lo.freqstr} and the high-frequency by {hi.freqstr}: "
+                                 "the dependent variable's values need a lower frequency than the regressors'")
     # the high-frequency sample starts with the first low-frequency value's span: earlier periods carry no information
     # on y and would leave its diffuse starting values nearly collinear
     skip = int(np.searchsorted(hi.start_time, lo[0].start_time))
@@ -273,6 +276,9 @@ def _prepare(target: str, names: list[str], cols: list[np.ndarray], low: Dataset
         if n in coef_fixed:
             shift += coef_fixed[n] * X[:, i]
     Z = np.column_stack([high[z].reindex(hi).to_numpy(float) for z in ind]) if ind else np.zeros((len(hi), 0))
+    empty = [z for j, z in enumerate(ind) if not np.isfinite(Z[:, j]).any()]
+    if empty:
+        raise DataError(f"the indicator {empty[0]} has no values in the sample ({hi[0]} to {hi[-1]}): drop it")
     offset = ecm[0][first : last + 1] if ecm is not None else None
     problem = _Problem(X[:, keep], [names[i] for i in keep], C, y_all.loc[lo].to_numpy(float), Z, ind,
                        1 if ecm is not None else lags, errors == "ar1", nonlinear, shift, offset, rho_bounds)

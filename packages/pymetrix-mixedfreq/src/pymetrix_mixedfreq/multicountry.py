@@ -67,7 +67,11 @@ class _Hyper:
     const_var: float = CONSTANT_VARIANCE
 
 
-def _countries(data: Any, variables: Sequence[str], p: int, by: str | None) -> list[_Country]:
+def _countries(data: Any, variables: Sequence[str], p: int, by: str | None,
+               dropped: dict[str, str] | None = None) -> list[_Country]:
+    """Each country's data over its longest stretch with every variable observed; a country left out (no such period,
+    or too few periods for the lags) is named in ``dropped`` with the reason."""
+    dropped = {} if dropped is None else dropped
     if isinstance(data, Mapping):
         items = [(str(k), v.frame if isinstance(v, Dataset) else pd.DataFrame(v)) for k, v in data.items()]
     elif isinstance(data, Dataset):
@@ -88,6 +92,8 @@ def _countries(data: Any, variables: Sequence[str], p: int, by: str | None) -> l
         f = frame[list(variables)].astype(float)
         ok = f.notna().all(axis=1).to_numpy()
         if not ok.any():
+            empty = [v for v in variables if not f[v].notna().any()]
+            dropped[name] = f"no values of {empty[0]}" if empty else "no period with every variable observed"
             continue
         a, b = np.flatnonzero(ok)[[0, -1]]
         f = f.iloc[a : b + 1]
@@ -96,11 +102,18 @@ def _countries(data: Any, variables: Sequence[str], p: int, by: str | None) -> l
         Z = f.to_numpy()
         T = len(Z) - p
         if T < p + 2:
+            dropped[name] = f"{len(Z)} periods with every variable observed, too few for {p} lag(s)"
             continue  # too short to say anything; reported in the summary as dropped
         X = np.column_stack([np.ones(T)] + [Z[p - l : len(Z) - l] for l in range(1, p + 1)])
         out.append(_Country(name, Z[p:], X, pd.PeriodIndex(f.index)[p:] if isinstance(f.index, pd.PeriodIndex) else pd.PeriodIndex([])))
     if len(out) < 2:
-        raise DataError(f"{len(out)} country with enough data: a multi-country prior needs two or more")
+        left = "; ".join(f"{k}: {v}" for k, v in dropped.items())
+        raise DataError(f"{len(out)} country with enough data: a multi-country prior needs two or more"
+                        + (f" (left out: {left})" if left else ""))
+    freqs = {c.name: c.index.freqstr for c in out if len(c.index)}
+    if len(set(freqs.values())) > 1:
+        raise SpecificationError("the countries' data have different frequencies ("
+                                 + ", ".join(f"{k} {v}" for k, v in freqs.items()) + "): give every country at one frequency")
     return out
 
 
@@ -211,7 +224,8 @@ class MultiCountryBVAR:
         """Gibbs sampling on a panel ``Dataset`` (country, time) or a dict of datasets by country; each country's
         sample is its longest stretch with every variable observed (a gap inside it is an error)."""
         K, p = len(self.variables), int(self.lags)
-        countries = _countries(data, self.variables, p, self.by)
+        dropped: dict[str, str] = {}
+        countries = _countries(data, self.variables, p, self.by, dropped)
         h = _hyper(_scales(countries, K), K, p, float(self.decay), *map(float, self.lambda_prior))
         rng = random_number_generator(self.seed)
         ols = [np.linalg.lstsq(c.X, c.Y, rcond=None)[0] for c in countries]
@@ -227,7 +241,8 @@ class MultiCountryBVAR:
             if j >= 0:
                 out_B[j], out_S[j] = np.stack(state["B"]), np.stack(state["Sigma"])
                 out_bar[j], out_lam[j] = state["bar"], state["lambda"]
-        return FittedMultiCountryBVAR(self, tuple(c.name for c in countries), countries, h, out_B, out_S, out_bar, out_lam)
+        return FittedMultiCountryBVAR(self, tuple(c.name for c in countries), countries, h, out_B, out_S, out_bar, out_lam,
+                                      dropped)
 
 
 @dataclass(frozen=True, eq=False)
@@ -243,6 +258,7 @@ class FittedMultiCountryBVAR:
     draws_sigma: np.ndarray = field(repr=False)
     draws_mean: np.ndarray = field(repr=False)
     draws_lambda: np.ndarray = field(repr=False)
+    dropped: Mapping[str, str] = field(default_factory=dict)  # countries left out, and why
 
     @property
     def params(self) -> Draws:
@@ -345,6 +361,8 @@ class FittedMultiCountryBVAR:
                   "estimated" if self.spec.shrinkage is None else f"Tightness lambda fixed at {self.spec.shrinkage:g}"),
                  "Rows: each country's sum of own-lag coefficients by variable (posterior mean), and the common mean",
                  "Reduced form: pooling identifies no structural shock"]
+        if self.dropped:
+            notes.append("Left out: " + "; ".join(f"{k} ({v})" for k, v in self.dropped.items()))
         return Table(list(frame.columns), frame.to_numpy().tolist(), index=list(frame.index),
                      title="Multi-country BVAR (exchangeable prior)", notes=notes)
 
@@ -352,7 +370,8 @@ class FittedMultiCountryBVAR:
     def provenance(self) -> Any:
         return provenance(self.spec, {"method": "multi-country BVAR, exchangeable prior (Gibbs)",
                                       "countries": list(self.countries),
-                                      "observations": {c.name: len(c.Y) for c in self.data}},
+                                      "observations": {c.name: len(c.Y) for c in self.data},
+                                      **({"left out": dict(self.dropped)} if self.dropped else {})},
                           wraps="pymetrix_mixedfreq.MultiCountryBVAR",
                           seed=self.spec.seed if isinstance(self.spec.seed, int) else None)
 
@@ -373,7 +392,7 @@ def _refit(spec: MultiCountryBVAR, fitted: FittedMultiCountryBVAR) -> FittedMult
         if j >= 0:
             out_B[j], out_S[j] = np.stack(state["B"]), np.stack(state["Sigma"])
             out_bar[j], out_lam[j] = state["bar"], state["lambda"]
-    return FittedMultiCountryBVAR(spec, fitted.countries, countries, h, out_B, out_S, out_bar, out_lam)
+    return FittedMultiCountryBVAR(spec, fitted.countries, countries, h, out_B, out_S, out_bar, out_lam, fitted.dropped)
 
 
 def example_countries(countries: int = 6, years: int = 20, seed: int | None = 0, spread: float = 0.1) -> Dataset:

@@ -187,7 +187,9 @@ class FittedMarkovSwitching(BackendResult):
 
     def summary(self) -> Table:
         durations = ", ".join(f"{k}: {v:.1f}" for k, v in self.durations.items())
-        notes = [f"{self.spec.regimes} regimes" + (f", {self.spec.ar} switching AR lags" if self.spec.ar else "")
+        switching_ar = (self.spec.backend_options or {}).get("model.switching_ar", True)  # statsmodels' default: they switch
+        ar = f", {self.spec.ar} {'switching ' if switching_ar else ''}AR lags" if self.spec.ar else ""
+        notes = [f"{self.spec.regimes} regimes" + ar
                  + ("; switching variance" if self.spec.switching_variance else ""),
                  f"Sample: {self.smoothed.index[0]} to {self.smoothed.index[-1]}, {int(self.stats['nobs'])} observations",
                  f"Log likelihood: {self.stats['loglike']:.3f}", f"Akaike info criterion: {self.stats['aic']:.3f}",

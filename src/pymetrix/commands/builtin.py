@@ -179,7 +179,14 @@ class LoadData(Command):
                                 help="a Parquet, CSV or Excel file; PyMetrix's Parquet files keep their axes and metadata")]
     time: Annotated[str, Widget("column", depends_on="path", help="column of dates or periods (not needed for our Parquet files)")] = ""
     entity: Annotated[str, Widget("column", depends_on="path", help="column identifying countries, firms, households... (panels, cross-sections)")] = ""
-    freq: Annotated[Literal["", "Y", "Y-JUN", "Q", "M", "W", "D"], Widget("choice", help="period frequency of the time column; Y-JUN = July-June fiscal year")] = ""
+    freq: Annotated[Literal["", "Y", "Y-JUN", "Y-MAR", "Y-SEP", "Q", "M", "W", "D"],
+                    Widget("choice", help="period frequency of the time column; Y-JUN, Y-MAR, Y-SEP = fiscal years from "
+                                          "July, April, October")] = ""
+    fiscal_label: Annotated[Literal["end", "start"],
+                            Widget("choice", label="Fiscal years named by", show_if=("freq", ("Y-JUN", "Y-MAR", "Y-SEP")),
+                                   help="for a time column of plain years (2023): end = the fiscal year ending in it (as "
+                                        "pandas names them), start = the one starting in it (as the IMF's databases name "
+                                        "a year ending by June); labels such as 2022-23 say both years")] = "end"
     date_order: Annotated[Literal["", "day/month/year", "month/day/year"],
                           Widget("choice", label="Date order",
                                  help="for dates written like 03/04/2024 (3 April or March 4): needed when every date in "
@@ -217,6 +224,8 @@ class LoadData(Command):
         kw: dict[str, Any] = {k: v for k, v in (("time", self.time), ("entity", self.entity), ("freq", self.freq)) if v}
         if self.date_order and not self._parquet():  # the rule goes in the recorded call: dayfirst=True or False
             kw["dayfirst"] = self.date_order == "day/month/year"
+        if self.fiscal_label == "start" and self.freq in ("Y-JUN", "Y-MAR", "Y-SEP") and self.time and not self._parquet():
+            kw["fiscal_label"] = "start"
         if self._parquet():  # the selection fields are offered for Parquet only; for other files they stay unused
             if _names(self.columns):
                 kw["columns"] = _names(self.columns)
@@ -309,8 +318,9 @@ class NewDataset(Command):
 
     topics: ClassVar[tuple[str, ...]] = ("samples",)
 
-    freq: Annotated[Literal["Q", "M", "Y", "Y-JUN", "W", "D"], Widget("choice", help="the frequency: quarters, months, years, "
-                                                                            "years from July to June, weeks or days")] = "Q"
+    freq: Annotated[Literal["Q", "M", "Y", "Y-JUN", "Y-MAR", "Y-SEP", "W", "D"],
+                    Widget("choice", help="the frequency: quarters, months, years, fiscal years from July, April or "
+                                          "October, weeks or days")] = "Q"
     start: Annotated[str, Widget("period", help="the first period, e.g. 1990Q1, 1990-01 or 1990")] = ""
     end: Annotated[str, Widget("period", help="the last period, included, e.g. 2030Q4")] = ""
     name: str = "data"
@@ -388,8 +398,8 @@ class AddToDataset(Command):
     periods from its start.
     """
 
-    source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,RollingFit,OccBinPath,Dataset",
-                                  help="a fit, a forecast, principal components, a factor analysis, a rolling fit, a dated OccBin path, or another dataset")]
+    source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,Partitions,RollingFit,OccBinPath,Dataset",
+                                  help="a fit, a forecast, principal components, a factor analysis, financial conditions indices, a rolling fit, a dated OccBin path, or another dataset")]
     item: Annotated[str, Widget("item", depends_on="source", help="residuals, fitted values, volatility, or a column")]
     data: Annotated[str, Widget("object", source="Dataset", help="the dataset to add the series to (it is replaced by the extended one)")] = "data"
     series_name: Annotated[str, Widget("text", help="name of the new series; empty = the source's name and the item's")] = ""
@@ -2717,11 +2727,15 @@ class FitVECM(Command):
     first_season: Annotated[int, Widget("number", min=0, max=51, advanced=True,
                                         help="season of the sample's first period, counting from 0: 2 for data starting in Q3 or March")] = 0
     signif: Annotated[Literal[0.05, 0.10, 0.01], Widget("choice", advanced=True, help="significance level for choosing the rank")] = 0.05
+    rank_test_terms: Annotated[bool, Widget("checkbox", advanced=True,
+                                            help=("the Johansen tests that choose the rank include the seasonal dummies and, "
+                                                  "in case 2, the restricted constant"))] = False
 
     def _spec(self) -> tuple[Any, str]:
         rank: Any = int(self.rank) if self.rank.strip().isdigit() else self.rank.strip().lower()
         return _vecm_spec(self.variables, self.deterministic, self.exog, self.exog_coint, self.seasons,
-                          lags=self.lags, rank=rank, first_season=self.first_season, signif=self.signif)
+                          lags=self.lags, rank=rank, first_season=self.first_season, signif=self.signif,
+                          rank_test_terms=self.rank_test_terms)
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -2903,6 +2917,8 @@ class Johansen(Command):
         # trace and maximum-eigenvalue statistics for each r0, their critical values, and the rank at 5%
         print(data.johansen(["lip", "lemp", "lret"], lags=4))
         data.johansen(["lip", "lemp", "lret"], lags=4, det_order=1)   # with a linear trend; -1 for none
+        # the constant inside the relations (case 2) and centred monthly dummies (data starting in January)
+        data.johansen(["lip", "lemp", "lret"], lags=4, restricted_constant=True, seasons=12)
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
         ("trace, max-eig", ("statistics for rank r0 (trace: against full rank; max-eig: against r0 + 1), with 10%, 5% "
@@ -2918,17 +2934,22 @@ class Johansen(Command):
 
     variables: Annotated[str, Widget("series", depends_on="data", multiple=True, ordered=True)]
     lags: Annotated[int, Widget("number", min=0, max=24, help="lags in first differences")] = 1
-    trend: Annotated[Literal["none", "constant", "linear trend"],
-                     Widget("", help="deterministic terms: none, a constant, or a linear trend; match how the series trend")] = "constant"
+    trend: Annotated[Literal["none", "constant", "linear trend", "restricted constant"],
+                     Widget("", help=("deterministic terms: none, a constant, or a linear trend; match how the series trend. "
+                                      "restricted constant: the constant only inside the relations (case 2)"))] = "constant"
     data: Annotated[str, Widget("object", source="Dataset")] = "data"
     name: str = "johansen_result"
     signif: Annotated[Literal[0.05, 0.10, 0.01], Widget("choice", advanced=True,
                                                                help="significance level of the sequential tests that suggest the rank")] = 0.05
     start: Annotated[str, Widget("period", advanced=True)] = ""
     end: Annotated[str, Widget("period", advanced=True)] = ""
+    seasons: Annotated[int, Widget("number", min=0, max=52, advanced=True,
+                                   help="centred seasonal dummies: 4 quarterly, 12 monthly; 0 = none")] = 0
+    first_season: Annotated[int, Widget("number", min=0, max=51, advanced=True,
+                                        help="season of the sample's first period, counting from 0: 2 for data starting in Q3 or March")] = 0
 
     def _det(self) -> int:
-        return {"none": -1, "constant": 0, "linear trend": 1}[self.trend]
+        return {"none": -1, "constant": 0, "linear trend": 1, "restricted constant": 0}[self.trend]
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -2936,7 +2957,8 @@ class Johansen(Command):
 
         return make_call("pymetrix:dataset.johansen", Ref(self.data), output=self.name, recorded_by=self.command_id,
                          variables=_names(self.variables), lags=self.lags, det_order=self._det(), signif=self.signif,
-                         span=_span(self.start, self.end))
+                         span=_span(self.start, self.end), seasons=self.seasons, first_season=self.first_season,
+                         restricted_constant=self.trend == "restricted constant")
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)

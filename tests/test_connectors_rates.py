@@ -11,12 +11,13 @@ import urllib.parse
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from pymetrix import Dataset
 from pymetrix import catalogues as K
 from pymetrix.errors import NotFoundError, SpecificationError
-from pymetrix.ext import rates
+from pymetrix.ext import connectors, rates
 
 FIX = Path(__file__).parent / "fixtures" / "connectors" / "rates"
 
@@ -133,6 +134,8 @@ def test_treasury_reads_fiscal_data_debt_average_rates_and_auctions(net):
         Dataset.read("treasury://par_10y,avg_rate_notes")
     with pytest.raises(SpecificationError, match="keeps no earlier releases"):
         Dataset.read("treasury://par_10y", vintage="2024-01-02")
+    with pytest.raises(SpecificationError, match="keeps no earlier releases"):  # in the address too (it was ignored)
+        Dataset.read("treasury://par_10y?vintage=2024-01-02")
 
 
 def test_fiscal_data_is_read_page_after_page(net, monkeypatch):
@@ -190,6 +193,22 @@ def test_gsw_reads_the_boards_nominal_and_tips_curves_by_mnemonic(net):
     assert data.frame["sveny10"].dropna().index.max() == data.frame.index.max()
     with pytest.raises(SpecificationError, match="has no 'SVENY99'"):
         Dataset.read("gsw://SVENY99")
+
+
+def test_gsw_leaves_out_the_files_holidays(net, monkeypatch):
+    """The Board's files have a row with no values on holidays (1 January): left out, as boj:// and hkma:// do."""
+    real = rates._gsw_table
+
+    def with_holiday(which):
+        frame = real(which).copy()
+        day = frame.index[-1] + 1
+        frame.loc[day] = np.nan
+        return frame.sort_index()
+
+    monkeypatch.setattr(rates, "_gsw_table", with_holiday)
+    data = Dataset.read("gsw://SVENY10,SVENY02")
+    assert data.frame.notna().any(axis=1).all()
+    assert len(data.frame) == len(real("nominal").dropna(subset=["SVENY10", "SVENY02"], how="all"))
 
 
 # -- ofr:// ---------------------------------------------------------------------------------------------------------------
@@ -264,6 +283,93 @@ def test_boj_follows_nextposition(net, monkeypatch):
 
 
 # -- the Rates and markets group in Get data ------------------------------------------------------------------------------
+
+
+def test_the_six_week_bill_includes_the_42_day_cash_management_bills(net, monkeypatch):
+    """Before February 2025 Fiscal Data files the six-week bill as a 42-day cash management bill: the history was missing."""
+    def fetch(url: str) -> bytes:
+        net.append(url)
+        asked = urllib.parse.unquote(url)
+        if "42-Day" in asked:
+            assert "cash_management_bill_cmb:eq:Yes" in asked
+            floors.append(re.search(r"auction_date:gte:([\d-]+)", asked).group(1))
+            rows = [{"auction_date": "2024-12-17", "high_investment_rate": "4.301"}]
+        else:
+            assert "-Week" in asked and "cash_management_bill_cmb:eq:No" in asked
+            rows = [{"auction_date": "2025-02-18", "high_investment_rate": "4.299"}]
+        return json.dumps({"data": rows, "meta": {"total-pages": 1}}).encode()
+
+    floors: list[str] = []
+    monkeypatch.setattr(rates, "_fetch", fetch)
+    data = Dataset.read("treasury://auction_6w_bill")
+    assert floors == ["2022-10-01"]  # the irregular 42-day bills before the regular six-week bill are left out
+    Dataset.read("treasury://auction_6w_bill?start=2024-01-01")
+    assert floors[-1] == "2024-01-01"
+    assert [str(p) for p in data.frame.index] == ["2024-12-17", "2025-02-18"]
+    assert data.frame["auction_6w_bill"].tolist() == [4.301, 4.299]
+    assert "From October 2022 to 18 February 2025, the 42-day cash management bills" in data.variables["auction_6w_bill"].description
+    Dataset.read("treasury://auction_13w_bill")
+    assert "42-Day" not in urllib.parse.unquote(net[-1])
+
+
+def test_the_long_term_tables_extrapolation_factor_is_not_a_percentage(net):
+    data = Dataset.read("treasury://lt")
+    factor = [n for n in data.names if "extrapolation" in n]
+    assert factor and data.variables[factor[0]].units == "factor"
+    assert data.variables["lt_composite"].units == "percent"
+
+
+def test_boj_dates_fiscal_years_and_fiscal_halves():
+    """ANNUAL(MAR) (the Tankan's fiscal years) failed with pandas' IncompatibleFrequency; SEMIANNUAL(SEP) halves
+    (April to September, October to March) were dated a quarter early, as calendar halves."""
+    assert rates._boj_freq("ANNUAL(MAR)") == "Y-MAR" and rates._boj_freq("SEMIANNUAL(SEP)") == "2Q-SEP"
+    year = rates._boj_period("2023", "Y-MAR")
+    assert year.start_time == pd.Timestamp("2023-04-01") and year.end_time.date() == pd.Timestamp("2024-03-31").date()
+    assert [str(rates._boj_period(p, "2Q-SEP")) for p in ("202401", "202402")] == ["2024Q2", "2024Q4"]
+    assert [str(rates._boj_period(p, "2Q")) for p in ("202401", "202402")] == ["2024Q1", "2024Q3"]
+    assert str(rates._boj_period("2023", "Y")) == "2023"
+
+
+def test_a_boj_fiscal_year_series_says_how_its_years_are_labelled(net, monkeypatch):
+    """The Tankan's ANNUAL(MAR) years are pandas' Y-MAR, labelled by the year they end: the note says FY2023 is 2024."""
+    def fetch(url: str) -> bytes:
+        net.append(url)
+        return json.dumps({"STATUS": 200, "NEXTPOSITION": None, "RESULTSET": [{
+            "SERIES_CODE": "TK99G0000102CFY00000", "NAME_OF_TIME_SERIES": "Tankan, fiscal year", "UNIT": "percent",
+            "FREQUENCY": "ANNUAL(MAR)", "CATEGORY": "Tankan", "LAST_UPDATE": 20261215,
+            "VALUES": {"SURVEY_DATES": [2022, 2023], "VALUES": [1.5, 2.0]}}]}).encode()
+
+    monkeypatch.setattr(rates, "_fetch", fetch)
+    data = Dataset.read("boj://CO'TK99G0000102CFY00000")
+    assert [str(p) for p in data.frame.index] == ["2023", "2024"] and data.frame.index.freqstr == "Y-MAR"
+    note = data.variables[data.names[0]].description
+    assert "FY2023 (April 2023 to March 2024) appears as 2024" in note
+    assert rates._boj_fiscal_note("Y") == rates._boj_fiscal_note("D") == ""  # calendar years and other series: none
+
+
+def test_an_unknown_ofr_mnemonic_is_a_specification_error(net, monkeypatch):
+    def refuse(url: str) -> bytes:
+        raise ConnectionError(f"HTTP 400 Bad Request: Invalid mnemonic ({url})")
+
+    monkeypatch.setattr(rates, "_fetch", refuse)
+    with pytest.raises(SpecificationError, match="the OFR has no series among NOPE-NOPE"):
+        Dataset.read("ofr://NOPE-NOPE")
+
+
+def test_a_gzipped_error_body_is_read(monkeypatch):
+    """The Bank of Japan gzips its error answers whatever it is asked: the message was raw gzip bytes."""
+    import gzip
+    import io
+    import urllib.error
+
+    body = gzip.compress(b'{"STATUS":400,"MESSAGE":"Nonexistent series code"}')
+
+    def opener(request, *args, **kwargs):
+        raise urllib.error.HTTPError(request.full_url, 400, "Bad Request", {"Content-Encoding": "gzip"}, io.BytesIO(body))
+
+    monkeypatch.setattr(connectors, "open_web", opener)
+    with pytest.raises(ConnectionError, match="HTTP 400 Bad Request: Nonexistent series code"):
+        connectors._get("https://www.stat-search.boj.or.jp/api/v1/getDataCode?db=FM01&code=NOPE")
 
 
 def test_the_group_lists_every_source_without_asking_the_network(net):

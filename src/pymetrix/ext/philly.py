@@ -152,7 +152,7 @@ def _declares_a_doctype(data: bytes) -> bool:
     return b"<!DOCTYPE" in text or b"<!ENTITY" in text
 
 
-def _check_workbook(content: bytes, variable: str) -> None:
+def _check_workbook(content: bytes, variable: str, what: str = "") -> None:
     """Refuse a workbook larger than the download limit, one that would unzip to more than ``MAX_WORKBOOK_MB``
     megabytes or into more than ``MAX_WORKBOOK_PARTS`` parts, and one whose XML declares a DOCTYPE. The sizes are
     those the zip file declares, which are the most ``zipfile`` (and so openpyxl) reads of each part.
@@ -164,7 +164,7 @@ def _check_workbook(content: bytes, variable: str) -> None:
     from . import safe_xml
     from .connectors import download_limit
 
-    what = f"the RTDSM workbook of {variable}"
+    what = what or f"the RTDSM workbook of {variable}"  # another provider's workbook names itself (the ONS's)
     if len(content) > download_limit():
         raise SpecificationError(f"{what} is larger than the download limit of {download_limit() / 2**20:g} MB: not read")
     try:

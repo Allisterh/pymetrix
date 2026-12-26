@@ -164,6 +164,37 @@ def test_the_backtest_tools_take_nowcast_backtests():
     assert ns["dm"].statistic == pytest.approx(want.statistic)
 
 
+def test_combine_forecasts_dialog_has_a_publication_lag_for_nowcasts():
+    """Publication lag shows only for backtests whose origins are days (nowcasts), is left out of the call at its
+    default (1), and replays in the script when changed."""
+    from pymetrix import Bridge, Dataset, combine_forecasts, nowcast_backtest
+    from pymetrix.commands.forecasting import CombineForecasts
+    from pymetrix.forecasting import Backtest
+
+    quarterly = Dataset.example("sample_macro").with_series(gy="400*dlog(y)")
+    monthly = Dataset.example("sample_monthly").with_series(gr="1200*dlog(retail)", gip="1200*dlog(ip)")
+    days = dict(quarters=("2021Q1", "2024Q4"), days=(-30, 0), step=30)
+    s = Session()
+    s.objects["a"] = nowcast_backtest(Bridge("gy ~ gr"), quarterly, monthly, "gy", **days)
+    s.objects["b"] = nowcast_backtest(Bridge("gy ~ gr + gip"), quarterly, monthly, "gy", **days)
+    rows = [{"origin": str(pd.Period("2000Q1", "Q") + i), "target": pd.Period("2000Q2", "Q") + i, "horizon": 1, "variable": "y",
+             "forecast": 0.0, "actual": 1.0, "error": 1.0, "sd": float("nan")} for i in range(6)]
+    s.objects["p"], s.objects["q"] = Backtest(pd.DataFrame(rows), "p"), Backtest(pd.DataFrame(rows), "q")
+    assert CombineForecasts.inactive_fields({"backtests": "p, q"}, s) == {"publication_lag"}
+    assert CombineForecasts.inactive_fields({"backtests": "a, b"}, s) == set()
+    s.objects["a_bt"] = s["a"].as_backtest()  # a backtest made from a nowcast backtest has days as origins too
+    assert CombineForecasts.inactive_fields({"backtests": "a_bt, p"}, s) == set()
+    assert "publication_lag" not in CombineForecasts("a, b", "inverse_mse", min_history=2).to_call(s).to_code()
+    s.run(CombineForecasts("a, b", "inverse_mse", min_history=2, name="lagged", publication_lag=2))
+    code = s.history[-1].code
+    assert "publication_lag=2" in code and s["lagged"].provenance.spec["publication lag"] == 2
+    want = combine_forecasts({"a": s["a"].as_backtest(), "b": s["b"].as_backtest()}, "inverse_mse", min_history=2, publication_lag=2)
+    pd.testing.assert_frame_equal(s["lagged"].weights, want.weights)
+    ns = {"a": s["a"], "b": s["b"]}
+    exec("from pymetrix import *\n" + code, ns)
+    pd.testing.assert_frame_equal(ns["lagged"].weights, want.weights)
+
+
 # -- the two generalised impulse responses no longer share a name -----------------------------------------------------
 
 

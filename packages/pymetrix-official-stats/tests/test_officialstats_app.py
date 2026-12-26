@@ -54,7 +54,8 @@ def test_the_plugin_registers_through_the_extension_api():
     assert registry("menus").get("official_statistics").obj.entries == ["ReadClassification", "ReadWeights", None,
                                                                         "SetQualityAdjustment", "CompilePriceIndex",
                                                                         "LinkPriceIndices", None, "DefineQNARound",
-                                                                        "CompileQNA", "CompareQNARounds"]
+                                                                        "CompileQNA", "CompareQNARounds", None,
+                                                                        "WriteSdmx"]
     assert registry("report_templates").get("cpi_release").obj.name == "cpi_release"
     for name in ("cpi_quotes_example", "cpi_classification_example", "cpi_weights_example"):
         assert Dataset.example(name).meta.description

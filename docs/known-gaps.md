@@ -1,18 +1,21 @@
 # Known gaps
 
-pymetrix is at version 0.1.0a30, a development build. This page lists what is missing or rough, so nobody has to
+pymetrix is at version 0.1.0a31, a development build. This page lists what is missing or rough, so nobody has to
 discover it the hard way. After the project's own status, its sections follow the areas of [features.md](features.md). The [design document](design.md) has a "Not yet" list for each area;
 this page collects the ones that matter most to a first-time user. If something here is
 blocking you, say so: that is how priorities get set.
 
 ## Project and release
 
-- **A development build, pre-release on PyPI.** pymetrix 0.1.0a30 is on PyPI (`pip install --pre pymetrix`), and so
+- **A development build, pre-release on PyPI.** pymetrix 0.1.0a31 is on PyPI (`pip install --pre pymetrix`), and so
   are the plugins pymetrix-finance (0.1.0a6), pymetrix-eviews (0.1.0a5), pymetrix-macro and pymetrix-guide (0.1.0a4),
   pymetrix-labbook, pymetrix-assistant, pymetrix-fiscal and pymetrix-seasonal (0.1.0a3; `pip install --pre pymetrix-seasonal`, say),
   and pymetrix-ha, pymetrix-r, pymetrix-official-stats and pymetrix-text (0.1.0a1); pymetrix-psets is installed from
-  the repository. Alpha versions: APIs may still change. No installer yet; see [installing pymetrix](install.md). A one-step installer for
-  locked-down Windows machines is not started (proposed in a [design note](design/windows-installer.md)); `pymetrix-gui --shortcut` makes a desktop shortcut once installed.
+  the repository. Alpha versions: APIs may still change. The Windows setup (`pymetrix-setup-<version>.exe`, see
+  [installing pymetrix](install.md)) installs the desktop app for one account without administrator rights, but it is
+  not yet signed, so SmartScreen warns before it runs, and it downloads Python and the libraries as it installs, so it
+  needs the internet (no offline setup for locked-down machines yet). There is no installer for macOS or Linux:
+  install with pip, and `pymetrix-gui --shortcut` makes a desktop shortcut.
 - **One developer so far.** Most code was written quickly, with AI assistance, and checked
   against other implementations (see [validation](validation.md)). It has not yet been reviewed
   by anyone else, and some internals will change.
@@ -109,9 +112,10 @@ blocking you, say so: that is how priorities get set.
   use by address only: the terms page (pacificdata.org) could not be reached from the build machine, and a dataflow's
   own licence, where it differs, is not read.
 - **The ABS, the Bundesbank, the ILO and the UN Statistics Division** (`sdmx://ABS/...`, `BBK`, `ILO`, `UNSD`) are
-  written from their published SDMX 2.1 REST conventions, not yet checked against a live answer: none of the four
-  services, nor their documentation or terms pages, could be reached from the build machine, so their tests use
-  hand-written responses with illustrative values. The ABS Data API (`data.api.abs.gov.au/rest`, a .Stat service) is
+  written from their published SDMX 2.1 REST conventions. The Bundesbank's, the ILO's and the UN's data (and the
+  Bundesbank's dataflow and structure) are tested on their own answers, recorded in December 2026; the ABS's data and
+  the four dataflow lists are still hand-written responses with illustrative values, and their terms pages have not
+  been checked. The ABS Data API (`data.api.abs.gov.au/rest`, a .Stat service) is
   read as SDMX-CSV 1.0 with `format=csvfile` in the URL; the Bundesbank (`api.statistiken.bundesbank.de/rest`, its
   structures under `/rest/metadata`), the ILO (`sdmx.ilo.org/rest`) and UNSD are asked for SDMX-CSV 1.0 by the Accept
   header (`application/vnd.sdmx.data+csv;version=1.0.0`). For UNSD the endpoint used is `data.un.org/ws/rest`, its
@@ -136,6 +140,11 @@ blocking you, say so: that is how priorities get set.
   dialog: type the names, pick them in the series list, or pass `data.series(units=...)` to `with_each` in code. The
   preview checks names, parsing and that the series a formula uses exist; a formula that fails only when computed (a
   function given the wrong arguments) fails at OK, with the step not recorded.
+- **Fiscal years in files**: a plain year at a fiscal frequency (`Y-MAR`, `Y-JUN`, `Y-SEP`) is the year the fiscal
+  year *ends*, as pandas names it (with `Y-MAR`, 2023 is April 2022 to March 2023), and no warning is given. Data
+  labelled by the start year, as the IMF labels fiscal years that end by 30 June, need `fiscal_label="start"`
+  (File → Load data…: Fiscal years named by). Labels such as `2021-22` say both years and are read as written. The
+  Bank of Japan's fiscal years (`boj://`) follow the end-year rule and say so in their description.
 
 ## Single equations
 
@@ -290,10 +299,22 @@ blocking you, say so: that is how priorities get set.
   calendar (`calendar=`) dates only the lower-frequency readings under `fill="latest"` (a series at the heatmap's own
   frequency is shown in its own period, as before); a window longer than a series' history leaves it blank rather than shortening the window; the
   composite's PCA weights come from the periods where every series is observed; the heatmap is a picture in reports,
-  with its tables coloured cell by cell; there is no interactive drill-down from a cell to its series. K-means uses
+  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables show neither the
+  colours nor the lines between the groups (the chart has both); there is no interactive drill-down from a cell to
+  its series. K-means uses
   Euclidean distances only (no k-medoids, Gaussian mixtures or other linkages), drops or refuses dates with missing
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
+- **Evidence for heatmaps and at-risk forecasts** (`SurveillanceHeatmap.diagnostics(max_age=)`, `coverage()`,
+  `AtRisk.calibration()`, `tail_calibration`, #29). An age limit flags stale cells but does not blank them: the
+  composite still averages every row with a value (`coverage` reports what it rests on). A heatmap drawn before
+  this release has no evidence kept, and says so (draw it again). The diagnostics cover the indicator rows; group
+  averages and the composite are covered by `coverage`. The heatmap's one-sided flag is about the normalisation and
+  the fill; a reading itself revised later is a matter of the data's vintage, which the heatmap does not track.
+  Tail calibration scores the quantiles one horizon at a time with an unconditional (Kupiec) test and a Newey-West
+  interval; there is no conditional coverage across horizons, no joint calibration of several tails, and in-sample
+  calibration is a check of the fit (quantile regression matches its level in sample by construction). Colour
+  bands, thresholds and overrides are left to the client.
 
 - **Interventions and transfer functions:** a transfer function's decays come from a short grid of the profile
   likelihood then a joint BFGS (a multimodal likelihood can need other starting decays, not settable yet); the
@@ -390,15 +411,25 @@ blocking you, say so: that is how priorities get set.
   soft constraints the regression methods' coefficient covariance is the maximum-likelihood one, without the
   degrees-of-freedom factor of the exact fit. Seasonal differences are for quarterly (lag 4) and monthly (lag 12) data
   only, and proportional Denton keeps the ratio's seasonal changes smooth rather than the pattern exactly; without the
-  level penalty (`level_penalty=0`) the within-year pattern is the minimum-norm one. No Santos Silva-Cardoso dynamic method, and no multivariate (several low-frequency
-  series at once) Chow-Lin. Reconciliation is in first differences or least squares (variances in proportion to the
-  values, or one constant variance per component: no variances that differ by period, and no covariances between
-  components or periods), with exact constraints only
-  (no reliability weights on the total or on the low-frequency values), no ratio (RAS) or non-negativity constraints,
-  and dense matrices: a few hundred periods and a dozen components are quick, much larger systems are slow. Denton
+  level penalty (`level_penalty=0`) the within-year pattern is the minimum-norm one. No Santos Silva-Cardoso dynamic method in the core (the experimental pymetrix-mixedfreq
+  plugin's `MixedFrequencyRegression` with a lag of the outcome is that method, checked against tempdisagg); joint
+  multivariate disaggregation (`JointDisaggregation`) is by maximum likelihood with one residual process for every component (a
+  random walk, AR(1) or white noise). Reconciliation takes a method's criterion or any error covariance (`covariance=`), soft
+  rows, bounds (non-negativity among them) and smoothness, but no ratio (RAS) balancing; from 300 values it is solved
+  sparsely (twenty components over 360 months in about 0.6 s). `intervals` and `draws` of a disaggregation
+  take rho as known, and those of penalised fits take the coefficients as known too. Denton
   with no low-frequency totals to meet has no unique answer (a constant can move between components), and the one
   returned depends on the linear-algebra library. An
   aggregation matrix entered in code is not part of a saved project unless a step made it.
+- **Aggregating simulated paths** (`aggregate_paths`, `Paths.aggregate`, issue #28) is draw by draw with the
+  caller's rules (sum, average, first, last) and a coverage table. Not yet: rules read from `Variable.measure`
+  (`Paths` carry no variable metadata, so nothing is guessed); actual and forecast flags from per-observation
+  `Status` (the caller gives the last actual period); a closure report in one form for reconciliation, model
+  solutions and aggregation (client-integration R11); the annual constraints carried on the result as a matrix
+  (they hold on each aggregated draw and are checked on the values). A contradiction or infeasible bound in
+  `reconcile` now carries `code` and `details` on its `SpecificationError`; a `code` and `details` on every error
+  is issue #22's. Paths have no dialog. Draw labels are kept from `Paths.from_draws` with DataFrames, through
+  `reconcile_paths` and aggregation; stable draw IDs from every simulator are issue #24's.
 - **Threshold and smooth-transition autoregressions** have two regimes, split by a lag of the series itself; no neural
   networks; there is no smooth-transition VAR.
 - **Generalised impulse responses** (`girf`, Koop, Pesaran and Potter) are for threshold and smooth-transition ARs,
@@ -423,6 +454,14 @@ an audit of the nowcasting workflow against central-bank practice):
   tracking has no order-free split. Each series' revisions are applied together, so a bridge
   equation's revisions are by series, not by figure. Component bridges still split a non-factor component's change
   into new data and re-estimation only.
+- **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
+  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, but a bridge equation's fill (the
+  autoregressions or VAR that forecast its missing months) is still estimated on each day's data, as part of reading
+  them: freezing those too would need the fill's coefficients kept with the fit. The refresh has no ensemble, so no
+  approved combination weights to hold (`nowcast.combine` takes weights as given); the command line cannot hold
+  parameters (fitted models are Python objects); and the transformations are recorded (provenance
+  `transformations`), not checked against those the fit was made with. The `parameters` part of the change reads
+  the previous day's data as known today, so a source without vintages folds its revisions to that day's figures into it.
 - **Fat tails after the pandemic.** Masks and the outlier rule set values to missing; there are no fat-tailed or
   stochastic-volatility idiosyncratic errors, and no dummies in the factor model. A bridge equation's or MIDAS
   model's mask leaves quarters out of the sample but keeps their values as lags.
@@ -433,8 +472,12 @@ an audit of the nowcasting workflow against central-bank practice):
   holidays in England and Wales and TARGET2's closing days (Scotland's and Northern Ireland's, other countries' and a
   statistical office's own closures are given as `holidays=`), and Release calendar… with Source: rules offers
   each of the three or none.
-- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key) and the Philadelphia Fed's Real-Time Data
-  Set for Macroeconomists (`philly://ROUTPUT`, no key), several series in turn and with an on-disk cache (a day for
+- **Vintages beyond ALFRED.** `read_vintages` reads ALFRED (FRED API key), the Philadelphia Fed's Real-Time Data
+  Set for Macroeconomists (`philly://ROUTPUT`, no key), the ECB's Real-Time Database for the euro area
+  (`ecb-rtd://Q.S0.S.G_GDPM_TO_C.E`, no key), the OECD's revisions database (`oecd-rev://USA.Q.B1GQ_Q`, no key),
+  the Bundesbank's real-time data for Germany (`bbk-rt://Q.DE.Y.A.AG1.CA010.A.I`, no key), the ONS's revisions
+  triangles (`ons-rt://ABMI`, no key) the Bank of Canada's real-time data (`boc-rt://GDP`, no key) and Statistics Canada's GDP vintages
+  (`statcan-rt://GDP`, no key), several series in turn and with an on-disk cache (a day for
   every vintage, for good for past ones; listed and cleared by function, with a size limit for the session only, not a
   saved setting, and nothing in the app). The RTDSM reader was written from the Bank's documentation without
   reaching its site: the workbooks' address (`pymetrix.ext.philly.WORKBOOK`, which can be changed), their layout (a
@@ -443,13 +486,43 @@ an audit of the nowcasting workflow against central-bank practice):
   a variable not listed in `philly.VARIABLES` is taken to have quarterly data (`?data=monthly` says otherwise) and
   has no units. Its vintages are read one variable at a time: in code, in Data → Get data… (which lists the RTDSM's
   variables) and in Vintages from ALFRED… with a `philly://` address (whose field still asks for a FRED series ID);
-  Load from connector… does not list its variables. There is no real-time panel from other providers (the ECB's real-time database), and no concurrent seasonal
-  adjustment within a real-time loop.
+  Load from connector… does not list its variables. The ECB's RTD is read a series at a time, by its key: Data → Get
+  data… lists the RTD's series under SDMX, ECB (as `sdmx://` addresses, which read the latest vintage), not as
+  `ecb-rtd://` ones, and a series' whole history comes in one answer that can take up to a minute, the requests' limit (no window of real
+  time is asked for). The OECD's revisions database is read a series at a time, by its key, and is not listed in
+  Data → Get data… (its dataflow is, under SDMX, OECD, read as `sdmx://` with the edition as a dimension); the OECD
+  names an edition by its month alone, so each is dated its month's last day, which can be some weeks after it was
+  published, and an index's base year is each edition's own, not restated to one base. Japan has no reader of its
+  own: the Bank of Japan publishes no real-time database, and the Cabinet Office's archive of past GDP releases (one
+  set of tables per release) is not read; Japan's vintages come from the OECD's revisions database
+  (`oecd-rev://JPN.Q.B1GQ_Q`), dated by monthly edition, not by release day. The Bundesbank's BBKRT is read a series at a time too, every vintage in one answer (only
+  `Dataset.read` asks for one vintage); Data → Get data… lists the dataflow under SDMX, BBK as `BBK/BBKRT`, with no
+  English name (the Bundesbank gives it a German one only, so a search for "real-time" does not find it), and reading
+  it as `sdmx://` gives each vintage as a series of its own, not a vintage table. The Bundesbank's documentation names
+  the vintage parameters (`firstNVintages`, `lastNVintages`, `startVintage`, `endVintage`) but not how vintages appear:
+  their key codes, their days (40 and 41: day unknown) and the moving windows of the early vintages were established
+  from real answers. It also says an SDMX-CSV answer holds at most 200 series (each vintage is one); the Bundesbank
+  sends more today (production in industry: 382), and a zipped answer is read, but a series with more vintages may one
+  day need reading in parts, which the reader does not do. The BBKRT series' units are kept, their names are not (the
+  answer gives none: the label is the key). Old series that stopped (GDP at constant prices, to 2005) are read with their past vintages.
+  The ONS's triangles are read by the 57 names in `ons_rt.TRIANGLES` (GDP, its expenditure and income components,
+  business investment, the balance of payments, monthly GDP, production and services, the labour market, earnings and
+  migration); its triangles for construction new orders and outward mergers and acquisitions, and those published as
+  .xls workbooks only (workforce jobs, unit labour costs, labour productivity, regional household income), are not
+  read. Only the latest edition is read (an older one, some of them .xls workbooks, is not), found as the first the
+  dataset's page lists; the values are as the ONS rounds them, mostly growth rates, and each vintage is dated its
+  month's last day. The Bank of Canada's real-time data are its staff's, kept with each quarterly projection and
+  published with a five-year lag (to 2019Q4 now): its forecasts are not read (only each projection's history is),
+  the day of a projection is not given (its quarter's last day is used), and the values are as the staff kept them,
+  not converted (rates as fractions, each vintage's base). Statistics Canada's vintages are its three tables of
+  GDP releases only (from November 2012, monthly GDP from March 2015; earlier releases are not in them), a series a
+  read; their percentage-change series begin with the 2024 releases, so growth is best computed from the levels. A triangle's layout was learnt from its latest workbook; one the ONS changes may need its
+  `Triangle` (workbook, sheet) changed. There is no concurrent seasonal adjustment within a real-time loop.
 - **The refresh runner.** It reads a TOML or JSON specification, not a saved project's steps; it re-estimates each
   model on every run (no fixed parameters between re-estimations), and its report is Markdown only. Scheduling is
   left to cron or a CI workflow (an example is in the guide).
 - **Building large panels.** `stationarity_table` tests each series on its own (no panel unit-root tests such as
-  Im-Pesaran-Shin or CIPS), up to two differences, with ADF's lags by AIC and KPSS's automatic Bartlett lags (other
+  Im-Pesaran-Shin or CIPS), up to two differences, with ADF's lags by AIC and KPSS's Bartlett lags as R's `ndiffs` sets them, trunc(3 sqrt(n) / 13) (other
   settings through `data.test` one series at a time); no seasonal unit roots; and no multiple-testing correction
   across series.
 - **The bands.** The factor model's band leaves out the parameters' estimation error (it is the Kalman smoother's
@@ -464,12 +537,20 @@ an audit of the nowcasting workflow against central-bank practice):
   polynomials; its skewed t is matched to four quantiles by least squares, so when the quantiles have thinner tails
   than a normal the match is not exact (`knot_gap`; the degrees of freedom stop at 60); quantile crossing is fixed by
   sorting, not by a joint estimate; the quantiles treat the months filled by AR forecasts as known.
+- **At risk.** Fitting the skewed t takes about 0.15 s for each period and horizon, so a long backtest over several
+  horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`quantile_hits`: Kupiec, dynamic
+  quantile) take the hits beyond one step ahead as if independent (no allowance for their overlap), and the dynamic
+  quantile test has no calendar version (a skipped origin joins the forecasts either side of it). On a panel the coefficients are common to every entity
+  (each has its own intercept at each quantile, no slopes of its own), Canay's two-step assumes the effects shift the
+  location alone, and the bootstrap resamples blocks of periods, not entities; fitting the distributions costs about a
+  tenth of a second per entity and period (`workers=` spreads it over processes).
 - **Targeted predictors.** Thresholding is by each indicator's quarterly average; the factor model's sample is the
   kept series' common one, and soft thresholding keeps a number given (`keep`), not one chosen by an information
   criterion. No diffusion-index helper on unbalanced panels (principal components still need a balanced one).
-- **The mixed-frequency BVAR** is a first version: monthly and quarterly only, the conjugate Minnesota prior (no
-  sum-of-coefficients or single-unit-root dummies, no GLP hierarchical sampling of the hyperparameters: they are fixed
-  or chosen once by the marginal likelihood after the burn-in), no stochastic volatility, no news decomposition; its
+- **The mixed-frequency BVAR** takes two frequencies at a time (months with quarters, months with years, or quarters
+  with years; not months, quarters and years together), the conjugate Minnesota prior with its sum-of-coefficients and
+  single-unit-root dummies or Villani's steady-state prior (no GLP hierarchical sampling of the hyperparameters: they
+  are fixed or chosen once by the marginal likelihood after the burn-in), no stochastic volatility, no news decomposition; its
   simulation smoother works on the whole monthly path at once, so long samples with many variables are slow
   (about 20 ms a draw for three variables over 25 years).
 - **Weekly and daily data** enter as monthly means and a month-to-date series (`weekly_to_monthly`), not in their own
@@ -489,10 +570,18 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Forecasting and evaluation
 
+- **Revision decomposition** (`pymetrix.revision_decomposition.decompose_revision`, #31) reruns a forecast from
+  mixtures of two sets of inputs through a function the caller writes, so it is not a recorded call (a session cannot
+  write a Python function as a step) and it does not read a `ForecastStore` round's inputs for itself: the caller
+  passes the inputs that `ForecastStore.changes` names. It works for any model family the caller can rerun; no
+  family has a ready-made `evaluate` yet. Matched draws are one seed shared by every rerun (common random numbers),
+  not the draw IDs of #24, which is not built. The Shapley average is exact (2^k reruns) and limited to ten groups.
 - **Anchored and guarded combinations** ([design note](design/combination-anchor-guards.md)): the anchor weight is
   on a grid (no continuous weight); the spread guard's scale is the range of past outcomes, which loosens for a
   trending level; `nowcast.combine` has neither (combine a `NowcastBacktest` through `as_backtest()`); a guarded
-  pool's density is the linear pool of the members kept.
+  pool's density is the linear pool of the members kept. Combining nowcast backtests (origins that are days), an
+  outcome counts as known from the end of the period `publication_lag` periods after its target: one lag, in whole
+  periods, for every variable and target, not the release calendar's days or the outcome's own vintages.
 - **Forecast rounds** carry their own record (data end, judgement, notes, conditions) and a provenance: the
   forecast's own when it has one (a model `Solution`'s), otherwise the data the forecast started from (vintages, the
   rows up to the data end, a fingerprint). A VAR's or an equation's forecast is a dataset without the model's
@@ -519,6 +608,18 @@ an audit of the nowcasting workflow against central-bank practice):
     prior's hyperparameters fixed at the fitted values, and needs every shock free to move;
   - realized-volatility (HAR) and multivariate GARCH models (chapter 13) are in the finance plugin
     (`pymetrix-finance`), not the core package.
+- **Reverse stress tests** (`reverse_stress`, issue #32) search locally (SLSQP from several starts) for the least
+  severe shocks reaching a target: no global optimiser, no probability of the scenario (a severity ranks scenarios
+  only), one scalar outcome (several targets at once are not taken), and no adapters to pymetrix's own scenario
+  objects yet: an at-risk model's or a structural model's scenario is wrapped in a function by hand. A function
+  argument cannot be encoded, so in a session the step is recorded as its code (which replays) rather than as a
+  call. `iterate_feedback` is a damped fixed-point iteration with no acceleration (Anderson, Newton) and one damping
+  for every element of the state. There is no dialog for either.
+- **Tail model evaluation on a panel** (`evaluate_tail_models`, issue #33) scores one quantile's loss only (no CRPS
+  or log score of the at-risk distributions), takes fixed publication lags but not real-time vintages, has no
+  correction for comparing several models (its "improves" is a screen, not a test controlling the error rate; no
+  model confidence set), and has no dialog. Its benchmark (docs/design/tail-model-benchmark.md) is on simulated
+  panels; a run on a real cross-country panel is still to come.
 
 ## Inference and model selection
 
@@ -580,14 +681,14 @@ an audit of the nowcasting workflow against central-bank practice):
   categorical features). The settings search (`tune_learner`) is a full grid (no random or Bayesian search, no
   nested cross-validation to correct the chosen error's optimism; tuning inside the learner race, `tune=`, re-runs it
   at every origin); its block bootstrap (`cv="block_bootstrap"`) is for regression learners only, not penalised
-  regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`;
-  IMFNow also rounds it up and keeps it between 4 and n/4, pymetrix rounds it as `np::b.star` does), and
+  regressions, takes its block length as given, the cube root of n, or Politis and White's rule (`block="auto"`,
+  rounded as `np::b.star` does; `block="imfnow"` also keeps it between 4 and n/4, as IMFNow does), and
   scores periods next to the training blocks, so it is optimistic with persistent errors; IMFNow's held-out blocks
   (`cv="block_holdout"`) keep training blocks off the scored periods, though not off later ones.
 - **The learner race** (`learner_race`) scores pseudo-real-time backtests of one equation (no vintages: `backtest`
   with `vintages` one learner at a time), ranks at one horizon (by RMSE, or the mean CRPS or log score of the forecast
-  densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. The race's own
-  tuning with the block bootstrap (`tune_cv=`) uses the cube-root block, not `block="auto"`.
+  densities with `score=`). Its near-tie rule treats the squared errors, or the scores, as independent. A penalised
+  regression in a race tuned by blocks is searched on expanding windows (the provenance's `tuned by` says so).
   Tuning inside the race (`tune=`) multiplies its cost by the grid's size at every origin (`retune_every` and `workers`
   cut it); the record judges the tuned learner honestly, but the search's own chosen errors (`race.tuning`) are
   optimistic as in `tune_learner`. `workers` parallelises the searches only, not the learners' backtests.
@@ -599,8 +700,7 @@ an audit of the nowcasting workflow against central-bank practice):
   ([design note](design/pls-bart-cubist.md)). `PLS` gives no standard errors for its coefficients.
 - **BART** (`[bart]`, experimental, not in `[all]`): its posterior intervals (`uncertainty="simulation"`) use an
   error variance estimated in sample, with nothing for breaks or misspecification, so they may be too narrow out of
-  sample (check a backtest's PITs); they are opt-in, the default staying the cross-validated RMSE. The learner race
-  ranks on point errors only. Paths that feed on their own lags are simulated one path at a time (seconds per origin with
+  sample (check a backtest's PITs); they are opt-in, the default staying the cross-validated RMSE. Paths that feed on their own lags are simulated one path at a time (seconds per origin with
   hundreds of draws). It has no heteroskedastic or categorical-outcome variants, and its chains run on one thread.
 - **Classifiers** (`RandomForestClassifier` and the rest) are time-series only, like the learners: no k-fold
   cross-validation for cross-sections or panels; no SHAP values, conformal sets, dynamic forecasts or backtests of
@@ -758,7 +858,12 @@ an audit of the nowcasting workflow against central-bank practice):
   (Dynare's default, 1e-10, is not applied); a shifted `inv_gamma2_pdf` keeps the mean given, where Dynare 6.0 takes
   its scale from the mean before the shift (see the help on Dynare files); `weibull_pdf` is not read; correlations of
   measurement errors are not written back by `export_model`, and the particle filter refuses them; `@#line` is
-  accepted but messages keep the model file's lines. IRIS's correlations of measurement shocks are not read. Writing models in other
+  accepted but messages keep the model file's lines. IRIS's correlations of measurement shocks are not read.
+  `inspect_model_file` (issue #30) reports what a file declares and its diagnostics; not yet: lines inside text a
+  Dynare macro or an IRIS `!for` loop generated are those of the directive (or the name's first appearance); its
+  diagnostics are its own rows, not yet the `code` and `details` of model errors that issue #22 plans; there is no
+  dialog; and it reports what pymetrix's readers take, not every construct of IRIS's or Dynare's own
+  preprocessors (an IRIS `!import`, Dynare's `model_replace`, are listed as unknown or not run). Writing models in other
   syntaxes (`export_model`): Dynare's estimation blocks and commands, comments and IRIS's loops do not carry across,
   estimated equations must have named coefficients, IRIS models cannot have deterministic exogenous variables, and
   measurement transforms are written only in pymetrix's syntax (reported series in pymetrix's and IRIS's). The model
@@ -891,12 +996,35 @@ an audit of the nowcasting workflow against central-bank practice):
   neutral name until its authors agree to its being named after them. It needs a jargon list in which each term belongs to
   one topic; the paper's list merges published glossaries, so none is shipped beyond a small example.
 
+## Official statistics (plugin)
+
+- **SDMX output** (`pymetrix_official_stats.sdmx`, the `[sdmx]` extra; Compile → Write SDMX…) needs the office's
+  own data structure and code lists as a structure message (it never invents one), takes one code dimension from a
+  compiled table with the others fixed (`sdmx_frame`), and checks codes against their code lists, mandatory values,
+  numbers, periods against the frequency and duplicate keys, but not content constraints. It writes SDMX-CSV 1.0 and
+  2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no upload to a registry. The dialog writes one table
+  with the same fixed values and attributes for every observation (no observation status or per-code attributes);
+  for those, build the long table in Python and call `validate` and `write_sdmx`. Core pymetrix reads SDMX and
+  writes none.
+
+## Mixed-frequency estimation (plugin)
+
+- **pymetrix-mixedfreq is experimental and unpublished:** it is in the repository only (`pip install -e
+  packages/pymetrix-mixedfreq`), not on PyPI and not in `[all]`. `MixedFrequencyRegression` takes lags 0 to 2 and
+  white or AR(1) errors; whether annual data identify quarterly dynamics depends on the data, which
+  `identification()` reports, and inference on an ECM's adjustment speed from annual data is not established in
+  general. `MultiCountryBVAR` is a reduced form only (no identification or impulse responses), with every country at
+  one frequency. The models are linear and Gaussian.
+
 ## Reports and figures
 
 - **Reports** write Word, Excel, HTML and Markdown, but not PowerPoint or PDF. Charts are
   images. There are five built-in themes and four templates (plugins add their own); custom templates are a list of view
   titles written in code, and there is no template editor or institutional branding (logos, fonts
   shipped with the report).
+- **The numbers behind the charts** (`plot_data`, [chart data](chart-data.md)) cover the principal charts listed on
+  that page; another chart's numbers come from `Figure.data()` of the figure it draws, with less labelling. A chart
+  saved in a `.pymxr` file is the one drawn with no options, so options are refused on a loaded result.
 
 ## App and dialogs
 

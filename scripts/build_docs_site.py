@@ -93,7 +93,7 @@ HOWTO_PREFIX = "howto-"
 
 # the help topics' groups in the navigation, in order; a topic in none of them goes under "Other topics"
 HELP_GROUPS: list[tuple[str, tuple[str, ...]]] = [
-    ("Getting oriented", ("start-here", "coming-from-eviews", "coming-from-iris", "coming-from-r-stata", "terms", "algebraic-notation", "chart-look",
+    ("Getting oriented", ("start-here", "coming-from-eviews", "coming-from-iris", "coming-from-r-stata", "terms", "algebraic-notation", "chart-look", "chart-data",
                           "exercises")),
     ("Data and workflow", ("data-connectors", "get-data", "large-data", "derived-series", "samples", "selections-and-loops",
                            "generate-for-each", "frequency-conversion", "temporal-disaggregation", "index-numbers", "matrices",
@@ -113,7 +113,7 @@ HELP_GROUPS: list[tuple[str, tuple[str, ...]]] = [
     ("Time series and VARs", ("unit-roots", "cointegration", "var", "structural-var", "proxy-svar", "bayesian-var",
                               "large-and-switching-vars", "tvp-var", "panel-var", "local-projections", "garch",
                               "markov-switching", "smooth-transition", "generalised-impulse-responses",
-                              "interventions", "spectral-analysis", "state-space", "at-risk",
+                              "interventions", "spectral-analysis", "state-space", "at-risk", "reverse-stress", "tail-model-evaluation", "financial-conditions",
                               "business-cycle-dating", "real-time-gaps")),
     ("Forecasting and nowcasting", ("forecast-workflow", "density-evaluation", "fan-charts", "nowcasting", "nowcasting-models", "nowcast-evaluation",
                                     "real-time-data", "vintage-archives", "component-bridges", "midas", "surveillance-heatmaps",

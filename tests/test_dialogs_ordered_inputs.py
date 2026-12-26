@@ -194,6 +194,14 @@ def test_table_text_round_trips_in_order():
     assert table_rows("x: level, 1, 2; ; y", 4) == [["x", "level", "1", "2"], ["y", "", "", ""]]
 
 
+def test_a_tables_last_cell_keeps_its_commas():
+    """A learner race reopened from History: its settings cell, alpha=[0.01, 0.1], comes back whole (it was cut at the
+    comma, and OK then failed with "could not read the options 'alpha=[0.01'")."""
+    rows = [["ols", "OLS", ""], ["en", "ElasticNet", "alpha=[0.01, 0.1], l1_ratio=0.5"]]
+    assert table_rows(table_text(rows), 3) == rows
+    assert table_rows("a: 1, 2", 2) == [["a", "1, 2"]]
+
+
 # ---------------------------------------------------------------------------- Policy rule benchmarks: your own rules
 
 def _policy_data():

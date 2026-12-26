@@ -110,3 +110,19 @@ def test_dialog_and_view(economy, tmp_path):
     titles = [t for t, _ in view_sections(s["disaggregation"])]
     assert titles[0] == "Summary" and "Series" in titles and titles[-1] == "Provenance"
     assert {"Diagnostics", "Contributions"} <= set(titles)
+
+
+def test_the_dialog_checks_denton_indicators_and_series_before_ok():
+    from pymetrix import Dataset
+    from pymetrix.commands import Session
+    from pymetrix.commands.disaggregation import Disaggregate
+
+    s = Session()
+    s.objects["data"] = Dataset.example("sample_macro")
+    s.objects["annual"] = s.objects["data"].to_freq("Y", how="sum").keep("c")
+    assert Disaggregate("c ~ y", low="annual", method="denton").validate(s) == []
+    assert Disaggregate("c ~ 1", low="annual", method="denton-additive").validate(s) == []
+    assert Disaggregate("c ~ y + i", low="annual", method="denton").validate(s) == \
+        ["Denton takes one indicator (gdp ~ ip) or none (gdp ~ 1), not 2: y, i"]
+    assert Disaggregate("c ~ y + i", low="annual").validate(s) == []  # Chow-Lin takes several
+    assert Disaggregate("gdp ~ y + zz", low="annual").validate(s) == ["no series 'gdp' in annual", "no series 'zz' in data"]

@@ -167,6 +167,16 @@ class Disaggregate(Command):
             return [str(exc)]
         missing = [n for n in (self.low, self.high) if n not in session.objects]
         problems = [f"no dataset named {n!r}" for n in missing]
+        from . import _checks
+
+        target, tilde, rhs = self.formula.partition("~")
+        indicators = _checks.formula_series(rhs) if tilde else []
+        if self.method.startswith("denton") and len(indicators) > 1:
+            problems.append(f"Denton takes one indicator (gdp ~ ip) or none (gdp ~ 1), not {len(indicators)}: {', '.join(indicators)}")
+        if tilde and self.low in session.objects:
+            problems += _checks.missing_series(session.objects[self.low], self.low, _checks.formula_series(target))
+        if tilde and self.high in session.objects:
+            problems += _checks.missing_series(session.objects[self.high], self.high, indicators)
         if self.aggregation and self.aggregation not in session.objects:
             problems.append(f"no matrix or dataset named {self.aggregation!r}")
         return problems

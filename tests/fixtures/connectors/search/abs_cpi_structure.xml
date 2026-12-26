@@ -1,0 +1,647 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mes:Structure xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <mes:Header>
+    <mes:ID>IDREF2133</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-21T07:54:55.7071614+00:00</mes:Prepared>
+    <mes:Sender id="Unknown" />
+    <mes:Receiver id="Unknown" />
+  </mes:Header>
+  <mes:Structures>
+    <str:Dataflows>
+      <str:Dataflow id="CPI" agencyID="ABS" version="2.0.0" isFinal="true">
+        <com:Name xml:lang="en">Consumer Price Index (CPI)</com:Name>
+        <com:Description xml:lang="en">Dataset: CPI. The Consumer Price Index (CPI) measures changes in the price of a 'basket' of goods and services which account for a high proportion of expenditure by the CPI population group (i.e. metropolitan households). Unit of measure: Index. Geographic coverage: Australia/State. Catalogue number: 6401.0</com:Description>
+        <str:Structure>
+          <Ref id="CPI" version="2.0.0" agencyID="ABS" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+    </str:Dataflows>
+    <str:Codelists>
+      <str:Codelist id="CL_BASE_PERIOD" agencyID="ABS" version="1.1.0" isFinal="true">
+        <com:Name xml:lang="en">Reference Base Period</com:Name>
+        <str:Code id="1">
+          <com:Name xml:lang="en">2001 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">2002 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">2003 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="4">
+          <com:Name xml:lang="en">2004 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="5">
+          <com:Name xml:lang="en">2005 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="8">
+          <com:Name xml:lang="en">2008 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="10">
+          <com:Name xml:lang="en">2010 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="20">
+          <com:Name xml:lang="en">2020 = 100.0</com:Name>
+        </str:Code>
+        <str:Code id="50">
+          <com:Name xml:lang="en">2050 = 100.0</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_CPI_INDEX" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Consumer Price Index</com:Name>
+        <com:Description xml:lang="en">List of goods and services included in a Consumer Price Index (CPI) - called item coverage, or the CPI basket. In concept, all consumer goods and services are within scope of the index.</com:Description>
+        <str:Code id="10001">
+          <com:Name xml:lang="en">All groups CPI</com:Name>
+        </str:Code>
+        <str:Code id="20001">
+          <com:Name xml:lang="en">Food and non-alcoholic beverages</com:Name>
+          <str:Parent>
+            <Ref id="10001" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="30002">
+          <com:Name xml:lang="en">Bread and cereal products</com:Name>
+          <str:Parent>
+            <Ref id="20001" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="40005">
+          <com:Name xml:lang="en">Bread</com:Name>
+          <com:Description xml:lang="en">Bread and bread rolls, fresh or packaged</com:Description>
+          <str:Parent>
+            <Ref id="30002" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="40006">
+          <com:Name xml:lang="en">Cakes and biscuits</com:Name>
+          <com:Description xml:lang="en">Biscuits, gingerbread, wafers, waffles, sweet muffins, cakes and tarts</com:Description>
+          <str:Parent>
+            <Ref id="30002" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="20002">
+          <com:Name xml:lang="en">Clothing and footwear</com:Name>
+          <str:Parent>
+            <Ref id="10001" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="131181">
+          <com:Name xml:lang="en">Garments</com:Name>
+          <str:Parent>
+            <Ref id="20002" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="115486">
+          <com:Name xml:lang="en">Health</com:Name>
+          <str:Parent>
+            <Ref id="10001" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="131188">
+          <com:Name xml:lang="en">Medical products, appliances and equipment</com:Name>
+          <str:Parent>
+            <Ref id="115486" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="20005">
+          <com:Name xml:lang="en">Transport</com:Name>
+          <str:Parent>
+            <Ref id="10001" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="30024">
+          <com:Name xml:lang="en">Private motoring</com:Name>
+          <str:Parent>
+            <Ref id="20005" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="115901">
+          <com:Name xml:lang="en">All groups CPI excluding</com:Name>
+        </str:Code>
+        <str:Code id="117101">
+          <com:Name xml:lang="en">All groups CPI excluding Furnishings, household equipment and services</com:Name>
+          <com:Description xml:lang="en">Comprises the All groups CPI excluding Furnishings, household equipment and services Group</com:Description>
+          <str:Parent>
+            <Ref id="115901" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="117127">
+          <com:Name xml:lang="en">All groups CPI excluding Education</com:Name>
+          <com:Description xml:lang="en">Comprises the All groups CPI excluding Education Group</com:Description>
+          <str:Parent>
+            <Ref id="115901" />
+          </str:Parent>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_CPI_MEASURES" agencyID="ABS" version="1.1.0" isFinal="true">
+        <com:Name xml:lang="en">CPI Measures</com:Name>
+        <str:Code id="1">
+          <com:Name xml:lang="en">Index numbers</com:Name>
+          <com:Description xml:lang="en">Consumer Price Index numbers</com:Description>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">Percentage change from previous period</com:Name>
+          <com:Description xml:lang="en">Percentage change from previous period</com:Description>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">Percentage change from previous year</com:Name>
+          <com:Description xml:lang="en">Percentage change from corresponding period of the previous year</com:Description>
+        </str:Code>
+        <str:Code id="4">
+          <com:Name xml:lang="en">Contribution to CPI index number</com:Name>
+          <com:Description xml:lang="en">Contribution to All groups CPI index number</com:Description>
+        </str:Code>
+        <str:Code id="5">
+          <com:Name xml:lang="en">Change in contribution to CPI index number</com:Name>
+          <com:Description xml:lang="en">Change in Contribution to All groups CPI index number</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_CPI_REGION" agencyID="ABS" version="1.1.0" isFinal="true">
+        <com:Name xml:lang="en">CPI Regions</com:Name>
+        <str:Code id="50">
+          <com:Name xml:lang="en">Australia</com:Name>
+          <com:Description xml:lang="en">Weighted average of eight capital cities</com:Description>
+        </str:Code>
+        <str:Code id="1">
+          <com:Name xml:lang="en">Sydney</com:Name>
+          <com:Description xml:lang="en">Sydney</com:Description>
+          <str:Parent>
+            <Ref id="50" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">Melbourne</com:Name>
+          <com:Description xml:lang="en">Melbourne</com:Description>
+          <str:Parent>
+            <Ref id="50" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">Brisbane</com:Name>
+          <com:Description xml:lang="en">Brisbane</com:Description>
+          <str:Parent>
+            <Ref id="50" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="4">
+          <com:Name xml:lang="en">Adelaide</com:Name>
+          <com:Description xml:lang="en">Adelaide</com:Description>
+          <str:Parent>
+            <Ref id="50" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="5">
+          <com:Name xml:lang="en">Perth</com:Name>
+          <com:Description xml:lang="en">Perth</com:Description>
+          <str:Parent>
+            <Ref id="50" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="8">
+          <com:Name xml:lang="en">Canberra</com:Name>
+          <com:Description xml:lang="en">Canberra</com:Description>
+          <str:Parent>
+            <Ref id="50" />
+          </str:Parent>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_DECIMALS" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Decimals</com:Name>
+        <str:Code id="0">
+          <com:Name xml:lang="en">Zero</com:Name>
+        </str:Code>
+        <str:Code id="1">
+          <com:Name xml:lang="en">One</com:Name>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">Two</com:Name>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">Three</com:Name>
+        </str:Code>
+        <str:Code id="4">
+          <com:Name xml:lang="en">Four</com:Name>
+        </str:Code>
+        <str:Code id="5">
+          <com:Name xml:lang="en">Five</com:Name>
+        </str:Code>
+        <str:Code id="8">
+          <com:Name xml:lang="en">Eight</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_FREQ" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Frequency</com:Name>
+        <str:Code id="H">
+          <com:Name xml:lang="en">Hourly</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every hour.</com:Description>
+        </str:Code>
+        <str:Code id="D">
+          <com:Name xml:lang="en">Daily</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every day.</com:Description>
+        </str:Code>
+        <str:Code id="N">
+          <com:Name xml:lang="en">Minutely</com:Name>
+          <com:Description xml:lang="en">While N denotes "minutely", usually, there may be no observations every minute (for several series the frequency is usually "irregular" within a day/days). And though observations may be sparse (not collected or disseminated every minute), missing values do not need to be given for the minutes when no observations exist: in any case the time stamp determines when an observation is observed.</com:Description>
+        </str:Code>
+        <str:Code id="B">
+          <com:Name xml:lang="en">Daily or businessweek</com:Name>
+          <com:Description xml:lang="en">Similar to "daily", however there are no observations for Saturdays and Sundays (so, neither "missing values" nor "numeric values" should be provided for Saturday and Sunday). This treatment ("business") is one way to deal with such cases, but it is not the only option. Such a time series could alternatively be considered daily ("D"), thus, with missing values in the weekend.</com:Description>
+        </str:Code>
+        <str:Code id="W">
+          <com:Name xml:lang="en">Weekly</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every week.</com:Description>
+        </str:Code>
+        <str:Code id="M">
+          <com:Name xml:lang="en">Monthly</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every month.</com:Description>
+        </str:Code>
+        <str:Code id="Q">
+          <com:Name xml:lang="en">Quarterly</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every quarter.</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_OBS_STATUS" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Observation Status</com:Name>
+        <str:Code id="k">
+          <com:Name xml:lang="en">estimate</com:Name>
+        </str:Code>
+        <str:Code id="l">
+          <com:Name xml:lang="en">not elsewhere included</com:Name>
+        </str:Code>
+        <str:Code id="m">
+          <com:Name xml:lang="en">not recorded</com:Name>
+        </str:Code>
+        <str:Code id="n">
+          <com:Name xml:lang="en">not available for publication but included in totals where applicable, unless otherwise indicated</com:Name>
+        </str:Code>
+        <str:Code id="o">
+          <com:Name xml:lang="en">nil or rounded to zero, including null cells</com:Name>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_TSEST" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Time Series Estimates</com:Name>
+        <str:Code id="10">
+          <com:Name xml:lang="en">Original</com:Name>
+          <com:Description xml:lang="en">Original</com:Description>
+        </str:Code>
+        <str:Code id="20">
+          <com:Name xml:lang="en">Seasonally Adjusted</com:Name>
+          <com:Description xml:lang="en">Seasonally Adjusted</com:Description>
+        </str:Code>
+        <str:Code id="30">
+          <com:Name xml:lang="en">Trend</com:Name>
+          <com:Description xml:lang="en">Trend</com:Description>
+        </str:Code>
+        <str:Code id="40">
+          <com:Name xml:lang="en">Sensitivity Upper</com:Name>
+          <com:Description xml:lang="en">Sensitivity Upper</com:Description>
+        </str:Code>
+        <str:Code id="50">
+          <com:Name xml:lang="en">Sensitivity Lower</com:Name>
+          <com:Description xml:lang="en">Sensitivity Lower</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_UNIT_MEASURE" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Unit of Measure</com:Name>
+        <str:Code id="AUD">
+          <com:Name xml:lang="en">Australian Dollars</com:Name>
+        </str:Code>
+        <str:Code id="NUM">
+          <com:Name xml:lang="en">Number</com:Name>
+        </str:Code>
+        <str:Code id="PCT">
+          <com:Name xml:lang="en">Percent</com:Name>
+        </str:Code>
+        <str:Code id="PCT_PTS">
+          <com:Name xml:lang="en">Percentage Points</com:Name>
+        </str:Code>
+        <str:Code id="PROP">
+          <com:Name xml:lang="en">Proportion</com:Name>
+        </str:Code>
+        <str:Code id="M">
+          <com:Name xml:lang="en">Metres</com:Name>
+        </str:Code>
+      </str:Codelist>
+    </str:Codelists>
+    <str:Concepts>
+      <str:ConceptScheme id="CS_ATTRIBUTE" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Attribute Concepts</com:Name>
+        <str:Concept id="UNIT_MEASURE">
+          <com:Name xml:lang="en">Unit of Measure</com:Name>
+          <com:Description xml:lang="en">Base unit in which the observation value is expressed.</com:Description>
+        </str:Concept>
+        <str:Concept id="OBS_STATUS">
+          <com:Name xml:lang="en">Observation Status</com:Name>
+        </str:Concept>
+        <str:Concept id="OBS_COMMENT">
+          <com:Name xml:lang="en">Observation Comment</com:Name>
+        </str:Concept>
+        <str:Concept id="BASE_PERIOD">
+          <com:Name xml:lang="en">Reference Base Period</com:Name>
+          <com:Description xml:lang="en">Reference Period that the value has been based against.</com:Description>
+        </str:Concept>
+      </str:ConceptScheme>
+      <str:ConceptScheme id="CS_COMMON" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Common Concepts</com:Name>
+        <str:Concept id="OBS_VALUE">
+          <com:Name xml:lang="en">Observation Value</com:Name>
+          <com:Description xml:lang="en">The observed value of the variable identified by the series dimension values.</com:Description>
+        </str:Concept>
+        <str:Concept id="TIME_PERIOD">
+          <com:Name xml:lang="en">Time Period</com:Name>
+          <com:Description xml:lang="en">Timespan or point in time for which the observation refers.</com:Description>
+        </str:Concept>
+        <str:Concept id="FREQ">
+          <com:Name xml:lang="en">Frequency</com:Name>
+          <com:Description xml:lang="en">Rate at which data is collated.</com:Description>
+        </str:Concept>
+        <str:Concept id="MEASURE">
+          <com:Name xml:lang="en">Measure</com:Name>
+        </str:Concept>
+        <str:Concept id="TSEST">
+          <com:Name xml:lang="en">Adjustment Type</com:Name>
+          <com:Description xml:lang="en">An original time series can be decomposed into three components: the trend (the general direction of the series), the seasonal component (systematic, calendar related movements) and the irregular component (unsystematic, short term fluctuations). Seasonally adjusted series are produced by estimating the seasonal component and removing this from the original series. In most economic data the seasonal component is a combination of seasonal influences (e.g. the effect of the weather or social traditions) plus other kinds of calendar related variations such as Chinese New Year and Christmas. The seasonal adjustment methodology takes into account both seasonal and other calendar related factors that evolve over time to reflect changes in activity patterns.</com:Description>
+        </str:Concept>
+      </str:ConceptScheme>
+      <str:ConceptScheme id="CS_DECIMALS" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Decimals Concepts</com:Name>
+        <str:Concept id="DECIMALS">
+          <com:Name xml:lang="en">Decimals</com:Name>
+          <com:Description xml:lang="en">Number of digits of an observation to the right of a decimal point</com:Description>
+        </str:Concept>
+      </str:ConceptScheme>
+      <str:ConceptScheme id="CS_GEOGRAPHY" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Geography Concepts</com:Name>
+        <str:Concept id="REGION">
+          <com:Name xml:lang="en">Region</com:Name>
+        </str:Concept>
+      </str:ConceptScheme>
+      <str:ConceptScheme id="CS_INDEX" agencyID="ABS" version="1.0.0" isFinal="true">
+        <com:Name xml:lang="en">Index Concepts</com:Name>
+        <str:Concept id="INDEX">
+          <com:Name xml:lang="en">Index</com:Name>
+        </str:Concept>
+      </str:ConceptScheme>
+    </str:Concepts>
+    <str:DataStructures>
+      <str:DataStructure id="CPI" agencyID="ABS" version="2.0.0" isFinal="true">
+        <com:Name xml:lang="en">Consumer Price Index</com:Name>
+        <str:DataStructureComponents>
+          <str:DimensionList id="DimensionDescriptor">
+            <str:Dimension id="MEASURE" position="1">
+              <str:ConceptIdentity>
+                <Ref id="MEASURE" maintainableParentID="CS_COMMON" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_CPI_MEASURES" version="1.1.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="INDEX" position="2">
+              <str:ConceptIdentity>
+                <Ref id="INDEX" maintainableParentID="CS_INDEX" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_CPI_INDEX" version="1.0.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="TSEST" position="3">
+              <str:ConceptIdentity>
+                <Ref id="TSEST" maintainableParentID="CS_COMMON" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_TSEST" version="1.0.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="REGION" position="4">
+              <str:ConceptIdentity>
+                <Ref id="REGION" maintainableParentID="CS_GEOGRAPHY" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_CPI_REGION" version="1.1.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="FREQ" position="5">
+              <str:ConceptIdentity>
+                <Ref id="FREQ" maintainableParentID="CS_COMMON" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_FREQ" version="1.0.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:TimeDimension id="TIME_PERIOD" position="6">
+              <str:ConceptIdentity>
+                <Ref id="TIME_PERIOD" maintainableParentID="CS_COMMON" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="ObservationalTimePeriod" />
+              </str:LocalRepresentation>
+            </str:TimeDimension>
+          </str:DimensionList>
+          <str:AttributeList id="AttributeDescriptor">
+            <str:Attribute id="UNIT_MEASURE" assignmentStatus="Mandatory">
+              <str:ConceptIdentity>
+                <Ref id="UNIT_MEASURE" maintainableParentID="CS_ATTRIBUTE" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_UNIT_MEASURE" version="1.0.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="MEASURE" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="OBS_STATUS" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="OBS_STATUS" maintainableParentID="CS_ATTRIBUTE" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_OBS_STATUS" version="1.0.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="DECIMALS" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="DECIMALS" maintainableParentID="CS_DECIMALS" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_DECIMALS" version="1.0.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="OBS_COMMENT" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="OBS_COMMENT" maintainableParentID="CS_ATTRIBUTE" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="BASE_PERIOD" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="BASE_PERIOD" maintainableParentID="CS_ATTRIBUTE" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_BASE_PERIOD" version="1.1.0" agencyID="ABS" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:None />
+              </str:AttributeRelationship>
+            </str:Attribute>
+          </str:AttributeList>
+          <str:MeasureList id="MeasureDescriptor">
+            <str:PrimaryMeasure id="OBS_VALUE">
+              <str:ConceptIdentity>
+                <Ref id="OBS_VALUE" maintainableParentID="CS_COMMON" maintainableParentVersion="1.0.0" agencyID="ABS" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="Double" />
+              </str:LocalRepresentation>
+            </str:PrimaryMeasure>
+          </str:MeasureList>
+        </str:DataStructureComponents>
+      </str:DataStructure>
+    </str:DataStructures>
+    <str:Constraints>
+      <str:ContentConstraint id="CR_A_CPI" agencyID="ABS" version="2.0.0" validFrom="2026-10-28T01:00:00Z" validTo="2026-11-25T00:59:59Z" isExternalReference="false" isFinal="false" type="Actual">
+        <com:Name xml:lang="en">Availability (A) for CPI</com:Name>
+        <str:ConstraintAttachment>
+          <str:Dataflow>
+            <Ref id="CPI" version="2.0.0" agencyID="ABS" package="datastructure" class="Dataflow" />
+          </str:Dataflow>
+        </str:ConstraintAttachment>
+        <str:CubeRegion include="true">
+          <com:KeyValue id="MEASURE">
+            <com:Value>1</com:Value>
+            <com:Value>4</com:Value>
+            <com:Value>3</com:Value>
+            <com:Value>5</com:Value>
+            <com:Value>2</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="INDEX">
+            <com:Value>117127</com:Value>
+            <com:Value>131188</com:Value>
+            <com:Value>131181</com:Value>
+            <com:Value>30024</com:Value>
+            <com:Value>117101</com:Value>
+            <com:Value>10001</com:Value>
+            <com:Value>30002</com:Value>
+            <com:Value>40005</com:Value>
+            <com:Value>40006</com:Value>
+            <com:Value>20002</com:Value>
+            <com:Value>20001</com:Value>
+            <com:Value>20005</com:Value>
+            <com:Value>115486</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="TSEST">
+            <com:Value>10</com:Value>
+            <com:Value>20</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="REGION">
+            <com:Value>50</com:Value>
+            <com:Value>3</com:Value>
+            <com:Value>2</com:Value>
+            <com:Value>4</com:Value>
+            <com:Value>8</com:Value>
+            <com:Value>1</com:Value>
+            <com:Value>5</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="FREQ">
+            <com:Value>Q</com:Value>
+            <com:Value>M</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="TIME_PERIOD">
+            <com:TimeRange>
+              <com:StartPeriod isInclusive="true">1948-07-01T00:00:00</com:StartPeriod>
+              <com:EndPeriod isInclusive="true">2026-09-30T00:00:00</com:EndPeriod>
+            </com:TimeRange>
+          </com:KeyValue>
+        </str:CubeRegion>
+      </str:ContentConstraint>
+      <str:ContentConstraint id="CR_B_CPI" agencyID="ABS" version="2.0.0" validFrom="2026-11-25T01:00:00Z" isExternalReference="false" isFinal="false" type="Actual">
+        <com:Name xml:lang="en">Availability (B) for CPI</com:Name>
+        <str:ConstraintAttachment>
+          <str:Dataflow>
+            <Ref id="CPI" version="2.0.0" agencyID="ABS" package="datastructure" class="Dataflow" />
+          </str:Dataflow>
+        </str:ConstraintAttachment>
+        <str:CubeRegion include="true">
+          <com:KeyValue id="MEASURE">
+            <com:Value>1</com:Value>
+            <com:Value>4</com:Value>
+            <com:Value>3</com:Value>
+            <com:Value>5</com:Value>
+            <com:Value>2</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="INDEX">
+            <com:Value>117127</com:Value>
+            <com:Value>131188</com:Value>
+            <com:Value>131181</com:Value>
+            <com:Value>30024</com:Value>
+            <com:Value>117101</com:Value>
+            <com:Value>10001</com:Value>
+            <com:Value>30002</com:Value>
+            <com:Value>40005</com:Value>
+            <com:Value>40006</com:Value>
+            <com:Value>20002</com:Value>
+            <com:Value>20001</com:Value>
+            <com:Value>20005</com:Value>
+            <com:Value>115486</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="TSEST">
+            <com:Value>10</com:Value>
+            <com:Value>20</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="REGION">
+            <com:Value>50</com:Value>
+            <com:Value>3</com:Value>
+            <com:Value>2</com:Value>
+            <com:Value>4</com:Value>
+            <com:Value>8</com:Value>
+            <com:Value>1</com:Value>
+            <com:Value>5</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="FREQ">
+            <com:Value>Q</com:Value>
+            <com:Value>M</com:Value>
+          </com:KeyValue>
+          <com:KeyValue id="TIME_PERIOD">
+            <com:TimeRange>
+              <com:StartPeriod isInclusive="true">1948-07-01T00:00:00</com:StartPeriod>
+              <com:EndPeriod isInclusive="true">2026-10-31T00:00:00</com:EndPeriod>
+            </com:TimeRange>
+          </com:KeyValue>
+        </str:CubeRegion>
+      </str:ContentConstraint>
+    </str:Constraints>
+  </mes:Structures>
+</mes:Structure>

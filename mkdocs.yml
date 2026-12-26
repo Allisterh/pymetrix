@@ -187,9 +187,11 @@ nav:
       # filled in by the hook: the index and a page per family (scripts/make_class_pages.py); the class pages are
       # linked from them, not listed (not_in_nav)
       - API by object: classes/index.md
+      - Chart data: chart-data.md
       - Defaults: defaults.md
       - Validation: validation.md
       - Validation register: reference/validation-register.md
+      - Replication gallery: replications.md
   - Project:
       - Roadmap: roadmap.md
       - Known gaps: known-gaps.md

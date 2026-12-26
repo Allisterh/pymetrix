@@ -1,0 +1,18 @@
+{
+  "paper": "Hansen, B. E. (1992), The likelihood ratio test under nonstandard conditions: testing the Markov switching model of GNP, Journal of Applied Econometrics 7, S61-S82",
+  "where": "Table II (p. S72): Hamilton's model re-estimated on Hamilton's data. Transcribed as reproduced in the test targets of the MarkovRegimes.jl package (test/data/targets/hansen_table2.csv), not from the printed page itself",
+  "units": "as Hamilton (1989); mu the recession mean, mu_d the expansion's increment over it",
+  "printed_decimals": 3,
+  "values": {
+    "alpha0": -0.359,
+    "alpha1": 1.522,
+    "phi1": 0.013,
+    "phi2": -0.058,
+    "phi3": -0.247,
+    "phi4": -0.213,
+    "sigma": 0.769,
+    "p": 0.904,
+    "q": 0.755,
+    "loglike": -181.263
+  }
+}

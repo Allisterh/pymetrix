@@ -1,0 +1,21 @@
+{
+  "paper": "Card, D. (1995), Using geographic variation in college proximity to estimate the return to schooling, in L. N. Christofides, E. K. Grant and R. Swidinsky (eds), Aspects of Labour Market Behaviour: Essays in Honour of John Vanderkamp, University of Toronto Press, 201-222; the specification and printed numbers are Wooldridge's re-analysis of Card's data",
+  "where": "Wooldridge, J. M., Introductory Econometrics: A Modern Approach, Example 15.4 (Using college proximity as an IV for education): log wage on education, experience and its square, black, smsa, south, smsa66 and the regional dummies reg662-reg669, 3,010 men in 1976; OLS, and 2SLS with nearc4 (a four-year college nearby in 1966) as the instrument for education. Cross-checked against R's output for the same regressions in the ivreg2r package's vignette on CRAN (coefficients to seven decimals; standard errors without the small-sample correction)",
+  "units": "the return to a year of education, in log points",
+  "printed_decimals": 3,
+  "values": {
+    "ols_educ": 0.075,
+    "ols_educ_se": 0.003,
+    "iv_educ": 0.132,
+    "iv_educ_se": 0.055
+  },
+  "r_ivreg2r": {
+    "ols_educ": 0.0746932,
+    "ols_educ_se": 0.0034890,
+    "iv_educ": 0.1315038,
+    "iv_educ_se": 0.0548174,
+    "iv_exper": 0.1082711,
+    "iv_black": -0.1467758,
+    "iv_const": 3.6661519
+  }
+}

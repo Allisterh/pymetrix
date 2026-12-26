@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><message:GenericData xmlns:message="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:common="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:generic="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/data/generic" xsi:schemaLocation="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message https://data-api.ecb.europa.eu:443/vocabulary/sdmx/2_1/SDMXMessage.xsd http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common https://data-api.ecb.europa.eu:443/vocabulary/sdmx/2_1/SDMXCommon.xsd http://www.sdmx.org/resources/sdmxml/schemas/v2_1/data/generic https://data-api.ecb.europa.eu:443/vocabulary/sdmx/2_1/SDMXDataGeneric.xsd">
+<message:Header>
+<message:ID>78466c3c-b2f1-4416-a23d-1cab3cb47404</message:ID>
+<message:Test>false</message:Test>
+<message:Prepared>2026-12-21T16:20:34.534+00:00</message:Prepared>
+<message:Sender id="ECB"/>
+<message:Structure structureID="ECB_RTD1" dimensionAtObservation="TIME_PERIOD">
+<common:Structure>
+<URN>urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=ECB:ECB_RTD1(1.0)</URN>
+</common:Structure>
+</message:Structure>
+</message:Header>
+<message:DataSet action="Replace" validFromDate="2026-12-21T16:20:34.534+00:00" structureRef="ECB_RTD1">
+<generic:Series>
+<generic:SeriesKey>
+<generic:Value id="FREQ" value="Q"/>
+<generic:Value id="REF_AREA" value="S0"/>
+<generic:Value id="ADJUSTMENT" value="S"/>
+<generic:Value id="RT_ECON_CONCEPT" value="G_GDPM_TO_C"/>
+<generic:Value id="RT_DENOM" value="E"/>
+</generic:SeriesKey>
+<generic:Attributes>
+<generic:Value id="COMPILATION" value="See &lt;a class=&quot;external&quot; href=&quot;http://sdw.ecb.europa.eu/web/generator/docu/rtdb_docu.pdf&quot;&gt; notes&lt;/a&gt;; block Quarterly; series: BM"/>
+<generic:Value id="COLLECTION" value="S"/>
+<generic:Value id="TITLE" value="Gross domestic product at market prices, volume"/>
+<generic:Value id="TIME_FORMAT" value="P3M"/>
+<generic:Value id="DOM_SER_IDS" value="MNA.Q.Y.I10.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.N"/>
+<generic:Value id="DECIMALS" value="2"/>
+<generic:Value id="UNIT" value="EUR"/>
+<generic:Value id="UNIT_MULT" value="6"/>
+<generic:Value id="TITLE_COMPL" value="Euro area (moving concept in the Real Time database context) - Gross domestic product at market price - Chain linked volumes - Euro"/>
+</generic:Attributes>
+</generic:Series>
+</message:DataSet>
+</message:GenericData>

@@ -119,7 +119,9 @@ def _panel(spec: MixedFrequencyBVAR, low: Dataset | None, high: Dataset, through
     unit = _HIGH[hf]
     complete = m.notna().all(axis=1).to_numpy()
     if not complete.any():
-        raise MixedFrequencyBVARError(f"no {unit} in which every high-frequency series is observed")
+        empty = [c for c in monthly if not m[c].notna().any()]
+        raise MixedFrequencyBVARError(f"no {unit} in which every high-frequency series is observed"
+                                      + (f": {', '.join(empty)} has no values in the sample" if empty else ""))
     start = mindex[np.flatnonzero(complete)[0]]
     last = max(m[c].last_valid_index() for c in monthly)
     q = None
@@ -133,7 +135,9 @@ def _panel(spec: MixedFrequencyBVAR, low: Dataset | None, high: Dataset, through
                                           f"{mindex.freqstr}: give months with quarters or years, or quarters with years")
         observed = q.notna().all(axis=1).to_numpy()
         if not observed.any():
-            raise MixedFrequencyBVARError(f"no {_LOW[lf]} in which every low-frequency series is observed")
+            empty = [c for c in quarterly if not q[c].notna().any()]
+            raise MixedFrequencyBVARError(f"no {_LOW[lf]} in which every low-frequency series is observed"
+                                          + (f": {', '.join(empty)} has no values in the sample" if empty else ""))
         first_q = qindex[np.flatnonzero(observed)[0]]
         start = max(start, first_q.asfreq(hf, "s"))
         own = start.asfreq(lf)

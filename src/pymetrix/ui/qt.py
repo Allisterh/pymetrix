@@ -4191,8 +4191,9 @@ def main_window(session: Session) -> Any:
         names = s.refreshable()
         if not names:
             Qt.QMessageBox.information(window, "Refresh data", "No dataset here was read from a file or a data service "
-                                       "(File → Load data… or File → Load from connector…), and no model from a model file "
-                                       "(Model → Import Dynare file… or Import IRIS file…), so there is nothing to refresh.")
+                                       "(File → Load data… or File → Load from connector…), no model from a model file "
+                                       "(Model → Import Dynare file… or Import IRIS file…) and no vintages from a real-time "
+                                       "database (Data → Real-time data → Vintages from ALFRED…), so there is nothing to refresh.")
             return None
         dialog = Qt.QDialog(window)
         dialog.setWindowTitle("Refresh data")
@@ -4200,7 +4201,8 @@ def main_window(session: Session) -> Any:
         layout.addWidget(Qt.QLabel("Read these datasets and models again from their sources. The steps that changed them "
                                    "are run again, and results computed from them are recomputed (Automatic) or marked out "
                                    "of date (Manual). A load pinned to a vintage reads that vintage again; a model is read "
-                                   "from its file as it is now, not the copy the project keeps."))
+                                   "from its file as it is now, not the copy the project keeps; vintages are read from "
+                                   "their real-time database with those published since."))
         listing = Qt.QListWidget(dialog)
         for name in names:
             source = s._load_step(name)

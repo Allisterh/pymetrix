@@ -45,6 +45,18 @@ are then the Shapley values' totals, its ``news order`` column says which split 
 all the figures at once, so the same either way.
 
 The store is the record: re-running on the same day replaces that day's rows, so a failed job can simply run again.
+
+**Update policies.** By default each model is re-estimated on the day's data (``update_policy = "refit"``). With
+``update_policy = "frozen"`` (in the specification, or given to ``nowcast_refresh``), each model's parameters are held
+as an earlier fit estimated them: ``nowcast_refresh(..., fitted={"dfm": fit}, update_policy="frozen")``, one fitted
+model per model in the specification, of the same specification. A factor model's Kalman filter then runs on the new
+data with those parameters (``FittedDynamicFactor.update``), so its state and nowcast move and its parameters do not; a
+bridge equation or MIDAS model nowcasts with its estimated coefficients. A fitted model that cannot hold its parameters
+(``update_policies``), or one of another specification, is refused. Each row records the policy and the parameters'
+fingerprint, and ``other`` (the change not explained by the news and revisions) is split in two: ``parameters``, the
+nowcast of the previous refresh's day from today's parameters (on the data as known then, as read today) less the
+stored one, which is re-estimation under "refit" and zero under "frozen" when the earlier nowcast is reproduced; and
+``residual``, the rest (zero up to rounding when the news is exact). So change = news + revisions + parameters + residual.
 """
 
 from __future__ import annotations
@@ -71,7 +83,7 @@ if TYPE_CHECKING:
 __all__ = ["NowcastRefresh", "NowcastRefreshError", "main", "nowcast_refresh"]
 
 STORE_COLUMNS = ["run", "day", "model", "variable", "quarter", "nowcast", "se", "lower", "upper", "level", "previous", "previous day",
-                 "change", "news", "revisions", "other", "news order"]
+                 "change", "news", "revisions", "other", "news order", "parameters", "residual", "policy", "parameter fingerprint"]
 NEWS_COLUMNS = ["run", "day", "model", "variable", "quarter", "period", "series", "release", "observed", "expected", "news", "weight",
                 "impact"]
 SHAPLEY_COLUMNS = ["run", "day", "model", "variable", "quarter", "player", "kind", "released", "figures", "series", "shapley", "ordered", "se"]
@@ -199,11 +211,12 @@ def _density(fitted: Any, low: Dataset, high: Dataset, variable: str, level: flo
 
 def _news_since(fitted: Any, low: Dataset, high: Dataset, since: pd.Timestamp, variable: str, quarter: str, known: Any,
                 calendar: Any, shapley: Any = False, draws: int | None = None,
-                seed: int | None = 0) -> tuple[pd.DataFrame, float, float, pd.DataFrame | None, str] | None:
+                seed: int | None = 0) -> tuple[pd.DataFrame, float, float, pd.DataFrame | None, str, float] | None:
     """The news between the data as known on ``since`` and now, with today's parameters: the figures' rows, their total
     impact, the impact of revisions, and (``shapley``) the order-free split with how it was found. A factor model's
     from its Kalman filter; a bridge equation's or MIDAS model's by adding the figures one at a time in the order they
-    were published (``FittedBridge.news``), or order-free, the totals then the Shapley values'. None for others."""
+    were published (``FittedBridge.news``), or order-free, the totals then the Shapley values'. Last, the nowcast with
+    today's parameters on the data as known on ``since`` (the news's starting point). None for others."""
     from .midas import FittedMIDAS
     from .nowcast import FittedBridge, FittedDynamicFactor
 
@@ -226,13 +239,14 @@ def _news_since(fitted: Any, low: Dataset, high: Dataset, since: pd.Timestamp, v
         return None
     impact = float(rows["impact"].sum()) if news.available else np.nan  # missing when the breakdown is unavailable
     revisions = float(news.revisions) if news.available else np.nan
+    start = float(news.before) if news.available else np.nan
     free = getattr(news, "shapley", None)
     if free is not None:  # order-free: the totals are the Shapley values' (the same change, split without an order)
         revision = free["kind"] == "revision"
         if news.available:
             impact, revisions = float(free.loc[~revision, "shapley"].sum()), float(free.loc[revision, "shapley"].sum())
-        return rows, impact, revisions, free, f"order-free (Shapley values, {news.shapley_method})"
-    return rows, impact, revisions, None, ALL_AT_ONCE if isinstance(fitted, FittedDynamicFactor) else IN_ORDER
+        return rows, impact, revisions, free, f"order-free (Shapley values, {news.shapley_method})", start
+    return rows, impact, revisions, None, ALL_AT_ONCE if isinstance(fitted, FittedDynamicFactor) else IN_ORDER, start
 
 
 @dataclass(frozen=True, eq=False)
@@ -253,7 +267,8 @@ class NowcastRefresh:
         frame = self.rows.set_index("model")[["variable", "quarter", "nowcast", "se", "lower", "upper", "previous", "change", "news",
                                               "revisions", "other"]]
         notes = [f"Nowcasts on {self.day}, added to {self.store}" + (f"; report {self.report}" if self.report else ""),
-                 "change: since the store's previous nowcast of the quarter = news + revisions + other (re-estimation)",
+                 "change: since the store's previous nowcast of the quarter = news + revisions + other; other = parameters "
+                 "(re-estimation: today's parameters on the previous day's data, less the stored nowcast) + residual",
                  "lower, upper: normal bands, the nowcast plus and minus the normal quantile times se"]
         orders = [str(o) for o in dict.fromkeys(self.rows.get("news order", pd.Series(dtype=str)).dropna()) if str(o)]
         if orders:
@@ -325,13 +340,41 @@ def _report(path: Path, result: NowcastRefresh) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _transformations(settings: Mapping[str, Any]) -> dict[str, Any]:
+    """How the data are transformed before the models see them (each frequency's tcodes and derived series)."""
+    out = {}
+    for part in ("quarterly", "monthly"):
+        given = settings.get(part) or {}
+        steps = {k: given[k] for k in ("tcodes", "derive") if given.get(k)}
+        if steps:
+            out[part] = json.loads(json.dumps(steps, sort_keys=True, default=str))
+    return out
+
+
+def _held(name: str, model: Any, given: Any) -> Any:
+    """``given``, a fitted model whose parameters a frozen refresh holds, checked against the specification's ``model``."""
+    if given is None:
+        raise NowcastRefreshError(f"{name}: update_policy 'frozen' holds a fitted model's parameters; give it: fitted={{{name!r}: fit}}")
+    policies = tuple(getattr(type(given), "update_policies", ()))
+    if "frozen" not in policies:
+        raise NowcastRefreshError(f"{name}: a {type(given).__name__} cannot hold its parameters on newer data "
+                                  f"(its update policies: {', '.join(policies) or 'none'})")
+    if getattr(given, "spec", None) != model:
+        raise NowcastRefreshError(f"{name}: the fitted model given is of another specification than the one named {name!r}: "
+                                  "freeze a fit of the same specification")
+    return given
+
+
 @api("pymetrix:nowcast_refresh")
-def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, shapley: bool | str | None = None) -> NowcastRefresh:
+def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, shapley: bool | str | None = None,
+                    fitted: Mapping[str, Any] | None = None, update_policy: str | None = None) -> NowcastRefresh:
     """Read the data the specification ``spec`` names (a TOML or JSON file, or a dict), keep what was known on ``day``
     (default today), estimate each model, and append each quarter's nowcast, band and news to ``store`` (CSV or
     Parquet); ``report``: a Markdown file to write. ``shapley``: order-free news (True or "release", "figure"), or
-    False for the order published; None (the default) takes the specification's ``shapley`` (false when absent). See
-    the module's documentation for the specification."""
+    False for the order published; None (the default) takes the specification's ``shapley`` (false when absent).
+    ``update_policy``: "refit" (re-estimate each model on the day's data) or "frozen" (hold the parameters of the
+    fitted models given in ``fitted``, by model name); None (the default) takes the specification's
+    ``update_policy`` ("refit" when absent). See the module's documentation for the specification."""
     from ._version import __version__
     from .metadata import Provenance
     from .nowcast_backtest import _Known
@@ -346,6 +389,14 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     if order_free not in (False, None, True, "release", "figure"):
         raise NowcastRefreshError(f"shapley is false (news in the order published), true or \"release\" (order-free, by release) or "
                                   f"\"figure\" (order-free, by figure); not {order_free!r}")
+    from .nowcast import UPDATE_POLICIES
+
+    policy = str(update_policy if update_policy is not None else settings.get("update_policy", "refit"))
+    if policy not in UPDATE_POLICIES:
+        raise NowcastRefreshError(f"update_policy is {' or '.join(map(repr, UPDATE_POLICIES))}, not {policy!r}")
+    held = dict(fitted or {})
+    if held and policy != "frozen":
+        raise NowcastRefreshError("fitted models are held only with update_policy='frozen'; under 'refit' each model is re-estimated")
     draws = int(settings["draws"]) if settings.get("draws") else None
     seed = int(settings.get("seed", 0))
     when = pd.Timestamp(str(day) if day is not None else datetime.now().date().isoformat()).normalize()
@@ -360,6 +411,10 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     models = settings.get("models") or ([settings["model"]] if settings.get("model") else [])
     if not models:
         raise NowcastRefreshError("the specification has no model: a [model] table or [[models]]")
+    named = [str(m.get("name", m.get("type", "DynamicFactor"))) for m in models]
+    stray = [str(k) for k in held if k not in named]
+    if stray:
+        raise NowcastRefreshError(f"fitted names {', '.join(stray)}, not among the specification's models ({', '.join(named)})")
     store_path = Path(store).expanduser()
     history = _read_store(store_path, STORE_COLUMNS)
     news_history = _read_store(_news_path(store_path), NEWS_COLUMNS)
@@ -367,9 +422,18 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     run = datetime.now().isoformat(timespec="seconds")
     today = str(when.date())
     rows, news_rows, shapley_rows = [], [], []
+    record: dict[str, Any] = {}
     for entry in models:
         name, spec_ = _model(entry)
-        fitted = spec_.fit(lo, hi)
+        if policy == "frozen":
+            fitted = _held(name, spec_, held.get(name)).update(lo, hi)
+        else:
+            fitted = spec_.fit(lo, hi)
+        prints = getattr(fitted, "parameter_fingerprint", "")
+        estimated = getattr(getattr(held.get(name), "provenance", None) if policy == "frozen" else getattr(fitted, "provenance", None),
+                            "sample", None)
+        record[name] = {"policy": policy, "parameter fingerprint": prints,
+                        "estimated on": list(estimated) if estimated else None}
         density = _density(fitted, lo, hi, variable, level)
         frame = density.to_frame()
         for quarter, r in frame.iterrows():
@@ -378,13 +442,15 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                 if len(history) else history
             previous = float(before["nowcast"].iloc[-1]) if len(before) else np.nan
             previous_day = str(before["day"].iloc[-1]) if len(before) else ""
-            news = revisions = other = np.nan
+            news = revisions = other = parameters = residual = np.nan
             order = ""
             if previous_day:
                 found = _news_since(fitted, lo, hi, pd.Timestamp(previous_day), variable, q, known, calendar, order_free, draws, seed)
                 if found is not None:
-                    details, news, revisions, free, order = found
+                    details, news, revisions, free, order, start = found
                     other = float(r["forecast"]) - previous - news - revisions
+                    parameters = start - previous
+                    residual = other - parameters
                     for f in (free.itertuples(index=False) if free is not None else ()):
                         shapley_rows.append({"run": run, "day": today, "model": name, "variable": variable, "quarter": q, "player": f.player,
                                              "kind": f.kind, "released": f.released, "figures": f.figures, "series": f.series,
@@ -399,7 +465,8 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                          "se": float(r["se"]), "lower": float(r["lower"]), "upper": float(r["upper"]), "level": level,
                          "previous": previous, "previous day": previous_day,
                          "change": float(r["forecast"]) - previous if previous_day else np.nan,
-                         "news": news, "revisions": revisions, "other": other, "news order": order})
+                         "news": news, "revisions": revisions, "other": other, "news order": order, "parameters": parameters,
+                         "residual": residual, "policy": policy, "parameter fingerprint": prints})
     new = pd.DataFrame(rows, columns=STORE_COLUMNS)
     new_news = pd.DataFrame(news_rows, columns=NEWS_COLUMNS)
     names = set(new["model"])
@@ -422,9 +489,12 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
         spec={"specification": str(spec) if not isinstance(spec, Mapping) else "a dict", "variable": variable, "day": today,
               "models": [str(m.get("name", m.get("type", "DynamicFactor"))) for m in models], "store": str(store_path),
               **({"release calendar": str(settings["calendar"])} if settings.get("calendar") else {}),
+              "update policy": f"{policy}: {UPDATE_POLICIES[policy]}", "parameters": record,
+              "transformations": _transformations(settings),
               "news order": (f"order-free (Shapley values of each {'figure' if order_free == 'figure' else 'release'} and each series' "
                              f"revisions; draws {draws or 'automatic'}, seed {seed})") if order_free else IN_ORDER},
-        method={"type": "nowcast refresh: data as known on the day, each model re-estimated"},
+        method={"type": "nowcast refresh: data as known on the day, each model " + ("re-estimated" if policy == "refit"
+                                                                                      else "with its parameters held")},
         sample=(today, today), nobs=len(new), dropped=0, package_version=__version__)
     result = NowcastRefresh(today, new, new_news, history, str(store_path), str(report) if report else "", prov, new_shapley)
     if report:

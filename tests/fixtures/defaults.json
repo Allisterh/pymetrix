@@ -261,7 +261,8 @@
   "method": "equal",
   "min_history": 4,
   "name": "combination",
-  "outturn": ""
+  "outturn": "",
+  "publication_lag": 1
  },
  "command pymetrix:combine_nowcasts (schema 1)": {
   "high": "data",
@@ -492,10 +493,12 @@
   "add_to_high": true,
   "aggregation": "",
   "aggregation_file": "",
+  "alpha": null,
   "bias": "auto",
   "conversion": "sum",
   "differences": "first",
   "end": "",
+  "engine": "gls",
   "formula": "<required>",
   "high": "data",
   "lambda_": 1.0,
@@ -503,10 +506,12 @@
   "low": "<required>",
   "method": "chow-lin",
   "name": "disaggregation",
+  "penalty": "none",
   "rho": null,
   "rho_bounds": "0, 0.999",
   "soft": null,
-  "start": ""
+  "start": "",
+  "tuning": "bic"
  },
  "command pymetrix:double_machine_learning (schema 1)": {
   "cluster": "",

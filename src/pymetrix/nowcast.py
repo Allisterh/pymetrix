@@ -39,11 +39,33 @@ from .output import Table
 if TYPE_CHECKING:
     from .data import Dataset
 
-__all__ = ["Bridge", "DynamicFactor", "FittedBridge", "FittedDynamicFactor", "News", "NowcastDensity", "as_of", "combine", "cross_edge_fills",
-           "fill_edge", "fill_edge_cross", "ragged_edge", "realign"]
+__all__ = ["UPDATE_POLICIES", "Bridge", "DynamicFactor", "FittedBridge", "FittedDynamicFactor", "News", "NowcastDensity", "as_of", "combine", "cross_edge_fills",
+           "fill_edge", "fill_edge_cross", "parameter_fingerprint", "ragged_edge", "realign"]
 
 
 MASK_COLUMN = "masked_period"  # the indicator a bridge equation's mask adds to its quarterly data (where: masked_period == 0)
+
+# How a fitted nowcasting model meets newer data (``update``, ``nowcast_refresh(update_policy=)``): re-estimated on
+# them, or its estimated parameters held as they are. Each fitted model lists those it supports (``update_policies``).
+UPDATE_POLICIES = {"refit": "re-estimated on the data as known on the day",
+                   "frozen": "the estimated parameters held fixed; only the data (and the state) change"}
+
+
+def parameter_fingerprint(params: Any) -> str:
+    """A short hash of a fit's estimated parameters, by name and value: equal when the parameters are (``fingerprint``)."""
+    from ._capture import fingerprint
+
+    if hasattr(params, "as_dict"):
+        params = params.as_dict()
+    series = pd.Series(params, dtype=float) if not isinstance(params, pd.Series) else params.astype(float)
+    return fingerprint(series.rename("parameter"))
+
+
+def updated_data(low: Dataset | None, high: Dataset, day: Any) -> tuple[Dataset | None, Dataset]:
+    """``low`` and ``high`` as known on ``day`` (``Dataset.as_of``, each series' release lag); as given when ``day`` is None."""
+    if day is None:
+        return low, high
+    return (low.as_of(day) if low is not None else None), high.as_of(day)
 
 
 def _day(when: Any) -> pd.Timestamp:
@@ -992,10 +1014,28 @@ class FittedBridge:
     masked: tuple[str, ...] = ()  # the quarters the mask left out of the estimation sample
     sample_end: str | None = None  # the last quarter of an active sample or span the fit was made on (None: all quarters)
 
+    update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see UPDATE_POLICIES
+
     @property
     def provenance(self) -> Any:
         """The bridge equation's provenance (on the quarterly averages of the monthly indicators)."""
         return getattr(self.equation, "provenance", None)
+
+    @property
+    def parameter_fingerprint(self) -> str:
+        """A short hash of the equation's estimated coefficients: the same while they are held (``update``)."""
+        return parameter_fingerprint(self.equation.params)
+
+    def update(self, low: Dataset, high: Dataset, *, as_of: Any = None, refit: bool = False) -> FittedBridge:
+        """This bridge equation for newer data (as known on ``as_of``, a day, when given). With ``refit=False`` (frozen
+        parameters) it is this fit itself: a bridge equation's nowcasts take the data as arguments, so its coefficients
+        are held by nowcasting with it; the autoregressions (or VAR) that fill the missing months are estimated on the
+        data each nowcast is given, as part of reading them. ``refit=True``: a new fit of the same specification on the
+        data (``spec.fit``); this one is unchanged."""
+        if not refit:
+            return self
+        low, high = updated_data(low, high, as_of)
+        return self.spec.fit(low, high)
 
     @property
     def params(self) -> Any:
@@ -1413,6 +1453,13 @@ class FittedDynamicFactor(BackendResult):
     masked: pd.DataFrame | None = None  # the values set to missing (series, period, value, reason); None: no mask or outlier rule
 
     needs_backend: ClassVar[bool] = True  # nowcasts and news call statsmodels' DynamicFactorMQResults: kept when pickled; projects recompute it
+    update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see UPDATE_POLICIES
+
+    @property
+    def parameter_fingerprint(self) -> str:
+        """A short hash of the estimated parameters (loadings, factor VAR, idiosyncratic terms): the same after
+        ``update`` with frozen parameters, different after a refit."""
+        return parameter_fingerprint(pd.Series(np.asarray(self.result.params, float), index=[str(n) for n in self.result.model.param_names]))
 
     @property
     def backend_result(self) -> Any:
@@ -1505,10 +1552,17 @@ class FittedDynamicFactor(BackendResult):
         return NowcastDensity(variable, frame["forecast"].rename(variable), frame["se"], coverage, source,
                               density_provenance(self, source, coverage))
 
-    def update(self, low: Dataset | None, high: Dataset) -> FittedDynamicFactor:
-        """The same model (parameters unchanged) on newer data: for nowcasts as new figures arrive, and for news."""
+    def update(self, low: Dataset | None, high: Dataset, *, as_of: Any = None, refit: bool = False) -> FittedDynamicFactor:
+        """The same model (parameters unchanged) on newer data: for nowcasts as new figures arrive, and for news. The
+        Kalman filter and smoother run on the new data, so the state (the factors) and the nowcasts move while the
+        parameters, and ``parameter_fingerprint``, stay as estimated; the provenance records the new data's sample,
+        fingerprint and cut-off. ``as_of``: the data as known on that day (``Dataset.as_of``). ``refit=True``: a new fit
+        of the same specification on the data instead (``spec.fit``); this one is unchanged either way."""
         from ._capture import capture
 
+        low, high = updated_data(low, high, as_of)
+        if refit:
+            return self.spec.fit(low, high)
         month, quarter, masked, burn = self.spec._inputs(low, high)
         with capture() as caught, statsmodels_adapter.ADAPTER.run(self.spec.adapter_spec) as run:
             result = run.call("apply", self.result.apply, month, endog_quarterly=quarter)

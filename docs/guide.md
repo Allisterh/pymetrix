@@ -638,6 +638,15 @@ pp = contributions_to_growth(values, prices, method="annual-overlap", year_start
 
 In the dialog it is **Year starts in**, under Advanced. January, the default, is the calendar year.
 
+**Compiling official statistics, and SDMX output.** The plugin pymetrix-official-stats (`pip install
+"pymetrix[official-stats]"`, not in `[all]`) compiles price indices and quarterly national accounts rounds (benchmarking
+by Denton or Cholette-Dagum, and reconciliation with control totals, as in the IMF QNA Manual). With its `[sdmx]`
+extra (pysdmx), `pymetrix_official_stats.sdmx` takes an office's own SDMX data structure and code lists
+(`read_structure`), turns a compiled index into SDMX's long form (`sdmx_frame`), checks it against the structure
+(`validate`) and writes SDMX-CSV 1.0 or 2.0 or SDMX-ML 2.1 or 3.0 for transmission (`write_sdmx`). It is in code only
+for now; the [plugin's README](../packages/pymetrix-official-stats/README.md) has a worked example. Core pymetrix reads
+SDMX (`sdmx://`) and writes none.
+
 ### Samples
 
 ```python
@@ -699,8 +708,31 @@ the same for each of several series.
 
 **An empty dataset.** `Dataset.empty("Q", "1990Q1", "2030Q4")` (**File → New dataset…**; EViews' `wfcreate q 1990q1
 2030q4`) has every period from the first to the last and no series; its time axis is named `time`. The frequency is
-`Y`, `Q`, `M`, `W` or `D` (`Y-JUN` for a July-June year; `A` reads as `Y`). Fill it with `with_series`, or type
-values in with the spreadsheet. The step is recorded, so the script and the project rebuild it.
+`Y`, `Q`, `M`, `W` or `D` (`Y-JUN`, `Y-MAR` or `Y-SEP` for fiscal years from July, April or October; `A` reads as
+`Y`). Fill it with `with_series`, or type values in with the spreadsheet. The step is recorded, so the script and the
+project rebuild it.
+
+**Fiscal years.** Read a column of fiscal years at their frequency: `Y-JUN` (July to June: Australia, New Zealand's
+government, Pakistan), `Y-MAR` (April to March: India, Japan, the UK's government, Canada) or `Y-SEP` (October to
+September: the US federal government). A label that names both calendar years is read as written: `2022-23`,
+`2022/23`, `2022/2023` and `FY2022/23` are all the year from 2022 into 2023. A plain year is ambiguous, and sources
+differ:
+
+- pymetrix, like pandas, names a fiscal year by the calendar year it **ends** in: `Y-MAR` 2023 is April 2022 to March
+  2023. This is the default.
+- The IMF's databases name a fiscal year that ends by June by the year it **starts** in (India's April 2023 to March
+  2024 is 2023 in the WEO), and one that ends later by the year it ends in. For such a file give
+  `fiscal_label="start"`:
+
+```python
+imf = Dataset.read("weo_india.csv", time="year", freq="Y-MAR", fiscal_label="start")   # 2023 is April 2023 - March 2024
+abs_ = Dataset.read("abs.csv", time="year", freq="Y-JUN")                             # 2022-23 is July 2022 - June 2023
+```
+
+Read the wrong way, every value lands a year early or late, and nothing else looks wrong: check the source's notes.
+In **File → Load data…**, Fiscal years named by appears for the fiscal frequencies; the choice is kept in the recorded
+call and in the load's notes (`meta.extra["loads"]`). Labels such as `2022-23` at calendar years (`Y`) are refused,
+naming the fiscal frequencies, rather than read as months.
 
 **Data with no dates.** `Dataset.from_frame(df, start="1990Q1", freq="Q")` dates a frame that has no time column (row
 numbers, or a plain integer index, which is dropped) one period per row from 1990Q1, as R's `ts(x, start = c(1990,
@@ -852,7 +884,10 @@ ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
-(a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
+(a rolling window) instead of all of them. With the vintages, `outcomes=` chooses the release the forecasts are
+scored against, as for stored rounds: `"first"` (each period's first release among the origins' data), `"latest"`
+(the data, as by default) or `k` (its k-th release); a target whose release is not in the vintages, such as one after
+the last origin, is not scored (the dialog's **Score against** under Advanced settings). The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
@@ -972,7 +1007,13 @@ from `bt.samples`) gives the rows each origin's refit was estimated on, a differ
 kept from the fit (inherited from the dataset's active sample, or overridden by the fit's own span) and the window.
 
 Combination weights (equal, inverse MSE, or regression weights summing to one) are
-estimated in real time: at each origin only from outcomes known by then. With
+estimated in real time: at each origin only from outcomes known by then. For backtests whose origins are periods, a
+target's outcome is known once the origin has reached it. For nowcast backtests (`NowcastBacktest.as_backtest()`),
+whose origins are days, an outcome counts as known from the day after the end of the period `publication_lag` periods
+after its target: with the default 1, a quarter's outcome once the next quarter has ended
+(`combine_forecasts({"dfm": dfm_bt.as_backtest(), "bridge": bridge_bt.as_backtest()}, publication_lag=2)` waits a
+quarter more; in Forecast → Evaluate → Combine forecasts…, the advanced **Publication lag**, shown when a backtest
+chosen has days as origins). With
 non-negative weights the combination's density is the linear pool of the members'
 densities. The tests are also functions in `pymetrix.stats` for any forecasts
 (`mincer_zarnowitz`, `encompassing`, `giacomini_white`, `clark_west`, `christoffersen`,
@@ -1611,6 +1652,8 @@ service."). Most of the group's tree is pymetrix's own list, so browsing and sea
 Short-term Funding Monitor datasets and eleven of the Bank of Japan's databases are listed from their APIs, and
 searched with the Source facet set to them. Auction results have one value on each auction's date, none between.
 The Bank of Japan's daily series come with every calendar day: days with no value in any series read are left out.
+Its fiscal-year series (the Tankan's `ANNUAL(MAR)`) are April-to-March years labelled by the year they end, as pandas
+labels them: the Bank's FY2023 (April 2023 to March 2024) appears as 2024, and the variable's description says so.
 
 ### Emerging markets
 
@@ -2220,6 +2263,26 @@ paths = Paths.from_draws({"total": d_total, "A": d_a, "AA": d_aa, "AB": d_ab, "B
 coherent = reconcile_paths(paths, c, covariance="shrink", fixed="total")   # the total's draws kept
 ```
 
+**Fiscal years and other aggregates of paths.** `aggregate_paths(paths, "Y-JUN", rules)` (or `paths.aggregate(...)`)
+aggregates each draw to a lower frequency before anything is summarised, so its quantiles are of annual values, not
+sums of quarterly quantiles. The rules are yours: `"sum"` for a flow, `"average"` for a rate or index, `"last"` for a
+closing stock, `"first"` for an opening one. The coverage table (`agg.coverage`, `agg.to_frame("coverage")`) gives, for
+each series and year, the quarters that made it, how many were needed, how many were actual and how many forecast
+(`actual=` the last actual quarter) and a status: complete, actual, forecast, mixed, partial, unavailable. A year the
+paths cover only in part is refused unless `partial="drop"` (left out) or `partial="keep"` (kept as missing); a value
+missing within the paths (a closing debt not yet known) leaves that draw's year missing, never filled from an earlier
+quarter; a year boundary inside a quarter (a year ending in February from calendar quarters) is refused. Draw labels
+given to `Paths.from_draws` are kept. When fixed series cannot meet a hard total, `reconcile` names the rows that
+cannot all hold and the fixed series in them, and an infeasible bound by its series, side and periods; both errors
+carry a `code` and `details` for a program to read.
+
+```python
+agg = aggregate_paths(coherent, "Y-JUN", {"revenue": "sum", "spending": "sum", "debt": "last"}, actual="2025Q4",
+                      ratios={"debt to revenue": ("debt", "revenue")})
+agg.coverage                         # by series and fiscal year: quarters used, actual, forecast, status
+agg.quantiles([0.05, 0.5, 0.95])     # of each draw's fiscal-year value
+```
+
 **Joint estimation.** `JointDisaggregation` estimates the components together (Di Fonzo 1990; Proietti 2011): each
 is `y_i = X_i b_i + u_i`, the residuals correlated across components (`Sigma`) with a common time process
 (`fernandez`, Proietti's seemingly unrelated random walks; `chow-lin`, AR(1) with one rho; `white-noise`, Di Fonzo's
@@ -2620,6 +2683,18 @@ tables = read_vintages(["GDPC1", "PAYEMS"], refresh=True)   # several series; as
 rgdp = read_vintages("philly://ROUTPUT")      # the Philadelphia Fed's Real-Time Data Set for Macroeconomists (no key)
 emp = read_vintages("philly://EMPLOY?vintages=monthly")     # its monthly vintages
 Dataset.read("philly://ROUTPUT?vintage=1998Q4")             # one vintage (dated 15 November 1998); none: the latest
+ea = read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")       # the ECB's Real-Time Database: euro area real GDP (no key)
+Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")  # the vintage in force that day; none: the latest
+us = read_vintages("oecd-rev://USA.Q.B1GQ_Q")               # the OECD's revisions database: monthly editions since 1999
+Dataset.read("oecd-rev://DEU.M.CP?vintage=2009-03-31")      # the edition in force that day (March 2009's)
+de = read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")      # the Bundesbank's real-time data: German real GDP (no key)
+Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")  # the vintage in force that day; none: the latest
+uk = read_vintages("ons-rt://ABMI")                         # the ONS's revisions triangle: UK quarterly GDP growth
+Dataset.read("ons-rt://MGDP?vintage=2020-06-30")            # monthly GDP growth as published in June 2020
+ca = read_vintages("boc-rt://GDP")                          # the Bank of Canada's real-time data: Canada's real GDP
+Dataset.read("boc-rt://PCPI?vintage=2009-03-31")            # the CPI as the Bank's staff had it in 2009Q1
+sc = read_vintages("statcan-rt://GDP")                      # Statistics Canada's GDP vintages: every release since 2012
+Dataset.read("statcan-rt://GDP_MONTHLY?vintage=2020-06-30") # monthly GDP as released on 30 June 2020
 vintage_cache_info()                          # the copies kept (pymetrix.vintages): series, window, fetched, size
 clear_vintage_cache(older_than=30)            # forget copies over 30 days old (series="GDPC1": one series')
 configure_vintage_cache(max_mb=200)           # a size limit for the session, the oldest copies going first
@@ -2633,6 +2708,11 @@ panel = apply_tcodes(panel, read_tcodes("fred-md.csv"))   # FRED-MD transformati
 st = stationarity_table(levels, log=True)                  # or choose them from the untransformed panel: ADF and KPSS by series and differences (Test → Stationarity table…)
 st.codes(); panel = st.apply(levels)                       # keep the codes in the script, so later runs transform the same way
 ```
+
+`stationarity_table` tests each series at its level and at up to `max_diff` differences and takes the fewest at which
+`rule=` holds: `"kpss"` (the default: KPSS does not reject, the rule of R's `forecast::ndiffs` and of IMFNow), `"adf"`
+(ADF rejects) or `"both"`. ADF's lags are chosen by AIC; KPSS's are ndiffs's, trunc(3 sqrt(n) / 13) Bartlett lags on
+the n periods tested, so its decisions match ndiffs's (`data.test("kpss", ...)` keeps statsmodels' automatic lags).
 
 A factor model's `mask` sets chosen periods to missing before EM (a range for every series, a list of periods, or a
 dict per series; a quarter is masked when any of its months is), and `outliers=k` sets values more than k
@@ -2664,6 +2744,108 @@ compare growth rates, `transform("400*dlog")`, across vintages rather than level
 attributing the Federal Reserve Bank of Philadelphia); the workbook is cached by ALFRED's rules and listed and cleared
 with them (`clear_vintage_cache(series="philly://ROUTPUT")`). `Dataset.read("philly://ROUTPUT?vintage=1998Q4")` reads
 one vintage (a label, a monthly one such as 2020M4, or a date: the vintage in force that day), without one the latest.
+`read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E")` reads the ECB's Real-Time Database for the euro area (RTD;
+Giannone, Henry, Lalik and Modugno 2012), with no key, into the same `VintageTable`: the euro area's national accounts,
+prices, labour market, money and survey series as published since January 2001 (and a few for the United States and
+Japan). A series is named by its key in the ECB's `RTD` dataflow, five codes (frequency, area, adjustment, the RTD's
+concept, denomination): `Q.S0.S.G_GDPM_TO_C.E` is euro area GDP in chain-linked volumes, seasonally and working-day
+adjusted; **Data → Get data…** lists them under SDMX, ECB, the dataflow RTD. The ECB's data service gives every version
+of each observation (`includeHistory=true`), with the time it was published and, for a value withdrawn, the time it
+was deleted; each period's value in a vintage is the last version published by that day (none if deleted since), so a
+publication that restated only some periods leaves the others as they were. The table's columns are the days of those
+publications (the ECB gives the time in UTC); euro area GDP has about 210 vintages, its 1991-1994 quarters dropped in
+2005, published again in 2006 and dropped for good in 2007. The ECB sends a series' whole history in one answer, which
+can take up to a minute (a request is given up after 60 seconds: try again if it times out); it is cached for a day by ALFRED's rules, with the series' units (`units`) and the ECB's terms
+(`license`). `Dataset.read("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E?vintage=2020-01-31")` reads the vintage in force on a day
+(`vintage=` does the same), without one the latest. The data are the European Central Bank's, used under the ECB's
+copyright terms, which allow free use provided the data are reproduced accurately, the ECB is cited as the source and
+any change (a growth rate, a seasonal adjustment) is stated; each series' source line and the dataset's
+`meta.license` say so.
+`read_vintages("oecd-rev://USA.Q.B1GQ_Q")` reads the OECD's revisions database (short-term economic statistics
+revisions, formerly the MEI original release data and revisions database), with no key: every monthly edition since
+February 1999 of GDP and its expenditure components, the GDP deflator, industrial production, retail trade, the
+composite leading indicator, consumer prices, unemployment, employment, earnings, unit labour costs, M3, the current
+account and merchandise trade, for the OECD's members and some other economies (`pymetrix.ext.oecd_rev.MEASURES`). A
+series is named by its key in the OECD's dataflow `DSD_STES_REVISIONS@DF_STES_REVISIONS` without the edition: area,
+frequency and measure, then the unit and activity where the measure has several (`USA.Q.B1GQ_Q` is US GDP in volume;
+a key naming several series is refused with their full keys). Each edition is a whole snapshot, so a vintage is the
+series in that edition. The OECD names an edition by its month only, so its vintage is dated the last day of that
+month, the first day it is sure to have been out: a real-time backtest then never uses an edition early, at the cost
+of using it up to a few weeks late (this month's edition, read before the month ends, is dated the day it was read).
+Indexes are on each edition's own base year. All the editions come in one answer of a few seconds, cached for a day
+with the units and the OECD's terms; `Dataset.read("oecd-rev://USA.Q.B1GQ_Q?vintage=2009-03-31")` reads the edition
+in force on a day. It is also the way to vintages for countries without a real-time database of their own that
+pymetrix reads: Japan's GDP is `oecd-rev://JPN.Q.B1GQ_Q` (the Bank of Japan publishes none; its statistics are
+current figures only). The data are the OECD's, used under the OECD's terms and conditions with the OECD named as the
+source; each series' source line and the dataset's `meta.license` say so.
+`read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I")` reads the Deutsche Bundesbank's real-time data for Germany (its
+dataflow `BBKRT`), with no key, into the same `VintageTable`: Germany's national accounts, industrial production,
+orders and turnover, labour market and price series as published, many from 1995. A series is named by its key in
+BBKRT without the release, eight codes (frequency, area, adjustment, account system, the indicator's category and
+identifier, price basis, calculation basis): `Q.DE.Y.A.AG1.CA010.A.I` is GDP, price-adjusted, an index, calendar and
+seasonally adjusted (`Q.DE.N...` unadjusted); `M.DE.Y.I.IP1.AA020.C.I` is production in industry. The address is named
+as `ecb-rtd://` is, the agency and its real-time dataflow (BBKRT: BBK and RT). In BBKRT each vintage is a series of its
+own, three more key codes naming the day it was published (`...A.I.2026.09.30`); the table's columns are those days,
+each the series exactly as the Bundesbank gives it for that day, nothing carried from one vintage to the next. Two
+things to know: the vintages to about 2005 cover a moving window of recent years only (that of September 1995 has GDP
+from 1992), so a period outside one is missing from it rather than withdrawn; and the index base or currency changes
+with the vintages (GDP: 1991=100 to 2020=100, DEM to EUR), so compare growth rates across vintages, not levels. The
+table's `units` are the latest vintage's and its source lists when they changed. Before about 2000 the Bundesbank did
+not record a release's day (it codes the day 40, "exact date unknown", or 41, the month's first such release): such a
+vintage is dated the first day of the next month, where the Bundesbank's own `endVintage` puts it, so it is never
+used before it was published. German real GDP has 115 vintages since May 2005, production in industry 382 since June
+1995; the answer is a second or a few, cached for a day by ALFRED's rules, with the Bundesbank's terms (`license`).
+`Dataset.read("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I?vintage=2020-01-31")` reads the vintage in force on a day (one vintage
+asked for, `endVintage` and `lastNVintages=1`), without one the latest; the release as the Bundesbank codes it is
+kept in the variable's `extra` (`bbk_release`). The data are the Deutsche Bundesbank's, used under the Bundesbank's
+terms of use with the Bundesbank named as the source; each series' source line and the dataset's `meta.license` say so.
+`read_vintages("ons-rt://ABMI")` reads the ONS's revisions triangle for UK GDP, with no key: quarter-on-quarter growth
+of GDP in chained volume measures (ABMI) as published every month since 1992. `ons-rt://ABMI_ANNUAL` is the annual
+growth, `ons-rt://MGDP` monthly GDP's growth on the previous month and `ons-rt://MGDP_3M` its growth of three months
+on the three before, both since the first monthly estimate in July 2018. The ONS's other triangles are read the same
+way, by the names in `pymetrix.ext.ons_rt.TRIANGLES` (57 in all): GDP per head (IHXW), nominal GDP (YBGB), the
+expenditure components (household spending ABJR, government NMRY, investment NPQT, exports IKBK, imports IKBL and
+others; CAFU, inventories, in £ million), the income components (compensation of employees DTWM and others), business
+investment (KG7P), the balance of payments (CA_BALANCE, TIG_CREDITS and so on, in £ million), production (IOP and
+IOP_3M), manufacturing and services (IOS), the unemployment and employment rates and the claimant count, average
+weekly earnings' growth (AWE_TOTAL, AWE_REGULAR and their real counterparts) and migration (MIGRATION_IN, _OUT,
+_NET, year-ending estimates by quarter). Triangles of one dataset share a workbook, fetched once for ten minutes. The ONS
+publishes each triangle in editions, one per release, and the latest holds every vintage, so pymetrix finds it from
+the dataset's page and reads its workbook (a zip of workbooks; openpyxl, `pymetrix[excel]`). A vintage is a row of
+the triangle, named by the month it was published; the ONS gives no day, so it is dated the last day of that month, as
+the OECD's editions are. The values are as the ONS rounds them (GDP's growth to one decimal), each triangle's units given; the
+triangles' summary rows, revisions and significance tests are left out, since `revision_analysis` gives them. Cached
+for a day with the edition read; `Dataset.read("ons-rt://ABMI?vintage=2009-01-31")` reads the vintage in force on a day.
+The data are the Office for National Statistics', Crown copyright published under the Open Government Licence v3.0,
+which allows reuse, commercial or not, with the source acknowledged; each series' source line and the dataset's
+`meta.license` say so.
+`read_vintages("boc-rt://GDP")` reads the Bank of Canada's real-time data, with no key: after each quarterly release
+of the national accounts the Bank's staff project the economy, and each projection keeps the historical data they had
+then (its Staff Economic Projections database, published through Valet a year at a time with a five-year lag). The 22
+variables (`pymetrix.ext.boc_rt.VARIABLES`) are real and nominal GDP and its components, their deflators, the output
+gap, the CPI and core CPI, the unemployment rate, the US dollar exchange rate and the policy and five-year bond rates,
+each from its first projection (GDP 1986Q4, the CPI 1973Q3) to 2019Q4. A projection's periods before its quarter are
+its vintage and its forecasts are left out; the Bank names it by its quarter, prepared around the quarter's end, so it
+is dated the quarter's last day (2009Q2's, with history to 2009Q1, on 2009-06-30). The values are the staff's, which
+may differ slightly from Statistics Canada's releases: levels in millions of dollars at annual rates, deflators and
+indexes on each vintage's base, rates as fractions (0.056 is 5.6 percent). Cached for a day;
+`Dataset.read("boc-rt://GDP?vintage=2009-06-30")` reads the vintage in force on a day.
+The data are the Bank of Canada's staff projections, released once a year with a five-year lag (so the vintages end in
+2019Q4), used under the Bank's terms of use, which allow free use with the Bank named as the source, changes indicated
+and no endorsement implied; each series' source line and the dataset's `meta.license` say so.
+`read_vintages("statcan-rt://GDP")` reads Statistics Canada's GDP vintages, with no key: its tables of every release,
+36-10-0431-01 (expenditure-based GDP and its components, quarterly, since 30 November 2012), 36-10-0430-01
+(income-based, the same releases) and 36-10-0491-01 (monthly GDP at basic prices by industry, since 3 March 2015).
+Each release is a vintage, dated the day it came out (StatCan names it so). `pymetrix.ext.statcan_rt.SERIES` names
+the usual series (GDP, GDP_NOMINAL, HOUSEHOLD_CONSUMPTION, INVESTMENT, EXPORTS, GDP_INCOME, COMPENSATION, GDP_MONTHLY,
+INDUSTRIAL_PRODUCTION and others); any series of the three tables is read by its table and its coordinate without the
+release, the members' numbers in the order of the table's dimensions (`statcan-rt://36100431/1.1.1.10`, gross fixed
+capital formation in chained dollars, SAAR; read under the name `statcan_36100431_1_1_1_10`). Values in chained
+dollars are on each release's base year (2007, 2012, then 2017), as published. Two requests (the table's description,
+then every release at once), cached for a day; `Dataset.read("statcan-rt://GDP?vintage=2020-06-30")` reads the
+release in force on a day. The data are Statistics Canada's, used under the Statistics Canada Open Licence, which
+allows use, reproduction and sale provided the data are reproduced accurately, no endorsement is implied and the
+source is acknowledged; each series' source line and the dataset's `meta.license` say so.
 `vintage_cache_info()` lists the copies kept, `clear_vintage_cache(older_than=, series=)` forgets them and
 `configure_vintage_cache(max_mb=)` keeps the cache under a size limit for the session (none by default). A `VintageTable` gives each period's first, k-th and latest
 release; with `vintages=` a backtest uses on each day the vintage in force then, recomputing series derived from
@@ -2674,7 +2856,7 @@ of their vintages; a quarter without that release is not scored.
 
 In the app: **Masked periods** under Advanced in the bridge, MIDAS and factor model dialogs; **Data → Real-time
 data → Vintages from ALFRED…** (`read_vintages`; the FRED API key from `FRED_API_KEY` or Data → Get data…,
-never in the step's code), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
+never in the step's code; a `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://`, `boc-rt://` or `statcan-rt://` address instead of a FRED ID needs no key), **Revision analysis…** (`revision_analysis`, also Next ▸ from a vintage table) and
 **Release calendar…**, from a table, FRED, rules or vintages as **Source** says (`ReleaseCalendar.from_table`,
 `from_fred`, `from_rules`, `from_vintages`); **Data → Transform → Apply transformation codes…**
 (`apply_tcodes`, from series=code pairs or a FRED-MD file).
@@ -3101,6 +3283,20 @@ fig = (data.plot(["c", "i"])
 - **Checking:** each value is checked by matplotlib when it is set, so `linestyle="dottted"` fails at once, with
   matplotlib's own suggestion.
 - **The data:** styling never changes what is plotted (`fig.data()` is the same).
+
+**The numbers behind a chart.** The principal charts (the surveillance heat map, fan charts, at risk, temporal
+disaggregation, a debt path) give their numbers, unrounded and labelled, without drawing anything:
+
+```python
+gar = at_risk(data, "gy", ["gc", "gy"], horizons=(1, 4))
+plot_kinds(gar)                            # {'distribution': 'plot', 'term_structure': 'plot_term_structure'}
+gar.plot_data("distribution").data         # every series drawn, side by side, by period
+plot_data(gar, "term_structure").to_frame()   # long form, one row per value with its panel, label, role and units
+```
+
+A result saved with `save_result` keeps each chart's data, so `load_result(path).plot_data(kind)` gives the same
+values. The page [The numbers behind the charts](chart-data.md) maps each chart to its accessors (help topic *The
+numbers behind a chart*).
 
 **In the app:** a figure's **Edit… → Style** opens **Figure style**, with tabs for a series, the axes, the legend
 and the size. Each change is recorded as the chain of calls above.
@@ -3546,9 +3742,11 @@ the latest period's mode at a value (a scenario's central path).
 `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (at least the horizon) and
 refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` give percentile bands. `gar.backtest(data,
 ("2005Q1", "2019Q4"))` refits at each origin on what was known then (or a rolling `window=`) and scores each predictive
-distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
-the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
-tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
+distribution like any density forecast (CRPS, log score, PIT); `bt.quantile_hits()` tests each quantile's hits
+(Kupiec's test of their share and Engle and Manganelli's dynamic quantile test, `kupiec` and `dynamic_quantile` in
+pymetrix.stats), by horizon. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
+tail for unemployment and both tails for inflation), **Estimate → VARs and local projections → At-risk backtest…**,
+whose window has the **Hit tests**, and **Forecast → Evaluate → Quantile hit tests…** to choose the quantiles and lags.
 
 On a panel (`Dataset` of kind "panel", countries by quarter), the coefficients are common and each entity has its own
 intercept at each quantile. `fixed_effects="dummies"` (the default) puts a dummy per entity in one linear programme;
@@ -3558,6 +3756,103 @@ entity's mean effect first and assumes the effects shift location alone (Canay).
 entity) and `gar.fixed_effects(4)`. The bootstrap draws the same blocks of periods for every entity. Fitting the
 distributions costs about a tenth of a second per entity and period; `workers=4` spreads the entities over four
 processes with the same numbers. The dialog's Fixed effects and Penalty are under Advanced.
+
+`gar.contributions(4)` splits each period's tail quantile (the 5% one by default; `quantile=` for another) into each
+regressor's coefficient times its value beside the intercept (on a panel, `entity=` and its fixed effect), summing to
+the regression's prediction; `centred=True` measures each regressor from its mean, and `gar.plot_contributions(4)`
+draws the bars (the window's Contributions tabs).
+
+### Scenarios
+
+```python
+tight = gar.scenario(shift={"nfci": 1.0})                     # the latest period, conditions a standard deviation tighter
+tight.risk(); tight.change(); tight.plot(4)                   # measures by horizon, less the baseline, the two densities
+gar.scenario(scale={"price_of_risk": 0.5})                    # the IMF tool's X(1 + s)
+gar.scenario(set={"nfci": round_path}, period="2025Q1")       # another model's path, read at the period
+gar.scenario(shift={"nfci": 1.0}, covariance="sample", draws=200)   # correlated shocks: a mixture of the draws' fits
+s = gar.scenarios({"tight": {"shift": {"nfci": 1}}, "easy": {"shift": {"nfci": -1}}})
+s.impact(["lower at risk", "P(< 0)"]); s.plot_densities(4)
+```
+
+A scenario holds the quantile regressions' coefficients and moves the conditions at one period: each regressor becomes
+(`set` or its value) * (1 + `scale`) + `shift`, a number, `{horizon: value}` or a series read at the period. Each
+horizon's quantiles move by the coefficients times the change and the distribution is fitted to them again (`mode=`
+holds its mode); with nothing moved it is the model's own prediction. `covariance=` (a matrix, standard deviations by
+name, or "sample") and `draws=` add correlated shocks around the scenario: each draw is fitted, and the scenario's
+distribution is their equal-weight mixture (`pymetrix.stats.predictive.Mixture`, whose quantiles, tail means and
+moments are computed from a tabulated distribution function). `risk()` gives the median, both at-risk quantiles, the
+shortfall and longrise, the mean and P(< `below`) by horizon. `scenarios` puts several into a `ScenarioSet` with a
+"baseline" (nothing moved) unless one is named, so `impact`, `deviations` and the policy brief work as for a model's
+scenarios, and its Densities tabs overlay the distributions. In the app: **Estimate → VARs and local projections →
+At-risk scenarios…** (Next ▸ from an at-risk result), scenarios typed as `tight: nfci + 1; imf: nfci * 1.5; held:
+nfci = 0`.
+
+### Benchmarks and Bayesian quantile regression
+
+```python
+model = gar.backtest(data, ("2005Q1", "2019Q4"))
+garch = gar.benchmark(data, ("2005Q1", "2019Q4"))                    # location-scale regression, skewed-t GARCH errors
+bvar = gar.benchmark(data, ("2005Q1", "2019Q4"), kind="bvar-sv", lags=2)   # a BVAR with stochastic volatility
+model.compare(garch, "g", 1, loss="quantile", tau=0.05)               # the 5% quantile's tick loss: the lower tail
+model.compare(bvar, "g", 4, loss="crps"); garch.density_accuracy()
+gb = at_risk(data, "g", ["nfci"], bayes=True)                          # Bayesian quantile regressions: posterior bands
+gb.bands(4); gb.risk_bands(4)
+```
+
+`benchmark` forecasts the model's target, at its horizons, from the same predictors by another model, backtested as
+`backtest` is (expanding or rolling, re-estimated at each origin). `kind="garch"` regresses the target on the
+predictors with GARCH(`arch`, `garch`) errors (`asym` GJR terms; `dist` Hansen's skewed t by default), so only the
+mean and scale move; the origin's target is h rows past the last known error, so the variance recursion is run on and
+the errors drawn (`draws`, 2,000). `kind="bvar-sv"` is `BVARSV([outcome, *predictors], lags)` re-estimated by its
+Gibbs sampler at each origin (`draws`, `burn`; seconds per origin), its predictive distribution from paths simulated
+with the volatilities carried on along their random walks (`FittedBVARSV.predictive_draws`, `predictive`). Each row
+keeps its distribution (`pymetrix.stats.predictive.Empirical`: quantiles, shortfall, CRPS and PIT of the draws, a
+kernel density for the log score). `Backtest.losses` and `compare` take `loss="quantile"` with `tau`: the tick loss of
+each forecast's `tau` quantile.
+
+`bayes=True` (or `bayes=BayesQuantile(draws=, burn=, chains=, prior_sd=, seed=)`) estimates each quantile regression by
+`BayesQuantile`, Kozumi and Kobayashi's Gibbs sampler for the asymmetric Laplace likelihood with bayesQR's prior
+(coefficients N(0, 100), sigma IG(0.01, 0.01)); the coefficients are the posterior means and `bands`,
+`coefficient_bands` and `risk_bands` use up to 1,000 posterior draws instead of a bootstrap. The asymmetric Laplace is a
+working likelihood: the bands are Bayesian under it, not frequentist intervals. `BayesQuantile` is also a method of
+any linear equation: `Equation("y ~ x").fit(data, method=BayesQuantile(q=0.05))`. In the app: **Estimate → VARs and
+local projections → At-risk benchmark…**, and **Bayesian quantile regressions** under Advanced in **At risk…**.
+
+### Financial conditions indices
+
+```python
+fci = partitions(panel, {"price_of_risk": ["corp_spread", "bank_spread", "equity_vol"], "leverage": ["credit_gap", "house_gap"]},
+                 sign={"price_of_risk": "corp_spread", "leverage": "credit_gap"})
+fci.indices; fci.loadings; fci.explained; fci.observed     # each group's index, its weights, its share, the series behind it
+data = fci.add_to(panel)                                    # the indices as series, for at_risk
+world = global_index(data, "price_of_risk")                 # the first component across the entities: a Global FCI
+```
+
+Each group of indicators becomes one index, its first principal component of the standardized series, scaled to mean 0
+and standard deviation 1: the IMF's partitions. Series that start late or end early are filled by the EM algorithm for
+principal components (Stock and Watson 2002; statsmodels' `PCA(missing="fill-em")` is the same), so an index covers
+every period with any of its series, and `observed` counts the series behind each one (`fill="balanced"` keeps only
+complete periods). `sign` names the series each index rises with ("-name": falls with it); without it the largest
+loading is positive. On a panel each entity's groups are reduced on its own data, and a series an entity lacks is left
+out of its groups (`dropped`). `global_index(data, variable)` takes the first component of one series across a panel's
+entities, signed so the loadings sum to a positive number. In the app: **Estimate → Factors → Financial conditions
+indices…** and **Global index…**, then **Data → Add results to dataset…** (items `index:<group>`). An NFCI-style
+dynamic factor index is `DynamicFactor(monthly=[...], factors=1, full_sample=True).fit(None, monthly)`; the task page
+*Build a financial conditions index* has it, with the adjusted form purged of current activity and inflation.
+
+```python
+fci = partitions(data, groups, method="lda", outcome="gdp")    # weights that separate low growth a year ahead
+fci.classes                                                     # each group's threshold, and the periods low and fitted
+```
+
+`method="lda"` is the IMF's supervised reduction, as its growth-at-risk tool fits it (the technical appendix to WP
+19/36): a period is low when the outcome's annualized compound growth over the next `horizon` periods (4) is below its
+`cutoff` quantile (0.3), each entity's own on a panel, and each index is the group's first linear discriminant of the
+standardized series between the two classes, rising towards the low periods unless `sign` says otherwise.
+`growth="given"` takes the outcome as it is, `horizon` periods ahead. The weights are fitted where the outcome is
+known; the index covers every period, the last `horizon` included. `explained` then holds each index's separation,
+the share of its variance between the classes. The outcome chose the weights, so judge an LDA index by
+`AtRisk.backtest` rather than by its fit.
 
 ## Bayesian single equations
 
@@ -3764,6 +4059,75 @@ tf_interval(eq, card, "educ", ["nearc4"], cov="white")   # without a fit: F 36.9
   instruments; the window's Weak-IV robust tab always; **Test → Weak-instrument tests…** (Anderson-Rubin or
   conditional LR, a test or the set, or the tF interval, "as fitted" covariance by default); LP-IV's
   `weak_iv_robust()` table and tab, a set (and, with one instrument, a tF interval) at each horizon.
+
+## Reverse stress tests and feedback
+
+A reverse stress test finds the least severe shocks that bring an outcome to an adverse level. `evaluate` is any
+model, written as a function from shocks by name to one number; the rules particular to an institution stay in it.
+
+```python
+def loss(shocks):                                    # your model: shocks in, an outcome out
+    return bank_loss(shocks["gdp"], shocks["rates"])
+
+rs = reverse_stress(loss, threshold=-5.0, instruments=["gdp", "rates"], bounds={"rates": (0, 3)}, starts=8, seed=1)
+rs.status                    # "found", "unreachable" (not within the bounds) or "failed" (a numerical problem)
+rs.shocks, rs.outcome        # the least severe shocks found, and the outcome they give
+rs.binding                   # the bounds the solution sits on: (("rates", "upper"),)
+rs.starts_table              # every start: where it ended, its severity and outcome, whether it reached the threshold
+```
+
+`side` is `"below"` (the outcome at most the threshold, the default), `"above"` or `"equal"`. Severity is the weighted
+sum of squared moves from `baseline` (`metric="norm"`, `weights=`), the moves' Mahalanobis distance under
+`covariance` (`metric="mahalanobis"`: the plausibility ranking of Breuer and others, 2009), or a function of the
+shocks. **A severity is not a probability**: it ranks scenarios, and says nothing of how likely the outcome is. The
+search is local: each start is solved by SLSQP and the least severe solution that reaches the threshold is reported,
+with how many starts found it; it is never called the global optimum. When no start reaches the threshold, the outcome
+is pushed as far towards it as the bounds allow: if it still falls short the status is `"unreachable"`, with the
+closest outcome; if that push fails the status is `"failed"`, with the optimiser's messages.
+
+**Feedback.** `iterate_feedback(step, initial, damping=0.5, tol=1e-8, max_iter=200)` iterates
+`x = (1 - damping) * step(x) + damping * x` (a number, an array, a `{name: value}` mapping or a Series) to its fixed
+point, keeping the largest change at each round in `trace`. A run that reaches `max_iter`, or whose state stops being
+finite, is marked not converged (`converged`, `status`, `message`) and keeps the state it reached; `feedback=False` is
+the first round only, `step(initial)`. Put the iteration inside `evaluate` and the baseline and the stressed outcome
+follow the same rule:
+
+```python
+def loss(shocks, feedback=True):
+    first = -2.0 * shocks["gdp"]                                           # the first-round loss
+    return iterate_feedback(lambda x: first + 0.5 * x, 0.0, feedback=feedback).state
+
+reverse_stress(loss, threshold=-4.0, instruments=["gdp"]).shocks              # gdp 1.0: the loss doubles with feedback
+reverse_stress(lambda s: loss(s, False), threshold=-4.0, instruments=["gdp"]).shocks   # gdp 2.0: first round only
+```
+
+## Tail forecasts on a panel against simpler baselines
+
+Before a pooled or conditional tail model replaces a simpler one, score both the way a forecaster would meet them:
+from rolling origins, on data known at each origin. `evaluate_tail_models` does this for a panel at one quantile:
+
+```python
+from pymetrix import evaluate_tail_models
+
+ev = evaluate_tail_models(panel, "g", ["fci"], origins=("2004Q1", "2018Q4"), horizons=(1, 4), level=0.05,
+                          penalties=(1, 10), release_lags={"c7": 1}, min_obs=20)
+ev.decision()      # each model against the historical quantile: "improves" only if the band is below zero
+ev.coverage()      # hit rates and Kupiec's test
+ev.exclusions      # the cells left out, by country and reason (no outcome, too little history, ...)
+ev.joint("pooled") # how often several countries breached together, against independence
+```
+
+The models are the historical quantile (the reference), the pooled historical quantile, a quantile regression per
+country, and the pooled regression with country fixed effects at each pooling strength (`penalties`, an L1 penalty on
+the fixed effects). Every model is re-estimated at each origin on the targets observed by then; a country that
+publishes late (`release_lags`) conditions on older data, and a country that starts late enters once it has
+`min_obs` past targets. Only cells every model forecast are scored, and the bands come from a moving-block bootstrap
+of the origins. `benchmarks/tail_models.py` runs it on three simulated panels; the results, and why no new estimator
+was adopted, are in [docs/design/tail-model-benchmark.md](design/tail-model-benchmark.md).
+
+Several series' marginal tail quantiles do not make a joint scenario with the same probability. Given joint draws,
+`joint_tail_frequencies(draws, {"gdp": -2, "credit": -5})` reports each series' breach frequency, the frequency of
+all breaching together and what independence would give.
 
 ## Estimation by simulation
 
@@ -4834,6 +5198,22 @@ before it. A file with reporting equations and no measurement equations gets a m
 form until measurement equations are given). Parameter descriptions become the model's parameter metadata
 (`qpm.model.spec("b1").label`), and those of `std_<shock>` the labels of the shock sizes (`sd_<shock>`).
 **Model → Import → IRIS file…** in the app.
+
+**Inspecting a file before reading it.** `inspect_model_file(path)` (pymetrix-macro; IRIS `.model` or Dynare `.mod`,
+or the text with `dialect=`) reads what a file declares without evaluating, solving or running anything: `symbols`
+(each name's role, spelling, description and line), `equations` by block with their lines, `mapping()` (endogenous
+variables, shocks, measurement shocks, parameters, exogenous variables, and each observable with the model
+variables it measures), Dynare's `commands` (listed, never run) and `diagnostics` (a stable code, a severity, a
+message, the line and the symbol: unknown sections or statements, unresolved names, names declared twice, equation
+counts, measurement variables with no equation). It uses `read_iris`'s and `read_mod`'s own parsing, and
+`compare(model)` checks its mapping against what the reader built. The file is not changed and nothing is recorded.
+
+```python
+report = inspect_model_file("qpm.model")
+report.ok, report.mapping()["observables"]       # {"obs_l_gdp": ["l_gdp"], ...}
+report.diagnostics                               # code, severity, message, line, symbol
+report.compare(read_iris("qpm.model"))           # [] when the mapping is the model's
+```
 
 ## Systems of equations
 
@@ -6681,7 +7061,9 @@ Task page: [Run a script in the app](../src/pymetrix/howto/run-a-script-in-the-a
   after its dialog, says what went wrong and what to try, and keeps the technical
   text under **Show Details…**; the dialog stays open to correct.
 - **History** lists every step, from dialogs and code alike, with failed steps
-  in red. Select steps to copy their code (Ctrl+C, imports included), send them
+  in red. A dialog's read from a file or a data service that fails (a file not
+  there, a connector that refuses) is not kept: it made nothing and would only
+  fail again, and its message says that nothing was added to History. Select steps to copy their code (Ctrl+C, imports included), send them
   to the Immediate or Code window, drag them, re-run them, or reopen a step's
   dialog filled in as it was. It shows From (the dialog; its tooltip gives the
   menu path, the step's number and time), Code and Made; right-click the header
@@ -6820,6 +7202,17 @@ code) is kept the same way: the project holds a copy of the `.mod` or `.model` f
 the files are missing or have moved, and gives the same model if they have been edited since: then the step says the
 file has changed and the copy was used (a warning, and a caution in History), and **File → Refresh data…**
 (`session.refresh("nk")`) reads the file as it is now.
+
+Vintages read from a real-time database (Data → Real-time data → Vintages from ALFRED…, `read_vintages`, and the
+`philly://`, `ecb-rtd://`, `ons-rt://` and other addresses) are kept too: the project holds the vintage table as the
+step read it, and opening restores it without asking the database. The project opens offline, and gives the same
+revision analysis and real-time backtest after the database has published new vintages or revised old ones.
+**File → Refresh data…** (`session.refresh("gdp")`) reads the database again for the vintages published since. A
+script exported with its inputs (File → Export → Script with its inputs…) gets the same copy,
+`inputs/vintages/gdp.json`, which its step reads with `VintageTable.read`, so it too runs offline with the project's
+vintages (`VintageTable.write(path)` writes such a file from any table).
+Projects saved before 0.1.0a32 keep no such copy: opening reads the database again, and where it cannot be reached
+the step is listed as not computed, with a note naming the host, until you compute it.
 
 Opening does only the work needed. Dead ends stay in the history and the script but
 are not run. Results of slow steps (two seconds or more, such as Metropolis-Hastings
@@ -7196,6 +7589,11 @@ names that stay put as pymetrix changes:
   smoother, with GLS's estimates; draws from the simulation smoother. `pymetrix.extension.TimeVaryingSystem` (the
   time-varying state-space engine: exact diffuse filter, smoother, likelihoods, simulation smoother) and
   `conversion_for` (how a series' low-frequency values aggregate its periods), as the mixed-frequency plugin uses
+- (API 1.23) `register_writing_call(call_id, destination="path")`: a plugin's recorded call that writes a file or
+  folder (named by the argument `destination`, or `"$receiver"` for the object the method is called on) is held when
+  a project opens, typed as code or nested in another call, as the core's exports are, and can be run to another
+  file; as pymetrix-official-stats's `write_sdmx_file` is. A dialog step that writes says so itself
+  (`writes_files = True`)
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

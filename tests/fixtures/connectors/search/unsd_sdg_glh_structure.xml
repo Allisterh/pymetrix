@@ -1,0 +1,1223 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mes:Structure xmlns:com="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/common" xmlns:mes="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/message" xmlns:str="http://www.sdmx.org/resources/sdmxml/schemas/v2_1/structure">
+  <mes:Header>
+    <mes:ID>IDREF726</mes:ID>
+    <mes:Test>false</mes:Test>
+    <mes:Prepared>2026-12-21T17:01:14.0478357+01:00</mes:Prepared>
+    <mes:Sender id="Unknown" />
+    <mes:Receiver id="Unknown" />
+  </mes:Header>
+  <mes:Structures>
+    <str:Dataflows>
+      <str:Dataflow id="DF_SDG_GLH" agencyID="IAEG-SDGs" version="1.26" isFinal="true">
+        <com:Name xml:lang="en">SDG Harmonized Global Dataflow</com:Name>
+        <com:Description xml:lang="en">Reporting and dissemination dataflow for harmonized global SDG indicators.</com:Description>
+        <str:Structure>
+          <Ref id="SDG" version="1.26" agencyID="IAEG-SDGs" package="datastructure" class="DataStructure" />
+        </str:Structure>
+      </str:Dataflow>
+    </str:Dataflows>
+    <str:Codelists>
+      <str:Codelist id="CL_ACTIVITY" agencyID="IAEG-SDGs" version="1.6" isFinal="true">
+        <com:Name xml:lang="en">Economic activity code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">No breakdown</com:Name>
+          <com:Description xml:lang="en">No breakdown</com:Description>
+        </str:Code>
+        <str:Code id="ISIC4_A">
+          <com:Name xml:lang="en">Agriculture, forestry and fishing</com:Name>
+          <com:Description xml:lang="en">Agriculture, forestry and fishing</com:Description>
+        </str:Code>
+        <str:Code id="ISIC4_B">
+          <com:Name xml:lang="en">Mining and quarrying</com:Name>
+          <com:Description xml:lang="en">Mining and quarrying</com:Description>
+        </str:Code>
+        <str:Code id="ISIC4_C">
+          <com:Name xml:lang="en">Manufacturing</com:Name>
+          <com:Description xml:lang="en">Manufacturing</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_AGE" agencyID="IAEG-SDGs" version="1.26" isFinal="true">
+        <com:Name xml:lang="en">SDG age group code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">All age ranges or no breakdown by age</com:Name>
+          <com:Description xml:lang="en">All age ranges or no breakdown by age</com:Description>
+        </str:Code>
+        <str:Code id="M0">
+          <com:Name xml:lang="en">under 1 month old</com:Name>
+          <com:Description xml:lang="en">under 1 month old</com:Description>
+        </str:Code>
+        <str:Code id="M36T59">
+          <com:Name xml:lang="en">36 to 59 months old</com:Name>
+          <com:Description xml:lang="en">36 to 59 months old</com:Description>
+        </str:Code>
+        <str:Code id="Y0">
+          <com:Name xml:lang="en">under 1 year old</com:Name>
+          <com:Description xml:lang="en">under 1 year old</com:Description>
+        </str:Code>
+        <str:Code id="Y0T4">
+          <com:Name xml:lang="en">under 5 years old</com:Name>
+          <com:Description xml:lang="en">under 5 years old</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_AREA" agencyID="IAEG-SDGs" version="1.26" isFinal="true">
+        <com:Name xml:lang="en">SDG reference area code list</com:Name>
+        <str:Code id="1">
+          <com:Name xml:lang="en">World</com:Name>
+          <com:Description xml:lang="en">World</com:Description>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">Africa</com:Name>
+          <com:Description xml:lang="en">Africa</com:Description>
+          <str:Parent>
+            <Ref id="1" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="9">
+          <com:Name xml:lang="en">Oceania</com:Name>
+          <com:Description xml:lang="en">Oceania</com:Description>
+          <str:Parent>
+            <Ref id="1" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="10">
+          <com:Name xml:lang="en">Antarctica</com:Name>
+          <com:Description xml:lang="en">Antarctica</com:Description>
+          <str:Parent>
+            <Ref id="1" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="54">
+          <com:Name xml:lang="en">Melanesia</com:Name>
+          <com:Description xml:lang="en">Melanesia</com:Description>
+          <str:Parent>
+            <Ref id="9" />
+          </str:Parent>
+        </str:Code>
+        <str:Code id="242">
+          <com:Name xml:lang="en">Fiji</com:Name>
+          <com:Description xml:lang="en">Fiji</com:Description>
+          <str:Parent>
+            <Ref id="54" />
+          </str:Parent>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_COMP_BREAKDOWN" agencyID="IAEG-SDGs" version="1.24" isFinal="true">
+        <com:Name xml:lang="en">SDG composite breakdown code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">No breakdown</com:Name>
+          <com:Description xml:lang="en">No breakdown</com:Description>
+        </str:Code>
+        <str:Code id="SKILL_MATH">
+          <com:Name xml:lang="en">Skill: Mathematics</com:Name>
+          <com:Description xml:lang="en">Skill: Mathematics</com:Description>
+        </str:Code>
+        <str:Code id="SKILL_READ">
+          <com:Name xml:lang="en">Skill: Reading</com:Name>
+          <com:Description xml:lang="en">Skill: Reading</com:Description>
+        </str:Code>
+        <str:Code id="SKILL_LTRCY">
+          <com:Name xml:lang="en">Skill: Functional literacy</com:Name>
+          <com:Description xml:lang="en">Skill: Functional literacy</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_CUST_BREAKDOWN" agencyID="IAEG-SDGs" version="1.14" isFinal="true">
+        <com:Name xml:lang="en">SDG custom breakdown code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">No breakdown</com:Name>
+          <com:Description xml:lang="en">No breakdown</com:Description>
+        </str:Code>
+        <str:Code id="C01">
+          <com:Name xml:lang="en">Custom code 01</com:Name>
+          <com:Description xml:lang="en">Custom code 01</com:Description>
+        </str:Code>
+        <str:Code id="C02">
+          <com:Name xml:lang="en">Custom code 02</com:Name>
+          <com:Description xml:lang="en">Custom code 02</com:Description>
+        </str:Code>
+        <str:Code id="C03">
+          <com:Name xml:lang="en">Custom code 03</com:Name>
+          <com:Description xml:lang="en">Custom code 03</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_DISABILITY" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">Disability status code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">No breakdown</com:Name>
+          <com:Description xml:lang="en">No breakdown</com:Description>
+        </str:Code>
+        <str:Code id="PD">
+          <com:Name xml:lang="en">Persons with disability</com:Name>
+          <com:Description xml:lang="en">Persons with disability</com:Description>
+        </str:Code>
+        <str:Code id="PWD">
+          <com:Name xml:lang="en">Persons without disability</com:Name>
+          <com:Description xml:lang="en">Persons without disability</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_EDUCATION_LEV" agencyID="IAEG-SDGs" version="1.10" isFinal="true">
+        <com:Name xml:lang="en">SDG Education Level code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">Total or no breakdown by education level</com:Name>
+          <com:Description xml:lang="en">Total or no breakdown by education level</com:Description>
+        </str:Code>
+        <str:Code id="ISCED11_0">
+          <com:Name xml:lang="en">Early childhood education</com:Name>
+          <com:Description xml:lang="en">Early childhood education</com:Description>
+        </str:Code>
+        <str:Code id="ISCED11_01">
+          <com:Name xml:lang="en">Early childhood educational development</com:Name>
+          <com:Description xml:lang="en">Early childhood educational development</com:Description>
+        </str:Code>
+        <str:Code id="ISCED11_02">
+          <com:Name xml:lang="en">Pre-primary education</com:Name>
+          <com:Description xml:lang="en">Pre-primary education</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_GEO_INFO_TYPE" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">Geoinformation type code list</com:Name>
+        <str:Code id="GML">
+          <com:Name xml:lang="en">Geography Markup Language</com:Name>
+          <com:Description xml:lang="en">Geography Markup Language</com:Description>
+        </str:Code>
+        <str:Code id="GMLJP2">
+          <com:Name xml:lang="en">GML in JPEG 2000 for Geographic Imagery</com:Name>
+          <com:Description xml:lang="en">GML in JPEG 2000 for Geographic Imagery</com:Description>
+        </str:Code>
+        <str:Code id="KML_2_2">
+          <com:Name xml:lang="en">KML version 2.2</com:Name>
+          <com:Description xml:lang="en">KML version 2.2</com:Description>
+        </str:Code>
+        <str:Code id="GeoJSON_1_1">
+          <com:Name xml:lang="en">GeoJSON version 1.0</com:Name>
+          <com:Description xml:lang="en">GeoJSON version 1.0</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_NATURE" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">Nature code list</com:Name>
+        <str:Code id="C">
+          <com:Name xml:lang="en">Country Data</com:Name>
+          <com:Description xml:lang="en">Country Data</com:Description>
+        </str:Code>
+        <str:Code id="CA">
+          <com:Name xml:lang="en">Country Adjusted</com:Name>
+          <com:Description xml:lang="en">Country Adjusted</com:Description>
+        </str:Code>
+        <str:Code id="E">
+          <com:Name xml:lang="en">Estimated</com:Name>
+          <com:Description xml:lang="en">Estimated</com:Description>
+        </str:Code>
+        <str:Code id="G">
+          <com:Name xml:lang="en">Global monitoring data</com:Name>
+          <com:Description xml:lang="en">Global monitoring data</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_OCCUPATION" agencyID="IAEG-SDGs" version="1.8" isFinal="true">
+        <com:Name xml:lang="en">SDG Occupation code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">All occupations or no breakdown by Occupation</com:Name>
+          <com:Description xml:lang="en">All occupations or no breakdown by Occupation</com:Description>
+        </str:Code>
+        <str:Code id="ISCO08_0">
+          <com:Name xml:lang="en">Armed forces occupations</com:Name>
+          <com:Description xml:lang="en">Armed forces occupations</com:Description>
+        </str:Code>
+        <str:Code id="ISCO08_1">
+          <com:Name xml:lang="en">Managers</com:Name>
+          <com:Description xml:lang="en">Managers</com:Description>
+        </str:Code>
+        <str:Code id="ISCO08_2">
+          <com:Name xml:lang="en">Professionals</com:Name>
+          <com:Description xml:lang="en">Professionals</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_PRODUCT" agencyID="IAEG-SDGs" version="1.23" isFinal="true">
+        <com:Name xml:lang="en">SDG Type of product code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">No breakdown</com:Name>
+          <com:Description xml:lang="en">No breakdown</com:Description>
+        </str:Code>
+        <str:Code id="AGG_ARMS">
+          <com:Name xml:lang="en">Arms</com:Name>
+          <com:Description xml:lang="en">Arms</com:Description>
+        </str:Code>
+        <str:Code id="AGG_CLTH">
+          <com:Name xml:lang="en">Clothing</com:Name>
+          <com:Description xml:lang="en">Clothing</com:Description>
+        </str:Code>
+        <str:Code id="AGG_IND">
+          <com:Name xml:lang="en">Industrial products</com:Name>
+          <com:Description xml:lang="en">Industrial products</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_QUANTILE" agencyID="IAEG-SDGs" version="1.1" isFinal="true">
+        <com:Name xml:lang="en">Income/wealth quantile code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">Total (national average) or no breakdown</com:Name>
+          <com:Description xml:lang="en">Total (national average) or no breakdown</com:Description>
+        </str:Code>
+        <str:Code id="Q1">
+          <com:Name xml:lang="en">Quintile 1 (poorest)</com:Name>
+          <com:Description xml:lang="en">Quintile 1 (poorest)</com:Description>
+        </str:Code>
+        <str:Code id="Q2">
+          <com:Name xml:lang="en">Quintile 2</com:Name>
+          <com:Description xml:lang="en">Quintile 2</com:Description>
+        </str:Code>
+        <str:Code id="Q3">
+          <com:Name xml:lang="en">Quintile 3</com:Name>
+          <com:Description xml:lang="en">Quintile 3</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_REPORTING_TYPE" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">Reporting type code list</com:Name>
+        <com:Description xml:lang="en">Reporting type code list</com:Description>
+        <str:Code id="G">
+          <com:Name xml:lang="en">Global</com:Name>
+          <com:Description xml:lang="en">Global</com:Description>
+        </str:Code>
+        <str:Code id="R">
+          <com:Name xml:lang="en">Regional</com:Name>
+          <com:Description xml:lang="en">Regional</com:Description>
+        </str:Code>
+        <str:Code id="N">
+          <com:Name xml:lang="en">National</com:Name>
+          <com:Description xml:lang="en">National</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_SERIES" agencyID="IAEG-SDGs" version="1.25" isFinal="true">
+        <com:Name xml:lang="en">SDG Series Code List</com:Name>
+        <com:Description xml:lang="en">SDG Series Code List</com:Description>
+        <str:Code id="SI_POV_DAY1">
+          <com:Name xml:lang="en">Proportion of population below international poverty line [1.1.1]</com:Name>
+          <com:Description xml:lang="en">Proportion of population below international poverty line [1.1.1]</com:Description>
+        </str:Code>
+        <str:Code id="SI_POV_EMP1">
+          <com:Name xml:lang="en">Employed population below international poverty line [1.1.1]</com:Name>
+          <com:Description xml:lang="en">Employed population below international poverty line [1.1.1]</com:Description>
+        </str:Code>
+        <str:Code id="SI_POV_NAHC">
+          <com:Name xml:lang="en">Proportion of population living below the national poverty line [1.2.1]</com:Name>
+          <com:Description xml:lang="en">Proportion of population living below the national poverty line [1.2.1]</com:Description>
+        </str:Code>
+        <str:Code id="SI_POV_NMPI">
+          <com:Name xml:lang="en">Proportion of population living in poverty in all its dimensions according to national definitions [1.2.2]</com:Name>
+          <com:Description xml:lang="en">Proportion of population living in poverty in all its dimensions according to national definitions [1.2.2]</com:Description>
+        </str:Code>
+        <str:Code id="SH_DYN_MORT">
+          <com:Name xml:lang="en">Under-five mortality rate [3.2.1]</com:Name>
+          <com:Description xml:lang="en">Under-five mortality rate [3.2.1]</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_SEX" agencyID="IAEG-SDGs" version="1.1" isFinal="true">
+        <com:Name xml:lang="en">Sex code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">Both sexes or no breakdown by sex</com:Name>
+          <com:Description xml:lang="en">Both sexes or no breakdown by sex</com:Description>
+        </str:Code>
+        <str:Code id="F">
+          <com:Name xml:lang="en">Female</com:Name>
+          <com:Description xml:lang="en">Female</com:Description>
+        </str:Code>
+        <str:Code id="M">
+          <com:Name xml:lang="en">Male</com:Name>
+          <com:Description xml:lang="en">Male</com:Description>
+        </str:Code>
+        <str:Code id="_N">
+          <com:Name xml:lang="en">Non response</com:Name>
+          <com:Description xml:lang="en">Non response</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_UNIT_MEASURE" agencyID="IAEG-SDGs" version="1.20" isFinal="true">
+        <com:Name xml:lang="en">SDG Unit of Measure code list</com:Name>
+        <str:Code id="CON_USD">
+          <com:Name xml:lang="en">Constant USD</com:Name>
+          <com:Description xml:lang="en">Constant USD</com:Description>
+        </str:Code>
+        <str:Code id="HA">
+          <com:Name xml:lang="en">Hectares</com:Name>
+          <com:Description xml:lang="en">Hectares</com:Description>
+        </str:Code>
+        <str:Code id="IX">
+          <com:Name xml:lang="en">Index</com:Name>
+          <com:Description xml:lang="en">Index</com:Description>
+        </str:Code>
+        <str:Code id="KG_CO2_PER_GDP_CON_PPP_USD">
+          <com:Name xml:lang="en">kg CO2 equivalent per USD1 constant PPP GDP</com:Name>
+          <com:Description xml:lang="en">kg CO2 equivalent per USD1 constant PPP GDP</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_URBANISATION" agencyID="IAEG-SDGs" version="1.10" isFinal="true">
+        <com:Name xml:lang="en">Degree of urbanisation code list</com:Name>
+        <str:Code id="_T">
+          <com:Name xml:lang="en">Total</com:Name>
+          <com:Description xml:lang="en">Total</com:Description>
+        </str:Code>
+        <str:Code id="U">
+          <com:Name xml:lang="en">Urban</com:Name>
+          <com:Description xml:lang="en">Urban</com:Description>
+        </str:Code>
+        <str:Code id="R">
+          <com:Name xml:lang="en">Rural</com:Name>
+          <com:Description xml:lang="en">Rural</com:Description>
+        </str:Code>
+        <str:Code id="CITY">
+          <com:Name xml:lang="en">City</com:Name>
+          <com:Description xml:lang="en">Densely populated area</com:Description>
+          <str:Parent>
+            <Ref id="U" />
+          </str:Parent>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_FREQ" agencyID="SDMX" version="2.0" isFinal="true">
+        <com:Name xml:lang="en">Frequency</com:Name>
+        <com:Description xml:lang="en">This code list provides a set of values indicating the "frequency" of the data (e.g. weekly, monthly, quarterly). The concept “frequency” may refer to various stages in the production process, e.g. data collection or data dissemination. For example, a time series could be disseminated at annual frequency but the underlying data are compiled monthly. The code list is applicable for all different uses of "frequency". This code list was formally adopted on 4 December 2013. More information about and supporting material for this code list and SDMX code lists in general (e.g. list of generic codes for expressing general concepts like "Total", "Unknown", etc.; syntaxes for the creation of further codes; general guidelines for the creation of SDMX code lists) can be found at this address: https://sdmx.org/?page_id=4345.</com:Description>
+        <str:Code id="A">
+          <com:Name xml:lang="en">Annual</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every year.</com:Description>
+        </str:Code>
+        <str:Code id="S">
+          <com:Name xml:lang="en">Half-yearly, semester</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every semester.</com:Description>
+        </str:Code>
+        <str:Code id="Q">
+          <com:Name xml:lang="en">Quarterly</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every quarter.</com:Description>
+        </str:Code>
+        <str:Code id="M">
+          <com:Name xml:lang="en">Monthly</com:Name>
+          <com:Description xml:lang="en">To be used for data collected or disseminated every month.</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_OBS_STATUS" agencyID="SDMX" version="2.3" isFinal="true">
+        <com:Name xml:lang="en">Code list for Observation Status</com:Name>
+        <com:Description xml:lang="en">This code list provides coded information about the "status" of an observation (with respect to events such as the ones reflected in the codes composing the code list). The observation status provides information on 1) the quality of a value or 2) unusual or missing information. The codes in this list are known to be heterogeneous, that is they represent different concepts. They are put together in one code list for practical and historical implementation reasons. The concept to be used for CL_OBS_STATUS is OBS_STATUS</com:Description>
+        <str:Code id="A">
+          <com:Name xml:lang="en">Normal value</com:Name>
+          <com:Description xml:lang="en">To be used as default value if no value is provided or when no special coded qualification is assumed. Usually, it can be assumed that the source agency assigns sufficient confidence to the provided observation and/or the value is not expected to be dramatically revised.</com:Description>
+        </str:Code>
+        <str:Code id="B">
+          <com:Name xml:lang="en">Time series break</com:Name>
+          <com:Description xml:lang="en">Observations are characterised as such when different content exists or a different methodology has been applied to this observation as compared with the preceding one (the one given for the previous period).</com:Description>
+        </str:Code>
+        <str:Code id="D">
+          <com:Name xml:lang="en">Definition differs</com:Name>
+          <com:Description xml:lang="en">Used to indicate slight deviations from the established methodology (footnote-type information); these divergences do not imply a break in time series.</com:Description>
+        </str:Code>
+        <str:Code id="E">
+          <com:Name xml:lang="en">Estimated value</com:Name>
+          <com:Description xml:lang="en">Observation obtained through an estimation methodology (e.g. to produce back-casts) or based on the use of a limited amount of data or ad hoc sampling and through additional calculations (e.g. to produce a value at an early stage of the production stage while not all data are available). It may also be used in case of experimental data (e.g. in the context of a pilot ahead of a full scale production process) or in case of data of (anticipated/assessed) low quality. If needed, additional information can be provided through free text using the COMMENT_OBS attribute at the observation level or at a higher level. This code is to be used when the estimation is done by a sender agency. When the imputation is carried out by a receiver agency in order to replace or fill gaps in reported data series, the flag to use is I "Value imputed by a receiving agency".</com:Description>
+        </str:Code>
+        <str:Code id="G">
+          <com:Name xml:lang="en">Experimental value</com:Name>
+          <com:Description xml:lang="en">Data collected on the basis of definitions or (alternative) collection methods under development. Data not of guaranteed quality as normally expected from provider.</com:Description>
+        </str:Code>
+      </str:Codelist>
+      <str:Codelist id="CL_UNIT_MULT" agencyID="SDMX" version="1.1" isFinal="true">
+        <com:Name xml:lang="en">Unit Multiplier</com:Name>
+        <com:Description xml:lang="en">This code list provides code values for indicating the magnitude in the units of measurement. More information about this code list and SDMX code lists in general (e.g. list of generic codes for expressing general concepts like "Total", "Unknown", etc.; syntaxes for the creation of further codes; general guidelines for the creation of SDMX code lists) can be found at this address: https://sdmx.org/?page_id=4345.</com:Description>
+        <str:Code id="0">
+          <com:Name xml:lang="en">Units</com:Name>
+          <com:Description xml:lang="en">In scientific notation, expressed as ten raised to the power of zero (10^0)</com:Description>
+        </str:Code>
+        <str:Code id="1">
+          <com:Name xml:lang="en">Tens</com:Name>
+          <com:Description xml:lang="en">In scientific notation, expressed as ten raised to the power of one (10^1)</com:Description>
+        </str:Code>
+        <str:Code id="2">
+          <com:Name xml:lang="en">Hundreds</com:Name>
+          <com:Description xml:lang="en">In scientific notation, expressed as ten raised to the power of two (10^2)</com:Description>
+        </str:Code>
+        <str:Code id="3">
+          <com:Name xml:lang="en">Thousands</com:Name>
+          <com:Description xml:lang="en">In scientific notation, expressed as ten raised to the power of three (10^3)</com:Description>
+        </str:Code>
+      </str:Codelist>
+    </str:Codelists>
+    <str:Concepts>
+      <str:ConceptScheme id="SDG_CONCEPTS" agencyID="IAEG-SDGs" version="1.0" isFinal="true">
+        <com:Name xml:lang="en">SDG Concept Scheme</com:Name>
+        <com:Description xml:lang="en">Concept Scheme for SDG Indicators</com:Description>
+        <str:Concept id="FREQ">
+          <com:Name xml:lang="en">Frequency of observation</com:Name>
+          <com:Description xml:lang="en">Time interval at which observations occur over a given time period.</com:Description>
+        </str:Concept>
+        <str:Concept id="REF_AREA">
+          <com:Name xml:lang="en">Reference area</com:Name>
+          <com:Description xml:lang="en">Country or geographic area to which the measured statistical phenomenon relates.</com:Description>
+        </str:Concept>
+        <str:Concept id="SEX">
+          <com:Name xml:lang="en">Sex</com:Name>
+          <com:Description xml:lang="en">State of being male or female.</com:Description>
+        </str:Concept>
+        <str:Concept id="AGE">
+          <com:Name xml:lang="en">Age</com:Name>
+          <com:Description xml:lang="en">Length of time that an entity has lived or existed.</com:Description>
+        </str:Concept>
+        <str:Concept id="EDUCATION_LEV">
+          <com:Name xml:lang="en">Education level</com:Name>
+          <com:Description xml:lang="en">Highest level of an educational programme the person has successfully completed.</com:Description>
+        </str:Concept>
+        <str:Concept id="OCCUPATION">
+          <com:Name xml:lang="en">Occupation</com:Name>
+          <com:Description xml:lang="en">Job or position held by an individual who performs a set of tasks and duties.</com:Description>
+        </str:Concept>
+        <str:Concept id="TIME_PERIOD">
+          <com:Name xml:lang="en">Time period</com:Name>
+          <com:Description xml:lang="en">Timespan or point in time to which the observation actually refers.</com:Description>
+        </str:Concept>
+        <str:Concept id="OBS_STATUS">
+          <com:Name xml:lang="en">Observation status</com:Name>
+          <com:Description xml:lang="en">Information on the quality of a value or an unusual or missing value.</com:Description>
+        </str:Concept>
+        <str:Concept id="OBS_VALUE">
+          <com:Name xml:lang="en">Observation value</com:Name>
+          <com:Description xml:lang="en">Value of a particular variable.</com:Description>
+        </str:Concept>
+        <str:Concept id="UNIT_MULT">
+          <com:Name xml:lang="en">Unit multiplier</com:Name>
+          <com:Description xml:lang="en">Exponent in base 10 specified so that multiplying the observation numeric values by 10^UNIT_MULT gives a value expressed in the unit of measure.</com:Description>
+        </str:Concept>
+        <str:Concept id="UNIT_MEASURE">
+          <com:Name xml:lang="en">Unit of measure</com:Name>
+          <com:Description xml:lang="en">Unit in which the data values are expressed.</com:Description>
+        </str:Concept>
+        <str:Concept id="BASE_PER">
+          <com:Name xml:lang="en">Base period</com:Name>
+          <com:Description xml:lang="en">Period of time used as the base of an index number, or to which a constant series refers.</com:Description>
+        </str:Concept>
+        <str:Concept id="SERIES">
+          <com:Name xml:lang="en">SDG Series</com:Name>
+          <com:Description xml:lang="en">SDG Indicator or Series. Uses the CETS convention for encoding.</com:Description>
+        </str:Concept>
+        <str:Concept id="URBANISATION">
+          <com:Name xml:lang="en">Degree of urbanisation</com:Name>
+          <com:Description xml:lang="en">Refers to Total, Urban, or Rural location.</com:Description>
+        </str:Concept>
+        <str:Concept id="INCOME_WEALTH_QUANTILE">
+          <com:Name xml:lang="en">Income or wealth quantile</com:Name>
+          <com:Description xml:lang="en">Income or wealth quantile</com:Description>
+        </str:Concept>
+        <str:Concept id="CUST_BREAKDOWN">
+          <com:Name xml:lang="en">Custom Breakdown</com:Name>
+          <com:Description xml:lang="en">Used to represent user-defined breakdowns.</com:Description>
+        </str:Concept>
+        <str:Concept id="COMPOSITE_BREAKDOWN">
+          <com:Name xml:lang="en">Composite breakdown</com:Name>
+          <com:Description xml:lang="en">Represents an amalgamation of infrequently used breakdowns.</com:Description>
+        </str:Concept>
+        <str:Concept id="DISABILITY_STATUS">
+          <com:Name xml:lang="en">Disability status</com:Name>
+          <com:Description xml:lang="en">Represents a person's disability status.</com:Description>
+        </str:Concept>
+        <str:Concept id="NATURE">
+          <com:Name xml:lang="en">Nature of data points</com:Name>
+          <com:Description xml:lang="en">Information on the production and dissemination of the data (e.g.: if the figure has been produced by the country, estimated by an international agency, etc.)</com:Description>
+        </str:Concept>
+        <str:Concept id="TIME_DETAIL">
+          <com:Name xml:lang="en">Time period details</com:Name>
+          <com:Description xml:lang="en">When TIME_PERIOD refers to a date range, this attribute is used to provide metadata on the actual range the observation refers to (e.g. for period '2001-2003' TIME_PERIOD would be 2002 but the actual dates --2001-2003-- would be expressed here).</com:Description>
+        </str:Concept>
+        <str:Concept id="COMMENT_OBS">
+          <com:Name xml:lang="en">Observation-level footnotes</com:Name>
+          <com:Description xml:lang="en">Additional information on specific aspects of each observation, such as how the observation was computed/estimated or details that could affect the comparability of this data point with others in a time series.</com:Description>
+        </str:Concept>
+        <str:Concept id="TIME_COVERAGE">
+          <com:Name xml:lang="en">Time period or range (ISO8601)</com:Name>
+          <com:Description xml:lang="en">ISO8601 representation of the actual time interval to which the observation refers</com:Description>
+        </str:Concept>
+        <str:Concept id="UPPER_BOUND">
+          <com:Name xml:lang="en">Upper bound value</com:Name>
+          <com:Description xml:lang="en">Upper bound value for the indicator or series.</com:Description>
+        </str:Concept>
+        <str:Concept id="LOWER_BOUND">
+          <com:Name xml:lang="en">Lower bound value</com:Name>
+          <com:Description xml:lang="en">Lower bound value for the indicator or series.</com:Description>
+        </str:Concept>
+        <str:Concept id="REPORTING_TYPE">
+          <com:Name xml:lang="en">Reporting type</com:Name>
+          <com:Description xml:lang="en">Represents whether the official SDG series is reported by a national, regional, or international agency.</com:Description>
+        </str:Concept>
+        <str:Concept id="SOURCE_DETAIL">
+          <com:Name xml:lang="en">Source details</com:Name>
+          <com:Description xml:lang="en">Information on the name and specific details of each observation's data source. Both the sources for the numerator and denominator could be specified here.</com:Description>
+        </str:Concept>
+        <str:Concept id="ACTIVITY">
+          <com:Name xml:lang="en">Economic activity</com:Name>
+          <com:Description xml:lang="en">Classification of economic activities</com:Description>
+        </str:Concept>
+        <str:Concept id="COMMENT_TS">
+          <com:Name xml:lang="en">Time series-level footnotes</com:Name>
+          <com:Description xml:lang="en">Additional information on specific aspects applicable to all observations in the time series.</com:Description>
+        </str:Concept>
+        <str:Concept id="GEO_INFO_URL">
+          <com:Name xml:lang="en">Geoinformation URL</com:Name>
+          <com:Description xml:lang="en">Location of geoinformation</com:Description>
+        </str:Concept>
+        <str:Concept id="GEO_INFO_TYPE">
+          <com:Name xml:lang="en">Geoinformation type</com:Name>
+          <com:Description xml:lang="en">Type of geionformation provided in attribute GEO_INFO_URL</com:Description>
+        </str:Concept>
+        <str:Concept id="CUST_BREAKDOWN_LB">
+          <com:Name xml:lang="en">Label for custom breakdown</com:Name>
+          <com:Description xml:lang="en">Information provided in the CUST_BREAKDOWN dimension, when applicable</com:Description>
+        </str:Concept>
+        <str:Concept id="PRODUCT">
+          <com:Name xml:lang="en">Type of product</com:Name>
+          <com:Description xml:lang="en">Type of product</com:Description>
+        </str:Concept>
+        <str:Concept id="DATA_LAST_UPDATE">
+          <com:Name xml:lang="en">Date of the most recent change of the series.</com:Name>
+          <com:Description xml:lang="en">Date of the most recent change of the series.</com:Description>
+        </str:Concept>
+      </str:ConceptScheme>
+    </str:Concepts>
+    <str:DataStructures>
+      <str:DataStructure id="SDG" agencyID="IAEG-SDGs" version="1.26" isFinal="true">
+        <com:Name xml:lang="en">SDG DSD</com:Name>
+        <com:Description xml:lang="en">Data Structure Definition for Sustainable Development Goals Indicators.</com:Description>
+        <str:DataStructureComponents>
+          <str:DimensionList id="DimensionDescriptor">
+            <str:Dimension id="FREQ" position="1">
+              <str:ConceptIdentity>
+                <Ref id="FREQ" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_FREQ" version="2.0" agencyID="SDMX" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="REPORTING_TYPE" position="2">
+              <str:ConceptIdentity>
+                <Ref id="REPORTING_TYPE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_REPORTING_TYPE" version="1.0" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="SERIES" position="3">
+              <str:ConceptIdentity>
+                <Ref id="SERIES" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_SERIES" version="1.25" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="REF_AREA" position="4">
+              <str:ConceptIdentity>
+                <Ref id="REF_AREA" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_AREA" version="1.26" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="SEX" position="5">
+              <str:ConceptIdentity>
+                <Ref id="SEX" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_SEX" version="1.1" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="AGE" position="6">
+              <str:ConceptIdentity>
+                <Ref id="AGE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_AGE" version="1.26" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="URBANISATION" position="7">
+              <str:ConceptIdentity>
+                <Ref id="URBANISATION" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_URBANISATION" version="1.10" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="INCOME_WEALTH_QUANTILE" position="8">
+              <str:ConceptIdentity>
+                <Ref id="INCOME_WEALTH_QUANTILE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_QUANTILE" version="1.1" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="EDUCATION_LEV" position="9">
+              <str:ConceptIdentity>
+                <Ref id="EDUCATION_LEV" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_EDUCATION_LEV" version="1.10" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="OCCUPATION" position="10">
+              <str:ConceptIdentity>
+                <Ref id="OCCUPATION" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_OCCUPATION" version="1.8" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="CUST_BREAKDOWN" position="11">
+              <str:ConceptIdentity>
+                <Ref id="CUST_BREAKDOWN" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_CUST_BREAKDOWN" version="1.14" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="COMPOSITE_BREAKDOWN" position="12">
+              <str:ConceptIdentity>
+                <Ref id="COMPOSITE_BREAKDOWN" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_COMP_BREAKDOWN" version="1.24" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="DISABILITY_STATUS" position="13">
+              <str:ConceptIdentity>
+                <Ref id="DISABILITY_STATUS" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_DISABILITY" version="1.0" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="ACTIVITY" position="14">
+              <str:ConceptIdentity>
+                <Ref id="ACTIVITY" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_ACTIVITY" version="1.6" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:Dimension id="PRODUCT" position="15">
+              <str:ConceptIdentity>
+                <Ref id="PRODUCT" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_PRODUCT" version="1.23" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+            </str:Dimension>
+            <str:TimeDimension id="TIME_PERIOD" position="16">
+              <str:ConceptIdentity>
+                <Ref id="TIME_PERIOD" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="ObservationalTimePeriod" />
+              </str:LocalRepresentation>
+            </str:TimeDimension>
+          </str:DimensionList>
+          <str:AttributeList id="AttributeDescriptor">
+            <str:Attribute id="OBS_STATUS" assignmentStatus="Mandatory">
+              <str:ConceptIdentity>
+                <Ref id="OBS_STATUS" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_OBS_STATUS" version="2.3" agencyID="SDMX" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UNIT_MULT" assignmentStatus="Mandatory">
+              <str:ConceptIdentity>
+                <Ref id="UNIT_MULT" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_UNIT_MULT" version="1.1" agencyID="SDMX" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UNIT_MEASURE" assignmentStatus="Mandatory">
+              <str:ConceptIdentity>
+                <Ref id="UNIT_MEASURE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_UNIT_MEASURE" version="1.20" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="FREQ" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REPORTING_TYPE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SERIES" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SEX" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="AGE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="URBANISATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="INCOME_WEALTH_QUANTILE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="EDUCATION_LEV" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="OCCUPATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="CUST_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="COMPOSITE_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="DISABILITY_STATUS" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="ACTIVITY" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="PRODUCT" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="BASE_PER" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="BASE_PER" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="ObservationalTimePeriod" />
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="NATURE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="NATURE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_NATURE" version="1.0" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="TIME_DETAIL" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="TIME_DETAIL" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="COMMENT_OBS" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="COMMENT_OBS" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="TIME_COVERAGE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="TIME_COVERAGE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="DateTime" />
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="UPPER_BOUND" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="UPPER_BOUND" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="Double" />
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="LOWER_BOUND" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="LOWER_BOUND" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="Double" />
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="SOURCE_DETAIL" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="SOURCE_DETAIL" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:PrimaryMeasure>
+                  <Ref id="OBS_VALUE" />
+                </str:PrimaryMeasure>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="COMMENT_TS" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="COMMENT_TS" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="FREQ" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REPORTING_TYPE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SERIES" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SEX" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="AGE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="URBANISATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="INCOME_WEALTH_QUANTILE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="EDUCATION_LEV" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="OCCUPATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="CUST_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="COMPOSITE_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="DISABILITY_STATUS" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="ACTIVITY" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="PRODUCT" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="GEO_INFO_URL" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="GEO_INFO_URL" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="FREQ" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REPORTING_TYPE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SERIES" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SEX" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="AGE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="URBANISATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="INCOME_WEALTH_QUANTILE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="EDUCATION_LEV" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="OCCUPATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="CUST_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="COMPOSITE_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="DISABILITY_STATUS" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="ACTIVITY" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="PRODUCT" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="GEO_INFO_TYPE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="GEO_INFO_TYPE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:Enumeration>
+                  <Ref id="CL_GEO_INFO_TYPE" version="1.0" agencyID="IAEG-SDGs" package="codelist" class="Codelist" />
+                </str:Enumeration>
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="FREQ" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REPORTING_TYPE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SERIES" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SEX" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="AGE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="URBANISATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="INCOME_WEALTH_QUANTILE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="EDUCATION_LEV" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="OCCUPATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="CUST_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="COMPOSITE_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="DISABILITY_STATUS" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="ACTIVITY" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="PRODUCT" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="CUST_BREAKDOWN_LB" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="CUST_BREAKDOWN_LB" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="FREQ" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REPORTING_TYPE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SERIES" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SEX" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="AGE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="URBANISATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="INCOME_WEALTH_QUANTILE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="EDUCATION_LEV" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="OCCUPATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="CUST_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="COMPOSITE_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="DISABILITY_STATUS" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="ACTIVITY" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="PRODUCT" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+            <str:Attribute id="DATA_LAST_UPDATE" assignmentStatus="Conditional">
+              <str:ConceptIdentity>
+                <Ref id="DATA_LAST_UPDATE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="DateTime" />
+              </str:LocalRepresentation>
+              <str:AttributeRelationship>
+                <str:Dimension>
+                  <Ref id="FREQ" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REPORTING_TYPE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SERIES" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="REF_AREA" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="SEX" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="AGE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="URBANISATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="INCOME_WEALTH_QUANTILE" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="EDUCATION_LEV" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="OCCUPATION" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="CUST_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="COMPOSITE_BREAKDOWN" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="DISABILITY_STATUS" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="ACTIVITY" />
+                </str:Dimension>
+                <str:Dimension>
+                  <Ref id="PRODUCT" />
+                </str:Dimension>
+              </str:AttributeRelationship>
+            </str:Attribute>
+          </str:AttributeList>
+          <str:MeasureList id="MeasureDescriptor">
+            <str:PrimaryMeasure id="OBS_VALUE">
+              <str:ConceptIdentity>
+                <Ref id="OBS_VALUE" maintainableParentID="SDG_CONCEPTS" maintainableParentVersion="1.0" agencyID="IAEG-SDGs" package="conceptscheme" class="Concept" />
+              </str:ConceptIdentity>
+              <str:LocalRepresentation>
+                <str:TextFormat textType="Double" />
+              </str:LocalRepresentation>
+            </str:PrimaryMeasure>
+          </str:MeasureList>
+        </str:DataStructureComponents>
+      </str:DataStructure>
+    </str:DataStructures>
+    <str:Constraints>
+      <str:ContentConstraint id="CN_SDG_GLH" agencyID="IAEG-SDGs" version="1.26" isFinal="true" type="Allowed">
+        <com:Name xml:lang="en">IAEG-SDGs:CN_SDG_GLH</com:Name>
+        <str:ConstraintAttachment>
+          <str:Dataflow>
+            <Ref id="DF_SDG_GLH" version="1.26" agencyID="IAEG-SDGs" package="datastructure" class="Dataflow" />
+          </str:Dataflow>
+        </str:ConstraintAttachment>
+        <str:CubeRegion include="true">
+          <com:KeyValue id="REPORTING_TYPE">
+            <com:Value>G</com:Value>
+          </com:KeyValue>
+        </str:CubeRegion>
+      </str:ContentConstraint>
+    </str:Constraints>
+  </mes:Structures>
+</mes:Structure>

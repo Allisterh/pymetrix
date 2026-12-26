@@ -38,6 +38,14 @@ IVGMM = AdapterSpec(
      Option("tol", "tol")),
     outputs={**_OUTPUTS, "j_stat": "stats['hansen_j'], stats['hansen_j_pvalue']"})
 
+FIXED_EFFECTS = AdapterSpec(
+    "linearmodels.panel.PanelOLS", "linearmodels", _PANEL_INPUTS,
+    (_COV, _HAC, _DEBIASED, Option("time_effects", "time_effects", stage="model")),
+    fixed={"model.entity_effects": (True, "the estimator: entity fixed effects")},
+    outputs={**_OUTPUTS, "rsquared_within/between/overall": "stats['r2_within']..."},
+    notes="cov='hac' is Driscoll and Kraay's covariance: the scores summed over entities each period, then Bartlett "
+          "weights over hac_lags periods.")
+
 RANDOM_EFFECTS = AdapterSpec(
     "linearmodels.panel.RandomEffects", "linearmodels", _PANEL_INPUTS,
     (_COV, _DEBIASED, Option("small_sample", "small_sample")),
@@ -56,5 +64,5 @@ FAMA_MACBETH = AdapterSpec(
     "linearmodels.panel.FamaMacBeth", "linearmodels", _PANEL_INPUTS, (_COV, _HAC, _DEBIASED), outputs=_OUTPUTS,
     unsupported=((_clustered, "clustered covariance is not available; use cov='white' or 'hac'"),))
 
-SPECS = {"LIML": LIML, "IVGMM": IVGMM, "RandomEffects": RANDOM_EFFECTS, "Between": BETWEEN, "FirstDifference": FIRST_DIFFERENCE,
+SPECS = {"LIML": LIML, "IVGMM": IVGMM, "FixedEffects": FIXED_EFFECTS, "RandomEffects": RANDOM_EFFECTS, "Between": BETWEEN, "FirstDifference": FIRST_DIFFERENCE,
          "FamaMacBeth": FAMA_MACBETH}

@@ -51,7 +51,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -240,10 +240,43 @@ def _onto(s: pd.Series, calendar: pd.PeriodIndex, fill: str, lag: int, published
     return out.ffill() if fill == "latest" else out
 
 
+def _evidence(s: pd.Series, method: str, width: int | None, reference: tuple[Any, Any] | None,
+              gap_filter: str) -> tuple[np.ndarray, np.ndarray, str]:
+    """For each reading of ``s`` (its own frequency): how many readings its normalised value rests on (the effective
+    sample; NaN where it has no value or none is needed), whether that value uses only readings up to its own period
+    (one-sided), and the reference window in words."""
+    values = s.to_numpy(float)
+    finite = np.isfinite(values).astype(float)
+    index = pd.PeriodIndex(s.index)
+    n = len(values)
+    one_sided = np.ones(n, bool)
+    if method == "level":
+        counts, text = np.full(n, np.nan), "none: the reading itself"
+    elif method == "gap" and gap_filter != "mean":
+        counts = np.full(n, finite.sum())
+        one_sided[:] = False
+        text = f"the whole sample ({'HP filter' if gap_filter == 'hp' else 'Hamilton regression'}, two-sided)"
+    elif reference is not None:
+        keep = _reference_mask(index, reference)
+        counts = np.full(n, finite[keep].sum())
+        hi = reference[1]
+        one_sided = index >= _period(hi, index.freq, "end") if hi is not None else np.zeros(n, bool)
+        text = f"{reference[0] if reference[0] is not None else 'the start'} to {hi if hi is not None else 'the end'} (fixed)"
+    elif width is None:
+        counts, text = np.cumsum(finite), "every period up to the date"
+    else:
+        counts = pd.Series(finite).rolling(int(width), min_periods=1).sum().to_numpy(float)
+        text = f"the trailing {int(width)} periods"
+    counts = np.where(finite > 0, counts, np.nan)
+    return counts, np.asarray(one_sided, bool), text
+
+
 def _aligned(data: Any, series: Sequence[str], frequency: str | None, fill: str, window: int | None, method: str,
-             reference: tuple[Any, Any] | None, gap_filter: str, releases: Any = None) -> tuple[pd.DataFrame, pd.DataFrame]:
+             reference: tuple[Any, Any] | None, gap_filter: str, releases: Any = None,
+             evidence: dict[str, Any] | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """The raw values and their normalised values, every series on one calendar (``releases``: a ReleaseCalendar
-    dating the lower-frequency readings under ``fill="latest"``)."""
+    dating the lower-frequency readings under ``fill="latest"``). ``evidence``, a dict, is given each cell's
+    observation period, effective sample, whether it is one-sided and how it was filled (``SurveillanceHeatmap.diagnostics``)."""
     if fill not in _FILLS:
         raise SpecificationError(f"fill is one of {', '.join(_FILLS)}, not {fill!r}")
     sources = _sources(data, series)
@@ -251,18 +284,29 @@ def _aligned(data: Any, series: Sequence[str], frequency: str | None, fill: str,
     freqs = {name: d.frame.index.freq for name, d in sources.items()}
     target = pd.PeriodIndex([], freq=frequency).freq if frequency else max(freqs.values(), key=_per_year)
     raw, normalised = {}, {}
+    cells: dict[str, dict[str, pd.Series]] = {"observed": {}, "sample": {}, "one-sided": {}, "fill": {}}
+    windows: dict[str, str] = {}
     for name, d in sources.items():
         own = freqs[name]
         s = d.frame[name].astype(float)
+        converted = False
         if _per_year(own) > _per_year(target):  # higher than the calendar: converted down
             measured = name in d.variables and getattr(d.variables[name], "measure", None)
             s = d.keep(name).to_freq(pd.PeriodIndex([], freq=target).freqstr, how=None if measured else "mean").frame[name].astype(float)
-            own = target
+            own, converted = target, True
         ratio = _per_year(target) / _per_year(own)
         width = None if window is None else max(2, int(round(window / ratio)))
         z = normalise_series(s.rename(name), method, width, reference, gap_filter)
+        counts, sided, windows[name] = _evidence(s, method, width, reference, gap_filter)
+        ordinals = pd.Series(np.where(np.isfinite(s.to_numpy(float)), pd.PeriodIndex(s.index).asi8, np.nan), index=s.index, name=name)
+        extra = {"sample": pd.Series(counts, index=s.index, name=name), "one-sided": pd.Series(sided.astype(float), index=s.index, name=name)}
         if own == target:
             raw[name], normalised[name] = s, z
+            cells["observed"][name] = pd.Series([pd.Period(ordinal=int(o), freq=own) if np.isfinite(o) else None for o in ordinals],
+                                                index=s.index, dtype=object)
+            cells["fill"][name] = pd.Series(np.where(np.isfinite(s.to_numpy(float)), "aggregated" if converted else "observed", ""), index=s.index)
+            for key, v in extra.items():
+                cells[key][name] = v
         else:
             lag = d.variables[name].release_lag if name in d.variables and d.variables[name].release_lag is not None else 0
             published = None
@@ -270,10 +314,28 @@ def _aligned(data: Any, series: Sequence[str], frequency: str | None, fill: str,
                 cal = by_data.setdefault(id(d), releases.for_data(d))
                 if name in set(cal.series):
                     published = cal.published(name, pd.PeriodIndex(s.index), fallback=int(lag))
-            raw[name], normalised[name] = (_onto(x.rename(name), calendar_in(x.index, target), fill, int(lag), published) for x in (s, z))
+            grid = calendar_in(s.index, target)
+            raw[name], normalised[name] = (_onto(x.rename(name), grid, fill, int(lag), published) for x in (s, z))
+            carried = _onto(ordinals, grid, fill, int(lag), published).to_numpy(float)
+            obs = [pd.Period(ordinal=int(o), freq=own) if np.isfinite(o) else None for o in carried]
+            cells["observed"][name] = pd.Series(obs, index=grid, dtype=object)
+            if fill == "repeat":
+                how = ["repeated" if p is not None else "" for p in obs]
+                before_end = np.array([p is not None and g < p.asfreq(grid.freq, "end") for g, p in zip(grid, obs)])
+            else:
+                how = [("" if p is None else "published" if k == 0 or obs[k - 1] != p else "carried forward") for k, p in enumerate(obs)]
+                before_end = np.zeros(len(grid), bool)
+            cells["fill"][name] = pd.Series(how, index=grid)
+            for key, v in extra.items():
+                cells[key][name] = _onto(v, grid, fill, int(lag), published)
+            cells["one-sided"][name] = cells["one-sided"][name].where(~before_end, 0.0)  # a reading shown before its period ends
     start = min(v.index[0] for v in raw.values() if len(v))
     end = max(v.index[-1] for v in raw.values() if len(v))
     index = pd.period_range(start, end, freq=target)
+    if evidence is not None:
+        for key, by_name in cells.items():
+            evidence[key] = pd.DataFrame({k: v.reindex(index) for k, v in by_name.items()}, index=index)
+        evidence["window"], evidence["frequency"] = windows, {k: str(pd.PeriodIndex([], freq=v).freqstr) for k, v in freqs.items()}
     return (pd.DataFrame({k: v.reindex(index) for k, v in raw.items()}, index=index),
             pd.DataFrame({k: v.reindex(index) for k, v in normalised.items()}, index=index))
 
@@ -417,6 +479,10 @@ class SurveillanceHeatmap:
     leaves: tuple[str, ...] = ()
     bands: pd.DataFrame | None = None
     provenance: Any = None
+    evidence: dict[str, Any] | None = field(default=None, repr=False)  # each cell's observation, sample and fill (diagnostics)
+
+    # the charts plot_data gives the numbers of: kind -> method
+    plot_kinds: ClassVar[Mapping[str, str]] = {"heatmap": "plot", "latest": "latest_plot", "dendrogram": "dendrogram"}
 
     # tables
 
@@ -500,7 +566,8 @@ class SurveillanceHeatmap:
         frame.columns = [str(c) for c in frame.columns]
         frame.index = self._shown(frame.index)
         t = Table.from_frame(frame, title=f"{self.spec.title or 'Surveillance heatmap'}: {self.label}", notes=self._notes())
-        return Table(t.columns, t.rows, t.index, t.title, t.notes, "indicator", fills=self._fills(self.values))
+        return Table(t.columns, t.rows, t.index, t.title, t.notes, "indicator", fills=self._fills(self.values),
+                     separators=tuple(self._separators()))
 
     def raw_table(self) -> Table:
         """The readings themselves on the heatmap's calendar (before normalising or flipping)."""
@@ -522,7 +589,8 @@ class SurveillanceHeatmap:
         late = self._late()
         notes = [*self._notes()[:1], *([late] if late else []), *self._notes()[1:]]
         return Table([str(c) for c in frame.columns], frame.to_numpy(object).tolist(), self._shown(frame.index),
-                     title=f"Latest readings: {self.label}", notes=notes, index_name="indicator", fills=fills)
+                     title=f"Latest readings: {self.label}", notes=notes, index_name="indicator", fills=fills,
+                     separators=tuple(self._separators()) if list(frame.index) == list(self.values.index) else ())
 
     def about_table(self) -> Table | None:
         """How the heatmap is made (the spec's ``about``), a paragraph a row; None without one."""
@@ -540,6 +608,57 @@ class SurveillanceHeatmap:
                      title="Composite weights", index_name="series",
                      notes=["equal weights" if self.spec.composite_rule != "pca" else
                             "the first principal component's loadings on the normalised values, scaled to add up to one"])
+
+    def diagnostics(self, max_age: int | None = None) -> pd.DataFrame:
+        """The evidence behind each cell of the indicators' rows, one row per date shown and series: the ``value``
+        and its ``normalised`` value (as coloured, flipped where higher is better), the period of the reading shown
+        (``observed``) and its ``age`` in the heatmap's periods (0 while the cell is within that period), how the cell
+        was filled (``fill``: "observed"; "aggregated" from a higher frequency; for a lower frequency "repeated" through
+        its period, "published" where it first appears or "carried forward" after it; "none"), the ``effective sample``
+        (how many readings its normalised value rests on), the ``reference window`` in words, whether it is
+        ``one-sided`` (uses no reading after its own period; a two-sided filter, a reference span ending later, PCA
+        weights or a reading repeated before its period ends are not), and its ``status``: "unavailable" (no value),
+        "stale" (older than ``max_age`` periods) or "available". Telling insufficient evidence from a low reading is the
+        point: a low colour with a small effective sample or a stale reading is not a low-risk reading."""
+        ev = self._need_evidence()
+        if max_age is not None and int(max_age) < 0:
+            raise SpecificationError("max_age is a number of periods, 0 or more")
+        shown = list(self.values.columns)
+        out = []
+        for name in [n for n, k in self.kinds.items() if k == "series"]:
+            for p in shown:
+                obs = ev["observed"].at[p, name]
+                value = float(self.raw.at[name, p]) if name in self.raw.index else np.nan
+                age = max(0, (p - obs.asfreq(p.freq, "end")).n) if obs is not None else np.nan
+                status = ("unavailable" if obs is None or not np.isfinite(value) else
+                          "stale" if max_age is not None and age > int(max_age) else "available")
+                sided = ev["one-sided"].at[p, name]
+                out.append({"period": str(p), "series": name, "value": value, "normalised": float(self.values.at[name, p]),
+                            "observed": str(obs) if obs is not None else None, "age": age, "fill": ev["fill"].at[p, name] or "none",
+                            "effective sample": float(ev["sample"].at[p, name]), "reference window": ev["window"][name],
+                            "one-sided": bool(sided == 1.0) if np.isfinite(sided) else None, "status": status})
+        return pd.DataFrame(out)
+
+    def coverage(self, max_age: int | None = None) -> pd.DataFrame:
+        """For each date shown, how much of the heatmap stands on evidence: the ``series``, how many have a value
+        (``with a value``) and how many are available (a value no older than ``max_age`` periods), that share
+        (``share available``), the share of the composite's weight they carry (``weight available``; NaN without a
+        composite), and the ``composite`` as drawn (it averages over the rows with a value, stale ones included)."""
+        cells = self.diagnostics(max_age)
+        total = float(self.weights.sum()) if len(self.weights) else np.nan
+        out = []
+        for p, g in cells.groupby("period", sort=False):
+            ok = g["status"] == "available"
+            weight = (float(self.weights.reindex(g.loc[ok, "series"]).fillna(0.0).sum()) / total) if len(self.weights) else np.nan
+            out.append({"period": p, "series": len(g), "with a value": int((g["status"] != "unavailable").sum()), "available": int(ok.sum()),
+                        "share available": float(ok.mean()), "weight available": weight,
+                        "composite": float(self.values.loc["Composite"].iloc[len(out)]) if "Composite" in self.values.index else np.nan})
+        return pd.DataFrame(out).set_index("period")
+
+    def _need_evidence(self) -> dict[str, Any]:
+        if self.evidence is None:
+            raise SpecificationError("this heatmap was drawn before pymetrix kept each cell's evidence: draw it again (redraw)")
+        return self.evidence
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         """The normalised values, rows the indicators, columns the dates shown."""
@@ -576,13 +695,13 @@ class SurveillanceHeatmap:
         return None, None, None
 
     def _separators(self) -> list[int]:
+        """The rows a line is drawn above: where the group changes, and above the composite (with groups or not)."""
         rows = list(self.values.index)
-        out = []
-        for k in range(1, len(rows)):
-            a, b = self.groups.get(rows[k - 1]), self.groups.get(rows[k])
-            if a != b:
-                out.append(k)
-        return out
+
+        def key(row: str) -> Any:
+            return ("composite",) if self.kinds.get(row) == "composite" else self.groups.get(row)
+
+        return [k for k in range(1, len(rows)) if key(rows[k - 1]) != key(rows[k])]
 
     def plot(self, group: str | None = None) -> Figure:
         """The heatmap: indicators down the side, dates across, the regimes (if any) as bands above; ``group``, the
@@ -640,6 +759,25 @@ class SurveillanceHeatmap:
         fig = Figure((Panel(lines, ylabel="1 - correlation", legend=False),), title="Clustering of the indicators", width=6.0, height=3.4)
         ticks = [5.0 + 10.0 * k for k in range(len(tree["ivl"]))]
         return fig.call("set_xticks", ticks, labels=list(tree["ivl"]), rotation=45, ha="right")
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The numbers a chart draws, unrounded (``pymetrix.plot_data``): ``"heatmap"`` (``plot``; ``group=``),
+        ``"latest"`` (``latest_plot``) or ``"dendrogram"``. ``rows`` says what each row is: a series, a group's
+        average or the composite, its group and whether it was flipped (higher is better)."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, group: str | None = None, **_: Any) -> dict[str, Any]:
+        if kind == "dendrogram":
+            return {"roles": {"*": "link"}, "transformations": "average linkage on 1 - correlation", "units": "1 - correlation"}
+        names = [r for r in self.values.index if group is None or self.groups.get(r) == group]
+        flipped = set(self._flipped)
+        rows = pd.DataFrame({"name": names, "kind": [self.kinds.get(r, "series") for r in names],
+                             "group": [self.groups.get(r, "") for r in names], "flipped": [r in flipped for r in names]},
+                            index=pd.Index(self._shown(names), name="row"))
+        rows["transformation"] = [self.label + (", flipped (higher is better)" if f else "") for f in rows["flipped"]]
+        return {"units": self.label, "transformations": self.label, "rows": rows}
 
     def redraw(self, data: Any, span: tuple[Any, Any] | None = None, regimes: Any = None) -> SurveillanceHeatmap:
         """The same heatmap (``spec``) on newer data."""
@@ -760,7 +898,9 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
         if spec.fill != "latest":
             raise SpecificationError("a release calendar dates each reading from the day it was published: it is for "
                                      "fill='latest' (the latest value known at each date)")
-    raw, z = _aligned(data, names, spec.frequency, spec.fill, spec.window, spec.normalise, spec.reference, spec.gap_filter, calendar)
+    evidence: dict[str, Any] = {}
+    raw, z = _aligned(data, names, spec.frequency, spec.fill, spec.window, spec.normalise, spec.reference, spec.gap_filter, calendar,
+                      evidence)
     worse = _worse(spec.higher_is_worse, names)
     for n in names:
         if not worse[n]:
@@ -851,7 +991,7 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
                            "shown": f"{values.columns[0]} to {values.columns[-1]}",
                            "cells without a value": f"{int(cells.isna().to_numpy().sum())} of {cells.size}",
                            **({"release calendar": getattr(calendar, "source", "") or "given"} if calendar is not None else {})})
-    return SurveillanceHeatmap(spec, values, raw_shown, latest, history, weights, row_group, kinds, tree, leaves, bands, prov)
+    return SurveillanceHeatmap(spec, values, raw_shown, latest, history, weights, row_group, kinds, tree, leaves, bands, prov, evidence)
 
 
 def _pca_weights(z: pd.DataFrame) -> pd.Series:

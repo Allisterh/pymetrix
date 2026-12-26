@@ -98,11 +98,15 @@ class _Factors:
     scale: np.ndarray
 
 
-def _factor_block(X: np.ndarray, r: int) -> _Factors:
+def _factor_block(X: np.ndarray, r: int, names: Sequence[str] | None = None) -> _Factors:
+    seen = np.isfinite(X).any(axis=0)
+    names = list(names) if names is not None else [f"indicator {j + 1}" for j in range(X.shape[1])]
+    if not seen.all():
+        raise DataError(f"{names[int(np.flatnonzero(~seen)[0])]} has no values in the sample: drop it")
     center = np.nanmean(X, axis=0)
     scale = np.nanstd(X, axis=0)
     if np.any(~(scale > 0)):
-        raise DataError("an indicator does not vary over the sample: drop it")
+        raise DataError(f"{names[int(np.flatnonzero(~(scale > 0))[0])]} does not vary over the sample: drop it")
     Xs = (X - center) / scale
     F, L = principal_factors(Xs, r)
     resid = Xs - F @ L.T
@@ -348,6 +352,9 @@ def _prepare(spec: AnnualTargetDFM, low: Dataset, high: Dataset) -> _Prepared:
     targets = comps + ([spec.total] if spec.total else [])
     frame = pd.DataFrame({n: low[n].reindex(lo_all).to_numpy(float) for n in targets}, index=lo_all)
     frame = frame[frame.notna().any(axis=1)]
+    if len(lo_all) and lo_all[0].end_time <= lo_all[0].asfreq(hi.freqstr, "s").end_time:
+        raise SpecificationError(f"the low-frequency data are by {lo_all.freqstr} and the indicators by {hi.freqstr}: "
+                                 "the annual (low-frequency) data need a lower frequency than the indicators'")
     covered = [p for p in frame.index if p.start_time >= hi[0].start_time and p.end_time <= hi[-1].end_time]
     if len(covered) < 5:
         raise DataError(f"only {len(covered)} annual values fall within the indicators' sample: too few")
@@ -362,6 +369,9 @@ def _prepare(spec: AnnualTargetDFM, low: Dataset, high: Dataset) -> _Prepared:
     w, start, end = spans(C)  # periods after the last full year (the ragged edge) have weight 0: never observed
     n, J = len(hi), len(comps)
     sub = frame.reindex(lo)
+    never = [n for n in targets if not sub[n].notna().any()]
+    if never:
+        raise DataError(f"{never[0]} has no low-frequency value within the indicators' sample: drop it or give its values")
     Ylow = sub[comps].to_numpy(float)
     Tlow = sub[spec.total].to_numpy(float) if spec.total else None
     notes = []
@@ -399,7 +409,7 @@ def _prepare(spec: AnnualTargetDFM, low: Dataset, high: Dataset) -> _Prepared:
     if total_high:
         y[:, i] = high[spec.total].reindex(hi).to_numpy(float)
         i += 1
-    fac = _factor_block(X, int(spec.factors))
+    fac = _factor_block(X, int(spec.factors), ind)
     y[:, i:] = (X - fac.center) / fac.scale
     if high_rows or total_high:
         _check_high(y, end, start, w, J, Tlow is not None, high_rows, total_high, comps, spec.total, lo)

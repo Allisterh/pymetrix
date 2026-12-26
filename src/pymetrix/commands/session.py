@@ -150,6 +150,8 @@ def result_items(obj: Any) -> list[str]:
         return [f"smoothed:{s}" for s in states] + [f"filtered:{s}" for s in states]
     if hasattr(obj, "resid") and isinstance(getattr(obj, "resid"), Dataset):  # VARs and VECMs
         return [f"resid:{v}" for v in obj.resid.names]
+    if type(obj).__name__ == "Partitions":  # financial conditions indices, one per group
+        return [f"index:{g}" for g in obj.indices.columns]
     if type(obj).__name__ == "FittedPCA":  # the components
         return [f"scores:{c}" for c in obj.loadings.columns]
     if type(obj).__name__ == "FittedFactorModel":  # regression (Thomson) and Bartlett factor scores
@@ -177,6 +179,8 @@ def result_series(obj: Any, item: str) -> Any:
         return getattr(obj, kind)[key]
     if kind == "scores":
         return obj.scores[key]
+    if kind == "index":
+        return obj.indices[key]
     if kind in ("regression", "bartlett"):
         return obj.scores(kind)[key]
     if kind == "path":  # an OccBin path, dated
@@ -193,7 +197,7 @@ def result_code(source: str, item: str) -> str:
         return f"{source}.{item}"
     return {"extra": f"{source}.extra[{key!r}]", "column": f"{source}[{key!r}]", "resid": f"{source}.resid[{key!r}]",
             "smoothed": f"{source}.smoothed[{key!r}]", "filtered": f"{source}.filtered[{key!r}]",
-            "scores": f"{source}.scores[{key!r}]", "regression": f"{source}.scores()[{key!r}]",
+            "scores": f"{source}.scores[{key!r}]", "index": f"{source}.indices[{key!r}]", "regression": f"{source}.scores()[{key!r}]",
             "bartlett": f"{source}.scores('bartlett')[{key!r}]", "coef": f"{source}.params[{key!r}]",
             "se": f"{source}.se[{key!r}]", "path": f"{source}.dated()[{key!r}]"}[kind]
 
@@ -518,6 +522,10 @@ def _redirected(cmd: Any, old: set[str], new: str) -> Any:
     return replace(cmd, **changes) if changes else cmd
 
 
+# the note added to the error of a read that failed: the app's error box shows it too (ui.dialog_checks.error_box)
+READ_NOT_KEPT = "Nothing was added to History: a read that fails is not kept as a step. Correct it and read again."
+
+
 def load_target(cmd: Any) -> str | None:
     """The dataset a step reads from a file or a data service (Load data, Load from connector, a recorded
     ``Dataset.read``), or from an example that is a snapshot of a data service's (``snapshot_example``), or None for
@@ -532,6 +540,18 @@ def load_target(cmd: Any) -> str | None:
     if kind == "Call" and getattr(cmd, "function", "") == "pymetrix:dataset.example":
         name = (getattr(cmd, "arguments", None) or {}).get("name")
         return (getattr(cmd, "output", None) or None) if isinstance(name, str) and snapshot_example(name) else None
+    return None
+
+
+def vintage_target(cmd: Any) -> str | None:
+    """The result a step that reads vintages from a real-time database makes (Vintages from ALFRED…, a recorded
+    ``read_vintages``), or None for any other step: a project keeps a copy of what it read, as it does of a load's
+    dataset, so opening does not read the database again."""
+    kind = type(cmd).__name__
+    if kind == "ReadVintages":
+        return getattr(cmd, "name", None) or None
+    if kind == "Call" and getattr(cmd, "function", "") == "pymetrix:read_vintages":
+        return getattr(cmd, "output", None) or None
     return None
 
 
@@ -600,6 +620,7 @@ class Session:
         self.source_texts: dict[str, str] = {}  # every version of the model files read, by the SHA-256 of its text
         self._step_sources: dict[str, str] | None = None  # replaying a step: the versions it read (path -> SHA-256)
         self._step_loads: dict[str, Any] = {}  # opening a project: the data load steps read, by SHA-256 (project.py)
+        self._step_vintages: dict[str, Any] = {}  # opening a project: the vintages each vintage read read, by SHA-256
         self.made: set[str] = set()  # names whose current objects commands produced
         self.path: Any = None  # project file, once saved or opened
         # the SHA-256 of that file as this session opened or last saved it (None: not known, as for a new session): saving
@@ -940,7 +961,8 @@ class Session:
             self._proposal = before
 
     def _record(self, cmd: Command, code: str, ok: bool, error: str | None, before: dict[str, int], reads: set[str],
-                seconds: float = 0.0, cautions: tuple[str, ...] = (), call: Any = None) -> CommandRecord:
+                seconds: float = 0.0, cautions: tuple[str, ...] = (), call: Any = None, kept: bool = True) -> CommandRecord:
+        """Record a step that ran in the history (``kept`` False: only tell observers, as for a failed read)."""
         after = self._snapshot()
         writes = {n: v for n, v in after.items() if before.get(n) != v}
         if ok:  # what the results it made say about themselves (an optimiser that did not converge...), and those made
@@ -967,7 +989,8 @@ class Session:
         record = CommandRecord(cmd, code, ok, error, reads={n: before[n] for n in reads if n in before}, writes=writes, series=series,
                                schema=_whole_datasets(cmd, call, reads), seconds=seconds, outputs=tuple(sorted(writes)),
                                cautions=cautions, call=call, proposed_by=proposed_by, agent=agent)
-        self.history.append(record)
+        if kept:
+            self.history.append(record)
         if ok:
             self.made |= set(writes)
             self.dirty = True
@@ -1299,7 +1322,12 @@ class Session:
                 raise
             if not isinstance(exc, Cancelled):  # a cancelled step leaves no trace in the history: as if never run
                 shown, shown_code, error = _without_secrets(cmd, code, str(exc), recorder)
-                self._record(shown, shown_code, False, error, before, reads, perf_counter() - started, cautions)
+                # a read from a file or a data service that fails (a connector refused, a file not there) made nothing
+                # and would only fail again: it is not kept in the history, and the error says so
+                kept = load_target(cmd) is None or self._opening or self._recomputing
+                self._record(shown, shown_code, False, error, before, reads, perf_counter() - started, cautions, kept=kept)
+                if not kept:
+                    exc.add_note(READ_NOT_KEPT)
             else:  # but observers hear of it
                 self._emit("cancelled", code=code, detail={"command": type(cmd).__name__})
             raise
@@ -1323,7 +1351,7 @@ class Session:
             for i in range(first, len(self.history)):
                 self.history[i] = replace(self.history[i], sources=dict(read))
         for i in range(first, len(self.history)):  # a load step keeps the dataset as it read it (projects save it by step)
-            into = load_target(self.history[i].command)
+            into = load_target(self.history[i].command) or vintage_target(self.history[i].command)  # and a vintage read its table
             if into is not None and into in self.objects:
                 self.history[i] = replace(self.history[i], loaded=self.objects[into])
         self.push()
@@ -1382,15 +1410,16 @@ class Session:
         raise Cancelled("cancelled")
 
     def _load_step(self, name: str) -> CommandRecord | None:
-        """The step that last read ``name`` from its source (Load data, Load from connector or ``Dataset.read``; or a
-        model's file: Import Dynare file, Import IRIS file, ``read_mod``, ``read_iris``)."""
+        """The step that last read ``name`` from its source (Load data, Load from connector or ``Dataset.read``; a
+        model's file: Import Dynare file, Import IRIS file, ``read_mod``, ``read_iris``; or a real-time database's
+        vintages: Vintages from ALFRED…, ``read_vintages``)."""
         return next((r for r in reversed(self.history) if r.ok and not r.pruned
-                     and name in (load_target(r.command), model_target(r.command))), None)
+                     and name in (load_target(r.command), model_target(r.command), vintage_target(r.command))), None)
 
     def refreshable(self) -> list[str]:
         """The datasets and models File → Refresh data… can read again: those a load step read from a file or a data
-        service, and those an import step read from a model file."""
-        models = {model_target(r.command) for r in self.history if r.ok and not r.pruned} - {None}
+        service, those an import step read from a model file, and the vintages a step read from a real-time database."""
+        models = {t(r.command) for r in self.history if r.ok and not r.pruned for t in (model_target, vintage_target)} - {None}
         return sorted(n for n in set(self.loaded) | models if n in self.objects and self._load_step(n) is not None)
 
     def refresh(self, *names: str) -> list[CommandRecord]:
@@ -1398,7 +1427,9 @@ class Session:
         data…. A project keeps the data as it was read, so opening it gives the same numbers whatever the source holds
         by then; refreshing takes the source's current data (a load pinned to a vintage reads that vintage again).
         The same goes for a model imported from a file (a Dynare ``.mod`` and the files it includes, an IRIS
-        ``.model``): the project keeps the files as read, and refreshing the model reads them as they are now.
+        ``.model``): the project keeps the files as read, and refreshing the model reads them as they are now; and for
+        vintages read from a real-time database (``read_vintages``): refreshing reads the database again, taking the
+        vintages published since (ALFRED's answer kept on disk is used if it is less than a day old).
 
         Each load step runs again, recorded as a new step, and so do the later steps that changed the dataset in place
         (series generated or added to it), all in the order they first ran: a series added from another dataset that is

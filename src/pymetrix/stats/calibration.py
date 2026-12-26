@@ -158,11 +158,12 @@ def qw_crps_normal(y: Any, mean: Any, sd: Any, weight: str | None) -> np.ndarray
     w(Phi(z)) phi(z) dz, by Gauss-Legendre on either side of the outcome over z in (-12, 12)."""
     coef = _weight(weight)
     y, m, s = np.broadcast_arrays(*(np.asarray(a, float) for a in (y, mean, sd)))
-    z0 = np.clip((y - m) / s, -12.0, 12.0)
+    zy = (y - m) / s
+    z0 = np.clip(zy, -12.0, 12.0)  # where the range is split; the integrand keeps the outcome itself, however far out
 
     def f(z: np.ndarray) -> np.ndarray:
         u = sps.norm.cdf(z)
-        return ((z >= z0[..., None]) - u) * (z - z0[..., None]) * np.polynomial.polynomial.polyval(u, coef) * sps.norm.pdf(z)
+        return ((z >= zy[..., None]) - u) * (z - zy[..., None]) * np.polynomial.polynomial.polyval(u, coef) * sps.norm.pdf(z)
 
     lo, hi = np.full(z0.shape, -12.0), np.full(z0.shape, 12.0)
     return 2 * s * (_gauss(lo, z0, f, 2) + _gauss(z0, hi, f, 2))

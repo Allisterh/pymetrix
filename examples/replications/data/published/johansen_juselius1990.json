@@ -1,0 +1,16 @@
+{
+  "paper": "Johansen, S. and Juselius, K. (1990), Maximum likelihood estimation and inference on cointegration, with applications to the demand for money, Oxford Bulletin of Economics and Statistics 52(2), 169-210",
+  "where": "the Danish data: lrm, lry, ibo and ide, 1974Q1-1987Q3, a VAR with two lags, centred seasonal dummies and the constant restricted to the cointegration space (their model H1*): the eigenvalues of the reduced-rank problem and the first cointegrating vector normalised on lrm (coefficients on lry, ibo, ide and the constant). TRANSCRIPTION NOT YET CHECKED against the printed tables: the paper could not be reached from where this was written, and the values were taken from the widely reproduced results; to be confirmed against the article's tables",
+  "units": "logs and rates as in the data (the rates as fractions)",
+  "printed_decimals": {"eigenvalue1": 4, "eigenvalue2": 4, "eigenvalue3": 4, "eigenvalue4": 4, "beta_lry": 3, "beta_ibo": 3, "beta_ide": 3, "beta_const": 3},
+  "values": {
+    "eigenvalue1": 0.4332,
+    "eigenvalue2": 0.1776,
+    "eigenvalue3": 0.1128,
+    "eigenvalue4": 0.0434,
+    "beta_lry": -1.032,
+    "beta_ibo": 5.207,
+    "beta_ide": -4.215,
+    "beta_const": -6.060
+  }
+}

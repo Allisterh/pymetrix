@@ -232,9 +232,8 @@ PyPI, released when it changes, by the same `release` workflow:
    PyPI. The plugin-floors job (scope `release`, `scripts/check_plugin_floors.py`) installs each plugin's wheel with
    that release from PyPI and runs its tests outside the checkout, with the other first-party plugins its `[test]`
    extra names (pymetrix-ha's names pymetrix-macro), built from the checkout. Its `PENDING` names a plugin that already needs the
-   next pymetrix, which waits for that release (now pymetrix-eviews, whose translated loops set the value EViews leaves
-   after them, which the script writes after the loop's body from 0.1.0a31; pymetrix-macro, whose MVF lab names Data → Calculate series…,
-   the one formula dialog from 0.1.0a30, left it at 0.1.0a30). pymetrix-macro is released with the pymetrix it needs, the two in step while the extension
+   next pymetrix, which waits for that release (none now: the four that needed 0.1.0a31, pymetrix-eviews,
+   -finance, -mixedfreq and -official-stats, left it with that release). pymetrix-macro is released with the pymetrix it needs, the two in step while the extension
    API changes.
 2. Commit, wait for CI, and tag the commit `<plugin>-v<version>` (`pymetrix-seasonal-v0.1.0`, say), as in step 5.
 3. Actions → release → Run workflow, on that tag, with the plugin chosen as the package. It checks that the tag and
@@ -251,11 +250,9 @@ for project", as 0.1.0a22's first upload was).
 
 **The plugins in `[all]`.** `pip install "pymetrix[all]"` installs the first-party plugins that are on PyPI:
 pymetrix-finance, -labbook, -guide, -assistant, -seasonal (without `[jdemetra]`, which needs Java), -eviews, -fiscal and
--macro (the DSGE layer, in the core until 0.1.0a25), -r and -text (both from 0.1.0a31), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
+-macro (the DSGE layer, in the core until 0.1.0a25), -r and -text (both from 0.1.0a31), -official-stats (from 0.1.0a32), each with a floor at its published version. An unpublished package there would make `pip install "pymetrix[all]"` fail for
 everyone, so a plugin joins `[all]` only after its first release. Not in `[all]` yet (tests/test_packaging.py,
 `NOT_IN_ALL`, lists the same):
-- **pymetrix-official-stats**: on PyPI (0.1.0a1, published 21 December 2026), but its QNA round's two-step reconcile
-  needs pymetrix 0.1.0a31; add it to `[all]` once a release of it with that floor is published;
 - **pymetrix-mixedfreq** (experimental, 0.1.0a1): not published; it needs the pymetrix release with extension API 1.22;
 - **pymetrix-psets**: not published, since PSETS, which it reads, is private (0.1.0a1 in the repository);
 - **pymetrix-ha**: on PyPI (0.1.0a1, published 21 December 2026), and kept out of `[all]`, as it

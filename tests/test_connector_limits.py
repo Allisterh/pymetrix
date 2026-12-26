@@ -338,12 +338,16 @@ def test_a_workbook_with_excels_comments_reads():
 
 @pytest.mark.parametrize("address", ["sdmx://ABS/CPI/1.10001.10.50.Q", "sdmx://BBK/BBEX3/M.USD.EUR.BB.AC.A01",
                                      "sdmx://ILO/DF_UNE_2EAP_SEX_AGE_RT/AUS.A", "sdmx://UNSD/IAEG-SDGs,DF_SDG_GLH/A",
-                                     "philly://ROUTPUT"])
+                                     "philly://ROUTPUT", "ecb-rtd://Q.S0.S.G_GDPM_TO_C.E",
+                                     "oecd-rev://USA.Q.B1GQ_Q", "bbk-rt://Q.DE.Y.A.AG1.CA010.A.I", "ons-rt://ABMI",
+                                     "boc-rt://GDP", "statcan-rt://GDP"])
 def test_new_providers_are_not_asked_from_a_project_that_is_not_trusted(answer, address):
-    from pymetrix.ext import philly
+    from pymetrix.ext import bbk_rt, boc_rt, ecb_rtd, oecd_rev, ons_rt, philly, statcan_rt
 
     sent = answer(b"never")
-    reader = philly.read_philly if address.startswith("philly") else ext.read_sdmx
+    reader = {"philly": philly.read_philly, "ecb-rtd": ecb_rtd.read_ecb_rtd, "oecd-rev": oecd_rev.read_oecd_rev,
+              "bbk-rt": bbk_rt.read_bbk_rt, "ons-rt": ons_rt.read_ons_rt,
+              "boc-rt": boc_rt.read_boc_rt, "statcan-rt": statcan_rt.read_statcan_rt}.get(address.split("://")[0], ext.read_sdmx)
     with confined_to_project():
         with pytest.raises(ReadOutsideProject):
             Dataset.read(address)
@@ -359,6 +363,24 @@ def test_philly_vintages_are_not_asked_from_a_project_that_is_not_trusted(answer
     sent = answer(b"never")
     with confined_to_project(), pytest.raises(ReadOutsideProject):
         read_vintages("philly://ROUTPUT", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("ecb-rtd://Q.S0.S.G_GDPM_TO_C.E", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("oecd-rev://USA.Q.B1GQ_Q", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("bbk-rt://Q.DE.Y.A.AG1.CA010.A.I", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("ons-rt://ABMI", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("boc-rt://GDP", cache=False)
+    assert sent == []
+    with confined_to_project(), pytest.raises(ReadOutsideProject):
+        read_vintages("statcan-rt://GDP", cache=False)
     assert sent == []
 
 

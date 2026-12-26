@@ -7,7 +7,7 @@ numbers than the project, which keeps its inputs as read.
 
 ``export_script(session, folder)`` (File > Export > Script with its inputs...) writes the script into a folder with
 those inputs as the session (or the project it was opened from) keeps them: each dataset as read (a Parquet file), each
-model file and table as the step read it, each saved result. The script reads the copies, so it computes what the
+model file and table as the step read it, each saved result, the vintages each vintage read read. The script reads the copies, so it computes what the
 project does, wherever the original files are and whatever they hold by then.
 """
 
@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -200,12 +201,58 @@ def _bundle_loads(session: Session, records: list[CommandRecord], folder: Path, 
     return {id(r) for r, *_ in reads}
 
 
+def _bundle_vintages(records: list[CommandRecord], folder: Path, code: dict[int, str],
+                     inputs: dict[str, tuple[str, str]]) -> None:
+    """Write the vintages each vintage read read (``CommandRecord.loaded``, as a project keeps them) into
+    ``folder/inputs/vintages`` and point the step's code at that copy (``VintageTable.read``), so the script does not
+    ask the real-time database: ``<name>.json``, or ``<name>-<series>.json`` for each series of a list, numbered
+    ``<name>-1``, ``<name>-2``... when the same name was read with different vintages."""
+    from ..vintages import VintageTable
+    from .session import vintage_target
+
+    def tables(obj: Any) -> dict[str | None, VintageTable] | None:
+        if isinstance(obj, VintageTable):
+            return {None: obj}
+        if isinstance(obj, dict) and obj and all(isinstance(v, VintageTable) for v in obj.values()):
+            return {str(k): v for k, v in obj.items()}
+        return None
+
+    reads = [(r, name, found) for r in records if r.ok and (name := vintage_target(r.command))
+             and (found := tables(r.loaded)) is not None]
+    blobs: dict[int, dict[str | None, bytes]] = {}
+    versions: dict[str, list[str]] = {}
+    for r, name, found in reads:
+        blobs[id(r)] = {k: json.dumps({"format": 1, "table": t.to_dict()}, sort_keys=True).encode("utf-8") for k, t in found.items()}
+        whole = hashlib.sha256(b"".join(blobs[id(r)].values())).hexdigest()
+        if whole not in versions.setdefault(name, []):
+            versions[name].append(whole)
+    for r, name, found in reads:
+        whole = hashlib.sha256(b"".join(blobs[id(r)].values())).hexdigest()
+        stem = name if len(versions[name]) == 1 else f"{name}-{versions[name].index(whole) + 1}"
+        paths = {}
+        for key, blob in blobs[id(r)].items():
+            target = folder / "inputs" / "vintages" / (f"{stem}.json" if key is None else f"{stem}-{key}.json")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(blob)
+            paths[key] = target.relative_to(folder).as_posix()
+            inputs[paths[key]] = (hashlib.sha256(blob).hexdigest(), f"vintages read into {name}")
+        asked = getattr(r.command, "series", None) or (getattr(r.command, "arguments", None) or {}).get("series")
+        asked = ", ".join(asked) if isinstance(asked, (list, tuple)) else asked
+        said = f"  # the vintages as read from {asked}" if isinstance(asked, str) and asked.strip() else "  # the vintages as read"
+        if None in paths:
+            code[id(r)] = f"{name} = VintageTable.read({paths[None]!r})" + said
+        else:
+            listed = ", ".join(f"{k!r}: VintageTable.read({p!r})" for k, p in paths.items())
+            code[id(r)] = f"{name} = {{{listed}}}" + said
+
+
 def export_script(session: Session, folder: str | Path) -> Path:
     """Write the session's script into ``folder`` (``session.py``) with the inputs it reads, as the session keeps them
     (File > Export > Script with its inputs...): ``inputs/data/<name>.parquet`` for each dataset read (the data as read
     by each load step: ``<name>-1.parquet``, ``<name>-2.parquet``... when the same name was loaded with different data),
     ``inputs/files/<n>/...`` for the model files and tables steps read (as each step read them, keeping their layout,
-    so a Dynare file's ``@#include`` files are found), ``inputs/opened/<n>/...`` for saved results and vintage files.
+    so a Dynare file's ``@#include`` files are found), ``inputs/opened/<n>/...`` for saved results and vintage files,
+    ``inputs/vintages/<name>.json`` for the vintages a step read from a real-time database (``VintageTable.read``).
     The script reads those copies (from its own folder, wherever that is moved) and checks them, so it computes what
     the project does. Returns the script's path."""
     from ..script_inputs import file_sha256
@@ -216,6 +263,7 @@ def export_script(session: Session, folder: str | Path) -> Path:
     code: dict[int, str] = {id(r): r.code for r in records}
     inputs: dict[str, tuple[str, str]] = {}
     bundled = _bundle_loads(session, records, folder, code, inputs)
+    _bundle_vintages(records, folder, code, inputs)
     groups: dict[tuple[tuple[str, str], ...], int] = {}
     for r in records:  # model files and tables, as each step read them
         if not r.sources or id(r) in bundled:

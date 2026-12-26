@@ -64,6 +64,26 @@ The Treasury yield curve demo (`pymetrix.demo("treasury_curve")`) is built on th
 reads the same ten FRED series (GS3M to GS30) again. Its chart of the spread marks the NBER's recession dates
 (National Bureau of Economic Research, Business Cycle Dating Committee), facts stated with the NBER as the source.
 
+### The replication gallery's data extracts
+
+`examples/replications/data/` (not in the installed package), each made by the `make_*.py` script beside it, whose
+docstring gives its source:
+
+- `hamilton_gnp.csv`: Hamilton's (1989) growth of US real GNP, from statsmodels' test suite (BSD-3-Clause, whose
+  notice is above); the GNP figures are the US Bureau of Economic Analysis's, in the public domain.
+- `danish_money.csv`: Johansen and Juselius's (1990) Danish money-demand data, from statsmodels' datasets, which mark
+  it public domain.
+- `gsw_yield_curve.csv`: ten days of the Federal Reserve Board's US Treasury yield curve (Gürkaynak, Sack and Wright
+  2007; feds200628.csv), public domain under the Board's [website terms](https://www.federalreserve.gov/disclaimer.htm),
+  the Board cited as the source; a staff research product, not an official statistical release.
+- `fed_rules_2018_inputs.csv`: core PCE prices, real GDP (BEA) and real potential GDP (Congressional Budget Office),
+  ALFRED's vintage of 24 January 2018, Federal Reserve Bank of St. Louis; US government works in the public domain.
+- `fed_policy_rules_2018.csv`: the Board's published policy-rule prescriptions (Policy Rules and How Policymakers Use
+  Them, 2018, Figure 1), public domain under the Board's website terms.
+
+The Smets and Wouters (2007) replication files (Johannes Pfeifer's DSGE_mod, GPL) are not included: the notebook that
+uses them downloads them.
+
 ### US macroeconomic data (BEA, Federal Reserve Board, CBO, via FRED)
 
 `src/pymetrix/datasets/us_macro.parquet`.

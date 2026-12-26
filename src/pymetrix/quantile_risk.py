@@ -12,6 +12,7 @@ and Loria 2020; Adrian, Grinberg, Liang and Malik 2018).
                   restrictions="infl_lag4 + infl_lte = 1", bounds={"infl_lag4": (0, 1), "infl_lte": (0, 1)})
     iar.probability(4, below=1.0, above=3.0)          # P(inflation below 1%), P(above 3%), by period
     gar.backtest(data, ("2000Q1", "2019Q4"))          # out of sample, with each forecast's predictive distribution
+    gar.scenario(shift={"nfci": 1.0}).change()        # conditions moved at the latest period: the tail less the baseline's
 
 **Quantile projections.** For each horizon h and quantile q, the target, by ``future``: the outcome averaged over the
 next h periods, (y_(t+1) + ... + y_(t+h)) / h ("average", Adrian, Boyarchenko and Giannone's); its value h periods
@@ -39,7 +40,10 @@ only sets which side ``at_risk`` and the figure show: the whole distribution is 
 **Bands.** ``bootstrap=Bootstrap("block", draws=999)`` (or ``"block"``) re-estimates every quantile regression on
 moving blocks of the sample's rows, max(4, h) periods long unless ``block_length`` says otherwise (the overlapping
 targets of h > 1 are correlated up to h - 1 periods); ``bands`` gives the predicted quantiles' bands, ``summary`` the
-coefficients', and ``risk_bands`` the tail measures' for one period.
+coefficients', and ``risk_bands`` the tail measures' for one period. ``bayes=True`` (or a ``BayesQuantile`` for its
+draws, burn-in, chains, prior and seed) estimates each quantile regression as a Bayesian quantile regression instead
+(the asymmetric Laplace likelihood, Kozumi and Kobayashi's Gibbs sampler): the coefficients are the posterior means and
+the same bands come from the posterior draws, Bayesian under that working likelihood rather than a bootstrap.
 
 **Panels** (a ``Dataset`` of kind "panel": countries by quarter, say), as Adrian, Grinberg, Liang and Malik (2018):
 the coefficients are common, and each entity has its own intercept at each quantile, its fixed effect.
@@ -60,7 +64,7 @@ import functools
 import inspect
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -77,7 +81,7 @@ if TYPE_CHECKING:
     from .figures import Figure
     from .forecasting import Backtest
 
-__all__ = ["AtRisk", "AtRiskBootstrap", "at_risk", "suggested_tail"]
+__all__ = ["AtRisk", "AtRiskBootstrap", "TailCalibration", "at_risk", "suggested_tail", "tail_calibration"]
 
 FUTURES = ("average", "point", "change")
 TAILS = ("lower", "upper", "both")
@@ -126,8 +130,14 @@ def _safe_names(regressors: Sequence[str]) -> list[str]:
     """The coefficient name of each regressor: itself when it is a plain name (so restrictions and bounds can use it),
     else x0, x1, ... by position."""
     out: list[str] = []
+    plain = {r for r in regressors if r.isidentifier()}
     for i, r in enumerate(regressors):
-        name = r if r.isidentifier() and r not in ("future", "const") and r not in out else f"x{i}"
+        if r.isidentifier() and r not in ("future", "const") and r not in out:
+            name = r
+        else:
+            name = f"x{i}"
+            while name in out or name in plain:  # never a plain regressor's name (a series called x1)
+                name += "_"
         out.append(name)
     return out
 
@@ -178,6 +188,7 @@ class AtRiskBootstrap:
     design: dict[int, pd.DataFrame] = field(repr=False)  # horizon -> the regressors (with the constant) at each period predicted
     report: Any = None  # BootstrapReport
     coverage: float = 0.9
+    source: str = "bootstrap"  # or "posterior": a Bayesian fit's posterior draws
 
     def __repr__(self) -> str:
         n = next(iter(self.draws.values())).shape[0] if self.draws else 0
@@ -210,9 +221,11 @@ class AtRisk:
     effects_method: str | None = None  # a panel's fixed effects: "dummies" or "canay"
     penalty: float = 0.0  # Koenker's penalty on the dummies' coefficients
     entity_name: Any = None  # the entity of one entity's result (``entity``)
+    design: pd.DataFrame | None = field(default=None, repr=False)  # the regressors at each predicted period (``contributions``)
     _cache: dict[Any, Any] = field(default_factory=dict, repr=False)
 
     stage = "forecast"
+    plot_kinds: ClassVar[Mapping[str, str]] = {"distribution": "plot", "term_structure": "plot_term_structure"}
 
     # -- the distribution
 
@@ -245,7 +258,7 @@ class AtRisk:
         view = replace(self, predicted={h: d.xs(key, level=0) for h, d in self.predicted.items()},
                        parameters={h: d.xs(key, level=0) for h, d in self.parameters.items()},
                        unconditional={h: self.unconditional[(key, h)] for h in self.horizons}, bootstrap=boot, entities=(),
-                       entity_name=key, _cache={})
+                       entity_name=key, design=None if self.design is None else self.design.xs(key, level=0), _cache={})
         self._cache[("entity", key)] = view
         return view
 
@@ -417,7 +430,8 @@ class AtRisk:
 
     def _need_bootstrap(self) -> AtRiskBootstrap:
         if self.bootstrap is None:
-            raise SpecificationError("no bootstrap was run: give at_risk(..., bootstrap=Bootstrap('block', draws=999)) for bands")
+            raise SpecificationError("no bootstrap was run: give at_risk(..., bootstrap=Bootstrap('block', draws=999)) for bands "
+                                     "(or bayes=True for posterior bands)")
         return self.bootstrap
 
     def _draw_quantiles(self, h: int) -> np.ndarray:
@@ -469,13 +483,59 @@ class AtRisk:
         names = ("lower at risk", "expected shortfall", "upper at risk", "expected longrise", "median")
         values = np.empty((len(sims), len(names)))
         start = point.params if self.fit != "interpolated" else None
+        held = (self.modes.get(str(p)) or {}).get(h)  # each draw holds the mode the estimate holds
         for d, row in enumerate(sims):
             dist = (Predictive("interpolated", (), self.levels, tuple(row)) if self.fit == "interpolated"
-                    else Predictive.fit(self.matched, row[idx], self.fit, start=start))
+                    else Predictive.fit(self.matched, row[idx], self.fit, start=start, mode=held))
             values[d] = [dist.quantile(level), dist.shortfall(level), dist.quantile(1 - level), dist.longrise(level), dist.quantile(0.5)]
         lo, hi = np.quantile(values, [(1 - cov) / 2, (1 + cov) / 2], axis=0)
         est = [point.quantile(level), point.shortfall(level), point.quantile(1 - level), point.longrise(level), point.quantile(0.5)]
         return pd.DataFrame({"estimate": est, "lower": lo, "upper": hi}, index=pd.Index(names, name=f"{p}, h={h}"))
+
+    @_per_entity
+    def contributions(self, horizon: int | None = None, quantile: float | None = None, centred: bool = False) -> pd.DataFrame:
+        """What drives a predicted quantile (default: the tail's outermost level) at ``horizon``, period by period: each
+        regressor's coefficient times its value, beta_j(q) x_j,t, beside the intercept (on a panel, the entity's
+        effect); the columns sum to "quantile", the regression's prediction before rearrangement. ``centred`` measures
+        each regressor from its mean over the periods shown, the intercept then holding the quantile at average
+        conditions: the IMF's bars of which partition moves the tail."""
+        h = self._h(horizon)
+        q = (self.levels[-1] if self.tail == "upper" else self.levels[0]) if quantile is None else float(quantile)
+        if q not in self.levels:
+            raise SpecificationError(f"the {q:g} quantile was not estimated; quantiles: {', '.join(f'{v:g}' for v in self.levels)}")
+        if self.design is None:
+            raise SpecificationError("this result has no regressor values (it predates contributions): estimate it again")
+        fit = self.fits[(h, q)]
+        X = self.design.reindex(self.predicted[h].index)
+        k = len(self.regressors)
+        b = np.asarray(fit.params.values, float)
+        if self.entity_name is not None:  # one entity of a panel: the common slopes and its effect
+            first, slopes, label = float(fit.effects[self.entity_name]), b[:k], "effect"
+        else:
+            first, slopes, label = float(b[0]), b[1:k + 1], "constant"
+        parts = X.to_numpy(float) * slopes
+        if centred:
+            means = np.nanmean(parts, axis=0)
+            parts, first = parts - means, first + float(means.sum())
+        out = pd.DataFrame(parts, index=X.index, columns=list(self.regressors))
+        out.insert(0, "average conditions" if centred else label, first)
+        out["quantile"] = out.sum(axis=1)
+        out.columns.name = f"{q:g} quantile, h={h}"
+        return out
+
+    @_per_entity
+    def plot_contributions(self, horizon: int | None = None, quantile: float | None = None) -> Figure:
+        """Each regressor's contribution to the tail quantile, measured from its mean (stacked bars), and the quantile's
+        distance from its value at average conditions (the line)."""
+        from .figures import Bars, Figure, Line, Panel, Rule
+
+        c = self.contributions(horizon, quantile, centred=True)
+        base = c.iloc[:, 0]
+        layers: list[Any] = [Bars(c[r], r, stacked=True) for r in self.regressors]
+        layers += [Line(c["quantile"] - base, "quantile minus average conditions"), Rule(0.0)]
+        who = f" ({self.entity_name})" if self.entity_name is not None else ""
+        return Figure((Panel(tuple(layers), title=f"What moves the {c.columns.name.split(',')[0]} of {self.dependent}{who}, "
+                                                  f"{c.columns.name.split('h=')[-1]} periods ahead"),))
 
     # -- tables and figures
 
@@ -514,7 +574,9 @@ class AtRisk:
             for i, n in enumerate(names):
                 rows.append([f"[{cb.loc[(h, q, n), 'lower']:.3g}, {cb.loc[(h, q, n), 'upper']:.3g}]" for h in self.horizons for q in self.levels])
             names = names + [f"{n} ({b.coverage:.0%} band)" for n in names]
-            notes.append(b.report.line if b.report is not None else "Bootstrap bands.")
+            notes.append(b.report.line if b.report is not None else
+                         f"Posterior bands: {next(iter(b.draws.values())).shape[0]} draws of the Bayesian quantile regressions "
+                         "(asymmetric Laplace working likelihood)." if b.source == "posterior" else "Bootstrap bands.")
         elif self.effects_method is not None:
             notes.append("A panel's quantile regressions have no standard errors here: a block bootstrap (bootstrap=), drawing "
                          "the same periods for every entity, gives bands.")
@@ -562,6 +624,32 @@ class AtRisk:
         s.index = pd.Index(list(s.index), name="horizon")
         return Figure((Panel((Line(s.astype(float), measure),), title=f"Term structure: {measure}, {s.name.split(', ')[-1]}", xlabel="horizon"),))
 
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The numbers a chart draws, unrounded (``pymetrix.plot_data``): ``"distribution"`` (``plot``: the outer
+        quantiles' band, the median, the at-risk quantiles and the latest density) or ``"term_structure"``
+        (``measure=``, ``level=``). Each quantile's level is in ``series["quantile"]``."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, measure: str = "at risk", level: float = 0.05, **_: Any) -> dict[str, Any]:
+        from .chart_data import units_of
+
+        units = units_of(self.provenance, self.dependent)
+        h = self._h(None)
+        target = {"average": f"{self.dependent} averaged over the next {{h}} periods", "point": f"{self.dependent} {{h}} periods ahead",
+                  "change": f"the change in {self.dependent} over the next {{h}} periods"}[self.future]
+        if kind == "term_structure":
+            return {"units": units, "roles": {measure: measure}, "transformations": f"{measure} ({level:g}) of " + target.format(h="h")}
+        band = f"{self.levels[0]:.0%}-{self.levels[-1]:.0%}"
+        density = str(self.predicted[h].index[-1])
+        return {"units": {density: "density", "*": units},
+                "roles": {"median": "median", "lower at risk (5%)": "at risk", "upper at risk (95%)": "at risk", density: "density"},
+                "quantiles": {f"{band} lower": self.levels[0], f"{band} upper": self.levels[-1], "median": 0.5,
+                              "lower at risk (5%)": 0.05, "upper at risk (95%)": 0.95},
+                "transformations": {density: f"predictive density ({self.fit}) of " + target.format(h=h),
+                                    "*": "predicted quantiles of " + target.format(h=h)}}
+
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         if view is not None:
             from .views import _views_to_frame
@@ -575,6 +663,74 @@ class AtRisk:
         panel = f", panel of {len(self.entities)} ({self.effects_method})" if self.entities else ""
         who = f", {self.entity_name}" if self.entity_name is not None else ""
         return f"<AtRisk {self.dependent}{who}, {self.tail} tail, horizons {self.horizons}, {self.fit}{panel}>"
+
+    # -- scenarios
+
+    @api("pymetrix:at_risk.scenario")
+    @_per_entity
+    def scenario(self, shift: Mapping[str, Any] | None = None, scale: Mapping[str, Any] | None = None,
+                 set: Mapping[str, Any] | None = None, period: Any = None, horizons: Sequence[int] | None = None,  # noqa: A002
+                 mode: Any = None, draws: int | None = None, covariance: Any = None, seed: int = 0, below: float | None = 0.0,
+                 above: float | None = None, name: str = "scenario") -> Any:
+        """The predictive distributions at ``period`` (default: the latest) with the conditions moved and the
+        coefficients held: each regressor becomes (``set`` or its value) * (1 + ``scale``) + ``shift`` (``scale`` is
+        the IMF tool's X(1 + s)); ``covariance`` and ``draws`` add correlated shocks, pooled as a mixture; ``mode``
+        holds the refitted distribution's mode. Returns a ``ScenarioDensity``: its ``risk``, ``change`` (less the
+        baseline), ``probability`` and ``plot``. See ``pymetrix.risk_scenarios``."""
+        from .risk_scenarios import run_scenario
+
+        return run_scenario(self, name, shift, scale, set, period, horizons, mode, draws, covariance, seed, below, above)
+
+    @api("pymetrix:at_risk.scenarios")
+    def scenarios(self, scenarios: Mapping[str, Mapping[str, Any]], baseline: str | None = None, entity: Any = None, **common: Any) -> Any:
+        """Several scenarios at once ({name: {"shift": {...}, ...}}), ``common`` arguments (period, horizons, draws,
+        covariance, below, ...) applying to each, into a ``ScenarioSet`` compared with a scenario named "baseline" (the
+        conditions as they are, added when none is given): ``impact``, ``deviations``, ``plot_densities`` and the
+        policy brief read it. On a panel, ``entity`` picks the entity (the first by default)."""
+        from .risk_scenarios import run_scenarios
+
+        if self.entities:
+            return self.entity(entity).scenarios(scenarios, baseline, **common)
+        if entity is not None:
+            raise SpecificationError("entity= is for an at-risk model of a panel; this one is of a time series")
+        return run_scenarios(self, scenarios, baseline, **common)
+
+    # -- calibration
+
+    @api("pymetrix:at_risk.calibration")
+    def calibration(self, horizon: int | None = None, level: float = 0.05, tail: str | None = None,
+                    backtest: Backtest | None = None) -> TailCalibration:
+        """How often the outcome fell beyond the ``tail``'s at-risk quantile at ``horizon`` (default: the longest):
+        below the ``level`` quantile for the lower tail, above the 1 - ``level`` quantile for the upper (``tail`` None:
+        this model's own tail, the lower one for "both"). Out of sample from ``backtest`` (this model's ``backtest``),
+        or, without one, in sample: the predicted quantiles of the periods estimated on against their own targets, which
+        quantile regression fits to about ``level`` by construction, so read them as a check of the fit, not of the
+        forecasts. See ``tail_calibration`` for what the result holds."""
+        h = self._h(horizon)
+        side = _side(tail if tail is not None else self.tail)
+        target = _target_words(self.dependent, self.future, h)
+        if backtest is not None:
+            return tail_calibration(backtest, h, level, side, variable=self.dependent, target=target)
+        if self.entities:
+            raise SpecificationError("in-sample calibration is of one entity's model: calibration(...) on entity(name)")
+        rows = self.fits[(h, self.levels[0])].resid.index
+        y = (self.fits[(h, self.levels[0])].fitted + self.fits[(h, self.levels[0])].resid).reindex(rows)
+        raw = np.column_stack([self.fits[(h, q)].fitted.reindex(rows).to_numpy(float) for q in self.levels])
+        pred = self.predicted[h].reindex(pd.PeriodIndex([pd.Period(str(r), freq=self.predicted[h].index.freq) for r in rows]))
+        gaps = self.knot_gap(h).reindex(pred.index) if self.fit != "interpolated" else None
+        index = pred.index
+        errors = pd.DataFrame({"origin": [str(p) for p in index], "target": [str(p + h) for p in index], "horizon": h,
+                               "variable": self.dependent, "actual": y.to_numpy(float)})
+        for j, q in enumerate(self.levels):
+            errors[f"q{q:g}"] = pred[q].to_numpy(float)
+        errors["crossed"] = (np.diff(raw, axis=1) < 0).any(axis=1)
+        if gaps is not None:
+            errors["knot gap"], errors["interquartile range"] = gaps["knot gap"].to_numpy(float), gaps["interquartile range"].to_numpy(float)
+        errors["predictive"] = [self._predictive_row(h, self.predicted[h].index.get_loc(p)) for p in index]
+        from .forecasting import Backtest
+
+        inside = Backtest(errors, f"at risk in sample: {self.dependent}", self.provenance)
+        return tail_calibration(inside, h, level, side, variable=self.dependent, target=target, source="in sample")
 
     # -- out of sample
 
@@ -591,6 +747,24 @@ class AtRisk:
             raise SpecificationError("the backtest is of an at-risk model of a time series; for a panel, backtest one "
                                      "entity's series with at_risk on it alone")
         return _backtest(self, data, origins, window, horizons, label)
+
+    @api("pymetrix:at_risk.benchmark")
+    def benchmark(self, data: Dataset, origins: Any, kind: str = "garch", horizons: Sequence[int] | None = None,
+                  window: int | None = None, draws: int | None = None, seed: int = 0, label: str = "", **options: Any) -> Backtest:
+        """The same target, predictors and horizons forecast by a benchmark model, backtested as ``backtest`` does (the
+        origins, an expanding or rolling ``window``), each forecast's predictive distribution kept (``Empirical``) and
+        scored: compare the two with ``backtest(...).compare(benchmark, variable, horizon, loss="quantile", tau=0.05)``
+        (the tail), ``loss="crps"`` or ``density_accuracy``.
+
+        ``kind``: ``"garch"``, the location-scale regression of the target on the predictors with GARCH errors
+        (``arch``, ``garch``, ``asym`` GJR terms, ``dist`` "skewt" (Hansen's), "t", "normal" or "ged"; ``draws`` 2,000
+        simulated errors), or ``"bvar-sv"``, a VAR in the target variable and the predictors with stochastic volatility
+        (``lags``, 2; ``draws`` 1,000 kept and ``burn`` 500 Gibbs sweeps; ``per_draw`` paths each; the prior's
+        ``tightness``, ``decay``, ``own_mean``, ``kw``), whose predictive distribution comes from simulated paths. See
+        ``pymetrix.risk_benchmarks``."""
+        from .risk_benchmarks import benchmark
+
+        return benchmark(self, data, origins, kind, horizons, window, draws, seed, label, **options)
 
 
 _FIT_WORDS = {"skewt": "Azzalini and Capitanio's skewed t", "skewnormal": "the skew normal", "normal": "the normal",
@@ -660,7 +834,7 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
             quantiles: Sequence[float] = (0.05, 0.25, 0.5, 0.75, 0.95), future: str = "average", tail: str = "lower",
             fit: str = "skewt", matched: Sequence[float] | None = None, restrictions: str | Sequence[str] = (),
             bounds: Mapping[str, tuple[Any, Any]] | None = None, mode: Any = None, bootstrap: Bootstrap | str | None = None,
-            span: Any = None, fixed_effects: str = "dummies", penalty: float = 0.0, workers: int = 1) -> AtRisk:
+            span: Any = None, fixed_effects: str = "dummies", penalty: float = 0.0, workers: int = 1, bayes: Any = None) -> AtRisk:
     """Quantile projections of ``outcome`` (its average over each horizon, its value h ahead, or its change: ``future``)
     on ``regressors`` at t, and the distribution ``fit`` matched to each period's predicted quantiles at ``matched``
     (default: every level but the median); ``tail`` lower, upper or both sets which side ``at_risk`` and the figure show.
@@ -669,8 +843,9 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
     chosen periods ({period or "latest": value}). ``bootstrap`` ("block", or a ``Bootstrap``; 999 draws by default) adds
     bands. On a panel, the coefficients are common and each entity has its own intercept at each quantile:
     ``fixed_effects`` "dummies" (one dummy per entity; ``penalty`` > 0 shrinks them, Koenker 2004) or "canay" (Canay's
-    two-step); ``workers`` > 1 fits the entities' distributions in that many processes (the same numbers). See
-    ``pymetrix.quantile_risk``."""
+    two-step); ``workers`` > 1 fits the entities' distributions in that many processes (the same numbers). ``bayes``
+    (True, or a ``BayesQuantile`` whose settings are used at every level) estimates the quantile regressions by
+    Bayesian quantile regression, and the bands come from the posterior draws. See ``pymetrix.quantile_risk``."""
     from ._capture import fit_provenance, names_in
     from .data import Dataset as _D
     from .estimation import Equation
@@ -727,6 +902,10 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
         if unknown:
             raise SpecificationError(f"bounds name {', '.join(unknown)}, which are not coefficients; they are const, {', '.join(safe)}")
     exact = bool(restrictions or bounds)
+    template = _bayes_template(bayes)
+    if template is not None and (panel or exact or bootstrap is not None):
+        raise SpecificationError("bayes= is for an at-risk model of a time series without restrictions, bounds or a bootstrap "
+                                 "(its bands come from the posterior)")
     if panel:
         return _panel_at_risk(data, outcome, regressors, safe, horizons, levels, future, tail, fit, matched, restrictions,
                               bounds, bootstrap, span, fixed_effects, penalty, workers)
@@ -745,7 +924,7 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
         eq = Equation(f"future ~ {' + '.join(safe)}")
         pred = {}
         for q in levels:
-            f = eq.fit(work, span=span, method=Quantile(q=q, **method_args))
+            f = eq.fit(work, span=span, method=Quantile(q=q, **method_args) if template is None else replace(template, q=q))
             fits[(h, q)] = f
             pred[q] = Z @ f.params.values
         P = np.sort(np.column_stack([pred[q] for q in levels]), axis=1)
@@ -768,6 +947,8 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
     boot = None
     if bootstrap is not None:
         boot = _bootstrap(fits, levels, horizons, full, safe, exact, bootstrap)
+    elif template is not None:
+        boot = _posterior(fits, levels, horizons, full)
     used = pd.Index([])
     samples = {}
     for h in horizons:
@@ -777,7 +958,9 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
     method = {"type": "at risk: quantile projections and fitted predictive distributions",
               "target": {"average": "the outcome averaged over the next h periods", "point": "the outcome h periods ahead",
                          "change": "the outcome's change over the next h periods"}[future],
-              "projections": "quantile regressions at each horizon" + (" (exact linear programme, constrained)" if exact else " (statsmodels QuantReg)"),
+              "projections": "quantile regressions at each horizon" + (" (exact linear programme, constrained)" if exact else
+                                                                        " (Bayesian: asymmetric Laplace, Gibbs sampler; posterior means)" if template is not None
+                                                                        else " (statsmodels QuantReg)"),
               "distribution": f"{_FIT_WORDS[fit]} matched to the {', '.join(f'{q:g}' for q in matched)} quantiles",
               "tail": tail, "samples by horizon": samples}
     if modes_used:
@@ -786,14 +969,18 @@ def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Se
         method["bootstrap"] = boot.report.to_dict()
     spec = {"type": "at risk", "outcome": outcome, "regressors": regressors, "horizons": list(horizons), "quantiles": list(levels),
             "future": future, "tail": tail, "fit": fit, "matched": list(matched)}
+    if template is not None:
+        spec["bayes"] = {"draws": template.draws, "burn": template.burn, "chains": template.chains, "prior_sd": template.prior_sd,
+                         "seed": template.seed}
     if restrictions:
         spec["restrictions"] = list(restrictions)
     if bounds:
         spec["bounds"] = {k: list(v) for k, v in bounds.items()}
     prov = fit_provenance(spec, data, names_in(data, outcome, *regressors), used, method, span=span,
-                          seed=boot.report.seed if boot is not None and boot.report is not None else None, wraps="pymetrix.at_risk")
+                          seed=boot.report.seed if boot is not None and boot.report is not None else template.seed if template is not None else None,
+                          wraps="pymetrix.at_risk")
     return AtRisk(outcome, tuple(regressors), horizons, levels, fits, predicted, params, future, tail, fit, matched, uncond,
-                  modes_used, restrictions, bounds, boot, prov)
+                  modes_used, restrictions, bounds, boot, prov, design=full)
 
 
 def _panel_at_risk(data: Dataset, outcome: str, regressors: list[str], safe: list[str], horizons: tuple[int, ...],
@@ -918,7 +1105,7 @@ def _panel_at_risk(data: Dataset, outcome: str, regressors: list[str], safe: lis
     prov = fit_provenance(spec, data, names_in(data, outcome, *regressors), used, method, span=span,
                           seed=boot.report.seed if boot is not None and boot.report is not None else None, wraps="pymetrix.at_risk")
     return AtRisk(outcome, tuple(regressors), horizons, levels, fits, predicted, params, future, tail, fit, matched, uncond,
-                  {}, restrictions, bounds, boot, prov, entities, fixed_effects, penalty)
+                  {}, restrictions, bounds, boot, prov, entities, fixed_effects, penalty, design=full)
 
 
 def _panel_bootstrap(problems: list[tuple[Any, ...]], levels: tuple[float, ...], horizons: tuple[int, ...], full: pd.DataFrame,
@@ -940,6 +1127,35 @@ def _panel_bootstrap(problems: list[tuple[Any, ...]], levels: tuple[float, ...],
     Z = np.column_stack([full.to_numpy(float), np.eye(N)[g_full]])
     design = {h: pd.DataFrame(Z, index=full.index, columns=cols) for h in horizons}
     return AtRiskBootstrap(draws, design, report, 0.9)
+
+
+def _bayes_template(bayes: Any) -> Any:
+    """The ``BayesQuantile`` whose settings every level's fit uses: None for no Bayesian fit."""
+    from .estimation.bayes_quantile import BayesQuantile
+
+    if bayes is None or bayes is False:
+        return None
+    if bayes is True:
+        return BayesQuantile()
+    if isinstance(bayes, BayesQuantile):
+        return bayes
+    raise SpecificationError(f"bayes is True or a BayesQuantile; got {bayes!r}")
+
+
+def _posterior(fits: Mapping[tuple[int, float], Any], levels: tuple[float, ...], horizons: tuple[int, ...],
+               full: pd.DataFrame) -> AtRiskBootstrap:
+    """The posterior draws of each horizon's quantile regressions, as a bootstrap's draws are kept (draws x levels x
+    coefficients), so the bands follow from them alike: at most 1,000, evenly spaced through the chains (``risk_bands``
+    fits a distribution to each). The levels' posteriors are separate: draw d of one level is paired with draw d of the
+    others."""
+    draws, design = {}, {}
+    for h in horizons:
+        names = list(fits[(h, levels[0])].params.names)
+        every = np.stack([fits[(h, q)].draws[names].to_numpy(float) for q in levels], axis=1)
+        keep = np.unique(np.linspace(0, len(every) - 1, min(len(every), 1000)).round().astype(int))  # risk_bands fits each
+        draws[h] = every[keep]
+        design[h] = pd.DataFrame(np.column_stack([np.ones(len(full)), full.to_numpy(float)]), index=full.index, columns=names)
+    return AtRiskBootstrap(draws, design, None, 0.9, source="posterior")
 
 
 def _bootstrap(fits: Mapping[tuple[int, float], Any], levels: tuple[float, ...], horizons: tuple[int, ...], full: pd.DataFrame,
@@ -1008,6 +1224,13 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
     idx = [model.levels.index(m) for m in model.matched]
     rows, samples = [], {}
     futures = {h: _future(y, h, model.future) for h in hs}
+    first_fit = model.fits[(model.horizons[0], model.levels[0])]
+    bayes = first_fit.method if getattr(first_fit.method, "kind", "") == "bayes" else None
+    if bayes is not None:
+        from ._random import generator
+        from .estimation.bayes_quantile import ald_gibbs
+
+        rng = generator(bayes.seed)
     total = len(points) * len(hs)
     k = 0
     for o in points:
@@ -1030,8 +1253,12 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
                 for q in model.levels:
-                    beta = quantile_lp(ye, Xe, q, R, r, box)[0] if exact else np.asarray(QuantReg(ye, Xe).fit(q=q).params, float)
+                    if bayes is not None:  # the posterior mean, one chain
+                        beta = ald_gibbs(ye, Xe, q, bayes.draws, bayes.burn, rng, B0=bayes.prior_sd**2 * np.eye(Xe.shape[1]))[0].mean(axis=0)
+                    else:
+                        beta = quantile_lp(ye, Xe, q, R, r, box)[0] if exact else np.asarray(QuantReg(ye, Xe).fit(q=q).params, float)
                     qs.append(float(x0 @ beta))
+            crossed = bool(np.any(np.diff(qs) < 0))  # the regressions' quantiles crossed: rearranged below
             qs = np.sort(qs)
             dist = (Predictive("interpolated", (), model.levels, tuple(qs)) if model.fit == "interpolated"
                     else Predictive.fit(model.matched, qs[idx], model.fit))
@@ -1043,6 +1270,10 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
                    "actual": actual, "error": actual - median, "sd": sd}
             row.update(_density_row(actual, median, sd, None, dist))
             row.update({f"q{q:g}": v for q, v in zip(model.levels, qs)})
+            row["crossed"] = crossed
+            if model.fit != "interpolated":  # how far the fitted distribution misses the quantiles it was matched to
+                row["knot gap"] = float(np.max(np.abs(np.asarray(dist.quantile(list(model.matched))) - qs[idx])))
+                row["interquartile range"] = float(dist.quantile(0.75) - dist.quantile(0.25))
             row["predictive"] = dist
             rows.append(row)
             samples[f"{o}, h={h}"] = (str(frame.index[0]), str(frame.index[-1]), len(frame))
@@ -1052,11 +1283,180 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
     errors = pd.DataFrame(rows)
     waiting = errors[errors["actual"].isna()]
     spec = {"what": "AtRisk", "origins": [str(points[0]), str(points[-1])], "horizon": max(hs), "real time": False,
+            "target": _target_words(model.dependent, model.future, None),
             "window": f"rolling, {int(window)} periods" if window else "expanding", "future": model.future,
             "distribution": model.fit, "forecast": "the predictive distribution's median",
             "outturn": f"the target ({model.future}) computed from the data given", "estimation samples": samples}
     prov = Provenance(data_vintages={}, spec=spec, method={"type": "pseudo out-of-sample backtest of an at-risk model",
-                                                           "re-estimates": "every quantile regression at each origin and horizon"},
+                                                           "re-estimates": "every quantile regression at each origin and horizon"
+                                                                           + (" (Bayesian: the posterior mean of one chain)" if bayes is not None else "")},
                       sample=(str(points[0]), str(points[-1])), nobs=len(errors) - len(waiting), dropped=len(waiting),
                       package_version=__version__, data_fingerprint=data_fingerprint(data, []))
     return Backtest(errors, label or f"at risk: {model.dependent}", prov)
+
+
+# -- tail calibration --------------------------------------------------------------------------------------------------
+
+
+def _side(tail: str) -> str:
+    if tail not in TAILS:
+        raise SpecificationError(f"tail is one of {', '.join(TAILS)}; got {tail!r}")
+    return "upper" if tail == "upper" else "lower"
+
+
+def _target_words(dependent: str, future: str, h: int | None) -> str:
+    n = "h" if h is None else str(h)
+    return {"average": f"{dependent} averaged over the next {n} periods (average)", "point": f"{dependent} {n} periods ahead (point)",
+            "change": f"the change in {dependent} over the next {n} periods (change)"}[future]
+
+
+@dataclass(frozen=True, eq=False)
+class TailCalibration:
+    """Whether a tail quantile forecast is calibrated: ``rows`` (each forecast's origin, target period, outcome,
+    quantile, ``hit``, quantile loss, whether the regressions' quantiles ``crossed`` and were rearranged, and whether
+    the fitted distribution missed its quantiles, ``fit flagged``), ``stats`` (the hits, hit rate and its
+    overlap-aware interval, Kupiec's test, the mean quantile loss, counts of crossings and flagged fits) and ``target``
+    (what was forecast: the variable, the target's definition, horizon, tail, level, quantile, where the outcome came
+    from and its vintage). Colour bands, thresholds and overrides are the client's (see ``tail_calibration``)."""
+
+    rows: pd.DataFrame
+    stats: dict[str, Any]
+    target: dict[str, Any]
+    provenance: Any = None
+
+    plot_kinds: ClassVar[Mapping[str, str]] = {"calibration": "plot"}
+
+    def summary(self) -> Table:
+        t = self.target
+        notes = [f"Target: {t['definition']}; horizon {t['horizon']}; outcome: {t['outcome']}",
+                 f"A hit: the outcome {'below' if t['tail'] == 'lower' else 'above'} the {t['quantile']:g} quantile "
+                 f"({t['quantile from']}); expected rate {t['level']:g}",
+                 f"Interval: the hit rate plus and minus 1.96 Newey-West standard errors with {self.stats['overlap lags']} lag(s) "
+                 "(forecasts h periods ahead overlap); Kupiec's test takes the hits as independent"]
+        if self.stats["crossed"]:
+            notes.append(f"{self.stats['crossed']} forecast(s) had crossing quantiles, put in order (rearranged)")
+        if self.stats["fit flagged"]:
+            notes.append(f"{self.stats['fit flagged']} forecast(s) whose fitted distribution misses its quantiles by more than "
+                         f"{_FIT_FLAG:.0%} of the interquartile range")
+        keys = ["observations", "hits", "hit rate", "expected rate", "hit rate lower", "hit rate upper", "Kupiec statistic",
+                "Kupiec p-value", "mean quantile loss", "crossed", "fit flagged"]
+        return Table(["value"], [[self.stats[k]] for k in keys], keys, title=f"Tail calibration: {t['variable']}, {t['source']}",
+                     notes=notes, index_name="")
+
+    def to_frame(self, view: str | None = None) -> pd.DataFrame:
+        """Each forecast's row (``rows``); ``view``: a view by its title, as the window shows it."""
+        if view is not None:
+            from .views import _views_to_frame
+
+            return _views_to_frame(self, view)
+        return self.rows.copy()
+
+    def plot(self) -> Figure:
+        """The outcome and the tail quantile by target period, and the hits so far against those expected."""
+        from .figures import Figure, Line, Panel
+
+        r = self.rows
+        index = pd.PeriodIndex([pd.Period(str(t)) for t in r["target"]])
+        top = Panel((Line(pd.Series(r["actual"].to_numpy(float), index=index), "outcome"),
+                     Line(pd.Series(r["quantile"].to_numpy(float), index=index), f"{self.target['quantile']:g} quantile", style="--")),
+                    title=self.target["definition"])
+        bottom = Panel((Line(pd.Series(r["hit"].cumsum().to_numpy(float), index=index), "hits", step=True),
+                        Line(pd.Series(self.target["level"] * np.arange(1, len(r) + 1), index=index), "expected", style=":")),
+                       title="Hits so far")
+        return Figure((top, bottom), title=f"Tail calibration: {self.target['variable']}")
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The numbers ``plot`` draws (``pymetrix.plot_data``): the outcome, the quantile, the hits so far and those expected."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **_: Any) -> dict[str, Any]:
+        return {"roles": {"outcome": "actual", "hits": "count", "expected": "count"}, "transformations": self.target["definition"]}
+
+    def __repr__(self) -> str:
+        return (f"<TailCalibration {self.target['variable']}, {self.target['tail']} tail at {self.target['level']:g}: "
+                f"{self.stats['hits']} hits in {self.stats['observations']}>")
+
+    def _repr_html_(self) -> str:
+        return self.summary()._repr_html_()
+
+
+def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail: str = "lower", variable: str | None = None,
+                     target: str | None = None, source: str = "out of sample") -> TailCalibration:
+    """The calibration of a backtest's tail quantile forecasts at ``horizon``: for the lower tail, a hit is an outcome
+    below the ``level`` quantile; for the upper tail, above the 1 - ``level`` quantile (so the expected hit rate is
+    ``level`` either way). The quantile is the backtest's own column (``q0.05``) where it has one, else each row's
+    ``predictive`` distribution's. Each row's quantile loss is (tau - 1{y < q})(y - q) at tau the quantile's level.
+
+    The hit rate's interval is plus and minus 1.96 standard errors from a Newey-West variance with h - 1 lags in
+    calendar periods, since forecasts h periods ahead overlap; Kupiec's test (``stats.evaluation.kupiec``) takes the
+    hits as independent. Rows whose quantiles ``crossed`` (were rearranged) and whose fitted distribution missed the
+    quantiles it was matched to by more than a tenth of its interquartile range (``fit flagged``) are counted, not
+    dropped. Forecasts without an outcome yet are left out and counted (``waiting``)."""
+    from ._version import __version__
+    from .metadata import Provenance
+    from .stats.evaluation import kupiec, newey_west
+
+    side = _side(tail)
+    if not 0 < float(level) < 0.5:
+        raise SpecificationError(f"level is the tail's probability, between 0 and 0.5; got {level}")
+    h = int(horizon)
+    e = backtest.errors
+    if variable is not None:
+        e = e[e["variable"] == variable]
+    e = e[e["horizon"] == h]
+    if e.empty:
+        raise SpecificationError(f"no forecasts at horizon {h}" + (f" of {variable}" if variable else "") + " in the backtest")
+    variable = variable or str(e["variable"].iloc[0])
+    tau = float(level) if side == "lower" else 1.0 - float(level)
+    column = f"q{tau:g}"
+    if column in e.columns:
+        quantile, how = e[column].astype(float).to_numpy(), "the estimated quantile"
+    elif "predictive" in e.columns:
+        quantile, how = np.array([float(d.quantile(tau)) for d in e["predictive"]]), "the fitted predictive distribution"
+    else:
+        raise SpecificationError(f"the backtest has no {tau:g} quantile ({column}) and no predictive distributions")
+    actual = e["actual"].astype(float).to_numpy()
+    known = np.isfinite(actual)
+    if known.sum() < 2:
+        raise SpecificationError("fewer than two forecasts have an outcome to score")
+    hit = (actual < quantile) if side == "lower" else (actual > quantile)
+    loss = (tau - (actual < quantile)) * (actual - quantile)
+    rows = pd.DataFrame({"origin": e["origin"].astype(str).to_numpy(), "target": e["target"].astype(str).to_numpy(), "actual": actual,
+                         "quantile": quantile, "hit": hit.astype(int), "quantile loss": loss,
+                         "crossed": e["crossed"].astype(bool).to_numpy() if "crossed" in e else False})
+    if "knot gap" in e.columns:
+        rows["fit flagged"] = (e["knot gap"].astype(float) > _FIT_FLAG * e["interquartile range"].astype(float)).to_numpy()
+    else:
+        rows["fit flagged"] = False
+    waiting = int((~known).sum())
+    rows = rows[known].reset_index(drop=True)
+    n, x = len(rows), int(rows["hit"].sum())
+    rate = x / n
+    lags = max(h - 1, 0)
+    try:
+        index = pd.PeriodIndex([pd.Period(str(o)) for o in rows["origin"]])
+        positions = np.asarray((index - index[0]).map(lambda d: d.n), dtype=float)
+    except (ValueError, TypeError, AttributeError):
+        positions = None
+    var = float(np.asarray(newey_west(rows["hit"].to_numpy(float) - rate, lags, positions)).ravel()[0])
+    se = float(np.sqrt(max(var, 0.0) / n))
+    test = kupiec(rows["hit"].to_numpy(int), float(level))
+    stats = {"observations": n, "hits": x, "hit rate": rate, "expected rate": float(level), "hit rate se": se,
+             "hit rate lower": max(rate - 1.96 * se, 0.0), "hit rate upper": min(rate + 1.96 * se, 1.0), "overlap lags": lags,
+             "Kupiec statistic": float(test.statistic), "Kupiec p-value": float(test.p_value),
+             "mean quantile loss": float(rows["quantile loss"].mean()), "crossed": int(rows["crossed"].sum()),
+             "fit flagged": int(rows["fit flagged"].sum()), "waiting": waiting}
+    spec = dict(getattr(backtest.provenance, "spec", None) or {})
+    outcome = spec.get("outturn") or ("the targets of the data estimated on" if source == "in sample" else "the outcomes in the backtest")
+    vintages = dict(getattr(backtest.provenance, "data_vintages", None) or {})
+    target_info = {"variable": variable, "definition": target or str(spec.get("target") or variable), "horizon": h, "tail": side,
+                   "level": float(level), "quantile": tau, "quantile from": how, "source": source, "outcome": outcome,
+                   "outcome vintages": vintages, "origins": f"{rows['origin'].iloc[0]} to {rows['origin'].iloc[-1]}"}
+    prov = Provenance(data_vintages=vintages, spec={"tail calibration": target_info},
+                      method={"type": "tail calibration: hits, quantile loss, Kupiec, Newey-West interval of the hit rate",
+                              "backtest": backtest.label},
+                      sample=(rows["origin"].iloc[0], rows["origin"].iloc[-1]), nobs=n, dropped=waiting, package_version=__version__,
+                      data_fingerprint=getattr(backtest.provenance, "data_fingerprint", None))
+    return TailCalibration(rows, stats, target_info, prov)

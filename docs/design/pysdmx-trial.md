@@ -1,5 +1,9 @@
 # pysdmx trial: SDMX in the official-statistics plugin
 
+> **Status (22 December 2026).** Adopted: the owner decided on 21 December to land it, so the `[sdmx]` extra and
+> `pymetrix_official_stats.sdmx` ship in the plugin (step 1 of *Next steps* below). The rest of the note is the trial
+> as written.
+
 A time-boxed trial (December 2026) of pysdmx, the BIS's SDMX library, against pymetrix's own SDMX code, and a small
 prototype in `pymetrix-official-stats`. Branch `trial/pysdmx`. Nothing in core changed.
 
@@ -105,8 +109,8 @@ library" install now includes the extra.
 
 1. Owner decision: keep the `[sdmx]` extra and the module in the plugin (and say so in the plugin's design note), or
    drop the trial.
-2. A Compile → Export as SDMX… dialog in the app, using a structure file the office chooses; a recorded call so
-   exports land in provenance.
+2. A dialog in the app, using a structure file the office chooses; a recorded call so exports land in provenance.
+   Done: Compile → Write SDMX… (`sdmx_app.WriteSdmx`, recorded as `write_sdmx_file(...)`).
 3. Native SDMX-CSV 1.0 writing without pysdmx (design note, item 11 of section 3.5), so the common case needs no extra;
    keep pysdmx for SDMX-ML.
 4. Content constraints (allowed series keys) in `validate`, using pysdmx's parsed constraints.

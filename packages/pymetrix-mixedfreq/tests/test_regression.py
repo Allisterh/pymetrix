@@ -157,3 +157,20 @@ def test_convergence_is_judged_at_the_maximum_not_by_which_start_tops_it() -> No
     assert best_run([(a, -107.4673167, True), (b, -107.4673166, False)])[1:] == (-107.4673166, True)
     assert best_run([(a, -110.0, True), (b, -107.0, False)])[1:] == (-107.0, False)  # a lower maximum does not count
     assert best_run([(a, float("-inf"), True)]) is None
+
+
+def test_an_empty_indicator_and_same_frequency_data_are_refused_by_name() -> None:
+    """An indicator with no values failed deep in the Kalman filter ("array must not contain infs or NaNs"), and
+    low-frequency data at the regressors' own frequency at the starting values; both are now refused by name."""
+    from pymetrix.errors import DataError
+    from pymetrix_mixedfreq import example_data
+
+    annual, quarterly = example_data()
+    q = quarterly.frame.copy()
+    q["retail"] = np.nan
+    with pytest.raises(DataError, match="indicator retail has no values"):
+        MixedFrequencyRegression("cons ~ income + remit", indicators=["retail"]).fit(annual, Dataset.from_frame(q))
+    same = annual.frame.copy()
+    same.index = pd.period_range(str(quarterly.frame.index[0]), periods=len(same), freq="Q", name="time")
+    with pytest.raises(SpecificationError, match="lower frequency"):
+        MixedFrequencyRegression("cons ~ income + remit").fit(Dataset.from_frame(same), quarterly)

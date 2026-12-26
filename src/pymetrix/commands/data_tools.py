@@ -94,8 +94,10 @@ class ConvertFrequency(Command):
     topics: ClassVar[tuple[str, ...]] = ("frequency-conversion",)
 
     data: Annotated[str, Widget("object", source="Dataset", help="the dataset to convert (it is kept as it is)")] = "data"
-    freq: Annotated[Literal["Q", "Y", "Y-JUN", "M", "W"], Widget("choice", label="New frequency",
-                                                                 help="Q quarterly, Y annual, Y-JUN a July-June fiscal year, M monthly, W weekly; lower than the data's")] = "Q"
+    freq: Annotated[Literal["Q", "Y", "Y-JUN", "Y-MAR", "Y-SEP", "M", "W"],
+                    Widget("choice", label="New frequency",
+                           help="Q quarterly, Y annual, Y-JUN, Y-MAR, Y-SEP fiscal years from July, April, October, "
+                                "M monthly, W weekly; lower than the data's")] = "Q"
     how: Annotated[Literal["", "sum", "mean", "first", "last"],
                    Widget("choice", help="how the periods of each new period combine: sum for flows, average for rates and indices, "
                                          "first or last for stocks; by measure, as each series' metadata says")] = ""

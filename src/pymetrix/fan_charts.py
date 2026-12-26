@@ -36,7 +36,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -284,6 +284,7 @@ class FanChart:
     note: str = ""  # how the fan was made, in words, under the chart (fan_chart's note)
 
     stage = "forecast"
+    plot_kinds: ClassVar[Mapping[str, str]] = {"fan": "plot"}  # the charts plot_data gives the numbers of
 
     @property
     def distribution(self) -> TwoPieceNormal:
@@ -420,6 +421,27 @@ class FanChart:
         if getattr(self, "note", ""):  # (a fan chart saved before notes has none)
             footnote = f"{self.note}\n{footnote}"
         return Figure((Panel(tuple(layers), title=title, legend_loc="above"),), footnote=footnote)
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The fan's numbers as drawn, unrounded (``pymetrix.plot_data``; ``history=``): the actual values, the mode
+        and each band's edges (``coverage``), the first forecast period (``forecast_start``). The fan opens from the
+        last actual value, so the mode and the bands start there."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **_: Any) -> dict[str, Any]:
+        from .chart_data import units_of
+
+        quantiles = {}
+        if self.bands != "highest-density":  # central bands: their edges are quantiles; the narrowest are not
+            for c in self.coverages:
+                pct = f"{int(round(100 * c))}%"
+                quantiles[f"{pct} lower"], quantiles[f"{pct} upper"] = (1 - c) / 2, (1 + c) / 2
+        return {"roles": {"actual": "history", "mode": "central"}, "quantiles": quantiles,
+                "units": units_of(self.provenance, self.variable), "forecast_start": str(self.parameters.index[0]),
+                "transformations": {"mode": "two-piece normal mode (the forecast path)",
+                                    "*": f"two-piece normal, {'highest-density' if self.bands == 'highest-density' else 'central'} bands"}}
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         if view is not None:

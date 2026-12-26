@@ -40,7 +40,7 @@ def _transport(url: str) -> bytes:
 
 FRED_API = "https://api.stlouisfed.org/fred"
 NO_FRED_KEY = ("FRED's search needs an API key (free, from fred.stlouisfed.org/docs/api/api_key.html): set FRED_API_KEY "
-               "or give it in the Series browser. Reading series by ID (fred://GDPC1) uses the key too; without one, FRED's "
+               "or give it in Data → Get data…. Reading series by ID (fred://GDPC1) uses the key too; without one, FRED's "
                "public download, which FRED may refuse.")
 
 

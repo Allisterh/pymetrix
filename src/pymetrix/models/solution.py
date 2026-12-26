@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -26,6 +26,8 @@ class Solution(Dataset):
     # equation, whether it converged; None for a first-order solution (and for solutions saved before it was recorded)
     # period by period, its .attrs["seconds"] gives the seconds each period's solve took (not a column)
     convergence: pd.DataFrame | None = None
+
+    plot_kinds: ClassVar[Mapping[str, str]] = {"fan": "fan"}  # the charts plot_data gives the numbers of (with draws)
 
     @property
     def span(self) -> tuple[str, str] | None:
@@ -120,6 +122,22 @@ class Solution(Dataset):
         names = list(variables) if variables else list(sims.names)
         title = f"Stochastic simulation, {sims.values.shape[0]} draws"
         return fan_figure(self.bands(coverages, names), self, names, coverages, history, title=title)
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The fan charts' numbers as drawn, unrounded (``pymetrix.plot_data``; ``fan``'s options): the history, the
+        draws' median and the central bands (``bands``), joined at the last actual value, and where the forecast
+        starts."""
+        from ..chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, coverages: Sequence[float] = (0.3, 0.6, 0.9), **_: Any) -> dict[str, Any]:
+        quantiles: dict[str, float] = {"forecast": 0.5}
+        for c in coverages:
+            pct = f"{int(round(100 * c))}%"
+            quantiles[f"{pct} lower"], quantiles[f"{pct} upper"] = (1 - c) / 2, (1 + c) / 2
+        return {"roles": {"actual": "history", "forecast": "central"}, "quantiles": quantiles,
+                "transformations": {"actual": "", "*": "quantiles of the simulated draws"}}
 
 
 @dataclass(frozen=True, eq=False, repr=False)

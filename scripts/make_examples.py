@@ -179,6 +179,80 @@ def crisis_sets() -> None:
           entity="country", time="quarter", freq="Q")
 
 
+def fci_sets() -> None:
+    """Financial conditions (their own seed, so the other simulated datasets are unchanged).
+
+    fci_panel: 8 countries, 1995Q1-2024Q4. A global financial cycle drives each country's price of risk, a slow credit
+    cycle its leverage; five indicators measure the price of risk (two from 2000Q1 or 2003Q1 in some countries), two
+    leverage (house prices from 2005Q1 in two countries) and two external conditions (the VIX, the same for all, and
+    exchange-rate volatility). GDP growth falls with the price of risk of the quarter before, and its spread widens
+    with it, so tight conditions lower the lower quantiles of growth more than the median.
+
+    fci_monthly: one economy, 2000-01 to 2024-12. Ten financial indicators load on one factor, which also moves with
+    current activity and inflation (what an adjusted index purges); three start late (2003, 2005, 2008)."""
+    rng = np.random.default_rng(20261222)
+    countries, periods = [f"C{k:02d}" for k in range(1, 9)], pd.period_range("1995Q1", "2024Q4", freq="Q")
+    T = len(periods)
+    world = np.zeros(T)
+    for t in range(1, T):
+        world[t] = 0.85 * world[t - 1] + rng.normal(0, 0.5)
+    vix = 19 + 6 * world + rng.normal(0, 1.5, T)
+    rows = []
+    for k, country in enumerate(countries):
+        price, lev, ext, growth = np.zeros(T), np.zeros(T), np.zeros(T), np.zeros(T)
+        mean = 1.5 + 0.25 * k
+        for t in range(1, T):
+            price[t] = 0.6 * world[t] + 0.5 * price[t - 1] + rng.normal(0, 0.45)
+            lev[t] = 0.95 * lev[t - 1] + rng.normal(0, 0.3)
+            ext[t] = 0.5 * world[t] + 0.6 * ext[t - 1] + rng.normal(0, 0.5)
+            spread = 1.2 + 0.9 * max(price[t - 1], 0.0)
+            growth[t] = (mean + 0.3 * (growth[t - 1] - mean) - 0.8 * price[t - 1] - 0.15 * lev[t - 4 if t >= 4 else 0]
+                         + spread * rng.normal(0, 1.0))
+        late_vol, late_sov, late_house = k >= 4, k in (2, 5, 7), k in (6, 7)
+        for t, period in enumerate(periods):
+            rows.append({"country": country, "quarter": str(period), "growth": growth[t],
+                         "corp_spread": 1.6 + 0.8 * price[t] + rng.normal(0, 0.25),
+                         "bank_spread": 1.0 + 0.6 * price[t] + rng.normal(0, 0.3),
+                         "equity_vol": np.nan if late_vol and period < pd.Period("2000Q1", freq="Q") else 18 + 5 * price[t] + rng.normal(0, 2.0),
+                         "sov_spread": np.nan if late_sov and period < pd.Period("2003Q1", freq="Q") else 1.0 + 0.5 * price[t] + rng.normal(0, 0.3),
+                         "equity_ret": 2.0 - 3.0 * price[t] + rng.normal(0, 3.0),
+                         "credit_gap": 4.0 * lev[t] + rng.normal(0, 1.0),
+                         "house_gap": np.nan if late_house and period < pd.Period("2005Q1", freq="Q") else 5.0 * lev[t] + rng.normal(0, 2.0),
+                         "vix": vix[t], "fx_vol": 8 + 2.0 * ext[t] + rng.normal(0, 0.8)})
+    labels = {"growth": "real GDP growth, per cent annualised", "corp_spread": "corporate bond spread, percentage points",
+              "bank_spread": "interbank spread, percentage points", "equity_vol": "equity volatility, per cent (from 2000Q1 in C05-C08)",
+              "sov_spread": "sovereign spread, percentage points (from 2003Q1 in C03, C06 and C08)", "equity_ret": "equity returns, per cent",
+              "credit_gap": "credit-to-GDP gap, percentage points", "house_gap": "house price gap, per cent (from 2005Q1 in C07 and C08)",
+              "vix": "the VIX, the same in every country", "fx_vol": "exchange-rate volatility, per cent"}
+    _save("fci_panel", pd.DataFrame(rows), "Financial conditions and growth, 8 countries (simulated)",
+          "growth at risk on a panel: the price of risk (spreads, volatility, equity returns) rises with a global financial cycle "
+          "and lowers growth's lower quantiles more than its median a quarter later; leverage (credit and house price gaps) "
+          "lowers growth a year later; external conditions (the VIX, exchange-rate volatility) follow the global cycle",
+          "simulated by pymetrix (BSD-3)", labels, entity="country", time="quarter", freq="Q")
+
+    months = pd.period_range("2000-01", "2024-12", freq="M")
+    M = len(months)
+    factor, activity, inflation = np.zeros(M), np.zeros(M), np.zeros(M)
+    for t in range(1, M):
+        activity[t] = 0.5 * activity[t - 1] - 0.3 * factor[t - 1] + rng.normal(0, 0.6)
+        inflation[t] = 0.95 * inflation[t - 1] + rng.normal(0, 0.15)
+        factor[t] = 0.9 * factor[t - 1] + rng.normal(0, 0.4)
+    loads = {"corp_spread": 0.9, "hy_spread": 1.0, "ted_spread": 0.7, "mortgage_spread": 0.6, "equity_vol": 0.9, "vix": 0.95,
+             "cp_spread": 0.7, "bank_cds": 0.8, "repo_spread": 0.6, "broker_leverage": 0.5}
+    starts = {"broker_leverage": "2003-01", "bank_cds": "2005-01", "repo_spread": "2008-01"}
+    frame = pd.DataFrame({"month": [str(m) for m in months], "ip_growth": 0.2 + activity, "inflation": 2.0 + inflation})
+    for name, load in loads.items():
+        x = load * factor - 0.25 * activity + 0.2 * inflation + rng.normal(0, 0.45, M)
+        if name in starts:
+            x[np.asarray(months < pd.Period(starts[name], freq="M"))] = np.nan
+        frame[name] = x
+    labels = {n: f"{n.replace('_', ' ')}, standardized units" + (f" (from {starts[n]})" if n in starts else "") for n in loads}
+    labels.update({"ip_growth": "industrial production growth, per cent a month", "inflation": "consumer price inflation, per cent a year"})
+    _save("fci_monthly", frame, "Financial conditions indicators of one economy, monthly (simulated)",
+          "an NFCI-style index: ten financial indicators load on one factor, which also moves with current activity and inflation; "
+          "three start late", "simulated by pymetrix (BSD-3)", labels, time="month", freq="M")
+
+
 def qpm_sets() -> None:
     """A small open economy simulated from templates.qpm() at its defaults, observed as the template observes it."""
     from pymetrix import Scenario, templates
@@ -208,6 +282,9 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["crisis"]:  # only the crisis panel
         crisis_sets()
         raise SystemExit
+    if sys.argv[1:] == ["fci"]:  # only the financial conditions sets
+        fci_sets()
+        raise SystemExit
     if sys.argv[1:] == ["qpm"]:  # only the open economy
         qpm_sets()
         raise SystemExit
@@ -215,4 +292,5 @@ if __name__ == "__main__":
     statsmodels_sets()
     simulated_sets()
     crisis_sets()
+    fci_sets()
     qpm_sets()

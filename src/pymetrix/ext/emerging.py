@@ -255,7 +255,7 @@ def read_bcb(source: str, **kw: Any) -> Dataset:
     ``s_432``... (as ``short_name`` names a code); no key. A daily series is read ten years a request, as the SGS asks."""
     codes, query = _address(source, "bcb")
     _need(codes, "bcb", "432,11")
-    _no_vintage("bcb", kw)
+    _no_vintage("bcb", kw, query)
     start, end = _bounds(query, kw)
     wanted = list(dict.fromkeys(_bcb_code(c) for c in codes))
     described = bcb_series(wanted)
@@ -349,9 +349,14 @@ def _bcrp_dates(names: list[str], kind: str, first_year: int) -> list[pd.Period]
     return out
 
 
-def _units(name: str) -> str:
-    found = [u for u in re.findall(r"\(([^()]*)\)", name) if "descontinuada" not in u.lower()]
-    return found[-1].strip() if found else ""
+def _units(name: str, title: str = "") -> str:
+    """The units BCRPData puts in parentheses: in the dataset's title when it has them ("Índice de precios (índice
+    Dic.2021 = 100)"), else the first in the series' name; a later one names a part ("... - IPC (IPC)")."""
+    for text in (title, name):
+        found = [u for u in re.findall(r"\(([^()]*)\)", text) if "descontinuada" not in u.lower()]
+        if found:
+            return found[0].strip()
+    return ""
 
 
 def read_bcrp(source: str, **kw: Any) -> Dataset:
@@ -359,7 +364,7 @@ def read_bcrp(source: str, **kw: Any) -> Dataset:
     one frequency, one request each; no key. Days, months or quarters with no value ("n.d.") are left out."""
     codes, query = _address(source, "bcrp")
     _need(codes, "bcrp", "PN01273PM")
-    _no_vintage("bcrp", kw)
+    _no_vintage("bcrp", kw, query)
     start, end = _bounds(query, kw)
     wanted = list(dict.fromkeys(_bcrp_code(c) for c in codes))
     _one_frequency({c: BCRP_FREQUENCIES.get(c[-1], c[-1]) for c in wanted})
@@ -374,7 +379,10 @@ def read_bcrp(source: str, **kw: Any) -> Dataset:
         last = _bcrp_period(end or today.isoformat(), kind)
         found = _bcrp_answer(f"{BCRP_API}/{code}/json/{first}/{last}/ing", code)
         periods = [p for p in found.get("periods") or [] if isinstance(p, dict)]
-        index = pd.PeriodIndex(_bcrp_dates([str(p.get("name", "")) for p in periods], kind, int(first[:4])),
+        # a two-digit year counts from the year asked for; with none asked (BCRP_FIRST), from a century ago: "Q1.12" is
+        # 2012, not 1912
+        index = pd.PeriodIndex(_bcrp_dates([str(p.get("name", "")) for p in periods], kind,
+                                           int(first[:4]) if start else today.year - 99),
                                freq=BCRP_FREQUENCIES[kind])
         values = pd.Series([_number((p.get("values") or [None])[0]) for p in periods], index=index, dtype=float)
         values = values[~values.index.duplicated(keep="last")].dropna().sort_index()  # n.d.: days the API pads with
@@ -383,7 +391,7 @@ def read_bcrp(source: str, **kw: Any) -> Dataset:
         label = str(series.get("name") or config.get("title") or code)
         name = _short(code)
         columns[name] = _cut(values, start, end)
-        variables[name] = _variable(name, label, _units(label), f"Banco Central de Reserva del Perú, BCRPData, {code} "
+        variables[name] = _variable(name, label, _units(label, str(config.get("title") or "")), f"Banco Central de Reserva del Perú, BCRPData, {code} "
                                     f"({config.get('title') or label}). {BCRP_TERMS}", code,
                                     extra={"bcrp": {"title": config.get("title", ""), "decimals": series.get("dec", "")}})
     return _frame(columns, variables, f"Banco Central de Reserva del Perú: {', '.join(wanted)}", BCRP_TERMS)
@@ -483,7 +491,7 @@ def read_hkma(source: str, **kw: Any) -> Dataset:
     (``hibor``, ``efbn`` and ``mb`` read a whole table), 1000 rows a request; no key."""
     codes, query = _address(source, "hkma")
     _need(codes, "hkma", "hibor_overnight,hibor_3m")
-    _no_vintage("hkma", kw)
+    _no_vintage("hkma", kw, query)
     start, end = _bounds(query, kw)
     known = hkma_codes()
     wanted: list[str] = []

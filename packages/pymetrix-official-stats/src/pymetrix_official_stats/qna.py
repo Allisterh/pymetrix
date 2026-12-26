@@ -69,7 +69,7 @@ from pymetrix.extension import api
 
 LABEL = "PyMetrix's implementation of the IMF QNA Manual's (2017) methods; not an IMF product"
 
-# TemporalDisaggregation's methods (cholette-dagum since pymetrix 0.1.0a26; the plugin needs 0.1.0a30), and "none":
+# TemporalDisaggregation's methods (cholette-dagum since pymetrix 0.1.0a26; the plugin needs 0.1.0a31), and "none":
 # the indicator taken as the quarterly value
 BENCHMARKING = ("denton", "denton-additive", "cholette-dagum", "chow-lin", "chow-lin-minrss", "fernandez", "litterman",
                 "litterman-minrss", "none")

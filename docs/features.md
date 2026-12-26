@@ -4,7 +4,7 @@ What pymetrix does, area by area, and what is only planned. For the checks behin
 [validation.md](validation.md); for what is missing, [known-gaps.md](known-gaps.md), whose sections follow the same
 areas.
 
-## Status (version 0.1.0a30)
+## Status (version 0.1.0a31)
 
 Each feature carries a proposed maturity tier (for the project lead's approval):
 
@@ -57,11 +57,11 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Moments: descriptive statistics, correlations, co-skewness and co-kurtosis | `describe`, `corr`, `partial_corr`, `coskewness`; Data → Statistics → Descriptive statistics… | beta | [guide](guide.md#descriptive-statistics-and-correlations) |
 | Rounding (heaping) in survey answers: rates by group, period and tenure, means with and without rounders | `rounding_diagnostics`; Data → Statistics → Rounding in survey answers… | beta | *Rounding in survey answers* |
 | Example cross sections and panels (Mroz, Card, Grunfeld, ...) and simulated panels with known effects | `Dataset.example(...)` | stable | [guide](guide.md#example-cross-sections-and-panels) |
-| Data connectors: FRED (and ALFRED vintages), the Philadelphia Fed's Real-Time Data Set for Macroeconomists (`philly://`), World Bank, SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub, ABS, Bundesbank, ILO, UN Statistics Division, your own), DBnomics, Statistics Canada, Bank of Canada; rates and markets: U.S. Treasury yield curves and Fiscal Data (`treasury://`), the New York Fed's reference rates, operations and SOMA (`nyfed://`), the Board's GSW curves (`gsw://`), the OFR's FSI and Short-term Funding Monitor (`ofr://`), JGB yields (`mof://`), the Bank of Japan's API (`boj://`); emerging markets' central banks: the Banco Central do Brasil's SGS (`bcb://`), the Banco Central de Reserva del Perú's BCRPData (`bcrp://`), the Hong Kong Monetary Authority (`hkma://`) | `Dataset.read("fred://...")`, `register_sdmx_provider`; File → Load from connector… | beta | *Data connectors* |
+| Data connectors: FRED (and ALFRED vintages), the Philadelphia Fed's Real-Time Data Set for Macroeconomists (`philly://`), the ECB's Real-Time Database for the euro area (`ecb-rtd://`), the OECD's revisions database (`oecd-rev://`), the Bundesbank's real-time data for Germany (`bbk-rt://`), the ONS's revisions triangles (`ons-rt://`), the Bank of Canada's real-time data (`boc-rt://`), Statistics Canada's GDP vintages (`statcan-rt://`), World Bank, SDMX (ECB, Eurostat, OECD, IMF, BIS, Pacific Data Hub, ABS, Bundesbank, ILO, UN Statistics Division, your own), DBnomics, Statistics Canada, Bank of Canada; rates and markets: U.S. Treasury yield curves and Fiscal Data (`treasury://`), the New York Fed's reference rates, operations and SOMA (`nyfed://`), the Board's GSW curves (`gsw://`), the OFR's FSI and Short-term Funding Monitor (`ofr://`), JGB yields (`mof://`), the Bank of Japan's API (`boj://`); emerging markets' central banks: the Banco Central do Brasil's SGS (`bcb://`), the Banco Central de Reserva del Perú's BCRPData (`bcrp://`), the Hong Kong Monetary Authority (`hkma://`) | `Dataset.read("fred://...")`, `register_sdmx_provider`; File → Load from connector… | beta | *Data connectors* |
 | Search and browse FRED, the World Bank, SDMX providers and DBnomics (the World Bank's countries, a dataflow's codes found by words) | `pymetrix.connectors.search`, `browse`, `structure`; Data → Get data… | beta | [guide](guide.md#finding-series) |
 | Get data: browse, search with facets and describe every store's series (SDMX, FRED and ALFRED, World Bank, DBnomics, the Philadelphia Fed's RTDSM, Rates and markets, Emerging markets, PSETS and plugins' stores), then read a basket of them | `pymetrix.catalogues` (`catalogue`, `register_catalogue`, `read_calls`); Data → Get data… | beta | [guide](guide.md#get-data-browsing-every-store) |
 | Large Parquet data: footers scanned, columns and rows read with conditions pushed down | `pymetrix.io.scan`, `Dataset.read(path, columns=, where=, span=)` | beta | *Large Parquet data* |
-| Release calendars, ALFRED and Philadelphia Fed (RTDSM) vintages and revision analysis | `ReleaseCalendar`, `read_vintages` (`"philly://ROUTPUT"`), `revision_analysis`; Data → Real-time data → Vintages from ALFRED… | beta | *Real-time data: masks, release calendars and vintages* |
+| Release calendars, ALFRED, Philadelphia Fed (RTDSM), ECB (RTD, euro area), OECD (revisions database), Bundesbank (BBKRT, Germany) ONS (revisions triangles) Bank of Canada (staff projections) and Statistics Canada (GDP releases) vintages and revision analysis | `ReleaseCalendar`, `read_vintages` (`"philly://ROUTPUT"`, `"ecb-rtd://Q.S0.S.G_GDPM_TO_C.E"`, `"oecd-rev://USA.Q.B1GQ_Q"`, `"bbk-rt://Q.DE.Y.A.AG1.CA010.A.I"`, `"ons-rt://ABMI"`, `"boc-rt://GDP"`, `"statcan-rt://GDP"`), `revision_analysis`; Data → Real-time data → Vintages from ALFRED… | beta | *Real-time data: masks, release calendars and vintages* |
 | Your own vintage archive from CSV or Excel (long or a real-time triangle), checked row by row, with the data as of a day | `read_vintage_file`, `VintageArchive.as_of`; Data → Real-time data → Import vintages (real-time archive)… | beta | *Import vintages: your own real-time archive of releases* |
 | FRED-MD transformation codes | `apply_tcodes`, `read_tcodes`; Data → Transform → Apply transformation codes… | beta | *Real-time data: masks, release calendars and vintages* |
 | Matrices with names: products that check names, decompositions, matrix equations | `Matrix`, `design`, `from_dataset`; Model > Matrix | beta | [guide](guide.md#matrices-with-names) |
@@ -98,7 +98,7 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Panel estimators (linearmodels, `[panel]`): random effects, between, first differences, Fama-MacBeth, Hausman | `RandomEffects`, `compare(fe, re, test="hausman")` | stable | *Panel data estimators* |
+| Panel estimators (linearmodels, `[panel]`): fixed effects with Driscoll-Kraay errors, random effects, between, first differences, Fama-MacBeth, Hausman | `FixedEffects(cov="hac", hac_lags=8)`, `RandomEffects`, `compare(fe, re, test="hausman")` | stable | *Panel data estimators* |
 | Dynamic panel GMM: Arellano-Bond and Blundell-Bond | `method=ArellanoBond(...)` | experimental | *Dynamic panels: Arellano-Bond and system GMM* |
 | Interactive fixed effects (Bai 2009) | `interactive_fe` | experimental | *Interactive fixed effects* |
 | Limited dependent variables: negative binomial, ZIP, ordered, multinomial, Tobit, Heckman | `ML` families | stable | *Maximum likelihood* |
@@ -147,12 +147,18 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Proxy SVARs (external instruments) | `var.proxy_svar` | beta | *Proxy SVARs* |
 | Panel VARs (GMM on forward orthogonal deviations) | `VAR(..., by=entity)` | beta | *Panel VARs* |
 | Local projections, smooth local projections, LP-IV | `LocalProjection`, `fit_smooth`, `instruments=` | beta | *Local projections* |
-| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests; panels with fixed effects (dummies, Koenker's penalty, Canay's two-step) | `at_risk`; Estimate → VARs and local projections → At risk… | beta | *At risk* |
+| Growth, inflation and unemployment at risk: quantile projections with skewed-t (or other) predictive distributions, constrained quantile regression, bootstrap bands and backtests; panels with fixed effects (dummies, Koenker's penalty, Canay's two-step); each regressor's contribution to the tail; scenarios with the coefficients held and correlated shocks pooled as a mixture; GARCH and BVAR-SV benchmarks backtested alike and compared on the quantile score; Bayesian quantile regressions with posterior bands | `at_risk`, `AtRisk.scenario`, `AtRisk.scenarios`, `AtRisk.benchmark`, `BayesQuantile`; Estimate → VARs and local projections → At risk…, At-risk scenarios…, At-risk benchmark… | beta | *At risk* |
+| Financial conditions indices: the IMF's partitions (each group's first principal component, or its first linear discriminant between low-growth periods and the rest; late series filled by EM, signs set by a named series) and a global index across countries | `partitions`, `global_index`; Estimate → Factors → Financial conditions indices…, Global index… | beta | *Financial conditions indices* |
 | State space written as equations; unobserved components | `StateSpace` | beta | *State space and the Kalman filter* |
 | Filters: HP (and one-sided), Baxter-King, Christiano-Fitzgerald, Hamilton | `ds.filter(...)` | stable | *Trend-cycle filters* |
 | Seasonal adjustment: STL, classical, X-13ARIMA-SEATS and TRAMO-SEATS (plugin), calendar regressors | `ds.seasonal_adjust(...)` | beta | *Seasonal adjustment and calendar effects* |
 | Temporal disaggregation: Chow-Lin, Fernández, Litterman, Denton-Cholette, Cholette-Dagum | `TemporalDisaggregation` | beta | *Temporal disaggregation* |
 | Two-way reconciliation of components to totals | `reconcile` | beta | *Temporal disaggregation* |
+| Disaggregation's uncertainty and diagnostics: intervals and simulated paths given the low-frequency values, status, contributions, pseudo-disaggregation studies on your own data, averages of specifications | `FittedDisaggregation.intervals`, `draws`, `pseudo_disaggregation`, `average_disaggregations` | beta | *Temporal disaggregation* |
+| Penalised and sparse temporal disaggregation (ridge, lasso, elastic net; Mosley, Eckley and Gibberd's sparse Chow-Lin), Denton in second differences, the state-space engine | `TemporalDisaggregation(penalty=, method="sparse-chow-lin", engine="state-space")` | beta | *Temporal disaggregation* |
+| Joint multivariate disaggregation (Di Fonzo; Proietti) | `JointDisaggregation` | experimental | [guide](guide.md#temporal-disaggregation) |
+| Reconciliation under linear identities, with soft rows, an error covariance, bounds and smoothness; reconciled simulated paths | `Constraints`, `reconcile(constraints=, covariance=, bounds=)`, `reconcile_paths` | beta | *Temporal disaggregation* |
+| A stationarity table of a panel: ADF and KPSS at levels and differences, the order of integration by R's ndiffs rule, FRED-MD codes | `stationarity_table`; Test → Stationarity table… | beta | *Unit roots and stationarity* |
 | Index numbers: rebasing, splicing, deflating; Laspeyres, Paasche, Fisher and Törnqvist indices; chain-linked volumes (annual overlap, one-quarter overlap, over the year) and contributions to growth | `rebase`, `splice`, `deflate`, `price_index`, `chain_link`, `contributions_to_growth`; Data → Transform → Index numbers… | beta | *Index numbers* |
 | Principal components and factor analysis (R factanal's algorithm) | `FactorModel`; Estimate → Factors | beta | *Principal components and factor analysis* |
 | Where a value stands in its window: rolling and expanding z-scores, robust z-scores, percentile ranks, quantiles | `movzscore`, `movrzscore`, `movpctrank`, `movquantile`, `expzscore`... | beta | *Distribution functions and moments* |
@@ -196,6 +202,8 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Conditional forecasts from VARs and BVARs: paths, ranges, structural scenarios | `conditional_forecast`, `Bounds` | beta | [guide](guide.md#conditional-forecasts) |
 | Density calibration tests and tail-weighted scores: PIT histograms with bands, chi-squared, Kolmogorov-Smirnov and Cramér-von Mises uniformity tests, Knüppel's raw-moments test, Rossi and Sekhposyan's tests of correct calibration (over the unit interval or a tail, bootstrapped beyond one step), Gneiting and Ranjan's quantile- and threshold-weighted CRPS | `Backtest.density_calibration`, `weighted_accuracy`, `knuppel`, `rossi_sekhposyan`, `pit_histogram`, `plot_pit`; `pymetrix.stats.knuppel`, `rossi_sekhposyan`, `crps_normal(weight=, threshold=)`; Forecast → Evaluate → Density calibration tests… | beta | [guide](guide.md#evaluating-forecasts) |
 | Density scores for nowcasts and quantile nowcasts (pinball loss, CRPS, PIT) | `quantile_scores`, `density_scores`, `pit` | beta | *Nowcast backtests and tracking* |
+| Forecast combinations: equal, inverse-MSE or regression weights in real time, an anchor, guards, a publication lag for nowcasts | `combine_forecasts`; Forecast → Evaluate → Combine forecasts… | beta | [guide](guide.md#evaluating-forecasts) |
+| A horse race of learners and forecasting models: backtested, ranked by RMSE, CRPS or log score, pooled, tuned at each origin | `learner_race`; Forecast → Evaluate → Learner race… | beta | *Searching a learner's settings* |
 
 ## Inference and model selection
 
@@ -229,6 +237,8 @@ Areas: [Data and connectors](#data-and-connectors) · [Single equations](#single
 | Decision trees (with the tree's splits), extra trees, support vector machines | `DecisionTree`, `ExtraTrees`, `SupportVectorMachine` | beta | [guide](guide.md#shrinkage-and-machine-learning) |
 | Classifiers of a binary or categorical outcome: probabilities, cross-validated log loss, Brier score, ROC area, confusion tables | `RandomForestClassifier`, `GradientBoostingClassifier`, `SupportVectorClassifier`, `XGBoostClassifier`, ... | beta | *Machine-learning classifiers* |
 | Settings search over the same time-series folds | `tune_learner`; Estimate → Machine learning → Settings search… | beta | *Searching a learner's settings* |
+| Partial least squares | `PLS` | beta | [guide](guide.md#shrinkage-and-machine-learning) |
+| Bayesian additive regression trees (`[bart]`, not in `[all]`), with posterior predictive draws | `BART`, `posterior_draws` | experimental | [guide](guide.md#shrinkage-and-machine-learning) |
 | SHAP values of learners | `shap_values`, `fit.shap()`; Estimate → Machine learning → SHAP values… | beta | *SHAP values* |
 | Conformal prediction intervals | `conformal`; Estimate → Machine learning → Conformal intervals… | beta | *Conformal prediction intervals* |
 
@@ -309,6 +319,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | Coefficient plots, contributions, fan and vintages charts | `coefficient_figure`, `contributions_figure`; Estimate → After estimation → Coefficient plot… | beta | [guide](guide.md#figures) |
 | Saving for publication; matplotlib code for any figure | `save(size=...)`, `fig.matplotlib_code()` | beta | [guide](guide.md#figures) |
 | Editing figures in the app: notes, arrows, change markers, dragged and edited as recorded steps | Edit… on every figure | beta | [guide](guide.md#figures) |
+| The numbers behind the principal charts, unrounded and labelled, also from a saved result | `plot_data`, `plot_kinds`, `result.plot_data(kind)` | beta | [chart data](chart-data.md) |
 
 ## App and dialogs
 
@@ -327,6 +338,8 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | Working sets and searchable series lists for large datasets; the spreadsheet editor | Show all | beta | [guide](guide.md#large-datasets-working-sets-and-searchable-lists) |
 | Help → Coming from EViews and Coming from MATLAB/IRIS | Help menu | beta | *Coming from EViews* |
 | Autosave and recovery | every 2 minutes | beta | [guide](guide.md#autosave-and-recovery) |
+| A newer version, in the app: a daily check, Install and restart, Help → Check for updates… | Help → Check for updates… | beta | *Checking for a newer version* |
+| A setup for Windows without Python or administrator rights, with add-ins (not yet signed) | `pymetrix-setup-<version>.exe` | experimental | [install](install.md) |
 | Projects and replay; programs that read and write projects | `Session.add(..., deferred=True)`, `Call`, `Session.compute()` | beta | *Reading and writing projects from programs* |
 | Exercise packs, provisional | `pymetrix.exercises`, Help → Exercises…, `pymetrix-exercises check` | experimental | *Exercises and exercise packs* |
 | Guided case studies (`pymetrix-guide`, `pip install "pymetrix[guide]"`) | the Guide panel | experimental | [guide](guide.md#help-and-course-material) |
@@ -336,7 +349,7 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 
 | Feature | API / dialog | Maturity | Detail |
 | --- | --- | --- | --- |
-| Plugins: a template and a public surface; Extension API 1.15 (1.3 to 1.15 the newest, may still change) | `pymetrix.extension`, `pymetrix-new-plugin` | beta | [guide](guide.md#plugins-extension-api-v1) |
+| Plugins: a template and a public surface; Extension API 1.23 (1.3 to 1.23 the newest, may still change) | `pymetrix.extension`, `pymetrix-new-plugin` | beta | [guide](guide.md#plugins-extension-api-v1) |
 | Plugin management: status, enable or disable, a question before a plugin first runs | Help → Plugins… | beta | [guide](guide.md#plugins-extension-api-v1) |
 | Your own estimators and solvers | `pymetrix.plugins.register` | beta | *Writing your own estimator or solver* |
 | The translation framework for another language's programs | `pymetrix.translation` | beta | *Writing a translator for another language* |
@@ -346,3 +359,5 @@ workspace; its help topic *Finance: which tool for which question* is the map.
 | EViews programs, phase 3: loops, conditions, subroutines, names from variables, date functions | `translate_program` | experimental | *EViews programs (the pymetrix-eviews plugin)* |
 | EViews programs in the app: the translation panel, Run as steps | File → Translate EViews program… | experimental | [guide](guide.md#eviews-programs) |
 | R scripts (`pymetrix-r`, phase 1): a parser of R without R; reading data, dplyr and base subsetting, `lm`, `glm`, sandwich in `coeftest`, `feols`, `plm`, `ts`, ADF and KPSS tests, `vars`; a report on every line with R's differing defaults as notes; steps mode; code and command line only | `translate_r`; `python -m pymetrix_r script.R` | experimental | *R scripts (the pymetrix-r plugin)* |
+| SDMX output from a compiled index (`pymetrix-official-stats[sdmx]`, pysdmx): the office's structure read, the data checked, SDMX-CSV or SDMX-ML written; in code only | `pymetrix_official_stats.sdmx.write_sdmx`, `validate` | beta | [guide](guide.md#index-numbers-rebasing-splicing-deflating-and-chain-linking) |
+| Quarterly equations, ECMs, annual-target factor models and multi-country BVARs from mixed-frequency data (`pymetrix-mixedfreq`, in the repository only: not on PyPI, not in `[all]`) | `MixedFrequencyRegression`, `MixedFrequencyECM`, `AnnualTargetDFM`, `MultiCountryBVAR` | experimental | [guide](guide.md#quarterly-equations-from-annual-data-the-mixed-frequency-plugin) |

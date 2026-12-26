@@ -1,0 +1,124 @@
+{
+ "terms": {
+  "url": "https://www.bankofcanada.ca/terms/"
+ },
+ "groupDetail": {
+  "label": "Real Gross Domestic Product",
+  "description": "Scroll down for data.",
+  "link": "https://www.bankofcanada.ca/?p=201766",
+  "metadata": {}
+ },
+ "seriesDetail": {
+  "SWP-GDP1986Q4": {
+   "label": "GDP - Staff Projection 1986Q4",
+   "description": "Real Gross Domestic Product - Staff Projection 1986Q4",
+   "dimension": {
+    "key": "d",
+    "name": "Date"
+   },
+   "dateFormat": "quarterly",
+   "metadata": {}
+  },
+  "SWP-GDP2009Q1": {
+   "label": "GDP - Staff Projection 2009Q1",
+   "description": "Real Gross Domestic Product - Staff Projection 2009Q1",
+   "dimension": {
+    "key": "d",
+    "name": "Date"
+   },
+   "dateFormat": "quarterly",
+   "metadata": {}
+  },
+  "SWP-GDP2009Q2": {
+   "label": "GDP - Staff Projection 2009Q2",
+   "description": "Real Gross Domestic Product - Staff Projection 2009Q2",
+   "dimension": {
+    "key": "d",
+    "name": "Date"
+   },
+   "dateFormat": "quarterly",
+   "metadata": {}
+  },
+  "SWP-GDP2019Q4": {
+   "label": "GDP - Staff Projection 2019Q4",
+   "description": "Real Gross Domestic Product - Staff Projection 2019Q4",
+   "dimension": {
+    "key": "d",
+    "name": "Date"
+   },
+   "dateFormat": "quarterly",
+   "metadata": {}
+  }
+ },
+ "observations": [
+  {
+   "d": "1986-09-30",
+   "SWP-GDP1986Q4": {
+    "v": "403063.85366811202"
+   },
+   "SWP-GDP2009Q1": {
+    "v": "737067.99999996601"
+   },
+   "SWP-GDP2009Q2": {
+    "v": "737067.99999996601"
+   },
+   "SWP-GDP2019Q4": {
+    "v": "984487.00000000105"
+   }
+  },
+  {
+   "d": "2008-09-30",
+   "SWP-GDP2009Q1": {
+    "v": "1330434.99999994994"
+   },
+   "SWP-GDP2009Q2": {
+    "v": "1325451.99999997998"
+   },
+   "SWP-GDP2019Q4": {
+    "v": "1753314.00000000000"
+   }
+  },
+  {
+   "d": "2008-12-31",
+   "SWP-GDP2009Q1": {
+    "v": "1319149.00000000000"
+   },
+   "SWP-GDP2009Q2": {
+    "v": "1312879.99999998999"
+   },
+   "SWP-GDP2019Q4": {
+    "v": "1732984.00000001001"
+   }
+  },
+  {
+   "d": "2009-03-31",
+   "SWP-GDP2009Q1": {
+    "v": "1288547.87500000000"
+   },
+   "SWP-GDP2009Q2": {
+    "v": "1294804.99999997998"
+   },
+   "SWP-GDP2019Q4": {
+    "v": "1693824.00000001001"
+   }
+  },
+  {
+   "d": "2019-09-30",
+   "SWP-GDP2019Q4": {
+    "v": "2099199.99999997998"
+   }
+  },
+  {
+   "d": "2019-12-31",
+   "SWP-GDP2019Q4": {
+    "v": "2105965.49999997998"
+   }
+  },
+  {
+   "d": "2021-12-31",
+   "SWP-GDP2019Q4": {
+    "v": "2189791.31113710022"
+   }
+  }
+ ]
+}

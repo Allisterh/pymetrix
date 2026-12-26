@@ -63,6 +63,7 @@ from .control import OptimalControl, optimal_control  # noqa: E402
 from .dsge_var import FittedDSGEVAR  # noqa: E402
 from .dynare import DynareModel, read_mod  # noqa: E402
 from .estimation import FittedModel  # noqa: E402
+from .inspection import ModelFileInspection, inspect_model_file  # noqa: E402
 from .iris import read_iris  # noqa: E402
 from .linear import LinearModel, LinearSolution, SteadyState  # noqa: E402
 from .links import Link  # noqa: E402
@@ -80,9 +81,9 @@ from .third_order import ThirdOrderSolution, third_order  # noqa: E402
 from .writers import AlgebraicEquation, Translation, algebraic_equations, export_model, write_latex  # noqa: E402
 
 __all__ = ["AlgebraicEquation", "Calibration", "DynareModel", "FittedDSGEVAR", "FittedModel", "Identification", "LinearModel",
-           "LinearSolution", "Link", "MeasurementMap", "ModelSource", "OSRResult", "OccBinFilter", "OccBinPath", "OptimalControl",
+           "LinearSolution", "Link", "MeasurementMap", "ModelFileInspection", "ModelSource", "OSRResult", "OccBinFilter", "OccBinPath", "OptimalControl",
            "OptimalPolicy", "PLUGIN", "ParticleFilter", "Posterior", "Regime", "RegimeFilter", "SecondOrderSolution",
            "SolutionCheck", "StabilityMapping", "SteadyState", "SweepResult", "ThirdOrderSolution", "Translation", "__version__",
-           "algebraic_equations", "check_solution", "export_model", "occbin", "occbin_filter", "optimal_control", "optimal_policy",
+           "algebraic_equations", "check_solution", "export_model", "inspect_model_file", "occbin", "occbin_filter", "optimal_control", "optimal_policy",
            "osr", "parse_regimes", "particle_filter", "read_iris", "read_mod", "regime_filter", "register", "second_order",
            "stability_mapping", "sweep", "templates", "third_order", "write_latex"]
