@@ -1005,6 +1005,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
                          "guard_spread": "Leave out a forecast farther than (times the outcomes' range)"},
     "UnitRootTable": {"log_positive": "Log every positive series"},
     "DensityCalibration": {"backtest": "Backtest with densities", "interval": "Test calibration over", "tail": "Weight the tail"},
+    "QuantileHitTests": {"backtest": "Backtest with quantiles", "quantiles": "Quantiles", "variables": "Variables",
+                         "lags": "Lags of the hits (DQ test)"},
     "NearestNeighbours": {"k": "Neighbours (k)"},
     "BART": {"alpha": "Tree prior: chance a node splits (alpha)", "beta": "Tree prior: depth penalty (beta)",
              "backend_options": "Other stochtree options"},

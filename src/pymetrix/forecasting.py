@@ -1312,6 +1312,14 @@ def _release_dates(table: Any, k: int | None) -> pd.Series:
     return pd.Series(pd.DatetimeIndex(out), index=values.index)
 
 
+def _quantile_of(column: str) -> float:
+    """The level of a backtest's quantile column (``q0.05`` -> 0.05), or nan."""
+    try:
+        return float(column[1:])
+    except ValueError:
+        return float("nan")
+
+
 def _release_number(choice: Any) -> int | None:
     """Which release ``outcomes=`` asks for: 1 for ``"first"``, None for ``"latest"``, k for a release number k."""
     if isinstance(choice, str) and choice.lower() in ("first", "first release"):
@@ -2415,6 +2423,79 @@ class Backtest:
             notes.append("Steps: the most quarters ahead at that horizon, which the tests allow for (the horizon counts days).")
         return Table(columns, rows, index=index, title=f"Density calibration tests{': ' + self.label if self.label else ''}",
                      notes=self._status_notes(notes, densities=True))
+
+    def _quantile_columns(self) -> dict[float, str]:
+        """The quantiles each forecast keeps (columns ``q0.05``... of an at-risk backtest): level -> column, in order."""
+        found = {_quantile_of(c): c for c in self.errors.columns if isinstance(c, str) and c.startswith("q")}
+        return {q: found[q] for q in sorted(q for q in found if 0 < q < 1)}
+
+    @api("pymetrix:backtest.quantile_hits")
+    def quantile_hits(self, variables: Sequence[str] | None = None, quantiles: Sequence[float] | None = None, lags: int = 4) -> Table:
+        """The hit tests of the quantile forecasts, by variable, horizon and quantile (an at-risk backtest's, which keep
+        their quantiles): the hits, Kupiec's (1995) proportion-of-failures test and Engle and Manganelli's (2004)
+        dynamic quantile test with ``lags`` lagged hits (``pymetrix.stats.kupiec``, ``dynamic_quantile``). A hit is an
+        outturn below a quantile at or below the median (growth below growth at risk), or above one above the median,
+        whose tail then has probability 1 - q. ``quantiles``: the levels to test (default: every one kept)
+        (Forecast > Evaluate > Quantile hit tests)."""
+        import warnings
+
+        from .stats.evaluation import dynamic_quantile, kupiec
+
+        columns = self._quantile_columns()
+        kept = list(columns)
+        if not kept:
+            raise SpecificationError(f"{self.label or 'these forecasts'} keep no quantiles: an at-risk backtest "
+                                     "(Estimate → VARs and local projections → At-risk backtest…) has them")
+        asked = [float(q) for q in quantiles] if quantiles else kept
+        missing = [q for q in asked if not any(np.isclose(q, k) for k in kept)]
+        if missing:
+            raise NotFoundError(f"no {', '.join(f'{q:g}' for q in missing)} quantile kept; kept: {', '.join(f'{q:g}' for q in kept)}")
+        e = self.errors.dropna(subset=["actual"])
+        names = list(variables) if variables else list(dict.fromkeys(e["variable"]))
+        unknown = [v for v in names if v not in set(e["variable"])]
+        if unknown:
+            raise NotFoundError(f"no scored forecasts of {', '.join(unknown)}")
+
+        def test(make: Callable[[], Any]) -> tuple[float, float, dict[str, Any]]:
+            try:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    r = make()
+            except (SpecificationError, np.linalg.LinAlgError):
+                return float("nan"), float("nan"), {}  # too few forecasts for the test
+            return float(r.statistic), float(r.p_value), dict(r.details or {})
+
+        rows, index, gaps = [], [], []
+        for v in names:
+            for h in sorted(e.loc[e["variable"] == v, "horizon"].unique()):
+                g = e[(e["variable"] == v) & (e["horizon"] == h)].sort_values("target")
+                targets = pd.PeriodIndex(g["target"]) if isinstance(g["target"].iloc[0], pd.Period) else pd.Index(g["target"].astype(str))
+                for q in asked:
+                    level = next(k for k in kept if np.isclose(q, k))
+                    quantile = g[columns[level]].to_numpy(float)
+                    actual = g["actual"].to_numpy(float)
+                    upper = level > 0.5
+                    hits = (actual > quantile) if upper else (actual < quantile)
+                    tail = 1 - level if upper else level
+                    hit = pd.Series(hits.astype(float), index=targets)
+                    lr, p_lr, _ = test(lambda: kupiec(hit, tail))  # noqa: B023 (called in this iteration)
+                    dq, p_dq, about = test(lambda: dynamic_quantile(hit, pd.Series(quantile, index=targets), tail, lags))  # noqa: B023
+                    if about.get("calendar gaps"):
+                        gaps.append(f"{v}, h={int(h)}")
+                    rows.append([len(g), int(hits.sum()), float(hits.mean()) if len(g) else float("nan"), tail, lr, p_lr, dq, p_dq])
+                    index.append(f"{v}, h={int(h)}, q={level:g}" + (" (above)" if upper else ""))
+        notes = ["Hits: outturns below the quantile (above it for a quantile above the median, marked: its tail has probability "
+                 "1 - q). Expected: the share of hits when the quantile is right.",
+                 "Kupiec: likelihood ratio of the share of hits against the expected share, chi-squared(1). Dynamic quantile "
+                 f"(Engle and Manganelli): the demeaned hits on a constant, {int(lags)} lag{'' if int(lags) == 1 else 's'} of themselves and the quantile, "
+                 "chi-squared with as many degrees of freedom as regressors. Small p-values reject the quantile. Blank: too few forecasts.",
+                 "Beyond one step ahead the hits overlap and are correlated even when the quantile is right: the dynamic quantile "
+                 "test then rejects too often."]
+        if gaps:
+            notes.append(f"Periods missing between the forecasts of {', '.join(dict.fromkeys(gaps))}: the lags join the forecasts "
+                         "either side of a gap.")
+        return Table(["n", "hits", "hit rate", "expected", "Kupiec LR", "Kupiec p-value", "DQ", "DQ p-value"], rows, index=index,
+                     title=f"Quantile hit tests{': ' + self.label if self.label else ''}", notes=tuple(notes))
 
     def weighted_scores(self, variables: Sequence[str] | None = None, threshold: float | None = None, tail: str = "lower") -> pd.DataFrame:
         """By variable and horizon: n, the average CRPS and the averages of Gneiting and Ranjan's (2011) quantile-weighted

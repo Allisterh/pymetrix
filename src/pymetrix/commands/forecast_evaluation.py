@@ -368,6 +368,82 @@ class DensityCalibration(Command):
         return self.to_call().to_code()
 
 
+@command(menu="Forecast/Quantile hit tests...")
+@dataclass(frozen=True)
+class QuantileHitTests(Command):
+    """Are an at-risk backtest's quantile forecasts right? The hits of each quantile, by variable and horizon, with
+    Kupiec's and Engle and Manganelli's tests.
+
+    A quantile forecast is right when the outturn falls below it as often as its level says: below the 5% quantile
+    (growth at risk) one time in twenty. A hit is an outturn below a quantile at or below the median, or above one
+    above the median (its tail has probability 1 - q). Kupiec's (1995) proportion-of-failures test asks whether the
+    share of hits is the expected one; Engle and Manganelli's (2004) dynamic quantile (DQ) test whether the hits can
+    be predicted from their own past (Lags) and the quantile, as they cannot when the quantile is right. Small p-values
+    reject the quantile. With a few dozen forecasts and a 5% quantile only a handful of hits are expected, so both
+    tests have little power; beyond one step ahead the hits overlap and the DQ test rejects too often.
+
+    The backtest is an at-risk model's (Estimate → VARs and local projections → At-risk backtest…), whose forecasts keep their quantiles; its window
+    shows these tests under Hit tests, with every quantile and 4 lags.
+    """
+
+    maturity: ClassVar[str] = "beta"
+    example: ClassVar[str] = """
+        from pymetrix import Dataset, at_risk
+
+        data = Dataset.example("sample_macro")
+        gar = at_risk(data, "dlog(y)*400", ["dlog(c)*400"], horizons=[1, 4])
+        bt = gar.backtest(data, ("2010Q1", "2022Q4"))
+        bt.quantile_hits()                              # hits, Kupiec and DQ tests of every quantile, by horizon
+        bt.quantile_hits(quantiles=[0.05], lags=1)      # the 5% quantile (growth at risk) only, one lag of the hits
+    """
+    results: ClassVar[tuple[tuple[str, str], ...]] = (
+        ("hit tests", "each variable, horizon and quantile: forecasts, hits, hit rate and its expected value, Kupiec's LR and "
+                      "the dynamic quantile statistic with their p-values"),
+    )
+    topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")
+
+    backtest: Annotated[str, Widget("object", source="Backtest", required=True,
+                                    help="a backtest whose forecasts keep their quantiles (Estimate → VARs and local projections → At-risk backtest…)")] = ""
+    quantiles: Annotated[str, Widget("text", help="the quantiles to test, e.g. 0.05, 0.95; empty = every one the backtest keeps")] = ""
+    variables: Annotated[str, Widget("text", advanced=True, help="the variables, separated by commas; empty = all")] = ""
+    lags: Annotated[int, Widget("number", min=0, max=12, help="lagged hits in the dynamic quantile test")] = 4
+    name: str = "hit_tests"
+
+    def _quantiles(self) -> list[float] | None:
+        return [float(q) for q in _names(self.quantiles.replace(";", ","))] or None
+
+    def validate(self, session: Session) -> list[str]:
+        problems = _backtests(session, self.backtest, least=1)
+        if problems:
+            return problems
+        bt = session.objects[self.backtest]
+        kept = bt._quantile_columns()
+        if not kept:
+            return [f"{self.backtest} keeps no quantiles: backtest an at-risk model (Estimate → VARs and local projections → At-risk backtest…)"]
+        try:
+            asked = self._quantiles() or []
+        except ValueError:
+            return ["the quantiles are numbers between 0 and 1, separated by commas"]
+        missing = [q for q in asked if not any(abs(q - k) < 1e-9 for k in kept)]
+        problems = [f"{self.backtest} keeps no {', '.join(f'{q:g}' for q in missing)} quantile; it keeps "
+                    f"{', '.join(f'{k:g}' for k in kept)}"] if missing else []
+        unknown = [v for v in _names(self.variables) if v not in set(bt.errors["variable"])]
+        return problems + ([f"{self.backtest} has no forecasts of {', '.join(unknown)}"] if unknown else [])
+
+    def to_call(self, session: Session | None = None) -> Any:
+        from ..calls import make_call
+
+        return make_call("pymetrix:backtest.quantile_hits", _backtest_ref(session, self.backtest), output=self.name,
+                         recorded_by=self.command_id, variables=_names(self.variables) or None, quantiles=self._quantiles(),
+                         lags=int(self.lags))
+
+    def run(self, session: Session) -> Any:
+        return self.to_call(session).run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
 _EW_TOPICS: tuple[str, ...] = ("early-warning-signals", "forecast-workflow")
 
 

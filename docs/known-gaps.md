@@ -512,8 +512,9 @@ an audit of the nowcasting workflow against central-bank practice):
   than a normal the match is not exact (`knot_gap`; the degrees of freedom stop at 60); quantile crossing is fixed by
   sorting, not by a joint estimate; the quantiles treat the months filled by AR forecasts as known.
 - **At risk.** Fitting the skewed t takes about 0.15 s for each period and horizon, so a long backtest over several
-  horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`kupiec`, `dynamic_quantile`) are
-  functions only: the At risk dialog does not offer them. On a panel the coefficients are common to every entity
+  horizons takes minutes. The hit tests of an at-risk backtest's quantiles (`quantile_hits`: Kupiec, dynamic
+  quantile) take the hits beyond one step ahead as if independent (no allowance for their overlap), and the dynamic
+  quantile test has no calendar version (a skipped origin joins the forecasts either side of it). On a panel the coefficients are common to every entity
   (each has its own intercept at each quantile, no slopes of its own), Canay's two-step assumes the effects shift the
   location alone, and the bootstrap resamples blocks of periods, not entities; fitting the distributions costs about a
   tenth of a second per entity and period (`workers=` spreads it over processes).

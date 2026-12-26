@@ -21,7 +21,8 @@ import pandas as pd
 import pytest
 from scipy import integrate, optimize, stats
 
-from pymetrix import Bootstrap, Dataset, Equation, at_risk
+from pymetrix import Bootstrap, Dataset, Equation, at_risk, backtest
+from pymetrix.errors import NotFoundError, SpecificationError
 from pymetrix.estimation.quantile import Quantile, quantile_lp
 from pymetrix.quantile_risk import suggested_tail
 from pymetrix.stats import predictive as g
@@ -408,6 +409,65 @@ def test_kupiec_and_the_dynamic_quantile_test():
     with pytest.warns(UserWarning, match="2 gaps"):
         gapped = dynamic_quantile(dated[keep], quant[keep], 0.05)
     assert gapped.details["calendar gaps"] == 2
+
+
+def test_the_hit_tests_of_an_at_risk_backtest():
+    """quantile_hits: Kupiec's and the dynamic quantile test of each kept quantile's hits, by horizon, as the stats
+    functions give them; an upper quantile's hits are the outturns above it, with tail 1 - q."""
+    from pymetrix.stats import dynamic_quantile, kupiec
+
+    data = _data(T=110)
+    bt = at_risk(data, "g", ["nfci"], horizons=(1, 4), fit="skewnormal").backtest(data, ("2001Q1", "2006Q4"))
+    table = bt.quantile_hits()
+    assert table.index == [f"g, h={h}, q={q}{' (above)' if q in ('0.75', '0.95') else ''}"
+                           for h in (1, 4) for q in ("0.05", "0.25", "0.5", "0.75", "0.95")]
+    e = bt.errors[bt.errors["horizon"] == 1].dropna(subset=["actual"]).sort_values("target")
+    idx = pd.PeriodIndex(e["target"])
+    low = pd.Series((e["actual"] < e["q0.05"]).astype(float).to_numpy(), idx)
+    row = table.rows[0]
+    assert row[:4] == [len(e), int(low.sum()), pytest.approx(low.mean()), 0.05]
+    assert row[4] == pytest.approx(kupiec(low, 0.05).statistic) and row[5] == pytest.approx(kupiec(low, 0.05).p_value)
+    dq = dynamic_quantile(low, pd.Series(e["q0.05"].to_numpy(), idx), 0.05, 4)
+    assert row[6] == pytest.approx(dq.statistic) and row[7] == pytest.approx(dq.p_value)
+    high = (e["actual"] > e["q0.95"]).astype(float).to_numpy()
+    assert table.rows[4][1] == int(high.sum()) and table.rows[4][3] == pytest.approx(0.05)
+    assert table.rows[4][4] == pytest.approx(kupiec(high, 0.05).statistic)
+    one = bt.quantile_hits(quantiles=[0.05], lags=1)
+    assert one.index == ["g, h=1, q=0.05", "g, h=4, q=0.05"] and "1 lag of themselves" in " ".join(one.notes)
+    with pytest.raises(NotFoundError, match="no 0.1 quantile kept"):
+        bt.quantile_hits(quantiles=[0.1])
+    plain = backtest(Equation("g ~ g[-1]").fit(data), data, ("2001Q1", "2002Q4"), horizon=1)
+    with pytest.raises(SpecificationError, match="keep no quantiles"):
+        plain.quantile_hits()
+    from pymetrix.views import sections
+
+    titles = [t for t, _ in sections(bt)]
+    assert "Hit tests" in titles and "Hit tests" not in [t for t, _ in sections(plain)]
+
+
+def test_the_hit_tests_dialog():
+    from pymetrix.commands import QuantileHitTests, Session
+    from pymetrix.commands.registry import COMMANDS
+
+    s = Session()
+    s.objects["data"] = _data(T=90)
+    s.run(COMMANDS["FitAtRisk"].cls("g", "nfci", horizons="1"))
+    s.run(COMMANDS["BacktestAtRisk"].cls("gar", "2000Q1", "2001Q4"))
+    assert QuantileHitTests("nothing").validate(s)
+    assert "keeps no 0.1 quantile" in QuantileHitTests("atrisk_backtest", quantiles="0.1").validate(s)[0]
+    assert QuantileHitTests("atrisk_backtest", variables="zz").validate(s)
+    step = QuantileHitTests("atrisk_backtest", quantiles="0.05, 0.95", lags=1)
+    assert step.validate(s) == []
+    s.run(step)
+    assert s.history[-1].ok and s.history[-1].code == "hit_tests = atrisk_backtest.quantile_hits(quantiles=[0.05, 0.95], lags=1)"
+    assert s["hit_tests"].index == ["g, h=1, q=0.05", "g, h=1, q=0.95 (above)"]
+    namespace = {"atrisk_backtest": s["atrisk_backtest"]}
+    exec(s.history[-1].code, namespace)  # noqa: S102 - the step's own code, replayed
+    assert str(namespace["hit_tests"]) == str(s["hit_tests"])
+    assert QuantileHitTests("atrisk_backtest").to_code() == "hit_tests = atrisk_backtest.quantile_hits()"
+    s.objects["fit"] = Equation("g ~ g[-1]").fit(s["data"])
+    s.run(COMMANDS["RunBacktest"].cls("fit", "2000Q1", "2000Q4", horizon=1, name="plain"))
+    assert "keeps no quantiles" in QuantileHitTests("plain").validate(s)[0]
 
 
 # -- the dialogs ------------------------------------------------------------------------------------------------------

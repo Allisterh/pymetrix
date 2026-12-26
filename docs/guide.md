@@ -3699,9 +3699,11 @@ the latest period's mode at a value (a scenario's central path).
 `bootstrap=Bootstrap("block", draws=999)` resamples the regression rows in moving blocks (at least the horizon) and
 refits every quantile: `bands(h)`, `coefficient_bands()` and `risk_bands(h)` give percentile bands. `gar.backtest(data,
 ("2005Q1", "2019Q4"))` refits at each origin on what was known then (or a rolling `window=`) and scores each predictive
-distribution like any density forecast (CRPS, log score, PIT); `kupiec` and `dynamic_quantile` (pymetrix.stats) test
-the at-risk quantile's hits. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
-tail for unemployment and both tails for inflation) and **Estimate → VARs and local projections → At-risk backtest…**.
+distribution like any density forecast (CRPS, log score, PIT); `bt.quantile_hits()` tests each quantile's hits
+(Kupiec's test of their share and Engle and Manganelli's dynamic quantile test, `kupiec` and `dynamic_quantile` in
+pymetrix.stats), by horizon. In the app: **Estimate → VARs and local projections → At risk…** (it suggests the upper
+tail for unemployment and both tails for inflation), **Estimate → VARs and local projections → At-risk backtest…**,
+whose window has the **Hit tests**, and **Forecast → Evaluate → Quantile hit tests…** to choose the quantiles and lags.
 
 On a panel (`Dataset` of kind "panel", countries by quarter), the coefficients are common and each entity has its own
 intercept at each quantile. `fixed_effects="dummies"` (the default) puts a dummy per entity in one linear programme;

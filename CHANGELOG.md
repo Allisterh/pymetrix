@@ -9,6 +9,13 @@ Lags of 1 or more give the same results as before.
 
 ### Added
 
+- **Hit tests of an at-risk backtest in the app.** `Backtest.quantile_hits(variables=None, quantiles=None, lags=4)`
+  tests the quantiles an at-risk backtest keeps, by variable, horizon and quantile: the hits (outturns below a
+  quantile at or below the median, above one above it, whose tail has probability 1 - q), Kupiec's proportion-of-
+  failures test and Engle and Manganelli's dynamic quantile test, as `pymetrix.stats.kupiec` and `dynamic_quantile`
+  compute them. The at-risk backtest's window has a **Hit tests** tab, and **Forecast → Evaluate → Quantile hit
+  tests…** chooses the quantiles and lags, recorded as `hit_tests = atrisk_backtest.quantile_hits(quantiles=[0.05],
+  lags=1)`; the At risk help says how to read them. They were functions only (docs/known-gaps.md). No result changes.
 - **A backtest scored against a chosen release.** `backtest(..., vintages=..., outcomes=)` takes the release each
   forecast is scored against, as `ForecastStore.scores` does: `"first"` (each period's first release, from the
   origins' vintages in order), `"latest"` (the data, as before) or a fixed maturity `k` (its k-th release). A target
