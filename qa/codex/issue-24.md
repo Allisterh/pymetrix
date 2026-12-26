@@ -102,8 +102,8 @@ Neither is on main yet. When they land, they should use these IDs instead of pla
   - Feasibility counts should then be per ID.
   - The reverse-stress search should report the IDs of the scenarios it finds.
 
-## Open questions
+## Decisions (from the parent session, applied in the second commit)
 
-1. **The `seed` check.** `seed` is refused only when it differs from its default 0. An explicit `seed=0` together with innovations cannot be told apart from the default, so it is accepted and ignored. A sentinel default would catch it but changes the signature's default text.
-2. **Paths with extra periods.** Innovations covering more periods than the span are accepted, and only the span's periods are used. The periods used are not recorded, though the paths' own range is (`info["innovations"]["periods"]`). Should extra periods be refused instead?
-3. **Regimes, perfect foresight and models solved per entity** are refused for now. Supporting regimes would mean passing the per-period rules to `first_order`, which is small, but `LinearSolution.solve` belongs to pymetrix-macro.
+1. **`seed=0` with innovations** is still accepted. The docstrings of `Model.solve` and `pymetrix.models.innovations` now say that a default seed is ignored, because nothing is drawn. The default is unchanged. Tested.
+2. **Innovations longer than the span** are accepted, and only the span's periods are used. The provenance records `info["innovations"]["periods used"]`, alongside the paths' own range in `"periods"`. Tested.
+3. **Regimes, PerfectForesight and `over`** each now get their own refusal message. A line about them is added to docs/known-gaps.md, under Models: solution and estimation. Tested.

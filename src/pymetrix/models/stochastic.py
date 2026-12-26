@@ -238,7 +238,7 @@ def first_order(sol: Any, base: Any, draws: int, shock_sd: Mapping[str, float] |
         from .innovations import described
 
         info = {"method": "first-order solution: the shocks supplied, unanticipated in each period", "draws": int(draws),
-                "seed": None, "failed": 0, **described(innovations)}
+                "seed": None, "failed": 0, **described(innovations, periods)}
         ids = innovations.draw_ids
         units.update(innovations.units)
     return Simulations(levels[None, :, :] + dev, tuple(observed), periods, info, E, tuple(shocks), ids,
@@ -644,7 +644,7 @@ def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base:
                      fill=False)
         kept_in_every_period(stochastic, prep, positions)
         D = E.shape[0]
-        info = {"errors": "supplied innovations", **described(innovations)}
+        info = {"errors": "supplied innovations", **described(innovations, prep.full[positions])}
         garch = []
     elif isinstance(errors, pd.DataFrame):
         if shock_sd:

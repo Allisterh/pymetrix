@@ -508,7 +508,9 @@ class Model:
         models and scenarios solved with the same ``innovations`` see the same shocks, each draw keeping its ID and
         status (``Simulations.to_paths``). They are additive (an equation's add factor, or a first-order solution's
         shock), not imposed values. ``draws``, ``seed``, ``errors``, ``shock_sd``, ``shock_corr``, ``coefficients``
-        and ``error_scale`` say how to draw innovations and are refused with them. See
+        and ``error_scale`` say how to draw innovations and are refused with them; a ``seed`` left at its default
+        is ignored, as nothing is drawn. Innovations may run past the span: only its periods are used, and the
+        provenance records them. See
         ``pymetrix.models.innovations``."""
         if innovations is not None:
             from .innovations import check_options

@@ -321,3 +321,44 @@ def test_paths_and_simulations_pickled_before_ids_get_default_ones():
     sims = Simulations.__new__(Simulations)
     sims.__setstate__({k: v for k, v in s.__dict__.items() if k not in ("draw_ids", "status", "units", "centre")})
     assert sims.draw_ids == ("s4.1", "s4.2") and sims.status == ("ok", "ok")
+
+
+def test_innovations_longer_than_the_span_use_its_periods_and_record_them():
+    data, model = _data(), _linear()
+    longer = pd.period_range("2009Q1", "2012Q4", freq="Q")
+    e = np.random.default_rng(5).normal(size=(3, len(longer)))
+    shocks = Paths.from_draws({"y": e}, longer, kind="innovations")
+    sol = model.solve(data, SPAN, innovations=shocks)
+    used = sol.simulation.info["innovations"]
+    assert used["periods"] == "2009Q1 to 2012Q4" and used["periods used"] == "2010Q1 to 2011Q4"
+    assert sol.provenance.method["stochastic"]["innovations"]["periods used"] == "2010Q1 to 2011Q4"
+    np.testing.assert_array_equal(sol.simulation.to_paths().values, e[:, 4:12])
+
+
+def test_an_explicit_default_seed_is_ignored():
+    data, model = _data(), _linear()
+    a = model.solve(data, SPAN, innovations=_innovations(), seed=0)
+    b = model.solve(data, SPAN, innovations=_innovations())
+    np.testing.assert_array_equal(a.simulation.values, b.simulation.values)
+
+
+@pytest.mark.parametrize("option, match", [
+    ({"regimes": "2010Q1..2011Q4: x=1"}, "known-date regimes"),
+    ({"solver": "perfect"}, "perfect foresight"),
+])
+def test_regimes_and_perfect_foresight_are_refused_with_their_own_messages(option, match):
+    from pymetrix.models.solvers import PerfectForesight
+
+    data, model = _data(), _linear()
+    if option.get("solver") == "perfect":
+        option = {"solver": PerfectForesight()}
+    with pytest.raises(SpecificationError, match=match):
+        model.solve(data, SPAN, innovations=_innovations(), **option)
+
+
+def test_a_model_solved_per_entity_is_refused_with_its_own_message():
+    from pymetrix.models.innovations import check_options
+
+    with pytest.raises(SpecificationError, match="per entity"):
+        check_options(_innovations(), draws=None, seed=0, errors="normal", shock_sd=None, shock_corr=None,
+                      coefficients=False, error_scale=None, regimes=None, over="country", solver=None)

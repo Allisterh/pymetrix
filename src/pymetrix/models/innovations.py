@@ -26,8 +26,10 @@ it keep their pairing), the shock names, their units, the periods and the innova
 
 **Refused together with innovations**: ``draws`` (other than the innovations' number), ``seed`` (other than its
 default), ``errors`` (other than ``"normal"``), ``shock_sd``, ``shock_corr``, ``coefficients`` and ``error_scale``:
-each would say how to draw innovations that are given. Known-date regimes, perfect foresight and models solved per
-entity (``over``) do not take supplied innovations yet.
+each would say how to draw innovations that are given. A ``seed`` left at its default (or given as 0) is accepted and
+ignored: nothing is drawn. Innovations may cover more periods than the span, as data may; only the span's periods
+are used, and the simulation records which (``info["innovations"]["periods used"]``). Known-date regimes, perfect
+foresight and models solved per entity (``over``) do not take supplied innovations yet (docs/known-gaps.md).
 """
 
 from __future__ import annotations
@@ -71,9 +73,15 @@ def check_options(innovations: Any, *, draws: Any, seed: Any, errors: Any, shock
     if conflicts:
         raise SpecificationError(f"innovations are given, so nothing is drawn: leave out {', '.join(conflicts)} "
                                  f"(the innovations hold {n} draws; scale or select them before passing them)")
-    if regimes or over or isinstance(solver, PerfectForesight):
-        raise SpecificationError("supplied innovations are for a backward-looking model or a first-order solution "
-                                 "(solver=FirstOrder()) of one time series, without known-date regimes")
+    if regimes:
+        raise SpecificationError("supplied innovations do not yet work with known-date regimes: solve without "
+                                 "regimes=, or draw the shocks (draws=..., shock_sd=...)")
+    if isinstance(solver, PerfectForesight):
+        raise SpecificationError("supplied innovations do not yet work with perfect foresight: use the first-order "
+                                 "solution (solver=FirstOrder()) or a backward-looking model")
+    if over:
+        raise SpecificationError(f"supplied innovations do not yet work with a model solved per entity (over={over!r}): "
+                                 "solve each entity's time series with its own Model")
     if n < 1:
         raise SpecificationError("the innovations hold no draws")
     return n
@@ -128,11 +136,12 @@ def kept_in_every_period(names: list[str], prep: Any, positions: np.ndarray) -> 
                                  "lost: leave those equations out of the innovations, or out of the scenario's fixes")
 
 
-def described(innovations: Any) -> dict[str, Any]:
-    """What a simulation records about the innovations it was given."""
+def described(innovations: Any, periods: pd.PeriodIndex) -> dict[str, Any]:
+    """What a simulation records about the innovations it was given, and the span's ``periods`` it used."""
     out: dict[str, Any] = {"innovations": {"source": innovations.source, "draws": innovations.draws,
                                            "names": list(innovations.names),
-                                           "periods": f"{innovations.index[0]} to {innovations.index[-1]}"}}
+                                           "periods": f"{innovations.index[0]} to {innovations.index[-1]}",
+                                           "periods used": f"{periods[0]} to {periods[-1]}"}}
     if innovations.seed is not None:
         out["innovations"]["seed"] = innovations.seed
     failed = innovations.failed
