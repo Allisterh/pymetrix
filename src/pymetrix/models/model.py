@@ -1345,8 +1345,9 @@ def _solution(model: Model, data: Dataset, sc: Scenario, solver: Any, prep: _Pre
 
 def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, lenient: bool = False) -> _Prepared:
     """The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``)."""
-    if sc.hold_sd or sc.free_sd or sc.ranges:
-        raise ModelError("soft holds (hold_sd=), ranges (hold_lower=, hold_upper=) and least-norm free shocks (free_sd=) need a first-order solution: "
+    if sc.hold_sd or sc.free_sd or sc.ranges or sc.free_for:
+        raise ModelError("soft holds (hold_sd=), ranges (hold_lower=, hold_upper=), least-norm free shocks (free_sd=) and free "
+                         "shocks by held variable (free_for=) need a first-order solution: "
                          "solve with solver=FirstOrder(), or linearize().solve() first")
     t = data.time_axis
     assert t is not None

@@ -24,6 +24,33 @@ Lags of 1 or more give the same results as before.
   has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
   `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
 
+- **Multi-target conditional paths** (issue #37, experimental, first-order solutions). Plan failures carry
+  `ModelError` codes:
+  - `missing_input`, with role `initial_state` and each variable and period;
+  - `unknown_name` and `hold_pairing`;
+  - `infeasible_hold`, whose `details.reason` is `underidentified`, `inconsistent` or `before_surprise`; its details
+    name the held values, periods and shocks concerned, and give the rank;
+  - two new codes in `MODEL_ERROR_CODES`: `misdated_input` and `unsupported_timing`.
+
+  What is new:
+  - **Starting state:** `LinearSolution.solve(..., start=)` (keyword-only) takes `"data"` (refused when the state is
+    missing, never the steady state), `"steady_state"` or a mapping of levels. The default is unchanged.
+    `provenance.resolved["start"]` records the state used and where it came from.
+  - **Rank diagnostics:** a plan with holds records them in `provenance.resolved["conditioning"]`: the rank, counts,
+    condition number, redundant and inconsistent held values, and the largest residual.
+  - **Redundant holds:** a least-norm plan accepts held values that are redundant but consistent and reports them; an
+    exact pairing still refuses them, now as `underidentified`.
+  - **`Scenario(free_for={held: [free shocks]})`** sets which free shocks each held variable may use. Each shock is
+    released after the last held period of the variables that list it. Listing every free shock for every held
+    variable gives the plan without it exactly.
+  - **Timing:** a shock known from a later date (`unanticipated=` given as a mapping) is refused with
+    `unsupported_timing`. Before, the mapping was read as a list of names.
+  - **Labels:** the plan's provenance keeps the model's and the data's labels.
+  - **Example:** `examples/conditional_paths.py`.
+
+  It needs the core from this release and pymetrix-macro with `start=`; without `start=`, the macro plugin works with
+  an older core.
+
 **Changed:** `Solution.convergence` has the same columns whatever the solver: `iterations`, `residual`, `equation`
 (the worst), `converged`, then `status`, `solver` and `fallback`, always; options add `test` and `jacobians` (and
 `blocks`, `recursive`) after them, where `solver` was among the options' columns before. The values of the columns

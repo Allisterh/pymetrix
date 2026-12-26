@@ -562,10 +562,17 @@ class LinearSolution:
 
     def solve(self, data: Dataset | None, span: tuple[Any, Any], scenario: Any = None, draws: int | None = None,
               shock_sd: Mapping[str, float] | None = None, seed: int | None = 0, regimes: Any = None,
-              shock_corr: Mapping[Any, float] | None = None) -> Any:
+              shock_corr: Mapping[Any, float] | None = None, *, start: Any = None) -> Any:
         """Simulate over ``span`` under a ``Scenario``: shock paths (anticipated unless named ``unanticipated``), and
         targets held by free shocks (exogenize and endogenize). Starting values come from ``data`` (levels), or the
-        steady state when ``data`` is None. See ``pymetrix.models.plans``. With ``draws``, a stochastic simulation as
+        steady state when ``data`` is None. See ``pymetrix.models.plans``.
+
+        ``start`` (keyword-only, experimental) says where the path starts: ``None`` as just said; ``"data"`` the data's
+        values, refused (``ModelError`` code ``missing_input``, role ``initial_state``) when there are no data or a
+        state is missing, never the steady state; ``"steady_state"``; or a mapping of variables to levels (a number for
+        the period before the span, or periods to values). The state used and its origin are in
+        ``provenance.resolved["start"]``; a plan with holds records its rank diagnostics (rank, condition number,
+        redundant and inconsistent held values, the largest residual) in ``provenance.resolved["conditioning"]``. With ``draws``, a stochastic simulation as
         well: shocks drawn in each period with standard deviations ``shock_sd`` and correlations ``shock_corr``
         (``pymetrix.models.stochastic``).
 
@@ -578,7 +585,7 @@ class LinearSolution:
         if regimes is None:
             regimes = getattr(self, "regimes", ()) or None
 
-        base, used, plan = _solve_plan(self, data, span, scenario, regimes)
+        base, used, plan = _solve_plan(self, data, span, scenario, regimes, **({"start": start} if start is not None else {}))
         if not draws:
             return base
         from pymetrix.errors import SpecificationError

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-591 checks of 300 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+596 checks of 300 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -212,6 +212,11 @@ Each row is one test that checks an estimator or function against something outs
 | `FIML` | linearmodels IVLIML (FIML of one structural equation is LIML) | coefficients | 1e-6 | `tests/test_fiml.py::test_one_structural_equation_and_the_reduced_form_give_liml` | panel |
 | `FirstDifference` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
 | `FirstOrder` | the linear solution's impulse responses | paths | 1e-12 | `tests/test_plans.py::test_an_unanticipated_shock_is_an_impulse_response` |  |
+| `FirstOrder` | the model stacked by hand in levels over 300 quarters, solved by numpy | free, one-target and two-target paths from a dated state, and the implied shocks | 1e-10 | `tests/test_plans_conditional_paths.py::test_free_and_conditional_paths_match_a_stacked_solve` |  |
+| `FirstOrder` | numpy's pseudo-inverse on the stacked responses | scaled least norm | 1e-10 | `tests/test_plans_conditional_paths.py::test_scaled_least_norm` |  |
+| `FirstOrder` | hand formula for a surprise (P^(t-k) Q e) and the stacked solve for news | contemporaneous surprises and anticipated shocks | 1e-10 | `tests/test_plans_conditional_paths.py::test_surprises_are_not_news` |  |
+| `FirstOrder` | hand formula: pim = 0.7 pim[-1] + 0.9 + epim from pim = 5 in 2024Q4 | the example's implied imported-inflation shocks | 1e-12 | `tests/test_plans_conditional_paths.py::test_the_example` |  |
+| `FirstOrder` | hand formula: x(t) - ss = P (x(t-1) - ss) | the affine constant | 1e-12 | `tests/test_plans_conditional_paths.py::test_the_steady_state_is_the_affine_constant` |  |
 | `FittedClassifier` | sklearn.metrics (confusion_matrix, roc_curve, roc_auc_score) | confusion counts at a threshold and the ROC curve and area of the cross-validated probabilities | exact | `tests/test_ml_trees_svm_classify.py::test_confusion_and_roc_are_sklearn_metrics` | ml |
 | `FittedClassifier` | sklearn.metrics (log_loss, brier_score_loss, roc_auc_score, accuracy_score) | log loss, Brier score, ROC area and accuracy, binary and multiclass | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_the_scores_are_sklearn_metrics` | ml |
 | `FixedEffects` | R sandwich 3.1.3 vcovPL (Driscoll and Kraay 1998), adjust = TRUE | Driscoll-Kraay standard errors with 0 and 3 lags; coefficients equal to OLS with fe() | 1e-10 | `tests/test_linearmodels.py::test_driscoll_kraay_matches_r_sandwich` | panel |
