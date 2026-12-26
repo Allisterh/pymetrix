@@ -11,10 +11,10 @@ Lags of 1 or more give the same results as before.
 
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
-  saved), and Word, Excel and HTML reports draw them as a line above each group's first row. Without groups, the chart
-  and its tables now also draw a line above the composite, which sat straight under the indicators. Only the pictures
-  and report tables change; no number does. The app's window still shows its tables without colours or lines
-  (docs/known-gaps.md).
+  saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
+  app, across the row headings too, and not while the table is sorted). Without groups, the chart and its tables now
+  also draw a line above the composite, which sat straight under the indicators. Only the pictures and tables change;
+  no number does. The app's tables are still not coloured (docs/known-gaps.md).
 - **Hit tests of an at-risk backtest in the app.** `Backtest.quantile_hits(variables=None, quantiles=None, lags=4)`
   tests the quantiles an at-risk backtest keeps, by variable, horizon and quantile: the hits (outturns below a
   quantile at or below the median, above one above it, whose tail has probability 1 - q), Kupiec's proportion-of-
