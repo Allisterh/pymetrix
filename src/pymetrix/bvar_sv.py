@@ -3,6 +3,8 @@
     fit = BVARSV(["gy", "pi", "r"], lags=4).fit(data, draws=2000, burn=1000)
     fit.volatilities(); fit.plot(); fit.irf(20); fit.irf(20, period="2008Q4")
     fit.fevd(20, period="2008Q4"); fit.historical_decomposition()     # with bands over the posterior draws
+    fit.predictive("gy", 4, future="average").shortfall(0.05)          # a predictive distribution from simulated paths
+    BVARSV(["gy", "nfci"], lags=2).backtest(data, "gy", ("2005Q1", "2019Q4"), horizons=(1, 4))   # a growth-at-risk benchmark
 
 y_t = B'x_t + A^-1 D_t e_t, x_t the constant and p lags, A lower triangular with ones on its diagonal, D_t diagonal
 with log standard deviations h_i,t following random walks, h_i,t = h_i,t-1 + eta_i,t, var(eta_i) = w_i. Unlike the
@@ -15,6 +17,13 @@ with scale 4 kw^2 and 4 degrees of freedom. Gibbs sampling: B by generalised lea
 volatilities (all equations together), each row of A by weighted least squares, the volatilities by forward filtering
 and backward sampling through Kim, Shephard and Chib's mixture (the indicators then drawn given them, Del Negro and
 Primiceri's order), and w_i. Responses are identified recursively (A^-1 D_t), at the last period unless a date is given.
+
+Forecasts: for each posterior draw the log volatilities go on along their random walks past the sample's end, and the
+VAR is simulated from the last p observations with that draw's coefficients and A, which gives the predictive
+distribution of each variable's path, parameter uncertainty and future volatility included (Carriero, Clark and
+Marcellino's tail-risk BVARs are of this kind). ``backtest`` re-estimates at each origin and scores the predictive
+distribution of the at-risk target (``future`` as in ``at_risk``: the average over the next h periods, the value h
+ahead, or the change to it) like an at-risk model's backtest, so the two can be compared.
 """
 
 from __future__ import annotations
@@ -39,7 +48,7 @@ if TYPE_CHECKING:
     from .data import Dataset
     from .figures import Figure
 
-__all__ = ["BVARSV", "FittedBVARSV", "coefficient_posterior"]
+__all__ = ["BVARSV", "FittedBVARSV", "coefficient_posterior", "target_paths"]
 
 
 def coefficient_posterior(Y: np.ndarray, X: np.ndarray, sigma_inv: np.ndarray, b0: np.ndarray, V0_inv: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -59,6 +68,19 @@ def _design(Y: np.ndarray, p: int) -> tuple[np.ndarray, np.ndarray]:
     T = len(Y)
     X = np.column_stack([np.ones(T - p)] + [Y[p - l:T - l] for l in range(1, p + 1)])
     return Y[p:], X
+
+
+def target_paths(paths: np.ndarray, last: float, horizon: int, future: str) -> np.ndarray:
+    """The at-risk target of simulated paths (draws, periods) of one variable: the average over the next ``horizon``
+    periods, the value ``horizon`` ahead, or its change from ``last`` (the value at the origin)."""
+    h = int(horizon)
+    if future == "average":
+        return paths[:, :h].mean(axis=1)
+    if future == "point":
+        return paths[:, h - 1]
+    if future == "change":
+        return paths[:, h - 1] - last
+    raise SpecificationError(f"future is average, point or change; got {future!r}")
 
 
 @dataclass(frozen=True, eq=False)
@@ -173,6 +195,79 @@ class BVARSV:
             span=span, before=p, presample=frame.index[:p], seed=seed)
         return FittedBVARSV(self, np.array(keep_B), np.array(keep_A), np.array(keep_h), np.array(keep_w),
                             frame.index[p:], X, Y, prov)
+
+    @api("pymetrix:bvar_sv.backtest")
+    def backtest(self, data: Dataset, variable: str, origins: Any, horizons: Sequence[int] = (1, 4), future: str = "average",
+                 window: int | None = None, draws: int = 1000, burn: int = 500, per_draw: int = 1, seed: int = 0,
+                 levels: Sequence[float] = (0.05, 0.25, 0.5, 0.75, 0.95), label: str = "", **prior: Any) -> Any:
+        """Pseudo out-of-sample predictive distributions of ``variable``: at each origin from ``origins[0]`` to
+        ``origins[1]`` the model is re-estimated on the data to the origin (all of it, or the last ``window`` periods)
+        and the predictive distribution of the target at each horizon (``future``: "average", "point" or "change", as in
+        ``at_risk``) is formed from its simulated paths and scored against what happened (its CRPS, log score and PIT).
+        The forecast is the predictive median. Returns a ``Backtest`` whose rows keep each predictive distribution
+        (``Empirical``) and its quantiles at ``levels``: compared with an at-risk model's backtest by ``compare``
+        (loss "crps" or "pinball") and ``density_accuracy``. ``prior``: the prior's settings, as ``fit`` takes them.
+        Each origin is a full Gibbs run (``burn`` + ``draws`` sweeps), so this is slow: a second or more per origin."""
+        from ._capture import data_fingerprint
+        from ._version import __version__
+        from .forecasting import Backtest, _density_row
+        from .metadata import Provenance
+        from .progress import check, report
+        from .quantile_risk import FUTURES, _future
+        from .stats.predictive import Empirical
+
+        if variable not in self.variables:
+            raise SpecificationError(f"{variable} is not one of the VAR's variables ({', '.join(self.variables)})")
+        if future not in FUTURES:
+            raise SpecificationError(f"future is one of {', '.join(FUTURES)}; got {future!r}")
+        hs = tuple(int(h) for h in horizons)
+        if not hs or min(hs) < 1:
+            raise SpecificationError("horizons are whole numbers of periods, from 1")
+        if not isinstance(origins, (tuple, list)) or len(origins) != 2:
+            raise SpecificationError("origins is (first, last): the periods the forecasts are made from")
+        if window is not None and int(window) < 3 * (1 + len(self.variables) * self.lags) + self.lags:
+            raise SpecificationError("the rolling window is too short for this many lags")
+        frame = data.frame[list(self.variables)].astype(float).dropna()
+        index = pd.PeriodIndex(frame.index)
+        first, last = (pd.Period(str(o), freq=index.freq) for o in origins)
+        points = [p for p in index if first <= p <= last]
+        if not points:
+            raise SpecificationError(f"no period of the data lies between {first} and {last}")
+        y = data.eval(variable)
+        futures = {h: _future(y, h, future) for h in hs}
+        i = self.variables.index(variable)
+        rows, samples = [], {}
+        for n, o in enumerate(points):
+            report(n / len(points), f"origin {o}")
+            start = index[max(0, index.get_loc(o) - int(window) + 1)] if window else index[0]
+            fit = self.fit(data, draws=draws, burn=burn, seed=seed + n, span=(str(start), str(o)), **prior)
+            paths = fit.predictive_draws(max(hs), per_draw=per_draw, seed=seed + n)[:, :, i]
+            now = float(fit.Y[-1, i])
+            for h in hs:
+                dist = Empirical(target_paths(paths, now, h, future))
+                actual = float(futures[h].get(o, np.nan)) if o in futures[h].index else np.nan
+                median = dist.quantile(0.5)
+                sd = dist.moments()["sd"]
+                row = {"origin": str(o), "target": o + h, "horizon": h, "variable": variable, "forecast": median,
+                       "actual": actual, "error": actual - median, "sd": sd}
+                row.update(_density_row(actual, median, sd, None, dist))
+                row.update({f"q{q:g}": float(v) for q, v in zip(levels, dist.quantile(list(levels)))})
+                row["predictive"] = dist
+                rows.append(row)
+            samples[str(o)] = (str(fit.index[0]), str(fit.index[-1]), len(fit.index))
+            check()
+        errors = pd.DataFrame(rows)
+        waiting = errors[errors["actual"].isna()]
+        spec = {"what": "BVARSV", "variables": list(self.variables), "lags": self.lags, "origins": [str(points[0]), str(points[-1])],
+                "horizon": max(hs), "real time": False, "window": f"rolling, {int(window)} periods" if window else "expanding",
+                "future": future, "distribution": "draws", "forecast": "the predictive distribution's median",
+                "draws": draws, "burn": burn, "per draw": per_draw, "seed": seed, "prior": dict(prior),
+                "outturn": f"the target ({future}) computed from the data given", "estimation samples": samples}
+        prov = Provenance(data_vintages={}, spec=spec, method={"type": "pseudo out-of-sample backtest of a BVAR with stochastic volatility",
+                                                               "re-estimates": "the Gibbs sampler at each origin"},
+                          sample=(str(points[0]), str(points[-1])), nobs=len(errors) - len(waiting), dropped=len(waiting),
+                          package_version=__version__, data_fingerprint=data_fingerprint(data, []))
+        return Backtest(errors, label or f"BVAR-SV: {variable}", prov)
 
 
 @dataclass(frozen=True, eq=False)
@@ -289,6 +384,47 @@ class FittedBVARSV:
         return with_provenance(decomposition(contrib, base, e, self.Y, self.index, self.variables, "recursive, BVAR-SV, posterior mean",
                                              "relative to the baseline: constants and initial conditions", coverage, f"{n} posterior draws"),
                                getattr(self, "provenance", None), draws=n)
+
+    @api()
+    def predictive_draws(self, periods: int = 8, per_draw: int = 1, seed: int = 0) -> np.ndarray:
+        """Simulated paths beyond the sample's end, an array (posterior draws x ``per_draw``, ``periods``, variables):
+        for each posterior draw (``per_draw`` times), the log volatilities carried on along their random walks
+        (h_T+j = h_T+j-1 + eta, var(eta_i) = w_i), the shocks A^-1 D_T+j e drawn, and the VAR run on from the
+        sample's last p observations with that draw's coefficients."""
+        from ._random import generator
+
+        periods, per_draw = int(periods), int(per_draw)
+        if periods < 1 or per_draw < 1:
+            raise SpecificationError("periods and per_draw are whole numbers, at least 1")
+        rng = generator(seed)
+        K, p = len(self.variables), self.spec.lags
+        B = np.repeat(self.B, per_draw, axis=0)  # (n, K, k)
+        Ainv = np.repeat(np.linalg.inv(self.A), per_draw, axis=0)
+        h = np.repeat(self.h[:, -1], per_draw, axis=0)  # (n, K): the last period's log standard deviations
+        sw = np.sqrt(np.repeat(self.w, per_draw, axis=0))
+        n = len(B)
+        lags = np.broadcast_to(self.Y[::-1][:p].reshape(-1), (n, K * p)).copy()  # y_T, y_T-1, ..., y_T-p+1
+        out = np.empty((n, periods, K))
+        for j in range(periods):
+            h = h + sw * rng.standard_normal((n, K))
+            shock = np.einsum("nij,nj->ni", Ainv, np.exp(h) * rng.standard_normal((n, K)))
+            y = B[:, :, 0] + np.einsum("nik,nk->ni", B[:, :, 1:], lags) + shock
+            out[:, j] = y
+            lags = np.concatenate([y, lags[:, :-K]], axis=1) if p > 1 else y
+        return out
+
+    @api()
+    def predictive(self, variable: str, horizon: int, future: str = "point", per_draw: int = 1, seed: int = 0) -> Any:
+        """The predictive distribution (``Empirical``) of ``variable`` at ``horizon`` from the simulated paths: its value
+        then ("point"), its average over the next ``horizon`` periods ("average", the at-risk target) or its change
+        from the sample's last value ("change")."""
+        from .stats.predictive import Empirical
+
+        if variable not in self.variables:
+            raise SpecificationError(f"{variable} is not one of the VAR's variables ({', '.join(self.variables)})")
+        i = self.variables.index(variable)
+        paths = self.predictive_draws(int(horizon), per_draw, seed)[:, :, i]
+        return Empirical(target_paths(paths, float(self.Y[-1, i]), int(horizon), future))
 
     def summary(self) -> Table:
         p = self.spec.lags

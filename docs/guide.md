@@ -3709,6 +3709,103 @@ entity) and `gar.fixed_effects(4)`. The bootstrap draws the same blocks of perio
 distributions costs about a tenth of a second per entity and period; `workers=4` spreads the entities over four
 processes with the same numbers. The dialog's Fixed effects and Penalty are under Advanced.
 
+`gar.contributions(4)` splits each period's tail quantile (the 5% one by default; `quantile=` for another) into each
+regressor's coefficient times its value beside the intercept (on a panel, `entity=` and its fixed effect), summing to
+the regression's prediction; `centred=True` measures each regressor from its mean, and `gar.plot_contributions(4)`
+draws the bars (the window's Contributions tabs).
+
+### Scenarios
+
+```python
+tight = gar.scenario(shift={"nfci": 1.0})                     # the latest period, conditions a standard deviation tighter
+tight.risk(); tight.change(); tight.plot(4)                   # measures by horizon, less the baseline, the two densities
+gar.scenario(scale={"price_of_risk": 0.5})                    # the IMF tool's X(1 + s)
+gar.scenario(set={"nfci": round_path}, period="2025Q1")       # another model's path, read at the period
+gar.scenario(shift={"nfci": 1.0}, covariance="sample", draws=200)   # correlated shocks: a mixture of the draws' fits
+s = gar.scenarios({"tight": {"shift": {"nfci": 1}}, "easy": {"shift": {"nfci": -1}}})
+s.impact(["lower at risk", "P(< 0)"]); s.plot_densities(4)
+```
+
+A scenario holds the quantile regressions' coefficients and moves the conditions at one period: each regressor becomes
+(`set` or its value) * (1 + `scale`) + `shift`, a number, `{horizon: value}` or a series read at the period. Each
+horizon's quantiles move by the coefficients times the change and the distribution is fitted to them again (`mode=`
+holds its mode); with nothing moved it is the model's own prediction. `covariance=` (a matrix, standard deviations by
+name, or "sample") and `draws=` add correlated shocks around the scenario: each draw is fitted, and the scenario's
+distribution is their equal-weight mixture (`pymetrix.stats.predictive.Mixture`, whose quantiles, tail means and
+moments are computed from a tabulated distribution function). `risk()` gives the median, both at-risk quantiles, the
+shortfall and longrise, the mean and P(< `below`) by horizon. `scenarios` puts several into a `ScenarioSet` with a
+"baseline" (nothing moved) unless one is named, so `impact`, `deviations` and the policy brief work as for a model's
+scenarios, and its Densities tabs overlay the distributions. In the app: **Estimate → VARs and local projections →
+At-risk scenarios…** (Next ▸ from an at-risk result), scenarios typed as `tight: nfci + 1; imf: nfci * 1.5; held:
+nfci = 0`.
+
+### Benchmarks and Bayesian quantile regression
+
+```python
+model = gar.backtest(data, ("2005Q1", "2019Q4"))
+garch = gar.benchmark(data, ("2005Q1", "2019Q4"))                    # location-scale regression, skewed-t GARCH errors
+bvar = gar.benchmark(data, ("2005Q1", "2019Q4"), kind="bvar-sv", lags=2)   # a BVAR with stochastic volatility
+model.compare(garch, "g", 1, loss="quantile", tau=0.05)               # the 5% quantile's tick loss: the lower tail
+model.compare(bvar, "g", 4, loss="crps"); garch.density_accuracy()
+gb = at_risk(data, "g", ["nfci"], bayes=True)                          # Bayesian quantile regressions: posterior bands
+gb.bands(4); gb.risk_bands(4)
+```
+
+`benchmark` forecasts the model's target, at its horizons, from the same predictors by another model, backtested as
+`backtest` is (expanding or rolling, re-estimated at each origin). `kind="garch"` regresses the target on the
+predictors with GARCH(`arch`, `garch`) errors (`asym` GJR terms; `dist` Hansen's skewed t by default), so only the
+mean and scale move; the origin's target is h rows past the last known error, so the variance recursion is run on and
+the errors drawn (`draws`, 2,000). `kind="bvar-sv"` is `BVARSV([outcome, *predictors], lags)` re-estimated by its
+Gibbs sampler at each origin (`draws`, `burn`; seconds per origin), its predictive distribution from paths simulated
+with the volatilities carried on along their random walks (`FittedBVARSV.predictive_draws`, `predictive`). Each row
+keeps its distribution (`pymetrix.stats.predictive.Empirical`: quantiles, shortfall, CRPS and PIT of the draws, a
+kernel density for the log score). `Backtest.losses` and `compare` take `loss="quantile"` with `tau`: the tick loss of
+each forecast's `tau` quantile.
+
+`bayes=True` (or `bayes=BayesQuantile(draws=, burn=, chains=, prior_sd=, seed=)`) estimates each quantile regression by
+`BayesQuantile`, Kozumi and Kobayashi's Gibbs sampler for the asymmetric Laplace likelihood with bayesQR's prior
+(coefficients N(0, 100), sigma IG(0.01, 0.01)); the coefficients are the posterior means and `bands`,
+`coefficient_bands` and `risk_bands` use up to 1,000 posterior draws instead of a bootstrap. The asymmetric Laplace is a
+working likelihood: the bands are Bayesian under it, not frequentist intervals. `BayesQuantile` is also a method of
+any linear equation: `Equation("y ~ x").fit(data, method=BayesQuantile(q=0.05))`. In the app: **Estimate → VARs and
+local projections → At-risk benchmark…**, and **Bayesian quantile regressions** under Advanced in **At risk…**.
+
+### Financial conditions indices
+
+```python
+fci = partitions(panel, {"price_of_risk": ["corp_spread", "bank_spread", "equity_vol"], "leverage": ["credit_gap", "house_gap"]},
+                 sign={"price_of_risk": "corp_spread", "leverage": "credit_gap"})
+fci.indices; fci.loadings; fci.explained; fci.observed     # each group's index, its weights, its share, the series behind it
+data = fci.add_to(panel)                                    # the indices as series, for at_risk
+world = global_index(data, "price_of_risk")                 # the first component across the entities: a Global FCI
+```
+
+Each group of indicators becomes one index, its first principal component of the standardized series, scaled to mean 0
+and standard deviation 1: the IMF's partitions. Series that start late or end early are filled by the EM algorithm for
+principal components (Stock and Watson 2002; statsmodels' `PCA(missing="fill-em")` is the same), so an index covers
+every period with any of its series, and `observed` counts the series behind each one (`fill="balanced"` keeps only
+complete periods). `sign` names the series each index rises with ("-name": falls with it); without it the largest
+loading is positive. On a panel each entity's groups are reduced on its own data, and a series an entity lacks is left
+out of its groups (`dropped`). `global_index(data, variable)` takes the first component of one series across a panel's
+entities, signed so the loadings sum to a positive number. In the app: **Estimate → Factors → Financial conditions
+indices…** and **Global index…**, then **Data → Add results to dataset…** (items `index:<group>`). An NFCI-style
+dynamic factor index is `DynamicFactor(monthly=[...], factors=1, full_sample=True).fit(None, monthly)`; the task page
+*Build a financial conditions index* has it, with the adjusted form purged of current activity and inflation.
+
+```python
+fci = partitions(data, groups, method="lda", outcome="gdp")    # weights that separate low growth a year ahead
+fci.classes                                                     # each group's threshold, and the periods low and fitted
+```
+
+`method="lda"` is the IMF's supervised reduction, as its growth-at-risk tool fits it (the technical appendix to WP
+19/36): a period is low when the outcome's annualized compound growth over the next `horizon` periods (4) is below its
+`cutoff` quantile (0.3), each entity's own on a panel, and each index is the group's first linear discriminant of the
+standardized series between the two classes, rising towards the low periods unless `sign` says otherwise.
+`growth="given"` takes the outcome as it is, `horizon` periods ahead. The weights are fitted where the outcome is
+known; the index covers every period, the last `horizon` included. `explained` then holds each index's separation,
+the share of its variance between the classes. The outcome chose the weights, so judge an LDA index by
+`AtRisk.backtest` rather than by its fit.
+
 ## Bayesian single equations
 
 ```python

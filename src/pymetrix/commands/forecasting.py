@@ -14,8 +14,8 @@ if TYPE_CHECKING:
     from .session import Session
 
 _TOPICS: tuple[str, ...] = ("forecast-workflow",)
-_LOSS = Literal["squared", "absolute", "lin-lin", "linex", "crps", "log score", "crps left", "crps right", "crps centre", "crps tails"]
-_TAU = Widget("number", min=0.01, max=0.99, step=0.05, advanced=True, help="lin-lin loss: the weight on under-forecasts (0.5 is symmetric)")
+_LOSS = Literal["squared", "absolute", "lin-lin", "linex", "quantile", "crps", "log score", "crps left", "crps right", "crps centre", "crps tails"]
+_TAU = Widget("number", min=0.01, max=0.99, step=0.05, advanced=True, help="lin-lin loss: the weight on under-forecasts (0.5 is symmetric); quantile score: the level (0.05: the 5% quantile)")
 _LINEX = Widget("number", min=-10, max=10, step=0.5, advanced=True, help="linex loss: a > 0 makes under-forecasts costlier, a < 0 over-forecasts")
 
 
@@ -1239,7 +1239,7 @@ class CompareManyForecasts(Command):
         from ..calls import make_call
         from ..codec import Ref
 
-        options = {"tau": self.tau} if self.loss == "lin-lin" else {"a": self.linex_a} if self.loss == "linex" else {}
+        options = {"tau": self.tau} if self.loss in ("lin-lin", "quantile") else {"a": self.linex_a} if self.loss == "linex" else {}
         bootstrap = {k: getattr(self, k) for k, d in (("draws", 1000), ("block", None), ("seed", 0)) if getattr(self, k) != d}
         return make_call("pymetrix:forecast_confidence_set", output=self.name, recorded_by=self.command_id,
                          backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, variable=self.variable,

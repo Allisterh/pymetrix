@@ -87,7 +87,9 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
                      ("Nowcast with bands…", "NowcastBands", "model", "estimate")),
     "FittedDynamicFactor": (("Combine nowcasts…", "CombineNowcasts", "models", "estimate"),
                             ("Nowcast with bands…", "NowcastBands", "model", "estimate")),
-    "AtRisk": (("At-risk backtest…", "BacktestAtRisk", "model", "forecast"),),
+    "AtRisk": (("At-risk backtest…", "BacktestAtRisk", "model", "forecast"),
+               ("At-risk benchmark…", "BenchmarkAtRisk", "model", "forecast"),
+               ("At-risk scenarios…", "AtRiskScenarios", "model", "forecast")),
     "FittedQuantileBridge": (("Quantile nowcast and growth at risk…", "NowcastQuantiles", "model", "estimate"),
                              ("Nowcast backtest by release day…", "BacktestNowcasts", "model", "estimate")),
     "FittedTargetedPredictors": (("Nowcast backtest by release day…", "BacktestNowcasts", "model", "estimate"),),
@@ -101,6 +103,7 @@ NEXT_STEPS: dict[str, tuple[tuple[str, str, str, str], ...]] = {
     "FittedPCA": (("Add components to a dataset…", "AddToDataset", "source", "explore"),),
     "KMeansClusters": (("Surveillance heatmap with these clusters…", "MakeSurveillanceHeatmap", "clusters", "explore"),),
     "FittedFactorModel": (("Add factor scores to a dataset…", "AddToDataset", "source", "explore"),),
+    "Partitions": (("Add an index to a dataset…", "AddToDataset", "source", "explore"),),
 }
 
 

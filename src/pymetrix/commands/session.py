@@ -150,6 +150,8 @@ def result_items(obj: Any) -> list[str]:
         return [f"smoothed:{s}" for s in states] + [f"filtered:{s}" for s in states]
     if hasattr(obj, "resid") and isinstance(getattr(obj, "resid"), Dataset):  # VARs and VECMs
         return [f"resid:{v}" for v in obj.resid.names]
+    if type(obj).__name__ == "Partitions":  # financial conditions indices, one per group
+        return [f"index:{g}" for g in obj.indices.columns]
     if type(obj).__name__ == "FittedPCA":  # the components
         return [f"scores:{c}" for c in obj.loadings.columns]
     if type(obj).__name__ == "FittedFactorModel":  # regression (Thomson) and Bartlett factor scores
@@ -177,6 +179,8 @@ def result_series(obj: Any, item: str) -> Any:
         return getattr(obj, kind)[key]
     if kind == "scores":
         return obj.scores[key]
+    if kind == "index":
+        return obj.indices[key]
     if kind in ("regression", "bartlett"):
         return obj.scores(kind)[key]
     if kind == "path":  # an OccBin path, dated
@@ -193,7 +197,7 @@ def result_code(source: str, item: str) -> str:
         return f"{source}.{item}"
     return {"extra": f"{source}.extra[{key!r}]", "column": f"{source}[{key!r}]", "resid": f"{source}.resid[{key!r}]",
             "smoothed": f"{source}.smoothed[{key!r}]", "filtered": f"{source}.filtered[{key!r}]",
-            "scores": f"{source}.scores[{key!r}]", "regression": f"{source}.scores()[{key!r}]",
+            "scores": f"{source}.scores[{key!r}]", "index": f"{source}.indices[{key!r}]", "regression": f"{source}.scores()[{key!r}]",
             "bartlett": f"{source}.scores('bartlett')[{key!r}]", "coef": f"{source}.params[{key!r}]",
             "se": f"{source}.se[{key!r}]", "path": f"{source}.dated()[{key!r}]"}[kind]
 

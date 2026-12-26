@@ -31,6 +31,46 @@ Lags of 1 or more give the same results as before.
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
 
+- **LDA partitions and published at-risk results rebuilt from live data (growth at risk, phase 7).**
+  `partitions(data, groups, method="lda", outcome="gdp")` builds each financial conditions index as the group's first
+  linear discriminant between low-growth periods and the rest, as the IMF's growth-at-risk tool does: low when the
+  outcome's annualized growth over the next `horizon` periods (4) is below its `cutoff` quantile (0.3), each country's
+  own on a panel. `Partitions.classes` gives each group's threshold and class sizes, and the dialog (Estimate → Factors
+  → Financial conditions indices…) gains Method, Outcome, Horizon and Cutoff, with Separation and Classes tabs. The
+  weekly live-providers workflow gains a replications group, which rebuilds Adrian, Boyarchenko and Giannone's growth
+  at risk and López-Salido and Loria's inflation at risk from FRED and the Federal Reserve Board's data and checks
+  the papers' findings (docs/validation.md records a run).
+- **At-risk benchmarks and Bayesian quantile regression (growth at risk, phase 6).** `AtRisk.benchmark(data, origins,
+  kind=)` backtests a benchmark on the model's target, predictors and horizons: `"garch"`, a location-scale regression
+  with skewed-t GARCH errors whose predictive distribution is simulated, or `"bvar-sv"`, a BVAR with stochastic
+  volatility re-estimated at each origin. `FittedBVARSV` gains `predictive_draws` (paths with the volatilities carried
+  on along their random walks) and `predictive`, and `BVARSV` a `backtest`. Forecasts from draws are kept as
+  `pymetrix.stats.predictive.Empirical`. `Backtest.losses` and `compare` take `loss="quantile"` (the tick loss of the
+  `tau` quantile), the test of an at-risk forecast's tail. `BayesQuantile` is Bayesian quantile regression
+  (asymmetric Laplace, Kozumi and Kobayashi's Gibbs sampler, bayesQR's prior), a method of any linear equation, and
+  `at_risk(..., bayes=True)` uses it, with bands from the posterior. Dialogs: Estimate → VARs and local projections →
+  At-risk benchmark…; Bayesian quantile regressions under Advanced in At risk….
+- **At-risk scenarios (growth at risk, phase 5).** `AtRisk.scenario(shift=, scale=, set=)` holds the quantile
+  regressions' coefficients, moves the conditions at one period (an addition, the IMF tool's X(1 + s), or a value or
+  another model's path) and fits the distribution again, returning a `ScenarioDensity`: the measures by horizon, the
+  same less the baseline, the probability below a threshold and the two densities. `covariance=` and `draws=` add
+  correlated shocks, pooled as a mixture of the draws' distributions (`pymetrix.stats.predictive.Mixture`, with
+  `Predictive`'s methods). `AtRisk.scenarios` runs several into a `ScenarioSet` compared with a baseline, which gains
+  the scenarios' distributions (`densities`, `plot_densities`) and Densities tabs. Dialog: Estimate → VARs and local
+  projections → At-risk scenarios… (Next ▸ from an at-risk result), the scenarios typed as `tight: nfci + 1; imf:
+  nfci * 1.5`. The task page *Build a financial conditions index* gains a stress scenario.
+- **Financial conditions indices (growth at risk, phase 4).** `partitions(data, {"price_of_risk": [...], "leverage":
+  [...]}, sign={...})` makes one index per group of indicators, its first principal component, as the IMF's
+  growth-at-risk methodology builds its partitions: series that start late or end early are filled by the EM algorithm
+  for principal components (Stock and Watson; statsmodels' `PCA(missing="fill-em")`, which the tests match), each index
+  is signed by a named series, and on a panel each country's indices come from its own data. `global_index` takes the
+  first component of one series across a panel's countries (the IMF's Global FCI). `AtRisk.contributions` and
+  `plot_contributions` split a tail quantile into each regressor's part, and the at-risk window gains Contributions
+  tabs. Dialogs: Estimate → Factors → Financial conditions indices… and Global index…; Data → Add results to dataset…
+  takes the indices. A help topic and a task page (*Build a financial conditions index and see what moves growth at
+  risk*, with an NFCI-style dynamic factor index) use two new simulated example datasets, `fci_panel` and
+  `fci_monthly`.
+
 ### Fixed
 
 - **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,

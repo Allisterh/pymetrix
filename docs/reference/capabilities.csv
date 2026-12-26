@@ -113,6 +113,7 @@ Transformations & seasonal adjustment,SeasonalAdjust,dialog,Data → Seasonal ad
 Transformations & seasonal adjustment,WeeklyToMonthly,dialog,Estimate → Weekly to monthly…,
 Single equations & tests,ARCH,class,tests registry (pymetrix),
 Single equations & tests,bai_perron,function,pymetrix,yes
+Single equations & tests,BayesQuantile,class,pymetrix,yes
 Single equations & tests,Bootstrap,class,pymetrix,
 Single equations & tests,BreuschGodfrey,class,tests registry (pymetrix),
 Single equations & tests,BreuschPagan,class,tests registry (pymetrix),
@@ -422,13 +423,20 @@ Forecasting & forecast evaluation,fan_chart,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_accuracy,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_confidence_set,function,pymetrix,yes
 Forecasting & forecast evaluation,ForecastStore,class,pymetrix,
+Forecasting & forecast evaluation,global_index,function,pymetrix,yes
 Forecasting & forecast evaluation,model_confidence_set,function,pymetrix,yes
+Forecasting & forecast evaluation,partitions,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_analysis,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_compare,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_test,function,pymetrix,yes
+Forecasting & forecast evaluation,ScenarioDensity,class,pymetrix,yes
 Forecasting & forecast evaluation,spa,function,pymetrix,yes
 Forecasting & forecast evaluation,AdjustRound,dialog,Forecast → Adjust round…,
+Forecasting & forecast evaluation,AtRiskScenarios,dialog,Estimate → At-risk scenarios…,
 Forecasting & forecast evaluation,BacktestAtRisk,dialog,Estimate → At-risk backtest…,
+Forecasting & forecast evaluation,BenchmarkAtRisk,dialog,Estimate → At-risk benchmark…,
+Forecasting & forecast evaluation,BuildGlobalIndex,dialog,Estimate → Global index…,
+Forecasting & forecast evaluation,BuildPartitions,dialog,Estimate → Financial conditions indices…,
 Forecasting & forecast evaluation,CombineForecasts,dialog,Forecast → Combine forecasts…,
 Forecasting & forecast evaluation,CompareBacktests,dialog,Forecast → Compare backtests…,
 Forecasting & forecast evaluation,CompareManyForecasts,dialog,Forecast → Compare many forecasts…,

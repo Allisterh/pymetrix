@@ -13,6 +13,7 @@ from .gmm import MinimumDistance, anderson_rubin, anderson_rubin_set, c_test, co
 from .limited import Heckman, marginal_effects
 from .margins import predictive_margins
 from .dynpanel import ArellanoBond
+from .bayes_quantile import BayesQuantile
 from .quantile import Quantile, QuantileProcess, quantile_process
 from .robust import RobustLS
 from .ml import ML
@@ -27,7 +28,7 @@ from .timeseries import ARMA, GARCH
 __all__ = [
     "APARCH", "ARMA", "EGARCH", "FIGARCH", "GARCH", "TARCH", "GMM", "MomentGMM", "FittedGMM", "IV", "IVGMM", "LIML", "ML", "OLS", "ArellanoBond", "Bayes", "Beta", "Between", "Calibrated",
     "Cluster", "Draws", "Equation", "FamaMacBeth", "FirstDifference", "FittedEquation", "Gamma", "Gaussian",
-    "CLogLog", "OrderedCLogLog", "Heckman", "marginal_effects", "predictive_margins", "NegativeBinomial", "OrderedLogit", "OrderedProbit", "ZeroInflatedPoisson", "InvGamma", "InvGamma1", "InvGamma2", "Logit", "Multinomial", "Normal", "Params", "PointEstimate", "Poisson", "Probit", "Quantile", "QuantileProcess", "quantile_process", "RobustLS",
+    "CLogLog", "OrderedCLogLog", "Heckman", "marginal_effects", "predictive_margins", "NegativeBinomial", "OrderedLogit", "OrderedProbit", "ZeroInflatedPoisson", "InvGamma", "InvGamma1", "InvGamma2", "Logit", "Multinomial", "Normal", "Params", "PointEstimate", "Poisson", "Probit", "BayesQuantile", "Quantile", "QuantileProcess", "quantile_process", "RobustLS",
     "RandomEffects", "RollingFit", "Term", "Tobit", "Uniform", "CochraneOrcutt", "PraisWinsten", "MultiplicativeHeteroskedasticity",
     "StochasticFrontier", "j_test", "cox_test", "ols",
 ]

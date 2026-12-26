@@ -1574,12 +1574,28 @@ def _density_row(actual: float, mean: float, sd: float, draws: np.ndarray | None
     return out
 
 
+def _quantile_losses(e: pd.DataFrame, tau: float, label: str) -> pd.Series:
+    """The tick loss (tau - 1(y < q)) (y - q) of each row's ``tau`` quantile forecast q."""
+    if not 0 < tau < 1:
+        raise SpecificationError(f"the quantile score's level tau is between 0 and 1; got {tau}")
+    column = f"q{tau:g}"
+    if column in e.columns:
+        q = e[column].astype(float)
+    elif "predictive" in e.columns:
+        q = pd.Series([float(d.quantile(tau)) if d is not None and not isinstance(d, float) else np.nan for d in e["predictive"]],
+                      index=e.index)
+    else:
+        raise SpecificationError(f"{label or 'these forecasts'} have no {tau:g} quantile to score: no quantiles or predictive distributions")
+    u = e["actual"].astype(float) - q
+    return (tau - (u < 0)) * u
+
+
 # the quantile weights of the weighted CRPS each density row keeps (Gneiting and Ranjan 2011; pymetrix.stats.calibration)
 _WEIGHTS = ("left", "right", "centre", "tails")
 _WEIGHTED_COLUMNS = tuple(f"crps {w}" for w in _WEIGHTS)
 
 
-_LOSSES = ("squared", "absolute", "lin-lin", "linex", "crps", "log score", *_WEIGHTED_COLUMNS)
+_LOSSES = ("squared", "absolute", "lin-lin", "linex", "quantile", "crps", "log score", *_WEIGHTED_COLUMNS)
 _DENSITY_BASIS = {"normal": "normal densities, from the forecasts' standard errors",
                   "draws": "the simulated draws (a kernel density for the log score)",
                   "pool": "the linear pool (weighted mixture) of the members' normal densities",
@@ -1842,9 +1858,10 @@ class Backtest:
     def losses(self, variable: str, horizon: int, loss: str = "squared", tau: float = 0.5, a: float = 1.0) -> pd.Series:
         """The loss of each forecast of ``variable`` at ``horizon``, by target period: the ``"squared"`` or
         ``"absolute"`` error, the asymmetric ``"lin-lin"`` (with ``tau``) or ``"linex"`` (with ``a``) loss of the error,
-        the ``"crps"``, a weighted CRPS (``"crps left"``, ``"crps right"``, ``"crps centre"``, ``"crps tails"``: Gneiting and
-        Ranjan's quantile weights, for comparing forecasts in a tail), or the negative ``"log score"`` (so that lower is
-        better for all of them)."""
+        the ``"quantile"`` score (the tick loss of the forecast's ``tau`` quantile: its ``q{tau}`` column, or its
+        predictive distribution's quantile; the test of an at-risk forecast's tail), the ``"crps"``, a weighted CRPS
+        (``"crps left"``, ``"crps right"``, ``"crps centre"``, ``"crps tails"``: Gneiting and Ranjan's quantile weights,
+        for comparing forecasts in a tail), or the negative ``"log score"`` (so that lower is better for all of them)."""
         if loss not in _LOSSES:
             raise SpecificationError(f"loss must be one of {', '.join(repr(x) for x in _LOSSES)}")
         e = self._rows(variable, horizon)
@@ -1856,6 +1873,8 @@ class Backtest:
             from .stats.evaluation import linex_loss, linlin_loss
 
             out = pd.Series(linlin_loss(e["error"], tau) if loss == "lin-lin" else linex_loss(e["error"], a), index=e.index)
+        elif loss == "quantile":
+            out = _quantile_losses(e, float(tau), self.label)
         else:
             if not self._has_density():
                 raise SpecificationError(f"{self.label or 'these forecasts'} have no densities to score ({loss}): no standard errors or draws")
@@ -1918,7 +1937,8 @@ class Backtest:
         these forecasts), ``"giacomini-white"`` (conditional predictive ability), or ``"clark-west"`` when these
         forecasts come from a model that ``other``'s model nests (does the larger model forecast better?).
         ``loss`` (not for Clark-West, which uses squared errors): ``"squared"``, ``"absolute"``, ``"lin-lin"`` (``tau``),
-        ``"linex"`` (``a``), ``"crps"`` or ``"log score"``; the last two compare density forecasts. See ``losses``.
+        ``"linex"`` (``a``), ``"quantile"`` (the ``tau`` quantile's tick loss: tail forecasts), ``"crps"`` or ``"log score"``;
+        the last two compare density forecasts. See ``losses``.
 
         Lags count calendar periods: with a gap in the common targets, forecasts either side of it are not taken as
         adjacent (the effective sample is the targets both forecast). The two backtests must score each target

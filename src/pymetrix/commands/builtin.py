@@ -388,8 +388,8 @@ class AddToDataset(Command):
     periods from its start.
     """
 
-    source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,RollingFit,OccBinPath,Dataset",
-                                  help="a fit, a forecast, principal components, a factor analysis, a rolling fit, a dated OccBin path, or another dataset")]
+    source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,Partitions,RollingFit,OccBinPath,Dataset",
+                                  help="a fit, a forecast, principal components, a factor analysis, financial conditions indices, a rolling fit, a dated OccBin path, or another dataset")]
     item: Annotated[str, Widget("item", depends_on="source", help="residuals, fitted values, volatility, or a column")]
     data: Annotated[str, Widget("object", source="Dataset", help="the dataset to add the series to (it is replaced by the extended one)")] = "data"
     series_name: Annotated[str, Widget("text", help="name of the new series; empty = the source's name and the item's")] = ""

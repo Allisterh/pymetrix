@@ -101,6 +101,7 @@ class ScenarioSet:
     discount: float = 1.0  # the loss's discount factor per period; 1: none
     shown: tuple[str, ...] = ()  # the variables its charts and tables show first (showing); empty: the model's order
     labels: Mapping[str, str] = field(default_factory=dict)  # scenario -> its name in words, for the charts' legends (showing)
+    densities: Mapping[str, Mapping[int, Any]] = field(default_factory=dict)  # scenario -> horizon -> predictive distribution (at-risk scenarios)
     provenance: Any = field(default=None, repr=False)  # the baseline's (model, data, span), with the scenarios under its method (pymetrix.metadata.Provenance)
 
     def __post_init__(self) -> None:
@@ -285,6 +286,32 @@ class ScenarioSet:
             panels.append(Panel(tuple(Line(frame[n], named_as.get(n, n)) for n in order), title=named if label else f"{v} less {self.baseline}" if deviations else v))
         title = f"Scenarios less {self.baseline}" if deviations else "Scenarios"
         return Figure(tuple(panels), title=title, columns=min(2, len(panels)))
+
+    @property
+    def density_horizons(self) -> list[int]:
+        """The horizons every scenario has a predictive distribution for (at-risk scenarios)."""
+        sets = [set(d) for d in (getattr(self, "densities", None) or {}).values()]
+        return sorted(set.intersection(*sets)) if sets else []
+
+    def plot_densities(self, horizon: int | None = None) -> Any:
+        """The scenarios' predictive distributions at ``horizon`` (default: the longest) overlaid, the baseline first:
+        the picture of how far each scenario moves the tail (at-risk scenarios, ``AtRisk.scenarios``)."""
+        from .figures import Figure, Line, Panel
+
+        hs = self.density_horizons
+        if not hs:
+            raise SpecificationError("these scenarios have no predictive distributions: they come from AtRisk.scenarios")
+        h = hs[-1] if horizon is None else int(horizon)
+        if h not in hs:
+            raise NotFoundError(f"no densities at horizon {h}; the horizons are {', '.join(map(str, hs))}")
+        dists = {n: d[h] for n, d in self.densities.items() if self.solutions.get(n) is not None}
+        lo = min(float(d.quantile(0.001)) for d in dists.values())
+        hi = max(float(d.quantile(0.999)) for d in dists.values())
+        x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 400)
+        order = [n for n in dists if n == self.baseline] + [n for n in dists if n != self.baseline]
+        named_as = getattr(self, "labels", None) or {}
+        lines = tuple(Line(pd.Series(np.asarray(dists[n].pdf(x), float), index=pd.Index(x)), named_as.get(n, n)) for n in order)
+        return Figure((Panel(lines, title=f"Predictive densities by scenario, {h} periods ahead"),))
 
     def summary(self) -> Table:
         rows = [[name, "baseline" if name == self.baseline else "", "ok" if not self.errors.get(name) else self.errors[name]]

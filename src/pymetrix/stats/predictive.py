@@ -23,12 +23,26 @@ distfromq; it imposes no one shape, so a bimodal predictive distribution is not 
 **Measures.** Expected shortfall at level p is the mean below the p quantile, (1/p) int_0^p Q(t) dt; expected longrise
 its upper-tail twin, the mean above the 1 - p quantile, (1/p) int_(1-p)^1 Q(t) dt. The CRPS is twice the pinball loss
 averaged over 2,000 levels (Gneiting and Ranjan 2011) for every kind but the normal, whose closed form is used.
+
+**Mixtures.** ``Mixture`` pools several predictive distributions with weights (equal by default), as an at-risk
+scenario with correlated shocks pools the distribution of each draw of the shocks: its distribution function and
+density are the weighted sums of the components'; the distribution function is tabulated once, as a cubic Hermite
+spline through its values at up to 4,001 points spread as the components' quantiles are, with the density as slopes, and its quantiles are the spline inverted (with
+Newton steps), its expected shortfall the partial mean c F(c) - int F below the quantile c by the spline's
+antiderivative, and its moments from the components' raw moments. It has the same methods as ``Predictive``.
+
+**Empirical.** ``Empirical`` is the predictive distribution of a simulation (a Bayesian VAR's predictive draws, a GARCH
+model's simulated paths): the empirical distribution of the draws, with the same methods. Its quantiles are the
+order statistics joined linearly (numpy's default); its expected shortfall the mean of the lowest share p of the
+draws, the boundary draw counted in part (Acerbi and Tasche 2002), its longrise the same in the upper tail; its
+distribution function and PIT the share of draws below (ties counted as half); its CRPS the sample formula, mean |x -
+y| - mean |x - x'| / 2; its density, log score and mode from a Gaussian kernel density (Silverman's bandwidth).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
@@ -38,7 +52,7 @@ from scipy.special import expit, gammaln, stdtr
 
 from ..errors import SpecificationError
 
-__all__ = ["KINDS", "Predictive", "fit_skewnormal", "fit_skewt", "skewnormal_pdf", "skewt_cdf", "skewt_longrise", "skewt_moments",
+__all__ = ["KINDS", "Empirical", "Mixture", "Predictive", "fit_skewnormal", "fit_skewt", "skewnormal_pdf", "skewt_cdf", "skewt_longrise", "skewt_moments",
            "skewt_pdf", "skewt_quantiles", "skewt_shortfall"]
 
 KINDS = ("skewt", "skewnormal", "normal", "interpolated")
@@ -578,3 +592,293 @@ class Predictive:
 
     def __repr__(self) -> str:
         return f"<Predictive {self.describe()}>"
+
+
+@dataclass(frozen=True, eq=False)
+class Mixture:
+    """A weighted mixture of predictive distributions (``Predictive``), with ``Predictive``'s methods: see the module
+    docstring."""
+
+    components: tuple[Predictive, ...]
+    weights: tuple[float, ...] = ()
+    _cache: dict = field(default_factory=dict, repr=False, compare=False)
+
+    kind = "mixture"
+    params: tuple[float, ...] = ()
+    names: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        comps = tuple(self.components)
+        if not comps:
+            raise SpecificationError("a mixture needs at least one component")
+        w = np.full(len(comps), 1.0 / len(comps)) if not self.weights else np.asarray(self.weights, float)
+        if len(w) != len(comps) or (w < 0).any() or not np.isfinite(w).all() or w.sum() <= 0:
+            raise SpecificationError("a mixture's weights are one non-negative number per component, not all zero")
+        object.__setattr__(self, "components", comps)
+        object.__setattr__(self, "weights", tuple(float(v) for v in w / w.sum()))
+
+    def _exact_cdf(self, v: np.ndarray) -> np.ndarray:
+        return np.asarray(sum(w * np.asarray(c.cdf(v), float) for w, c in zip(self.weights, self.components)), float)
+
+    def _exact_pdf(self, v: np.ndarray) -> np.ndarray:
+        return np.asarray(sum(w * np.asarray(c.pdf(v), float) for w, c in zip(self.weights, self.components)), float)
+
+    def _table(self) -> Any:
+        """The distribution function tabulated once over the body: a cubic Hermite spline through its values at up to
+        4,001 points spread as the components' quantiles from 1e-6 to 1 - 1e-6 are (dense where the mass is), the
+        density giving the slopes; and the tails beyond, their mass and partial means, by Gauss-Legendre quadrature of
+        the density (closed form) after x = end -+ s((1 - t)^-4 - 1), which keeps even a skewed t with 2 degrees of
+        freedom smooth."""
+        if "spline" not in self._cache:
+            from scipy.interpolate import CubicHermiteSpline
+            from scipy.special import ndtr
+
+            per = int(np.clip(4001 // len(self.components), 241, 2001))  # levels per component: about 4,001 points in all
+            levels = ndtr(np.linspace(-4.75, 4.75, per))  # 1e-6 to 1 - 1e-6, dense in the body
+            pts = np.sort(np.concatenate([np.asarray(c.quantile(levels), float) for c in self.components]))
+            x = np.unique(pts[np.linspace(0, len(pts) - 1, min(len(pts), 4001)).round().astype(int)])
+            s = max(float(x[-1] - x[0]) / 10, 1e-12)
+            t, wt = np.polynomial.legendre.leggauss(96)
+            t, wt = (t + 1) / 2, wt / 2
+            u = s * ((1 - t) ** -4 - 1)
+            du = 4 * s * (1 - t) ** -5 * wt
+            below_x, above_x = x[0] - u, x[-1] + u
+            f_lo, f_hi = self._exact_pdf(below_x) * du, self._exact_pdf(above_x) * du
+            mass_lo, mass_hi = float(f_lo.sum()), float(f_hi.sum())
+            F = np.maximum.accumulate(np.clip(self._exact_cdf(x), 0.0, 1.0))
+            spline = CubicHermiteSpline(x, F, np.maximum(self._exact_pdf(x), 0.0))
+            self._cache.update(spline=spline, x=x, F=F, integral=spline.antiderivative(),
+                               tail_below=float((below_x * f_lo).sum()), tail_above=float((above_x * f_hi).sum()),
+                               mass_below=mass_lo, mass_above=mass_hi)
+        return self._cache["spline"]
+
+    def cdf(self, x: Any) -> Any:
+        """P(Y <= x): the weighted sum of the components' (from the tabulated spline within its range)."""
+        v = np.asarray(x, float)
+        scalar = v.ndim == 0
+        v = np.atleast_1d(v)
+        spline = self._table()
+        lo, hi = self._cache["x"][0], self._cache["x"][-1]
+        inside = (v >= lo) & (v <= hi)
+        out = np.empty_like(v)
+        out[inside] = np.clip(spline(v[inside]), 0.0, 1.0)
+        if (~inside).any():
+            out[~inside] = self._exact_cdf(v[~inside])
+        return float(out[0]) if scalar else out
+
+    def pdf(self, x: Any) -> Any:
+        """The density: the weighted sum of the components'."""
+        v = np.asarray(x, float)
+        out = self._exact_pdf(np.atleast_1d(v))
+        return float(out[0]) if v.ndim == 0 else out
+
+    def quantile(self, level: Any) -> Any:
+        """The quantile at ``level``: the tabulated distribution function inverted, then three Newton steps on the
+        spline (exact components' quantiles for one component)."""
+        tau = np.asarray(level, float)
+        scalar = tau.ndim == 0
+        tau = np.atleast_1d(tau)
+        if len(self.components) == 1:
+            out = np.asarray(self.components[0].quantile(tau), float)
+            return float(out[0]) if scalar else out
+        spline = self._table()
+        x, F = self._cache["x"], self._cache["F"]
+        q = np.interp(tau, F, x)
+        slope = spline.derivative()
+        for _ in range(3):
+            f = np.maximum(slope(q), 1e-300)
+            q = np.clip(q - (spline(q) - tau) / f, x[0], x[-1])
+        return float(q[0]) if scalar else q
+
+    def _partial_below(self, c: float) -> float:
+        """E[Y; Y <= c]: the tail below the table, then x F - int F over the table up to c (the spline's antiderivative)."""
+        self._table()
+        cache = self._cache
+        x0 = float(cache["x"][0])
+        c = min(max(float(c), x0), float(cache["x"][-1]))
+        integral = cache["integral"]
+        return float(cache["tail_below"] + c * float(cache["spline"](c)) - x0 * float(cache["F"][0]) - (integral(c) - integral(x0)))
+
+    def _partial_above(self, c: float) -> float:
+        """E[Y; Y > c]: x F - int F over the table from c, then the tail above it."""
+        self._table()
+        cache = self._cache
+        x1 = float(cache["x"][-1])
+        c = min(max(float(c), float(cache["x"][0])), x1)
+        integral = cache["integral"]
+        return float(x1 * float(cache["F"][-1]) - c * float(cache["spline"](c)) - (integral(x1) - integral(c)) + cache["tail_above"])
+
+    def shortfall(self, level: float = 0.05) -> float:
+        """Expected shortfall: the mean below the ``level`` quantile."""
+        return float(self._partial_below(self.quantile(level)) / level)
+
+    def longrise(self, level: float = 0.05) -> float:
+        """Expected longrise: the mean above the 1 - ``level`` quantile."""
+        return float(self._partial_above(self.quantile(1 - level)) / level)
+
+    def moments(self) -> dict[str, float]:
+        """Mean, standard deviation, skewness and kurtosis, from the components' raw moments (closed forms); for
+        interpolated components, whose moments are slow quadratures, from the mixture's quantile function at 20,000
+        levels instead (the midpoint rule over 0 to 1)."""
+        if any(c.kind == "interpolated" for c in self.components):
+            q = np.asarray(self.quantile((np.arange(20000) + 0.5) / 20000), float)
+            m = float(q.mean())
+            dev = q - m
+            var = float(np.mean(dev**2))
+            return {"mean": m, "sd": float(np.sqrt(var)), "skewness": float(np.mean(dev**3) / var**1.5),
+                    "kurtosis": float(np.mean(dev**4) / var**2)}
+        raw = np.zeros(4)
+        for w, comp in zip(self.weights, self.components):
+            m = comp.moments()
+            mu, sd, sk, ku = m["mean"], m["sd"], m["skewness"], m["kurtosis"]
+            c2, c3, c4 = sd**2, sk * sd**3, ku * sd**4
+            raw += w * np.array([mu, c2 + mu**2, c3 + 3 * mu * c2 + mu**3, c4 + 4 * mu * c3 + 6 * mu**2 * c2 + mu**4])
+        m = raw[0]
+        var = raw[1] - m**2
+        c3 = raw[2] - 3 * m * raw[1] + 2 * m**3
+        c4 = raw[3] - 4 * m * raw[2] + 6 * m**2 * raw[1] - 3 * m**4
+        return {"mean": float(m), "sd": float(np.sqrt(var)), "skewness": float(c3 / var**1.5), "kurtosis": float(c4 / var**2)}
+
+    def mode(self) -> float:
+        """The density's highest point, on a grid of 4,001 points."""
+        grid = np.linspace(self.quantile(0.001), self.quantile(0.999), 4001)
+        return float(grid[int(np.argmax(self.pdf(grid)))])
+
+    def crps(self, y: float) -> float:
+        """The continuous ranked probability score: twice the pinball loss averaged over 2,000 levels."""
+        q = self.quantile(_TAUS)
+        e = float(y) - q
+        return float(2 * np.mean(np.where(e >= 0, _TAUS * e, (_TAUS - 1) * e)))
+
+    def log_score(self, y: float) -> float:
+        return float(np.log(max(float(self.pdf(y)), 1e-300)))
+
+    def pit(self, y: float) -> float:
+        return float(self.cdf(y))
+
+    def sample(self, n: int, seed: int = 0) -> np.ndarray:
+        """``n`` draws: a component drawn by its weight, then a draw from it."""
+        from .._random import generator
+
+        rng = generator(seed)
+        which = rng.choice(len(self.components), size=int(n), p=np.asarray(self.weights))
+        u = rng.random(int(n))
+        out = np.empty(int(n))
+        for i, comp in enumerate(self.components):
+            sel = which == i
+            if sel.any():
+                out[sel] = np.asarray(comp.quantile(u[sel]), float)
+        return out
+
+    def describe(self) -> str:
+        kinds = sorted({c.kind for c in self.components})
+        return f"mixture of {len(self.components)} {'/'.join(kinds)} distributions"
+
+    def __repr__(self) -> str:
+        return f"<Mixture {self.describe()}>"
+
+
+@dataclass(frozen=True, eq=False)
+class Empirical:
+    """A predictive distribution given by simulated draws: their empirical distribution, with the methods of
+    ``Predictive`` (the density, log score and mode from a Gaussian kernel density)."""
+
+    values: np.ndarray = field(repr=False)
+    _cache: dict[str, Any] = field(default_factory=dict, repr=False, compare=False)
+
+    kind = "draws"
+    params: tuple[float, ...] = ()
+    names: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        x = np.asarray(self.values, float).ravel()
+        x = np.sort(x[np.isfinite(x)])
+        if len(x) < 2:
+            raise SpecificationError("a predictive distribution from draws needs at least two finite draws")
+        object.__setattr__(self, "values", x)
+
+    @property
+    def n(self) -> int:
+        return len(self.values)
+
+    def _kde(self) -> Any:
+        if "kde" not in self._cache:
+            from scipy import stats as sps
+
+            x = self.values
+            if np.ptp(x) == 0:
+                raise SpecificationError("the draws are all equal: they have no density")
+            self._cache["kde"] = sps.gaussian_kde(x, bw_method="silverman")
+        return self._cache["kde"]
+
+    def quantile(self, level: Any) -> Any:
+        """The draws' quantiles (order statistics joined linearly)."""
+        q = np.quantile(self.values, np.asarray(level, float))
+        return float(q) if np.ndim(level) == 0 else q
+
+    def cdf(self, x: Any) -> Any:
+        """The share of draws below x, ties counted as half."""
+        v = np.asarray(x, float)
+        out = (np.searchsorted(self.values, v, "left") + np.searchsorted(self.values, v, "right")) / (2 * self.n)
+        return float(out) if np.ndim(x) == 0 else out
+
+    def pdf(self, x: Any) -> Any:
+        """A Gaussian kernel density of the draws (Silverman's bandwidth)."""
+        out = self._kde()(np.atleast_1d(np.asarray(x, float)))
+        return float(out[0]) if np.ndim(x) == 0 else out
+
+    def _tail(self, p: float, upper: bool) -> float:
+        if not 0 < p < 1:
+            raise SpecificationError(f"a tail level is between 0 and 1; got {p}")
+        x = self.values[::-1] if upper else self.values
+        n = self.n
+        k = int(np.floor(n * p))
+        total = x[:k].sum() + (n * p - k) * (x[k] if k < n else 0.0)
+        return float(total / (n * p))
+
+    def shortfall(self, level: float = 0.05) -> float:
+        """The mean of the lowest ``level`` share of the draws (the boundary draw counted in part)."""
+        return self._tail(float(level), False)
+
+    def longrise(self, level: float = 0.05) -> float:
+        """The mean of the highest ``level`` share of the draws."""
+        return self._tail(float(level), True)
+
+    def moments(self) -> dict[str, float]:
+        """The draws' mean, standard deviation, skewness and kurtosis (as moments of their empirical distribution)."""
+        x = self.values
+        m = float(x.mean())
+        dev = x - m
+        var = float(np.mean(dev**2))
+        return {"mean": m, "sd": float(np.sqrt(var)), "skewness": float(np.mean(dev**3) / var**1.5) if var > 0 else float("nan"),
+                "kurtosis": float(np.mean(dev**4) / var**2) if var > 0 else float("nan")}
+
+    def mode(self) -> float:
+        """The kernel density's highest point, on a grid of 4,001 points."""
+        grid = np.linspace(self.values[0], self.values[-1], 4001)
+        return float(grid[int(np.argmax(self.pdf(grid)))])
+
+    def crps(self, y: float) -> float:
+        """The sample CRPS: mean |x - y| - mean |x - x'| / 2."""
+        from .density import crps_sample
+
+        return crps_sample(float(y), self.values)
+
+    def log_score(self, y: float) -> float:
+        return float(np.log(max(float(self.pdf(y)), 1e-300)))
+
+    def pit(self, y: float) -> float:
+        return float(self.cdf(y))
+
+    def sample(self, n: int, seed: int = 0) -> np.ndarray:
+        """``n`` draws, with replacement, from these."""
+        from .._random import generator
+
+        return generator(seed).choice(self.values, size=int(n), replace=True)
+
+    def describe(self) -> str:
+        m = self.moments()
+        return f"{self.n} draws: mean {m['mean']:.4g}, sd {m['sd']:.4g}"
+
+    def __repr__(self) -> str:
+        return f"<Empirical {self.describe()}>"

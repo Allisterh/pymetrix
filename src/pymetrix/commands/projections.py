@@ -206,6 +206,7 @@ class FitAtRisk(Command):
     draws: Annotated[int, Widget("number", advanced=True, min=0, max=100000, step=100, help="block bootstrap draws for bands (0: none; 999 is the usual number)")] = 0
     fixed_effects: Annotated[Literal["dummies", "canay"], Widget("choice", advanced=True, group="Panel", help="a panel's entity effects: dummies (one per entity, differing by quantile) or canay (Canay's two-step: a location shift)")] = "dummies"
     penalty: Annotated[float, Widget("number", advanced=True, group="Panel", min=0, step=0.5, help="Koenker's penalty shrinking the dummies' effects towards a common intercept (0: none)")] = 0.0
+    bayes: Annotated[bool, Widget("checkbox", advanced=True, help="Bayesian quantile regressions (Gibbs sampler, a time series only): posterior means, and bands from the posterior instead of a bootstrap")] = False
 
     @classmethod
     def guess_fields(cls, values: dict[str, Any]) -> dict[str, str]:
@@ -263,6 +264,10 @@ class FitAtRisk(Command):
             extra["fixed_effects"] = self.fixed_effects
         if float(self.penalty):
             extra["penalty"] = float(self.penalty)
+        if self.bayes:
+            if int(self.draws):
+                raise SpecificationError("Bayesian quantile regressions take their bands from the posterior: set the bootstrap draws to 0")
+            extra["bayes"] = True
         return make_call("pymetrix:at_risk", output=self.name, recorded_by=self.command_id, data=Ref(self.data),
                          outcome=self.outcome, regressors=_names(self.regressors), horizons=horizons, span=span, **extra)
 
@@ -341,6 +346,159 @@ class BacktestAtRisk(Command):
             if model is not None and type(model).__name__ == "AtRisk":
                 problems += _checks.missing_series(data, self.data, list(getattr(model, "regressors", ()) or ()))
         return problems
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Estimate/At-risk benchmark...")
+@dataclass(frozen=True)
+class BenchmarkAtRisk(Command):
+    """A benchmark for an at-risk model: the same target, predictors and horizons forecast by another model and
+    backtested the same way, so the two backtests can be compared (Evaluate → Compare forecasts, with the quantile
+    score at 0.05 for the lower tail, or the CRPS).
+
+    garch: a regression of the target on the predictors with GARCH(1, 1) errors, Hansen's skewed t: only the mean and
+    the scale of the distribution move with the predictors, its shape is fixed; the predictive distribution is
+    simulated. bvar-sv: a VAR in the outcome and the predictors with stochastic volatility, its predictive distribution
+    from simulated paths; each origin is a full Gibbs run, so it is slow (seconds per origin), and the outcome and
+    predictors must be series of the data.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")
+
+    model: Annotated[str, Widget("object", source="AtRisk", help="an at-risk model (Estimate → VARs and local projections → At risk…)")]
+    kind: Annotated[Literal["garch", "bvar-sv"], Widget("choice", help="garch: a location-scale regression with skewed-t GARCH errors; bvar-sv: a VAR with stochastic volatility")] = "garch"
+    first: Annotated[str, Widget("period", help="the first origin: forecasts are made from here...")] = ""
+    last: Annotated[str, Widget("period", help="...to here")] = ""
+    data: Annotated[str, Widget("object", source="Dataset", help="the data the model was estimated on (with the outturns)")] = "data"
+    window: Annotated[int, Widget("number", min=0, max=1000, step=4, help="a rolling window in periods (0: expanding, every period known)")] = 0
+    draws: Annotated[int, Widget("number", advanced=True, min=0, max=100000, step=500, help="simulated draws (garch, 0: 2,000) or posterior draws kept (bvar-sv, 0: 1,000)")] = 0
+    lags: Annotated[int, Widget("number", advanced=True, min=1, max=12, show_if=("kind", ("bvar-sv",)), help="the VAR's lags")] = 2
+    name: str = "atrisk_benchmark"
+
+    def validate(self, session: Session) -> list[str]:
+        return [] if self.first and self.last else ["give the first and last origins"]
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+
+        extra: dict[str, Any] = {}
+        if self.kind != "garch":
+            extra["kind"] = self.kind
+        if int(self.window):
+            extra["window"] = int(self.window)
+        if int(self.draws):
+            extra["draws"] = int(self.draws)
+        if self.kind == "bvar-sv" and int(self.lags) != 2:
+            extra["lags"] = int(self.lags)
+        return make_call("pymetrix:at_risk.benchmark", Ref(self.model), output=self.name, recorded_by=self.command_id,
+                         data=Ref(self.data), origins=(self.first, self.last), **extra)
+
+    def run(self, session: Session) -> Any:
+        return self.to_call().run(session)
+
+    def to_code(self) -> str:
+        return self.to_call().to_code()
+
+
+@command(menu="Estimate/At-risk scenarios...")
+@dataclass(frozen=True)
+class AtRiskScenarios(Command):
+    """Scenarios for an at-risk model: at one period the conditions are moved, the quantile regressions' coefficients
+    held, and the predictive distribution refitted, beside the baseline (the conditions as they are).
+
+    Scenarios are separated by semicolons, each a name and its changes: "tight: nfci + 1" shifts a regressor, "imf:
+    price_of_risk * 1.5" multiplies it (the IMF tool's shock to a partition, X(1 + s) with s = 0.5) and "held: nfci = 0"
+    sets it. The result compares the scenarios: Impact is each one's at-risk quantile, shortfall and probability below
+    the threshold less the baseline's, by horizon, and the Densities tabs overlay the distributions. Correlated shocks
+    (under Advanced) draw the conditions around each scenario from a covariance, the regressors' sample one or
+    standard deviations by name ("nfci: 0.5, credit: 0.2"), and pool the draws' distributions: each draw is one more
+    fit, about a tenth of a second per draw and horizon for the skewed t.
+    """
+
+    topics: ClassVar[tuple[str, ...]] = ("at-risk", "financial-conditions")
+
+    model: Annotated[str, Widget("object", source="AtRisk", help="an at-risk model (Estimate → VARs and local projections → At risk…)")]
+    scenarios: Annotated[str, Widget("text", help="scenarios separated by semicolons: tight: nfci + 1; easy: nfci - 1; imf: nfci * 1.5; held: nfci = 0")]
+    period: Annotated[str, Widget("period", help="the period whose conditions are moved (empty: the latest)")] = ""
+    entity: Annotated[str, Widget("text", help="on a panel, the entity (empty: the first)")] = ""
+    threshold: Annotated[float, Widget("number", step=0.5, help="the probability of falling below this value is reported for each scenario (0: a contraction, for growth)")] = 0.0
+    draws: Annotated[int, Widget("number", advanced=True, min=0, max=5000, step=50, help="draws of correlated shocks around each scenario (0: none)")] = 0
+    covariance: Annotated[str, Widget("text", advanced=True, help="the shocks' covariance: sample (the regressors') or standard deviations, e.g. nfci: 0.5")] = "sample"
+    name: str = "atrisk_scenarios"
+
+    def _covariance(self) -> Any:
+        from ..errors import SpecificationError
+
+        text = self.covariance.strip()
+        if not text or text == "sample":
+            return "sample"
+        out = {}
+        for part in [p.strip() for p in text.split(",") if p.strip()]:
+            if ":" not in part:
+                raise SpecificationError(f"the covariance is 'sample' or standard deviations as 'name: value'; got {part!r}")
+            key, value = (t.strip() for t in part.split(":", 1))
+            out[key] = float(value)
+        return out
+
+    def validate(self, session: Session) -> list[str]:
+        from ..quantile_risk import AtRisk
+        from ..risk_scenarios import parse_scenarios
+
+        model = session.objects.get(self.model)
+        if not isinstance(model, AtRisk):
+            return [f"no at-risk model named {self.model!r}"]
+        errors = []
+        try:
+            specs = parse_scenarios(self.scenarios)
+        except Exception as exc:  # noqa: BLE001 - the parser's message is the dialog's
+            return [str(exc)]
+        from ..quantile_risk import _safe_names
+
+        known = set(model.regressors) | set(_safe_names(model.regressors))
+        for name, spec in specs.items():
+            for kind in spec.values():
+                errors += [f"scenario {name!r} moves {r!r}, which is not a regressor of {self.model} ({', '.join(model.regressors)})"
+                           for r in kind if r not in known]
+        if self.entity.strip():
+            if not model.entities:
+                errors.append("an entity is for an at-risk model of a panel; this one is of a time series")
+            elif self.entity.strip() not in {str(e) for e in model.entities}:
+                errors.append(f"no entity {self.entity.strip()!r}; entities: {', '.join(map(str, model.entities))}")
+        if int(self.draws):
+            if int(self.draws) < 2:
+                errors.append("draws is 0 (none) or at least 2")
+            try:
+                cov = self._covariance()
+            except ValueError as exc:
+                errors.append(str(exc))
+            else:
+                if isinstance(cov, dict):
+                    errors += [f"the covariance names {k!r}, which is not a regressor" for k in cov if k not in known]
+        return errors
+
+    def to_call(self) -> Any:
+        from ..calls import make_call
+        from ..codec import Ref
+        from ..risk_scenarios import parse_scenarios
+
+        extra: dict[str, Any] = {}
+        if self.period.strip():
+            extra["period"] = self.period.strip()
+        if self.entity.strip():
+            extra["entity"] = self.entity.strip()
+        if float(self.threshold) != 0.0:
+            extra["below"] = float(self.threshold)
+        if int(self.draws):
+            extra["draws"] = int(self.draws)
+            extra["covariance"] = self._covariance()
+        return make_call("pymetrix:at_risk.scenarios", Ref(self.model), output=self.name, recorded_by=self.command_id,
+                         scenarios=parse_scenarios(self.scenarios), **extra)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
