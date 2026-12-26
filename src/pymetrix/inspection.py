@@ -39,6 +39,117 @@ REMOVED_STEPS: Mapping[str, tuple[str, str]] = {
 }
 
 
+# what changed between growth_at_risk (0.1.0a30) and at_risk, which replaces it: (what, as in 0.1.0a30, now, what it does to
+# a refit). From CHANGELOG.md (0.1.0a31: Removed, Changed and Fixed) and the two functions' signatures
+_AT_RISK_CHANGES: tuple[tuple[str, str, str, str], ...] = (
+    ("the outcome's argument", "growth=", "outcome=", "the same series; given by position, as in the call written here, "
+     "nothing changes"),
+    ("the quantiles the skewed t is matched to", "always 0.05, 0.25, 0.75 and 0.95", "matched=: by default every quantile "
+     "estimated but the median", "the same four with the default quantiles; with others, matched= in the call written "
+     "here keeps 0.1.0a30's four"),
+    ("the future outcome", "its average over the next h periods", "future=\"average\" (the default), \"point\" or \"change\"",
+     "the default is 0.1.0a30's"),
+    ("the tail at_risk() reports", "the lower", "tail=\"lower\" (the default), \"upper\" or \"both\"", "the default is 0.1.0a30's"),
+    ("the distribution fitted", "the skewed t", "fit=\"skewt\" (the default), \"skewnormal\", \"normal\" or \"interpolated\"",
+     "the default is 0.1.0a30's"),
+    ("the skewed t's quantiles, distribution function and expected shortfall", "from a coarser grid",
+     "to about 1e-8 of the scale (a finer grid and a Newton step)",
+     "heavy-tailed fits move: the 1% and 99% quantiles by up to about 11% of the scale at 2 degrees of freedom, "
+     "the 5% quantile by under 1%"),
+    ("each period's skewed-t fit", "started from the previous period's, which could stick at the edge of its range",
+     "started off the edges", "periods whose fit stuck get new parameters, tail measures and term structures"),
+    ("the quantile column of the result's at_risk()", "\"growth at risk\"", "\"at risk\"",
+     "code that reads the column by name must use the new name"),
+)
+_A30_MATCHED = (0.05, 0.25, 0.75, 0.95)  # growth_at_risk's skewed t was always matched to these
+_DEFAULT_QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
+
+
+def _plain_argument(value: Any) -> Any:
+    """A recorded argument as plain data: a reference to an object by its name, a tuple as a list."""
+    if isinstance(value, Mapping):
+        if "$ref" in value:
+            return str(value["$ref"])
+        if "$tuple" in value:
+            return [_plain_argument(v) for v in value["$tuple"]]
+        return {str(k): _plain_argument(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_argument(v) for v in value]
+    return value
+
+
+def _literal(value: Any) -> str:
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_literal(v) for v in value) + "]"
+    if isinstance(value, float):
+        return f"{value:g}"
+    return repr(value)
+
+
+def _numbers(text: Any, kind: type) -> list[Any]:
+    if isinstance(text, (list, tuple)):
+        return [kind(v) for v in text]
+    return [kind(float(v)) if kind is int else kind(v) for v in str(text or "").replace(",", " ").split()]
+
+
+def _at_risk_refit(entry: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The ``at_risk`` call that refits a saved growth-at-risk step (0.1.0a30 and before), from the step's own fields,
+    and what changed: plain data, nothing run. None when the step does not say enough to write the call."""
+    fields = dict(entry.get("fields") or {})
+    if entry.get("id") == "pymetrix:call" or entry.get("command") == "Call":
+        args, output = dict(fields.get("arguments") or {}), fields.get("output")
+    else:  # the dialog's step: the call it recorded, or failing that its fields
+        recorded = dict(entry.get("call") or {})
+        args, output = dict(recorded.get("arguments") or {}), recorded.get("output") or fields.get("name")
+        if not args:
+            args = {"data": fields.get("data") or "data", "growth": fields.get("growth"),
+                    "regressors": [r.strip() for r in str(fields.get("regressors") or fields.get("predictors") or "").split(",") if r.strip()],
+                    "horizons": _numbers(fields.get("horizons") or "1, 4", int),
+                    "quantiles": _numbers(fields.get("quantiles") or "", float) or list(_DEFAULT_QUANTILES)}
+            if fields.get("start") or fields.get("end"):
+                args["span"] = [fields.get("start") or None, fields.get("end") or None]
+    args = {k: _plain_argument(v) for k, v in args.items()}
+    outcome = args.get("growth", args.get("outcome"))
+    regressors = args.get("regressors", args.get("predictors"))
+    if not outcome or not regressors:
+        return None
+    regressors = [regressors] if isinstance(regressors, str) else list(regressors)
+    data = str(args.get("data") or "data")
+    arguments: dict[str, Any] = {"data": data, "outcome": outcome, "regressors": regressors,
+                                 "horizons": [int(h) for h in args.get("horizons") or (1, 4)]}
+    keywords = [f"horizons={_literal(arguments['horizons'])}"]
+    levels = sorted(float(q) for q in (args.get("quantiles") or _DEFAULT_QUANTILES))
+    if tuple(levels) != _DEFAULT_QUANTILES:
+        arguments["quantiles"] = levels
+        keywords.append(f"quantiles={_literal(levels)}")
+    if [q for q in levels if q != 0.5] != list(_A30_MATCHED):  # at_risk would match others: keep 0.1.0a30's four
+        arguments["matched"] = list(_A30_MATCHED)
+        keywords.append(f"matched={_literal(list(_A30_MATCHED))}")
+    if args.get("span") is not None:
+        arguments["span"] = args["span"]
+        keywords.append(f"span={_literal(args['span'])}")
+    output = str(output or "result")
+    code = f"{output} = at_risk({data}, {_literal(outcome)}, {_literal(regressors)}, {', '.join(keywords)})"
+    changes = [{"what": what, "was": was, "now": now, "effect": effect} for what, was, now, effect in _AT_RISK_CHANGES]
+    return {"function": "pymetrix:at_risk", "output": output, "arguments": arguments, "code": code,
+            "dialog": "Estimate → VARs and local projections → At risk… (the step pymetrix:fit_at_risk)",
+            "changed_since": "0.1.0a30", "changes": changes}
+
+
+def _removed(out: dict[str, Any], entry: Mapping[str, Any], identifier: str, message: str) -> dict[str, Any]:
+    """A step pymetrix has removed: what to do instead, and for growth at risk the exact call that refits it."""
+    release, instead = REMOVED_STEPS[identifier]
+    out = {**out, "status": "removed", "message": message.format(release=release), "remediation": instead}
+    refit = _at_risk_refit(entry) if identifier in ("pymetrix:growth_at_risk", "pymetrix:fit_growth_at_risk") else None
+    if refit is not None:
+        changed = "; ".join(f"{c['what']}: {c['was']} then, {c['now']} now" for c in refit["changes"])
+        out.update({"refit": refit, "remediation": f"refit with {refit['code']} (or {refit['dialog']}); nothing was "
+                    f"refitted on reading. What changed since {refit['changed_since']}: {changed}"})
+    return out
+
+
 def _exchange(obj: Any) -> dict[str, bool]:
     declared = getattr(obj, "exchange", None)
     declared = declared if isinstance(declared, Mapping) else {}
@@ -115,15 +226,13 @@ def _step(index: int, entry: Mapping[str, Any], manifest: Mapping[str, Any]) -> 
         function, call_version = str(fields.get("function", "")), int(fields.get("version", 1))
         out.update({"call": function, "call_version": call_version})
         if function in REMOVED_STEPS:
-            release, instead = REMOVED_STEPS[function]
-            return {**out, "status": "removed", "message": f"{function} was removed in pymetrix {release}", "remediation": instead}
+            return _removed(out, entry, function, f"{function} was removed in pymetrix {{release}}")
         spec = API_CALLS.get(function)
         if spec is not None and call_version > spec.version:
             return {**out, "status": "newer", "message": f"{function} was recorded by a newer {spec.plugin} (schema {call_version}; "
                     f"installed: {spec.version})", "remediation": f"upgrade {spec.plugin}"}
     elif cid in REMOVED_STEPS:
-        release, instead = REMOVED_STEPS[cid]
-        return {**out, "status": "removed", "message": f"the step {cid} was removed in pymetrix {release}", "remediation": instead}
+        return _removed(out, entry, cid, f"the step {cid} was removed in pymetrix {{release}}")
     elif "id" in entry and cid in COMMAND_IDS:
         info = COMMAND_IDS[cid]
         installed = int(getattr(info.cls, "schema_version", 1))
@@ -153,7 +262,8 @@ def inspect_project(path: str | Path, *, execute: bool = False) -> dict[str, Any
     the files it refers to outside itself, the ``plugins`` it needs (each with the version it was saved with, the
     version installed or None, and its status), each step (``steps``: its stable ID and schema version, for a recorded
     call the function, and its status: ``ok``, ``migrated``, ``missing plugin``, ``disabled plugin``, ``removed`` or
-    ``newer``, with a message and what to do), the saved results (whether this build would reuse them or compute them
+    ``newer``, with a message and what to do; a removed growth-at-risk step also has ``refit``: the ``at_risk`` call
+    that refits it, written from its fields, and what changed since 0.1.0a30), the saved results (whether this build would reuse them or compute them
     again), the ``problems`` in words, and ``ok`` when nothing stops it opening as saved.
 
     Only the archive's manifest and step list are read: no step is run, no dataset or saved result is read, nothing
@@ -209,7 +319,8 @@ def inspect_project(path: str | Path, *, execute: bool = False) -> dict[str, Any
                        "same_version": bool(now) and now == version})
     for s in steps:
         if s["status"] not in ("ok", "migrated"):
-            problems.append(f"step {s['index']} ({s.get('call') or s['id']}): {s['message']}" + (f"; {s['remediation']}" if s["remediation"] else ""))
+            said = s["remediation"] and s["remediation"] not in s["message"]  # a plugin's install line is in its message already
+            problems.append(f"step {s['index']} ({s.get('call') or s['id']}): {s['message']}" + (f"; {s['remediation']}" if said else ""))
     cache = manifest.get("cache") or {}
     saved_results = {"count": len(cache.get("steps") or {}), "opened": len(manifest.get("opened") or {})}
     if cache:

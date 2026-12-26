@@ -1,0 +1,95 @@
+"""inspect_project on the real projects pymetrix 0.1.0a30 saved with growth at risk (tests/fixtures/projects/gar_*_a30.pymx,
+made by make_gar_a30.py): the removed step's status and message, and explicit refit instructions written from the
+step's own fields (the at_risk call, and what changed since 0.1.0a30), with nothing run or refitted and the files'
+bytes unchanged (issue #21)."""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import inspect
+import json
+from pathlib import Path
+
+import pytest
+
+import pymetrix
+from pymetrix.inspection import _at_risk_refit
+
+PROJECTS = Path(__file__).parent / "fixtures" / "projects"
+# fixture -> (the removed step's index and identifier, the steps' statuses)
+A30 = {"gar_dialog_a30.pymx": (3, "pymetrix:fit_growth_at_risk", ["ok", "ok", "ok", "removed", "ok"]),
+       "gar_call_a30.pymx": (3, "pymetrix:growth_at_risk", ["ok", "ok", "ok", "removed", "ok", "ok"])}
+CALL = 'gar = at_risk(data, "dly", ["dly", "dli"], horizons=[1, 4])'
+
+
+@pytest.fixture
+def nothing_runs(monkeypatch):
+    """Inspection must not replay a step, fit at risk or unpickle the saved result."""
+    import pickle
+
+    import pymetrix.commands.project as project
+    import pymetrix.quantile_risk as quantile_risk
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("inspection ran or refitted something")
+
+    monkeypatch.setattr(project, "_replay", refuse)
+    monkeypatch.setattr(quantile_risk, "at_risk", refuse)
+    monkeypatch.setattr(pickle, "loads", refuse)
+
+
+@pytest.mark.parametrize("name", list(A30))
+def test_an_a30_growth_at_risk_project_is_inspected_with_the_refit_written_out(name, nothing_runs):
+    index, removed, statuses = A30[name]
+    path = PROJECTS / name  # the fixture itself, read in place: inspection never writes
+    before = hashlib.sha256(path.read_bytes()).hexdigest()
+    report = pymetrix.inspect_project(path)
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == before == report["sha256"]
+    assert json.loads(json.dumps(report)) == report
+    assert report["saved_by"]["pymetrix"] == "0.1.0a30" and report["readable"] and not report["ok"]
+    assert [s["status"] for s in report["steps"]] == statuses
+    step = report["steps"][index]
+    assert step["id"] == removed or step.get("call") == removed
+    assert step["message"].endswith("was removed in pymetrix 0.1.0a31") and removed in step["message"]
+    refit = step["refit"]
+    assert refit["code"] == CALL and refit["function"] == "pymetrix:at_risk" and refit["output"] == "gar"
+    assert refit["arguments"] == {"data": "data", "outcome": "dly", "regressors": ["dly", "dli"], "horizons": [1, 4]}
+    assert refit["changed_since"] == "0.1.0a30" and "pymetrix:fit_at_risk" in refit["dialog"]
+    changes = {c["what"]: c for c in refit["changes"]}
+    assert changes["the outcome's argument"]["was"] == "growth=" and changes["the outcome's argument"]["now"] == "outcome="
+    assert '"at risk"' in changes["the quantile column of the result's at_risk()"]["now"]
+    for what in ("the quantiles the skewed t is matched to", "the future outcome", "the tail at_risk() reports",
+                 "the distribution fitted", "the skewed t's quantiles, distribution function and expected shortfall",
+                 "each period's skewed-t fit"):
+        assert what in changes and all(changes[what][k] for k in ("was", "now", "effect"))
+    assert step["remediation"].startswith(f"refit with {CALL}") and "nothing was refitted" in step["remediation"]
+    assert len(report["problems"]) == 1 and CALL in report["problems"][0]
+    assert report["saved_results"]["count"] == 0 or report["saved_results"]["reused"] is False
+
+
+def test_the_written_call_is_one_at_risk_accepts():
+    """The call parses, and binds to at_risk's signature as written (its arguments by name and position)."""
+    from pymetrix import at_risk
+
+    call = ast.parse(CALL).body[0].value
+    assert isinstance(call, ast.Call) and call.func.id == "at_risk"
+    args = [ast.literal_eval(a) if not isinstance(a, ast.Name) else a.id for a in call.args]
+    kwargs = {k.arg: ast.literal_eval(k.value) for k in call.keywords}
+    bound = inspect.signature(at_risk).bind(*args, **kwargs)
+    assert bound.arguments["outcome"] == "dly" and bound.arguments["regressors"] == ["dly", "dli"]
+
+
+def test_other_quantiles_keep_a30s_matched_four_and_a_dialog_step_without_its_call_is_read_from_its_fields():
+    entry = {"id": "pymetrix:call", "fields": {"function": "pymetrix:growth_at_risk", "output": "risk",
+             "arguments": {"data": {"$ref": "macro"}, "growth": "g", "regressors": ["nfci"], "horizons": [4],
+                           "quantiles": {"$tuple": [0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95]}, "span": None}}}
+    refit = _at_risk_refit(entry)
+    assert refit["code"] == ('risk = at_risk(macro, "g", ["nfci"], horizons=[4], quantiles=[0.05, 0.1, 0.25, 0.5, 0.75, '
+                             '0.9, 0.95], matched=[0.05, 0.25, 0.75, 0.95])')
+    old_dialog = {"id": "pymetrix:fit_growth_at_risk", "command": "FitGrowthAtRisk",
+                  "fields": {"growth": "dly", "predictors": "dly, dli", "data": "data", "horizons": "1, 4", "start": "2000Q1",
+                             "end": "", "name": "gar", "quantiles": "0.05, 0.25, 0.5, 0.75, 0.95"}}
+    refit = _at_risk_refit(old_dialog)
+    assert refit["code"] == 'gar = at_risk(data, "dly", ["dly", "dli"], horizons=[1, 4], span=["2000Q1", None])'
+    assert _at_risk_refit({"id": "pymetrix:fit_growth_at_risk", "fields": {}}) is None

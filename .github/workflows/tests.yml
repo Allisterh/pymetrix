@@ -277,11 +277,13 @@ jobs:
       - name: Build the wheels
         # pymetrix's, and those of the plugins [all] names (docs/releasing.md), from this checkout: given beside
         # pymetrix's wheel, pip takes them for [all]'s plugin requirements, so the tests run against this checkout's
-        # plugins, not their releases on PyPI
+        # plugins, not their releases on PyPI. pymetrix-mixedfreq is not in [all] (not on PyPI yet) but is installed
+        # here too, so the installed-set journey (tests/test_release_gates_compat.py) runs with it and, hiding it,
+        # without it
         shell: bash
         run: |
           python -m pip wheel . --no-deps -w dist
-          for p in finance labbook guide assistant seasonal eviews fiscal macro r text official-stats; do python -m pip wheel "packages/pymetrix-$p" --no-deps -w dist/plugins; done
+          for p in finance labbook guide assistant seasonal eviews fiscal macro r text official-stats mixedfreq; do python -m pip wheel "packages/pymetrix-$p" --no-deps -w dist/plugins; done
       - name: Install them in a fresh environment
         shell: bash
         run: |

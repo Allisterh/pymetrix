@@ -9,6 +9,18 @@ Lags of 1 or more give the same results as before.
 
 ### Added
 
+- **Explicit refit instructions for an 0.1.0a30 growth-at-risk step, and a compatibility table** (#21).
+  `inspect_project(path)` gives a step of `growth_at_risk` or of the Growth at risk dialog (removed in 0.1.0a31) a
+  `refit` entry, written from the step's own fields without running anything: the `at_risk(...)` call that refits it
+  (`gar = at_risk(data, "dly", ["dly", "dli"], horizons=[1, 4])`; with quantiles other than the default, `matched=`
+  keeps 0.1.0a30's four), its arguments, and what changed since 0.1.0a30 (the outcome's argument, the matched
+  quantiles, the new options' defaults, the skewed t's accuracy and starting values, the `at risk` column); the
+  step's remediation says the same. A problem line no longer repeats a missing plugin's install line.
+  [Compatibility](docs/compatibility.md) lists, for each capability a client relies on, the oldest pymetrix and plugin
+  that have it and how an older installation fails. `scripts/check_plugin_versions.py` reports each plugin whose
+  source changed since its last release tag under the same version. The installed-wheel job also builds and installs
+  pymetrix-mixedfreq, and a release gate (`tests/test_release_gates_compat.py`) runs a journey from a data vintage to
+  aggregated, saved paths with that plugin and without it.
 - **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
