@@ -27,7 +27,7 @@ Errors from other libraries (pandas, NumPy, SciPy, statsmodels) are not wrapped:
 
 from __future__ import annotations
 
-__all__ = ["CommandError", "DataError", "ExpressionError", "FormulaWarning", "MigrationError", "MODEL_ERROR_CODES", "ModelError",
+__all__ = ["CommandError", "DataError", "ExpressionError", "FormulaWarning", "MigrationError", "ModelError",
            "NotFoundError",
            "NotSupportedError", "PlannedError", "PluginUnavailable", "ProjectChangedOnDisk", "PyMetrixError",
            "SpecificationError"]
@@ -79,7 +79,8 @@ class ModelError(PyMetrixError, ValueError):
 
 
 # the reason codes a ModelError carries (``ModelError.code``), with the keys of its ``details``; an application can
-# rely on them: a code is never renamed or reused, and its keys are only ever added to
+# rely on them: a code is never renamed or reused, and its keys are only ever added to (not in __all__, which lists
+# the error classes: import it as pymetrix.errors.MODEL_ERROR_CODES)
 MODEL_ERROR_CODES: dict[str, str] = {
     "model_error": "no reason code was given (details empty)",
     "missing_input": "a value the solve needs is missing: variable, period (the first), periods, equation, input "
