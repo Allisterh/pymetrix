@@ -37,8 +37,10 @@ Lags of 1 or more give the same results as before.
   time; never an API key), and opening restores it rather than asking the database again. A project with a revision
   analysis or a real-time backtest now opens offline, and gives the same results after the database has published
   new vintages or revised old ones. **File → Refresh data…** (`session.refresh`) lists vintage reads and reads the
-  database again for the latest vintages. Projects saved before keep no copy and read the database on opening, as
-  before.
+  database again for the latest vintages. **File > Export > Script with its inputs...** writes the same copy beside
+  the script (`inputs/vintages/<name>.json`, checked by its SHA-256) and the step reads it with the new
+  `VintageTable.read` (`VintageTable.write` writes one), so the exported script runs offline and gives the project's
+  numbers. Projects saved before keep no copy and read the database on opening, as before.
 ### Fixed
 
 - **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,

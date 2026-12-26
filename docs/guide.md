@@ -6975,7 +6975,10 @@ Vintages read from a real-time database (Data → Real-time data → Vintages fr
 `philly://`, `ecb-rtd://`, `ons-rt://` and other addresses) are kept too: the project holds the vintage table as the
 step read it, and opening restores it without asking the database. The project opens offline, and gives the same
 revision analysis and real-time backtest after the database has published new vintages or revised old ones.
-**File → Refresh data…** (`session.refresh("gdp")`) reads the database again for the vintages published since.
+**File → Refresh data…** (`session.refresh("gdp")`) reads the database again for the vintages published since. A
+script exported with its inputs (File → Export → Script with its inputs…) gets the same copy,
+`inputs/vintages/gdp.json`, which its step reads with `VintageTable.read`, so it too runs offline with the project's
+vintages (`VintageTable.write(path)` writes such a file from any table).
 Projects saved before 0.1.0a32 keep no such copy: opening reads the database again, and where it cannot be reached
 the step is listed as not computed, with a note naming the host, until you compute it.
 

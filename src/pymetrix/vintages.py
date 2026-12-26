@@ -218,6 +218,20 @@ class VintageTable:
                              columns=pd.DatetimeIndex(pd.to_datetime(d["vintages"])), dtype=float)
         return cls(str(d["variable"]), frame, **{k: str(d.get(k) or "") for k in ("source", "retrieved", "cached", "units", "license")})
 
+    def write(self, path: str | Path) -> Path:
+        """Write the table to ``path`` as JSON, every value exact (the copy a project keeps of a vintage read, and a
+        script exported with its inputs reads with ``VintageTable.read``). Returns the path."""
+        path = Path(path)
+        path.write_bytes(json.dumps({"format": 1, "table": self.to_dict()}, sort_keys=True).encode("utf-8"))
+        return path
+
+    @classmethod
+    def read(cls, path: str | Path) -> VintageTable:
+        """A table written by ``VintageTable.write``: the vintages exactly as they were, with their source and when
+        they were retrieved, without asking the real-time database."""
+        content = json.loads(Path(path).read_bytes())
+        return cls.from_dict(content.get("table", content))
+
     # -- the vintages ----------------------------------------------------------------------------------------------
 
     @property

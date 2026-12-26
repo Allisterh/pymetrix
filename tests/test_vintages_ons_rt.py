@@ -385,6 +385,34 @@ def test_refresh_reads_the_vintages_a_project_kept_again(ons, monkeypatch, tmp_p
     assert fingerprint(opened["v"]) == fingerprint(s["v"]) and "rev" in opened.objects and opened.pending() == {}
 
 
+def test_a_script_exported_with_its_inputs_reads_the_vintages_as_read(ons, monkeypatch, tmp_path):
+    """File > Export > Script with its inputs... writes the vintages the project keeps beside the script
+    (inputs/vintages/v.json, checked by its SHA-256) and the step reads that copy (VintageTable.read): run offline,
+    the script gives the project's vintages and revision analysis."""
+    import runpy
+
+    from pymetrix.commands import load_project
+    from pymetrix.commands.script_export import export_script
+    from pymetrix.testing import fingerprint
+
+    from pymetrix.commands import AnalyseRevisions, ReadVintages, Session, save_project
+
+    s = Session()
+    s.run(ReadVintages("ons-rt://ABMI", name="v"))
+    s.run(AnalyseRevisions("v", releases=2, name="rev"))
+    path = save_project(s, tmp_path / "uk.pymx")
+    _offline(monkeypatch, tmp_path)
+    script = export_script(load_project(path, trust=True), tmp_path / "bundle")
+    text = script.read_text("utf-8")
+    assert "v = VintageTable.read('inputs/vintages/v.json')  # the vintages as read from ons-rt://ABMI\n" in text
+    assert "read_vintages(" not in text and "'inputs/vintages/v.json': '" in text  # checked before the first step
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("PYMETRIX_SKIP_INPUT_CHECK", raising=False)
+    ns = runpy.run_path(str(script), run_name="__main__")
+    assert fingerprint(ns["v"]) == fingerprint(s["v"]) and fingerprint(ns["rev"]) == fingerprint(s["rev"])
+    pd.testing.assert_frame_equal(ns["v"].values, s["v"].values, check_exact=True)
+
+
 def test_a_project_saved_without_a_copy_of_its_vintages_still_opens_offline(ons, monkeypatch, tmp_path):
     """A project saved before projects kept vintages (0.1.0a31) reads them again on opening: offline, the read is kept
     not run, with a note naming the host, the step that uses it waits with it, the other results are as they were,
