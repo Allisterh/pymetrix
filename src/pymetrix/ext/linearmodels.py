@@ -373,9 +373,10 @@ def _panel_fit(m: Any, model_name: str, eq: Equation, data: Dataset, span, where
 
 @dataclass(frozen=True)
 class FixedEffects(_Wrapped):
-    """Fixed-effects (within) panel estimator: entity effects, and time effects if asked. Its covariances include
-    Driscoll and Kraay's (cov='hac', with hac_lags periods), robust to correlation across entities and over time, and
-    clustering by entity, time or both. The coefficients are those of OLS with fe() terms."""
+    """Fixed-effects (within) panel estimator: entity effects, and time effects if asked.
+
+    Its covariances include Driscoll and Kraay's (cov='hac', with hac_lags periods), robust to correlation across
+    entities and over time, and clustering by entity, time or both. The coefficients are those of OLS with fe() terms."""
 
     maturity: ClassVar[str] = "stable"
     label: ClassVar[str] = "Fixed effects"

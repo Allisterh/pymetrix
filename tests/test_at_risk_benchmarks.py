@@ -249,7 +249,7 @@ def test_the_dialogs(data):
     assert BenchmarkAtRisk(model="gar", kind="bvar-sv", first="2012Q3", last="2012Q4", draws=100, lags=1).to_code() == (
         "atrisk_benchmark = gar.benchmark(data, ('2012Q3', '2012Q4'), kind='bvar-sv', draws=100, lags=1)")
     assert BenchmarkAtRisk(model="gar").validate(session) == ["give the first and last origins"]
-    assert FitAtRisk(outcome="g", regressors="nfci", bayes=True).to_code() == "gar = at_risk(data, 'g', ['nfci'], horizons=[1, 4], bayes=True)"
+    assert FitAtRisk(outcome="g", regressors="nfci", bayes=True).to_code() == "gar = at_risk(data, 'g', ['nfci'], bayes=True)"
     with pytest.raises(SpecificationError, match="bootstrap draws to 0"):
         FitAtRisk(outcome="g", regressors="nfci", bayes=True, draws=99).to_call()
 
