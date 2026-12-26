@@ -107,3 +107,12 @@ def test_the_inputs_are_not_changed():
     Paths.from_draws({"x": x, "y": y})
     pd.testing.assert_frame_equal(x, x0)
     pd.testing.assert_frame_equal(y, y0)
+
+
+def test_repeated_draw_labels_in_the_first_frame_are_refused():
+    """The first frame sets the draws' order: its own labels must each come once, or the pairing is ambiguous."""
+    x = pd.concat([_x(), _x().iloc[[0]]])
+    with pytest.raises(SpecificationError, match=r"x: the draws \(rows\) repeat a"):
+        Paths.from_draws({"x": x, "y": 10 * x})
+    with pytest.raises(SpecificationError, match=r"x: the draws \(rows\) repeat a"):
+        Paths.from_draws({"x": x})

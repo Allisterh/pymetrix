@@ -234,3 +234,25 @@ def test_reconcile_paths_refuses_bad_input():
         Paths.from_draws({"a": np.zeros((3, 4))})
     with pytest.raises(SpecificationError, match="same number of draws"):
         Paths.from_draws({"a": np.zeros((3, 4)), "b": np.zeros((2, 4))}, IDX)
+
+
+def test_reconcile_paths_keeps_the_draw_labels_and_each_draws_pairing():
+    """Labelled draws given in another order are reconciled draw by draw: the labels stay, and each label's
+    reconciled total is its own a plus its own b."""
+    rng = np.random.default_rng(5)
+    q = pd.period_range("2026Q1", periods=3, freq="Q")
+    labels = ["s3", "s1", "s2", "s0"]
+    a = pd.DataFrame(rng.normal(10, 1, (4, 3)), index=labels, columns=q)
+    b = pd.DataFrame(rng.normal(5, 1, (4, 3)), index=labels, columns=q)
+    total = a + b + rng.normal(0, 0.5, (4, 3))
+    paths = Paths.from_draws({"a": a, "b": b.iloc[::-1, ::-1], "total": total})
+    c = Constraints.from_identities(Dataset.from_frame(paths.mean()), ["total = a + b"])
+    rec = reconcile_paths(paths, c)
+    assert rec.draw_labels == tuple(labels)
+    gap = rec.frame("total") - rec.frame("a") - rec.frame("b")
+    assert float(gap.abs().to_numpy().max()) < 1e-12
+    for label in labels:  # each labelled draw, reconciled alone, is that label's reconciled draw
+        one = Dataset.from_frame(pd.DataFrame({"a": a.loc[label], "b": b.loc[label], "total": total.loc[label]}, index=q))
+        alone = reconcile(one, constraints=c, method="weighted")
+        for name in ("a", "b", "total"):
+            np.testing.assert_allclose(rec.frame(name)[label].to_numpy(), alone.series[name].to_numpy(), atol=1e-9)

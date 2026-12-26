@@ -1015,6 +1015,15 @@ def _register_late() -> None:
     @register_view(Paths)
     def _(obj: Paths) -> list[Section]:
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Mean", _frame_table(obj.mean(), "The draws' mean")),
+                ("Draws", obj.draws_table()), *_provenance(obj)]
+
+    from .path_aggregation import PathAggregation
+
+    @register_view(PathAggregation)
+    def _(obj: PathAggregation) -> list[Section]:
+        return [("Summary", obj.summary()), *_figure(obj.plot),
+                ("Coverage", _frame_table(obj.coverage.set_index(["series", "period"]), "Periods behind each value")),
+                ("Mean", _frame_table(obj.mean(), "The aggregated draws' mean")), ("Draws", obj.paths.draws_table()),
                 *_provenance(obj)]
 
     from .reconciliation import Reconciliation
