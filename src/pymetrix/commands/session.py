@@ -539,6 +539,18 @@ def load_target(cmd: Any) -> str | None:
     return None
 
 
+def vintage_target(cmd: Any) -> str | None:
+    """The result a step that reads vintages from a real-time database makes (Vintages from ALFRED…, a recorded
+    ``read_vintages``), or None for any other step: a project keeps a copy of what it read, as it does of a load's
+    dataset, so opening does not read the database again."""
+    kind = type(cmd).__name__
+    if kind == "ReadVintages":
+        return getattr(cmd, "name", None) or None
+    if kind == "Call" and getattr(cmd, "function", "") == "pymetrix:read_vintages":
+        return getattr(cmd, "output", None) or None
+    return None
+
+
 @functools.cache
 def snapshot_example(name: str) -> bool:
     """Whether the example ``name`` is a snapshot of a data service's data (its meta says when it was retrieved), such
@@ -604,6 +616,7 @@ class Session:
         self.source_texts: dict[str, str] = {}  # every version of the model files read, by the SHA-256 of its text
         self._step_sources: dict[str, str] | None = None  # replaying a step: the versions it read (path -> SHA-256)
         self._step_loads: dict[str, Any] = {}  # opening a project: the data load steps read, by SHA-256 (project.py)
+        self._step_vintages: dict[str, Any] = {}  # opening a project: the vintages each vintage read read, by SHA-256
         self.made: set[str] = set()  # names whose current objects commands produced
         self.path: Any = None  # project file, once saved or opened
         # the SHA-256 of that file as this session opened or last saved it (None: not known, as for a new session): saving
@@ -1327,7 +1340,7 @@ class Session:
             for i in range(first, len(self.history)):
                 self.history[i] = replace(self.history[i], sources=dict(read))
         for i in range(first, len(self.history)):  # a load step keeps the dataset as it read it (projects save it by step)
-            into = load_target(self.history[i].command)
+            into = load_target(self.history[i].command) or vintage_target(self.history[i].command)  # and a vintage read its table
             if into is not None and into in self.objects:
                 self.history[i] = replace(self.history[i], loaded=self.objects[into])
         self.push()
@@ -1386,15 +1399,16 @@ class Session:
         raise Cancelled("cancelled")
 
     def _load_step(self, name: str) -> CommandRecord | None:
-        """The step that last read ``name`` from its source (Load data, Load from connector or ``Dataset.read``; or a
-        model's file: Import Dynare file, Import IRIS file, ``read_mod``, ``read_iris``)."""
+        """The step that last read ``name`` from its source (Load data, Load from connector or ``Dataset.read``; a
+        model's file: Import Dynare file, Import IRIS file, ``read_mod``, ``read_iris``; or a real-time database's
+        vintages: Vintages from ALFRED…, ``read_vintages``)."""
         return next((r for r in reversed(self.history) if r.ok and not r.pruned
-                     and name in (load_target(r.command), model_target(r.command))), None)
+                     and name in (load_target(r.command), model_target(r.command), vintage_target(r.command))), None)
 
     def refreshable(self) -> list[str]:
         """The datasets and models File → Refresh data… can read again: those a load step read from a file or a data
-        service, and those an import step read from a model file."""
-        models = {model_target(r.command) for r in self.history if r.ok and not r.pruned} - {None}
+        service, those an import step read from a model file, and the vintages a step read from a real-time database."""
+        models = {t(r.command) for r in self.history if r.ok and not r.pruned for t in (model_target, vintage_target)} - {None}
         return sorted(n for n in set(self.loaded) | models if n in self.objects and self._load_step(n) is not None)
 
     def refresh(self, *names: str) -> list[CommandRecord]:
@@ -1402,7 +1416,9 @@ class Session:
         data…. A project keeps the data as it was read, so opening it gives the same numbers whatever the source holds
         by then; refreshing takes the source's current data (a load pinned to a vintage reads that vintage again).
         The same goes for a model imported from a file (a Dynare ``.mod`` and the files it includes, an IRIS
-        ``.model``): the project keeps the files as read, and refreshing the model reads them as they are now.
+        ``.model``): the project keeps the files as read, and refreshing the model reads them as they are now; and for
+        vintages read from a real-time database (``read_vintages``): refreshing reads the database again, taking the
+        vintages published since (ALFRED's answer kept on disk is used if it is less than a day old).
 
         Each load step runs again, recorded as a new step, and so do the later steps that changed the dataset in place
         (series generated or added to it), all in the order they first ran: a series added from another dataset that is

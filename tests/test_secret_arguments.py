@@ -91,17 +91,33 @@ def test_a_key_given_to_a_call_is_used_and_never_kept(alfred, tmp_path):
         assert all(FAKE not in z.read(n).decode() for n in names)
 
 
+def _without_vintage_copies(path: Path, to: Path) -> Path:
+    """The project as saved before projects kept a copy of the vintages a step read (0.1.0a31): read again on opening."""
+    with zipfile.ZipFile(path) as src, zipfile.ZipFile(to, "w") as dst:
+        for item in src.infolist():
+            blob = src.read(item)
+            if item.filename.startswith("vintages/"):
+                continue
+            if item.filename == "manifest.json":
+                blob = json.dumps({k: v for k, v in json.loads(blob).items() if k != "vintage_reads"}).encode()
+            elif item.filename == "commands.json":
+                blob = json.dumps([{k: v for k, v in e.items() if k != "vintages"} for e in json.loads(blob)]).encode()
+            dst.writestr(item, blob)
+    return to
+
+
 def test_a_replay_uses_the_key_kept_locally_or_says_how_to_set_one(alfred, tmp_path, monkeypatch):
     s = Session()
     s.run_code(f'gdp = read_vintages("GDPC1", api_key="{FAKE}")')
-    path = save_project(s, tmp_path / "replay.pymx")
+    saved = save_project(s, tmp_path / "replay.pymx")
     monkeypatch.setenv("FRED_API_KEY", ENV_FAKE)
     asked = len(alfred)
     from pymetrix.connectors import configure_cache
 
     configure_cache(enabled=False)  # ALFRED asked again, not its cached answer
     try:
-        opened = load_project(path)
+        assert "gdp" in load_project(saved).objects and len(alfred) == asked  # the project's copy: ALFRED not asked
+        opened = load_project(_without_vintage_copies(saved, tmp_path / "before.pymx"))  # no copy: read again
     finally:
         configure_cache(enabled=True)
     assert "gdp" in opened.objects

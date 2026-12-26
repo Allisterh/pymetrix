@@ -70,6 +70,16 @@ Lags of 1 or more give the same results as before.
   takes the indices. A help topic and a task page (*Build a financial conditions index and see what moves growth at
   risk*, with an NFCI-style dynamic factor index) use two new simulated example datasets, `fci_panel` and
   `fci_monthly`.
+- **Projects keep the vintages a step read.** A project now saves the vintage table each Vintages from ALFRED… step
+  (`read_vintages`, and the `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://`, `boc-rt://` and
+  `statcan-rt://` readers) read, as it read it (`vintages/<sha>.json`, every value exact, with its source and retrieval
+  time; never an API key), and opening restores it rather than asking the database again. A project with a revision
+  analysis or a real-time backtest now opens offline, and gives the same results after the database has published
+  new vintages or revised old ones. **File → Refresh data…** (`session.refresh`) lists vintage reads and reads the
+  database again for the latest vintages. **File > Export > Script with its inputs...** writes the same copy beside
+  the script (`inputs/vintages/<name>.json`, checked by its SHA-256) and the step reads it with the new
+  `VintageTable.read` (`VintageTable.write` writes one), so the exported script runs offline and gives the project's
+  numbers. Projects saved before keep no copy and read the database on opening, as before.
 
 ### Fixed
 

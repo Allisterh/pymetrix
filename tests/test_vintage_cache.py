@@ -184,3 +184,62 @@ def test_a_size_limit_removes_the_oldest_copies(alfred):
     assert configure_vintage_cache(max_mb=None)["max_mb"] is None
     with pytest.raises(ValueError, match="positive"):
         configure_vintage_cache(max_mb=0)
+
+
+# -- the copy a project keeps of a vintage read ------------------------------------------------------------------------
+
+def test_a_projects_copy_of_vintages_reads_back_exactly():
+    """A table, or tables by series (a list of ALFRED series), keeps every value (missing ones too), the periods'
+    frequency, the vintage dates and what is said of where they came from."""
+    import numpy as np
+    import pandas as pd
+
+    from pymetrix.commands.project import _vintage_json, _vintage_object
+    from pymetrix.vintages import VintageTable
+
+    a = VintageTable("gdp", pd.DataFrame({"2020-01-31": [1.0, 0.1 + 0.2, np.nan], "2020-04-30": [1.1, 2.1, 3.0]},
+                                         index=pd.PeriodIndex(["2019Q2", "2019Q3", "2019Q4"], freq="Q")),
+                     source="alfred", retrieved="2026-12-26T10:00:00Z", units="Billions", license="public domain")
+    b = VintageTable("ip", pd.DataFrame({"2020-02-14": [99.5, 100.25]}, index=pd.PeriodIndex(["2019-12", "2020-01"], freq="M")))
+    for obj in (a, {"gdpc1": a, "indpro": b}):
+        back = _vintage_object(_vintage_json(obj))
+        pairs = [(obj, back)] if isinstance(obj, VintageTable) else [(obj[k], back[k]) for k in obj]
+        assert isinstance(obj, VintageTable) or list(back) == list(obj)
+        for x, y in pairs:
+            pd.testing.assert_frame_equal(x.values, y.values, check_exact=True)
+            assert (x.variable, x.source, x.retrieved, x.units, x.license) == (y.variable, y.source, y.retrieved, y.units, y.license)
+    assert _vintage_json(pd.DataFrame()) is None and _vintage_json({}) is None
+
+
+def test_an_exported_script_reads_each_vintage_read_as_read(tmp_path):
+    """A list of series (tables by series) is written a file per series; a name read twice with different vintages
+    gets a numbered copy for each read, so each step reads its own."""
+    import numpy as np
+    import pandas as pd
+
+    from pymetrix.calls import Call
+    from pymetrix.commands.script_export import _bundle_vintages
+    from pymetrix.commands.session import CommandRecord
+    from pymetrix.vintages import VintageTable
+
+    def table(x: float) -> VintageTable:
+        return VintageTable("gdp", pd.DataFrame({"2020-01-31": [x, np.nan]}, index=pd.PeriodIndex(["2019Q3", "2019Q4"], freq="Q")),
+                            source="alfred")
+
+    def step(name: str, obj: object, series: object = "GDPC1") -> CommandRecord:
+        call = Call(function="pymetrix:read_vintages", arguments={"series": series}, output=name)
+        return CommandRecord(call, f"{name} = read_vintages({series!r})", ok=True, outputs=(name,), loaded=obj)
+
+    records = [step("both", {"gdpc1": table(1.0), "indpro": table(2.0)}, ["GDPC1", "INDPRO"]),
+               step("g", table(1.0)), step("g", table(1.5)), step("h", None)]
+    code = {id(r): r.code for r in records}
+    inputs: dict = {}
+    _bundle_vintages(records, tmp_path, code, inputs)
+    assert code[id(records[0])] == ("both = {'gdpc1': VintageTable.read('inputs/vintages/both-gdpc1.json'), "
+                                    "'indpro': VintageTable.read('inputs/vintages/both-indpro.json')}  # the vintages as read from GDPC1, INDPRO")
+    assert code[id(records[1])].startswith("g = VintageTable.read('inputs/vintages/g-1.json')")
+    assert code[id(records[2])].startswith("g = VintageTable.read('inputs/vintages/g-2.json')")
+    assert code[id(records[3])] == "h = read_vintages('GDPC1')"  # nothing kept: read as before
+    assert VintageTable.read(tmp_path / "inputs/vintages/g-2.json").values.iloc[0, 0] == 1.5
+    assert sorted(inputs) == ["inputs/vintages/both-gdpc1.json", "inputs/vintages/both-indpro.json",
+                              "inputs/vintages/g-1.json", "inputs/vintages/g-2.json"]
