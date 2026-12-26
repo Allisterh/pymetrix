@@ -3,10 +3,13 @@
   "pymetrix.AtRisk",
   "pymetrix.Dataset.from_frame",
   "pymetrix.Dataset.johansen",
+  "pymetrix.FittedDynamicFactor.update",
+  "pymetrix.Paths",
   "pymetrix.PluginInfo",
   "pymetrix.ScenarioSet",
   "pymetrix.Solution.from_frame",
   "pymetrix.Solution.johansen",
+  "pymetrix.SurveillanceHeatmap",
   "pymetrix.Table",
   "pymetrix.VECM",
   "pymetrix.at_risk",
@@ -17,6 +20,7 @@
   "pymetrix.commands.RunBacktest",
   "pymetrix.extension.PluginInfo",
   "pymetrix.johansen",
+  "pymetrix.nowcast_refresh",
   "pymetrix.output.Table"
  ]
 }

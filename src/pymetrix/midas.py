@@ -30,7 +30,6 @@ from pymetrix._lazy import stats as sps
 from ._api import api, renamed_arguments
 from .errors import NotFoundError, SpecificationError
 from .output import Table
-from typing import ClassVar
 from ._positional import positional
 
 if TYPE_CHECKING:
