@@ -291,22 +291,20 @@ def test_a_day_before_the_first_vintage_or_two_days_are_refused(ons):
 
 # -- a project that reads them, opened where the ONS cannot be reached ------------------------------------------------
 
-def test_a_project_whose_vintage_read_cannot_reach_the_ons_still_opens(ons, monkeypatch, tmp_path):
-    """Vintages are read again on opening (a project keeps no copy of them): offline, with a fresh PYMETRIX_HOME (no
-    cached answer), the read is kept not run, with a note naming the host, the step that uses it waits with it, the
-    other results are as they were, and Compute reads them once the ONS can be reached."""
-    import warnings
-
-    from pymetrix.commands import AnalyseRevisions, FitEquation, ReadVintages, Session, load_project, save_project
-    from pymetrix.commands.project import StepNotRun
-    from pymetrix.ext import connectors as ext
+def _uk_project(path):
+    from pymetrix.commands import AnalyseRevisions, FitEquation, ReadVintages, Session, save_project
 
     s = Session()
     s.objects["data"] = Dataset.example("sample_macro")
     s.run(ReadVintages("ons-rt://ABMI", name="v"))
     s.run(FitEquation("c ~ y", name="fit"))
     s.run(AnalyseRevisions("v", releases=2, name="rev"))
-    path = save_project(s, tmp_path / "uk.pymx")
+    return s, save_project(s, path)
+
+
+def _offline(monkeypatch, tmp_path):
+    """No ONS (every request refused) and a fresh PYMETRIX_HOME (no cached answer)."""
+    from pymetrix.ext import connectors as ext
 
     def offline(url: str, headers=None) -> bytes:
         raise ConnectionError(f"could not reach www.ons.gov.uk: offline ({url})")
@@ -315,6 +313,106 @@ def test_a_project_whose_vintage_read_cannot_reach_the_ons_still_opens(ons, monk
     monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "fresh"))
     clear_vintage_cache()
     ons_rt._RECENT.clear()
+
+
+def test_a_project_keeps_the_vintages_it_read_and_opens_them_offline(ons, monkeypatch, tmp_path):
+    """A project keeps a copy of the vintages a step read (vintages/<sha>.json), so opening restores them, exactly,
+    without the ONS: offline, with no cached answer, every result is there and nothing waits."""
+    import json
+    import zipfile
+
+    from pymetrix.commands import load_project, save_project
+    from pymetrix.testing import fingerprint
+
+    s, path = _uk_project(tmp_path / "uk.pymx")
+    with zipfile.ZipFile(path) as z:
+        kept = json.loads(z.read("manifest.json"))["vintage_reads"]
+        step = next(e for e in json.loads(z.read("commands.json")) if e.get("outputs") == ["v"])
+    assert list(kept) == [step["vintages"]] and kept[step["vintages"]].startswith("vintages/")
+
+    _offline(monkeypatch, tmp_path)
+    opened = load_project(path, trust=True)
+    assert opened.pending() == {}
+    assert fingerprint(opened["v"]) == fingerprint(s["v"])
+    pd.testing.assert_frame_equal(opened["v"].values, s["v"].values, check_exact=True)
+    assert (opened["v"].source, opened["v"].retrieved) == (s["v"].source, s["v"].retrieved)
+    assert fingerprint(opened["rev"]) == fingerprint(s["rev"])
+    np.testing.assert_array_equal(opened["fit"].params.values, s["fit"].params.values)
+
+    again = save_project(opened, tmp_path / "again.pymx")  # saved again, still offline: the copy is kept
+    with zipfile.ZipFile(again) as z:
+        assert json.loads(z.read("manifest.json"))["vintage_reads"] == kept
+    assert fingerprint(load_project(again, trust=True)["v"]) == fingerprint(s["v"])
+
+
+def test_a_project_opens_the_vintages_as_read_not_as_revised_since(ons, monkeypatch, tmp_path):
+    """Whatever the ONS publishes after the project is saved, opening gives the vintages as the project read them (its
+    results are reproduced): it does not ask the ONS at all."""
+    from pymetrix.commands import load_project
+    from pymetrix.ext import connectors as ext
+    from pymetrix.testing import fingerprint
+
+    s, path = _uk_project(tmp_path / "uk.pymx")
+
+    def revised(url: str, headers=None) -> bytes:
+        raise AssertionError(f"opening read the ONS again: {url}")
+
+    monkeypatch.setattr(ext, "_get", revised)
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "fresh"))
+    clear_vintage_cache()
+    ons_rt._RECENT.clear()
+    opened = load_project(path, trust=True)
+    assert fingerprint(opened["v"]) == fingerprint(s["v"]) and fingerprint(opened["rev"]) == fingerprint(s["rev"])
+
+
+def test_refresh_reads_the_vintages_a_project_kept_again(ons, monkeypatch, tmp_path):
+    """File → Refresh data… lists a vintage read, and refreshing it asks the ONS again (a new step), recomputing what
+    uses it."""
+    from pymetrix.commands import load_project
+    from pymetrix.ext import connectors as ext
+    from pymetrix.testing import fingerprint
+
+    s, path = _uk_project(tmp_path / "uk.pymx")
+    asked: list[str] = []
+    monkeypatch.setattr(ext, "_get", lambda url, headers=None: asked.append(url) or ANSWERS[url])
+    monkeypatch.setenv("PYMETRIX_HOME", str(tmp_path / "fresh"))
+    clear_vintage_cache()
+    ons_rt._RECENT.clear()
+    opened = load_project(path, trust=True)
+    assert asked == [] and "v" in opened.refreshable()
+    steps = opened.refresh("v")
+    assert asked and [r.outputs for r in steps] == [("v",)] and steps[0].ok
+    assert fingerprint(opened["v"]) == fingerprint(s["v"]) and "rev" in opened.objects and opened.pending() == {}
+
+
+def test_a_project_saved_without_a_copy_of_its_vintages_still_opens_offline(ons, monkeypatch, tmp_path):
+    """A project saved before projects kept vintages (0.1.0a31) reads them again on opening: offline, the read is kept
+    not run, with a note naming the host, the step that uses it waits with it, the other results are as they were,
+    and Compute reads them once the ONS can be reached."""
+    import json
+    import warnings
+    import zipfile
+
+    from pymetrix.commands import load_project
+    from pymetrix.commands.project import StepNotRun
+    from pymetrix.ext import connectors as ext
+
+    s, saved = _uk_project(tmp_path / "uk.pymx")
+    path = tmp_path / "before.pymx"  # the same project as 0.1.0a31 saved it: no vintages/, no "vintages" on the step
+    with zipfile.ZipFile(saved) as src, zipfile.ZipFile(path, "w") as dst:
+        for item in src.infolist():
+            blob = src.read(item)
+            if item.filename.startswith("vintages/"):
+                continue
+            if item.filename == "manifest.json":
+                manifest = json.loads(blob)
+                manifest.pop("vintage_reads")
+                blob = json.dumps(manifest).encode()
+            elif item.filename == "commands.json":
+                blob = json.dumps([{k: v for k, v in e.items() if k != "vintages"} for e in json.loads(blob)]).encode()
+            dst.writestr(item, blob)
+
+    _offline(monkeypatch, tmp_path)
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         opened = load_project(path, trust=True)

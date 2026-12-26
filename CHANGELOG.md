@@ -31,6 +31,14 @@ Lags of 1 or more give the same results as before.
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
 
+- **Projects keep the vintages a step read.** A project now saves the vintage table each Vintages from ALFRED… step
+  (`read_vintages`, and the `philly://`, `ecb-rtd://`, `oecd-rev://`, `bbk-rt://`, `ons-rt://`, `boc-rt://` and
+  `statcan-rt://` readers) read, as it read it (`vintages/<sha>.json`, every value exact, with its source and retrieval
+  time; never an API key), and opening restores it rather than asking the database again. A project with a revision
+  analysis or a real-time backtest now opens offline, and gives the same results after the database has published
+  new vintages or revised old ones. **File → Refresh data…** (`session.refresh`) lists vintage reads and reads the
+  database again for the latest vintages. Projects saved before keep no copy and read the database on opening, as
+  before.
 ### Fixed
 
 - **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,

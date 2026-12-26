@@ -184,3 +184,28 @@ def test_a_size_limit_removes_the_oldest_copies(alfred):
     assert configure_vintage_cache(max_mb=None)["max_mb"] is None
     with pytest.raises(ValueError, match="positive"):
         configure_vintage_cache(max_mb=0)
+
+
+# -- the copy a project keeps of a vintage read ------------------------------------------------------------------------
+
+def test_a_projects_copy_of_vintages_reads_back_exactly():
+    """A table, or tables by series (a list of ALFRED series), keeps every value (missing ones too), the periods'
+    frequency, the vintage dates and what is said of where they came from."""
+    import numpy as np
+    import pandas as pd
+
+    from pymetrix.commands.project import _vintage_json, _vintage_object
+    from pymetrix.vintages import VintageTable
+
+    a = VintageTable("gdp", pd.DataFrame({"2020-01-31": [1.0, 0.1 + 0.2, np.nan], "2020-04-30": [1.1, 2.1, 3.0]},
+                                         index=pd.PeriodIndex(["2019Q2", "2019Q3", "2019Q4"], freq="Q")),
+                     source="alfred", retrieved="2026-12-26T10:00:00Z", units="Billions", license="public domain")
+    b = VintageTable("ip", pd.DataFrame({"2020-02-14": [99.5, 100.25]}, index=pd.PeriodIndex(["2019-12", "2020-01"], freq="M")))
+    for obj in (a, {"gdpc1": a, "indpro": b}):
+        back = _vintage_object(_vintage_json(obj))
+        pairs = [(obj, back)] if isinstance(obj, VintageTable) else [(obj[k], back[k]) for k in obj]
+        assert isinstance(obj, VintageTable) or list(back) == list(obj)
+        for x, y in pairs:
+            pd.testing.assert_frame_equal(x.values, y.values, check_exact=True)
+            assert (x.variable, x.source, x.retrieved, x.units, x.license) == (y.variable, y.source, y.retrieved, y.units, y.license)
+    assert _vintage_json(pd.DataFrame()) is None and _vintage_json({}) is None

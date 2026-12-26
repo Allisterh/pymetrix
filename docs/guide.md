@@ -6971,6 +6971,14 @@ the files are missing or have moved, and gives the same model if they have been 
 file has changed and the copy was used (a warning, and a caution in History), and **File → Refresh data…**
 (`session.refresh("nk")`) reads the file as it is now.
 
+Vintages read from a real-time database (Data → Real-time data → Vintages from ALFRED…, `read_vintages`, and the
+`philly://`, `ecb-rtd://`, `ons-rt://` and other addresses) are kept too: the project holds the vintage table as the
+step read it, and opening restores it without asking the database. The project opens offline, and gives the same
+revision analysis and real-time backtest after the database has published new vintages or revised old ones.
+**File → Refresh data…** (`session.refresh("gdp")`) reads the database again for the vintages published since.
+Projects saved before 0.1.0a32 keep no such copy: opening reads the database again, and where it cannot be reached
+the step is listed as not computed, with a note naming the host, until you compute it.
+
 Opening does only the work needed. Dead ends stay in the history and the script but
 are not run. Results of slow steps (two seconds or more, such as Metropolis-Hastings
 or a long backtest) are saved in the project and taken from it, without running the
