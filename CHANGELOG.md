@@ -9,6 +9,13 @@ Lags of 1 or more give the same results as before.
 
 ### Added
 
+- **A backtest scored against a chosen release.** `backtest(..., vintages=..., outcomes=)` takes the release each
+  forecast is scored against, as `ForecastStore.scores` does: `"first"` (each period's first release, from the
+  origins' vintages in order), `"latest"` (the data, as before) or a fixed maturity `k` (its k-th release). A target
+  whose chosen release is not in the vintages (one after the last origin, or not yet released k times) is not scored
+  and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
+  `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
+  as the nowcast backtest has. By default nothing changes.
 - **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
   a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
   numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)

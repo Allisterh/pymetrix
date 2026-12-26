@@ -8,6 +8,7 @@ import pytest
 from scipy import stats
 
 from pymetrix import VAR, Bayes, Dataset, Equation, Minnesota
+from pymetrix.errors import SpecificationError
 from pymetrix.forecasting import Backtest, ForecastRound, ForecastStore, backtest, diebold_mariano
 
 
@@ -255,3 +256,65 @@ def test_a_round_from_a_forecast_with_no_values_is_refused_naming_it():
     assert "forecast_round" not in s.objects
     with pytest.raises(SpecificationError, match="has no forecast values: every period is missing"):
         ForecastRound.from_forecast("base", s["fc"], as_name="y", data=s["data"])
+
+
+def _revised_vintages():
+    """A series whose latest period is first published 0.5 lower and revised up a period later; a vintage at each
+    origin from 2015Q4."""
+    idx = pd.period_range("2010Q1", periods=40, freq="Q")
+    y = 101.0 + np.arange(40) + np.random.default_rng(0).normal(0, 1, 40)
+    data = Dataset.from_frame(pd.DataFrame({"y": y}, index=idx))
+    vintages = {}
+    for i, o in enumerate(idx):
+        if str(o) >= "2015Q4":
+            v = y[:i + 1].copy()
+            v[-1] -= 0.5
+            vintages[o] = Dataset.from_frame(pd.DataFrame({"y": v}, index=idx[:i + 1]))
+    return data, vintages
+
+
+def test_a_backtest_is_scored_against_a_chosen_release():
+    """backtest(outcomes=) as ForecastStore.scores: "first", "latest" or the k-th release, read from the vintages; a
+    period whose chosen release is not among them is not scored, never scored against a later release."""
+    data, vintages = _revised_vintages()
+    fit = Equation("y ~ y[-1]").fit(data)
+    span = ("2015Q4", "2017Q4")
+    base = backtest(fit, data, span, horizon=2, vintages=vintages)
+    first = backtest(fit, data, span, horizon=2, vintages=vintages, outcomes="first")
+    second = backtest(fit, data, span, horizon=2, vintages=vintages, outcomes=2)
+    latest = backtest(fit, data, span, horizon=2, vintages=vintages, outcomes="latest")
+    gap = (first.errors["actual"] - base.errors["actual"]).to_numpy()
+    scored = np.isfinite(gap)
+    assert np.allclose(gap[scored], -0.5)  # the first release is the one published 0.5 lower
+    after = first.errors["target"].astype(str) > "2017Q4"  # targets after the last origin: no first release in the vintages
+    assert (~scored == after.to_numpy()).all() and after.sum() == 3
+    assert np.allclose((first.errors["error"] - base.errors["error"])[scored], -0.5)
+    assert np.allclose(second.errors["actual"].dropna(), base.errors.loc[second.errors["actual"].notna(), "actual"])  # revised once: the latest
+    assert latest.errors.equals(base.errors)
+    prov = first.provenance
+    assert prov.spec["outcomes"] == "first release" and "outcomes" not in base.provenance.spec
+    assert prov.dropped_rows["by_reason"] == {"no first release in the vintages": 3} and prov.dropped == 3
+    with pytest.raises(SpecificationError, match="only with the series' vintages"):
+        backtest(fit, data, span, horizon=2, outcomes="first")
+    with pytest.raises(SpecificationError, match="'first', 'latest' or a release number"):
+        backtest(fit, data, span, horizon=2, vintages=vintages, outcomes=0)
+
+
+def test_the_backtest_dialog_scores_against_a_release():
+    from pymetrix.commands import RunBacktest, Session
+
+    data, vintages = _revised_vintages()
+    s = Session()
+    s.objects["data"] = data
+    s.objects.update({f"v{str(o).lower()}": v for o, v in vintages.items()})
+    s.objects["fit"] = Equation("y ~ y[-1]").fit(data)
+    text = ", ".join(f"{o}=v{str(o).lower()}" for o in vintages if "2015Q4" <= str(o) <= "2017Q4")
+    assert RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, outturn="first").validate(s)  # no vintages: refused
+    step = RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, vintages=text, outturn="first", name="bt")
+    assert step.validate(s) == []
+    assert step.to_code().endswith("outcomes='first')")
+    s.run(step)
+    assert s["bt"].provenance.spec["outcomes"] == "first release"
+    k = RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, vintages=text, outturn="release", release=2, name="bt2")
+    assert k.to_code().endswith("outcomes=2)")
+    assert "outcomes" not in RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, vintages=text).to_code()

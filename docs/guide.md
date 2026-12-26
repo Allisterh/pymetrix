@@ -861,7 +861,10 @@ ones. Each frame's `attrs["provenance"]` records the rounds, the outcome release
 `backtest(..., vintages={origin: dataset_as_released_then})` makes the evaluation
 real-time (in **Forecast → Evaluate → Backtest…**, the **Vintages** field: `2015Q1=v2015q1, ...`, one
 dataset for each origin), and `window=40` estimates on the last 40 periods at each origin
-(a rolling window) instead of all of them. The **Forecast** menu has Make round, Adjust round,
+(a rolling window) instead of all of them. With the vintages, `outcomes=` chooses the release the forecasts are
+scored against, as for stored rounds: `"first"` (each period's first release among the origins' data), `"latest"`
+(the data, as by default) or `k` (its k-th release); a target whose release is not in the vintages, such as one after
+the last origin, is not scored (the dialog's **Score against** under Advanced settings). The **Forecast** menu has Make round, Adjust round,
 Fan chart, Save round, Compare rounds, Backtest, Combine forecasts, Learner race, Compare backtests,
 Compare many forecasts, Superior predictive ability and Evaluate probability forecasts.
 
