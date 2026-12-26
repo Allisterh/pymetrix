@@ -93,6 +93,30 @@ def _fills(t: Table) -> list[list[str | None]] | None:
     return [lead + list(row) for row in fills]
 
 
+def _separated(t: Table) -> set[int]:
+    """The body rows a line is drawn above (a heatmap's groups), counted from 0."""
+    return {int(k) for k in getattr(t, "separators", ()) or () if 0 < int(k) < len(t.rows)}
+
+
+def _rule_word_row(row: Any) -> None:
+    """A line above a Word table row: a top border on each of its cells."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    for cell in row.cells:
+        borders = OxmlElement("w:tcBorders")
+        top = OxmlElement("w:top")
+        for key, value in (("w:val", "single"), ("w:sz", "8"), ("w:space", "0"), ("w:color", "444444")):
+            top.set(qn(key), value)
+        borders.append(top)
+        properties = cell._tc.get_or_add_tcPr()
+        shading = properties.find(qn("w:shd"))  # the schema puts the borders before the shading
+        if shading is not None:
+            shading.addprevious(borders)
+        else:
+            properties.append(borders)
+
+
 def _ink(colour: str) -> str:
     """Dark grey or white type, whichever reads better on a cell of ``colour`` (as a heatmap writes its values)."""
     from .figures import _text_colour
@@ -450,10 +474,16 @@ class Report:
             r += 2
         frame = self._frame(t)
         fills = _fills(t)
+        ruled = _separated(t)
         for c, name in enumerate(frame.columns, 1):
             ws.cell(r, c, str(name)).font = Font(bold=True)
         for i, values in enumerate(frame.itertuples(index=False)):
             r += 1
+            if i in ruled:  # a line between a heatmap's groups
+                from openpyxl.styles import Border, Side
+
+                for c in range(1, len(frame.columns) + 1):
+                    ws.cell(r, c).border = Border(top=Side(style="thin", color="444444"))
             for c, v in enumerate(values, 1):
                 if isinstance(v, (float, np.floating)):
                     if np.isfinite(v):
@@ -522,6 +552,8 @@ class Report:
                         colour = fills[r - 1][c] if fills else None
                         if colour:  # a heatmap's cell: shaded with its colour
                             _shade_word_cell(cell, colour)
+                for r in sorted(_separated(t)):  # a line between a heatmap's groups (the header is row 0)
+                    _rule_word_row(table.rows[r + 1])
                 for row in table.rows:
                     for cell in row.cells:
                         for run in cell.paragraphs[0].runs:
@@ -573,6 +605,7 @@ class Report:
 
         frame = self._frame(t)
         fills = _fills(t)
+        ruled = _separated(t)
         head = "".join(f"<th>{html.escape(str(c))}</th>" for c in frame.columns)
         body = []
         for i, values in enumerate(frame.itertuples(index=False)):
@@ -582,7 +615,7 @@ class Report:
 
             cells = "".join(f"<td class='n'{style(j)}>{_fmt(v, self.digits)}</td>" if isinstance(v, (int, float, np.number)) and not isinstance(v, bool)
                             else f"<td{style(j)}>{html.escape(_fmt(v, self.digits))}</td>" for j, v in enumerate(values))
-            body.append(f"<tr>{cells}</tr>")
+            body.append(f"<tr style='border-top:2px solid #444'>{cells}</tr>" if i in ruled else f"<tr>{cells}</tr>")
         title = html.escape(caption or t.title)
         notes = f"<div class='note'>{notes_html(t.notes)}</div>" if t.notes else ""  # statistics grouped, as in a notebook
         return f"<p><b>{title}</b></p><table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>{notes}"

@@ -269,7 +269,8 @@ def _encode_view(value: Any) -> dict[str, Any]:
         return {"type": "table", "title": value.title, "columns": [str(c) for c in value.columns],
                 "rows": [list(r) for r in value.rows], "index": None if value.index is None else [str(i) for i in value.index],
                 "notes": [str(n) for n in value.notes], "index_name": value.index_name,
-                **({"fills": [list(r) for r in value.fills]} if value.fills is not None else {})}
+                **({"fills": [list(r) for r in value.fills]} if value.fills is not None else {}),
+                **({"separators": [int(k) for k in value.separators]} if value.separators else {})}
     if isinstance(value, Figure):
         value = value._housed()  # saved as it is drawn: the house style's calls kept with it, to look the same anywhere
         theme = value.theme if value.theme is None or isinstance(value.theme, str) else value.theme.name
@@ -342,7 +343,8 @@ def _decode_view(d: Mapping[str, Any]) -> Any:
     if d["type"] == "table":
         return Table(columns=list(d["columns"]), rows=[list(r) for r in d["rows"]], index=d.get("index"), title=d.get("title", ""),
                      notes=tuple(d.get("notes", ())), index_name=d.get("index_name", ""),
-                     fills=None if d.get("fills") is None else [list(r) for r in d["fills"]])
+                     fills=None if d.get("fills") is None else [list(r) for r in d["fills"]],
+                     separators=tuple(int(k) for k in d.get("separators", ())))
     if d["type"] == "figure":
         panels = tuple(Panel(layers=tuple(_decode_layer(layer) for layer in p["layers"]), title=p.get("title", ""),
                              ylabel=p.get("ylabel", ""), xlabel=p.get("xlabel", ""), legend=p.get("legend", True),
