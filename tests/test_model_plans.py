@@ -220,7 +220,7 @@ def test_missing_diagnostics_never_read_as_success():
     assert solved.status == "converged"
     from dataclasses import replace
 
-    assert replace(solved, convergence=None).status == "unknown"  # no table: not success
+    assert replace(solved, convergence=None).status == "unknown"  # no table (saved before it was recorded): not success
     old = solved.convergence[["iterations", "residual", "equation", "converged"]]  # saved before the standard columns
     assert list(standard_convergence(old)["status"]) == ["converged"] * 4
     unreported = old.assign(residual=np.nan)  # said to converge, residual not known
@@ -247,7 +247,12 @@ def test_determinacy_codes_and_counts(k_root, pi_lead, status, stable):
     plan = model.plan(data, SPAN, solver=FirstOrder())
     assert plan.determinacy == {"status": status, "stable": stable, "predetermined": 1}
     if status == "unique":
-        assert plan.ok and model.solve(data, SPAN, solver=FirstOrder()) is not None
+        assert plan.ok
+        solved = model.solve(data, SPAN, solver=FirstOrder())
+        table = solved.convergence  # solved without iterating: its own status, neither converged nor unknown
+        assert tuple(table.columns) == CONVERGENCE_COLUMNS and set(table["status"]) == {"solved"}
+        assert (table["iterations"] == 0).all() and set(table["solver"]) == {"FirstOrder()"}
+        assert solved.status == "solved"
         return
     with pytest.raises(ModelError) as info:
         model.linearize().solve()

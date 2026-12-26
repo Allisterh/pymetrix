@@ -23,7 +23,8 @@ class Solution(Dataset):
     provenance: Provenance | None = None
     simulation: Any = None  # a stochastic simulation's draws (``Simulations``), if one was asked for
     # by period (Newton, Gauss-Seidel, perfect foresight): iterations, the largest absolute residual at the end and its
-    # equation, whether it converged; None for a first-order solution (and for solutions saved before it was recorded)
+    # equation, whether it converged; a first-order solution's periods are "solved", without iterations; None for
+    # solutions saved before it was recorded
     # period by period, its .attrs["seconds"] gives the seconds each period's solve took (not a column)
     convergence: pd.DataFrame | None = None
 
@@ -35,16 +36,19 @@ class Solution(Dataset):
 
     @property
     def status(self) -> str:
-        """How the solve went, from its convergence table: ``converged`` when every period's status is, ``failed`` when
-        any period's is, and ``unknown`` otherwise, also when there is no table (a first-order solution, or one saved
-        before it was recorded): a missing diagnostic never reads as success."""
+        """How the solve went, from its convergence table: ``failed`` when any period's status is; ``solved`` when every
+        period was solved without iterating (a first-order solution, which passed the Blanchard-Kahn check);
+        ``converged`` when every period converged; and ``unknown`` otherwise, also when there is no table (a solution
+        saved before it was recorded): a missing diagnostic never reads as success."""
         from .model import standard_convergence
 
         table = standard_convergence(getattr(self, "convergence", None))
         if table is None or not len(table):
             return "unknown"
         status = set(table["status"])
-        return "failed" if "failed" in status else "converged" if status == {"converged"} else "unknown"
+        if "failed" in status:
+            return "failed"
+        return "solved" if status == {"solved"} else "converged" if status <= {"converged", "solved"} else "unknown"
 
     def solved(self) -> Dataset:
         """The simulated periods only: a ``Forecast`` (a ``Dataset``) keeping the solution's provenance, so a round made
@@ -180,9 +184,11 @@ class PanelSolution(Dataset):
 
     @property
     def status(self) -> str:
-        """``failed`` if any entity's solve failed, ``converged`` if every entity's converged, else ``unknown``."""
+        """``failed`` if any entity's solve failed, ``unknown`` if any entity's diagnostics are missing, else as each says."""
         each = {s.status for s in self.solutions.values()}
-        return "failed" if "failed" in each else "converged" if each == {"converged"} else "unknown"
+        if "failed" in each:
+            return "failed"
+        return "solved" if each == {"solved"} else "converged" if each <= {"converged", "solved"} else "unknown"
 
     def solved(self) -> Dataset:
         """The simulated periods only, for every entity."""

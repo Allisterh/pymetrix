@@ -252,7 +252,7 @@ def test_convergence_is_kept_when_saved_and_shown():
     first_order = Model([Equation("y = 0.5*y[-1] + e", name="ar")]).solve(
         Dataset.from_frame(pd.DataFrame({"y": 0.0, "e": 0.0}, index=pd.period_range("2000Q1", periods=8, freq="Q", name="time"))),
         ("2000Q2", "2001Q4"), solver=__import__("pymetrix").models.solvers.FirstOrder())
-    assert first_order.convergence is None
+    assert set(first_order.convergence["status"]) == {"solved"} and first_order.status == "solved"
 
 
 # the Solve dialog

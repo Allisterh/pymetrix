@@ -3962,8 +3962,9 @@ add_topic("model-solution", "Solving models", """
     resumes; and the problems it can find first (missing inputs by variable and period,
     holds no instrument can meet, leads the solver cannot take, Blanchard-Kahn for a
     first-order solution). Every convergence table has the same columns, whatever the
-    solver: iterations, residual, the worst equation, converged, status (converged,
-    failed or unknown: a diagnostic that is missing is never read as success), solver
+    solver: iterations, residual, the worst equation, converged, status (converged;
+    solved, for a first-order solution, found without iterating; failed; or unknown:
+    a diagnostic that is missing is never read as success), solver
     and fallback (a Fallback needed a solver after its first). A model's errors carry a
     stable reason code (error.code, such as missing_input, infeasible_hold or
     determinacy_indeterminate) and its facts (error.details: the variable, the period,

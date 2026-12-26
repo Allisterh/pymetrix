@@ -78,6 +78,9 @@ instrument, and keeps the solver's own code in `solver_code`.
   option columns. Values in the columns that existed before are unchanged.
 - **Status values.**
   - `converged` requires `converged` to be true and a finite residual.
+  - `solved` marks a first-order solution: it passed the Blanchard-Kahn check and has no iterations
+    (`iterations` 0, no residual, `solver` `FirstOrder()`). First-order solutions now have a convergence
+    table; before, they had none.
   - `failed` means the solver reported a failure.
   - `unknown` covers everything else.
 - **Fallback.** `fallback` is true when a `Fallback` needed a solver after its first one, or when every
@@ -85,9 +88,8 @@ instrument, and keeps the solver's own code in `solver_code`.
 - **Older or partial tables.** `standard_convergence(table)` fills in the standard columns for a table saved
   before this change, or for a plugin's table that reports less. Anything the table does not say becomes
   `unknown`, NA or empty, never success.
-- **Overall status.** `Solution.status` and `PanelSolution.status` are `converged`, `failed` or `unknown`.
-  A solution without a table (a first-order solution, or one saved before tables were recorded) is
-  `unknown`.
+- **Overall status.** `Solution.status` and `PanelSolution.status` are `converged`, `solved`, `failed` or
+  `unknown`. A solution without a table (one saved before tables were recorded) is `unknown`.
 
 ## Acceptance tests (`tests/test_model_plans.py`, 17 tests)
 
@@ -109,6 +111,9 @@ instrument, and keeps the solver's own code in `solver_code`.
 4. **Determinacy.** Unique, explosive and indeterminate linear models give `(1,1)`, `(0,1)` and `(2,1)`
    stable/predetermined counts, in `plan.determinacy` and in `ModelError.details`. Replacing the exception's
    `args` with different wording, then pickling, leaves the code and the counts unchanged.
+   The unique model's first-order solve has `status == "solved"` in every period, with 0 iterations
+   (`test_determinacy_codes_and_counts[...unique]`), while a solution with no table is `unknown`
+   (`test_missing_diagnostics_never_read_as_success`).
 
 ## Checks run locally
 
@@ -144,13 +149,8 @@ All runs used `-p no:xdist` and `QT_QPA_PLATFORM=offscreen`.
 
 ## Not done, or open
 
-- **`ModelPlan` is not exported from top-level `pymetrix`.** It is available as `pymetrix.models.ModelPlan`
-  and is not counted in `make_capabilities`, because that script only counts public names. Exporting it
-  from `pymetrix` is a one-line change, if wanted.
-- **First-order solutions have no convergence table,** so their `Solution.status` is `unknown`. This follows
-  the rule that missing diagnostics are never success. If an application should see an exact linear solve
-  as converged, the first-order path needs its own row status, for example the nonlinear residual at the
-  solution.
+- **`ModelPlan` stays in `pymetrix.models`**, next to `Model`, by decision; it is not exported from
+  top-level `pymetrix` and is not counted in `make_capabilities`.
 - **No help topic was added.** `model-solution` gains a paragraph instead, and there is no dialog. A
   "Plan solve" dialog would need wording labels and `HELP_GROUPS` only if a new topic were added.
 - **Codes not yet adopted elsewhere.** OccBin, optimal control, the heterogeneous-agent `BlockError` and

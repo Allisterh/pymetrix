@@ -20,8 +20,9 @@ Lags of 1 or more give the same results as before.
   failures the period, iterations, residual, worst equation and solver. A held target the instrument cannot reach
   fails as `infeasible_hold`; a solver that cannot hold (Gauss-Seidel), a hold no instrument enters, and leads beyond
   the data with `terminal="data"` are refused before solving instead of part-way. `Solution.status` (and
-  `PanelSolution.status`) is `converged`, `failed` or `unknown` (no convergence table, as for a first-order solution,
-  is `unknown`, never success).
+  `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
+  has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
+  `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
 
 **Changed:** `Solution.convergence` has the same columns whatever the solver: `iterations`, `residual`, `equation`
 (the worst), `converged`, then `status`, `solver` and `fallback`, always; options add `test` and `jacobians` (and

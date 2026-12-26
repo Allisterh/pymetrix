@@ -1129,7 +1129,7 @@ class _Convergence:
 
 # Solution.convergence's standard columns, in order, whatever the solver; options add theirs after them
 CONVERGENCE_COLUMNS = ("iterations", "residual", "equation", "converged", "status", "solver", "fallback")
-CONVERGENCE_STATUS = ("converged", "failed", "unknown")
+CONVERGENCE_STATUS = ("converged", "solved", "failed", "unknown")
 
 
 def convergence_frame(periods: pd.PeriodIndex, iterations: Any, residual: Any, equation: Sequence[str], converged: Any,
@@ -1149,6 +1149,17 @@ def convergence_frame(periods: pd.PeriodIndex, iterations: Any, residual: Any, e
                          "equation": list(equation), "converged": converged,
                          "status": _status(converged, residual, np.ones(n, dtype=bool)), "solver": solvers,
                          "fallback": fallbacks.copy()}, index=index)
+
+
+def solved_frame(periods: pd.PeriodIndex, solver: str = "FirstOrder()") -> pd.DataFrame:
+    """``Solution.convergence`` of a solution found without iterating (a first-order solution, which passed the
+    Blanchard-Kahn check to exist): each period ``solved``, with no iterations and no residual, as no equation was
+    evaluated at the solution."""
+    index = pd.PeriodIndex(periods, name=periods.name or "time")
+    n = len(index)
+    return pd.DataFrame({"iterations": pd.array([0] * n, dtype="Int64"), "residual": np.full(n, np.nan),
+                         "equation": [""] * n, "converged": np.ones(n, dtype=bool), "status": ["solved"] * n,
+                         "solver": [solver] * n, "fallback": np.zeros(n, dtype=bool)}, index=index)
 
 
 def _status(converged: np.ndarray, residual: np.ndarray, reported: np.ndarray) -> list[str]:
