@@ -25,6 +25,9 @@ from pymetrix.extension import PluginInfo, plugin_context
 
 from ._version import __version__
 
+# the tier of this plugin's public names that state none of their own: its own functions and classes say where they are experimental (docs/features.md)
+__maturity__ = "beta"
+
 PLUGIN = PluginInfo(
     name="pymetrix-macro",
     version=__version__,

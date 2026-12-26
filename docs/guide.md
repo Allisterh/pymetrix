@@ -7491,7 +7491,10 @@ names that stay put as pymetrix changes:
   (`writes_files = True`)
 - (API 1.24) `@maturity("beta")`: a function's or recorded call's maturity tier (stable, beta or experimental), as a
   class declares its own with `maturity: ClassVar[str]`; `help()` shows it, and a recorded call writes it into its
-  result's provenance (`Provenance.maturity`)
+  result's provenance (`Provenance.maturity`). A plugin states its package's tier once, `__maturity__ = "beta"` in
+  its top-level module, which its public names without one of their own take (no API version needed: an older
+  pymetrix ignores it); its dialogs and settings classes still declare their own. A plugin that supports a pymetrix
+  before 1.24 imports `maturity` and `positional` with a fallback, as the first-party plugins' `_beta.py` does
 - (API 1.24) `@positional(n)`: the arguments a public function takes by position (default: those without a default);
   passing one of the rest by position warns `DeprecationWarning` until 0.2 makes them keyword-only. Recorded calls
   (`@api`) are checked without it, their methods taking what they work on, their data and span by position

@@ -1087,9 +1087,10 @@ def _estimate(model: Any, data: Any, measurement: Any, shocks: Sequence[str] | N
         from .particle import particle_filter
 
         _, nonlinear, sizes, pf_measurement = lik.build_nonlinear(values)
-        filtered_pf = particle_filter(nonlinear, data, pf_measurement, None if order == 2 else sizes, span, particle["particles"],
-                                      particle["seed"], particle["resample"], particle["proposal"], particle["burn"],
-                                      int(presample), shock_corr=None if order == 2 else (lik.shock_corr(values) or None),
+        filtered_pf = particle_filter(nonlinear, data, pf_measurement, shock_sd=None if order == 2 else sizes, span=span,
+                                      particles=particle["particles"], seed=particle["seed"], resample=particle["resample"],
+                                      proposal=particle["proposal"], burn=particle["burn"], presample=int(presample),
+                                      shock_corr=None if order == 2 else (lik.shock_corr(values) or None),
                                       smooth_paths=int(smooth_paths))
         # the particle smoother's means (data of every period); without it, the filtered means (data to each period)
         smoothed = filtered_pf.smoothed if smooth_paths else filtered_pf.filtered

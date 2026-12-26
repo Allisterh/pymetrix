@@ -46,6 +46,7 @@ from pymetrix.extension import api
 from pymetrix.output import Table
 from pymetrix import ModelError
 from pymetrix.errors import SpecificationError
+from ._beta import maturity
 
 __all__ = ["OccBinPath", "occbin"]
 
@@ -498,6 +499,7 @@ def _simulate(pw: _Piecewise, x0: np.ndarray, E: np.ndarray, anticipated: bool) 
     return np.array(rows).reshape(periods, len(x0)), iterations
 
 
+@maturity("experimental")
 @api("pymetrix:occbin")
 def occbin(obj: Any, shocks: Mapping[str, Any], periods: int = 40, anticipated: bool = False, horizon: int | None = None,
            shock_names: Sequence[str] | None = None, initial: Mapping[str, float] | None = None, max_iter: int = 100,

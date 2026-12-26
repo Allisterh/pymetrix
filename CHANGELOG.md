@@ -310,6 +310,22 @@
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.
+- **Every first-party plugin's public names have a tier, and its functions check their positional arguments**
+  (docs/design/beta-plan.md, phase 2's item 5 for the plugins and decision 5). A plugin states its package's tier once,
+  `__maturity__` in its top-level module, which its names without one of their own take
+  (`pymetrix._maturity.plugin_tier`; the plugin template writes `"experimental"`): pymetrix-finance, -macro, -psets
+  and -seasonal are beta; -eviews, -r, -guide, -labbook and -assistant, and the five plugins outside the beta's promise
+  (-mixedfreq, -text, -official-stats, -fiscal and -ha), experimental. pymetrix-macro's experimental functions
+  (`occbin`, `occbin_filter`, `optimal_control`, `optimal_policy`, `osr`, `particle_filter`, `second_order`,
+  `third_order`, `stability_mapping`, `regime_filter`, `parse_regimes`, `read_iris`, `sweep`) and `Regime` say so
+  themselves, and the 51 untiered dialogs of pymetrix-finance (beta), -macro (by their row of docs/features.md: the
+  sweeps, OccBin, optimal policy and control, second-order and IRIS dialogs experimental, the rest beta) and -eviews
+  (experimental) now declare theirs, as X13 and TramoSeats do. The plugins' 35 unrecorded public functions and their
+  settings classes (`ModelSource`, `Regime`, `X13`, `TramoSeats`) take `@positional`, each leading with what its docs
+  pass by position (`second_order(model, shocks, shock_sd)`, `Regime(start, params, equations)`,
+  `translate_r(source, data)`), and warn past it with a pymetrix that has the extension API 1.24; with 0.1.0a31,
+  which they still support, each plugin's `_beta.py` stands in and checks nothing. The plugins' own calls pass the
+  rest by keyword (`particle_filter`'s three internal calls). No result changes.
 
 ## 0.1.0a31: at risk, a race of learners, temporal disaggregation with constraints, vintages and more data (22 December 2026)
 
