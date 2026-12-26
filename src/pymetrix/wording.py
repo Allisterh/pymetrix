@@ -156,6 +156,7 @@ FIELD_LABELS: dict[str, str] = {
     "priors": "Priors",
     "fixed": "Fixed values",
     "guess": "Starting values",
+    "start_params": "Starting values",
     "seed": "Seed",
     "draws": "Draws",
     "reps": "Replications",

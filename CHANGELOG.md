@@ -265,6 +265,15 @@
   (docs/design/beta-plan.md, decision 17). The package docstring no longer says unbuilt features are exported as
   placeholders raising `NotImplementedError`.
 
+- **The optimisers' starting values are `start_params`** (`start` is deprecated, to be removed in 0.2; P1 of
+  docs/notes/api-conventions.md, docs/design/beta-plan.md decision 15). On the settings classes `OLS`, `IV`, `ML`, `GMM`
+  and `MomentGMM` (`OLS(start_params={"b0": 0.5})`), and on `StateSpace.fit` and `System.fit`: `start` reads as a
+  sample's first period everywhere else in pymetrix, so the starting values of an optimiser now say what they are.
+  `start=` still works with a `DeprecationWarning` naming `start_params`; saved settings, recorded calls
+  (`pymetrix:state_space.fit` and `pymetrix:system.fit`, now version 2) and the Estimate dialog's method settings
+  (`start=b0=0.5`) written before read as before. A parameter's own starting value stays `Param(name, start=...)`. No
+  result changes.
+
 ### Results that change
 
 - **Johansen tests with no lagged differences** (`johansen(..., lags=0)`, `Dataset.johansen`, the Johansen dialog

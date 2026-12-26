@@ -45,7 +45,7 @@ import pandas as pd
 
 from pymetrix._lazy import stats as sps
 
-from ._api import api
+from ._api import api, renamed_arguments, renamed_call
 from ._capture import data_fingerprint, records_warnings, with_effective_sample
 from ._serial import to_jsonable
 from ._version import __version__
@@ -273,10 +273,11 @@ class System:
 
     # estimation
 
-    @api("pymetrix:system.fit")
+    @renamed_arguments(start="start_params")
+    @api("pymetrix:system.fit", version=2)
     @records_warnings
     def fit(self, data: Dataset, method: Any = None, span: tuple[Any, Any] | None = None, where: str | None = None,
-            start: Mapping[str, float] | None = None, missing: Literal["drop", "raise"] = "drop") -> FittedSystem:
+            start_params: Mapping[str, float] | None = None, missing: Literal["drop", "raise"] = "drop") -> FittedSystem:
         """Estimate the system over the sample common to all its equations."""
         from .estimation.families import Gaussian
 
@@ -285,7 +286,7 @@ class System:
             eq.check_names(data)
             if not isinstance(eq.family, Gaussian):
                 raise ExpressionError(f"{eq.text!r}: system estimation needs Gaussian equations")
-        fit = _estimate(self, data, method, span, where, start, missing)
+        fit = _estimate(self, data, method, span, where, start_params, missing)
         variables = sorted(set().union(*(eq.variables() for eq in self.stochastic)))
         object.__setattr__(fit, "provenance", with_effective_sample(fit.provenance, data, fit.resid.index, span=span, where=where,
                                                                     variables=variables))
@@ -742,3 +743,5 @@ class FittedSystem:
     def __str__(self) -> str:
         return str(self.summary())
 
+
+renamed_call("pymetrix:system.fit", 1, start="start_params")

@@ -4430,7 +4430,7 @@ tvar.summary(); tvar.regime_table(); tvar.test(draws=500)   # the threshold, eac
 bilinear(data, "y")                                         # y_t = mu + phi y_{t-1} + b y_{t-1} e_{t-1} + e_t
 fit = varma(data, ["gy", "pi"], p=1, q=1); fit.irf(20).plot()
 Equation("d ~ x", family=Logit()).fit(data, method=ML(optimizer="bhhh", cov="opg"))
-Equation("d ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start={"c": 1}))  # a nonlinear index
+Equation("d ~ a + b*x^c", params=["a", "b", "c"], family=Logit()).fit(data, method=ML(start_params={"c": 1}))  # a nonlinear index
 ```
 
 In the finance plugin, `mgarch(data, [...], model="deco")` gives every pair the same dynamic correlation (Engle and
@@ -4730,7 +4730,7 @@ public-domain datasets, or pymetrix's own simulations.
 
 ```python
 euler = Equation("1 ~ beta * (c / c[-1])^(-gamma) * R", params=["beta", "gamma"])
-fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]"], cov="hac", start={"beta": 0.95, "gamma": 1}))
+fit = euler.fit(data, method=GMM(instruments=["c[-1]/c[-2]", "R[-1]"], cov="hac", start_params={"beta": 0.95, "gamma": 1}))
 fit.stats["J"], fit.stats["J_pvalue"]                       # Hansen's test of the over-identifying restrictions
 Equation("y ~ x + w").fit(data, method=GMM(instruments=["w", "z1", "z2"]))   # linear: two-step efficient IV-GMM
 ```
@@ -4749,7 +4749,7 @@ def moments(p, d):                                          # each row's contrib
     u = p["beta"] * (d.c / d.c.shift(1)) ** -p["gamma"] * d.R - 1
     return pd.DataFrame({"u": u, "u_c1": u * d.c.shift(1) / d.c.shift(2), "u_r1": u * d.R.shift(1)})
 
-fit = MomentGMM(moments, start={"beta": 0.95, "gamma": 1.0}, cov="hac").fit(data)   # steps, weights as GMM's
+fit = MomentGMM(moments, start_params={"beta": 0.95, "gamma": 1.0}, cov="hac").fit(data)   # steps, weights as GMM's
 fit.summary(); fit.J, fit.stats["J_pvalue"]; fit.contributions               # the moments at the estimates
 ```
 
