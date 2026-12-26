@@ -16,9 +16,8 @@ rebuilt here from the Federal Reserve's transcripts; the paper's own counts were
 - ``counts()``: the four counts for the 19 members who served in October 1993, at the meetings they attended as
   members, November 1989 to November 1997, with the controls.
 - ``table()``: the paper's DIFF regression, one per count and round: member fixed effects, D(Trans), D(Recession),
-  the EPU index and D(2 day), with Driscoll and Kraay's standard errors over 8 meetings (pymetrix's FixedEffects).
-  The paper's fifth control, the number of members holding PhDs, is left out: it needs biographical data that are
-  not gathered here.
+  the EPU index, D(2 day) and the number of members holding PhDs, with Driscoll and Kraay's standard errors over 8
+  meetings (pymetrix's FixedEffects).
 """
 
 from __future__ import annotations
@@ -49,7 +48,20 @@ CORE = ("GREENSPAN", "ANGELL", "KELLEY", "LAWARE", "LINDSEY", "MULLINS", "PHILLI
 WINDOW = ("19891101", "19971130")  # four years either side of November 1993
 TRANSPARENT_FROM = "19931116"  # the first meeting after members learned the transcripts would be released
 MEASURES = ("Words", "Statements", "Questions", "Numbers")
-CONTROLS = ("Recession", "EPU", "TwoDay")
+CONTROLS = ("Recession", "EPU", "TwoDay", "PhDs")
+# The governors and Reserve Bank presidents at the meetings of the window, and whether each holds a doctorate (any
+# field: Ferguson's is in economics after a law degree, Seger's and Phillips's in finance), as the biographies on
+# Federal Reserve History (www.federalreservehistory.org/people/<name>) give them, read in December 2026. That site has
+# no page for Roger Guffey (Kansas City, to 1991): he is counted without one, an assumption (``table`` can be run with
+# him counted either way, by changing this entry). Honorary doctorates do not count.
+PHD = {
+    "GREENSPAN": True, "JOHNSON": True, "ANGELL": True, "KELLEY": False, "LAWARE": False, "SEGER": True,
+    "MULLINS": True, "PHILLIPS": True, "LINDSEY": True, "BLINDER": True, "YELLEN": True, "RIVLIN": True, "MEYER": True,
+    "FERGUSON": True, "GRAMLICH": True, "CORRIGAN": True, "MCDONOUGH": False, "BOEHNE": True, "KEEHN": False,
+    "BLACK": True, "FORRESTAL": False, "HOSKINS": True, "JORDAN": True, "MELZER": False, "STERN": True,
+    "GUFFEY": False, "HOENIG": True, "BOYKIN": False, "MCTEER": True, "PARRY": True, "SYRON": True, "MINEHAN": False,
+    "BROADDUS": True, "MOSKOW": True, "GUYNN": False,
+}
 
 
 def fetch(folder: Path = FOLDER, pause: float = 1.0) -> Path:
@@ -213,6 +225,13 @@ def attendance(folder: Path = FOLDER) -> set[tuple[str, str]]:
     return out
 
 
+def phds(folder: Path = FOLDER, present: set[tuple[str, str]] | None = None) -> dict[str, int]:
+    """Each meeting's number of governors and Reserve Bank presidents present who hold a doctorate (``PHD``); first
+    vice presidents sitting in for a president are not counted."""
+    present = attendance(folder) if present is None else present
+    return {m: sum(PHD.get(name, False) for meeting, name in present if meeting == m) for m in MEETINGS}
+
+
 def _two_day(meeting: str, folder: Path) -> int:
     head = " ".join(text(meeting, folder)[:1500].split())
     return int(bool(re.search(r"continu(?:ed|ing) on", head, re.I)))
@@ -247,6 +266,7 @@ def counts(folder: Path = FOLDER) -> pd.DataFrame:
     out["Recession"] = _monthly(folder, "USREC").reindex(month).to_numpy().astype(int)
     out["EPU"] = _monthly(folder, "USEPUINDXM").reindex(month).to_numpy()
     out["TwoDay"] = out.meeting.map({m: _two_day(m, folder) for m in out.meeting.unique()})
+    out["PhDs"] = out.meeting.map(phds(folder, present))
     out["meeting_number"] = out.meeting.map({m: i for i, m in enumerate(MEETINGS)})
     return out
 
@@ -260,7 +280,8 @@ def word_shares(folder: Path = FOLDER) -> pd.Series:
 
 def table(data: pd.DataFrame, lags: int = 8) -> pd.DataFrame:
     """The DIFF regression for each round and count: the coefficient on D(Trans), its standard error and p-value
-    (Driscoll and Kraay, ``lags`` meetings) and the observations."""
+    (Driscoll and Kraay, ``lags`` meetings), the coefficient on the number of PhDs and its p-value, and the
+    observations."""
     from pymetrix import Dataset, Equation, FixedEffects
 
     rows = []
@@ -271,7 +292,8 @@ def table(data: pd.DataFrame, lags: int = 8) -> pd.DataFrame:
                                    time="meeting_no")
         for y in MEASURES:
             fit = Equation(f"{y} ~ Trans + {' + '.join(CONTROLS)}").fit(panel, method=FixedEffects(cov="hac", hac_lags=lags))
-            c = fit.coefficients().set_index("term").loc["Trans"]
-            rows.append({"section": section, "measure": y, "coef": c.estimate, "se": c.std_error, "p": c.p_value,
+            k = fit.coefficients().set_index("term")
+            rows.append({"section": section, "measure": y, "coef": k.estimate["Trans"], "se": k.std_error["Trans"],
+                         "p": k.p_value["Trans"], "phd_coef": k.estimate["PhDs"], "phd_p": k.p_value["PhDs"],
                          "nobs": int(fit.stats["nobs"])})
     return pd.DataFrame(rows)

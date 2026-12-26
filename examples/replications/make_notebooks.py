@@ -688,8 +688,9 @@ standard errors over 8 meetings.
 
 **A partial replication.** The paper's counts were never released, so they are rebuilt here from the transcripts by rules
 the paper describes in outline (where each round starts and ends, what counts as a statement, a word or a number),
-set out in `hansen_mcmahon_prat.py`. One of the paper's five controls, the number of members holding PhDs, is left out:
-it needs biographical data not gathered here.
+set out in `hansen_mcmahon_prat.py`. The number of members holding PhDs, one of the paper's controls, is counted
+from the biographies on Federal Reserve History (which has none for one president, Roger Guffey, counted without a
+doctorate).
 
 **Data.** The 71 meeting transcripts of 1989-1997 (about 280 MB of PDF) from federalreserve.gov, and FRED's monthly
 EPU index (Baker, Bloom and Davis) and NBER recession indicator, **fetched by the notebook** into
@@ -724,8 +725,8 @@ print("same as the bundled counts:", counts.drop(columns="EPU").equals(bundled.d
 counts.groupby("section")[list(hmp.MEASURES)].mean()"""),
     ("md", """\
 **The difference regressions.** For each round and count: member fixed effects, D(Trans) (1 from November 1993), an
-NBER recession dummy, the EPU index for the meeting's month and a dummy for two-day meetings, with Driscoll and Kraay's
-standard errors over 8 meetings:"""),
+NBER recession dummy, the EPU index for the meeting's month, a dummy for two-day meetings and the number of governors
+and presidents present who hold a doctorate, with Driscoll and Kraay's standard errors over 8 meetings:"""),
     ("code", """\
 table = hmp.table(counts)
 ours = {f"{r.section}_{r.measure}": r.coef for r in table.itertuples()}
@@ -740,11 +741,18 @@ Six of the eight coefficients have the paper's sign: once transparent, members s
 numbers in both rounds (significant at 1% here, as numbers are in the paper), and made fewer statements and asked
 fewer questions in the policy round. The size of the effects differs: the rise in words is about twice the paper's,
 and the falls in statements and questions in FOMC2 are about a half and two-thirds of the paper's, and not
-significant. In FOMC1 the
-paper's small, insignificant falls in statements and questions come out as small, insignificant rises. The rules for
-the rounds' boundaries and for statements, the missing PhD control and the EPU index's revisions since the paper are
-the likely sources; the observations (913 and 904 against 903 and 895) show the samples are close but not the same."""),
+significant. In FOMC1 the paper's small, insignificant falls in statements and questions come out as small,
+insignificant rises. The rules for the rounds' boundaries and for statements, and the EPU index's revisions since the
+paper, are the likely sources; the observations (913 and 904 against 903 and 895) show the samples are close but not
+the same.
+
+The PhD control behaves as in the paper: all eight of its coefficients have the published sign, and in FOMC1 more
+PhDs at the table go with fewer statements and questions per member (significant at 5% here, at 1% in the paper). The
+coefficients on questions and numbers in FOMC1 come within 0.03 of the published ones:"""),
+    ("code", """\
+compare(pub["phd_values"], {f"{r.section}_{r.measure}": r.phd_coef for r in table.itertuples()})"""),
 ], network=True)
+
 
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]

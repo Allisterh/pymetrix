@@ -11,8 +11,9 @@ A partial replication, recorded as documented differences (data/published/hansen
 is the paper's (19 members, 919 member-meetings attended against its 920) and FOMC1 has 2.35 times FOMC2's words, as
 in the paper. Six of the eight coefficients on D(Trans) have the published sign, and those on words and numbers are
 significant at 1% in both rounds, but the effects on words are larger than the paper's and the falls in statements
-and questions in FOMC2 are smaller and not significant. The paper's control for members holding PhDs is left out.
-pymetrix's numbers are pinned so that a change shows.
+and questions in FOMC2 are smaller and not significant. All eight coefficients on the number of members holding PhDs
+(counted from Federal Reserve History's biographies) have the published sign. pymetrix's numbers are pinned so that a
+change shows.
 """
 
 import importlib.util
@@ -38,9 +39,9 @@ def _bundled() -> pd.DataFrame:
 
 
 @pytest.mark.reference("FixedEffects", ref="Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures "
-                       "(documented difference: counts rebuilt from the transcripts, no PhD control)",
+                       "(documented difference: counts rebuilt from the transcripts)",
                        what="D(Trans) in the DIFF regressions with Driscoll-Kraay errors over 8 meetings: the sample, "
-                            "the signs of six of eight coefficients; pymetrix's numbers pinned",
+                            "the signs of six of eight coefficients, and of all eight on # of PhDs; pymetrix's numbers pinned",
                        tol="pinned 1e-6")
 def test_difference_regressions_on_the_bundled_counts():
     data = _bundled()
@@ -50,6 +51,8 @@ def test_difference_regressions_on_the_bundled_counts():
     for (section, measure), row in table.iterrows():
         key = f"{section}_{measure}"
         assert row.coef == pytest.approx(OURS["coef"][key], abs=1e-6)
+        assert row.phd_coef == pytest.approx(OURS["phd_coef"][key], abs=1e-6)
+        assert (row.phd_coef > 0) == (PUBLISHED["phd_values"][key] > 0)
         assert int(row.nobs) == OURS["observations"][section]
     # within a dozen observations of the paper's in each round
     for section in ("FOMC1", "FOMC2"):

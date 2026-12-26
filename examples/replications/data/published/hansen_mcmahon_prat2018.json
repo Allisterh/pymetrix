@@ -1,26 +1,77 @@
 {
   "paper": "Hansen, S., McMahon, M. and Prat, A. (2018), Transparency and deliberation within the FOMC: a computational linguistics approach, Quarterly Journal of Economics 133(2), 801-870",
-  "where": "the authors' final manuscript as posted on McMahon's website (mcmahonecon.com, fomc_final.pdf), not checked against the QJE's printed pages. Table V(a) (FOMC1) and Table VI(a) (FOMC2), the count measures: the coefficient on D(Trans), its p-value in brackets (Driscoll-Kraay, 8 meetings), and the observations; 19 members in each. Section III.A gives the words in each round, 2,748,030 (FOMC1) and 1,169,599 (FOMC2), over all 149 meetings of 1987-2006",
+  "where": "the authors' final manuscript as posted on McMahon's website (mcmahonecon.com, fomc_final.pdf), not checked against the QJE's printed pages. Table V(a) (FOMC1) and Table VI(a) (FOMC2), the count measures: the coefficients on D(Trans) and on # of PhDs, their p-values in brackets (Driscoll-Kraay, 8 meetings), and the observations; 19 members in each. Section III.A gives the words in each round, 2,748,030 (FOMC1) and 1,169,599 (FOMC2), over all 149 meetings of 1987-2006",
   "units": "per member and meeting: words, statements (turns), questions and numbers spoken in the round",
-  "printed_decimals": {"FOMC1_Words": 1, "FOMC1_Statements": 2, "FOMC1_Questions": 3, "FOMC1_Numbers": 2,
-                       "FOMC2_Words": 1, "FOMC2_Statements": 2, "FOMC2_Questions": 2, "FOMC2_Numbers": 2},
+  "printed_decimals": {
+    "FOMC1_Words": 1,
+    "FOMC1_Statements": 2,
+    "FOMC1_Questions": 3,
+    "FOMC1_Numbers": 2,
+    "FOMC2_Words": 1,
+    "FOMC2_Statements": 2,
+    "FOMC2_Questions": 2,
+    "FOMC2_Numbers": 2
+  },
   "values": {
-    "FOMC1_Words": 56.7, "FOMC1_Statements": -0.52, "FOMC1_Questions": -0.039, "FOMC1_Numbers": 3.71,
-    "FOMC2_Words": 92.1, "FOMC2_Statements": -0.99, "FOMC2_Questions": -0.41, "FOMC2_Numbers": 1.86,
-    "FOMC1_observations": 903, "FOMC2_observations": 895, "members": 19,
+    "FOMC1_Words": 56.7,
+    "FOMC1_Statements": -0.52,
+    "FOMC1_Questions": -0.039,
+    "FOMC1_Numbers": 3.71,
+    "FOMC2_Words": 92.1,
+    "FOMC2_Statements": -0.99,
+    "FOMC2_Questions": -0.41,
+    "FOMC2_Numbers": 1.86,
+    "FOMC1_observations": 903,
+    "FOMC2_observations": 895,
+    "members": 19,
     "FOMC1_to_FOMC2_words": 2.35
   },
   "p_values": {
-    "FOMC1_Words": 0.076, "FOMC1_Statements": 0.162, "FOMC1_Questions": 0.659, "FOMC1_Numbers": 0.003,
-    "FOMC2_Words": 0.019, "FOMC2_Statements": 0.007, "FOMC2_Questions": 0.012, "FOMC2_Numbers": 0.000
+    "FOMC1_Words": 0.076,
+    "FOMC1_Statements": 0.162,
+    "FOMC1_Questions": 0.659,
+    "FOMC1_Numbers": 0.003,
+    "FOMC2_Words": 0.019,
+    "FOMC2_Statements": 0.007,
+    "FOMC2_Questions": 0.012,
+    "FOMC2_Numbers": 0.0
   },
   "documented_differences": {
-    "why": "The paper's counts were never released, so they are rebuilt here from the Federal Reserve's transcripts by rules the paper describes only in outline (where each round starts and ends, what a statement is, how words and numbers are tokenised); the number of members holding PhDs, one of the paper's five controls, is left out; and the EPU index is today's release, not the one the authors used. These are pymetrix's numbers from the bundled counts, pinned so that a change shows. The sample comes out as the paper's (19 members; 919 member-meetings attended from November 1989 to November 1997, against the paper's 920) and the two rounds' words stand in the paper's ratio (2.35); the coefficients have the published signs for six of the eight counts and are significant at 1% for words and numbers in both rounds, but the effects on words are larger than the paper's, and the falls in statements and questions in FOMC2 are smaller and not significant.",
+    "why": "The paper's counts were never released, so they are rebuilt here from the Federal Reserve's transcripts by rules the paper describes only in outline (where each round starts and ends, what a statement is, how words and numbers are tokenised); the number of members holding PhDs counts the governors and presidents present with a doctorate by Federal Reserve History's biographies (none there for Roger Guffey, counted without one); and the EPU index is today's release, not the one the authors used. These are pymetrix's numbers from the bundled counts, pinned so that a change shows. The sample comes out as the paper's (19 members; 919 member-meetings attended from November 1989 to November 1997, against the paper's 920) and the two rounds' words stand in the paper's ratio (2.35); the coefficients on D(Trans) have the published signs for six of the eight counts and are significant at 1% for words and numbers in both rounds, and all eight on # of PhDs have the published signs, but the effects of transparency on words are larger than the paper's, and the falls in statements and questions in FOMC2 are smaller and not significant.",
     "coef": {
-      "FOMC1_Words": 115.956789, "FOMC1_Statements": 0.592222, "FOMC1_Questions": 0.187950, "FOMC1_Numbers": 4.561056,
-      "FOMC2_Words": 159.310790, "FOMC2_Statements": -0.442205, "FOMC2_Questions": -0.254497, "FOMC2_Numbers": 3.564707
+      "FOMC1_Words": 116.448516,
+      "FOMC1_Statements": 0.553509,
+      "FOMC1_Questions": 0.173066,
+      "FOMC1_Numbers": 4.648967,
+      "FOMC2_Words": 160.133042,
+      "FOMC2_Statements": -0.427674,
+      "FOMC2_Questions": -0.252287,
+      "FOMC2_Numbers": 3.534824
     },
-    "observations": {"FOMC1": 913, "FOMC2": 904},
-    "FOMC1_to_FOMC2_words": 2.353
+    "observations": {
+      "FOMC1": 913,
+      "FOMC2": 904
+    },
+    "FOMC1_to_FOMC2_words": 2.353,
+    "phd_coef": {
+      "FOMC1_Words": 2.948223,
+      "FOMC1_Statements": -0.23211,
+      "FOMC1_Questions": -0.089241,
+      "FOMC1_Numbers": 0.527082,
+      "FOMC2_Words": 3.710358,
+      "FOMC2_Statements": 0.065567,
+      "FOMC2_Questions": 0.009971,
+      "FOMC2_Numbers": -0.134845
+    }
+  },
+  "phd_values": {
+    "FOMC1_Words": 6.68,
+    "FOMC1_Statements": -0.45,
+    "FOMC1_Questions": -0.11,
+    "FOMC1_Numbers": 0.51,
+    "FOMC2_Words": 7.26,
+    "FOMC2_Statements": 0.16,
+    "FOMC2_Questions": 0.039,
+    "FOMC2_Numbers": -0.37
   }
 }

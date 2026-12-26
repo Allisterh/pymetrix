@@ -23,8 +23,9 @@ Lags of 1 or more give the same results as before.
   data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
   each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
   published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the
-  rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight coefficients have
-  the published signs, and the effects on words are about twice the paper's.
+  rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
+  coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
+  the paper's.
 - **Fixed effects with Driscoll-Kraay standard errors.** `FixedEffects` (linearmodels' PanelOLS, in the
   `[panel]` extra) estimates entity fixed effects, and time effects with `time_effects=True`. Its `cov="hac"` with
   `hac_lags` periods is Driscoll and Kraay's (1998) covariance, robust to correlation across entities and over time;

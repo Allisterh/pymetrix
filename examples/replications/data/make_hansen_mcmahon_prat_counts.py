@@ -9,7 +9,8 @@ It needs the transcripts and FRED series that ``hansen_mcmahon_prat.fetch()`` do
 Sources: the FOMC meeting transcripts published by the Board of Governors of the Federal Reserve System
 (federalreserve.gov, FOMC historical materials); the monthly Economic Policy Uncertainty index of Baker, Bloom and
 Davis (2016), www.policyuncertainty.com, as FRED serves it (USEPUINDXM); the NBER recession indicator from FRED
-(USREC). How the counts are made is set out in examples/replications/hansen_mcmahon_prat.py.
+(USREC); for the number of members holding doctorates, the biographies on Federal Reserve History
+(www.federalreservehistory.org). How the counts are made is set out in examples/replications/hansen_mcmahon_prat.py.
 """
 
 import sys
@@ -25,7 +26,8 @@ def main() -> None:
     out = Path(__file__).with_name("hansen_mcmahon_prat_counts.csv")
     header = ("# Hansen, McMahon and Prat (2018): counts per FOMC member, meeting and round, rebuilt from the Federal\n"
               "# Reserve's transcripts; EPU is Baker, Bloom and Davis's index (policyuncertainty.com, via FRED USEPUINDXM),\n"
-              "# Recession the NBER indicator (FRED USREC). Made by make_hansen_mcmahon_prat_counts.py.\n")
+              "# Recession the NBER indicator (FRED USREC), PhDs the governors and presidents present with a doctorate\n"
+              "# (Federal Reserve History's biographies). Made by make_hansen_mcmahon_prat_counts.py.\n")
     out.write_text(header + frame.to_csv(index=False, lineterminator="\n", float_format="%.6g"), encoding="utf-8")
 
 
