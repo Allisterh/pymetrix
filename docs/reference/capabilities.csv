@@ -221,9 +221,9 @@ Panels & microeconometrics,cox_survival_curves,function,pymetrix,yes
 Panels & microeconometrics,cumulative_incidence,function,pymetrix,yes
 Panels & microeconometrics,duration_model,function,pymetrix,yes
 Panels & microeconometrics,FamaMacBeth,class,pymetrix,yes
-Panels & microeconometrics,FixedEffects,class,pymetrix,yes
 Panels & microeconometrics,FirstDifference,class,pymetrix,yes
 Panels & microeconometrics,FisherADF,class,tests registry (pymetrix),
+Panels & microeconometrics,FixedEffects,class,pymetrix,yes
 Panels & microeconometrics,Hadri,class,tests registry (pymetrix),
 Panels & microeconometrics,hausman_mcfadden,function,pymetrix,yes
 Panels & microeconometrics,Heckman,class,pymetrix,yes
@@ -451,6 +451,7 @@ Forecasting & forecast evaluation,Forecast,dialog,Forecast → Forecast…,
 Forecasting & forecast evaluation,MakeFanChart,dialog,Forecast → Fan chart…,
 Forecasting & forecast evaluation,MakeRound,dialog,Forecast → Make round…,
 Forecasting & forecast evaluation,PlotBacktests,dialog,Forecast → Plot forecasts and outturns…,
+Forecasting & forecast evaluation,QuantileHitTests,dialog,Forecast → Quantile hit tests…,
 Forecasting & forecast evaluation,RoundRevisions,dialog,Forecast → Revisions to a round…,
 Forecasting & forecast evaluation,RunBacktest,dialog,Forecast → Backtest…,
 Forecasting & forecast evaluation,SaveRound,dialog,Forecast → Save round…,

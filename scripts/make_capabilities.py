@@ -215,7 +215,7 @@ GROUPS: dict[str, Group] = {
                  "pymetrix.risk_scenarios"),
         commands=("AdjustRound", "RunBacktest", "CombineForecasts", "CompareBacktests",
                   "CompareManyForecasts", "CompareRounds", "ConditionalForecast", "Forecast", "MakeFanChart", "MakeRound", "RoundRevisions", "SaveRound", "ScoreRound",
-                  "SuperiorPredictiveAbility", "FitAtRisk", "BacktestAtRisk", "EvaluateEarlyWarning", "PlotBacktests",
+                  "SuperiorPredictiveAbility", "FitAtRisk", "BacktestAtRisk", "QuantileHitTests", "EvaluateEarlyWarning", "PlotBacktests",
                   "EvaluateProbabilityForecasts", "DensityCalibration", "BuildPartitions", "BuildGlobalIndex",
                   "AtRiskScenarios", "BenchmarkAtRisk"),
         examples=(Example("Forecast accuracy (RMSE, MAE, bias)", "forecast_accuracy", "topic:forecast-workflow"),
