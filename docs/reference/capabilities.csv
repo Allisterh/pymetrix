@@ -220,6 +220,7 @@ Panels & microeconometrics,cox_survival_curves,function,pymetrix,yes
 Panels & microeconometrics,cumulative_incidence,function,pymetrix,yes
 Panels & microeconometrics,duration_model,function,pymetrix,yes
 Panels & microeconometrics,FamaMacBeth,class,pymetrix,yes
+Panels & microeconometrics,FixedEffects,class,pymetrix,yes
 Panels & microeconometrics,FirstDifference,class,pymetrix,yes
 Panels & microeconometrics,FisherADF,class,tests registry (pymetrix),
 Panels & microeconometrics,Hadri,class,tests registry (pymetrix),

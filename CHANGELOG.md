@@ -21,6 +21,11 @@ Lags of 1 or more give the same results as before.
   and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
   each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
   published signs, two of them within 0.003.
+- **Fixed effects with Driscoll-Kraay standard errors.** `FixedEffects` (linearmodels' PanelOLS, in the
+  `[panel]` extra) estimates entity fixed effects, and time effects with `time_effects=True`. Its `cov="hac"` with
+  `hac_lags` periods is Driscoll and Kraay's (1998) covariance, robust to correlation across entities and over time;
+  clustering by entity, time or both is also offered. The coefficients equal those of OLS with `fe()` terms; the
+  standard errors match R's sandwich `vcovPL` and linearmodels.
 - **Johansen tests with centred seasonal dummies and a restricted constant.** `johansen(..., seasons=4,
   first_season=0, restricted_constant=True)` (and `Dataset.johansen`) include centred seasonal dummies and put the
   constant inside the cointegrating relations (case 2), with Osterwald-Lenum's (1992) Table 1* critical values for
