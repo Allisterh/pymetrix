@@ -159,6 +159,74 @@ standard columns, with what it does not say as `unknown` or NA.
   `save`) were held this way; a plugin's dialog could mark its own step, but its call typed as code ran on opening.
 
 
+- **Nowcast refreshes with frozen parameters** (#27). `nowcast_refresh(..., update_policy="frozen", fitted={"dfm":
+  fit, ...})` (or `update_policy = "frozen"` in the specification) holds each model's estimated parameters instead of
+  re-estimating it: a factor model's Kalman filter runs on the day's data with them, so its state and nowcast move
+  while its parameters do not. A fitted model that cannot hold its parameters, or one of another specification, is
+  refused. Each store row records the policy and the parameters' fingerprint, and the change not explained by the
+  news and revisions (`other`, as before) is split into `parameters` (re-estimation: today's parameters on the
+  previous day's data, less the stored nowcast) and `residual`; the provenance records each model's fingerprint and
+  estimation sample and the data's transformations. `FittedDynamicFactor.update`, and new `FittedBridge.update` and
+  `FittedMIDAS.update`, take `as_of=` (the data as known on a day) and `refit=True` (a fresh fit, the old one
+  unchanged); each fit has `parameter_fingerprint` and `update_policies`. The default (`"refit"`) and its numbers
+  are unchanged; stores gain four columns.
+
+- **Evidence behind heatmap cells and at-risk tails** (#29). `SurveillanceHeatmap.diagnostics(max_age=)` gives each
+  indicator cell's reading, the period it was observed in and its age, how it was filled (observed, aggregated,
+  repeated, published, carried forward), its effective sample and reference window, whether it is one-sided (uses
+  no later reading), and its status (available, stale beyond `max_age`, unavailable); `coverage(max_age=)` gives each
+  date's count and share of available series and the share of the composite's weight they carry.
+  `AtRisk.calibration(horizon, level=, tail=, backtest=)` and `tail_calibration(backtest, ...)` return a
+  `TailCalibration`: each forecast's hit and quantile loss, the hit rate with a Newey-West interval that allows for
+  overlapping horizons, Kupiec's test, and counts of rearranged (crossing) quantiles and poorly fitted
+  distributions, with the target's definition (point, average or change), horizon and outcome source kept; its
+  chart's numbers come from `plot_data("calibration")`. `AtRisk.backtest` rows gain `crossed`, `knot gap` and
+  `interquartile range`; the heatmap's values and the backtest's scores are unchanged.
+
+- **Forecast revisions split by groups of inputs** (#31). `pymetrix.revision_decomposition.decompose_revision(before,
+  after, evaluate=, groups=, order=, seed=)` reruns a forecast from the earlier inputs with the caller's groups of
+  inputs (new data, an assumption, a re-estimated model) replaced by the later ones a group at a time, and returns
+  each group's contribution, the residual against the later forecast, each rerun's status and the order; with
+  `shapley=True`, each group's average over every order. Changed inputs left out of every group are refused;
+  outputs whose labels or units differ, endpoints that the reruns do not reproduce, and infeasible (`feasible=`) or
+  failed mixtures are flagged, and a failed rerun's contribution is missing, never zero (the joint contribution of
+  the groups around it is reported). A `seed` gives every rerun the same draws.
+
+- **Simulated paths aggregated to fiscal years, with coverage** (issue #28). `aggregate_paths(paths, "Y-JUN",
+  {"deficit": "sum", "debt": "last"}, actual="2020Q4")` (or `Paths.aggregate`) aggregates each draw by the caller's
+  rules before quantiles are taken, and returns a `PathAggregation`: the aggregated `Paths` (draw labels kept) and a
+  coverage table of the quarters used, how many were actual and forecast, and whether each year is complete,
+  partial or unavailable. A partly covered year is refused by default (`partial="drop"` or `"keep"`), a missing
+  closing stock stays missing, a year boundary inside a quarter is refused, and `ratios=` divides two aggregated
+  series draw by draw. A recorded call. `Paths` keep the draw labels `Paths.from_draws` is given (`draw_labels`,
+  the columns of `frame()`), through `reconcile_paths`. When fixed series contradict a hard total, `reconcile`'s
+  error now names the rows that cannot all hold and the fixed series in them; it and the infeasible-bounds error
+  carry a `code` and `details`.
+
+- **Inspecting IRIS and Dynare files without running them** (pymetrix-macro, issue #30). `inspect_model_file(path)`
+  returns a `ModelFileInspection`: each name's role (endogenous, shock, measurement shock, parameter, exogenous,
+  reported), its spelling, description and line; the equations by block with their lines; what each measurement
+  variable measures; Dynare's commands, listed and not run; and diagnostics with a stable code, a severity, a message,
+  a line and a symbol (unknown sections and statements, unresolved names, names declared twice, equation counts). It
+  shares `read_iris`'s and `read_mod`'s parsing, evaluates and solves nothing, changes no file and records nothing;
+  `compare(model)` checks the mapping against the model a reader built.
+
+- **Reverse stress tests and bounded feedback** (issue #32). `reverse_stress(evaluate, target=, instruments=,
+  bounds=, metric=, starts=)` finds the least severe shocks (a weighted norm, a Mahalanobis distance or a function of
+  your own; a severity, not a probability) with which any model's outcome reaches an adverse target, from several
+  starts, reporting every start's result, the bounds that bind, and whether the target was found, is unreachable
+  within the bounds (with the closest outcome) or could not be settled numerically. `iterate_feedback(step, initial,
+  damping=, tol=, max_iter=)` iterates second-round effects to a fixed point with a residual trace, marking a run that
+  stops at the limit as not converged; `feedback=False` gives the first round only. Both are recorded calls.
+
+- **Tail forecasts on a panel against simpler baselines** (issue #33). `evaluate_tail_models(data, outcome,
+  regressors, origins=, horizons=, level=, penalties=, release_lags=)` scores the historical quantile, the pooled
+  historical quantile, country-by-country quantile regressions and the pooled fixed-effects regression at each
+  pooling strength from past-only rolling origins, on the cells every model forecast (the rest counted by reason),
+  with moving-block bootstrap bands, hit rates, a decision against the reference and joint breaches across
+  countries. `joint_tail_frequencies(draws, thresholds)` gives marginal and joint breach frequencies of joint draws.
+  A benchmark on simulated panels (`benchmarks/tail_models.py`) adopts no new estimator.
+
 ### Fixed
 
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded

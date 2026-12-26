@@ -2263,6 +2263,26 @@ paths = Paths.from_draws({"total": d_total, "A": d_a, "AA": d_aa, "AB": d_ab, "B
 coherent = reconcile_paths(paths, c, covariance="shrink", fixed="total")   # the total's draws kept
 ```
 
+**Fiscal years and other aggregates of paths.** `aggregate_paths(paths, "Y-JUN", rules)` (or `paths.aggregate(...)`)
+aggregates each draw to a lower frequency before anything is summarised, so its quantiles are of annual values, not
+sums of quarterly quantiles. The rules are yours: `"sum"` for a flow, `"average"` for a rate or index, `"last"` for a
+closing stock, `"first"` for an opening one. The coverage table (`agg.coverage`, `agg.to_frame("coverage")`) gives, for
+each series and year, the quarters that made it, how many were needed, how many were actual and how many forecast
+(`actual=` the last actual quarter) and a status: complete, actual, forecast, mixed, partial, unavailable. A year the
+paths cover only in part is refused unless `partial="drop"` (left out) or `partial="keep"` (kept as missing); a value
+missing within the paths (a closing debt not yet known) leaves that draw's year missing, never filled from an earlier
+quarter; a year boundary inside a quarter (a year ending in February from calendar quarters) is refused. Draw labels
+given to `Paths.from_draws` are kept. When fixed series cannot meet a hard total, `reconcile` names the rows that
+cannot all hold and the fixed series in them, and an infeasible bound by its series, side and periods; both errors
+carry a `code` and `details` for a program to read.
+
+```python
+agg = aggregate_paths(coherent, "Y-JUN", {"revenue": "sum", "spending": "sum", "debt": "last"}, actual="2025Q4",
+                      ratios={"debt to revenue": ("debt", "revenue")})
+agg.coverage                         # by series and fiscal year: quarters used, actual, forecast, status
+agg.quantiles([0.05, 0.5, 0.95])     # of each draw's fiscal-year value
+```
+
 **Joint estimation.** `JointDisaggregation` estimates the components together (Di Fonzo 1990; Proietti 2011): each
 is `y_i = X_i b_i + u_i`, the residuals correlated across components (`Sigma`) with a common time process
 (`fernandez`, Proietti's seemingly unrelated random walks; `chow-lin`, AR(1) with one rho; `white-noise`, Di Fonzo's
@@ -4040,6 +4060,75 @@ tf_interval(eq, card, "educ", ["nearc4"], cov="white")   # without a fit: F 36.9
   conditional LR, a test or the set, or the tF interval, "as fitted" covariance by default); LP-IV's
   `weak_iv_robust()` table and tab, a set (and, with one instrument, a tF interval) at each horizon.
 
+## Reverse stress tests and feedback
+
+A reverse stress test finds the least severe shocks that bring an outcome to an adverse level. `evaluate` is any
+model, written as a function from shocks by name to one number; the rules particular to an institution stay in it.
+
+```python
+def loss(shocks):                                    # your model: shocks in, an outcome out
+    return bank_loss(shocks["gdp"], shocks["rates"])
+
+rs = reverse_stress(loss, threshold=-5.0, instruments=["gdp", "rates"], bounds={"rates": (0, 3)}, starts=8, seed=1)
+rs.status                    # "found", "unreachable" (not within the bounds) or "failed" (a numerical problem)
+rs.shocks, rs.outcome        # the least severe shocks found, and the outcome they give
+rs.binding                   # the bounds the solution sits on: (("rates", "upper"),)
+rs.starts_table              # every start: where it ended, its severity and outcome, whether it reached the threshold
+```
+
+`side` is `"below"` (the outcome at most the threshold, the default), `"above"` or `"equal"`. Severity is the weighted
+sum of squared moves from `baseline` (`metric="norm"`, `weights=`), the moves' Mahalanobis distance under
+`covariance` (`metric="mahalanobis"`: the plausibility ranking of Breuer and others, 2009), or a function of the
+shocks. **A severity is not a probability**: it ranks scenarios, and says nothing of how likely the outcome is. The
+search is local: each start is solved by SLSQP and the least severe solution that reaches the threshold is reported,
+with how many starts found it; it is never called the global optimum. When no start reaches the threshold, the outcome
+is pushed as far towards it as the bounds allow: if it still falls short the status is `"unreachable"`, with the
+closest outcome; if that push fails the status is `"failed"`, with the optimiser's messages.
+
+**Feedback.** `iterate_feedback(step, initial, damping=0.5, tol=1e-8, max_iter=200)` iterates
+`x = (1 - damping) * step(x) + damping * x` (a number, an array, a `{name: value}` mapping or a Series) to its fixed
+point, keeping the largest change at each round in `trace`. A run that reaches `max_iter`, or whose state stops being
+finite, is marked not converged (`converged`, `status`, `message`) and keeps the state it reached; `feedback=False` is
+the first round only, `step(initial)`. Put the iteration inside `evaluate` and the baseline and the stressed outcome
+follow the same rule:
+
+```python
+def loss(shocks, feedback=True):
+    first = -2.0 * shocks["gdp"]                                           # the first-round loss
+    return iterate_feedback(lambda x: first + 0.5 * x, 0.0, feedback=feedback).state
+
+reverse_stress(loss, threshold=-4.0, instruments=["gdp"]).shocks              # gdp 1.0: the loss doubles with feedback
+reverse_stress(lambda s: loss(s, False), threshold=-4.0, instruments=["gdp"]).shocks   # gdp 2.0: first round only
+```
+
+## Tail forecasts on a panel against simpler baselines
+
+Before a pooled or conditional tail model replaces a simpler one, score both the way a forecaster would meet them:
+from rolling origins, on data known at each origin. `evaluate_tail_models` does this for a panel at one quantile:
+
+```python
+from pymetrix import evaluate_tail_models
+
+ev = evaluate_tail_models(panel, "g", ["fci"], origins=("2004Q1", "2018Q4"), horizons=(1, 4), level=0.05,
+                          penalties=(1, 10), release_lags={"c7": 1}, min_obs=20)
+ev.decision()      # each model against the historical quantile: "improves" only if the band is below zero
+ev.coverage()      # hit rates and Kupiec's test
+ev.exclusions      # the cells left out, by country and reason (no outcome, too little history, ...)
+ev.joint("pooled") # how often several countries breached together, against independence
+```
+
+The models are the historical quantile (the reference), the pooled historical quantile, a quantile regression per
+country, and the pooled regression with country fixed effects at each pooling strength (`penalties`, an L1 penalty on
+the fixed effects). Every model is re-estimated at each origin on the targets observed by then; a country that
+publishes late (`release_lags`) conditions on older data, and a country that starts late enters once it has
+`min_obs` past targets. Only cells every model forecast are scored, and the bands come from a moving-block bootstrap
+of the origins. `benchmarks/tail_models.py` runs it on three simulated panels; the results, and why no new estimator
+was adopted, are in [docs/design/tail-model-benchmark.md](design/tail-model-benchmark.md).
+
+Several series' marginal tail quantiles do not make a joint scenario with the same probability. Given joint draws,
+`joint_tail_frequencies(draws, {"gdp": -2, "credit": -5})` reports each series' breach frequency, the frequency of
+all breaching together and what independence would give.
+
 ## Estimation by simulation
 
 ```python
@@ -5109,6 +5198,22 @@ before it. A file with reporting equations and no measurement equations gets a m
 form until measurement equations are given). Parameter descriptions become the model's parameter metadata
 (`qpm.model.spec("b1").label`), and those of `std_<shock>` the labels of the shock sizes (`sd_<shock>`).
 **Model → Import → IRIS file…** in the app.
+
+**Inspecting a file before reading it.** `inspect_model_file(path)` (pymetrix-macro; IRIS `.model` or Dynare `.mod`,
+or the text with `dialect=`) reads what a file declares without evaluating, solving or running anything: `symbols`
+(each name's role, spelling, description and line), `equations` by block with their lines, `mapping()` (endogenous
+variables, shocks, measurement shocks, parameters, exogenous variables, and each observable with the model
+variables it measures), Dynare's `commands` (listed, never run) and `diagnostics` (a stable code, a severity, a
+message, the line and the symbol: unknown sections or statements, unresolved names, names declared twice, equation
+counts, measurement variables with no equation). It uses `read_iris`'s and `read_mod`'s own parsing, and
+`compare(model)` checks its mapping against what the reader built. The file is not changed and nothing is recorded.
+
+```python
+report = inspect_model_file("qpm.model")
+report.ok, report.mapping()["observables"]       # {"obs_l_gdp": ["l_gdp"], ...}
+report.diagnostics                               # code, severity, message, line, symbol
+report.compare(read_iris("qpm.model"))           # [] when the mapping is the model's
+```
 
 ## Systems of equations
 

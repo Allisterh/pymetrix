@@ -158,7 +158,7 @@ All runs used `-p no:xdist` and `QT_QPA_PLATFORM=offscreen`.
 
 ## Where #28, #30, #32 and #33 should adopt these codes later
 
-None of these is on `main` yet, so nothing was changed for them on this branch.
+These landed on `main` (through integrate/a32-4) while this PR was open and are merged into this branch unchanged; adopting the codes in them is still a later pass.
 
 - **#28, path aggregation** (`paths.aggregate` / `reconcile_paths`): an incomplete flow year (`partial="raise"`),
   a fiscal boundary inside a quarter, and fixed components that exceed a hard total should raise with codes

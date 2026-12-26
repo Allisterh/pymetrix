@@ -1232,6 +1232,62 @@ add_topic("fan-charts", "Fan charts and the balance of risks", """
           "Wallis, K. F. (1999). Asymmetric density forecasts of inflation and the Bank of England's fan chart. National Institute Economic Review 167, 106-112.",
           "Wallis, K. F. (2004). An assessment of Bank of England and National Institute inflation forecast uncertainties. National Institute Economic Review 189, 64-71."),
           ("forecast-workflow", "at-risk"))
+add_topic("reverse-stress", "Reverse stress tests and feedback", """
+    A stress test asks what an adverse scenario does; a reverse stress test asks which scenario does a given amount
+    of harm. reverse_stress(evaluate, threshold=-5, instruments=["gdp", "rates"]) takes any model as a function from
+    shocks by name to one outcome (a loss, a capital ratio, growth at risk) and finds the least severe shocks with which
+    the outcome reaches the threshold: at most it (side="below"), at least it ("above") or equal to it ("equal"), within
+    bounds={"rates": (0, 3)}. Severity is the weighted sum of squared moves from the baseline (metric="norm",
+    weights=), the moves' Mahalanobis distance under a covariance (metric="mahalanobis", the plausibility measure of
+    Breuer and others), or a function of your own. A severity ranks scenarios; it is not the probability of the
+    adverse outcome, and nothing here reports one.
+
+    The search is local. Each start (the baseline, then random points within the bounds with starts=8, or starting
+    shocks you list) is solved by sequential quadratic programming; the least severe solution that reaches the target
+    is reported, with every start's result in starts_table, and the summary says how many starts found it and that
+    it is not shown to be the global optimum. binding names the bounds the solution sits on. When no start reaches the
+    target, the outcome is pushed as far towards it as the bounds allow: if it still falls short, the status is
+    "unreachable", with the closest outcome found; if that push fails (the outcome is not a finite number, the
+    optimiser does not converge), the status is "failed", a numerical problem rather than a finding.
+
+    Second-round effects that another model supplies (a bank's losses cutting credit, cutting growth, raising
+    losses) are a fixed point: iterate_feedback(step, initial, damping=0.5, tol=1e-8, max_iter=200) repeats
+    x = (1 - damping) step(x) + damping x until the largest change is below tol, keeping the change at each round in
+    trace. A run that reaches max_iter, or whose state stops being finite, is marked not converged and keeps the
+    state it reached. feedback=False gives the first round only, step(initial). An evaluate that runs the
+    iteration inside it gives the baseline and the stressed outcome by the same rule: reverse_stress evaluates the
+    baseline with the same function. Rules particular to an institution (which losses feed back, and how) stay in the
+    step you write.
+    """, ("Breuer, T., Jandacka, M., Rheinberger, K. and Summer, M. (2009). How to find plausible, severe, and useful stress scenarios. International Journal of Central Banking 5(3), 205-224.",
+          "Kraft, D. (1988). A software package for sequential quadratic programming. DFVLR-FB 88-28, Deutsche Forschungs- und Versuchsanstalt fur Luft- und Raumfahrt."),
+          ("at-risk", "fan-charts"))
+add_topic("tail-model-evaluation", "Tail forecasts on a panel against simpler baselines", """
+    Whether a tail model earns its place is a forecasting question: does it beat a simpler one from origins where only
+    the past was known? evaluate_tail_models(data, "g", ["fci"], origins=("2004Q1", "2018Q4"), horizons=(1, 4),
+    level=0.05, penalties=(1, 10)) answers it for a panel. At each origin and horizon it fits, on the targets known by
+    then, the historical quantile (each country's past outcomes), the pooled historical quantile, a quantile regression
+    per country and the pooled regression with a fixed effect per country (no penalty, then each penalty: the pooling
+    strength, an L1 penalty on the fixed effects), and forecasts each country's quantile. release_lags={"c7": 1}
+    makes a country that publishes late condition on its data of that many periods before; a country with fewer than
+    min_obs past targets, no outcome or a missing regressor is left out of that cell and counted by reason in
+    exclusions, so that every model is scored on the same cells.
+
+    losses() gives each model's mean quantile (pinball) loss and its difference from the reference (reference=, the
+    historical quantile by default) with a 90% band from a moving-block bootstrap of the origins, which keeps every
+    country of an origin together; decision() says a model "improves" only when the whole band is below zero, and
+    otherwise keeps the reference. coverage() gives hit rates with Kupiec's test, by_entity() the losses country by
+    country, pooling() the country and pooled models side by side, and joint(model) how often at least k countries
+    breached together, against what independent breaches would give.
+
+    A set of marginal tail quantiles is not a joint scenario: two series at their 5% quantiles together can be far
+    rarer, or far less rare, than 5%. joint_tail_frequencies(draws, {"gdp": -2, "credit": -5}) counts, in joint draws
+    of several variables (a simulation's paths, a scenario density's draws), how often each breaches its threshold,
+    how often all do, and the product of the marginal frequencies for comparison; levels={"gdp": 0.05} uses each
+    series' own quantile instead.
+    """, ("Koenker, R. (2004). Quantile regression for longitudinal data. Journal of Multivariate Analysis 91(1), 74-89.",
+          "Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. Journal of Derivatives 3(2), 73-84.",
+          "Kunsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. Annals of Statistics 17(3), 1217-1241."),
+          ("at-risk", "density-evaluation", "reverse-stress"))
 add_topic("density-evaluation", "Evaluating density forecasts", """
     A density forecast says how likely each outcome is, not just which is most likely.
     Judging it needs a backtest (Forecast → Evaluate → Backtest…) of a model whose
@@ -1525,6 +1581,17 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     draw (Paths.from_draws wraps draws made elsewhere). shrinkage_covariance(errors) is
     MinT(Shrink)'s covariance of forecast errors (Wickramasuriya, Athanasopoulos and
     Hyndman 2019): with it, reconcile is minimum-trace reconciliation.
+
+    aggregate_paths(paths, "Y-JUN", {"deficit": "sum", "debt": "last"}, actual="2020Q4")
+    (or paths.aggregate(...)) turns quarterly draws into fiscal or calendar years draw by
+    draw, by the rules you give (a flow sums, a closing stock is its last quarter), so the
+    quantiles are of the annual values. Its coverage table says, for each series and year,
+    which quarters made it, how many were actual and how many forecast, and whether the
+    year is complete. A year the paths only partly cover is refused unless partial="drop"
+    or "keep"; a missing closing stock stays missing; a year boundary inside a quarter is
+    refused. ratios={"debt ratio": ("debt", "gdp")} divides two annual series draw by draw.
+    When fixed series contradict a hard total, the error names the rows that cannot all
+    hold and the fixed series in them (its code and details say the same as data).
 
     JointDisaggregation(["cons ~ retail", "inv ~ capgoods", "gov ~ 1"], identity="gdp =
     cons + inv + gov").fit(annual, quarterly) estimates the components together (Di Fonzo

@@ -46,6 +46,7 @@ class Paths:
     notes: tuple[str, ...] = ()
     provenance: Any = None
     indicators: tuple[str, ...] = ()  # the imputation model's indicator series (for Rubin's rules in ``propagate``)
+    draw_labels: tuple[Any, ...] = ()  # each draw's label, as given (``from_draws`` with DataFrames); empty: numbered
 
     def __post_init__(self) -> None:
         values = np.atleast_2d(np.asarray(self.values, dtype=float))
@@ -57,6 +58,9 @@ class Paths:
         object.__setattr__(self, "index", pd.PeriodIndex(self.index))
         object.__setattr__(self, "point", np.asarray(self.point, dtype=float).ravel())
         object.__setattr__(self, "indicators", tuple(self.indicators))
+        object.__setattr__(self, "draw_labels", tuple(self.draw_labels))
+        if self.draw_labels and len(self.draw_labels) != values.shape[0]:
+            raise SpecificationError(f"give one label per draw ({values.shape[0]}), not {len(self.draw_labels)}")
 
     @classmethod
     def from_draws(cls, draws: Any, index: Any = None, *, point: Any = None, seed: int | None = None, source: str = "") -> Paths:
@@ -70,8 +74,9 @@ class Paths:
         one's columns (periods) and rows (draw labels) are put in the order of ``index`` and of the first
         DataFrame's rows, so a frame whose rows or columns come in another order is lined up rather than paired
         by position. Every frame must have the same periods and the same draw labels, each once; otherwise the
-        series and the axis that differ are named. A labelled ``point`` (a Series by period) is lined up the same
-        way. The inputs are not changed."""
+        series and the axis that differ are named. The draw labels are kept (``draw_labels``, the columns of
+        ``frame``), through ``reconcile_paths`` and ``aggregate``. A labelled ``point`` (a Series by period) is lined
+        up the same way. The inputs are not changed."""
         if not isinstance(draws, dict) or not draws:
             raise SpecificationError("draws is {series: draws by periods}")
         names = list(draws)
@@ -81,8 +86,10 @@ class Paths:
             raise SpecificationError(
                 f"give the draws all as DataFrames (matched by their labels) or all as arrays (taken by position), "
                 f"not both: {mixed} {'is an array' if mixed.count(',') == 0 else 'are arrays'}")
+        labels: tuple[Any, ...] = ()
         if all(frames):
             first = draws[names[0]]
+            labels = tuple(first.index)
             index = _periods(first.columns, names[0]) if index is None else pd.PeriodIndex(index)
             rows = first.index
             blocks = [_aligned(draws[n], n, index, rows) for n in names]
@@ -104,7 +111,7 @@ class Paths:
             centre = np.concatenate([_point(point[n], n, index) for n in names])
             if centre.size != values.shape[1]:
                 raise SpecificationError("point has a value per series and period")
-        return cls(values, tuple(names), index, centre, seed, (), source or "draws")
+        return cls(values, tuple(names), index, centre, seed, (), source or "draws", draw_labels=labels)
 
     @property
     def draws(self) -> int:
@@ -121,9 +128,22 @@ class Paths:
         j = self.names.index(name)
         return self.values[:, j * n : (j + 1) * n]
 
+    @property
+    def labels(self) -> list[Any]:
+        """Each draw's label: those given (``draw_labels``), or "draw 1", "draw 2", ..."""
+        return list(self.draw_labels) if self.draw_labels else [f"draw {i + 1}" for i in range(self.draws)]
+
     def frame(self, name: str | None = None) -> pd.DataFrame:
-        """One series' draws: a column per draw, a row per period (the only series when there is one)."""
-        return pd.DataFrame(self._block(name).T, index=self.index, columns=[f"draw {i + 1}" for i in range(self.draws)])
+        """One series' draws: a column per draw (by its label), a row per period (the only series when there is one)."""
+        return pd.DataFrame(self._block(name).T, index=self.index, columns=self.labels)
+
+    def aggregate(self, freq: str, rules: Any, *, partial: str = "raise", actual: Any = None,
+                  ratios: Any = None) -> Any:
+        """Each draw aggregated to ``freq`` (a fiscal year "Y-JUN", calendar years "Y", quarters "Q"), by the
+        caller's ``rules``, with a coverage table: see ``pymetrix.path_aggregation.aggregate_paths``."""
+        from .path_aggregation import aggregate_paths
+
+        return aggregate_paths(self, freq, rules, partial=partial, actual=actual, ratios=ratios)
 
     def mean(self) -> pd.DataFrame:
         """The draws' mean, by period and series."""

@@ -59,6 +59,7 @@ Data & connectors,SetSample,dialog,Data → Set active sample…,
 Data & connectors,Slice,dialog,Data → One entity or period…,
 Data & connectors,ToLong,dialog,Data → Wide to panel…,
 Data & connectors,ToWide,dialog,Data → Panel to wide…,
+Transformations & seasonal adjustment,aggregate_paths,function,pymetrix,yes
 Transformations & seasonal adjustment,aggregation_matrix,function,pymetrix,
 Transformations & seasonal adjustment,apply_tcodes,function,pymetrix,
 Transformations & seasonal adjustment,average_disaggregations,function,pymetrix,
@@ -419,14 +420,18 @@ Forecasting & forecast evaluation,classification_table,function,pymetrix,yes
 Forecasting & forecast evaluation,combine_forecasts,function,pymetrix,yes
 Forecasting & forecast evaluation,diebold_mariano,function,pymetrix,yes
 Forecasting & forecast evaluation,early_warning,function,pymetrix,yes
+Forecasting & forecast evaluation,evaluate_tail_models,function,pymetrix,yes
 Forecasting & forecast evaluation,event_windows,function,pymetrix,yes
 Forecasting & forecast evaluation,fan_chart,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_accuracy,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_confidence_set,function,pymetrix,yes
 Forecasting & forecast evaluation,ForecastStore,class,pymetrix,
 Forecasting & forecast evaluation,global_index,function,pymetrix,yes
+Forecasting & forecast evaluation,iterate_feedback,function,pymetrix,yes
+Forecasting & forecast evaluation,joint_tail_frequencies,function,pymetrix,yes
 Forecasting & forecast evaluation,model_confidence_set,function,pymetrix,yes
 Forecasting & forecast evaluation,partitions,function,pymetrix,yes
+Forecasting & forecast evaluation,reverse_stress,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_analysis,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_compare,function,pymetrix,yes
 Forecasting & forecast evaluation,roc_test,function,pymetrix,yes
