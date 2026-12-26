@@ -30,6 +30,14 @@ Lags of 1 or more give the same results as before.
   they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
+- **Compile → Write SDMX…** (pymetrix-official-stats, with its `[sdmx]` extra): a compiled price index, or a dataset
+  with a column per code, written as SDMX-CSV 1.0 or 2.0 or SDMX-ML 2.1 or 3.0 for transmission, from a dialog. It
+  takes the office's own structure message (the data structure and its code lists; nothing is made up), the
+  dimension the table's codes belong to, the other dimensions' fixed values and any codes to recode, and checks the
+  data against the structure first (codes, mandatory values, numbers, periods against the frequency, duplicate keys):
+  each problem is listed and nothing is written until it is fixed. The step is recorded as `write_sdmx_file(...)`,
+  and a saved project keeps it without writing the file on opening, as other exports. Without pysdmx installed, the
+  dialog says how to get the extra.
 
 ### Fixed
 

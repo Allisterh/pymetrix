@@ -948,12 +948,15 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Official statistics (plugin)
 
-- **SDMX output** (`pymetrix_official_stats.sdmx`, the `[sdmx]` extra) is in code only: no dialog or menu writes
-  SDMX yet. It needs the office's own data structure and code lists as a structure message (it never invents one),
-  takes one code dimension from a compiled table with the others fixed (`sdmx_frame`), and checks codes against their
-  code lists, mandatory values, numbers, periods against the frequency and duplicate keys, but not content
-  constraints. It writes SDMX-CSV 1.0 and 2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no
-  upload to a registry. Core pymetrix reads SDMX and writes none.
+- **SDMX output** (`pymetrix_official_stats.sdmx`, the `[sdmx]` extra; Compile → Write SDMX…) needs the office's
+  own data structure and code lists as a structure message (it never invents one), takes one code dimension from a
+  compiled table with the others fixed (`sdmx_frame`), and checks codes against their code lists, mandatory values,
+  numbers, periods against the frequency and duplicate keys, but not content constraints. It writes SDMX-CSV 1.0 and
+  2.0 and SDMX-ML 2.1 and 3.0 (not SDMX-JSON), to a file, with no upload to a registry. The dialog writes one table
+  with the same fixed values and attributes for every observation (no observation status or per-code attributes);
+  for those, build the long table in Python and call `validate` and `write_sdmx`. A recorded `write_sdmx_file(...)`
+  typed as code is not held when a project opens, as the dialog's step is (plugins cannot add to core's list of
+  writing calls). Core pymetrix reads SDMX and writes none.
 
 ## Mixed-frequency estimation (plugin)
 
