@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -109,6 +110,7 @@ def _source_cautions(session: Session, names: list[str]) -> list[str]:
     return list(found(names)) if found is not None else []
 
 
+@positional()
 @command(menu="File/Export report...")
 @dataclass(frozen=True)
 class ExportReport(Command):
@@ -123,6 +125,7 @@ class ExportReport(Command):
     result from a plugin, such as the lab book's count of the specifications tried. Word reports need python-docx
     (pip install "pymetrix[report]").
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ("reports",)
     writes_files: ClassVar[bool] = True  # the report's file: never written while a project opens

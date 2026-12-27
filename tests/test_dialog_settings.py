@@ -165,9 +165,9 @@ def test_template_shock_sizes_and_report_settings(tmp_path, ts):
     assert template.shock_sd["ey"] == 0.25
     session.run(FitEquation("y ~ x"))
     path = tmp_path / "r.md"
-    session.run(ExportReport("fit", str(path), date="2001-02-03", figure_width=4.0))
+    session.run(ExportReport("fit", path=str(path), date="2001-02-03", figure_width=4.0))
     assert "2001-02-03" in path.read_text()
-    assert "date='2001-02-03', figure_size=(4.0, None)" in ExportReport("fit", "r.md", date="2001-02-03", figure_width=4.0).to_code()
+    assert "date='2001-02-03', figure_size=(4.0, None)" in ExportReport("fit", path="r.md", date="2001-02-03", figure_width=4.0).to_code()
     assert "fit" in session.of_type("Reportable") and "data" in session.of_type("Reportable")
 
 

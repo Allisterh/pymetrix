@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .._api import api
+from .._positional import positional
 from .._calendar import calendar_grid
 from ..errors import DataError, NotFoundError
 from ..expr import ExpressionError, evaluate, parse_expression
@@ -1308,6 +1309,7 @@ class Dataset:
         axes = tuple(t if t is not None and b == t.name else EntityAxis(b) for b in by)
         return Dataset(out, axes, self._static(), meta=self.meta)
 
+    @positional(3)
     @api("pymetrix:dataset.pivot")
     def pivot(self, rows: str | Sequence[str], columns: str | Sequence[str] | None = None,
               values: str | Sequence[str] | None = None, agg: str | Sequence[str] | Mapping[str, str] = "mean",
@@ -1934,6 +1936,7 @@ class Dataset:
             raise DataError("gaps is 'refuse' or 'last'")
         return apply(self, list(names) if not isinstance(names, str) else names, method, derived, gaps)
 
+    @positional(2)
     @api("pymetrix:dataset.seasonal_adjust")
     def seasonal_adjust(self, names: str | Sequence[str], method: Any = None, derived: bool = True) -> Dataset:
         """Add ``{name}_sa`` (seasonally adjusted) and ``{name}_seasonal`` (the seasonal factor, or
@@ -1987,8 +1990,8 @@ class Dataset:
         dummies; ``restricted_constant``: the constant inside the relations (case 2). See ``pymetrix.johansen``."""
         from ..vecm import johansen
 
-        return johansen(self, variables, lags, det_order, signif, span, seasons=seasons, first_season=first_season,
-                        restricted_constant=restricted_constant)
+        return johansen(self, variables, lags=lags, det_order=det_order, signif=signif, span=span, seasons=seasons,
+                        first_season=first_season, restricted_constant=restricted_constant)
 
     @api()
     def test(self, name: str, *args: Any, **opts: Any) -> TestResult:
@@ -2001,6 +2004,7 @@ class Dataset:
 
         return available_tests(self)
 
+    @positional(2)
     @api("pymetrix:dataset.plot")
     def plot(self, names: str | Sequence[str] | None = None, kind: str = "line", layout: str = "one", span: Span | None = None,
              entity: Any = None, title: str = "", stacked: bool = False, right: str | Sequence[str] = (),

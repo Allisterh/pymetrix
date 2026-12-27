@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from ..errors import SpecificationError
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -17,6 +18,7 @@ _PENALTY_METHODS = ("chow-lin", "fernandez", "litterman")
 _SOFT_METHODS = ("chow-lin", "fernandez", "litterman", "denton", "denton-additive")  # min-RSS: exact constraints only
 
 
+@positional()
 @command(menu="Data/Temporal disaggregation...")
 @dataclass(frozen=True)
 class Disaggregate(Command):
@@ -42,6 +44,7 @@ class Disaggregate(Command):
     end (low-frequency periods) replace both. The result's provenance records the periods used, and Add to the
     high-frequency data writes only those periods.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("temporal-disaggregation",)
 
@@ -145,7 +148,7 @@ class Disaggregate(Command):
         # the dialog's conversion is always written (sum by default, as before December 2026, when the library's default
         # became the series' measure); an aggregation matrix replaces it
         conversion = None if (self.aggregation or self.aggregation_file) else self.conversion
-        return TemporalDisaggregation(self.formula, self.method, conversion, **extra)
+        return TemporalDisaggregation(self.formula, method=self.method, conversion=conversion, **extra)
 
     def _span(self) -> tuple[str | None, str | None] | None:
         """The explicit estimation span (Estimation start and end), or None: the data's active samples."""
@@ -203,6 +206,7 @@ class Disaggregate(Command):
         return "\n".join(lines)
 
 
+@positional()
 @command(menu="Data/Reconcile components...")
 @dataclass(frozen=True)
 class Reconcile(Command):
@@ -216,6 +220,7 @@ class Reconcile(Command):
     after benchmarking each component by Denton); weighted spreads it in proportion to the components' weights, whatever their levels and signs.
     The summary lists the size of each component's adjustment and the gaps before and after.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("temporal-disaggregation",)
 

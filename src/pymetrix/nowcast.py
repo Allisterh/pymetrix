@@ -35,6 +35,7 @@ from .data.sample import active_frame, history_frame  # noqa: F401  (the mixed-f
 from .errors import NotFoundError, SpecificationError
 from .forms import Widget
 from .output import Table
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -1019,6 +1020,7 @@ def _z_text(coverage: float) -> str:
 # bridge equations
 
 
+@positional()
 @dataclass(frozen=True)
 class Bridge:
     """A bridge equation: a quarterly series on monthly indicators averaged to quarters (Baffigi, Golinelli and
@@ -1039,6 +1041,7 @@ class Bridge:
     release depends on which others are out, so the order-free (Shapley) split of the news differs from the split in
     the order published.
     """
+    maturity: ClassVar[str] = "beta"
 
     formula: str
     how: str = "mean"
@@ -1390,6 +1393,7 @@ class FittedBridge:
 # dynamic factor model, mixed frequency
 
 
+@positional()
 @dataclass(frozen=True)
 class DynamicFactor:
     """A dynamic factor model of monthly and quarterly series (Banbura and Modugno 2014; quarterly series as in
@@ -1448,6 +1452,7 @@ class DynamicFactor:
     the series' median, after the mask, are set to missing too. What was removed is in ``masked``, the summary and
     the provenance. The same masks and rule apply to the data given to ``update``.
     """
+    maturity: ClassVar[str] = "beta"
 
     monthly: tuple[str, ...]
     quarterly: tuple[str, ...] = ()

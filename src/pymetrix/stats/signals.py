@@ -57,6 +57,7 @@ from pymetrix._lazy import stats as sps
 from .._api import api
 from ..errors import SpecificationError
 from .base import TestResult
+from .._maturity import maturity
 
 if TYPE_CHECKING:
     from ..figures import Figure
@@ -381,6 +382,7 @@ def _auto(s: np.ndarray, y: np.ndarray, direction: str) -> str:
     return "above" if _auc(s, y) >= 0.5 else "below"
 
 
+@maturity("beta")
 @api("pymetrix:classification_table")
 def classification_table(scores: Any, outcomes: Any, threshold: float = 0.5, direction: Literal["above", "below"] = "above",
                          alpha: float = 0.05, mu: float = 0.5, loss: Literal["sarlin", "alessi_detken"] = "sarlin", data: Any = None) -> ClassificationTable:
@@ -679,6 +681,7 @@ def _entities_of(frame: pd.DataFrame, entities: Any) -> np.ndarray:
     return labels.astype(str)
 
 
+@maturity("beta")
 @api("pymetrix:choose_threshold")
 def choose_threshold(scores: Any, outcomes: Any, direction: Literal["above", "below", "auto"] = "above",
                      criterion: Literal["usefulness", "youden", "noise_to_signal"] = "usefulness", mu: float = 0.5,
@@ -1007,6 +1010,7 @@ def _roc(s: np.ndarray, y: np.ndarray, index: pd.Index, alpha: float, method: st
                        part, band, boot, resample if method == "bootstrap" else "")
 
 
+@maturity("beta")
 @api("pymetrix:roc_analysis")
 def roc_analysis(scores: Any, outcomes: Any, direction: Literal["above", "below", "auto"] = "above", alpha: float = 0.05,
                  method: Literal["delong", "bootstrap"] = "delong", draws: int = 2000, seed: int = 0,
@@ -1053,6 +1057,7 @@ def _boot_areas(signed: Sequence[np.ndarray], y: np.ndarray, rng: tuple[float, f
     return np.array([[_area(s[r], y[r], rng) for s in signed] for r in _resamples(y, "stratified", int(draws), int(seed), None, None)])
 
 
+@maturity("beta")
 @api("pymetrix:roc_test")
 def roc_test(scores1: Any, scores2: Any, outcomes: Any, outcomes2: Any = None, method: Literal["delong", "bootstrap"] = "delong",
              direction: Literal["above", "below", "auto"] = "above", draws: int = 2000, seed: int = 0, partial: Any = None,
@@ -1160,6 +1165,7 @@ def _holm(p: Sequence[float]) -> list[float]:
     return adjusted.tolist()
 
 
+@maturity("beta")
 @api("pymetrix:roc_compare")
 def roc_compare(scores: Any, outcomes: Any, reference: str | None = None, contrast: Any = None,
                 direction: Literal["above", "below", "auto"] = "above", method: Literal["delong", "bootstrap"] = "delong",
@@ -1335,6 +1341,7 @@ def _regular(e: pd.Series) -> tuple[pd.Series, pd.Index]:
     return e, idx
 
 
+@maturity("beta")
 @api("pymetrix:event_windows")
 def event_windows(events: Any, horizon: Any = 8, post: int = 0, exclude_events: bool = True, censor: bool = True, data: Any = None) -> pd.DataFrame:
     """The early-warning target and evaluation sample from a 0/1 event series (1 in every period of a crisis).
@@ -1866,6 +1873,7 @@ class EarlyWarning:
         return self.table()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:early_warning")
 def early_warning(data: Any, indicators: Sequence[str], events: str, horizon: Any = 8, post: int = 0, exclude_events: bool = True,
                   direction: Any = "auto", criterion: Literal["usefulness", "youden", "noise_to_signal"] = "usefulness", mu: float = 0.5,

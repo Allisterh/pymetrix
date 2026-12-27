@@ -92,7 +92,7 @@ class FitBVARSV(_CallCommand):
 
         options = {k: getattr(self, k) for k, d in (("tightness", 0.2), ("decay", 1.0), ("own_mean", 1.0), ("kw", 0.1), ("seed", 0))
                    if getattr(self, k) != d}
-        return make_call("pymetrix:bvar_sv.fit", BVARSV(_names(self.variables), self.lags), output=self.name, recorded_by=self.command_id,
+        return make_call("pymetrix:bvar_sv.fit", BVARSV(_names(self.variables), lags=self.lags), output=self.name, recorded_by=self.command_id,
                          data=Ref(self.data), draws=self.draws, burn=self.burn, span=_span(self.start, self.end), **options)
 
 
@@ -137,7 +137,7 @@ class FitMSVAR(_CallCommand):
         from ..ms_var import MSVAR
 
         options = {k: getattr(self, k) for k, d in (("starts", 10), ("max_iter", 5000), ("seed", 0)) if getattr(self, k) != d}
-        return make_call("pymetrix:msvar.fit", MSVAR(_names(self.variables), self.lags, self.regimes, self.switching), output=self.name,
+        return make_call("pymetrix:msvar.fit", MSVAR(_names(self.variables), lags=self.lags, regimes=self.regimes, switching=self.switching), output=self.name,
                          recorded_by=self.command_id, data=Ref(self.data), span=_span(self.start, self.end), **options)
 
 
@@ -172,7 +172,7 @@ class FitQuantileVAR(_CallCommand):
         from ..codec import Ref
         from ..quantile_var import QuantileVAR
 
-        return make_call("pymetrix:quantile_var.fit", QuantileVAR(_names(self.variables), self.lags, self.quantile), output=self.name,
+        return make_call("pymetrix:quantile_var.fit", QuantileVAR(_names(self.variables), lags=self.lags, quantile=self.quantile), output=self.name,
                          recorded_by=self.command_id, data=Ref(self.data), span=_span(self.start, self.end))
 
 

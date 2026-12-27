@@ -221,7 +221,7 @@ class FitTargetedPredictors(_Runs, Command):
                                ("l1_ratio", 0.5)):
             if getattr(self, field) != default:
                 more[field] = getattr(self, field)
-        return TargetedPredictors(self.variable.strip(), tuple(_names(self.candidates)) or None, **more)
+        return TargetedPredictors(self.variable.strip(), candidates=tuple(_names(self.candidates)) or None, **more)
 
     def validate(self, session: Session) -> list[str]:
         errors = _datasets(session, self.low, self.high)
@@ -292,7 +292,7 @@ class FitMixedFrequencyBVAR(_Runs, Command):
         for field, default in (("lags", 3), ("aggregation", "mean"), ("draws", 1000), ("burn", 500), ("seed", 0)):
             if getattr(self, field) != default:
                 more[field] = getattr(self, field)
-        return MixedFrequencyBVAR(tuple(_names(self.monthly)), tuple(_names(self.quarterly)), **more)
+        return MixedFrequencyBVAR(tuple(_names(self.monthly)), quarterly=tuple(_names(self.quarterly)), **more)
 
     def validate(self, session: Session) -> list[str]:
         errors = _datasets(session, self.high, self.low)

@@ -45,6 +45,8 @@ import pandas as pd
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -187,6 +189,8 @@ def _circular_block_length(y: np.ndarray) -> float:
     return float(min(b, bmax))
 
 
+@maturity("beta")
+@positional()
 def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, seed: int = 0) -> list[tuple[np.ndarray, np.ndarray]]:
     """Circular block bootstrap samples of ``n`` ordered periods, as (train, out-of-bag) index arrays: each draw picks
     ceil(n / block) starting periods uniformly (from the random generator of ``seed``, of the kind chosen by
@@ -215,6 +219,8 @@ def block_bootstrap_splits(n: int, draws: int = 50, block: int | None = None, se
     return out
 
 
+@maturity("beta")
+@positional()
 def block_holdout_splits(n: int, draws: int = 50, block: int | None = None, held_out: int = 4,
                          seed: int = 0) -> list[tuple[np.ndarray, np.ndarray]]:
     """Held-out block samples of ``n`` ordered periods, as (train, held-out) index arrays, the resampling of IMFNow
@@ -316,6 +322,7 @@ def _best_settings(formula: Any, data: Dataset, method: Any, grid: dict[str, Any
     return dict(combos[best])
 
 
+@maturity("beta")
 @api("pymetrix:tune_learner")
 def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any], span: tuple[Any, Any] | None = None,
                  where: str | None = None, score: Literal["auto", "rmse", "log_loss", "brier", "auc"] = "auto",
@@ -382,9 +389,9 @@ def tune_learner(formula: Any, data: Dataset, method: Any, grid: dict[str, Any],
                 else:
                     b = max(1, round(n ** (1 / 3))) if block is None else block
                 if cv == "block_holdout":
-                    splits = block_holdout_splits(n, draws, b, held_out, seed)
+                    splits = block_holdout_splits(n, draws=draws, block=b, held_out=held_out, seed=seed)
                 else:
-                    splits = block_bootstrap_splits(n, draws, b, seed)
+                    splits = block_bootstrap_splits(n, draws=draws, block=b, seed=seed)
                 if len(splits) < 2:
                     raise SpecificationError(f"{n} periods in blocks of {b}: the bootstrap samples leave too few periods out to score")
                 resampling = {"draws": int(draws), "block": int(b), "seed": seed, "used": len(splits), **({"rule": rule} if rule else {}),

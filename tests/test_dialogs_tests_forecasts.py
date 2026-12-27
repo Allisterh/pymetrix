@@ -65,7 +65,7 @@ def test_anderson_rubin_and_its_confidence_set(iv):
     _typed_again(iv, _iv_session)
     _same_test(_replay(iv, "ar"), iv["ar"])
     iv.run(InstrumentTests("ivfit", test="anderson_rubin_set", grid="0, 0.4, 41", alpha=0.1, name="arset"))
-    by_api = anderson_rubin_set(eq, data, "educ", ["nearc4", "nearc2"], np.linspace(0, 0.4, 41), alpha=0.1)
+    by_api = anderson_rubin_set(eq, data, "educ", ["nearc4", "nearc2"], grid=np.linspace(0, 0.4, 41), alpha=0.1)
     np.testing.assert_allclose(iv["arset"]["p-value"], by_api["p-value"], rtol=1e-10)
     assert iv["arset"]["in set"].tolist() == by_api["in set"].tolist()
     pd.testing.assert_frame_equal(_replay(iv, "arset"), iv["arset"])
@@ -86,7 +86,7 @@ def test_the_exact_sets_and_the_conditional_lr_test(iv):
     iv.run(InstrumentTests("ivfit", test="conditional_lr", value=0.1, name="clr"))
     _same_test(iv["clr"], conditional_lr(eq, data, "educ", ["nearc4", "nearc2"], 0.1))
     iv.run(InstrumentTests("ivfit", test="conditional_lr_set", alpha=0.1, name="clrset"))
-    np.testing.assert_allclose(iv["clrset"].intervals, conditional_lr_set(eq, data, "educ", ["nearc4", "nearc2"], 0.1).intervals, rtol=1e-7)
+    np.testing.assert_allclose(iv["clrset"].intervals, conditional_lr_set(eq, data, "educ", ["nearc4", "nearc2"], alpha=0.1).intervals, rtol=1e-7)
     _typed_again(iv, _iv_session)
     np.testing.assert_allclose(_replay(iv, "clrset").intervals, iv["clrset"].intervals, rtol=1e-10)
     # a clustered fit: "as fitted" passes its Cluster to the test, and the script replays it
@@ -130,7 +130,7 @@ def test_stock_wright_and_the_c_test(iv):
 
 def test_the_quantile_process(iv):
     iv.run(QuantileProcessPlot("ivfit", quantiles="0.25, 0.5, 0.75", vcov="iid", name="qp"))
-    by_api = quantile_process(Equation(EQ), iv["data"], [0.25, 0.5, 0.75], vcov="iid")
+    by_api = quantile_process(Equation(EQ), iv["data"], quantiles=[0.25, 0.5, 0.75], vcov="iid")
     for q in (0.25, 0.5, 0.75):
         np.testing.assert_allclose(iv["qp"].fits[q].params.values, by_api.fits[q].params.values, rtol=1e-8)
     _typed_again(iv, _iv_session)
@@ -220,7 +220,7 @@ def test_superior_predictive_ability():
     _same_test(s["spa_ab"], by_api)
     from pymetrix import spa
 
-    direct = spa(s["bt_a"].losses("c", 2, "absolute"), {"bt_b": s["bt_b"].losses("c", 2, "absolute")}, 2, 200, None, 4)
+    direct = spa(s["bt_a"].losses("c", 2, "absolute"), {"bt_b": s["bt_b"].losses("c", 2, "absolute")}, horizon=2, draws=200, block=None, seed=4)
     _same_test(s["spa_ab"], direct)
     _typed_again(s, _forecast_session)
     _same_test(_replay(s, "spa_ab"), by_api)

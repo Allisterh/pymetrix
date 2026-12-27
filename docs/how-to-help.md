@@ -6,8 +6,8 @@ in slots a collaborator can take on alone, mostly in a few hours. None of them n
 Before you start:
 - **Getting it:** the [install guide](install.md) says how to install pymetrix; send feedback by email, a call, or
   the **Review feedback** issue form.
-- **Contributions:** until the 0.1 release, broad code contributions wait until the contribution
-  terms are settled ([CONTRIBUTING](../CONTRIBUTING.md)). Replications, testing notes, course pilots and design
+- **Contributions:** broad code contributions wait until the project lead opens them; the terms are the
+  DCO sign-off, under the project's licence ([CONTRIBUTING](../CONTRIBUTING.md)). Replications, testing notes, course pilots and design
   feedback are welcome now.
 - **Credit:** a replication you contribute goes into the [validation page](validation.md), and you are named in it
   and in the changelog, unless you prefer not to be.

@@ -50,7 +50,7 @@ def test_each_run_appends_the_days_nowcasts_and_their_news(spec, tmp_path):
     q = Dataset.example("sample_macro").derive(gy="400*dlog(y)")
     m = Dataset.example("sample_monthly").derive(gr="1200*dlog(retail)", gip="1200*dlog(ip)", gemp="1200*dlog(emp)")
     lags = {"gr": 15, "gip": 45, "gemp": 5, "gy": 30}
-    lo, hi = q.as_of("2025-02-15", lags), m.as_of("2025-02-15", lags)
+    lo, hi = q.as_of("2025-02-15", lags=lags), m.as_of("2025-02-15", lags=lags)
     direct = DynamicFactor(monthly=["gr", "gip", "gemp", "pmi"], quarterly=["gy"], max_iter=30).fit(lo, hi).nowcast_density("gy")
     np.testing.assert_allclose(first.rows.iloc[0][["nowcast", "se"]].to_numpy(float), [direct.forecast.iloc[0], direct.se.iloc[0]],
                                rtol=1e-10)

@@ -51,7 +51,7 @@ def _spec(quality, **kw) -> PriceIndexSpec:
 
 def test_a_replacement_in_the_quotes_is_linked_in_and_counted():
     quotes = _quotes()
-    cpi = price_index(_spec("overlap"), quotes, WEIGHTS)
+    cpi = price_index(_spec("overlap"), prices=quotes, weights=WEIGHTS)
     assert cpi.replacements().to_dict("records") == [{"aggregate": "1.1", "method": "overlap", "count": 1}]
     assert cpi.replacements(by_period=True)["period"].tolist() == ["2026-04"]
     detail = cpi.aggregates()
@@ -71,7 +71,7 @@ def test_a_replacement_in_the_quotes_is_linked_in_and_counted():
 
 def test_counts_never_name_a_product_or_give_a_price():
     quotes = _quotes()
-    cpi = price_index(_spec(QualityAdjustment("hedonic", characteristics=("capacity", "steel"))), quotes, WEIGHTS)
+    cpi = price_index(_spec(QualityAdjustment("hedonic", characteristics=("capacity", "steel"))), prices=quotes, weights=WEIGHTS)
     from pymetrix.codec import allow_module, decode, encode
 
     texts = [repr(cpi.provenance), str(cpi.summary()), cpi.aggregates().to_string(), cpi.replacements().to_csv(),
@@ -86,7 +86,7 @@ def test_counts_never_name_a_product_or_give_a_price():
     bad = quotes.copy()
     bad.loc[bad["product"] == f"{SECRET}-6", "replaces"] = f"{SECRET}-f1"  # a product of another aggregate
     with pytest.raises(DataError) as info:
-        price_index(_spec("overlap"), bad, WEIGHTS)
+        price_index(_spec("overlap"), prices=bad, weights=WEIGHTS)
     assert SECRET not in str(info.value)
 
 
@@ -98,7 +98,7 @@ def test_hedonic_adjustment_fitted_on_a_small_synthetic_dataset():
     quotes = _quotes()
     qa = QualityAdjustment("hedonic", characteristics=("capacity", "steel"))
     cpi = price_index(PriceIndexSpec(TREE, aggregation="young", default=ElementaryAggregate(quality=qa, chained=False)),
-                      quotes, WEIGHTS)
+                      prices=quotes, weights=WEIGHTS)
     assert cpi.replacements().to_dict("records") == [{"aggregate": "1.1", "method": "hedonic", "count": 1}]
     assert cpi.aggregates().loc["1.1", "quality adjusted"] == 1
     march = quotes[(quotes["aggregate"] == "1.1") & (quotes["period"] == "2026-03")].set_index("product")
@@ -123,12 +123,12 @@ def test_hedonic_adjustment_fitted_on_a_small_synthetic_dataset():
     assert given.form == "log" and given.characteristics == ("capacity", "steel")
     np.testing.assert_allclose([given.coefficients[k] for k in ("const", "capacity", "steel")], beta, rtol=1e-8)
     same = price_index(PriceIndexSpec(TREE, aggregation="young",
-                                      default=ElementaryAggregate(quality=given, chained=False)), quotes, WEIGHTS)
+                                      default=ElementaryAggregate(quality=given, chained=False)), prices=quotes, weights=WEIGHTS)
     pd.testing.assert_frame_equal(same.levels, cpi.levels, rtol=1e-8)
     # adjustment: the old price scaled by the predicted ratio
     ratio = QualityAdjustment("hedonic", equation=fitted, hedonic="adjustment")
     adj = price_index(PriceIndexSpec(TREE, aggregation="young", default=ElementaryAggregate(quality=ratio, chained=False)),
-                      quotes, WEIGHTS)
+                      prices=quotes, weights=WEIGHTS)
     z_old = march.loc[old]
     factor = np.exp(beta[1] * (new["capacity"] - z_old["capacity"]) + beta[2] * (new["steel"] - z_old["steel"]))
     base[f"{SECRET}-6"] = base[old] * factor
@@ -160,7 +160,7 @@ def test_the_hicp_two_month_limit_reports_replacements_due():
     gone = quotes[~((quotes["product"] == f"{SECRET}-2") & (quotes["period"] >= "2026-02"))]
     gone = gone[gone["product"] != f"{SECRET}-6"]
     spec = PriceIndexSpec(TREE, aggregation="young", link_month=12, rules="hicp-2024")
-    cpi = price_index(spec, gone, WEIGHTS)
+    cpi = price_index(spec, prices=gone, weights=WEIGHTS)
     detail = cpi.aggregates()
     assert detail.loc["1.1", "imputed"] == 4 and detail.loc["1.1", "replacements due"] == 2
     assert detail.loc["1.1", "left out"] == (len(PERIODS) - 4) + (len(PERIODS) - 6)
@@ -170,13 +170,13 @@ def test_the_hicp_two_month_limit_reports_replacements_due():
     later = pd.concat([gone, pd.DataFrame([{"period": p, "aggregate": "1.1", "product": "new", "price": 99.0 + t,
                                             "replaces": f"{SECRET}-2", "quality": "bridged-overlap"}
                                            for t, p in enumerate(PERIODS[6:])])], ignore_index=True)
-    replaced = price_index(spec, later, WEIGHTS)
+    replaced = price_index(spec, prices=later, weights=WEIGHTS)
     assert replaced.aggregates().loc["1.1", "replacements due"] == 1  # product 0's
     assert replaced.replacements().to_dict("records") == [{"aggregate": "1.1", "method": "bridged-overlap", "count": 1}]
     np.testing.assert_allclose(replaced.index("1.1")[:6], cpi.index("1.1")[:6], rtol=1e-12)
     seasonal = PriceIndexSpec(TREE, aggregation="young", link_month=12, rules="hicp-2024",
                               aggregates=[ElementaryAggregate("1.1", seasonal=True)])
-    assert price_index(seasonal, gone, WEIGHTS).aggregates().loc["1.1", "replacements due"] == 0
+    assert price_index(seasonal, prices=gone, weights=WEIGHTS).aggregates().loc["1.1", "replacements due"] == 0
 
 
 def test_the_cpi_manual_rule_set_refuses_link_to_show_no_change():
@@ -186,8 +186,8 @@ def test_the_cpi_manual_rule_set_refuses_link_to_show_no_change():
         _spec(QualityAdjustment("overlap", fallback="link-to-show-no-change"), rules="cpi-manual-2020")
     quotes = _quotes().assign(quality=lambda q: np.where(q["replaces"].notna(), "link-to-show-no-change", None))
     with pytest.raises(SpecificationError, match="6.115"):
-        price_index(_spec("overlap", rules="cpi-manual-2020"), quotes, WEIGHTS)
-    assert price_index(_spec("overlap"), quotes, WEIGHTS).replacements()["method"].tolist() == ["link-to-show-no-change"]
+        price_index(_spec("overlap", rules="cpi-manual-2020"), prices=quotes, weights=WEIGHTS)
+    assert price_index(_spec("overlap"), prices=quotes, weights=WEIGHTS).replacements()["method"].tolist() == ["link-to-show-no-change"]
 
 
 def test_settings_and_errors():
@@ -221,7 +221,7 @@ def test_a_chain_of_replacements_and_a_linked_index_keep_their_counts():
     np.testing.assert_allclose(index.to_numpy(), 100 * np.sqrt([1.0, 1.1, 1.21]))
     assert index.attrs["counts"]["replaced"].tolist() == [0, 1, 1]
     quotes = _quotes()
-    old = price_index(_spec("overlap"), quotes, WEIGHTS)
-    new = price_index(_spec("overlap", price_reference="2026-02"), quotes, WEIGHTS)
+    old = price_index(_spec("overlap"), prices=quotes, weights=WEIGHTS)
+    new = price_index(_spec("overlap", price_reference="2026-02"), prices=quotes, weights=WEIGHTS)
     linked = old.link(new, at="2026-02")
     assert linked.replacements().to_dict("records") == [{"aggregate": "1.1", "method": "overlap", "count": 1}]

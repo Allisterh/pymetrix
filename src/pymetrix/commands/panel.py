@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -30,6 +31,7 @@ class _OnData(Command):
         return [] if isinstance(session.objects.get(self.data), Dataset) else [f"no dataset named {self.data!r}"]
 
 
+@positional()
 @command(menu="Data/Pivot table...")
 @dataclass(frozen=True)
 class PivotTable(_OnData):
@@ -39,6 +41,7 @@ class PivotTable(_OnData):
     summarise and how: mean, sum, count, min, max, median, std, first or last, or several separated by commas.
     Totals adds a Total row and column. The table can be copied into Excel.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -94,6 +97,7 @@ class PivotTable(_OnData):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Panel to wide...")
 @dataclass(frozen=True)
 class ToWide(_OnData):
@@ -101,6 +105,7 @@ class ToWide(_OnData):
 
     Useful for graphs comparing countries, for exporting to a spreadsheet, and for methods that need time series.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -125,6 +130,7 @@ class ToWide(_OnData):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Add series from another dataset...")
 @dataclass(frozen=True)
 class AddSeriesFrom(_OnData):
@@ -136,6 +142,7 @@ class AddSeriesFrom(_OnData):
     higher frequency first (Convert frequency). Periods or entities the other dataset lacks are left missing. The
     series keep their labels, units and sources. File → Refresh data… adds them again from the refreshed datasets.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -169,6 +176,7 @@ class AddSeriesFrom(_OnData):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Wide to panel...")
 @dataclass(frozen=True)
 class ToLong(_OnData):
@@ -178,6 +186,7 @@ class ToLong(_OnData):
     The series names are what comes before the last separator, when two or more columns share it; give them
     under Series to be exact. Columns that match none are kept, the same for every entity (e.g. a world price).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -220,6 +229,7 @@ class ToLong(_OnData):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/One entity or period...")
 @dataclass(frozen=True)
 class Slice(_OnData):
@@ -230,6 +240,7 @@ class Slice(_OnData):
     it to look at one unit in detail, but remember that conclusions from one entity or one period need not hold for
     the panel as a whole. Choose either an entity or a period, not both.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -259,6 +270,7 @@ class Slice(_OnData):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Balance panel...")
 @dataclass(frozen=True)
 class BalancePanel(_OnData):
@@ -271,6 +283,7 @@ class BalancePanel(_OnData):
     sample and estimates on it can be biased. Choose only the series the analysis uses, so that gaps in other series
     do not cost observations. A missing entity-period counts as a gap even when the row is absent altogether.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -295,6 +308,7 @@ class BalancePanel(_OnData):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Panel statistics...")
 @dataclass(frozen=True)
 class PanelStatistics(_OnData):
@@ -308,6 +322,7 @@ class PanelStatistics(_OnData):
     varies mostly between entities is poorly identified by them; random effects and pooled estimators use both. N is
     the observations, n the entities and T the average periods per entity.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 

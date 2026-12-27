@@ -37,7 +37,7 @@ def test_a_formula_using_the_series_itself_asks_to_untick_keep_updated(session):
 
 
 def test_for_each_takes_a_named_selection(session):
-    session.run(SelectSeries("c, i", name="sel"))
+    session.run(SelectSeries(series="c, i", name="sel"))
     cmd = GenerateSeries("d{s}", "dlog({s})", selection="sel")
     assert cmd.validate(session) == []
     rows = cmd.preview_rows(session)
@@ -58,7 +58,7 @@ def test_the_retired_dialogs_are_hidden_and_still_replay(session):
     paths = [path for _, path in menu_order(list(COMMANDS.values()))]
     assert "Data → Calculate series…" in paths
     assert not [p for p in paths if "derived series" in p.lower()]
-    session.run(SelectSeries("c, i", name="sel"))
+    session.run(SelectSeries(series="c, i", name="sel"))
     session.run(DeriveSeries("dly", "dlog(y)"))
     session.run(DeriveEach("d{s}", "dlog({s})", selection="sel"))
     assert {"dly", "dc", "di"} <= set(session["data"].derived)

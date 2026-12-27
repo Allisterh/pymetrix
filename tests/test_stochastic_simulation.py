@@ -287,7 +287,7 @@ def test_posterior_forecast_refusals_and_dialog(ar1_posterior):
     with pytest.raises(SpecificationError, match="at least 2"):
         post.forecast(("2025Q1", "2025Q4"), draws=1)
     with pytest.raises(SpecificationError, match="shocks=False"):
-        post.forecast(("2025Q1", "2025Q4"), Scenario(hold={"y": 0.0}, free=["e"]), draws=10)
+        post.forecast(("2025Q1", "2025Q4"), scenario=Scenario(hold={"y": 0.0}, free=["e"]), draws=10)
     session = Session()
     session.objects.update(post=post, fit=post.fit)
     assert ForecastModel("post", "2025Q1", "2025Q4").validate(session) == ["give the number of posterior draws to forecast at (draws), e.g. 500"]

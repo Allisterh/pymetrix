@@ -54,8 +54,8 @@ def noisy():
 def test_a_constraint_that_never_binds_is_the_linear_filter(exact):
     _, _, data = exact
     far = templates.new_keynesian(lower_bound=-100.0)
-    result = occbin_filter(far, data, DIRECT)
-    system = far.solve().system(DIRECT, far.shock_sd)
+    result = occbin_filter(far, data, measurement=DIRECT)
+    system = far.solve().system(DIRECT, shock_sd=far.shock_sd)
     assert result.loglike == pytest.approx(system.loglike(data), abs=1e-9)
     np.testing.assert_allclose(result.smoothed.frame[["y", "pi", "i"]].to_numpy(), system.filter(data).frame[["y", "pi", "i"]].to_numpy(),
                                atol=1e-10)
@@ -64,7 +64,7 @@ def test_a_constraint_that_never_binds_is_the_linear_filter(exact):
 
 def test_observed_without_error_it_recovers_the_truth(exact):
     zlb, path, data = exact
-    result = occbin_filter(zlb, data, DIRECT)
+    result = occbin_filter(zlb, data, measurement=DIRECT)
     truth = path.frame[["y", "pi", "i"]].to_numpy()
     np.testing.assert_allclose(result.filtered[["y", "pi", "i"]].to_numpy(), truth, atol=1e-10)
     np.testing.assert_allclose(result.smoothed.frame[["y", "pi", "i"]].to_numpy(), truth, atol=1e-10)
@@ -85,7 +85,7 @@ def test_the_likelihood_is_statsmodels_kalman_filter_given_the_regimes(noisy):
     zlb, _, data = noisy
     pw = _Piecewise(zlb.model, tuple(zlb.shocks), {}, 40)
     pw.tie = True
-    system = pw.solution.system(NOISY, zlb.shock_sd)
+    system = pw.solution.system(NOISY, shock_sd=zlb.shock_sd)
     y, _ = system.observations(data)
     run = piecewise_filter(pw, system, y)
     assert run["binds"].any()
@@ -106,8 +106,8 @@ def test_the_likelihood_is_statsmodels_kalman_filter_given_the_regimes(noisy):
 def test_the_floor_fits_data_that_hit_it_better_than_the_linear_model(noisy):
     zlb, path, data = noisy
     assert path.binding.to_numpy().sum() >= 5
-    with_floor = occbin_filter(zlb, data, NOISY).loglike
-    linear = zlb.solve().system(NOISY, zlb.shock_sd).loglike(data)
+    with_floor = occbin_filter(zlb, data, measurement=NOISY).loglike
+    linear = zlb.solve().system(NOISY, shock_sd=zlb.shock_sd).loglike(data)
     assert with_floor > linear + 5
 
 
@@ -121,7 +121,7 @@ def test_estimation(noisy):
     fit = zlb.estimate(data, ["rho"], measurement=NOISY, occbin=True)
     assert "OccBin" in fit.method and fit.provenance.method["filter"].startswith("OccBin")
     assert abs(fit.params.as_dict()["rho"] - 0.8) < 3 * fit.params.se[0] + 0.02
-    assert fit.stats["loglike"] >= occbin_filter(zlb, data, NOISY).loglike - 1e-6  # the maximum is at least the truth's
+    assert fit.stats["loglike"] >= occbin_filter(zlb, data, measurement=NOISY).loglike - 1e-6  # the maximum is at least the truth's
     assert np.isfinite(fit.log_posterior(np.array([0.8])))  # what Metropolis-Hastings samples
     from pymetrix.estimation.priors import Beta
 
@@ -138,11 +138,11 @@ def test_errors(exact):
     plain = Model([Equation("x ~ a*x[-1] + e", params=["a"])], params={"a": 0.5}, roles={"e": Role.SHOCK})
     with pytest.raises(ModelError, match="no max or min"):
         occbin_filter(plain, Dataset.from_frame(pd.DataFrame({"x": np.zeros(10)}, index=pd.period_range("2000Q1", periods=10, freq="Q"))),
-                      ["x"])
+                      measurement=["x"])
     # a rate below its floor, observed without error: only the slack regime (with a large policy shock) can give it, and
     # the smoothed path then breaks the constraint, which the summary reports as a period differing ex post
     below = Dataset.from_frame(data.frame.assign(i=data.frame["i"].where(data.frame.index != data.frame.index[60], -2.0)))
-    result = occbin_filter(zlb, below, DIRECT)
+    result = occbin_filter(zlb, below, measurement=DIRECT)
     assert not result.binding.iloc[60, 0] and result.ex_post.iloc[60, 0]
     assert "periods differing ex post" in str(result.summary())
     from pymetrix_macro.occbin_filter import _pinv_logdet

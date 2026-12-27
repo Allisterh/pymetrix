@@ -287,10 +287,10 @@ def test_the_dialogs_blocks_and_full_sample(growth, tmp_path):
     labels = {spec.name: spec for spec in form_spec(FitDynamicFactor)}
     assert labels["blocks"].label == "Factor blocks" and not labels["blocks"].advanced
     assert labels["full_sample"].label == "Keep each series' full history" and labels["full_sample"].advanced
-    assert FitDynamicFactor("gr, pmi", "monthly", blocks="Global: gr").validate(s) == ["put every series in at least one factor block: pmi in none"]
-    assert FitDynamicFactor("gr, pmi", "monthly", blocks="Global gr, pmi").validate(s)[0].startswith("write each factor block as name: series")
-    assert FitDynamicFactor("gr, pmi", "monthly", blocks="Global: gr, pmi, ip").validate(s) == ["block Global: ip is not one of the model's series"]
-    assert FitDynamicFactor("gr, pmi", "monthly").validate(s) == []
+    assert FitDynamicFactor("gr, pmi", high="monthly", blocks="Global: gr").validate(s) == ["put every series in at least one factor block: pmi in none"]
+    assert FitDynamicFactor("gr, pmi", high="monthly", blocks="Global gr, pmi").validate(s)[0].startswith("write each factor block as name: series")
+    assert FitDynamicFactor("gr, pmi", high="monthly", blocks="Global: gr, pmi, ip").validate(s) == ["block Global: ip is not one of the model's series"]
+    assert FitDynamicFactor("gr, pmi", high="monthly").validate(s) == []
     check_project(s, FitDynamicFactor("gr, pmi", high="monthly", quarterly="gy", low="quarterly",
                                       blocks="Global: gr, pmi, gy; Soft: pmi", full_sample=True), tmp_path)
     assert "factors={'gr': ['Global'], 'pmi': ['Global', 'Soft'], 'gy': ['Global']}" in s.script() and "full_sample=True" in s.script()

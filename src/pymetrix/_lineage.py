@@ -271,6 +271,7 @@ def forecast_provenance(fit: Any, out: Any, by: str, data: Any = None, settings:
     return derived_provenance(base, forecast=record)
 
 
+# public as pymetrix.extension.records_forecast (provisional: may change in a minor version)
 def records_forecast(method: Callable[..., Any]) -> Callable[..., Any]:
     """Decorate a fit's forecast method: a ``Dataset`` it returns becomes a ``Forecast`` carrying the fit's provenance
     and the forecast's record. Results with provenance of their own, and anything not a dataset, are returned as

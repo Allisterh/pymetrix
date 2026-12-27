@@ -334,7 +334,7 @@ def _nowcast_session():
     q = Dataset.example("sample_macro").derive(gy="400*dlog(y)")
     m = Dataset.example("sample_monthly").derive(gr="1200*dlog(retail)")
     s = session_with(quarterly=q, monthly=m)
-    s.run(FitBridge("gy ~ gr + pmi", "quarterly", "monthly"))
+    s.run(FitBridge("gy ~ gr + pmi", "quarterly", high="monthly"))
     return s
 
 
@@ -366,7 +366,7 @@ def test_parallel_sweep_cancel_starts_no_more_runs(monkeypatch):
     with progress.task() as task:
         children = _spawn_cancelling(monkeypatch, task)
         with pytest.raises(progress.Cancelled):
-            sweep(nk, {"phi_pi": [1.2, 1.5, 2.0, 2.5]}, "irf", periods=4, workers=2)
+            sweep(nk, {"phi_pi": [1.2, 1.5, 2.0, 2.5]}, what="irf", periods=4, workers=2)
     assert len(children) == 1 and all(c.poll() is not None for c in children)
 
 

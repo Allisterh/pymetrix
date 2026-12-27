@@ -2,20 +2,14 @@
 
 ## Unreleased
 
-**Results that change:** Johansen tests with no lagged differences (`johansen(..., lags=0)`, `Dataset.johansen`, the
-Johansen dialog with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
-levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
-Lags of 1 or more give the same results as before.
-
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): eleven published results reproduced end to end, each
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
-  saved), and Word, Excel and HTML reports draw them as a line above each group's first row. Without groups, the chart
-  and its tables now also draw a line above the composite, which sat straight under the indicators. Only the pictures
-  and report tables change; no number does. The app's window still shows its tables without colours or lines
-  (docs/known-gaps.md).
+  saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
+  app, across the row headings too, and not while the table is sorted). Without groups, the chart and its tables now
+  also draw a line above the composite, which sat straight under the indicators. Only the pictures and tables change;
+  no number does. The app's tables are still not coloured (docs/known-gaps.md).
 - **Hit tests of an at-risk backtest in the app.** `Backtest.quantile_hits(variables=None, quantiles=None, lags=4)`
   tests the quantiles an at-risk backtest keeps, by variable, horizon and quantile: the hits (outturns below a
   quantile at or below the median, above one above it, whose tail has probability 1 - q), Kupiec's proportion-of-
@@ -30,16 +24,16 @@ Lags of 1 or more give the same results as before.
   and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
   `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
   as the nowcast backtest has. By default nothing changes.
-- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, each
-
-  a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a test that pins the
-  numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
+- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, and
+  one sketch, each a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a
+  test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
   Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
   yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
   (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
-  Smets and Wouters (2007) against Dynare, and, in part, Haldane and McMahon's (2018) readability grades and survey
-  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
-  Attitudes Survey), and Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
+  Smets and Wouters (2007) against Dynare; a sketch (labelled as such, not a replication, since the paper does not
+  publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on
+  central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes
+  Survey); and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
   the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the
   Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
   data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
@@ -137,6 +131,142 @@ Lags of 1 or more give the same results as before.
   another, as the core's own exports are. Until now only the core's calls (`figure.save`, a forecast store's
   `save`) were held this way; a plugin's dialog could mark its own step, but its call typed as code ran on opening.
 
+- **Functions and recorded calls carry a maturity tier, as classes do** (extension API 1.24, additive).
+  `@maturity("beta")` (`pymetrix.extension.maturity`) sets a function's tier (stable, beta or experimental) and adds
+  it to its docstring, so `help()` shows it as a class's help page does; docs/features.md's test now holds rows to
+  the functions they name as well as the classes. Plugins can tier their functions the same way
+  (docs/design/beta-plan.md, decision 5).
+- **Every public name at the top level has a tier, its own or its category's.** 275 names that had none now
+  declare one, copied from their row in docs/features.md (the most mature row that names them, as the features test
+  requires), or, with no row, from the feature they belong to: 96 classes and 179 functions (`VAR`, `VECM`, `SARIMA`,
+  `Equation`, `Logit`, `johansen` and `diebold_mariano` stable; `TVPVAR`, `BVARSV`, `MSVAR`, `favar`, `gets`, `isat`,
+  `causal_forest`, the weak-instrument sets and the simulation estimators experimental; the rest beta). A result takes
+  its estimator's tier, and the types of data, output, metadata, errors, sessions and plugins are stable as interfaces
+  (`pymetrix._maturity.category`). Help pages, `help()` and the headings of the documentation site's API pages show
+  the tier. tests/test_untiered_names.py fails on a top-level name or a registered settings class of pymetrix's with
+  neither. No result changes.
+
+- **Every dialog of pymetrix's has a tier.** The 114 that had none now declare one: the least mature call each
+  records, or, for a dataset's or a result's method or a dialog that records no call, the row of docs/features.md
+  covering it, beta without one (27 stable, among them Load data, Convert frequency, the forecast-round and lag-
+  selection dialogs, Rolling or recursive, Hausman and Export report; 83 beta; 4 experimental: Factor-augmented VAR,
+  TVP-VAR and the two EViews/FRB/US imports). tests/test_untiered_names.py now fails on an untiered core dialog. The
+  plugins' dialogs are theirs to tier. No result changes.
+
+- **A result records the maturity of the code that made it.** `Provenance.maturity` (`{"tier": "experimental", "of":
+  "pymetrix.TVPVAR.fit"}`) is written by each recorded call, made directly or replayed, and keeps the least mature in
+  the making, so a forecast from an experimental fit says so; a result's methods keep their estimate's. The
+  Provenance tab shows it, a report's appendix has a maturity column when a result was made with experimental code,
+  and saved results keep it (older ones load without it). An experimental dialog's title says so ("Factor-augmented
+  VAR — experimental"); every dialog's help already showed its tier (docs/design/beta-plan.md, section 4). No result
+  changes.
+
+### Changed
+
+- **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
+  pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
+  plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in
+  practice (docs/design/beta-plan.md, decision 16). Nothing that worked changes.
+- **The public modules are declared.** `pymetrix._public.PUBLIC_MODULES` lists them: the public modules for plugins
+  (`pymetrix.extension.STABLE`) and the modules users are taught (`pymetrix.stats`, `pymetrix.models`,
+  `pymetrix.calls`, `pymetrix.codec`, `pymetrix.saved`, `pymetrix.build`, `pymetrix.estimation.priors`,
+  `pymetrix.nowcast`, `pymetrix.sensitivity`, `pymetrix.report`, `pymetrix.testing` and `pymetrix.exercises`). A
+  module's public names are its `__all__`; anything else is internal and may change in any release (GOVERNANCE.md,
+  Decided 8; docs/design/beta-plan.md). `pymetrix.metadata`, `pymetrix.output` and `pymetrix.estimation.priors` gain
+  an `__all__` with every public name they define, so `from pymetrix.metadata import *` no longer also brings the
+  module's own imports (`dataclass`, `Enum`, ...). A test keeps each public module's `__all__` honest, and the docs
+  and examples to public modules, except the few still listed for the next alpha. The API pages of the documentation
+  site are built from the same list, so the modules users are taught are documented there too (`pymetrix.models`'
+  `Block` and `ModelEquation` gain docstrings for it).
+- **The public surface is pinned** (docs/design/beta-plan.md, item 9). `tests/test_public_surface_pin.py` compares each
+  public name (the top level and each public module's `__all__`) and each public method of a public class, with its
+  parameters' names, kinds and simple defaults, to `tests/fixtures/public_surface.txt` (4,716 lines, the same on
+  Python 3.11 to 3.14). `python scripts/public_surface.py --pin` rewrites it after a deliberate change; a name it
+  removes or changes is listed in `tests/fixtures/public_surface_changes.json`, and the test fails until that
+  release's CHANGELOG section names it.
+- **The extension API's names are supported or provisional** (extension API 1.24; docs/design/beta-plan.md, decision
+  12 and item 10). `pymetrix.extension.SUPPORTED` (142 names) only gain within major 1: nothing removed, renamed or
+  changed so that a call written for an earlier minor version breaks. `PROVISIONAL` (69: the EViews reader's
+  expression helpers, and the dialog, plan, MCMC and model internals pymetrix-macro takes from the core) may change in
+  a minor version of pymetrix, with a CHANGELOG entry; only the first-party plugins should use them.
+  `tests/test_extension_api.py` pins each minor version's names and parameters (`tests/fixtures/extension_api.json`),
+  and each private definition behind a public alias says so where it is defined. The first-party plugins declare
+  `pymetrix>=0.1.0a31,<0.2`, as `new_plugin` now writes it.
+
+- **Every deprecation is listed with the version that removes it** (docs/design/beta-plan.md, item 11).
+  `tests/fixtures/deprecations.json` holds the 84: the 79 arguments, fields and attributes renamed in 0.1.0a23
+  that a scan of the public surface finds (`alpha=` as `coverage=`, `reps=` as `draws=`...),
+  `pymetrix.simulation.Bootstrap`
+  and `DoubleMLSensitivity.level` (all going in 0.1.0b1), and `Matrix`'s `**` as the matrix power, `PlannedError`
+  and arguments by position after a function's lead (in 0.2). `tests/test_deprecations.py` fails on a deprecation
+  not listed, on a listed one that no longer warns, on a removal that breaks the policy, and once a release reaches
+  a name's removal version with it still there. The CHANGELOG's sections take a fixed order (Added, Changed,
+  Deprecated, Removed (breaking), Results that change, Fixed, then Validation, Plugins, Development), which
+  `tests/test_changelog.py` checks in the newest release, with each deprecation naming its removal version.
+
+- **A project saved by each release opens with the same results** (docs/design/beta-plan.md, section 7 and item
+  12). `tests/fixtures/projects/release_0.1.0a31.pymx`, saved by 0.1.0a31 from PyPI, is a core project of eleven
+  steps on `sample_macro` (dialogs, a recorded call and typed code: an equation, a VAR and its forecast and impulse
+  response, a filter and three tests); `tests/test_release_projects.py` opens it, replays it, compares its numbers
+  with those 0.1.0a31 gave (`release_0.1.0a31.json`), and saves and reopens it. Each release adds its own
+  (`tests/fixtures/projects/make_release.py`; docs/releasing.md, step 9). The extension API's pin keeps type aliases
+  as values, the same on every Python.
+
+- **Python 3.14 is supported** (docs/design/beta-plan.md, item 13): its classifier, and CI's everyday set (full on
+  Linux with 3.11, 3.13 and 3.14) and release set (no extras on 3.14 too). Every optional library and plugin installs
+  on it except gensim, a reference pymetrix-text's tests compare with, which has no wheel for 3.14 yet: those tests
+  skip there.
+- **The first beta's steps are written down** (docs/releasing.md, "The first beta"; beta plan, items 14 and 15): the
+  core's feature freeze for the last alpha, and the removal of the names deprecated in 0.1.0a23.
+  `python scripts/deprecations.py 0.1.0b1` lists the names due and each `renamed_arguments` and `deprecated_alias`
+  that keeps one (their migrations stay), and `--changelog` writes the "Removed (breaking)" entry. The deprecation
+  list gains the six settings-class fields renamed in 0.1.0a23 (`TreatmentEffect(reps=)`, `NowcastDensity(level=)`...),
+  which its scan had missed.
+
+- **Signatures that gained an argument in this release** (as the public surface's pin records them), besides those
+  named above: `Solution.from_frame` (`fiscal_label`) and `Solution.johansen` (`seasons`, `first_season`,
+  `restricted_constant`), which `Solution` inherits from `Dataset`; the dialogs `FitVECM` (`rank_test_terms`),
+  `LoadData` (`fiscal_label`) and `RunBacktest` (`outturn`, `release`); and `PluginInfo`, whose `api` defaults to the
+  current extension API, now 1.24. Each new argument has a default, so code written before runs unchanged.
+
+### Deprecated
+
+- **Options by keyword: passing one by position warns, and 0.2 makes it keyword-only** (docs/design/beta-plan.md,
+  decision 6). Each of pymetrix's public functions takes its leading arguments by position, the data and the
+  specification: those without a default, the ones generated code writes by position, and, where a function says so
+  with `@positional(n)`, a specification argument that has one (`choice_logit(data, choice, regressors)`,
+  `price_index(prices, quantities)`, `demo(name)`, `plot_data(obj, kind)`, `reconcile(data, components, total, low)`).
+  Passing a later argument by position still works and warns `DeprecationWarning` at your line ("pass horizon by
+  keyword: diebold_mariano() takes 2 arguments by position (e1, e2), and from pymetrix 0.2 the rest are
+  keyword-only"). pymetrix's own code, its plugins, scripts, examples, docs and help examples pass them by keyword
+  (121 calls rewritten), and tests/test_keyword_arguments.py keeps them so. pymetrix's recorded methods do the
+  same: after `self`, a method takes what it works on when nothing else is required (`fit.irf(8)`,
+  `data.ragged_edge("2025-02-15")`, `fig.axhline(2)`), its data (`data`, or `low, high`) and a `span` that follows
+  it (`var.fit(data, ("2000Q1", "2019Q4"))`), and where it says so with `@positional(n)` a specification argument
+  (`data.plot(["c", "y"], "bar")`, `model.solve(data, span, scenario)`, `ms_var.irf(regime, periods)`); arguments
+  that go to `*args` (`data.series("c", "y")`) are not counted. Settings classes too (291 of them: estimators,
+  priors, filters, tests, dialogs' settings): each takes its fields without a default by position, and with
+  `@positional(n)` a few more (`ARMA(1, 1)`, `Bounds(0, 2)`, `SARIMA("y", (1, 1, 0))`, `Heckman("inlf ~ educ")`,
+  `LoadExample("macro")`), so `Bootstrap("wild", 99)` warns and `Bootstrap("wild", draws=99)` does not; results and
+  records pymetrix builds (`TestResult`, `Call`, `PointEstimate`...) keep their fields by position. The warning points
+  at the first line outside pymetrix, so `data.test("adf", "y", 4)` warns at yours. The plugins' recorded calls
+  (`@api`: `value_at_risk(data, "r", level=0.95)`, a DSGE solution's `irf(...)`) are checked the same way, by pymetrix, and the extension
+  API exports `positional` (1.24) for their other functions; the first-party plugins take it up once their floor is
+  a pymetrix with 1.24. A recorded call's generated code stays within what it takes by position
+  (`estimated.decompose(start='presample')`). No result changes.
+
+- **`PlannedError` is deprecated, to be removed in 0.2.** pymetrix has not raised it since 0.1.0a30 (a request it
+  cannot meet is a `SpecificationError` naming what it takes). Raising it or subclassing it now warns
+  `DeprecationWarning`; importing it and catching it stay silent, so code that catches it keeps working until 0.2
+  (docs/design/beta-plan.md, decision 17). The package docstring no longer says unbuilt features are exported as
+  placeholders raising `NotImplementedError`.
+
+### Results that change
+
+- **Johansen tests with no lagged differences** (`johansen(..., lags=0)`, `Dataset.johansen`, the Johansen dialog
+  with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
+  levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
+  Lags of 1 or more give the same results as before.
 
 - **Approved weights, fill reasons, transformation fingerprints and held fill models in nowcast refreshes** (#27,
   #26). `nowcast_refresh(..., weights={"dfm": 0.6, "bridge": 0.4})` (or a `[weights]` table in the specification)

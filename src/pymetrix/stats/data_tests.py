@@ -24,6 +24,7 @@ from ..adapters.base import AdapterSpec, BackendOptions, check_backend_options
 from ..data import Dataset
 from ..forms import Widget, advanced
 from .base import Test, TestResult, register
+from .._positional import positional
 
 
 def _series(data: Dataset, name: str, test: str) -> np.ndarray:
@@ -91,6 +92,7 @@ def _int_or(value: Any, words: tuple[str, ...]) -> Any:
     return int(value)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class ADF(Test):
@@ -204,6 +206,7 @@ class ADF(Test):
                                  f"{int(self.draws)} Gaussian random walks of {len(x)} observations, trend {self.trend}")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class KPSS(Test):
@@ -269,6 +272,7 @@ class KPSS(Test):
                           critical_values={k: float(v) for k, v in crit.items()}, details=details, backend_call=run.record)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class EngleGranger(Test):
@@ -399,6 +403,7 @@ class EngleGranger(Test):
                                  null_text, warning)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class PhillipsOuliaris(Test):

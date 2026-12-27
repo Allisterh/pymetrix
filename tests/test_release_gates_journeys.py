@@ -233,8 +233,8 @@ def gate3_steps(csv: Path, report: Path) -> list:
             GenerateSeries("gi", "400*dlog(inc)", keep_updated=False),
             DeriveSeries("real", "gdp / prices * 100"),  # a derived series: it follows its formula
             FitEquation("g ~ gi + g[-1]", cov="hac", hac_lags=4, end=G3_FIT_END, name="fit"),
-            RunTest("fit", "breusch_godfrey", "lags=4", name="bg"),
-            RunTest("fit", "jarque_bera", "", name="jb"),
+            RunTest("fit", "breusch_godfrey", options="lags=4", name="bg"),
+            RunTest("fit", "jarque_bera", options="", name="jb"),
             Forecast("fit", *G3_FORECAST, dynamic=True, name="fc"),
             ExportReport("fit, bg, jb, fc", path=str(report), title="Output and income", date=G3_DATE)]
 

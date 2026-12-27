@@ -29,7 +29,7 @@ def setup():
     truth = sol.simulate(120, nk.shock_sd, seed=3)
     truth.index = pd.period_range("1990Q1", periods=120, freq="Q", name="time")
     data = nk.measurement.apply(Dataset.from_frame(truth))
-    system = sol.system(nk.measurement, nk.shock_sd, measurement_sd={o: 0.3 for o in nk.measurement.observables})
+    system = sol.system(nk.measurement, shock_sd=nk.shock_sd, measurement_sd={o: 0.3 for o in nk.measurement.observables})
     return sol, system, data
 
 

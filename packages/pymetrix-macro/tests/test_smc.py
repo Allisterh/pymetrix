@@ -124,15 +124,12 @@ def test_the_dialog(ar1):
 def test_ess_fraction_was_target(ar1):
     """``ess_fraction`` was called ``target`` before 0.1.0a14 (the old keyword was removed in 0.1.0a30); a higher share
     takes more, smaller tempering steps."""
-    import warnings
-
     from pymetrix_macro.bayes import smc
 
     fit, _ = ar1
     new = fit.smc(particles=200, seed=5, ess_fraction=0.8, workers=1)
     np.testing.assert_array_equal(smc(fit, 200, seed=5, ess_fraction=0.8, workers=1).draws, new.draws)
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with pytest.warns(DeprecationWarning, match="pass particles, steps, ess_fraction, seed by keyword"):  # until 0.2
         np.testing.assert_array_equal(fit.smc(200, 2, 0.8, 5, workers=1).draws, new.draws)  # by position, as before
     with pytest.raises(TypeError, match="target"):
         fit.smc(particles=200, target=0.5)

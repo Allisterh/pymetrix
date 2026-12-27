@@ -36,6 +36,7 @@ from .._api import api
 from ..errors import SpecificationError
 from ..expr import Expr, Name, evaluate
 from .numdiff import jacobian
+from .._maturity import maturity
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -405,6 +406,7 @@ def _table(Table: Any, setup: Mapping[str, Any], space: _Space, rows: list, inde
     return Table(columns, rows, index=index, index_name="at" if predict else "regressor", title=title, notes=tuple(notes))
 
 
+@maturity("beta")
 @api("pymetrix:marginal_effects")
 def marginal_effects(fit: FittedEquation, at: Literal["average", "mean"] | Mapping[str, Any] = "average", alpha: float = 0.05,
                      data: Dataset | None = None, dydx: Sequence[str] | None = None, change: Mapping[str, Any] | None = None,
@@ -422,6 +424,7 @@ def marginal_effects(fit: FittedEquation, at: Literal["average", "mean"] | Mappi
     return _margins(fit, at, alpha, data, dydx, change, atmeans, contrast, terms, predict=False)
 
 
+@maturity("beta")
 @api("pymetrix:predictive_margins")
 def predictive_margins(fit: FittedEquation, at: Literal["average", "mean"] | Mapping[str, Any] = "average", alpha: float = 0.05,
                        data: Dataset | None = None, atmeans: bool = False, contrast: bool = False) -> Any:

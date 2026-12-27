@@ -49,12 +49,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
 from ._api import api
+from ._maturity import maturity
+from ._positional import positional
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
 
@@ -75,6 +77,8 @@ class TailModelEvaluation:
     ``forecasts``: a row per (entity, origin, horizon, model) with the forecast quantile, the outcome, whether it was a
     breach, the quantile loss and whether the cell is in the matched sample. ``exclusions``: cells left out, by entity
     and reason. ``matched``: matched cells by horizon."""
+
+    maturity: ClassVar[str] = "experimental"
 
     forecasts: pd.DataFrame
     exclusions: pd.DataFrame
@@ -221,6 +225,8 @@ def _model_list(models: Sequence[str], penalties: Sequence[float]) -> list[tuple
     return out
 
 
+@maturity("experimental")
+@positional(3)
 @api("pymetrix:evaluate_tail_models")
 def evaluate_tail_models(data: Any, outcome: str, regressors: Sequence[str] = (), *, origins: Any,
                          horizons: Sequence[int] = (1,), level: float = 0.05, models: Sequence[str] = MODELS,
@@ -415,6 +421,8 @@ class JointTailFrequencies:
     """How often simulated draws breach thresholds, one variable at a time and all together: see
     ``pymetrix.tail_evaluation``."""
 
+    maturity: ClassVar[str] = "experimental"
+
     marginal: pd.DataFrame  # by variable: threshold, frequency, std error
     joint: float
     joint_se: float
@@ -451,6 +459,8 @@ class JointTailFrequencies:
         return self.summary()._repr_html_()
 
 
+@maturity("experimental")
+@positional(2)
 @api("pymetrix:joint_tail_frequencies", as_dataset=False)
 def joint_tail_frequencies(draws: Any, thresholds: Mapping[str, float] | None = None, *,
                            levels: Mapping[str, float] | None = None, side: str = "below") -> JointTailFrequencies:

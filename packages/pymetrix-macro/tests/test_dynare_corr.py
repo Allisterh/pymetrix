@@ -68,7 +68,7 @@ def test_the_state_space_covariance_and_statsmodels_likelihood():
     mlemodel = pytest.importorskip("statsmodels.tsa.statespace.mlemodel")
     dyn = read_mod(NK_CORR)
     sol = dyn.solve()
-    system = sol.system(["y", "pi", "i"], dyn.shock_sd, shock_corr=dyn.shock_corr)
+    system = sol.system(["y", "pi", "i"], shock_sd=dyn.shock_sd, shock_corr=dyn.shock_corr)
     sd = np.array([0.5, 0.3, 0.2])
     C = np.eye(3)
     C[0, 2] = C[2, 0] = 0.4
@@ -85,10 +85,10 @@ def test_the_state_space_covariance_and_statsmodels_likelihood():
         ref.ssm.initialize_stationary()
         theirs = ref.ssm.loglike()
     assert ours == pytest.approx(theirs, rel=1e-9, abs=1e-8)
-    plain = sol.system(["y", "pi", "i"], dyn.shock_sd)
+    plain = sol.system(["y", "pi", "i"], shock_sd=dyn.shock_sd)
     assert plain.loglike_observed(y, index, start="stationary") != pytest.approx(ours, rel=1e-6)  # the correlation matters
     # zero correlations are no correlations: the same matrices, the same likelihood, to the last bit
-    zero = sol.system(["y", "pi", "i"], dyn.shock_sd, shock_corr={("ey", "ei"): 0.0})
+    zero = sol.system(["y", "pi", "i"], shock_sd=dyn.shock_sd, shock_corr={("ey", "ei"): 0.0})
     assert np.array_equal(zero.Q, plain.Q) and zero.loglike_observed(y, index) == plain.loglike_observed(y, index)
     assert read_mod(NK_CORR + "varobs y pi i;").log_posterior(data=data) == pytest.approx(system.loglike_observed(y, index), rel=1e-12)  # the file's corr used
 
@@ -121,7 +121,7 @@ def test_responses_and_moments_orthogonalised_as_dynare():
     sigma = np.diag(sd**2)
     sigma[0, 2] = sigma[2, 0] = 0.4 * 0.5 * 0.2
     impact = sol.Q @ np.linalg.cholesky(sigma)
-    irf = sol.irf(5, dyn.shock_sd, dyn.shock_corr)
+    irf = sol.irf(5, shock_sd=dyn.shock_sd, shock_corr=dyn.shock_corr)
     k = len(sol.endogenous)
     np.testing.assert_allclose(irf.values[0], impact[:k], atol=1e-14)
     np.testing.assert_allclose(irf.values[2], (sol.P @ sol.P @ impact)[:k], atol=1e-14)

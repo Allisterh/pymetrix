@@ -16,11 +16,15 @@ import pandas as pd
 
 from .._calendar import calendar_positions, calendar_span
 from ..errors import SpecificationError
+from typing import ClassVar
+from .._positional import positional
 
 
+@positional()
 @dataclass(frozen=True)
 class Cluster:
     """Cluster-robust covariance by one or two grouping variables or axes."""
+    maturity: ClassVar[str] = "stable"
 
     levels: tuple[str, ...]
 

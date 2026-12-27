@@ -29,12 +29,14 @@ import pandas as pd
 from ._api import api
 from .errors import NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["ScenarioSet", "compare_solutions", "scenarios"]
 
 
 # --- running jobs, in this process or several -----------------------------------------------------------
 
+# public as pymetrix.extension.run_scenarios (provisional: may change in a minor version)
 def _run_all(job: Callable[..., Any], args: list[tuple], workers: int | None) -> list[tuple[Any, str | None]]:
     """(result, error) for each job's arguments; in ``workers`` processes when more than one (``pymetrix._processes``:
     Cancel starts no further run and stops those running)."""
@@ -67,6 +69,7 @@ def _run_all(job: Callable[..., Any], args: list[tuple], workers: int | None) ->
     return out
 
 
+# public as pymetrix.extension.scenario_guarded (provisional: may change in a minor version)
 def _guarded(job: Callable[..., Any], *args: Any) -> tuple[Any, str | None]:
     """A job run, its error kept as text: (result, None), or (None, "Error: message") when it failed."""
     try:
@@ -79,7 +82,7 @@ def _guarded(job: Callable[..., Any], *args: Any) -> tuple[Any, str | None]:
 
 def _scenario_job(source: Any, scenario: Any, span: Any, data: Any) -> Any:
     if getattr(type(source), "_scenarios_forecast", False):  # an estimated model (FittedModel): forecast from its data
-        return source.forecast(span, scenario, data=data)
+        return source.forecast(span, scenario=scenario, data=data)
     return source.solve(data, span, scenario)
 
 
@@ -330,6 +333,7 @@ class ScenarioSet:
         return self.summary()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:scenarios")
 def scenarios(source: Any, scenarios: Mapping[str, Any] | Sequence[Any], span: tuple[Any, Any], data: Any = None,
               workers: int | None = None, baseline: str | None = None) -> ScenarioSet:
@@ -359,6 +363,7 @@ def _scenarios_provenance(out: ScenarioSet, base: Any = None) -> Any:
                               "baseline": out.baseline, "failed": [n for n, e in out.errors.items() if e] or None})
 
 
+@maturity("beta")
 @api("pymetrix:compare_solutions")
 def compare_solutions(**solutions: Any) -> ScenarioSet:
     """Solutions already computed (e.g. by Model > Solve model, one per scenario), side by side; the baseline is the

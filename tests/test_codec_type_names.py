@@ -109,3 +109,15 @@ def test_plugin_names_forwarded_by_pymetrix_keep_their_module():
         cls = getattr(finance, name, None)
         if isinstance(cls, type) and name not in pymetrix.__all__:
             assert type_name(cls).startswith("pymetrix_finance"), name
+
+
+def test_factor_model_is_the_cores_and_the_finance_one_is_the_plugins():
+    """pymetrix.FactorModel is the core's factor analysis; pymetrix-finance's CAPM and Fama-French factor model is
+    reached as pymetrix_finance.FactorModel only, so no name pymetrix hands on from the plugin is hidden by its own
+    (docs/design/beta-plan.md, decision 16)."""
+    from pymetrix.factors import FactorModel
+
+    assert pymetrix.FactorModel is FactorModel
+    assert not set(pymetrix._FINANCE) & set(vars(pymetrix)), "a finance name pymetrix forwards is hidden by a core name"
+    finance = pytest.importorskip("pymetrix_finance")
+    assert finance.FactorModel is not FactorModel and "FactorModel" not in pymetrix._FINANCE
