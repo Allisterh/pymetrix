@@ -216,6 +216,17 @@
   exchange rate revalues foreign debt once. `mapping` may draw `market_rate_local` and `market_rate_foreign` (values
   or innovations) and refuses the rates, shares and amortisation the buckets give. `DebtSimulation.structure` keeps
   the effective rate, foreign share, amortisation, interest, new debt and each bucket's stock by draw and year.
+- **A debt structure in the deterministic DSA** (#25; experimental). `DSA(profile, assumptions, structure=...)`
+  (keyword-only) puts the buckets behind `project`, `stress`, `scenario` and, by default, `simulate`. The
+  assumptions' interest rates, foreign-currency and short-term shares and amortisation are set aside, with a note,
+  and the buckets work them out. The inputs gain `market_rate_local` (and `market_rate_foreign`). Both
+  decompositions still add up with zero residual: the buckets give the effective rate with and without valuation
+  effects. `DebtPath.structure` (keyword-only) holds each bucket's debt, new debt, issuance, interest, amortisation,
+  the effective rate and the foreign share by year. With a structure, an interest-rate stress test (`Shock`,
+  `HistoricalScenario`, `StressTests.ddt2021()`) moves the market rates, so only new and repriced debt pay it. Its
+  standard deviation and mean are the effective rate's history (the profile has no market rates). `Custom` can set
+  `market_rate_local` and `market_rate_foreign`, and refuses the inputs the buckets give. Without a structure, no
+  result changes.
 
 ### Changed
 
@@ -419,8 +430,8 @@
 
 ### Plugins
 
-- **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DebtSimulation`, `Breaches`, `FinancingLimit`, `DebtStructure` and
-  `DebtBucket` (Added, above),
+- **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DSA(..., structure=)`, `DebtSimulation`, `Breaches`,
+  `FinancingLimit`, `DebtStructure` and `DebtBucket` (Added, above),
   experimental; `DSA.simulate` needs the `Paths` of this release (draw IDs, status and weights, #24).
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so

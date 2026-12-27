@@ -88,6 +88,38 @@ alpha(t) is the foreign stocks over debt; when a ≠ 1 it is found by fixed-poin
 
 Speed: 10,000 draws × 6 years in about 0.1 s.
 
+## Debt structure in `DSA.project` and `stress` (follow-on)
+
+`DSA(profile, assumptions, structure=DebtStructure(...))` (keyword-only field). With a structure:
+
+- `_normalise` sets aside the assumptions' `interest*`, `fx_share`, `short_term_share` and `amortisation`, with a
+  note, and adds `market_rate_local`/`market_rate_foreign`.
+- `_path` runs `structure.project_frame`, which is `layout.drivers` plus the buckets (`engine.project` one year at a
+  time).
+- `structure.project` now also gives `i_nv` (the rate without valuation effects), so both decompositions add up with
+  zero residual.
+- `DebtPath.structure` (keyword-only) holds the buckets' frame by year.
+- `stress` moves the market rates for interest shocks, using the effective rate's history for the sd and mean (in
+  `stress.MARKET_HISTORY`). Its `Custom` scenarios may set market rates. A test that sets what the buckets give is
+  refused.
+- `scenario` keeps the structure, `simulate` uses the DSA's structure by default, and the provenance spec records it.
+
+Tests (`test_fiscal_structure.py`, 10):
+
+| Test | What it checks | Tolerance |
+| --- | --- | --- |
+| Repricing through `project` | debt 51.5, 54.59, 57.8654 | 1e-12 |
+| Constant rates | equal to the plain projection (8 years) | 1e-12 |
+| Foreign bucket against split-rate `DSA.project` | debt and both decompositions (FX term 9.18, real interest 1.4) | 1e-12 |
+| One-point market-rate shock | new debt only: 53.105 against 53.09; floating debt 53.5 | 1e-12 |
+| Shock in standard deviations | uses the effective rate's sd; the historical scenario uses its mean | 1e-12 |
+| DDT tests on the example country | zero residual, stocks add up to the debt | 1e-10 |
+| `Custom` and `scenario` | refusals; structure kept | exact |
+| `simulate` default | uses the DSA's structure | exact |
+| Constructor | refusals | exact |
+
+Without a structure nothing changes; the earlier tests pass unchanged.
+
 ## Decisions and limitations
 
 - The debt path is the identity's, the needs taken as financed in full; the financing gap is reported, not fed back
@@ -105,8 +137,8 @@ Speed: 10,000 draws × 6 years in about 0.1 s.
 - No app dialog or chart yet; `fan()` gives the numbers.
 
 - Structure: new debt has one maturity and one currency split, market rates have no term structure, a surplus larger
-  than maturing debt is a negative new vintage (a buyback at the market rate), and `DSA.project`, `stress` and
-  `decompose` do not take a structure yet. Interest in year t is on debt outstanding at the end of t-1. A reset in t
+  than maturing debt is a negative new vintage (a buyback at the market rate), and `decompose` (history) does not
+  use a structure. Interest in year t is on debt outstanding at the end of t-1. A reset in t
   applies to t's interest; new debt issued in t pays from t + 1.
 
 ## Follow-ups

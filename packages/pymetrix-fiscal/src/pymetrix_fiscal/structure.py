@@ -37,6 +37,10 @@ from . import engine
 
 CURRENCIES = ("local", "foreign")
 MARKET = ("market_rate_local", "market_rate_foreign")
+# the inputs a structure gives in place of the assumptions
+DERIVED = ("interest", "interest_domestic", "interest_foreign", "fx_share", "short_term_share", "amortisation")
+NOTE = ("debt structure: the effective interest rate, amortisation and the foreign-currency and short-term shares "
+        "come from the buckets, not the assumptions")
 
 
 @dataclass(frozen=True)
@@ -154,8 +158,7 @@ class DebtStructure:
             bool(np.any(self.new_foreign(years) > 0))
         if needs_foreign and "foreign" not in self.market_rates:
             raise SpecificationError("market_rates needs the foreign-currency rate: foreign debt is repriced or issued")
-        notes.append("debt structure: the effective interest rate, amortisation and the foreign-currency and "
-                     "short-term shares come from the buckets, not the assumptions")
+        notes.append(NOTE)
         return notes
 
     def record(self) -> dict[str, Any]:
@@ -214,8 +217,10 @@ def project(d0: float, x: engine.Drivers, structure: DebtStructure, years: pd.Pe
     d = np.empty((n, T))
     alpha = np.empty((n, T))
     j = np.empty((n, T))
+    i_nv = np.empty((n, T))
     amort = np.empty((n, T))
     interest = np.empty((n, T))
+    interest_nv = np.empty((n, T))
     new_debt = np.empty((n, T))
     kept = {b.name: np.empty((n, T)) for b in buckets}
     new_local, new_foreign = np.empty((n, T)), np.empty((n, T))
@@ -230,8 +235,10 @@ def project(d0: float, x: engine.Drivers, structure: DebtStructure, years: pd.Pe
         live = stock != 0
         service = np.where(foreign, (1 + eps[:, None]) * a[:, None], 1.0)
         interest[:, t] = np.where(live, rate * stock * service, 0.0).sum(axis=1) / rho
+        interest_nv[:, t] = np.where(live, rate * stock, 0.0).sum(axis=1) / rho  # without valuation effects
         with np.errstate(divide="ignore", invalid="ignore"):
             j_t = np.where(d_prev != 0, interest[:, t] * rho / d_prev, 0.0)
+            i_nv_t = np.where(d_prev != 0, interest_nv[:, t] * rho / d_prev, 0.0)
         carried = stock * np.where(foreign, 1 + eps[:, None], 1.0) / rho[:, None]
         maturing = due == t
         amort[:, t] = carried[:, maturing].sum(axis=1)
@@ -256,12 +263,57 @@ def project(d0: float, x: engine.Drivers, structure: DebtStructure, years: pd.Pe
         due[L + 2 * t] = due[L + 2 * t + 1] = t + structure.new_maturity
         stock = carried
         d[:, t], alpha[:, t], j[:, t], new_debt[:, t] = d_t, alpha_t, j_t, issued
+        i_nv[:, t] = i_nv_t
         for k, b in enumerate(buckets):
             kept[b.name][:, t] = stock[:, k]
         new_local[:, t] = stock[:, L::2].sum(axis=1)
         new_foreign[:, t] = stock[:, L + 1::2].sum(axis=1)
         d_prev, alpha_prev = d_t, alpha_t
     zeros = np.zeros((n, T))
-    x = x.with_(j=j, i_nv=j, alpha=alpha, alpha0=structure.foreign_share / 100, amort=amort, short=zeros, short0=0.0)
+    x = x.with_(j=j, i_nv=i_nv, alpha=alpha, alpha0=structure.foreign_share / 100, amort=amort, short=zeros, short0=0.0)
     return d, x, {"stocks": kept, "new_local": new_local, "new_foreign": new_foreign, "new_debt": new_debt,
                   "amortisation": amort, "interest": interest}
+
+
+def project_frame(d0: float, inputs: pd.DataFrame, previous: pd.Series, exchange: str, structure: DebtStructure,
+                  notes: list[str]) -> tuple[np.ndarray, engine.Drivers, pd.DataFrame]:
+    """One path from the buckets, for ``DSA.project`` and ``stress``: the debt ratio by year (a fraction), the
+    drivers as ``layout.drivers`` gives them with the buckets' effective rate (and its value without valuation
+    effects), foreign share and amortisation, and a frame by year of what the buckets kept (``frame``). The market
+    rates are the inputs' ``market_rate_local`` and ``market_rate_foreign``."""
+    from . import layout
+
+    rows = inputs.drop(columns=[c for c in (*DERIVED, *MARKET) if c in inputs.columns])
+    rows["interest"] = 0.0  # a placeholder: the buckets give the rate
+    prev = previous.copy()
+    prev["fx_share"] = structure.foreign_share
+    prev["short_term_share"] = 0.0
+    own: list[str] = []
+    x = layout.drivers(rows, prev, exchange, own)
+    notes += [n for n in own if not n.startswith(tuple(f"{c}:" for c in DERIVED))]
+    T = len(rows)
+    one = x.with_(**{f: np.broadcast_to(np.asarray(getattr(x, f), dtype=float), (1, T)).copy()
+                     for f in (*engine.DRIVERS, "short")})
+    market = {k: inputs[k].to_numpy(dtype=float)[None, :] for k in MARKET if k in inputs.columns}
+    d, one, kept = project(d0, one, structure, inputs.index, market)
+    x = one.with_(**{f: getattr(one, f)[0] for f in (*engine.DRIVERS, "short")})
+    return d[0], x, frame(kept, x, inputs.index, 0)
+
+
+def frame(kept: dict[str, Any], x: engine.Drivers, index: pd.PeriodIndex, row: int) -> pd.DataFrame:
+    """What the buckets kept for one draw, by year, in per cent: each bucket's debt and new debt (local, foreign;
+    per cent of GDP, adding up to the debt), new debt issued, interest and amortisation (per cent of GDP), the
+    effective interest rate and the foreign-currency share (per cent)."""
+    def pick(a: Any) -> np.ndarray:
+        a = np.asarray(a, dtype=float)
+        return 100 * (a[row] if a.ndim == 2 else a)
+
+    out = pd.DataFrame({name: pick(v) for name, v in kept["stocks"].items()}, index=index)
+    out["new debt, local"] = pick(kept["new_local"])
+    out["new debt, foreign"] = pick(kept["new_foreign"])
+    out["issued"] = pick(kept["new_debt"])
+    out["interest paid"] = pick(kept["interest"])
+    out["amortisation"] = pick(kept["amortisation"])
+    out["effective_interest"] = pick(x.j)
+    out["fx_share"] = pick(x.alpha)
+    return out

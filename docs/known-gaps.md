@@ -916,8 +916,9 @@ an audit of the nowcasting workflow against central-bank practice):
     itself (normal or bootstrapped from the history), fiscal reaction functions, and feeding unmet financing back
     into debt (the debt path is the identity's, the needs taken as financed). A `DebtStructure` gives maturity
     buckets by currency with repricing dates, but new debt has one maturity and one currency split (no issuance
-    strategy by instrument), market rates have no term structure (one rate per currency and year), and
-    `DSA.project`, `stress` and the decompositions do not take a structure yet;
+    strategy by instrument), market rates have no term structure (one rate per currency and year), and a stress
+    test's market-rate shock is sized by the effective rate's history (the profile holds no market rates). `DSA(...,
+    structure=)` takes it into `project`, `stress` and `scenario`; the dialogs do not offer it yet;
   - the MAC SRDSF's medium-term module (fan chart, DFI, GFI, MTI), phase 3b. Its near-term logit and the fan chart's
     realism adjustment are not planned: they need data only the IMF has.
 - **The 2013 MAC DSA's macro-fiscal stress tests** (its Table 3) are not a preset. Their sizes need judgement (the
