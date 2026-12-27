@@ -103,8 +103,12 @@ def test_a_frozen_refresh_adds_up_and_records_the_parameters(fits, tmp_path):
         r = rows.loc[name]
         assert r["policy"] == "frozen" and r["parameter fingerprint"] == fit.parameter_fingerprint
         assert np.isclose(r["change"], r["news"] + r["revisions"] + r["parameters"] + r["residual"], atol=1e-12)
-        assert np.isclose(r["other"], r["parameters"] + r["residual"]) and abs(r["parameters"]) < 1e-10 and abs(r["residual"]) < 1e-8
+        assert np.isclose(r["other"], r["parameters"] + r["residual"]) and abs(r["residual"]) < 1e-8
         assert out.provenance.spec["parameters"][name]["parameter fingerprint"] == fit.parameter_fingerprint
+    # the factor model's parameters are all held; the bridge equation's fill models are re-estimated each day (unless
+    # freeze_fills): an auxiliary refit, said in its rows and booked in parameters (test_nowcast_refresh_evidence.py)
+    assert abs(rows.loc["dfm", "parameters"]) < 1e-10 and abs(rows.loc["bridge", "parameters"]) > 1e-6
+    assert "fill models re-estimated on 2025-04-15's data" in rows.loc["bridge", "fills"]
     # the factor model's frozen nowcast is the update's
     expected = dfm.update(Dataset.example("sample_macro").derive(gy="400*dlog(y)").as_of(SECOND),
                           Dataset.example("sample_monthly").derive(gr="1200*dlog(retail)", gip="1200*dlog(ip)",

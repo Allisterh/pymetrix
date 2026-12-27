@@ -282,7 +282,9 @@
   can hold the models that fill its missing months too: `FittedBridge.update(..., freeze_fills=True)`, or
   `nowcast_refresh(..., update_policy="frozen", freeze_fills=True)`; their coefficients then join its
   `parameter_fingerprint`. The default stays re-estimating the fill on each day's data, so frozen refreshes give the
-  numbers they gave. `FittedBridge.fill_cells` lists the months a nowcast fills in. Stores gain three columns. An
+  nowcasts they gave; that auxiliary refit is now said (the row's `fills` reads "coefficients re-estimated on <day>'s
+  data", and `summary()` adds a note) and its effect is booked in `parameters` instead of the news, so a frozen bridge
+  equation's `parameters` is no longer zero when its re-estimated fills move the nowcast. `FittedBridge.fill_cells` lists the months a nowcast fills in. Stores gain three columns. An
   example, `examples/nowcasting/information_sets.py`, runs three within-quarter GDP information sets against twelve
   monthly inflation horizons on simulated data; [Monthly drivers and production refreshes](docs/tutorials/monthly-drivers-and-refreshes.md)
   says how to interpolate monthly drivers without breaking the quarter's endpoint rules, and what stays the

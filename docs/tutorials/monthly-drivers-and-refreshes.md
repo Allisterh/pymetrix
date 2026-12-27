@@ -78,7 +78,9 @@ out.fills     # the months filled in on 2025-03-20 (gr and pmi for March, by the
 - **Parameters** are held as the fit estimated them; `parameter fingerprint` is the same at every refresh. A bridge
   equation's fill models (the autoregressions, or the VAR, that forecast its missing months) are re-estimated on each
   day's data unless `freeze_fills=True`; then they too are held, as estimated on the data the fit was given, and join
-  the fingerprint. Re-estimating them stays the default so that frozen refreshes give the numbers they gave.
+  the fingerprint. Re-estimating them stays the default so that frozen refreshes give the nowcasts they gave; it is
+  an auxiliary refit, said in the row's `fills` ("coefficients re-estimated on <day>'s data") and in `summary()`, and
+  its effect is in `parameters`, not the news.
 - **Approved weights** are used as given: they must name each model once, be non-negative and sum to one, or the
   refresh is refused (`NowcastRefreshError` with `code == "weights"`). The combined row's parts are the weighted sums
   of the models'; a change of weights between refreshes shows in its `parameters`.

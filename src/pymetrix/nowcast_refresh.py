@@ -66,7 +66,11 @@ its change split into the weighted sums of the models' parts, a change of weight
 Each row carries a ``transformation fingerprint`` (how its series were made, ``transformations_of``), checked under
 "frozen" against the transformations the fit recorded, and ``fills``: the months it filled in because they were not
 yet published, and how; month by month in ``NowcastRefresh.fills`` and ``<store>_fills.csv``. Filled months are
-never news.
+never news. Under "frozen" without ``freeze_fills`` a bridge equation's fill models are still re-estimated on each
+day's data, an auxiliary refit, and it is said: its ``fills`` read "coefficients re-estimated on <day>'s data" (or
+"none (fill models re-estimated ...)"), ``summary()`` adds a note, and the change it makes is in ``parameters``, not
+taken for news: the news is split with today's fill models held, so ``parameters`` is today's fill models on the
+previous day's data less the stored nowcast.
 """
 
 from __future__ import annotations
@@ -293,6 +297,11 @@ class NowcastRefresh:
                  "change: since the store's previous nowcast of the quarter = news + revisions + other; other = parameters "
                  "(re-estimation: today's parameters on the previous day's data, less the stored nowcast) + residual",
                  "lower, upper: normal bands, the nowcast plus and minus the normal quantile times se"]
+        fills = self.rows.get("fills", pd.Series("", index=self.rows.index)).astype(str)
+        refit = list(dict.fromkeys(self.rows.loc[fills.str.contains("re-estimated", regex=False), "model"]))
+        if refit:
+            notes.append(f"Fill models re-estimated on the day's data although the parameters are frozen: {', '.join(refit)} "
+                         "(an auxiliary refit; its effect is in parameters; hold them with freeze_fills)")
         orders = [str(o) for o in dict.fromkeys(self.rows.get("news order", pd.Series(dtype=str)).dropna()) if str(o)]
         if orders:
             notes.append("News: " + "; ".join(orders))
@@ -442,6 +451,19 @@ def _fills(fitted: Any, low: Dataset, high: Dataset, quarter: str) -> pd.DataFra
     return pd.DataFrame(columns=columns)  # MIDAS reads only the months published
 
 
+def _today_fills(fitted: Any, high: Dataset) -> Any:
+    """A frozen bridge equation with the fill models it re-estimates on ``high`` (the day's data) held: the same
+    nowcast on that day, and on the previous day's data the nowcast with today's fill models, so the change the
+    re-estimated fills make is in ``parameters``, not taken for news. The equation itself when they cannot be estimated."""
+    from dataclasses import replace
+
+    from .nowcast import _fill_models
+
+    spec = fitted.spec
+    models = _fill_models(high, spec.fill, spec.fill_lags, spec._indicators(high))
+    return fitted if models is None else replace(fitted, fill_models=models, fills_held=True)
+
+
 def _fills_text(cells: pd.DataFrame, day: str) -> str:
     """The fill reasons of one row in a line: how, then the months so filled."""
     if not len(cells):
@@ -549,7 +571,8 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     the same at every refresh they are given, and its change split as the models' are. ``freeze_fills``: with
     "frozen", also hold the models that fill a bridge equation's missing months, as estimated on the data it was fitted
     on (``FittedBridge.update(freeze_fills=True)``); False (the default when the specification does not say) re-estimates
-    them on each day's data, as before. Each row records its fill reasons and a fingerprint of how its series were
+    them on each day's data, as before: an auxiliary refit that the row's ``fills`` and the summary say, its effect
+    booked in ``parameters`` rather than news. Each row records its fill reasons and a fingerprint of how its series were
     transformed; a frozen model whose fit recorded other transformations is refused. See the module's documentation."""
     from ._version import __version__
     from .metadata import Provenance
@@ -628,6 +651,10 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                             "sample", None)
         fills_how = ("held from the fit" if fitted.fills_held else "re-estimated on each day's data") if isinstance(fitted, FittedBridge) \
             else "none (the model reads the gaps itself)"
+        # a frozen bridge equation whose fill models are re-estimated each day: an auxiliary refit, said in its rows and
+        # booked in ``parameters`` by splitting the change with today's fill models held (see ``_today_fills``)
+        refit_fills = policy == "frozen" and isinstance(fitted, FittedBridge) and not fitted.fills_held
+        explained = _today_fills(fitted, hi) if refit_fills else fitted
         record[name] = {"policy": policy, "parameter fingerprint": prints,
                         "estimated on": list(estimated) if estimated else None,
                         "transformations": transformed, "transformation fingerprint": transform_print,
@@ -644,7 +671,7 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
             news = revisions = other = parameters = residual = np.nan
             order = ""
             if previous_day:
-                found = _news_since(fitted, lo, hi, pd.Timestamp(previous_day), variable, q, known, calendar, order_free, draws, seed)
+                found = _news_since(explained, lo, hi, pd.Timestamp(previous_day), variable, q, known, calendar, order_free, draws, seed)
                 if found is not None:
                     details, news, revisions, free, order, start = found
                     other = float(r["forecast"]) - previous - news - revisions
@@ -661,6 +688,8 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                 else:
                     other = float(r["forecast"]) - previous  # a model without news: new data and re-estimation together
             cells = _fills(fitted, lo, hi, q)
+            if refit_fills and len(cells):
+                cells = cells.assign(how=cells["how"] + f", coefficients re-estimated on {today}'s data")
             released = {(str(n["series"]), str(n["period"])) for n in news_rows if n["model"] == name and n["quarter"] == q and n["day"] == today}
             for c in cells.itertuples(index=False):
                 fill_rows.append({"run": run, "day": today, "model": name, "variable": variable, "quarter": q, "series": c.series,
@@ -672,7 +701,9 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                          "change": float(r["forecast"]) - previous if previous_day else np.nan,
                          "news": news, "revisions": revisions, "other": other, "news order": order, "parameters": parameters,
                          "residual": residual, "policy": policy, "parameter fingerprint": prints,
-                         "transformation fingerprint": transform_print, "fills": _fills_text(cells, today), "weights": "",
+                         "transformation fingerprint": transform_print, "weights": "",
+                         "fills": _fills_text(cells, today) if len(cells) or not refit_fills
+                         else f"none (fill models re-estimated on {today}'s data)",
                          "_transformations": json.dumps(transformed)})
     if approved:
         rows += _combined_rows(rows, approved, history, today, level)

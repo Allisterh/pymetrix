@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-595 checks of 303 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+596 checks of 303 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -336,6 +336,7 @@ Each row is one test that checks an estimator or function against something outs
 | `nowcast_backtest` | hand calculation | errors and RMSE by horizon | 1e-12 | `tests/test_nowcast_backtest.py::test_rmse_by_horizon_by_hand` |  |
 | `nowcast_backtest` | Diebold-Mariano by hand with h - 1 lags and the HLN correction | DM statistic and p-value at each horizon of a nowcast backtest, h the quarters ahead | 1e-10 | `tests/test_nowcast_dm_overlap.py::test_the_test_allows_for_the_overlap_of_forecasts_made_a_quarter_before` |  |
 | `nowcast_refresh` | hand calculation (weighted sums) | the combined row and its parts against 0.6 and 0.4 times the models' | 1e-12 | `tests/test_nowcast_refresh_evidence.py::test_approved_weights_make_a_combined_row_held_across_refreshes` |  |
+| `nowcast_refresh` | hand calculation (the fill models of a fresh fit on the day's data, held) | the parameters part of a frozen bridge equation whose fill models are re-estimated | 1e-10 | `tests/test_nowcast_refresh_evidence.py::test_fill_models_re_estimated_under_frozen_are_said_and_booked_in_parameters` |  |
 | `nowcast_tracking` | hand calculation (the data made monthly as of each day) | tracked nowcasts | exact | `tests/test_nowcast_weekly.py::test_tracking_makes_weekly_data_monthly_each_day` |  |
 | `occbin` | Dynare perfect_foresight (recorded) | simulated paths | 1e-9 | `packages/pymetrix-macro/tests/test_dynare_occbin.py::test_anticipated_shocks_equal_dynare_perfect_foresight` |  |
 | `occbin` | Dynare OccBin (recorded) | simulated paths | 1e-9 | `packages/pymetrix-macro/tests/test_dynare_occbin.py::test_surprises_equal_dynare_occbin` |  |
