@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-575 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+577 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -436,6 +436,8 @@ Each row is one test that checks an estimator or function against something outs
 | `Quantile` | R quantreg 6.1 rq(method = 'br') and rq.fit.fnc | coefficients and objective, unconstrained and constrained | 1e-8 (objective), 1e-6 (coefficients) | `tests/test_at_risk.py::test_the_linear_programme_against_quantreg` |  |
 | `Quantile` | statsmodels OLS conf_int, QuantReg conf_int, Logit conf_int | params.interval, 95% and 90% intervals: t on df_resid for OLS and quantile regression, normal for Logit | 1e-7 | `tests/test_interval_critical_values.py::test_intervals_match_statsmodels_conf_int` |  |
 | `Quantile` | statsmodels QuantReg | coefficients and standard errors | default | `tests/test_quantile.py::test_matches_statsmodels` |  |
+| `Quantile` | quantreg's vignette (Koenker), the median regression of the Engel data | exact median regression coefficients and Hendricks-Koenker (nid) standard errors | half a unit in the printed decimal (7 for coefficients, 5 for standard errors) | `tests/test_replication_koenker_engel.py::test_median_regression` |  |
+| `Quantile` | quantreg's vignette (Koenker), Table 1 (Engel's law) | intercepts and slopes at quantiles 0.05 to 0.95, income centred, exact solver | half a unit in the third decimal | `tests/test_replication_koenker_engel.py::test_table_1` |  |
 | `quantile_process` | statsmodels QuantReg at each quantile, OLS | coefficients and standard errors at each quantile, OLS line, the plotted band | 1e-7 | `tests/test_outside_references.py::test_the_quantile_process_is_quantreg_at_each_quantile` |  |
 | `QuantileBridge` | statsmodels QuantReg | coefficients at each quantile | 1e-8 | `tests/test_nowcast_quantile.py::test_each_quantile_is_quantreg` |  |
 | `QuantileVAR` | statsmodels QuantReg equation by equation | coefficients and standard errors | 1e-10 (s.e. 1e-5) | `tests/test_quantile_var.py::test_equations_against_quantreg` |  |

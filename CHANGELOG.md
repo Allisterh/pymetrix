@@ -12,7 +12,7 @@ the two-step criterion at its minimum, as xtabond2's (Fixed, below).
 
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): fourteen published results reproduced end to end,
+- **A replication gallery** ([replications](docs/replications.md)): fifteen published results reproduced end to end,
   and one sketch, each a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a
   test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's
   (1989) Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright
@@ -25,20 +25,21 @@ the two-step criterion at its minimum, as xtabond2's (Fixed, below).
   new `ArellanoBond(windmeijer=False)`) and Blundell and Bond's (1998) difference and system GMM versions, against
   their Table 4 as the DPD for Ox manual reprints it (Doornik, Arellano and Bond 2012; the published system column
   cannot be reproduced, the manual explains) and against xtabond2's output in Roodman (2009), every coefficient to the
-  digits printed; a sketch (labelled as such, not a replication, since the paper does not publish its tools, text or
-  samples) of Haldane and McMahon's (2018) readability grades and survey regressions on central bank communication
-  (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey); and, in part, Hansen,
-  McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were to be published
-  (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). Documented
-  differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step
-  m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed values differ
-  by a unit in the last decimal from those implied by the printed eigenvalues; everything else in their Tables 2 and 3
-  agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text,
-  knowledge index or samples: each grade is within a quarter of a grade under one of two sets of counters, and Table
-  1's coefficients have the published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts
-  were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the
-  eight transparency coefficients and all eight on the PhD control have the published signs, and the effects on words
-  are about twice the paper's.
+  digits printed, and quantile regression on Engel's food-expenditure data against the output in Koenker's quantreg
+  vignette (every printed digit, with the new `Quantile(vcov="nid")`); a sketch (labelled as such, not a replication,
+  since the paper does not publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and
+  survey regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's
+  Inflation Attitudes Survey); and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC
+  members spoke once the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts
+  rebuilt from the Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach
+  prescription (0.022, a data vintage), Arellano and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and
+  Juselius's maximal-eigenvalue statistics (the printed values differ by a unit in the last decimal from those implied
+  by the printed eigenvalues; everything else in their Tables 2 and 3 agrees to the printed decimals), and Haldane and
+  McMahon's, whose paper does not give its readability tool or text, knowledge index or samples: each grade is within
+  a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the published signs, two of
+  them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the rebuilt sample is the
+  paper's (19 members, 919 member-meetings against 920), six of the eight transparency coefficients and all eight on
+  the PhD control have the published signs, and the effects on words are about twice the paper's.
 - **xtabond2's conventions for Arellano-Bond and system GMM.** `ArellanoBond(weight=...)` chooses the first step's
   weight matrix: `"dpd"` (the default, as DPD for Ox), `"xtabond2"` (with the covariance of the differenced and
   levels errors, xtabond2's default) or `"identity"` (Blundell and Bond 1998); `time_instruments="levels"` makes the
@@ -50,6 +51,10 @@ the two-step criterion at its minimum, as xtabond2's (Fixed, below).
   two-step standard errors without Windmeijer's (2005) correction, as Arellano and Bond (1991) and software of that
   time did, for comparison with published results; they are biased down in small samples, and the default (`True`)
   is unchanged. On Arellano and Bond's data they agree with Table 4 (a2) to the printed three decimals.
+- **Hendricks-Koenker standard errors for quantile regression.** `Quantile(vcov="nid")` estimates each observation's
+  error density from the fitted quantiles at q - h and q + h (Hendricks and Koenker 1992), as R's quantreg does with
+  `se="nid"`, so the standard errors allow the errors' spread to vary with the regressors; it solves the linear
+  programme exactly. On Engel's data they match quantreg's printed output to every digit.
 - **GARCH started at the mean squared error.** `GARCH(start="sample")` sets the variance before the sample to the
   mean of the squared errors at the parameters being tried, as R's rugarch and fGarch do and as Fiorentini,
   Calzolari and Panattoni (1996) computed Bollerslev and Ghysels's benchmark; the default, `start="backcast"`, is

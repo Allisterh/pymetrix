@@ -82,3 +82,22 @@ def test_the_estimate_dialog_offers_it(data):
     s.objects["data"] = data
     s.run(FitEquation("y ~ x", method="Quantile regression", method_settings="q=0.25"))
     assert "method=Quantile(q=0.25)" in s.script() and "Quantile 0.25" in str(s["fit"].summary())
+
+
+def test_nid_standard_errors_follow_the_spread_of_estimates():
+    """vcov='nid' (Hendricks and Koenker 1992) estimates each observation's error density, so with errors whose spread
+    grows with x its slope standard error tracks the spread of the estimates across samples; it uses the exact solver.
+    (The replication tests it against quantreg's printed output on Engel's data.)"""
+    rng = np.random.default_rng(1)
+    slopes, ses = [], []
+    for draw in range(150):
+        x = rng.uniform(0, 2, 300)
+        y = 1 + 2 * x + (0.2 + x) * rng.normal(size=300)
+        panel = Dataset.from_frame(pd.DataFrame({"i": range(300), "x": x, "y": y}), entity="i")
+        fit = Equation("y ~ x").fit(panel, method=Quantile(q=0.75, vcov="nid"))
+        slopes.append(fit.params.values[1]), ses.append(fit.params.se[1])
+        if draw == 0:
+            assert "exact linear programme" in fit.extra["notes"][0] and "nid (Hendricks-Koenker" in fit.extra["notes"][0]
+    assert np.median(ses) == pytest.approx(np.std(slopes), rel=0.15)
+    with pytest.raises(ValueError, match="vcov is"):
+        Quantile(vcov="ker")

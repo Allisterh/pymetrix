@@ -1,0 +1,43 @@
+{
+  "paper": "Koenker, R., Quantile regression in R: a vignette, shipped with the R package quantreg 6.1 (CRAN, published 2025-03-10), on Engel's (1857) food-expenditure data as Koenker and Bassett (1982), Robust tests for heteroscedasticity based on regression quantiles, Econometrica 50, 43-61, used them",
+  "where": "the vignette, sections 3 and 5: the median regression of foodexp on income (rq, tau = 0.5), its coefficients printed to seven decimals and its standard errors with se = 'nid' (Hendricks-Koenker sandwich, Hall-Sheather bandwidth) to five; and Table 1, 'Engel's Law': intercepts and slopes at quantiles 0.05, 0.25, 0.5, 0.75 and 0.95 with income centred at its mean (xx), to three decimals. PROGRAM OUTPUT printed by quantreg's author, read from the vignette's PDF",
+  "units": "Belgian francs a year",
+  "median": {
+    "values": {
+      "const": 81.4822474,
+      "income": 0.5601806
+    },
+    "decimals": 7,
+    "standard_errors": {
+      "const": 19.25066,
+      "income": 0.02828
+    },
+    "standard_error_decimals": 5
+  },
+  "table_1": {
+    "0.05": {
+      "const": 462.223,
+      "xx": 0.343
+    },
+    "0.25": {
+      "const": 561.277,
+      "xx": 0.474
+    },
+    "0.5": {
+      "const": 631.845,
+      "xx": 0.56
+    },
+    "0.75": {
+      "const": 695.123,
+      "xx": 0.644
+    },
+    "0.95": {
+      "const": 760.745,
+      "xx": 0.709
+    }
+  },
+  "table_1_decimals": 3,
+  "not_compared": {
+    "confidence_intervals": "Table 1's and the median summary's intervals are rank-inversion intervals (Koenker 2005, section 3.5), which pymetrix does not compute"
+  }
+}

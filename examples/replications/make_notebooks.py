@@ -834,7 +834,7 @@ program prints the pooled OLS ones and heteroskedasticity- and autocorrelation-c
 which pymetrix's `bai_perron` does not compute. They are not compared."""),
 ], network=False)
 
-# -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
+# -- Arellano and Bond (1991) ---------------------------------------------------------------------------------------
 
 notebook("arellano_bond_1991", "Arellano and Bond (1991): UK employment equations", [
     ("md", """\
@@ -916,6 +916,8 @@ print("two-step m2:", round(two_step.stats["ar2"], 3), "conventional,", round(co
 table"""),
 ], network=True)
 
+
+# -- Blundell and Bond (1998) ---------------------------------------------------------------------------------------
 
 notebook("blundell_bond_1998", "Blundell and Bond (1998): system GMM on the UK employment data", [
     ("md", """\
@@ -1020,6 +1022,74 @@ for label, options in {"DPD (column 4)": dict(time_instruments="levels"),
 pd.DataFrame(rows).T[["n[-1]", "w", "w[-1]", "k", "k[-1]"]].round(3)"""),
 ], network=True)
 
+
+# -- Koenker: quantile regression on Engel's data -------------------------------------------------------------------
+
+notebook("koenker_engel", "Quantile regression: Engel's food-expenditure data", [
+    ("md", """\
+# Quantile regression: Engel's food-expenditure data
+
+Koenker, R., *Quantile regression in R: a vignette*, shipped with the R package quantreg (version 6.1, CRAN, 2025),
+sections 3 and 5 and Table 1; the data as Koenker and Bassett (1982), "Robust tests for heteroscedasticity based on
+regression quantiles", *Econometrica* 50(1), 43-61, used them.
+
+Engel's household budgets are the standard first example of quantile regression. Food expenditure rises with income
+less than one for one (Engel's law), and its spread rises with income too, so the regression lines for the upper
+quantiles are steeper than those for the lower ones: least squares, which fits only the conditional mean, hides that.
+
+**Published numbers.** The vignette is quantreg's own documentation, written by its author, and prints that
+program's output (`data/published/koenker_engel.json`): the median regression's coefficients and its standard errors
+by the Hendricks-Koenker sandwich (`se = "nid"`), and Table 1, intercepts and slopes at five quantiles with income
+centred at its mean, so that the intercept is the food-expenditure quantile of a household on mean income. The
+confidence intervals it prints are rank-inversion intervals, which pymetrix does not compute; they are not compared.
+
+**Data.** 235 Belgian households' income and food expenditure (Belgian francs a year), public domain, as statsmodels
+ships them: `data/engel.csv`, made by `data/make_engel.py`.
+
+**In pymetrix.** `Quantile(q, solver="highs")` solves the quantile regression's linear programme exactly;
+`vcov="nid"` gives the Hendricks-Koenker standard errors (it uses the exact solver too). The default solver,
+statsmodels' iteratively reweighted least squares, is close but not exact."""),
+    ("code", SETUP + """
+
+frame = pd.read_csv(DATA / "engel.csv", comment="#")
+frame["xx"] = frame["income"] - frame["income"].mean()
+data = pmx.Dataset.from_frame(frame, entity="household")
+median = pmx.Equation("foodexp ~ income").fit(data, method=pmx.Quantile(0.5, vcov="nid"))
+print(median.summary())"""),
+    ("code", """\
+pub = published("koenker_engel")
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+ref = pub["median"]
+pd.concat({"coefficient": compare(ref["values"], median.params.as_dict(), ref["decimals"]),
+           "standard error (nid)": compare(ref["standard_errors"], dict(zip(median.params.names, median.params.se)),
+                                           ref["standard_error_decimals"])})"""),
+    ("md", """\
+The coefficients agree to the seven decimals printed and the standard errors to the five. The default solver gets
+within about 1e-5 of the intercept:"""),
+    ("code", """\
+approximate = pmx.Equation("foodexp ~ income").fit(data, method=pmx.Quantile(0.5))
+compare(ref["values"], approximate.params.as_dict(), label="quantreg")"""),
+    ("md", """\
+**Table 1, Engel's law.** Intercepts and slopes at five quantiles, income centred:"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+rows = {}
+for q, values in pub["table_1"].items():
+    fit = pmx.Equation("foodexp ~ xx").fit(data, method=pmx.Quantile(float(q), solver="highs"))
+    rows[q] = compare(values, fit.params.as_dict(), pub["table_1_decimals"])
+pd.concat(rows)"""),
+    ("md", """\
+Every value agrees to the three decimals printed. The slope rises from 0.34 at the 5th percentile to 0.71 at the
+95th: among households on the same income, those that spend most on food also spend a larger share of extra income
+on it, and the dispersion of food expenditure grows with income, the heteroscedasticity Koenker and Bassett test
+for. Least squares gives one slope for all:"""),
+    ("code", """\
+ols = pmx.Equation("foodexp ~ xx").fit(data)
+print(f"least squares: intercept {ols.params.as_dict()['const']:.3f}, slope {ols.params.as_dict()['xx']:.3f}")"""),
+])
+
+
+# -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
 
 notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [
     ("md", """\
