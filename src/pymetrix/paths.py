@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 import pandas as pd
 
+from ._maturity import maturity
 from .errors import NotFoundError, SpecificationError
 from .output import Table
 
@@ -276,6 +277,7 @@ class Paths:
         return {"kind": type(self).__name__, "record_version": 1, "paths": _record(self)}
 
     @classmethod
+    @maturity("experimental")
     def from_saved(cls, saved: Any) -> Paths:
         """The paths a saved result holds (``load_result``, or the file's path): a saved ``Paths``, or a saved
         ``PathAggregation``'s aggregated paths. The draws (unrounded, each draw's series and periods still together),

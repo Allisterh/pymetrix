@@ -1477,9 +1477,11 @@ pymetrix.PathAggregation.frame method (self, name=None)
 pymetrix.PathAggregation.labels property
 pymetrix.PathAggregation.mean method (self)
 pymetrix.PathAggregation.plot method (self)
+pymetrix.PathAggregation.plot_data method (self, kind=None, **options)
 pymetrix.PathAggregation.quantiles method (self, q=(0.05, 0.5, 0.95), name=None)
 pymetrix.PathAggregation.summary method (self)
 pymetrix.PathAggregation.to_frame method (self, view='coverage')
+pymetrix.PathAggregation.to_record method (self)
 pymetrix.PathSensitivity class (names, estimates, se, point, inference, reason, source='', seed=None, notes=(), provenance=None)
 pymetrix.PathSensitivity.combined method (self)
 pymetrix.PathSensitivity.draws property
@@ -1492,15 +1494,19 @@ pymetrix.Paths class (values, names, index, point, seed=None, parameters=(), sou
 pymetrix.Paths.aggregate method (self, freq, rules, *, partial='raise', actual=None, ratios=None)
 pymetrix.Paths.check method (self)
 pymetrix.Paths.draws property
+pymetrix.Paths.draws_table method (self)
 pymetrix.Paths.frame method (self, name=None)
 pymetrix.Paths.from_draws classmethod (cls, draws, index=None, *, point=None, seed=None, source='')
+pymetrix.Paths.from_saved classmethod (cls, saved)
 pymetrix.Paths.labels property
 pymetrix.Paths.mean method (self)
 pymetrix.Paths.plot method (self)
+pymetrix.Paths.plot_data method (self, kind=None, **options)
 pymetrix.Paths.propagate method (self, estimator, data, *, draws=None, statistic=None, variables=None)
 pymetrix.Paths.quantiles method (self, q=(0.05, 0.5, 0.95), name=None)
 pymetrix.Paths.summary method (self)
 pymetrix.Paths.to_dataset method (self, high, draw, name=None)
+pymetrix.Paths.to_record method (self)
 pymetrix.PerfectForesight class (terminal='constant', tol=1e-10, max_iter=50)
 pymetrix.PerfectForesight.solve_period method (self, system)
 pymetrix.PlannedError exception
