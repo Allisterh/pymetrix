@@ -16,7 +16,7 @@ import pytest
 from pymetrix import Dataset, Equation, Fallback, GaussSeidel, Model, ModelError, Newton
 
 SPAN = ("2001Q1", "2002Q4")  # eight quarters
-BASE_COLUMNS = ["iterations", "residual", "equation", "converged"]
+BASE_COLUMNS = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback", "requested", "reason"]
 
 
 def _model() -> Model:
@@ -58,7 +58,7 @@ def test_the_columns_and_the_solution_are_as_without_them():
     pd.testing.assert_frame_equal(again.convergence, table)
     np.testing.assert_array_equal(again.frame.to_numpy(float), solution.frame.to_numpy(float))
     with_options = model.solve(data, SPAN, solver=Newton(line_search=True))
-    assert list(with_options.convergence.columns) == [*BASE_COLUMNS, "test", "solver", "jacobians"]
+    assert list(with_options.convergence.columns) == [*BASE_COLUMNS, "test", "jacobians"]
     assert len(_seconds(with_options)) == len(with_options.convergence)
 
 

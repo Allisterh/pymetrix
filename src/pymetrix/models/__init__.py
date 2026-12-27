@@ -7,6 +7,7 @@ each says how to install it (``pymetrix._macro``).
 """
 
 from .model import Block, Model, ModelEquation
+from .model_plan import ModelPlan
 from .scenario import Scenario
 from .solution import Solution
 from .solvers import Fallback, FirstOrder, GaussSeidel, ModelError, Newton, PerfectForesight
@@ -16,7 +17,7 @@ from .._macro import MODEL_NAMES as _MACRO, installed as _macro_installed, keep_
 
 __all__ = [
     "Block", "Fallback", "GaussSeidel", "Model", "ModelEquation", "ModelError", "Newton", "PerfectForesight", "FirstOrder",
-    "Scenario", "Solution", "ModelCheck", "ModelSystem", "Parameter", "ParameterSet", "SystemEquation",
+    "Scenario", "Solution", "ModelCheck", "ModelPlan", "ModelSystem", "Parameter", "ParameterSet", "SystemEquation",
 ]
 if _macro_installed():
     __all__ += list(_MACRO)

@@ -8,9 +8,13 @@
   "pymetrix.FittedDynamicFactor",
   "pymetrix.FittedDynamicFactor.update",
   "pymetrix.FittedMIDAS",
+  "pymetrix.JointTailFrequencies",
+  "pymetrix.Model.solve",
   "pymetrix.NowcastRefresh",
   "pymetrix.Paths",
+  "pymetrix.Paths.from_draws",
   "pymetrix.PluginInfo",
+  "pymetrix.Scenario",
   "pymetrix.ScenarioSet",
   "pymetrix.Solution.from_frame",
   "pymetrix.Solution.johansen",
@@ -24,10 +28,16 @@
   "pymetrix.commands.LoadData",
   "pymetrix.commands.RunBacktest",
   "pymetrix.extension.PluginInfo",
+  "pymetrix.extension.Simulations",
+  "pymetrix.extension.solve_plan",
+  "pymetrix.extension.stochastic_first_order",
   "pymetrix.johansen",
+  "pymetrix.joint_tail_frequencies",
+  "pymetrix.models.Scenario",
   "pymetrix.nowcast.FittedBridge",
   "pymetrix.nowcast.FittedDynamicFactor",
   "pymetrix.nowcast_refresh",
-  "pymetrix.output.Table"
+  "pymetrix.output.Table",
+  "pymetrix.shrinkage_covariance"
  ]
 }
