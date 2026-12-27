@@ -22,27 +22,30 @@ the two-step criterion at its minimum, as xtabond2's (Fixed, below).
   against the authors' GAUSS program (every date, the sums of squares to eight decimals) and the GARCH benchmark on
   Bollerslev and Ghysels's DEM/GBP returns (five or more significant digits, with the new `GARCH(start="sample")`),
   and Arellano and Bond's (1991) employment equations (Table 4's one-step and two-step columns, data fetched, with the
-  new `ArellanoBond(windmeijer=False)`) and Blundell and Bond's (1998) system GMM version against xtabond2's output in
-  Roodman (2009) (every coefficient to the seven digits printed); a sketch (labelled as such, not a replication, since
-  the paper does not publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey
-  regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation
-  Attitudes Survey); and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke
-  once the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the
-  Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data
-  vintage), Arellano and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue
-  statistics (the printed values differ by a unit in the last decimal from those implied by the printed eigenvalues;
-  everything else in their Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does
-  not give its readability tool or text, knowledge index or samples: each grade is within a quarter of a grade under
-  one of two sets of counters, and Table 1's coefficients have the published signs, two of them within 0.003; and
-  Hansen, McMahon and Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919
-  member-meetings against 920), six of the eight transparency coefficients and all eight on the PhD control have the
-  published signs, and the effects on words are about twice the paper's.
+  new `ArellanoBond(windmeijer=False)`) and Blundell and Bond's (1998) difference and system GMM versions, against
+  their Table 4 as the DPD for Ox manual reprints it (Doornik, Arellano and Bond 2012; the published system column
+  cannot be reproduced, the manual explains) and against xtabond2's output in Roodman (2009), every coefficient to the
+  digits printed; a sketch (labelled as such, not a replication, since the paper does not publish its tools, text or
+  samples) of Haldane and McMahon's (2018) readability grades and survey regressions on central bank communication
+  (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey); and, in part, Hansen,
+  McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were to be published
+  (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). Documented
+  differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step
+  m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed values differ
+  by a unit in the last decimal from those implied by the printed eigenvalues; everything else in their Tables 2 and 3
+  agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text,
+  knowledge index or samples: each grade is within a quarter of a grade under one of two sets of counters, and Table
+  1's coefficients have the published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts
+  were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the
+  eight transparency coefficients and all eight on the PhD control have the published signs, and the effects on words
+  are about twice the paper's.
 - **xtabond2's conventions for Arellano-Bond and system GMM.** `ArellanoBond(weight=...)` chooses the first step's
   weight matrix: `"dpd"` (the default, as DPD for Ox), `"xtabond2"` (with the covariance of the differenced and
   levels errors, xtabond2's default) or `"identity"` (Blundell and Bond 1998); `time_instruments="levels"` makes the
   period dummies instrument only the levels equation of system GMM, as xtabond2's `ivstyle(yr*, equation(level))`.
-  Both change one-step estimates; with them pymetrix reproduces Roodman's (2009) printed xtabond2 output for Blundell
-  and Bond's employment equation to every printed digit.
+  Both change one-step estimates; with them pymetrix reproduces the DPD for Ox manual's corrected system GMM
+  estimate of Blundell and Bond's employment equation and Roodman's (2009) printed xtabond2 output for it, to every
+  printed digit.
 - **Conventional two-step standard errors for Arellano-Bond GMM.** `ArellanoBond(windmeijer=False)` reports the
   two-step standard errors without Windmeijer's (2005) correction, as Arellano and Bond (1991) and software of that
   time did, for comparison with published results; they are biased down in small samples, and the default (`True`)
