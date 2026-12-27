@@ -25,6 +25,13 @@ class Scenario:
     ``hold_upper`` (first-order solutions only) keep variables within a range instead: the free shocks move only as far
     as needed to keep each bounded value at or above its lower bound and at or below its upper one.
 
+    ``free_for`` (experimental; first-order solutions only) names the free shocks each held variable may use,
+    ``{"pi": ["epim"], "res": ["eres"]}``: a least-norm plan in which each free shock is free from the first period to
+    the last held period of the variables that list it, and released after that, while the plan is still solved jointly
+    (every free shock moves every variable). Every held variable lists at least one free shock and every free shock is
+    listed; a held value none of its own shocks moves is refused (``infeasible_hold``). Listing every free shock for
+    every held variable gives the plan without ``free_for`` exactly.
+
     ``partial`` (nonlinear solvers: Newton, Gauss-Seidel, perfect foresight) applies ``fix`` and ``hold`` only in the
     periods their paths give a value: ``True`` for every fixed and held variable, or the names of some. In a period
     with a value (not NaN) the variable is exogenous at it, its equation dropped (fixed) or its free variable solved
@@ -47,6 +54,8 @@ class Scenario:
     hold_lower: Mapping[str, Path] = field(default_factory=dict)  # ranges: keep a variable at or above these values...
     hold_upper: Mapping[str, Path] = field(default_factory=dict)  # ...and at or below these (least-norm free shocks)
     partial: bool | Sequence[str] = False  # fix= and hold= only where their paths have values (True: all; or names)
+    # experimental: the free shocks each held variable may use (first-order, least norm): {held: [free shocks]}
+    free_for: Mapping[str, Sequence[str]] = field(default_factory=dict)
 
     @property
     def ranges(self) -> bool:

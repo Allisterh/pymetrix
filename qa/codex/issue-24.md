@@ -185,3 +185,39 @@ Round 2 checks. All targeted tests pass with `-p no:xdist` and `QT_QPA_PLATFORM=
 1. **`seed=0` with innovations** is still accepted. The docstrings of `Model.solve` and `pymetrix.models.innovations` now say that a default seed is ignored, because nothing is drawn. The default is unchanged. Tested.
 2. **Innovations longer than the span** are accepted, and only the span's periods are used. The provenance records `info["innovations"]["periods used"]`, alongside the paths' own range in `"periods"`. Tested.
 3. **Regimes, PerfectForesight and `over`** each now get their own refusal message. A line about them is added to docs/known-gaps.md, under Models: solution and estimation. Tested.
+
+## Joint replay across models (follow-up branch feat/issue-24-joint-replay)
+
+This is the owner's revised wording of #24: "Prove joint replay by supplying innovations with explicit period, shock and draw labels to two models. Reorder labels and retain failed draw IDs. A shared seed is insufficient. The client owns scenario selection and release."
+
+- `examples/joint_innovations.py`: one `Paths` of innovations to `y` and `g`, 40 draws with IDs `k001`, `k004`, ..., weights, and periods running past the span.
+  - It goes to a macro block (`y`, `g`, `q = log(5 + y)`) and a fiscal block (`y`, `g`, `d`).
+  - The fiscal block gets it rebuilt from wide frames with the draws shuffled, the periods reversed and the shocks swapped.
+  - Draw `k013` breaks the macro block.
+- `tests/test_joint_innovations.py`:
+  - `test_one_labelled_set_of_innovations_pairs_two_models_by_label`: every draw in both models matches a recursion worked out by hand from the raw shock array (largest error 2.8e-14; tolerance 1e-9). The reordered and own-order fiscal results differ by exactly 0 (tolerance 1e-12). Weights and units travel with their draws and shocks.
+  - `test_a_draw_failed_in_one_model_keeps_its_id_and_no_pairing_moves`:
+    - `k013` is failed (NaN) in the macro block only, and the other draws match the hand reference.
+    - Handed on as the macro block's realised innovations, via `to_frame` with its rows shuffled and then `from_frame`, `k013` stays failed in the fiscal block, also when its values are blank.
+  - `test_cross_model_statistics_equal_the_hand_aligned_reference`:
+    - The weighted correlation of macro and fiscal `y` at 2011Q4 is 0.9186, and the joint tail frequency 0.2029. Both equal the hand-aligned reference exactly (difference 0; tolerance 1e-12).
+    - Paired by position instead of label, the correlation falls to -0.056.
+  - `test_a_shared_seed_does_not_pair_draws_across_models`:
+    - Two fitted models with `draws=200, seed=5` get the same IDs but unrelated `y` innovations: correlation 0.016 and largest difference 1.06 (asserted below 0.2 and above 0.1).
+    - Supplied, the shocks are identical.
+  - `test_no_draw_solved_carries_the_registry_code`: `ModelError.code == "draws_failed"`, with details.
+- Core changes:
+  - `MODEL_ERROR_CODES["draws_failed"]` is new, because no existing code fitted a whole simulation failing.
+  - `innovations.failed_before` keeps draws that arrive marked failed as failed (backward-looking and first-order).
+  - `supplied` accepts missing values in those draws.
+- Docs: the `pymetrix.models.innovations` docstring gains "Across models" and "What the client owns", and docs/known-gaps.md gains the client-owned parts.
+- `Paths.paired(other, period, *, names=None, other_names=None)` replaces the example's own helper (as asked).
+  - It returns a row per draw ID, a column per series, then `weight` and `status`.
+  - `status` is failed when the draw failed on either side, and then the values are missing.
+  - The two paths may have different series and spans. The draw IDs must be the same set, and the weights must agree.
+  - `test_paired_lines_up_two_paths_by_draw_id` covers reordered draws, a different span, a failed draw, the default names, and each refusal: shared column names, a missing period, an unknown series, differing IDs and differing weights.
+- `Paths.difference` takes different spans too (as asked), and covers the periods both paths have.
+  - The result follows this paths' order and adds a note when either side has more periods.
+  - The series may come in another order.
+  - It refuses paths that share no period and, as before, different series or draw IDs.
+  - `test_paired_comparison_over_different_spans_covers_the_periods_both_have`: equal to cutting the longer paths by hand (exact). Swapping the sides negates the result (1e-12). There is no note when the spans are equal.

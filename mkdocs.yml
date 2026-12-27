@@ -177,6 +177,7 @@ nav:
       - Wrappers: wrappers.md
       - Gallery: gallery.md
       - "Tutorial: FRB/US": tutorials/frbus.md
+      - Monthly drivers and production refreshes: tutorials/monthly-drivers-and-refreshes.md
   # filled in by the hook, by group
   - Help topics: help/index.md
   - Reference:

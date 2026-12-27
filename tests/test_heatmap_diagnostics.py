@@ -92,3 +92,41 @@ def test_a_heatmap_without_evidence_says_so():
         h.diagnostics()
     with pytest.raises(Exception, match="max_age"):
         _heatmap().diagnostics(max_age=-1)
+
+
+@pytest.mark.reference("surveillance_heatmap", ref="hand calculation", what="with max_age, the composite and the group averages "
+                       "are the means of the normalised readings no older than max_age periods; the stale cells still show", tol="1e-12")
+def test_stale_cells_are_left_out_of_the_composite_under_max_age():
+    loose, h = _heatmap(), _heatmap(max_age=2)
+    d = h.diagnostics().set_index(["period", "series"])  # max_age defaults to the spec's
+    assert d.loc[("2020-06", "c"), "status"] == "stale" and d.equals(loose.diagnostics(max_age=2).set_index(["period", "series"]))
+    for p in h.values.columns.astype(str):
+        cells = d.loc[p]
+        fresh = cells.loc[cells["status"] == "available", "normalised"]
+        every = cells.loc[cells["status"] != "unavailable", "normalised"]
+        assert h.values.loc["Composite", pd.Period(p)] == pytest.approx(fresh.mean() if len(fresh) else np.nan, nan_ok=True, abs=1e-12)
+        assert loose.values.loc["Composite", pd.Period(p)] == pytest.approx(every.mean() if len(every) else np.nan, nan_ok=True, abs=1e-12)
+    # June: a and b only (c, published in May, is 3 months old); the cell itself still shows its colour
+    june = pd.Period("2020-06")
+    assert h.values.loc["Composite", june] == pytest.approx((d.loc[("2020-06", "a"), "normalised"] + d.loc[("2020-06", "b"), "normalised"]) / 2)
+    assert h.values.loc["c", june] == loose.values.loc["c", june] and np.isfinite(h.values.loc["c", june])
+    np.testing.assert_allclose(h.coverage()["composite"].to_numpy(float), h.values.loc["Composite"].to_numpy(float))
+    assert h.provenance.method["stale cells left out of the averages"] == int((d["status"] == "stale").sum())
+    assert "Averages leave out readings older than 2 periods (stale)." in h._notes()
+    assert not any("older than" in n for n in loose._notes())
+
+
+def test_max_age_applies_to_the_group_averages_too():
+    grouped = _heatmap(groups={"monthly": ["a", "b"], "quarterly": ["c"]}, max_age=2)
+    d = grouped.diagnostics().set_index(["period", "series"])
+    july = pd.Period("2020-07")  # b has ended and c is stale: the quarterly group has nothing, the composite is a's group alone
+    assert np.isnan(grouped.values.loc["quarterly (average)", july])
+    assert grouped.values.loc["Composite", july] == pytest.approx(d.loc[("2020-07", "a"), "normalised"])
+    june = pd.Period("2020-06")  # the quarterly group stale too; the monthly group the mean of a and b
+    assert np.isnan(grouped.values.loc["quarterly (average)", june])
+    assert grouped.values.loc["monthly (average)", june] == pytest.approx(d.loc["2020-06"].loc[["a", "b"], "normalised"].mean())
+    latest = grouped.latest.loc["quarterly (average)"]  # December's c (2020Q3) is 3 months old: the latest average is November's
+    assert (latest["date"], latest["rows with a value"]) == ("2020-11", 1.0)
+    for bad in (-1, 1.5, True):
+        with pytest.raises(Exception, match="max_age"):
+            _heatmap(max_age=bad)

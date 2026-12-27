@@ -11,6 +11,7 @@ provenance, a summary and views:
     path = dsa.project()                                  # DebtPath: debt, both decompositions, GFN, stabilising balance
     history = dsa.decompose()                             # the identity on history, with its residual
     tests = dsa.stress(StressTests.ddt2021())             # StressTestResult: the Debt Dynamics Tool's scenarios
+    sim = dsa.simulate(paths, mapping={"growth": "g"})   # DebtSimulation: the identity over joint draws (experimental)
 
 The second workflow is the cyclically adjusted (structural) budget balance: ``cyclically_adjusted_balance`` returns a
 ``CyclicalAdjustment`` (the balance, its cyclical and cyclically adjusted parts, the structural and structural primary
@@ -50,6 +51,8 @@ with plugin_context(PLUGIN):  # the recorded calls (@api) register under the plu
     from .dsa import DSA  # noqa: E402
     from .profile import DebtProfile  # noqa: E402
     from .results import DebtPath, StressTestResult  # noqa: E402
+    from .simulation import Breaches, DebtSimulation, FinancingLimit  # noqa: E402
+    from .structure import DebtBucket, DebtStructure  # noqa: E402
     from .stress import ConstantPrimaryBalance, Custom, HistoricalScenario, Shock, StressTest, StressTests  # noqa: E402
 
 _registered = False
@@ -69,6 +72,6 @@ def register() -> None:
 
 register()
 
-__all__ = ["DSA", "EC2014_SEMI_ELASTICITIES", "PLUGIN", "Assumptions", "ConstantPrimaryBalance", "Custom",
-           "CyclicalAdjustment", "DebtPath", "DebtProfile", "HistoricalScenario", "Shock", "StressTest",
+__all__ = ["DSA", "EC2014_SEMI_ELASTICITIES", "PLUGIN", "Assumptions", "Breaches", "ConstantPrimaryBalance", "Custom",
+           "CyclicalAdjustment", "DebtBucket", "DebtPath", "DebtProfile", "DebtSimulation", "DebtStructure", "FinancingLimit", "HistoricalScenario", "Shock", "StressTest",
            "StressTestResult", "StressTests", "__version__", "cyclically_adjusted_balance", "layout", "register"]

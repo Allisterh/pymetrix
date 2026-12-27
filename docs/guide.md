@@ -2272,7 +2272,9 @@ each series and year, the quarters that made it, how many were needed, how many 
 paths cover only in part is refused unless `partial="drop"` (left out) or `partial="keep"` (kept as missing); a value
 missing within the paths (a closing debt not yet known) leaves that draw's year missing, never filled from an earlier
 quarter; a year boundary inside a quarter (a year ending in February from calendar quarters) is refused. Draw labels
-given to `Paths.from_draws` are kept. When fixed series cannot meet a hard total, `reconcile` names the rows that
+given to `Paths.from_draws` are kept, also in a saved copy: `save_result(paths, "paths.pymxr")` keeps every draw
+unrounded with its ID, status and weight, and `Paths.from_saved(load_result("paths.pymxr"))` gives the same paths
+back by draw ID, each draw's series still paired; `plot_data(paths)` gives the fan's point (`"central"`) and bands (`"lower"`, `"upper"`, with their coverage). When fixed series cannot meet a hard total, `reconcile` names the rows that
 cannot all hold and the fixed series in them, and an infeasible bound by its series, side and periods; both errors
 carry a `code` and `details` for a program to read.
 
@@ -2914,6 +2916,14 @@ jobs:
 Each run replaces that day's rows if it runs again, so a failed job can simply be re-run. Give the job
 `FRED_API_KEY` (as above): `read_vintages` and FRED's search need it, and reading FRED series by ID uses it, since FRED's
 site refuses its public download to programs such as a CI runner.
+
+In production the models are often estimated once and then held: `nowcast_refresh(spec, store, fitted={"dfm": dfm,
+"bridge": bridge}, update_policy="frozen", weights={"dfm": 0.6, "bridge": 0.4})` runs each fit on
+the day's data with its parameters held (a bridge equation's fill models included), adds a
+`combined` row with the approved weights, and records on each row its parameter and transformation fingerprints and
+which months were filled in, and how. A fit made on series transformed otherwise than the specification's is refused.
+[Monthly drivers and production refreshes](tutorials/monthly-drivers-and-refreshes.md) says how to keep a quarter's
+endpoint rules when monthly drivers are interpolated, and what each institution decides for itself.
 
 #### More nowcasting models: quantiles, targeted predictors, weekly data, a mixed-frequency BVAR
 

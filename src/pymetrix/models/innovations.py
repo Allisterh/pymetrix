@@ -24,6 +24,20 @@ refused as innovations: impose those with a scenario.
 (``"ok"`` or ``"failed"``: a draw that could not be solved stays in its place, its values missing, so the draws after
 it keep their pairing), the shock names, their units, the periods and the innovations as added (``to_paths()``).
 
+**Across models.** One labelled ``paths`` can go to several models that share its shocks (each refuses names that
+are not its equations: give it ``paths.select(names=...)``). Results pair by draw ID, never by position: innovations
+rebuilt with their draws, periods or shocks in another order give each draw the same results, and
+``Paths.paired`` lines two models' results up at a period (a row per draw ID, a column per series, the weight and
+the joint status). A draw the innovations mark ``"failed"`` (as a
+model's ``to_paths()`` does for a draw it could not solve) stays failed, in place, its values missing, in every model
+it is handed on to, so a draw lost anywhere is lost everywhere; its innovations may be missing. When no draw can be
+solved the ``ModelError`` has ``code == "draws_failed"``. examples/joint_innovations.py works this through for a
+macro block and a fiscal block.
+
+**What the client owns.** Which scenario each model is solved under, which draws and models make up a published set,
+and when results are released are the client's: pymetrix replays the innovations it is given and keeps their IDs,
+status and weights; it does not choose scenarios or release anything.
+
 **Refused together with innovations**: ``draws`` (other than the innovations' number), ``seed`` (other than its
 default), ``errors`` (other than ``"normal"``), ``shock_sd``, ``shock_corr``, ``coefficients`` and ``error_scale``:
 each would say how to draw innovations that are given. A ``seed`` left at its default (or given as 0) is accepted and
@@ -110,6 +124,8 @@ def supplied(innovations: Any, allowed: list[str], periods: pd.PeriodIndex, what
     m = len(index)
     blocks = [innovations.values[:, j * m: (j + 1) * m][:, at] for j in range(len(names))]
     E = np.stack(blocks, axis=2) if blocks else np.zeros((innovations.draws, len(periods), 0))
+    before = failed_before(innovations)
+    E[before] = np.where(np.isfinite(E[before]), E[before], 0.0)  # a draw failed before may lack values: it is not solved
     if not np.all(np.isfinite(E)):
         bad = sorted({names[j] for j in np.flatnonzero(~np.all(np.isfinite(E), axis=(0, 1)))})
         raise SpecificationError(f"the innovations for {', '.join(bad)} have missing values in the span: give a number "
@@ -120,6 +136,12 @@ def supplied(innovations: Any, allowed: list[str], periods: pd.PeriodIndex, what
     for j, n in enumerate(names):
         out[:, :, allowed.index(n)] = E[:, :, j]
     return out
+
+
+def failed_before(innovations: Any) -> np.ndarray:
+    """Which draws the innovations mark failed (in the model they came from): they stay failed, in place, their values
+    missing, so a chain of models keeps each draw's pairing and a draw lost anywhere is lost everywhere."""
+    return np.array([v == "failed" for v in innovations.status], dtype=bool)
 
 
 def kept_in_every_period(names: list[str], prep: Any, positions: np.ndarray) -> None:
