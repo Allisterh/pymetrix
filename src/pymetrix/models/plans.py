@@ -37,7 +37,31 @@ the inequality constraints ``lower <= x <= upper`` added, a convex quadratic pro
 squares (SLSQP) from the solution without them. A range that does not bind leaves the plan as it was; one that does
 moves the free shocks only as far as needed, so the variable ends on the bound. This is the deterministic
 counterpart of a VAR's range conditions, which draw from the truncated distribution instead. Shocks after the last held period stay as given. Starting values (the periods before the span) come from ``data``, in levels, or are
-the steady state when no data are given.
+the steady state when no data are given; ``start=`` asks for one or the other explicitly, or gives the state (``START``).
+
+Diagnostics and failures (experimental). A plan with holds records in ``provenance.resolved["conditioning"]`` the
+method (exact pairing or least norm), the number of exact held values and of free shock values, the rank of the
+held values' responses to the free shocks, the condition number of its rank-r part (in units of ``free_sd``), the
+held values that are redundant (a combination of earlier ones, in the order given, and consistent with them) or
+inconsistent, and the largest residual of the exact holds. A least-norm plan meets redundant held values and lists
+them; an exact pairing refuses them, since its free shocks are then not determined. Failures are ``ModelError``s with
+a code (``pymetrix.errors.MODEL_ERROR_CODES``): ``infeasible_hold`` with ``details["reason"]`` ``underidentified`` (no
+free shock a held variable may use moves it, or an exact pairing with redundant holds), ``inconsistent`` or
+``before_surprise`` (only a surprise may move it, and a surprise cannot move it before it occurs); ``hold_pairing``,
+``unknown_name``, ``missing_input`` (role ``initial_state``), ``misdated_input``, and ``unsupported_timing`` for a shock
+known from a later date, which is not modelled: anticipated free shocks are solved with every other shock in view,
+so they carry a later surprise into the periods before it.
+
+``Scenario(free_for={held: [free shocks]})`` (least norm) says which free shocks each held variable may use: each is
+free up to the last held period of the variables that list it, then released, while the plan is solved jointly.
+
+Replaying a plan. The path's shock columns hold the implied shocks (and the given ones) in levels, labelled with the
+model's labels where the data give none: ``frozen = path.solved().keep(*sol.shocks)`` is a dated ``Dataset`` the
+caller can keep (``frozen.write("shocks.parquet")``, ``Dataset.read``). Released holds and the frozen shocks set as
+fixed inputs with the same timing, ``Scenario(set={s: frozen[s] for s in frozen.names}, unanticipated=...)``, give
+the conditioned path back. Dropping a shock moves the path by that shock's response; another timing is another path.
+The caller owns the policy rule and the other equations, the calibration, the judgement (what is held, on which
+paths, by which shocks, at what cost and with what timing) and which frozen baseline is adopted.
 """
 
 from __future__ import annotations
@@ -113,20 +137,30 @@ def paths(sol: LinearSolution, x0: np.ndarray, anticipated: np.ndarray, unantici
 
 
 def solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any], scenario: Scenario | None = None,
-               regimes: Any = None) -> Solution:
+               regimes: Any = None, *, start: Any = None) -> Solution:
     """The path over ``span`` under ``scenario`` (see the module docstring), with known-date ``regimes`` if any (see
-    ``pymetrix.models.regimes``)."""
-    return _solve_plan(sol, data, span, scenario, regimes)[0]
+    ``pymetrix.models.regimes``), from the state ``start`` says (see ``START``)."""
+    return _solve_plan(sol, data, span, scenario, regimes, start=start)[0]
+
+
+START = """Where a path starts (``start=``, keyword-only, experimental): ``None`` (the default, as before) the data's values
+in the periods before the span when data are given, else the steady state; ``"data"`` the data's values, refused with
+``missing_input`` (role ``initial_state``, naming each variable and period) when there are no data or a state the
+solution needs is missing, so a required state never becomes a steady-state exercise; ``"steady_state"`` the steady
+state even when data are given (the data then give only the shock paths); or a mapping of variables to levels, a
+number for the period before the span or a mapping of periods to values for longer lags. The state used and where it
+came from are recorded in ``provenance.resolved["start"]``."""
 
 
 # public as pymetrix.extension.solve_plan (provisional: may change in a minor version)
 def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any], scenario: Scenario | None = None,
-                regimes: Any = None) -> tuple[Solution, Any, Any]:
+                regimes: Any = None, *, start: Any = None) -> tuple[Solution, Any, Any]:
     """``solve_plan``, with the solution it used (that of the regime in force before the first period) and the regimes'
     plan (None without a regime change in the span)."""
     from .._capture import data_fingerprint
     from .._version import __version__
     from ..data import Dataset
+    from ..errors import SpecificationError
     from ..metadata import Provenance
     from .scenario import Scenario
     from .solution import Solution
@@ -135,6 +169,15 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     if sc.fix or sc.adjust:
         raise ModelError("fix= and adjust= need a nonlinear solver; with a first-order solution, hold a variable with "
                          "hold= and a free= shock")
+    if isinstance(sc.unanticipated, Mapping):  # {shock: date known}: news that arrives part-way is not modelled
+        known = {str(k): str(v) for k, v in sc.unanticipated.items()}
+        raise ModelError("a shock known from a later date (unanticipated= as a mapping of shocks to dates) is not supported: "
+                         "a first-order plan's shocks are either anticipated (known from the first period) or "
+                         "unanticipated (known in their own period); split the simulation at that date instead",
+                         code="unsupported_timing", details={"shocks": list(known), "known_from": known,
+                                                             "supported": ["anticipated", "unanticipated"]})
+    if start is not None and not isinstance(start, Mapping) and start not in ("data", "steady_state"):
+        raise SpecificationError(f"start= is 'data', 'steady_state' or a mapping of variables to levels, not {start!r}")
     plan = None
     if regimes:
         regime_plan = layer("regimes", "regime_plan")
@@ -148,7 +191,8 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     def check(names: Any, allowed: list[str], what: str, kind: str) -> None:
         bad = [v for v in names if v not in allowed]
         if bad:
-            raise ModelError(f"{what}: {', '.join(bad)} are not {kind} of this solution ({', '.join(allowed)})")
+            raise ModelError(f"{what}: {', '.join(bad)} are not {kind} of this solution ({', '.join(allowed)})",
+                             code="unknown_name", details={"field": what.rstrip("="), "names": bad, "role": kind})
 
     check(sc.set, shocks, "set=", "shocks")
     check(sc.shift, shocks, "shift=", "shocks")
@@ -159,11 +203,23 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     check(sc.free_sd, list(sc.free), "free_sd=", "free shocks")
     check(sc.hold_lower, observed, "hold_lower=", "variables")
     check(sc.hold_upper, observed, "hold_upper=", "variables")
+    free_for = {v: list(dict.fromkeys(ss)) for v, ss in (getattr(sc, "free_for", None) or {}).items()}
+    check(free_for, list(sc.hold), "free_for=", "held variables")
+    check([s for ss in free_for.values() for s in ss], list(sc.free), "free_for=", "free shocks")
+    if free_for:
+        unmapped = [v for v in sc.hold if v not in free_for or not free_for[v]]
+        unused = [s for s in sc.free if not any(s in ss for ss in free_for.values())]
+        if unmapped or unused:
+            raise ModelError(f"free_for= gives each held variable the free shocks it may use: "
+                             f"{', '.join(unmapped) or 'none'} have none, and {', '.join(unused) or 'none'} are used by none",
+                             code="hold_pairing", details={"holds": list(sc.hold), "free": list(sc.free),
+                                                           "unmapped": unmapped, "unused": unused})
     holding = bool(sc.hold) or sc.ranges
-    least_norm = bool(sc.hold_sd or sc.free_sd or sc.ranges) or len(sc.free) != len(sc.hold)
+    least_norm = bool(sc.hold_sd or sc.free_sd or sc.ranges or free_for) or len(sc.free) != len(sc.hold)
     if holding != bool(sc.free):
         raise ModelError(f"{len(sc.hold)} held variables but {len(sc.free)} free shocks; pair each hold= with one free= shock, "
-                         "in order (or give more free shocks than holds, for a least-norm plan)")
+                         "in order (or give more free shocks than holds, for a least-norm plan)", code="hold_pairing",
+                         details={"holds": list(sc.hold), "free": list(sc.free)})
     if any(not np.isfinite(float(w)) or float(w) <= 0 for w in sc.free_sd.values()):
         raise ModelError("free_sd= values are positive numbers")
 
@@ -183,24 +239,18 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     T = len(periods)
 
     # the starting state, in deviations from the steady state
-    x0 = np.zeros(len(variables))
     needed = np.any(np.abs(sol.P) > 0, axis=0) if plan is None else plan.needed
-    missing = []
-    for j, v in enumerate(variables):
-        base, lag = _state_of(v, observed)
-        if base is None or not needed[j]:
-            continue
-        pos = t0 - 1 - lag
-        if data is None:
-            continue  # the steady state
-        value = frame[base].iloc[pos] if base in frame.columns and pos >= 0 else np.nan
-        if not np.isfinite(value):
-            missing.append(f"{base} in {full[pos] if pos >= 0 else 'a period before the data'}")
-            continue
-        x0[j] = float(value) - (steady[base] + trend.get(base, 0.0) * (pos - t0))  # the path's reference is the first period
-    if missing:
-        raise ModelError(f"starting values are missing for {', '.join(missing)}; give them in the data (a fitted model's "
-                         "smoothed variables have them), or no data to start from the steady state")
+    states = [(j, *_state_of(v, observed)) for j, v in enumerate(variables)]
+    states = [(j, base, lag) for j, base, lag in states if base is not None and needed[j]]
+    first = periods[0]
+    x0, record, given = _start_state(start, data, frame, full, t0, first, states, len(variables), observed, steady, trend)
+    for (base, period), value in given.items():  # a given state is written into the path's history
+        if period not in full:
+            full = pd.period_range(period, full[-1], freq=full.freq, name=full.name)
+            frame, t0 = frame.reindex(full), int(full.get_loc(first))
+        if base not in frame.columns:
+            frame[base] = np.nan
+        frame.loc[period, base] = value
 
     # shock paths (levels in the data or the scenario; deviations below)
     level = np.zeros((T, len(shocks)))
@@ -223,6 +273,12 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
             return plan.paths(start, devs * ~surprise, devs * surprise, constant)
         return paths(sol, start, devs * ~surprise, devs * surprise, F)
 
+    def news(devs: np.ndarray) -> np.ndarray:
+        """The responses to ``devs`` as if every shock were known from the first period."""
+        if plan is not None:
+            return plan.paths(np.zeros_like(x0), devs, np.zeros_like(devs), False)
+        return paths(sol, np.zeros_like(x0), devs, np.zeros_like(devs), F)
+
     # exogenize/endogenize: free shock values in the target periods, from the responses of the targets
     conditions: list[tuple[int, int, float]] = []  # (period, variable, target deviation)
     unknowns: list[tuple[int, int]] = []  # (period, shock)
@@ -231,8 +287,10 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
         for t in np.flatnonzero(np.isfinite(p)):
             conditions.append((int(t), variables.index(v), float(p[t]) - steady[v] - trend.get(v, 0.0) * int(t)))
             unknowns.append((int(t), shocks.index(s)))
+    diagnostics: dict[str, Any] | None = None
+    context = _Context(sc, periods, variables, shocks, surprise, news)
     if least_norm and holding:
-        dev = _least_norm(sc, periods, variables, shocks, steady, trend, dev, x0, run)
+        dev, diagnostics = _least_norm(sc, periods, variables, shocks, steady, trend, dev, x0, run, free_for, context)
         conditions = []
     if conditions:
         base = run(dev, x0)
@@ -243,14 +301,26 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
             response = run(unit, np.zeros_like(x0), constant=False)
             M[:, c] = [response[tt, j] for tt, j, _ in conditions]
         gap = np.array([target - base[tt, j] for tt, j, target in conditions])
-        if np.linalg.matrix_rank(M) < len(unknowns):
+        rows = [(tt, j) for tt, j, _ in conditions]
+        diagnostics = _rank_record(M, gap, rows, context, "exact pairing", unknowns)
+        diagnostics["_hard"] = conditions
+        instruments = {variables[j]: shocks[k] for (_, j, _), (_, k) in zip(conditions, unknowns)}
+        every = [shocks.index(f) for f in sc.free]  # paired shocks are solved jointly: any of them may meet a hold
+        _refuse(diagnostics, M, rows, unknowns, context, {j: every for _, j, _ in conditions}, instruments)
+        if diagnostics["rank"] < len(unknowns):
             raise ModelError("the free shocks cannot put the targets on their paths (the responses are not independent): "
-                             "check that each free shock moves its target, and that an unanticipated shock is not asked "
-                             "to hit a target before it occurs")
+                             "some held values are redundant, so the paired free shocks are not determined; drop them, "
+                             "or ask for a least-norm plan (free_sd=)", code="infeasible_hold",
+                             details=_failure("underidentified", diagnostics["redundant"], diagnostics, sc,
+                                              list(dict.fromkeys(instruments[c["variable"]] for c in diagnostics["redundant"])),
+                                              instruments))
         z = np.linalg.solve(M, gap)
         for (t, k), value in zip(unknowns, z):
             dev[t, k] += value
     x = run(dev, x0)
+    if diagnostics is not None:  # how closely the exact holds are met, in the variables' units
+        hard = diagnostics.pop("_hard")
+        diagnostics["residual"] = float(max((abs(x[t, j] - target) for t, j, target in hard), default=0.0))
 
     out = frame.copy()
     for j, v in enumerate(observed):
@@ -287,13 +357,38 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
         method=method,
         sample=(str(periods[0]), str(periods[-1])), nobs=T, dropped=0, package_version=__version__,
         data_fingerprint=data_fingerprint(data),
+        resolved={"start": record, **({"conditioning": diagnostics} if diagnostics is not None else {})},
+        labels=_labels(sol, data, [*observed, *shocks]) or None,
     )
     shell = Dataset.from_frame(out) if data is None else data
     variables_meta = {k: v for k, v in shell.variables.items() if k in out.columns}
+    for name, label in (provenance.labels or {}).items():  # the model's labels where the data give none, so the
+        # implied shocks taken out of the path (solution.solved().keep(*shocks)) keep what each shock is
+        if name in out.columns:
+            variables_meta[name] = _labelled(variables_meta.get(name), name, label)
     from .model import solved_frame
 
     return Solution(out, shell.axes, variables_meta, meta=shell.meta, model=sol, scenario=sc, converged=True, iterations=0,
                     provenance=provenance, convergence=solved_frame(periods)), sol, plan
+
+
+def _labels(sol: Any, data: Dataset | None, names: list[str]) -> dict[str, dict[str, str]]:
+    """What the variables and shocks are, for charts: the model's labels, then the data's (``series_labels``)."""
+    from ..metadata import normalised_labels, series_labels
+
+    found = {k: v for k, v in normalised_labels(getattr(sol, "labels", None) or {}).items() if k in names}
+    return {**found, **(series_labels(data, names) if data is not None else {})}
+
+
+def _labelled(variable: Any, name: str, label: Mapping[str, str]) -> Any:
+    """``variable`` (a ``Variable``, or None) with ``label``'s label and units where it has none."""
+    import dataclasses
+
+    from ..metadata import Variable
+
+    found = variable if variable is not None else Variable(name)
+    changes = {k: label[k] for k in ("label", "units") if label.get(k) and not getattr(found, k, "")}
+    return dataclasses.replace(found, **changes) if changes else found
 
 
 def _held_record(sc: Scenario, periods: pd.PeriodIndex, x: np.ndarray, dev: np.ndarray, variables: list[str], shocks: list[str],
@@ -326,14 +421,200 @@ def _held_record(sc: Scenario, periods: pd.PeriodIndex, x: np.ndarray, dev: np.n
     return {"held": held, "conditions": conditions, "implied": implied}
 
 
+class _Context:
+    """What the rank diagnostics and refusals of a plan need: its scenario, periods, names, which shocks are surprises,
+    and the responses to shocks as if anticipated (``news``)."""
+
+    def __init__(self, sc: Scenario, periods: pd.PeriodIndex, variables: list[str], shocks: list[str], surprise: np.ndarray,
+                 news: Any) -> None:
+        self.sc, self.periods, self.variables, self.shocks, self.surprise, self.news = sc, periods, variables, shocks, surprise, news
+
+    def label(self, row: tuple[int, int]) -> dict[str, str]:
+        return {"variable": self.variables[row[1]], "period": str(self.periods[row[0]])}
+
+
+def _rank_record(A: np.ndarray, g: np.ndarray, rows: list[tuple[int, int]], ctx: _Context, method: str,
+                 unknowns: list[tuple[int, int]]) -> dict[str, Any]:
+    """The rank diagnostics of the exact holds ``A u = g`` (one row per held value, in the order given: variable, then
+    period): the rank, the condition number of its rank-r part, and which held values are redundant (a combination of
+    earlier ones, and consistent with them, or moved by no free shock and already met), inconsistent (a combination of
+    earlier ones with a different value) or unreachable (moved by no free shock, and not met). Row indices of the last
+    three are kept under ``_flags`` for ``_refuse``."""
+    n, m = A.shape
+    sing = np.linalg.svd(A, compute_uv=False) if n and m else np.zeros(0)
+    top = float(sing[0]) if len(sing) else 0.0
+    cut = 1e-10 * max(1.0, top)
+    rank = int(np.sum(sing > cut))
+    tol = 1e-8 * max(1.0, float(np.max(np.abs(g))) if n else 1.0)
+    flags: dict[str, list[int]] = {"redundant": [], "inconsistent": [], "unreachable": []}
+    kept: list[int] = []
+    basis = np.zeros((0, m))
+    for r in range(n):  # rows in order, kept when they add to the span of those kept before (Gram-Schmidt, twice)
+        a = A[r]
+        rest = a - basis.T @ (basis @ a)
+        rest = rest - basis.T @ (basis @ rest)
+        size = float(np.linalg.norm(rest))
+        if size > cut:
+            basis = np.vstack([basis, rest / size])
+            kept.append(r)
+        elif float(np.linalg.norm(a)) <= cut:
+            flags["redundant" if abs(g[r]) <= tol else "unreachable"].append(r)
+        else:
+            c = np.linalg.lstsq(A[kept].T, a, rcond=None)[0]
+            flags["redundant" if abs(g[r] - c @ g[kept]) <= tol else "inconsistent"].append(r)
+    return {"method": method, "holds": list(ctx.sc.hold), "free": list(ctx.sc.free), "n_conditions": n, "n_unknowns": m,
+            "rank": rank, "condition_number": float(top / sing[rank - 1]) if rank else None,
+            **{k: [ctx.label(rows[r]) for r in v] for k, v in flags.items()}, "_flags": flags}
+
+
+def _refuse(record: dict[str, Any], A: np.ndarray, rows: list[tuple[int, int]], unknowns: list[tuple[int, int]], ctx: _Context,
+            permitted: Mapping[int, list[int]], instruments: Mapping[str, str] | None) -> None:
+    """Raise ``infeasible_hold`` for the held values the free shocks cannot meet: one that none of the shocks it may use
+    moves (``before_surprise`` when one of them, a surprise, would move it if it were known in advance from a later
+    period; ``underidentified`` otherwise), then any inconsistent with the others (``inconsistent``)."""
+    flags = record.pop("_flags")
+    cut = 1e-10 * max(1.0, float(np.max(np.abs(A))) if A.size else 1.0)
+    stuck = []
+    for r, (t, j) in enumerate(rows):
+        cols = [c for c, (_, k) in enumerate(unknowns) if k in permitted.get(j, [])]
+        if r in flags["redundant"] and r not in flags["unreachable"] and float(np.max(np.abs(A[r]), initial=0.0)) <= cut:
+            continue  # moved by nothing, but already met
+        if float(np.max(np.abs(A[r, cols]), initial=0.0)) <= cut:
+            stuck.append(r)
+    if stuck:
+        late = []
+        for r in stuck:
+            t, j = rows[r]
+            for k in permitted.get(j, []):
+                if ctx.surprise[k] and any(abs(ctx.news(_unit(len(ctx.periods), len(ctx.shocks), tau, k))[t, j]) > cut
+                                           for tau in range(t + 1, len(ctx.periods))):
+                    late.append(r)
+                    break
+        reason = "before_surprise" if late else "underidentified"
+        which = late or stuck
+        names = list(dict.fromkeys(ctx.shocks[k] for r in which for k in permitted.get(rows[r][1], [])))
+        text = ("a surprise (unanticipated) free shock is asked to move a held value before it occurs" if late else
+                "no free shock it may use moves a held value")
+        raise ModelError(f"the free shocks cannot put the targets on their paths: {text} "
+                         f"({_where([ctx.label(rows[r]) for r in which])})",
+                         code="infeasible_hold", details=_failure(reason, [ctx.label(rows[r]) for r in which], record, ctx.sc,
+                                                                 names, instruments))
+    if flags["inconsistent"]:
+        bad = [ctx.label(rows[r]) for r in flags["inconsistent"]]
+        raise ModelError("the free shocks cannot meet the exact holds: some held values contradict others "
+                         f"({_where(bad)}); hold fewer values, or make some "
+                         "soft with hold_sd=", code="infeasible_hold",
+                         details=_failure("inconsistent", bad, record, ctx.sc, list(ctx.sc.free), instruments))
+
+
+def _where(conditions: list[dict[str, str]]) -> str:
+    return ", ".join(f"{c['variable']} in {c['period']}" for c in conditions)
+
+
+def _unit(T: int, n: int, t: int, k: int) -> np.ndarray:
+    unit = np.zeros((T, n))
+    unit[t, k] = 1.0
+    return unit
+
+
+def _failure(reason: str, conditions: list[dict[str, str]], record: Mapping[str, Any], sc: Scenario, shocks: list[str],
+             instruments: Mapping[str, str] | None) -> dict[str, Any]:
+    """The details of an ``infeasible_hold`` refusal: the reason, the first held value and every one concerned, the
+    held variables, the free shocks concerned, and the rank diagnostics."""
+    first = conditions[0] if conditions else {"variable": "", "period": ""}
+    return {"reason": reason, "variable": first["variable"], "period": first["period"],
+            "periods": list(dict.fromkeys(c["period"] for c in conditions)), "conditions": conditions,
+            "holds": list(sc.hold), "free": list(sc.free), "shocks": shocks,
+            **({"instrument": instruments.get(first["variable"], "")} if instruments else {}),
+            "rank": record["rank"], "n_conditions": record["n_conditions"], "n_unknowns": record["n_unknowns"]}
+
+
+def _start_state(start: Any, data: Dataset | None, frame: pd.DataFrame, full: pd.PeriodIndex, t0: int, first: pd.Period,
+                 states: list[tuple[int, str, int]], n: int, observed: list[str], steady: Mapping[str, float],
+                 trend: Mapping[str, float]) -> tuple[np.ndarray, dict[str, Any], dict[tuple[str, pd.Period], float]]:
+    """The starting state in deviations from the steady state (``start``: see ``START``), the record of it for
+    ``provenance.resolved["start"]`` (what was asked, where it came from, and each state's level by period), and the
+    levels a given state supplies, to write into the path's history."""
+    x0 = np.zeros(n)
+    requested = "default" if start is None else "given" if isinstance(start, Mapping) else str(start)
+    origin = ("data" if data is not None else "steady_state") if start is None else requested
+    need = [(j, base, lag, first - 1 - lag) for j, base, lag in states]
+    levels: dict[str, dict[str, float]] = {}
+    given: dict[tuple[str, pd.Period], float] = {}
+
+    def refuse(missing: list[tuple[str, pd.Period]], text: str) -> None:
+        inputs = [f"{b}[{p}]" for b, p in missing]
+        raise ModelError(f"starting values are missing for {', '.join(f'{b} in {p}' for b, p in missing)}; {text}",
+                         code="missing_input", details={
+                             "role": "initial_state", "variable": missing[0][0], "period": str(missing[0][1]),
+                             "variables": list(dict.fromkeys(b for b, _ in missing)), "periods": [str(p) for _, p in missing],
+                             "inputs": inputs, "input": inputs[0], "start": requested})
+
+    def ref(base: str, lag: int) -> float:
+        return steady[base] + trend.get(base, 0.0) * (-1 - lag)  # the path's reference is the first period
+
+    if origin == "steady_state":
+        for j, base, lag, period in need:
+            levels.setdefault(base, {})[str(period)] = float(ref(base, lag))
+    elif origin == "data":
+        missing = []
+        for j, base, lag, period in need:
+            pos = t0 - 1 - lag
+            value = frame[base].iloc[pos] if data is not None and base in frame.columns and pos >= 0 else np.nan
+            if not np.isfinite(value):
+                missing.append((base, period))
+                continue
+            x0[j] = float(value) - ref(base, lag)
+            levels.setdefault(base, {})[str(period)] = float(value)
+        if missing:
+            refuse(missing, "give them in the data (a fitted model's smoothed variables have them), or no data to start "
+                            "from the steady state" if start is None else
+                            "give them in the data, or start='steady_state' or a mapping of levels to start elsewhere")
+    else:
+        unknown = [str(k) for k in start if k not in observed]
+        if unknown:
+            raise ModelError(f"start=: {', '.join(unknown)} are not variables of this solution", code="unknown_name",
+                             details={"field": "start", "names": unknown, "role": "variables"})
+        table: dict[str, dict[pd.Period, float]] = {}
+        for base, value in start.items():
+            if isinstance(value, (Mapping, pd.Series)):
+                items = value.items()
+                table[base] = {pd.Period(str(p), freq=first.freq): float(v) for p, v in items}
+            else:
+                table[base] = {first - 1: float(value)}
+        late = [(b, p) for b, d in table.items() for p in d if p >= first]
+        if late:
+            raise ModelError(f"start=: a starting value is dated in or after the span's first period ({first}): "
+                             f"{', '.join(f'{b} in {p}' for b, p in late)}", code="misdated_input",
+                             details={"field": "start", "variable": late[0][0], "period": str(late[0][1]),
+                                      "periods": [str(p) for _, p in late], "first": str(first), "role": "initial_state"})
+        missing = []
+        for j, base, lag, period in need:
+            value = table.get(base, {}).get(period, np.nan)
+            if not np.isfinite(value):
+                missing.append((base, period))
+                continue
+            x0[j] = float(value) - ref(base, lag)
+            levels.setdefault(base, {})[str(period)] = float(value)
+        if missing:
+            refuse(missing, "give each a level in start= (a number for the period before the span, or a mapping of "
+                            "periods to values for longer lags)")
+        given = {(b, p): v for b, d in table.items() for p, v in d.items() if np.isfinite(v)}
+    record = {"requested": requested, "origin": origin, "period": str(first - 1), "state": levels}
+    return x0, record, given
+
+
 def _least_norm(sc: Scenario, periods: pd.PeriodIndex, variables: list[str], shocks: list[str], steady: Mapping[str, float],
-                trend: Mapping[str, float], dev: np.ndarray, x0: np.ndarray, run: Any) -> np.ndarray:
-    """The free shocks of a least-norm conditional forecast, added to ``dev``: each free shock is free in every period
-    up to the last held one; minimise sum (z / free_sd)^2 + sum over soft holds ((value - target) / hold_sd)^2,
-    subject to the exact holds. The exact holds are met by the minimum-norm solution, the soft ones then traded off
-    against the size of the shocks in the space the exact ones leave free."""
+                trend: Mapping[str, float], dev: np.ndarray, x0: np.ndarray, run: Any, free_for: Mapping[str, list[str]],
+                context: _Context) -> tuple[np.ndarray, dict[str, Any]]:
+    """The free shocks of a least-norm conditional forecast, added to ``dev``, and the plan's rank diagnostics: each free
+    shock is free in every period up to the last held one (with ``free_for``, the last held period of the variables
+    that may use it); minimise sum (z / free_sd)^2 + sum over soft holds ((value - target) / hold_sd)^2, subject to the
+    exact holds. The exact holds are met by the minimum-norm solution, the soft ones then traded off against the size
+    of the shocks in the space the exact ones leave free."""
     hard: list[tuple[int, int, float]] = []
     soft: list[tuple[int, int, float, float]] = []
+    last_of: dict[str, int] = {}  # each held variable's last held period
     for v, path in sc.hold.items():
         p = _path(path, periods)
         sd = _path(sc.hold_sd.get(v), periods)
@@ -346,6 +627,7 @@ def _least_norm(sc: Scenario, periods: pd.PeriodIndex, variables: list[str], sho
                 hard.append((int(t), variables.index(v), target))
             else:
                 soft.append((int(t), variables.index(v), target, s))
+            last_of[v] = max(last_of.get(v, -1), int(t))
     ranged: list[tuple[int, int, float, float]] = []  # (period, variable, lower, upper) in deviations
     for v in dict.fromkeys([*sc.hold_lower, *sc.hold_upper]):
         lo, hi = _path(sc.hold_lower.get(v), periods), _path(sc.hold_upper.get(v), periods)
@@ -357,7 +639,11 @@ def _least_norm(sc: Scenario, periods: pd.PeriodIndex, variables: list[str], sho
                 raise ModelError(f"the range for {v} in {periods[t]} has its lower bound above its upper bound")
             ranged.append((int(t), variables.index(v), low, high))
     last = max(t for t, *_ in (*hard, *soft, *ranged))
-    unknowns = [(t, shocks.index(s)) for s in sc.free for t in range(last + 1)]
+    window = {s: last for s in sc.free}  # the last period each free shock is free in
+    if free_for:
+        last_ranged = max((t for t, *_ in ranged), default=-1)  # ranges may use every free shock
+        window = {s: max([last_ranged, *(last_of.get(v, -1) for v, ss in free_for.items() if s in ss)]) for s in sc.free}
+    unknowns = [(t, shocks.index(s)) for s in sc.free for t in range(window[s] + 1)]
     weight = np.array([float(sc.free_sd.get(shocks[k], 1.0)) for _, k in unknowns])
     base = run(dev, x0)
     responses = np.empty((len(unknowns), *base.shape))
@@ -370,11 +656,19 @@ def _least_norm(sc: Scenario, periods: pd.PeriodIndex, variables: list[str], sho
     g_h = np.array([target - base[t, j] for t, j, target in hard])
     A_s = np.array([responses[:, t, j] * weight / s for t, j, _, s in soft]).reshape(len(soft), len(unknowns))
     g_s = np.array([(target - base[t, j]) / s for t, j, target, s in soft])
+    rows = [(t, j) for t, j, _ in hard]
+    record = _rank_record(A_h, g_h, rows, context, "least norm", unknowns)
+    record.update({"soft": len(soft), "ranges": len(ranged), "free_for": {v: list(ss) for v, ss in free_for.items()} or None,
+                   "free_until": {s: str(periods[w]) for s, w in window.items()}, "_hard": hard})
+    permitted = {variables.index(v): [shocks.index(s) for s in free_for.get(v, sc.free)] for v in sc.hold}
+    _refuse(record, A_h, rows, unknowns, context, permitted, None)
     if hard:
         u = np.linalg.lstsq(A_h, g_h, rcond=None)[0]  # the minimum-norm shocks that meet the exact holds
         if not np.allclose(A_h @ u, g_h, atol=1e-8 * max(1.0, float(np.max(np.abs(g_h))))):
+            bad = [context.label(rows[r]) for r in np.flatnonzero(np.abs(A_h @ u - g_h) > 1e-8 * max(1.0, float(np.max(np.abs(g_h)))))]
             raise ModelError("the free shocks cannot meet the exact holds: free more shocks, hold fewer values, or make "
-                             "some holds soft with hold_sd= (an unanticipated shock cannot move a variable before it occurs)")
+                             "some holds soft with hold_sd= (an unanticipated shock cannot move a variable before it occurs)",
+                             code="infeasible_hold", details=_failure("inconsistent", bad, record, sc, list(sc.free), None))
         _, sing, vt = np.linalg.svd(A_h)
         rank = int(np.sum(sing > 1e-10 * max(1.0, float(sing[0]) if len(sing) else 1.0)))
         N = vt[rank:].T  # what the exact holds leave free
@@ -389,7 +683,7 @@ def _least_norm(sc: Scenario, periods: pd.PeriodIndex, variables: list[str], sho
     out = dev.copy()
     for (t, k), value in zip(unknowns, u * weight):
         out[t, k] += value
-    return out
+    return out, record
 
 
 def _within(u: np.ndarray, ranged: list[tuple[int, int, float, float]], responses: np.ndarray, base: np.ndarray, weight: np.ndarray,

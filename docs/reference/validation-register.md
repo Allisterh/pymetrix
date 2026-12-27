@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-594 checks of 301 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+605 checks of 304 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -54,6 +54,7 @@ Each row is one test that checks an estimator or function against something outs
 | `backtest` | scoringrules 0.12.0 crps_cnormal (recorded) | threshold-weighted CRPS of a normal, lower and upper tails, closed form | 1e-12 | `tests/test_density_calibration.py::test_threshold_weighted_crps_of_a_normal_against_scoringrules` |  |
 | `backtest` | SciPy chisquare, kstest and cramervonmises | PIT uniformity tests and the binomial band of the PIT histogram | 1e-12 | `tests/test_density_calibration.py::test_uniformity_tests_and_the_histograms_bands` |  |
 | `backtest` | scoringrules 0.12.0 twcrps_ensemble and crps_ensemble (recorded) | threshold-weighted and quantile-weighted CRPS of draws | 1e-12 | `tests/test_density_calibration.py::test_weighted_crps_of_draws_against_scoringrules` |  |
+| `backtest` | hand calculation (first release 0.2 below the latest) | twelve monthly horizons: actuals, errors and the 78 targets without a first release | 1e-12 | `tests/test_nowcast_refresh_evidence.py::test_a_vintage_backtest_of_twelve_monthly_price_horizons` |  |
 | `backtest` | hand calculation | probability bins: forecasts of exactly 0.3, 0.6 and 0.7 fall in the bins they begin (calibration, murphy_decomposition) | 1e-12 | `tests/test_probability_backtests.py::test_forecasts_on_a_bin_edge_fall_in_the_bin_they_begin` |  |
 | `backtest` | hand calculation | Murphy's decomposition of the Brier score (murphy_decomposition, brier_decomposition): reliability, resolution and uncertainty of seven forecasts in two groups | 1e-12 | `tests/test_probability_backtests.py::test_murphys_decomposition_by_hand` |  |
 | `backtest` | hand calculation | Pesaran-Timmermann test undefined when every event forecast is the same (a threshold no forecast crosses) | exact | `tests/test_probability_backtests.py::test_pesaran_timmermann_is_blank_when_every_forecast_is_the_same` |  |
@@ -214,6 +215,13 @@ Each row is one test that checks an estimator or function against something outs
 | `FIML` | linearmodels IVLIML (FIML of one structural equation is LIML) | coefficients | 1e-6 | `tests/test_fiml.py::test_one_structural_equation_and_the_reduced_form_give_liml` | panel |
 | `FirstDifference` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
 | `FirstOrder` | the linear solution's impulse responses | paths | 1e-12 | `tests/test_plans.py::test_an_unanticipated_shock_is_an_impulse_response` |  |
+| `FirstOrder` | the model stacked by hand in levels over 300 quarters, solved by numpy | free, one-target and two-target paths from a dated state, and the implied shocks | 1e-10 | `tests/test_plans_conditional_paths.py::test_free_and_conditional_paths_match_a_stacked_solve` |  |
+| `FirstOrder` | the conditioned path itself, and the response to one shock alone (linearity) | replaying frozen implied shocks with the holds released | 1e-10 | `tests/test_plans_conditional_paths.py::test_released_holds_replay_the_frozen_implied_shocks` |  |
+| `FirstOrder` | numpy's pseudo-inverse on the stacked responses | scaled least norm | 1e-10 | `tests/test_plans_conditional_paths.py::test_scaled_least_norm` |  |
+| `FirstOrder` | hand formula for a surprise (P^(t-k) Q e) and the stacked solve for news | contemporaneous surprises and anticipated shocks | 1e-10 | `tests/test_plans_conditional_paths.py::test_surprises_are_not_news` |  |
+| `FirstOrder` | hand formula: pim = 0.7 pim[-1] + 0.9 + epim from pim = 5 in 2024Q4 | the example's implied imported-inflation shocks | 1e-12 | `tests/test_plans_conditional_paths.py::test_the_example` |  |
+| `FirstOrder` | hand formula: x(t) - ss = P (x(t-1) - ss) | the affine constant | 1e-12 | `tests/test_plans_conditional_paths.py::test_the_steady_state_is_the_affine_constant` |  |
+| `FittedBridge` | hand calculation (the held AR(2)) | a held fill's value from its coefficients | 1e-12 | `tests/test_nowcast_refresh_evidence.py::test_a_frozen_bridge_lists_the_months_its_held_fill_models_fill` |  |
 | `FittedClassifier` | sklearn.metrics (confusion_matrix, roc_curve, roc_auc_score) | confusion counts at a threshold and the ROC curve and area of the cross-validated probabilities | exact | `tests/test_ml_trees_svm_classify.py::test_confusion_and_roc_are_sklearn_metrics` | ml |
 | `FittedClassifier` | sklearn.metrics (log_loss, brier_score_loss, roc_auc_score, accuracy_score) | log loss, Brier score, ROC area and accuracy, binary and multiclass | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_the_scores_are_sklearn_metrics` | ml |
 | `FixedEffects` | R sandwich 3.1.3 vcovPL (Driscoll and Kraay 1998), adjust = TRUE | Driscoll-Kraay standard errors with 0 and 3 lags; coefficients equal to OLS with fe() | 1e-10 | `tests/test_linearmodels.py::test_driscoll_kraay_matches_r_sandwich` | panel |
@@ -221,6 +229,7 @@ Each row is one test that checks an estimator or function against something outs
 | `FixedEffects` | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (documented difference: counts rebuilt from the transcripts) | D(Trans) in the DIFF regressions with Driscoll-Kraay errors over 8 meetings: the sample, the signs of six of eight coefficients, and of all eight on # of PhDs; pymetrix's numbers pinned | pinned 1e-6 | `tests/test_replication_hansen_mcmahon_prat.py::test_difference_regressions_on_the_bundled_counts` | panel |
 | `forecast_accuracy` | statsmodels OLS predictions | forecasts and accuracy measures | default | `tests/test_single_equation.py::test_static_forecast_matches_statsmodels` |  |
 | `forecast_confidence_set` | hand calculation on a chosen outturn | each backtest's average loss on the common targets and their order | 1e-12 | `tests/test_qa_forecast_outturns.py::test_a_chosen_outturn_scores_every_backtest_on_it` | arch, excel |
+| `ForecastStore` | hand calculation (releases written in the test) | twelve monthly horizons scored against the first, third and latest release | 1e-12 | `tests/test_nowcast_refresh_evidence.py::test_a_forecast_round_of_twelve_monthly_price_horizons` |  |
 | `GARCH` | arch arch_model | parameters and log likelihood | 5e-4 | `tests/test_arch.py::test_native_garch_agrees_with_arch` | arch |
 | `GARCH` | arch ARX with GARCH | parameters and log likelihood | 1e-4 | `tests/test_arma_garch.py::test_ar_errors_with_garch_match_arch` | arch |
 | `garch_in_mean` | arch GARCH | parameters and log likelihood | 1e-5 | `tests/test_girf_garch_m_nn.py::test_garch_without_the_in_mean_term_is_arch` | arch |
@@ -334,7 +343,8 @@ Each row is one test that checks an estimator or function against something outs
 | `nowcast_backtest` | hand calculation | a quantile nowcast's skewed-t scores carried to as_backtest: CRPS, weighted CRPS on the levels grid, threshold | 1e-12 | `tests/test_density_calibration.py::test_quantile_nowcasts_carry_their_skewed_t` |  |
 | `nowcast_backtest` | hand calculation | errors and RMSE by horizon | 1e-12 | `tests/test_nowcast_backtest.py::test_rmse_by_horizon_by_hand` |  |
 | `nowcast_backtest` | Diebold-Mariano by hand with h - 1 lags and the HLN correction | DM statistic and p-value at each horizon of a nowcast backtest, h the quarters ahead | 1e-10 | `tests/test_nowcast_dm_overlap.py::test_the_test_allows_for_the_overlap_of_forecasts_made_a_quarter_before` |  |
-| `nowcast_refresh` | none | runs nowcasts and news day by day: checked only against those run directly (tests/test_nowcast_refresh.py) |  |  |  |
+| `nowcast_refresh` | hand calculation (the refit's fill models held, and re-estimated, on the previous day's data) | a refit bridge's fill re-estimation, booked under parameters, not news | 1e-10 | `tests/test_nowcast_refresh_evidence.py::test_a_refit_refresh_says_its_fill_models_were_re_estimated_and_books_them_under_parameters` |  |
+| `nowcast_refresh` | hand calculation (weighted sums) | the combined row and its parts against 0.6 and 0.4 times the models' | 1e-12 | `tests/test_nowcast_refresh_evidence.py::test_approved_weights_make_a_combined_row_held_across_refreshes` |  |
 | `nowcast_tracking` | hand calculation (the data made monthly as of each day) | tracked nowcasts | exact | `tests/test_nowcast_weekly.py::test_tracking_makes_weekly_data_monthly_each_day` |  |
 | `occbin` | Dynare perfect_foresight (recorded) | simulated paths | 1e-9 | `packages/pymetrix-macro/tests/test_dynare_occbin.py::test_anticipated_shocks_equal_dynare_perfect_foresight` |  |
 | `occbin` | Dynare OccBin (recorded) | simulated paths | 1e-9 | `packages/pymetrix-macro/tests/test_dynare_occbin.py::test_surprises_equal_dynare_occbin` |  |

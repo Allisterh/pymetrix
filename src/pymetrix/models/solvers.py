@@ -340,13 +340,21 @@ class Fallback:
                     if equation:
                         message += f"; worst is equation {equation!r} (residual {residual:.3g})"
                 failures.append(f"{describe(solver)}: {message}")
-                attempts.append({"solver": describe(solver), "code": getattr(exc, "code", "model_error")})
+                inner = (getattr(exc, "details", None) or {}).get("attempts") if isinstance(solver, Fallback) else None
+                if inner:  # a Fallback inside, exhausted: its own attempts, in order
+                    attempts.extend(dict(a) for a in inner)
+                else:
+                    attempts.append({"solver": describe(solver), "code": getattr(exc, "code", "model_error"),
+                                     "iterations": getattr(exc, "iterations", None)})
                 continue
             system.x0 = start
             report = getattr(system, "report", None)
             if report is not None:
                 report.setdefault("solver", describe(solver))  # a Fallback inside has named its own
                 report["fallback"] = bool(report.get("fallback")) or k > 0  # solved by a solver after the first
+                if attempts:  # why the solvers before it were left: the first failure's code, and every attempt
+                    report["attempts"] = attempts + list(report.get("attempts") or [])
+                    report["reason"] = report["attempts"][0]["code"]
             return x, spent + iterations
         system.x0 = start
         report = getattr(system, "report", None)
@@ -355,6 +363,14 @@ class Fallback:
         exc = _stopped("every solver failed: " + "; ".join(failures), spent, "fallback_exhausted")
         exc.details["attempts"] = attempts
         raise exc
+
+
+def primary(solver: Any) -> Any:
+    """The solver a solve asked for first: a ``Fallback``'s first solver (its own first, for one inside), else the
+    solver itself. ``Solution.convergence``'s ``requested`` column; ``solver`` is the one that solved the period."""
+    while isinstance(solver, Fallback):
+        solver = solver.solvers[0]
+    return solver
 
 
 def uses_options(solver: Any) -> bool:

@@ -4031,7 +4031,9 @@ add_topic("model-solution", "Solving models", """
     solver: iterations, residual, the worst equation, converged, status (converged;
     solved, for a first-order solution, found without iterating; failed; or unknown:
     a diagnostic that is missing is never read as success), solver
-    and fallback (a Fallback needed a solver after its first). A model's errors carry a
+    and fallback (a Fallback needed a solver after its first), then requested (the solver
+    asked for first) and reason (the code it was left or failed with: empty when the
+    solver asked for solved the period). A model's errors carry a
     stable reason code (error.code, such as missing_input, infeasible_hold or
     determinacy_indeterminate) and its facts (error.details: the variable, the period,
     the stable roots and predetermined variables), so a program need not read the

@@ -29,8 +29,8 @@ boundary inside a period is refused, naming the period it splits.
 period's status is ``actual``, ``forecast`` or ``mixed``.
 
 **Each draw is aggregated first.** Quantiles are of the aggregated draws, not sums of quantiles; ``ratios``
-(``{name: (numerator, denominator)}``) divide two aggregated series draw by draw. Draw labels are kept. The
-aggregated draws meet any linear constraint the high-frequency draws met, aggregated by the same rules; the result
+(``{name: (numerator, denominator)}``) divide two aggregated series draw by draw. Draw labels are kept, also in a saved copy
+(``save_result``; ``Paths.from_saved`` gives the aggregated draws back). The aggregated draws meet any linear constraint the high-frequency draws met, aggregated by the same rules; the result
 does not carry the high-frequency constraint matrix, so check the annual ones on the result (``Constraints`` on the
 aggregated values, or the identity by hand).
 """
@@ -55,7 +55,7 @@ RULES = ("sum", "average", "first", "last")
 PARTIAL = ("raise", "drop", "keep")
 
 COVERAGE_COLUMNS = ("series", "period", "rule", "first period", "last period", "periods", "needed", "actual",
-                    "forecast", "draws missing", "status", "included")
+                    "forecast", "draws missing", "status", "included", "draws failed", "draws used", "weight used")
 
 
 def _low_freq(freq: Any) -> str:
@@ -145,6 +145,8 @@ class PathAggregation:
     ratios: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     provenance: Any = field(default=None, repr=False)
 
+    plot_kinds: ClassVar[Mapping[str, str]] = {"fan": "plot"}  # the charts plot_data gives the numbers of
+
     @property
     def draws(self) -> int:
         return self.paths.draws
@@ -161,25 +163,33 @@ class PathAggregation:
         return self.paths.mean()
 
     def quantiles(self, q: Any = (0.05, 0.5, 0.95), name: str | None = None) -> pd.DataFrame:
-        """Quantiles of the aggregated draws, by period (each draw aggregated before the quantiles are taken). A
-        period where some draws are missing gives missing quantiles: see ``coverage``'s "draws missing"."""
+        """Quantiles of the aggregated draws, by period (each draw aggregated before the quantiles are taken),
+        weighted by the paths' weights, failed draws left out (``coverage``'s "draws failed", over "draws used"). A
+        period where some draws that did not fail are missing a value gives missing quantiles: see ``coverage``'s
+        "draws missing"."""
+        from ._weighted import weighted_quantile
+
         qs = np.atleast_1d(np.asarray(q, dtype=float))
         if np.any((qs < 0) | (qs > 1)):
             raise SpecificationError("quantiles are between 0 and 1")
         names = [name] if name is not None else list(self.paths.names)
+        ok = self.paths._ok()
+        w = self.paths._ok_weights()
         parts = {}
         for c in names:
-            block = self.paths._block(c)
+            block = self.paths._block(c)[ok]
             for p in qs:
                 with np.errstate(invalid="ignore"):
-                    parts[(c, float(p))] = np.quantile(block, p, axis=0)
+                    parts[(c, float(p))] = (weighted_quantile(block, p, w) if len(block)
+                                            else np.full(len(self.paths.index), np.nan))
         if len(names) == 1:
             return pd.DataFrame({p: v for (_, p), v in parts.items()}, index=self.paths.index)
         return pd.DataFrame(parts, index=self.paths.index)
 
     def to_frame(self, view: str = "coverage") -> pd.DataFrame:
         """``"coverage"``: the coverage table; ``"quantiles"``: the 5%, 50% and 95% quantiles by series and period;
-        ``"mean"``: the draws' mean; ``"draws"``: every draw, a row per (series, period), a column per draw."""
+        ``"mean"``: the draws' mean; ``"draws"``: every draw, a row per (series, period), a column per draw. Any
+        other name is one of the result's tabs, as the app shows them ("Summary"; "Draws": a row per draw, series and period)."""
         if view == "coverage":
             return self.coverage.copy()
         if view == "quantiles":
@@ -188,7 +198,9 @@ class PathAggregation:
             return self.mean()
         if view == "draws":
             return pd.concat({c: self.frame(c) for c in self.paths.names}, names=["series", "period"])
-        raise SpecificationError(f"view is 'coverage', 'quantiles', 'mean' or 'draws', not {view!r}")
+        from .views import _views_to_frame
+
+        return _views_to_frame(self, view)  # a NotFoundError naming the tabs, for any other name
 
     def summary(self) -> Table:
         """By series and period: the rule, the periods counted (actual and forecast), the status and the median."""
@@ -203,14 +215,40 @@ class PathAggregation:
             rows.append([r["rule"], f"{r['periods']} of {r['needed']}", int(r["actual"]), int(r["forecast"]),
                          int(r["draws missing"]), r["status"], value])
             index.append(f"{r['series']} {r['period']}")
+        failed = self.paths.status.count("failed")
         notes = [f"{self.draws} draws aggregated to {self.freq}, each draw before its quantiles",
                  f"Partial periods: {self.partial}"]
+        if failed:
+            notes.append(f"{failed} draws failed and are left out of the quantiles and means; the "
+                         f"{self.draws - failed} used weigh {self.paths.valid_weight:.4g}")
+        if self.paths.weights is not None:
+            notes.append("Quantiles and means weighted by the draws' weights")
         notes += [f"{k} = {a} / {b}, draw by draw" for k, (a, b) in self.ratios.items()]
         return Table(["rule", "periods", "actual", "forecast", "draws missing", "status", "median"], rows, index=index,
                      title="Aggregated paths", notes=notes)
 
     def plot(self) -> Any:
+        """Each aggregated series' point estimate with the 50% and 90% bands of its aggregated draws."""
         return self.paths.plot()
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The fan's numbers as drawn, unrounded (``pymetrix.plot_data``): as ``Paths.plot_data``, for the
+        aggregated draws."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **options: Any) -> dict[str, Any]:
+        return self.paths._plot_meta(kind, **options)
+
+    def to_record(self) -> dict[str, Any]:
+        """What a saved copy needs besides its "Draws" view to give back the aggregated paths
+        (``Paths.from_saved``), and the choices made; JSON-ready."""
+        from .paths import _record
+
+        return {"kind": type(self).__name__, "record_version": 2, "paths": _record(self.paths),
+                "aggregation": {"freq": self.freq, "rules": dict(self.rules), "partial": self.partial,
+                                "actual": dict(self.actual), "ratios": {k: list(v) for k, v in self.ratios.items()}}}
 
     def __repr__(self) -> str:
         p = self.paths
@@ -229,8 +267,9 @@ def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise"
     ``"last"``; one for all or ``{series: rule}``), with a coverage table. ``partial``: ``"raise"`` (default) refuses a
     low-frequency period the paths do not wholly cover, ``"drop"`` leaves it out, ``"keep"`` keeps it as missing.
     ``actual``: the last actual period (one for all, or ``{series: period}``), for the actual and forecast counts.
-    ``ratios``: ``{name: (numerator, denominator)}`` of aggregated series, draw by draw. See
-    ``pymetrix.path_aggregation``."""
+    ``ratios``: ``{name: (numerator, denominator)}`` of aggregated series, draw by draw. Draw IDs, status, weights
+    and kind are kept; failed draws are counted apart from missing values in the coverage table ("draws failed",
+    "draws used", "weight used") and left out of the quantiles and means. See ``pymetrix.path_aggregation``."""
     from .aggregation import _period_label
     from .paths import Paths
 
@@ -261,6 +300,9 @@ def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise"
     blocks: dict[str, np.ndarray] = {}
     points: dict[str, np.ndarray] = {}
     included = np.ones(len(lows), dtype=bool)
+    ok = paths._ok()
+    n_ok, n_failed = int(ok.sum()), int((~ok).sum())
+    failed_cols = {"draws failed": n_failed, "draws used": n_ok, "weight used": paths.valid_weight}
     for name in names:
         j = names.index(name)
         block = paths.values[:, j * m : (j + 1) * m]
@@ -289,11 +331,11 @@ def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise"
                     out[:, k], pout[k] = x.mean(axis=1), px.mean()
                 else:
                     out[:, k], pout[k] = x[:, 0], px[0]
-                missing_draws = int(np.isnan(out[:, k]).sum())
+                missing_draws = int(np.isnan(out[ok, k]).sum())  # among the draws that did not fail
             if not complete:
                 status = "partial"
                 partial_rows.append((name, lp, len(have), len(needed_periods)))
-            elif missing_draws == paths.draws:
+            elif missing_draws == n_ok:
                 status = "unavailable"
             elif missing_draws:
                 status = "partly unavailable"
@@ -308,8 +350,8 @@ def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise"
                              "first period": str(shown[0]) if shown else "", "last period": str(shown[-1]) if shown else "",
                              "periods": len(used) if complete or r in ("sum", "average") else len(have),
                              "needed": len(needed_periods), "actual": n_actual, "forecast": n_forecast,
-                             "draws missing": missing_draws if complete else paths.draws, "status": status,
-                             "included": True})
+                             "draws missing": missing_draws if complete else n_ok, "status": status,
+                             "included": True, **failed_cols})
         blocks[name], points[name] = out, pout
     if partial_rows and partial == "raise":
         shown = "; ".join(f"{n} {_period_label(lp)} ({have} of {need} {high.freqstr} periods)" for n, lp, have, need in partial_rows[:4])
@@ -323,17 +365,17 @@ def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise"
         for k, lp in enumerate(lows):
             a = next(c for c in coverage if c["series"] == num and c["period"] == _period_label(lp))
             b = next(c for c in coverage if c["series"] == den and c["period"] == _period_label(lp))
-            missing = int(np.isnan(blocks[name][:, k]).sum())
+            missing = int(np.isnan(blocks[name][ok, k]).sum())
             worse = "partial" if "partial" in (a["status"], b["status"]) else (
-                "unavailable" if missing == paths.draws else ("partly unavailable" if missing else None))
+                "unavailable" if missing == n_ok else ("partly unavailable" if missing else None))
             status = worse or (a["status"] if a["status"] == b["status"] else "mixed")
             coverage.append({"series": name, "period": _period_label(lp), "rule": f"{num} / {den}",
                              "first period": min(a["first period"], b["first period"]) if a["first period"] and b["first period"] else "",
                              "last period": max(a["last period"], b["last period"]),
                              "periods": a["periods"] + b["periods"], "needed": a["needed"] + b["needed"],
                              "actual": a["actual"] + b["actual"], "forecast": a["forecast"] + b["forecast"],
-                             "draws missing": missing if worse != "partial" else paths.draws, "status": status,
-                             "included": True})
+                             "draws missing": missing if worse != "partial" else n_ok, "status": status,
+                             "included": True, **failed_cols})
     table = pd.DataFrame(coverage, columns=list(COVERAGE_COLUMNS))
     keep = lows[included]
     table["included"] = table["period"].isin([_period_label(p) for p in keep])
@@ -345,7 +387,8 @@ def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise"
         raise SpecificationError(f"no {low} period is wholly covered by the paths ({high[0]} to {high[-1]})")
     agg = Paths(values, tuple(all_names), keep, point, paths.seed, paths.parameters,
                 f"{paths.source} aggregated to {low}" if paths.source else f"aggregated to {low}", None, None, notes,
-                paths.provenance, (), paths.draw_labels)
+                paths.provenance, (), draw_ids=paths.draw_ids, status=paths.status, kind=paths.kind,
+                weights=paths.weights)
     return PathAggregation(agg, table, low, rule, partial, {k: (str(v) if v is not None else None) for k, v in last_actual.items()},
                            ratio, _provenance(paths, low, rule, partial, last_actual, ratio, keep))
 
@@ -360,7 +403,8 @@ def _provenance(paths: Any, low: str, rules: Mapping[str, str], partial: str, ac
     digest = hashlib.sha256(np.ascontiguousarray(paths.values).tobytes()).hexdigest()[:16]
     spec = {"freq": low, "rules": dict(rules), "partial": partial,
             "actual": {k: (str(v) if v is not None else None) for k, v in actual.items()},
-            "ratios": {k: list(v) for k, v in ratios.items()}, "source": paths.source, "draws": paths.draws}
+            "ratios": {k: list(v) for k, v in ratios.items()}, "source": paths.source, "draws": paths.draws,
+            "draws failed": paths.status.count("failed"), "weighted": paths.weights is not None}
     return Provenance({}, spec, {"type": "path aggregation", "method": "draw by draw"},
                       (str(keep[0]), str(keep[-1])), len(keep), 0, seed=paths.seed, package_version=__version__,
                       data_fingerprint=f"paths:{digest}")
