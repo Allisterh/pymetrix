@@ -200,5 +200,11 @@ def test_the_calibration_thresholds_are_options(gar):
     assert r.calibration(4, fit_tolerance=0.05).stats["fit flagged"] >= r.calibration(4).stats["fit flagged"]
     with pytest.raises(SpecificationError, match="coverage"):
         r.calibration(4, backtest=bt, coverage=1.5)
-    with pytest.raises(TypeError):
-        r.calibration(4, 0.05, "lower", bt, 0.2)  # the thresholds are keyword-only
+    import inspect
+
+    from pymetrix.quantile_risk import AtRisk, tail_calibration
+
+    for f, names in ((AtRisk.calibration, ("fit_tolerance", "coverage")), (tail_calibration, ("fit_tolerance", "coverage")),
+                     (AtRisk.backtest, ("min_obs", "vintages", "outcomes"))):
+        params = inspect.signature(f).parameters
+        assert all(params[n].kind is inspect.Parameter.KEYWORD_ONLY for n in names)  # the new options are keyword-only

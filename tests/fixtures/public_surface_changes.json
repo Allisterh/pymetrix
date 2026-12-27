@@ -1,6 +1,8 @@
 {
  "Unreleased": [
   "pymetrix.AtRisk",
+  "pymetrix.AtRisk.backtest",
+  "pymetrix.AtRisk.calibration",
   "pymetrix.Dataset.from_frame",
   "pymetrix.Dataset.johansen",
   "pymetrix.FittedDynamicFactor.update",

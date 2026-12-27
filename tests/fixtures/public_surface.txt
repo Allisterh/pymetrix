@@ -11,11 +11,11 @@ pymetrix.ARMA.ma_lags property
 pymetrix.Adjustment enum
 pymetrix.AtRisk class (dependent, regressors, horizons, levels, fits, predicted, parameters, future='average', tail='lower', fit='skewt', matched=(0.05, 0.25, 0.75, 0.95), unconditional=..., modes=..., restrictions=(), bounds=None, bootstrap=None, provenance=None, entities=(), effects_method=None, penalty=0.0, entity_name=None, design=None, _cache=...)
 pymetrix.AtRisk.at_risk method (self, horizon=None, level=0.05, *, entity=None)
-pymetrix.AtRisk.backtest method (self, data, origins, window=None, horizons=None, label='')
+pymetrix.AtRisk.backtest method (self, data, origins, window=None, horizons=None, label='', *, min_obs=None, vintages=None, outcomes=None)
 pymetrix.AtRisk.bands method (self, horizon=None, coverage=None, *, entity=None)
 pymetrix.AtRisk.benchmark method (self, data, origins, kind='garch', horizons=None, window=None, draws=None, seed=0, label='', **options)
 pymetrix.AtRisk.by_entity method (self, horizon=None, measure='at risk', level=0.05)
-pymetrix.AtRisk.calibration method (self, horizon=None, level=0.05, tail=None, backtest=None)
+pymetrix.AtRisk.calibration method (self, horizon=None, level=0.05, tail=None, backtest=None, *, fit_tolerance=0.1, coverage=0.95)
 pymetrix.AtRisk.coefficient_bands method (self, coverage=None)
 pymetrix.AtRisk.contributions method (self, horizon=None, quantile=None, centred=False, *, entity=None)
 pymetrix.AtRisk.density method (self, period=None, horizon=None, grid=None, *, entity=None)
@@ -61,6 +61,7 @@ pymetrix.Backtest.encompasses method (self, other, variable, horizon=1, outturn=
 pymetrix.Backtest.estimation_samples method (self)
 pymetrix.Backtest.evaluation method (self, variables=None, coverage=0.9)
 pymetrix.Backtest.event_forecasts method (self, variables=None, threshold=0.5)
+pymetrix.Backtest.exclusions property
 pymetrix.Backtest.interval_test method (self, variable, horizon=1, coverage=0.9)
 pymetrix.Backtest.knuppel method (self, variable, horizon=1, moments=(1, 2, 3, 4), transform='uniform', lags=None)
 pymetrix.Backtest.losses method (self, variable, horizon, loss='squared', tau=0.5, a=1.0)
