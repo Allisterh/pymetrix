@@ -4,6 +4,65 @@
 
 ### Added
 
+- **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
+  innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
+  to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's
+  shocks (`pymetrix.extension.stochastic_first_order` takes `innovations=` too), so banking, external and fiscal
+  models, or two scenarios of one, see exactly the same dated shocks, which a common seed cannot promise. A held
+  target (`hold=` with a `free=` instrument) is met exactly in every draw. `Solution.simulation.to_paths()` gives the
+  realised innovations back and `to_paths("variables")` the simulated variables; both keep each draw's ID (the
+  innovations' own, or `s<seed>.<n>` for drawn ones), status (`"ok"` or `"failed"`, a numerical or solve failure
+  only: a failed draw stays in its place, its values missing, so the draws after it keep their pairing), names,
+  units, periods and weights (`pymetrix.extension.Simulations` gains `draw_ids`, `status`, `units`, `centre`,
+  `weights`, `failed` and `to_paths`, keyword-only). Innovations may run past the span: only its periods are used,
+  and the provenance records them. `draws`, `seed` (other than its default, which is ignored), `errors`, `shock_sd`,
+  `shock_corr`, `coefficients` and `error_scale` are refused with `innovations`; regimes, perfect foresight and models
+  solved per entity refuse them (docs/known-gaps.md). See `pymetrix.models.innovations`.
+- **Draw IDs, status, kind and weights on `Paths`.** `Paths` gains keyword-only `draw_ids` (always text, always filled:
+  the canonical draw identity; `draw_labels` stays, the same IDs, for code written before them, and given by
+  position or keyword it sets them), `status`, `kind` (`"values"` or `"innovations"`: additive shocks are kept apart
+  from a scenario's imposed values, and an innovation on an equation the scenario fixes is refused rather than lost),
+  `units` and `weights` (one per draw, non-negative, summing to one; None: equal). `Paths.from_draws` takes `kind`,
+  `units`, `draw_ids`, `status` and `weights`; new are `Paths.select(draws, names=, span=, status=)` (the kept
+  weights scaled to one, their total noted), `Paths.to_frame`/`Paths.from_frame` (long form with `draw`, `status` and
+  `weight` columns, for CSV), `Paths.difference` (paired by ID, weights carried), `Paths.failed` and
+  `Paths.valid_weight`. `mean`, `quantiles` (a weighted quantile that equals NumPy's with equal weights), `summary`,
+  `Solution.quantiles`, `mean`, `sd` and `bands`, `reconcile_paths` and `aggregate_paths`/`Paths.aggregate` honour
+  the weights and leave failed draws out; `aggregate_paths`' coverage table counts them apart from missing values
+  (`draws failed`, `draws used`, `weight used`). IDs and weights survive selection, reconciliation, aggregation,
+  export and pickling; draws made without weights or failures give the same numbers as before.
+- **Joint tail frequencies by draw ID, weighted.** `joint_tail_frequencies(draws, ..., weights=None)` keeps each draw's
+  ID: a `Paths`' `draw_ids`, or a DataFrame's row labels (as text; repeated labels are now refused). A `Paths`' failed
+  draws are left out and named (`JointTailFrequencies.failed`, with `valid_weight`, the weight the rest had), where
+  they used to raise "missing values". The draws are weighted by the `Paths`' weights or `weights=` for a DataFrame:
+  the frequencies are weighted means of the breaches, the thresholds that `levels` sets are weighted quantiles, and the
+  standard errors use the effective number of draws, 1 / sum(w^2) (`JointTailFrequencies.effective_draws`).
+  `JointTailFrequencies` gains keyword-only `hits`, `weights`, `failed` and `valid_weight`, the `draw_ids` property,
+  and `to_frame("hits")`: each draw's breaches by ID, with its weight, to pair with other results. Unweighted
+  frequencies are unchanged.
+- **Weighted covariances from weighted draws in `reconcile_paths`.** With `covariance="sample"` or `"shrink"`, a
+  `Paths` with `weights` now gives the weighted second moment of the draws about the point, sum_k w_k e_k e_k', over
+  the draws that did not fail (their weights scaled to one), and the shrunk one from it; the notes say so.
+  `shrinkage_covariance(errors, *, centred=False, weights=None)` takes the weights: the weighted covariance, and
+  Schafer and Strimmer's lambda from the weighted variance of the correlations' products (reliability-weights
+  correction, times sum w_k^2). With `centred=True` the errors are taken about their weighted mean, the covariance
+  is the reliability-weighted one (`np.cov` with `aweights`), and lambda uses Schafer and Strimmer's
+  n / (n - 1)^3 factor with n = 1 / sum w_k^2, Kish's effective number. Equal weights give the unweighted covariance
+  and lambda exactly, centred or not. Unweighted paths reconcile as before.
+- **Model plans and structured solver failures** (issue #22). `model.plan(data, span, scenario=..., solver=...)`
+  returns a `ModelPlan` without solving or changing anything: by period (`plan.periods`) and by spell
+  (`plan.changes`), the equation each hold or fix replaces, the free instrument, and the period the original equation
+  resumes; `plan.issues` are what would make the solve fail that can be found first (missing inputs by variable and
+  period, holds no instrument enters, Gauss-Seidel given holds, leads with a period-by-period solver or beyond the data
+  with `terminal="data"`), and `plan.determinacy` the Blanchard-Kahn counts of a first-order solution. A
+  `ModelError` now has a stable `code` and `details` (`pymetrix.errors.MODEL_ERROR_CODES`): determinacy failures
+  carry the stable and predetermined counts, missing inputs and infeasible holds the variable and period, solver
+  failures the period, iterations, residual, worst equation and solver. A held target the instrument cannot reach
+  fails as `infeasible_hold`; a solver that cannot hold (Gauss-Seidel), a hold no instrument enters, and leads beyond
+  the data with `terminal="data"` are refused before solving instead of part-way. `Solution.status` (and
+  `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
+  has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
+  `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
@@ -163,6 +222,12 @@
 
 ### Changed
 
+- **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
+  `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
+  options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
+  columns before. The values of the columns that were there are unchanged.
+  `pymetrix.models.model.standard_convergence` gives a table saved before this the standard columns, with what it does
+  not say as `unknown` or NA.
 - **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
   pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
   plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in
@@ -340,14 +405,16 @@
 
 - **Saved simulated paths keep their draws, and their fan has roles** (issues #20 and #23). A saved `Paths` or
   `PathAggregation` (`save_result`) kept only its summary, chart and mean, so the draws and their labels were lost and
-  joint shocks could not be paired again. It now keeps every draw, unrounded, in a **Draws** view (a row per draw, by
-  its label; a column per series and period) and the labels, periods, point, source, seed and constraints in its
-  record; `Paths.from_saved(load_result(path))` gives the same paths back, each draw's series still together, and
+  joint shocks could not be paired again. It now keeps every draw, unrounded, in a **Draws** view (`Paths.to_frame`'s
+  long form: a row per draw, series and period, with the draw's ID, status and weight) and the periods, point, kind,
+  units, source, seed and constraints in its record; `Paths.from_saved(load_result(path))` gives the same paths back
+  by draw ID, each draw's series still together, and
   `aggregate_paths` works on them (a saved `PathAggregation` gives its aggregated draws). Both now declare their chart
   (`plot_kinds`: `"fan"`): `plot_data` gives each series' point estimate as `"central"` and the draws' 90% and 50%
   bands as `"lower"` and `"upper"` with their coverage and quantiles, and the saved copy carries the chart data. A
   `PathAggregation` has its own views (Summary, Graph, Coverage, Mean, Draws). Files saved before open as they did;
-  `Paths.from_saved` says they hold no paths. No number changes.
+  `Paths.from_saved` says they hold no paths. `Paths.to_frame(view)` also reads a tab by name ("Summary", "Draws"),
+  as other results' `to_frame` do; with no view it is the long form as before. No number changes.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that

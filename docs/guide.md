@@ -2273,8 +2273,8 @@ paths cover only in part is refused unless `partial="drop"` (left out) or `parti
 missing within the paths (a closing debt not yet known) leaves that draw's year missing, never filled from an earlier
 quarter; a year boundary inside a quarter (a year ending in February from calendar quarters) is refused. Draw labels
 given to `Paths.from_draws` are kept, also in a saved copy: `save_result(paths, "paths.pymxr")` keeps every draw
-unrounded, and `Paths.from_saved(load_result("paths.pymxr"))` gives the same paths back, each draw's series still
-paired; `plot_data(paths)` gives the fan's point (`"central"`) and bands (`"lower"`, `"upper"`, with their coverage). When fixed series cannot meet a hard total, `reconcile` names the rows that
+unrounded with its ID, status and weight, and `Paths.from_saved(load_result("paths.pymxr"))` gives the same paths
+back by draw ID, each draw's series still paired; `plot_data(paths)` gives the fan's point (`"central"`) and bands (`"lower"`, `"upper"`, with their coverage). When fixed series cannot meet a hard total, `reconcile` names the rows that
 cannot all hold and the fixed series in them, and an infeasible bound by its series, side and periods; both errors
 carry a `code` and `details` for a program to read.
 

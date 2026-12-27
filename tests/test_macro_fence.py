@@ -41,7 +41,7 @@ MOVING = MOVED  # the name stage 0 gave it
 
 # the models modules that stay: the equation-system engine, and what the core shares with the plugin
 ENGINE_MODELS = ("model", "system", "solvers", "solution", "scenario", "ordering", "fast", "stochastic", "perfect_foresight",
-                 "plans", "decompose", "safe_eval", "covariance", "eviews", "_kalman_compiled", "_kalman_kernels",
+                 "plans", "model_plan", "decompose", "safe_eval", "covariance", "eviews", "_kalman_compiled", "_kalman_kernels",
                  "source_files",  # the model files a project keeps (also read by tcodes, disaggregation, saved, ...)
                  "source_check",  # Diagnostic, Symbol, SourceCheck, line_and_column (stage 1 item 6)
                  "template_base",  # the Template class (stage 1 item 6)

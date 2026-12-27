@@ -429,8 +429,7 @@ blocking you, say so: that is how priorities get set.
   (they hold on each aggregated draw and are checked on the values). A contradiction or infeasible bound in
   `reconcile` now carries `code` and `details` on its `SpecificationError`; a `code` and `details` on every error
   is issue #22's. Paths have no dialog. Draw labels are kept from `Paths.from_draws` with DataFrames, through
-  `reconcile_paths`, aggregation and a saved copy (`Paths.from_saved`; labels other than text and numbers come back
-  as text); stable draw IDs from every simulator are issue #24's.
+  `reconcile_paths`, aggregation and a saved copy (`Paths.from_saved`); stable draw IDs from every simulator are issue #24's.
 - **Threshold and smooth-transition autoregressions** have two regimes, split by a lag of the series itself; no neural
   networks; there is no smooth-transition VAR.
 - **Generalised impulse responses** (`girf`, Koop, Pesaran and Potter) are for threshold and smooth-transition ARs,
@@ -721,6 +720,10 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Models: solution and estimation
 
+- **Supplied innovations** (`Model.solve(..., innovations=paths)`, issue #24) work for backward-looking models and
+  first-order solutions of one time series. Known-date regimes (`regimes=`), perfect foresight
+  (`solver=PerfectForesight()`) and models solved per entity (`Model(..., over=...)`, links included) refuse them,
+  each with its own message; draw the shocks there instead (`draws=`, `shock_sd=`).
 - **A calibrated QPM (or any template) in dialogs, and the QPM template** (found building the QPM demo, December
   2026):
   - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a

@@ -59,15 +59,27 @@ def test_a_saved_path_aggregation_gives_back_its_aggregated_draws(tmp_path):
     assert saved.record["aggregation"]["rules"] == {"a": "sum", "b": "sum", "total": "sum"}
 
 
-def test_numbered_and_numeric_labels_come_back_as_they_were(tmp_path):
+def test_numbered_and_numeric_ids_come_back_as_text_ids(tmp_path):
     arrays = Paths.from_draws({"x": np.arange(6.0).reshape(2, 3) / 3}, Q[:3])
     back = Paths.from_saved(save_result(arrays, tmp_path / "a.pymxr"))  # a path is read too
-    assert back.draw_labels == () and back.labels == ["draw 1", "draw 2"]
+    assert back.draw_ids == ("draw 1", "draw 2") == back.draw_labels
     np.testing.assert_array_equal(back.values, arrays.values)
     frame = pd.DataFrame(np.arange(6.0).reshape(2, 3) / 7, index=[2027, 2031], columns=Q[:3])
     back = Paths.from_saved(save_result(Paths.from_draws({"x": frame}), tmp_path / "b.pymxr"))
-    assert back.draw_labels == (2027, 2031)
+    assert back.draw_ids == ("2027", "2031")  # IDs are text (issue #24)
     np.testing.assert_array_equal(back.frame("x").to_numpy(), frame.to_numpy().T)
+
+
+def test_status_weights_kind_and_units_survive_saving(tmp_path):
+    values = np.array([[1.0, 2.0, 3.0], [np.nan, np.nan, np.nan], [0.1, 0.2, 0.3]]) / 3
+    paths = Paths.from_draws({"shock": values}, Q[:3], kind="innovations", units={"shock": "per cent"},
+                             draw_ids=["k7", "k2", "k9"], status=["ok", "failed", "ok"], weights=[0.5, 0.25, 0.25])
+    back = Paths.from_saved(save_result(paths, tmp_path / "s.pymxr"))
+    assert back.draw_ids == ("k7", "k2", "k9") and back.status == ("ok", "failed", "ok")
+    np.testing.assert_array_equal(back.weights, paths.weights)
+    assert back.kind == "innovations" and back.units == {"shock": "per cent"}
+    np.testing.assert_array_equal(back.values, paths.values)  # the failed draw's missing values stay missing, in place
+    np.testing.assert_array_equal(back.point, paths.point)
 
 
 def test_the_fan_has_central_lower_and_upper_with_their_coverage():
