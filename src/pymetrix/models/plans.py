@@ -290,8 +290,10 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     )
     shell = Dataset.from_frame(out) if data is None else data
     variables_meta = {k: v for k, v in shell.variables.items() if k in out.columns}
+    from .model import solved_frame
+
     return Solution(out, shell.axes, variables_meta, meta=shell.meta, model=sol, scenario=sc, converged=True, iterations=0,
-                    provenance=provenance), sol, plan
+                    provenance=provenance, convergence=solved_frame(periods)), sol, plan
 
 
 def _held_record(sc: Scenario, periods: pd.PeriodIndex, x: np.ndarray, dev: np.ndarray, variables: list[str], shocks: list[str],

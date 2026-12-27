@@ -4,6 +4,7 @@
   "pymetrix.Dataset.from_frame",
   "pymetrix.Dataset.johansen",
   "pymetrix.FittedDynamicFactor.update",
+  "pymetrix.JointTailFrequencies",
   "pymetrix.Model.solve",
   "pymetrix.Paths",
   "pymetrix.Paths.from_draws",
@@ -24,7 +25,9 @@
   "pymetrix.extension.Simulations",
   "pymetrix.extension.stochastic_first_order",
   "pymetrix.johansen",
+  "pymetrix.joint_tail_frequencies",
   "pymetrix.nowcast_refresh",
-  "pymetrix.output.Table"
+  "pymetrix.output.Table",
+  "pymetrix.shrinkage_covariance"
  ]
 }

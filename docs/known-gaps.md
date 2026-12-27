@@ -914,11 +914,21 @@ an audit of the nowcasting workflow against central-bank practice):
     draws the caller supplies (a `Paths`: a model's simulation, a VAR's, bootstrapped histories), with weighted fan
     quantiles, breach frequencies and a simple annual borrowing limit with a cash buffer. Not yet: drawing the shocks
     itself (normal or bootstrapped from the history), fiscal reaction functions, and feeding unmet financing back
-    into debt (the debt path is the identity's, the needs taken as financed). A `DebtStructure` gives maturity
+    into debt (the debt path is the identity's, the needs taken as financed: how unmet financing is closed is the
+    caller's decision, and `FinancingLimit`'s `buffer` is an opt-in closure). A `DebtStructure` gives maturity
     buckets by currency with repricing dates, and new debt has one maturity and one currency split, both the
-    caller's (an issuance strategy by instrument is the client's, not planned here); market rates have no term structure (one rate per currency and year), and a stress
-    test's market-rate shock is sized by the effective rate's history (the profile holds no market rates). `DSA(...,
-    structure=)` takes it into `project`, `stress` and `scenario`; the dialogs do not offer it yet;
+    caller's (an issuance strategy by instrument is the client's, not planned here); market rates have no term
+    structure (one rate per currency and year), and a stress test's market-rate shock is sized by the effective
+    rate's history (the profile holds no market rates). `DSA(..., structure=)` takes it into `project`, `stress` and
+    `scenario`; the dialogs do not offer it yet;
+  - `DSA.simulate`'s errors and `MODEL_ERROR_CODES`: an unknown assumption or series in `mapping` is `ModelError`
+    `unknown_name`, paths short of the projection years `missing_input`. No code fits the rest, which stay as they
+    are: a mapping that would revalue foreign debt twice, two interest forms or one series twice
+    (`SpecificationError`); paths that are not annual (`DataError`); paths that are not a `Paths`, a financing rule
+    of the wrong type, an unknown metric (`SpecificationError`); a limit or threshold missing a year (`DataError`);
+    and a debt structure's refusals (buckets' shares, their foreign share against the profile's, maturity or
+    repricing years in the history: `DataError`; a mapped input the buckets give, a market rate without a
+    structure, a missing foreign market rate, not a `DebtStructure`: `SpecificationError`);
   - the MAC SRDSF's medium-term module (fan chart, DFI, GFI, MTI), phase 3b. Its near-term logit and the fan chart's
     realism adjustment are not planned: they need data only the IMF has.
 - **The 2013 MAC DSA's macro-fiscal stress tests** (its Table 3) are not a preset. Their sizes need judgement (the

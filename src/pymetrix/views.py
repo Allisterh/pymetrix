@@ -265,7 +265,8 @@ def _(obj: Solution) -> list[Section]:
     convergence = getattr(obj, "convergence", None)  # a solution saved before it was recorded has none
     if convergence is not None and len(convergence):
         out.append(("Convergence", _frame_table(convergence, "Convergence by period",
-                                                ["iterations; the largest absolute residual at the end and its equation"])))
+                                                ["iterations; the largest absolute residual at the end and its equation; "
+                                                 f"the status of each period (the solve's: {obj.status})"])))
     return [*out, *sections.dispatch(Dataset)(obj)]
 
 
@@ -1305,6 +1306,23 @@ def _register_late() -> None:
             if missing is not None and len(missing) else []
         return [("Checks", obj.table()), *extra, ("Equations", obj.system.equations_table()),
                 ("Variables", obj.system.variables_table()), ("Parameters", obj.system.parameters.table()), *_provenance(obj)]
+
+    from .models.model_plan import ModelPlan
+
+    @register_view(ModelPlan)
+    def _(obj: ModelPlan) -> list[Section]:
+        import pandas as pd
+
+        out: list[Section] = [("Plan", obj.table()),
+                              ("Periods", _frame_table(obj.periods, "The plan by period",
+                                                       ["what each period solves, holds and fixes; the equations that "
+                                                        "resume their own variable"]))]
+        if obj.issues:
+            out.append(("Issues", _frame_table(obj.issues_table(), "What would make the solve fail, found before it",
+                                               ["each issue's code and details are stable; its message may change"])))
+        if obj.determinacy:
+            out.append(("Determinacy", _frame_table(pd.DataFrame([dict(obj.determinacy)]), "Blanchard-Kahn")))
+        return [*out, *_provenance(obj)]
 
     @register_view(ParameterSet)
     def _(obj: ParameterSet) -> list[Section]:

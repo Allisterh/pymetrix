@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import Paths, aggregate_paths
-from pymetrix.errors import DataError, SpecificationError
+from pymetrix.errors import MODEL_ERROR_CODES, DataError, ModelError, SpecificationError
 from pymetrix_fiscal import DSA, Assumptions, DebtProfile, DebtSimulation, FinancingLimit, layout
 
 YEARS = ["2026", "2027", "2028"]
@@ -347,12 +347,17 @@ def test_inputs_refused():
     dsa = _flat()
     with pytest.raises(SpecificationError, match="pymetrix.Paths"):
         dsa.simulate({"pb": [0.0]}, mapping={"primary_balance": "pb"})
-    with pytest.raises(DataError, match="do not cover"):
+    with pytest.raises(ModelError, match="do not cover") as err:
         dsa.simulate(_paths({"pb": [[0.0, 0.0]]}, ["2026", "2027"]), mapping={"primary_balance": "pb"})
-    with pytest.raises(SpecificationError, match="not assumptions"):
+    assert err.value.code == "missing_input" and err.value.details["periods"] == ["2028"]
+    assert err.value.code in MODEL_ERROR_CODES
+    with pytest.raises(ModelError, match="not assumptions") as err:
         dsa.simulate(_paths({"pb": [[0.0] * 3]}), mapping={"debt": "pb"})
-    with pytest.raises(SpecificationError, match="not series"):
+    assert err.value.code == "unknown_name"
+    assert err.value.details == {"field": "mapping", "names": ["debt"], "role": "assumption"}
+    with pytest.raises(ModelError, match="not series") as err:
         dsa.simulate(_paths({"pb": [[0.0] * 3]}), mapping={"primary_balance": "x"})
+    assert err.value.details == {"field": "mapping", "names": ["x"], "role": "series of the paths"}
     quarterly = Paths.from_draws({"pb": np.zeros((1, 4))}, pd.period_range("2026Q1", periods=4, freq="Q"))
     with pytest.raises(DataError, match="aggregate them first"):
         dsa.simulate(quarterly, mapping={"primary_balance": "pb"})
@@ -360,6 +365,19 @@ def test_inputs_refused():
         dsa.simulate(_paths({"pb": [[0.0] * 3]}), mapping={"primary_balance": "pb"}, financing="lots")
     with pytest.raises(SpecificationError, match="metric"):
         dsa.simulate(_paths({"pb": [[0.0] * 3]}), mapping={"primary_balance": "pb"}).breaches("deficit", 3.0)
+
+
+def test_without_a_buffer_only_the_limit_and_the_gap():
+    """The buffer is an opt-in closure: by default nothing closes the gap, so each year is met or unmet, and the
+    unmet amount is all of the needs above the limit (15 - 10 = 5; 12 - 10 = 2, 11 - 10 = 1)."""
+    paths = _paths({"pb": [[-15.0, 0.0, 0.0], [-12.0, -11.0, -11.0]]}, draw_ids=["a", "b"])
+    sim = _flat().simulate(paths, mapping={"primary_balance": "pb"}, financing=FinancingLimit(10.0))
+    out = sim.outcomes.set_index(["draw", "year"])
+    assert set(out["financing"]) == {"met", "unmet"}
+    np.testing.assert_allclose(out.loc["a", "unmet"], [5.0, 0.0, 0.0], atol=1e-12)
+    np.testing.assert_allclose(out.loc["b", "unmet"], [2.0, 1.0, 1.0], atol=1e-12)
+    np.testing.assert_allclose(out["buffer_used"], 0.0, atol=0)
+    assert sim.failed_count == 0
 
 
 # debt structure: maturity buckets, currencies and repricing dates (scope 2) -------------------------------------------

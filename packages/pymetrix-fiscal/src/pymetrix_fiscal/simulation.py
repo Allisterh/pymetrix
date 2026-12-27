@@ -27,7 +27,7 @@ from typing import Any, ClassVar
 import numpy as np
 import pandas as pd
 
-from pymetrix.errors import DataError, SpecificationError
+from pymetrix.errors import DataError, ModelError, SpecificationError
 
 from . import engine, layout
 from .structure import DERIVED, MARKET  # with a DebtStructure: what the buckets give, and the rates that may be drawn
@@ -47,16 +47,22 @@ TOLERANCE = 1e-12
 
 @dataclass(frozen=True)
 class FinancingLimit:
-    """An annual limit on gross borrowing, in per cent of each year's GDP, with an optional opening cash ``buffer``.
+    """An annual limit on gross borrowing, in per cent of each year's GDP, and the unmet financing it leaves.
+
+    The library reports the limit and the unmet gap; how unmet financing is closed (exceptional financing, arrears,
+    adjustment, drawing on deposits) is the caller's decision. ``buffer`` is one such closure, opt-in and chosen by
+    the caller: with the default ``buffer=0`` nothing is closed, and each year is ``"met"`` or ``"unmet"``.
 
     ``limit``: one number for every year, or ``{year: limit}`` / a Series by year covering the projection (a country's
-    own market-access threshold; nothing national is assumed). ``buffer``: deposits at the end of the last year of
-    history, per cent of that year's GDP, drawn on when the needs exceed the limit; carried forward as a ratio to GDP
-    (divided by one plus nominal growth each year). Each draw and year is then:
+    own market-access threshold; nothing national is assumed). ``buffer`` (opt-in): deposits at the end of the last
+    year of history, per cent of that year's GDP, which the caller chooses to draw on when the needs exceed the limit,
+    before any need is reported unmet; carried forward as a ratio to GDP (divided by one plus nominal growth each
+    year). Each draw and year is then:
 
     - ``"met"``: the needs are within the limit;
-    - ``"limit_binding"``: they exceed it, and the buffer covers the excess;
-    - ``"unmet"``: they exceed it and the buffer does not cover the excess; the rest is ``unmet`` (the financing gap).
+    - ``"limit_binding"`` (only with a buffer): they exceed it, and the buffer covers the excess;
+    - ``"unmet"``: they exceed it and no buffer, or not enough, covers the excess; the rest is ``unmet`` (the
+      financing gap).
 
     The debt path is the identity's, as if the needs were financed in full (the gap is reported, as the DSA guidance
     reports a financing gap, not fed back into debt)."""
@@ -155,12 +161,13 @@ def check_mapping(mapping: Any, paths: Any, base_columns: Any, *, structured: bo
                                  "(structure=DebtStructure(...)) to map them")
     unknown = [k for k in mapping if k not in allowed]
     if unknown:
-        raise SpecificationError(f"mapping names {', '.join(unknown)}, not assumptions a path can stand for; "
-                                 f"they are {', '.join(allowed)}")
+        raise ModelError(f"mapping names {', '.join(unknown)}, not assumptions a path can stand for; "
+                         f"they are {', '.join(allowed)}", code="unknown_name",
+                         details={"field": "mapping", "names": unknown, "role": "assumption"})
     absent = [v for v in mapping.values() if v not in paths.names]
     if absent:
-        raise SpecificationError(f"mapping names {', '.join(absent)}, not series of these paths "
-                                 f"({', '.join(paths.names)})")
+        raise ModelError(f"mapping names {', '.join(absent)}, not series of these paths ({', '.join(paths.names)})",
+                         code="unknown_name", details={"field": "mapping", "names": absent, "role": "series of the paths"})
     seen: dict[str, str] = {}
     for k, v in mapping.items():
         if v in seen:
@@ -210,8 +217,11 @@ def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None, structure: An
     have = {str(p) for p in paths.index}
     missing = [str(y) for y in years if str(y) not in have]
     if missing:
-        raise DataError(f"the paths do not cover the projection years {', '.join(missing)} "
-                        f"(they run {paths.index[0]} to {paths.index[-1]})")
+        series = [str(v) for v in mapping.values()] if isinstance(mapping, dict) else list(paths.names)
+        raise ModelError(f"the paths do not cover the projection years {', '.join(missing)} "
+                         f"(they run {paths.index[0]} to {paths.index[-1]})", code="missing_input",
+                         details={"variable": series[0] if series else "", "period": missing[0], "periods": missing,
+                                  "role": "exogenous"})
     if isinstance(financing, (int, float)) and not isinstance(financing, bool):
         financing = FinancingLimit(float(financing))
     if financing is not None and not isinstance(financing, FinancingLimit):

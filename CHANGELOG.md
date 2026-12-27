@@ -31,6 +31,38 @@
   the weights and leave failed draws out; `aggregate_paths`' coverage table counts them apart from missing values
   (`draws failed`, `draws used`, `weight used`). IDs and weights survive selection, reconciliation, aggregation,
   export and pickling; draws made without weights or failures give the same numbers as before.
+- **Joint tail frequencies by draw ID, weighted.** `joint_tail_frequencies(draws, ..., weights=None)` keeps each draw's
+  ID: a `Paths`' `draw_ids`, or a DataFrame's row labels (as text; repeated labels are now refused). A `Paths`' failed
+  draws are left out and named (`JointTailFrequencies.failed`, with `valid_weight`, the weight the rest had), where
+  they used to raise "missing values". The draws are weighted by the `Paths`' weights or `weights=` for a DataFrame:
+  the frequencies are weighted means of the breaches, the thresholds that `levels` sets are weighted quantiles, and the
+  standard errors use the effective number of draws, 1 / sum(w^2) (`JointTailFrequencies.effective_draws`).
+  `JointTailFrequencies` gains keyword-only `hits`, `weights`, `failed` and `valid_weight`, the `draw_ids` property,
+  and `to_frame("hits")`: each draw's breaches by ID, with its weight, to pair with other results. Unweighted
+  frequencies are unchanged.
+- **Weighted covariances from weighted draws in `reconcile_paths`.** With `covariance="sample"` or `"shrink"`, a
+  `Paths` with `weights` now gives the weighted second moment of the draws about the point, sum_k w_k e_k e_k', over
+  the draws that did not fail (their weights scaled to one), and the shrunk one from it; the notes say so.
+  `shrinkage_covariance(errors, *, centred=False, weights=None)` takes the weights: the weighted covariance, and
+  Schafer and Strimmer's lambda from the weighted variance of the correlations' products (reliability-weights
+  correction, times sum w_k^2). With `centred=True` the errors are taken about their weighted mean, the covariance
+  is the reliability-weighted one (`np.cov` with `aweights`), and lambda uses Schafer and Strimmer's
+  n / (n - 1)^3 factor with n = 1 / sum w_k^2, Kish's effective number. Equal weights give the unweighted covariance
+  and lambda exactly, centred or not. Unweighted paths reconcile as before.
+- **Model plans and structured solver failures** (issue #22). `model.plan(data, span, scenario=..., solver=...)`
+  returns a `ModelPlan` without solving or changing anything: by period (`plan.periods`) and by spell
+  (`plan.changes`), the equation each hold or fix replaces, the free instrument, and the period the original equation
+  resumes; `plan.issues` are what would make the solve fail that can be found first (missing inputs by variable and
+  period, holds no instrument enters, Gauss-Seidel given holds, leads with a period-by-period solver or beyond the data
+  with `terminal="data"`), and `plan.determinacy` the Blanchard-Kahn counts of a first-order solution. A
+  `ModelError` now has a stable `code` and `details` (`pymetrix.errors.MODEL_ERROR_CODES`): determinacy failures
+  carry the stable and predetermined counts, missing inputs and infeasible holds the variable and period, solver
+  failures the period, iterations, residual, worst equation and solver. A held target the instrument cannot reach
+  fails as `infeasible_hold`; a solver that cannot hold (Gauss-Seidel), a hold no instrument enters, and leads beyond
+  the data with `terminal="data"` are refused before solving instead of part-way. `Solution.status` (and
+  `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
+  has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
+  `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
@@ -198,11 +230,15 @@
   threshold, *, above=True)` (a `Breaches`: annual and any-year weighted frequencies, the first breach's distribution
   and the conditional excess, with a threshold by year for a country's own); `paths()` (a core `Paths` with the IDs,
   status and weights, for `aggregate_paths`, `to_frame` and `difference`); and `failed_count` and `valid_weight`, the
-  denominator. A draw's `status` is numerical only; a borrowing limit (`FinancingLimit(limit, buffer=...)`, per cent
-  of GDP, by year if wanted) gives a separate outcome by draw and year (`outcomes`: `"met"`, `"limit_binding"` when a
-  cash buffer covers the excess, `"unmet"` with the amount), never a failure. A mapping that would revalue foreign-
+  denominator. A draw's `status` is numerical only; a borrowing limit (`FinancingLimit(limit)`, per cent of GDP, by
+  year if wanted) gives a separate outcome by draw and year (`outcomes`: `"met"`, or `"unmet"` with the amount),
+  never a failure. How unmet financing is closed is the caller's decision: `buffer=` is an opt-in closure the caller
+  chooses (deposits drawn first; then `"limit_binding"` when they cover the excess). A mapping that would revalue foreign-
   currency debt twice is refused: the exchange rate with its depreciation, the effective rate with the split rates, or
-  a foreign rate whose `units` say it is in local currency together with an exchange-rate path. The debt path is the
+  a foreign rate whose `units` say it is in local currency together with an exchange-rate path. A mapping naming
+  an unknown assumption or series raises `ModelError` with code `unknown_name`, and paths that do not cover the
+  projection years raise `ModelError` with code `missing_input` (`MODEL_ERROR_CODES`); the other refusals stay
+  `SpecificationError` and `DataError` (docs/known-gaps.md). The debt path is the
   identity's, the needs taken as financed (the gap reported, not fed back). `layout.drivers_from_arrays` is the
   layout's drivers over a leading axis of draws (`layout.drivers` now calls it; no result changes).
 - **Maturity buckets, currencies and interest repricing dates in the stochastic DSA** (#25, scope 2; experimental).
@@ -230,6 +266,12 @@
 
 ### Changed
 
+- **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
+  `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
+  options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
+  columns before. The values of the columns that were there are unchanged.
+  `pymetrix.models.model.standard_convergence` gives a table saved before this the standard columns, with what it does
+  not say as `unknown` or NA.
 - **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
   pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
   plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in

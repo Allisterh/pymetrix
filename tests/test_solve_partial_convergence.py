@@ -201,7 +201,7 @@ def test_convergence_by_period(solver, compiled):
     solved = model.solve(data, SPAN, solver=solver)
     table = solved.convergence
     assert list(table.index) == list(pd.period_range(*SPAN, freq="Q"))
-    assert list(table.columns) == ["iterations", "residual", "equation", "converged"]
+    assert list(table.columns) == ["iterations", "residual", "equation", "converged", "status", "solver", "fallback"]
     assert table["converged"].all() and (table["residual"] < solver.tol).all()
     assert int(table["iterations"].sum()) == solved.iterations and solved.converged
     assert set(table["equation"]) <= {e.name for e in model.model_equations}
@@ -252,7 +252,7 @@ def test_convergence_is_kept_when_saved_and_shown():
     first_order = Model([Equation("y = 0.5*y[-1] + e", name="ar")]).solve(
         Dataset.from_frame(pd.DataFrame({"y": 0.0, "e": 0.0}, index=pd.period_range("2000Q1", periods=8, freq="Q", name="time"))),
         ("2000Q2", "2001Q4"), solver=__import__("pymetrix").models.solvers.FirstOrder())
-    assert first_order.convergence is None
+    assert set(first_order.convergence["status"]) == {"solved"} and first_order.status == "solved"
 
 
 # the Solve dialog

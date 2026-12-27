@@ -26,7 +26,8 @@ It needs nothing beyond pymetrix's own dependencies.
   - experimental: `simulate(paths, mapping={...}, financing=FinancingLimit(15.0))`: the identity over joint draws of
     the drivers (a pymetrix `Paths`, keyed by its draw IDs and weighted by its weights), a `DebtSimulation` with
     weighted fan quantiles, `breaches(metric, threshold)` (annual and any-year frequencies, first breach, conditional
-    excess), a financing outcome by draw and year (met, limit binding, unmet) and the failed draws and valid weight.
+    excess), a financing outcome by draw and year (met or unmet, with the gap; how the gap is closed is the caller's,
+    and a cash `buffer` is an opt-in closure that adds "limit binding") and the failed draws and valid weight.
     With `structure=DebtStructure([...DebtBucket(...)], market_rates=...)` the interest rate, amortisation and
     foreign-currency share come from maturity buckets by currency, with their repricing dates, at drawn market rates.
   - experimental: `DSA(profile, assumptions, structure=DebtStructure(...))` puts the same buckets behind `project`,

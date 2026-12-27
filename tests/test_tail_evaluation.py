@@ -67,6 +67,56 @@ def test_independent_and_correlated_draws_with_identical_margins():
         joint_tail_frequencies(correlated, {"gap": 0})
 
 
+def test_joint_tails_keep_draw_ids_leave_failed_draws_out_and_weigh_the_draws():
+    """Draw IDs and weights (issue #24): a Paths' IDs, failed draws and weights; a DataFrame's row labels and weights."""
+    from pymetrix.paths import Paths
+
+    rng = np.random.default_rng(4)
+    n = 2_000
+    z = rng.standard_normal((n, 2))
+    z[:, 1] = 0.7 * z[:, 0] + np.sqrt(1 - 0.49) * z[:, 1]
+    ids = [f"id{k:04d}" for k in range(n)]
+    period = pd.period_range("2026Q1", periods=1, freq="Q")
+    frame = pd.DataFrame(z, index=ids, columns=["gdp", "credit"])
+    cut = {"gdp": -1.0, "credit": -1.0}
+    plain = joint_tail_frequencies(frame, cut)
+    # equal weights change nothing; the hits are by draw ID
+    equal = joint_tail_frequencies(frame, cut, weights=np.full(n, 1 / n))
+    assert equal.joint == pytest.approx(plain.joint, abs=1e-12) and equal.joint_se == pytest.approx(plain.joint_se, abs=1e-12)
+    np.testing.assert_allclose(equal.marginal.to_numpy(), plain.marginal.to_numpy(), atol=1e-12)
+    hits = plain.to_frame("hits")
+    assert plain.draw_ids == tuple(ids) and list(hits.index) == ids
+    assert hits.loc["id0017", "gdp"] == (z[17, 0] < -1.0) and hits["all"].mean() == pytest.approx(plain.joint)
+    # weights: the frequencies are weighted means of the breaches, the standard errors on the effective number
+    w = rng.uniform(0.1, 1.0, n)
+    w /= w.sum()
+    weighted = joint_tail_frequencies(frame, cut, weights=w)
+    both = (z[:, 0] < -1) & (z[:, 1] < -1)
+    n_eff = 1 / np.sum(w**2)
+    assert weighted.joint == pytest.approx(w @ both, abs=1e-12)
+    assert weighted.joint_se == pytest.approx(np.sqrt(weighted.joint * (1 - weighted.joint) / n_eff), abs=1e-12)
+    assert weighted.marginal.loc["gdp", "frequency"] == pytest.approx(w @ (z[:, 0] < -1), abs=1e-12)
+    assert weighted.effective_draws == pytest.approx(n_eff) and "effective number" in str(weighted.summary())
+    # a Paths at one period: its IDs and weights, its failed draws left out
+    values = z.copy()
+    values[[3, 50], :] = np.nan
+    status = ["failed" if k in (3, 50) else "ok" for k in range(n)]
+    paths = Paths.from_draws({"gdp": values[:, :1], "credit": values[:, 1:]}, period, draw_ids=ids, status=status, weights=w)
+    jf = joint_tail_frequencies(paths, cut)
+    keep = np.array([s == "ok" for s in status])
+    wk = w[keep] / w[keep].sum()
+    assert jf.failed == ("id0003", "id0050") and jf.draws == n - 2 and "id0003" not in jf.draw_ids
+    assert jf.valid_weight == pytest.approx(w[keep].sum()) and "2 failed draws left out" in str(jf.summary())
+    assert jf.joint == pytest.approx(wk @ both[keep], abs=1e-12)
+    # levels: each threshold the variable's weighted quantile
+    lv = joint_tail_frequencies(frame, levels={"gdp": 0.1, "credit": 0.1}, weights=w)
+    assert lv.marginal["frequency"].tolist() == pytest.approx([0.1, 0.1], abs=0.002)
+    with pytest.raises(SpecificationError, match="carry their own weights"):
+        joint_tail_frequencies(paths, cut, weights=w)
+    with pytest.raises(SpecificationError, match="own ID"):
+        joint_tail_frequencies(pd.DataFrame(z[:4], index=["a", "a", "b", "c"], columns=["gdp", "credit"]), cut)
+
+
 @pytest.mark.reference("evaluate_tail_models", ref="hand calculation: each forecast rebuilt from the targets known at its "
                        "origin (empirical quantile; quantile regression; a common-intercept quantile regression for a large "
                        "penalty)", what="historical, country and pooled tail forecasts at past-only origins", tol="1e-8")
