@@ -4,6 +4,20 @@
 
 ### Added
 
+- **Model plans and structured solver failures** (issue #22). `model.plan(data, span, scenario=..., solver=...)`
+  returns a `ModelPlan` without solving or changing anything: by period (`plan.periods`) and by spell
+  (`plan.changes`), the equation each hold or fix replaces, the free instrument, and the period the original equation
+  resumes; `plan.issues` are what would make the solve fail that can be found first (missing inputs by variable and
+  period, holds no instrument enters, Gauss-Seidel given holds, leads with a period-by-period solver or beyond the data
+  with `terminal="data"`), and `plan.determinacy` the Blanchard-Kahn counts of a first-order solution. A
+  `ModelError` now has a stable `code` and `details` (`pymetrix.errors.MODEL_ERROR_CODES`): determinacy failures
+  carry the stable and predetermined counts, missing inputs and infeasible holds the variable and period, solver
+  failures the period, iterations, residual, worst equation and solver. A held target the instrument cannot reach
+  fails as `infeasible_hold`; a solver that cannot hold (Gauss-Seidel), a hold no instrument enters, and leads beyond
+  the data with `terminal="data"` are refused before solving instead of part-way. `Solution.status` (and
+  `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
+  has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
+  `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
@@ -163,6 +177,12 @@
 
 ### Changed
 
+- **Convergence tables have standard columns** (#22). `Solution.convergence` has the same columns whatever the solver:
+  `iterations`, `residual`, `equation` (the worst), `converged`, then `status`, `solver` and `fallback`, always;
+  options add `test` and `jacobians` (and `blocks`, `recursive`) after them, where `solver` was among the options'
+  columns before. The values of the columns that were there are unchanged.
+  `pymetrix.models.model.standard_convergence` gives a table saved before this the standard columns, with what it does
+  not say as `unknown` or NA.
 - **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
   pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
   plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in

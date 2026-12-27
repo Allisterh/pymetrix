@@ -1327,6 +1327,7 @@ pymetrix.Model.in_logs method (self, *names)
 pymetrix.Model.linearize method (self, at=None, shocks=(), exogenous=None, guess=None)
 pymetrix.Model.missing_inputs method (self, data, span, scenario=None)
 pymetrix.Model.parameters property
+pymetrix.Model.plan method (self, data, span, *, scenario=None, solver=None)
 pymetrix.Model.solve method (self, data, span, scenario=None, solver=None, draws=None, seed=0, errors='normal', shock_sd=None, coefficients=False, entity_params=None, regimes=None, shock_corr=None, error_scale=None, workers=None, ordering='joint')
 pymetrix.Model.spec method (self, name)
 pymetrix.Model.steady_state method (self, exogenous=None, guess=None, growth=False, fix=None)
@@ -1879,6 +1880,7 @@ pymetrix.Solution.select_order method (self, name, max_ar=4, max_ma=2, exog=(), 
 pymetrix.Solution.series method (self, *patterns, where=None, **meta)
 pymetrix.Solution.solved method (self)
 pymetrix.Solution.span property
+pymetrix.Solution.status property
 pymetrix.Solution.systematic_comoments method (self, names, market)
 pymetrix.Solution.test method (self, name, *args, **opts)
 pymetrix.Solution.tests method (self)
@@ -4690,6 +4692,12 @@ pymetrix.models.Model class (equations, roles=None, over=None, params=None, link
 pymetrix.models.ModelCheck class (rows, system, missing=None, provenance=None)
 pymetrix.models.ModelEquation class (name, dependent, residual, stochastic)
 pymetrix.models.ModelError exception
+pymetrix.models.ModelPlan class (periods, changes, issues=(), solver='', scenario='baseline', span=None, missing=None, determinacy=None, provenance=None)
+pymetrix.models.ModelPlan.codes property
+pymetrix.models.ModelPlan.issues_table method (self)
+pymetrix.models.ModelPlan.ok property
+pymetrix.models.ModelPlan.summary method (self)
+pymetrix.models.ModelPlan.table method (self)
 pymetrix.models.ModelSystem class (equations, parameters, endogenous, exogenous, shocks, roles)
 pymetrix.models.Newton class (tol=1e-10, max_iter=50, convergence='residual', line_search=False, refresh='iteration')
 pymetrix.models.Parameter class (name, value, status='calibrated', equation=None, se=None, spec=None)
