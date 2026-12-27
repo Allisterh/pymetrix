@@ -1200,6 +1200,80 @@ dislikes time-of-day and seasonal rates about as much as a fixed rate of 9.5 to 
 ], network=True)
 
 
+# -- Greene: probit and logit on Mroz's labour supply data ----------------------------------------------------------
+
+notebook("greene_mroz", "Probit and logit: married women's labour force participation (Mroz 1987)", [
+    ("md", """\
+# Probit and logit: married women's labour force participation (Mroz 1987)
+
+Greene, W. H., *Econometrics I*, lecture slides, part 18 (maximum likelihood), slides 93-95, on Mroz, T. A. (1987),
+"The sensitivity of an empirical model of married women's hours of work to economic and statistical assumptions",
+*Econometrica* 55(4), 765-799. The data are Table F5.1 of Greene's *Econometric Analysis* (7th edition).
+
+Mroz's 753 married women, from the 1975 Panel Study of Income Dynamics, are the standard data for labour supply: 428
+worked in 1975. Greene models whether a woman works on her age and education, her husband's hours, age and education,
+family income and whether there are children under 18, by probit and by logit, and compares the two through their
+partial effects.
+
+**Published numbers.** Greene's NLOGIT output as his slides print it, program output from the textbook's author
+(`data/published/greene_mroz.json`, kept as printed): log likelihoods, coefficients and standard errors, and partial
+effects at the means of the regressors with their standard errors. The elasticities printed beside them are not
+compared.
+
+**Data.** Table F5.1 from Greene's pages at NYU Stern, which state no licence to redistribute it: **this notebook
+downloads it** (pinned by SHA-256, `greene.py`) into `~/.cache/pymetrix/replications/greene/`. The test
+(`tests/test_replication_greene_mroz.py`) reads it from there and is skipped without it. Family income is used in
+thousands of dollars (`FAMINC_K`), as Greene's printed mean (23.08) shows.
+
+**In pymetrix.** `Equation(..., family=Probit())` and `family=Logit()`, fitted by `ML()`; partial effects by
+`marginal_effects(at="mean")`, which takes the 0-to-1 change for a dummy, as NLOGIT does."""),
+    ("code", SETUP + """
+import greene
+
+greene.fetch("mroz")
+data = pmx.Dataset.from_frame(greene.mroz(), entity="obs")
+eq = "LFP ~ WA + WE + HHRS + HA + HE + FAMINC_K + KIDS"
+fits = {"probit": pmx.Equation(eq, family=pmx.Probit()).fit(data, method=pmx.ML()),
+        "logit": pmx.Equation(eq, family=pmx.Logit()).fit(data, method=pmx.ML())}
+print(fits["probit"].summary())"""),
+    ("code", """\
+pub = published("greene_mroz")
+greene_names = {"const": "Constant", "FAMINC_K": "FAMINC"}
+
+
+def as_printed(values):
+    return {name: float(text.replace("D", "e")) for name, text in values.items()}
+
+
+pd.set_option("display.float_format", lambda v: f"{v:.7g}")
+tables = {}
+for model, fit in fits.items():
+    ref = pub[model]
+    names = [greene_names.get(n, n) for n in fit.params.names]
+    effects = fit.marginal_effects(at="mean").to_frame()
+    effects.index = [greene_names.get(n, n) for n in effects.index]
+    tables[model] = pd.concat({
+        "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fit.stats["loglike"]}),
+        "coefficient": compare(as_printed(ref["values"]), dict(zip(names, fit.params.values))),
+        "standard error": compare(as_printed(ref["standard_errors"]), dict(zip(names, fit.params.se))),
+        "partial effect": compare(as_printed(ref["partial_effects"]["values"]), effects["effect"].to_dict()),
+        "its standard error": compare(as_printed(ref["partial_effects"]["standard_errors"]), effects["std err"].to_dict())})
+pd.concat(tables, axis=1)"""),
+    ("md", """\
+Everything agrees to the digits NLOGIT prints (five decimals, or six significant digits where it switches to an
+exponent), but for one partial effect's standard error, the probit's for the husband's hours: 3.1437417e-5 against
+the printed 3.14375e-5, 2.6e-6 relative, a unit in the last digit.
+
+**Probit or logit.** The logit's coefficients are about 1.6 times the probit's, the ratio of the two distributions'
+scales, but the partial effects are close (the widest gap, for family income, 8 per cent): a year of the wife's
+education raises the probability of working by about 5.5 points, and children under 18 lower it by about 13. Their
+log likelihoods differ by 0.09:"""),
+    ("code", """\
+ratio = pd.Series(fits["logit"].params.as_dict()) / pd.Series(fits["probit"].params.as_dict())
+ratio.drop("const").round(2)"""),
+], network=True)
+
+
 # -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
 
 notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [

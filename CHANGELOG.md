@@ -12,7 +12,7 @@ the two-step criterion at its minimum, as xtabond2's (Fixed, below).
 
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): sixteen published results reproduced end to end,
+- **A replication gallery** ([replications](docs/replications.md)): seventeen published results reproduced end to end,
   and one sketch, each a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a
   test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's
   (1989) Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright
@@ -28,20 +28,21 @@ the two-step criterion at its minimum, as xtabond2's (Fixed, below).
   digits printed, and quantile regression on Engel's food-expenditure data against the output in Koenker's quantreg
   vignette (every printed digit, with the new `Quantile(vcov="nid")`), and Train and Croissant's logit exercises
   against mlogit's output (the heating logits to the seventh decimal; the mixed logit within simulation error, its
-  Halton draws not being documented); a sketch (labelled as such, not a replication, since the paper does not publish
-  its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on central
-  bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes Survey); and, in
-  part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were
-  to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts).
-  Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's
-  two-step m2 (-0.416 against -0.434), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed
-  values differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else in their
-  Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability
-  tool or text, knowledge index or samples: each grade is within a quarter of a grade under one of two sets of
-  counters, and Table 1's coefficients have the published signs, two of them within 0.003; and Hansen, McMahon and
-  Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against
-  920), six of the eight transparency coefficients and all eight on the PhD control have the published signs, and the
-  effects on words are about twice the paper's.
+  Halton draws not being documented), and probit and logit of married women's labour force participation on Mroz's
+  (1987) data against Greene's NLOGIT output, partial effects included; a sketch (labelled as such, not a replication,
+  since the paper does not publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and
+  survey regressions on central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's
+  Inflation Attitudes Survey); and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC
+  members spoke once the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts
+  rebuilt from the Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach
+  prescription (0.022, a data vintage), Arellano and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and
+  Juselius's maximal-eigenvalue statistics (the printed values differ by a unit in the last decimal from those implied
+  by the printed eigenvalues; everything else in their Tables 2 and 3 agrees to the printed decimals), and Haldane and
+  McMahon's, whose paper does not give its readability tool or text, knowledge index or samples: each grade is within
+  a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the published signs, two of
+  them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the rebuilt sample is the
+  paper's (19 members, 919 member-meetings against 920), six of the eight transparency coefficients and all eight on
+  the PhD control have the published signs, and the effects on words are about twice the paper's.
 - **xtabond2's conventions for Arellano-Bond and system GMM.** `ArellanoBond(weight=...)` chooses the first step's
   weight matrix: `"dpd"` (the default, as DPD for Ox), `"xtabond2"` (with the covariance of the differenced and
   levels errors, xtabond2's default) or `"identity"` (Blundell and Bond 1998); `time_instruments="levels"` makes the

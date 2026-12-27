@@ -10,7 +10,8 @@ table of them, with the match each achieves, is on the documentation site's
   `hansen_mcmahon_prat.py`: those entries' fetching, text extraction and regressions, shared with their tests;
   `cran.py`: benchmark data that ship only in R packages (GPL), fetched from CRAN and kept outside the repository
   (with a reader for R's .rda data files);
-  `stata_press.py`: Stata Press's example data (no stated licence to redistribute), fetched the same way.
+  `stata_press.py` and `greene.py`: Stata Press's example data and Greene's textbook tables (no stated licence to
+  redistribute), fetched the same way.
 - `haldane_mcmahon_2018.ipynb` is a **sketch**, not a replication: the paper does not publish what a replication
   would need, so it redoes the analysis under stated assumptions.
 - `data/`: the data extracts, each with the `make_*.py` script that made it (its source and licence in the

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-579 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+580 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -180,6 +180,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Equation` | xtabond2 as printed in Roodman (2009), pp. 117-118 (Blundell and Bond's 1998 specification) | method=ArellanoBond(system=True, weight='xtabond2', time_instruments='levels'), one-step system GMM: coefficients and robust standard errors | 1e-7 (coefficients, seven printed digits); 2e-5 relative (standard errors, scaled by xtabond2's small-sample factor) | `tests/test_replication_blundell_bond.py::test_coefficients_and_standard_errors` |  |
 | `Equation` | Published: Blundell and Bond (1998), Table 4, as reprinted in the DPD for Ox manual (Doornik, Arellano and Bond 2012), Table 1, columns 3 and 4 | method=ArellanoBond(gmm='n, w, k', two_step=False) (difference) and with system=True, time_instruments='levels' (system): one-step coefficients, robust standard errors, m1, m2 and the two-step Sargan statistic | half a unit in the printed decimal (4 for coefficients, 3 for standard errors, 2 for the tests); one standard error 1e-3 | `tests/test_replication_blundell_bond.py::test_dpd_table_1` |  |
 | `Equation` | xtabond2 as printed in Roodman (2009), pp. 117-118 (Blundell and Bond's 1998 specification) | one-step system GMM: instrument count, Hansen statistic and its degrees of freedom, AR(1) and AR(2) tests | 0.005 (printed two decimals); the counts exactly | `tests/test_replication_blundell_bond.py::test_specification_tests` |  |
+| `Equation` | Greene's NLOGIT output, Econometrics I slides, part 18 (Mroz's labour supply data) | probit and logit (family=Probit(), Logit(), method=ML()): log likelihoods, coefficients, standard errors, partial effects at the means and their standard errors | half a unit in the last printed digit (a unit for the partial effects' standard errors) | `tests/test_replication_greene_mroz.py::test_greene_labour_supply` |  |
 | `Equation` | hand recursion | dynamic forecast with an unknown last lag | 1e-10 | `tests/test_sweep_numerical.py::test_a_truly_unknown_last_lag_is_forecast_through` |  |
 | `Equation` | hand recursion | dynamic forecast after a past gap | 1e-10 | `tests/test_sweep_numerical.py::test_an_old_gap_followed_by_complete_data_does_not_change_the_forecast` |  |
 | `Equation` | Bartlett sandwich on dated pairs (by hand) | exactly identified GMM with HAC weighting and calendar holes | 1e-8 | `tests/test_sweep_numerical.py::test_gmm_hac_uses_calendar_lags` |  |
