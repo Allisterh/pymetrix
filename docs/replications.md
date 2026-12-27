@@ -12,6 +12,16 @@ is the accepted benchmark or the only complete printed record (Dynare for Smets 
 GAUSS program; the GARCH benchmark as rugarch and fGarch record it; quantreg, mlogit and NLOGIT as their authors print
 them): those check that pymetrix computes what the established program computes, not that it matches a paper.
 
+**Run weekly against fetched data.** Eight entries cannot keep their data in the repository (a licence that does not
+allow it, none stated, or too large), so their tests skip in the everyday test runs: Smets and Wouters, Haldane and
+McMahon (the sketch), Hansen, McMahon and Prat, Arellano and Bond, Blundell and Bond, the GARCH benchmark, Train and
+Croissant, and Greene's Mroz probit and logit. The `replication-data` workflow
+(`.github/workflows/replication-data.yml`, Mondays and on demand) fetches their data with
+`examples/replications/fetch_data.py`, as the notebooks do, and runs their tests against it. A source that is down
+leaves its entry's tests skipped, with the reason in the run's summary; a file pinned by SHA-256 that comes back
+different fails the run. `python examples/replications/fetch_data.py --list` gives each entry's sources and pins, and
+a local run of the script fetches them all.
+
 A result that does not match is recorded as a documented difference, with its cause, rather than tuned away. An entry
 labelled **Sketch** is not a replication: the paper does not publish what a replication would need (its tools, text,
 variable definitions or samples), so the entry redoes the analysis under stated assumptions and shows how close that

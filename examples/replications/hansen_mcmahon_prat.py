@@ -72,7 +72,9 @@ def fetch(folder: Path = FOLDER, pause: float = 1.0) -> Path:
     for url, target in targets:
         if target.is_file():
             continue
-        request = urllib.request.Request(url, headers={"User-Agent": "pymetrix replication gallery"})
+        # FRED closes the connection on a User-Agent of its own (December 2026) but serves urllib's default one
+        headers = {} if url.startswith("https://fred.") else {"User-Agent": "pymetrix replication gallery"}
+        request = urllib.request.Request(url, headers=headers)
         with urllib.request.urlopen(request, timeout=300) as response:
             data = response.read()
         target.with_suffix(".part").write_bytes(data)

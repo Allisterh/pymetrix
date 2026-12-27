@@ -42,6 +42,7 @@ FILES = {
 }
 # SHA-256 of the files kept, where pinned: a changed file is refused rather than read
 SHA256 = {
+    "dem2gbp": "d9efaf5e4a57c72dead9ab59d637c5fe07c53cd061a17395c761a9e7af9efe5a",
     "heating": "d8ee9baad85fc1e87dcca9954ddee490752a193e938498e84f5c0def96b6893e",
     "electricity": "100ef289e7ba045457e29727091c45e5bc8b75cbbf61b833676a4b3faf59178d",
 }

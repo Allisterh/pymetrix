@@ -1,0 +1,68 @@
+name: replication-data
+
+# The replication gallery's entries whose data cannot be kept in the repository (a licence that does not allow it, none
+# stated, or too large): examples/replications/fetch_data.py fetches them as their notebooks do, and their tests,
+# which skip without the data in every other run, run here against it. Weekly and on demand, not on every push: it
+# depends on outside sites being up. A site that is down leaves its entry's tests skipped, with the reason in the
+# run's summary; a fetched file whose pinned SHA-256 differs fails the run (the source changed under the published
+# numbers). The downloads are cached between runs (actions/cache), keyed by the files that name the sources and pins,
+# so a change to a source or pin fetches afresh.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 5 * * 1"  # Mondays, 05:23 UTC
+
+# The token reads the repository and nothing more: no step pushes, comments or publishes (caches need no repository
+# write access). No secrets are used.
+permissions:
+  contents: read
+
+jobs:
+  replications:
+    name: gallery entries against fetched data
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SOURCES_KEY: ${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install poppler (pdftotext, for the FOMC transcripts)
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends poppler-utils
+      - name: Install pymetrix with the plugins the entries use
+        run: python -m pip install -e ".[all]" -e packages/pymetrix-macro -e "packages/pymetrix-text[readability]" "pytest>=9.0.3"
+      # Restored by prefix and saved under this run's key, so files fetched in a later run are kept too.
+      - name: Restore the fetched data
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/pymetrix/replications
+          key: replication-data-${{ env.SOURCES_KEY }}-${{ github.run_id }}
+          restore-keys: replication-data-${{ env.SOURCES_KEY }}-
+      - name: Fetch the data (the summary lists each entry)
+        id: fetch
+        run: python examples/replications/fetch_data.py
+      - name: Save the fetched data
+        if: always() && steps.fetch.outcome != 'cancelled'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/pymetrix/replications
+          key: replication-data-${{ env.SOURCES_KEY }}-${{ github.run_id }}
+      - name: Run the entries' tests (slow ones included)
+        if: always() && steps.fetch.outcome != 'cancelled'
+        shell: bash
+        run: |
+          set -o pipefail
+          tests=$(python examples/replications/fetch_data.py --tests)
+          python -m pytest -p no:xdist -q --run-slow -rs $tests | tee pytest.log
+          {
+            echo "## Replication tests"
+            echo
+            echo '```'
+            grep -E "^(SKIPPED|FAILED|ERROR)|passed|failed" pytest.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

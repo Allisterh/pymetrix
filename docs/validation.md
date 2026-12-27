@@ -715,7 +715,8 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 The [replication gallery](replications.md) reproduces seventeen results end to end, eleven against published tables (one
 in part) and six against the reference software's printed output, and sketches one (Haldane and
 McMahon), each with a notebook in `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
-or name the program whose printed output is the reference:
+or name the program whose printed output is the reference. The rows marked "data fetched" skip in the everyday runs and
+run weekly against their fetched data (the `replication-data` workflow; [the gallery](replications.md) lists them):
 
 | Replication | Method | Agreement |
 | --- | --- | --- |

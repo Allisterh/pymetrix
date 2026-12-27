@@ -190,6 +190,12 @@
   released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight
   transparency coefficients and all eight on the PhD control have the published signs, and the effects on words are
   about twice the paper's.
+- **The gallery's fetched-data entries run weekly.** Eight replication entries whose data may not be kept in the
+  repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
+  repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between runs
+  by the files that name the sources and pins, and runs their tests (slow ones included). A source that is down leaves
+  its entry skipped, with the reason in the run's summary; a file pinned by SHA-256 that comes back different fails
+  the run. The GARCH benchmark's and Smets and Wouters's files are now pinned too.
 - **xtabond2's conventions for Arellano-Bond and system GMM.** `ArellanoBond(weight=...)` chooses the first step's
   weight matrix: `"dpd"` (the default, as DPD for Ox), `"xtabond2"` (with the covariance of the differenced and
   levels errors, xtabond2's default) or `"identity"` (Blundell and Bond 1998); `time_instruments="levels"` makes the
