@@ -4,13 +4,14 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-591 checks of 300 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+593 checks of 301 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
 | `acd` | arch GARCH on the square roots of the durations | parameters and log likelihood | 1e-10 | `tests/test_count_series.py::test_exponential_acd_is_garch_on_the_square_roots` | arch |
 | `ach` | hand loop (the likelihood) and recovery from simulation | log likelihood; parameters | 1e-10 | `tests/test_ach.py::test_the_likelihood_by_a_loop_and_recovery` |  |
 | `aggregate_paths` | hand calculation: July-June flows 100 + 102 + 103 + 105 = 410, closing debt 205, debt over flows 205 / 410 = 50% | a July-June fiscal year from quarterly paths | 1e-12 | `tests/test_path_aggregation.py::test_a_july_june_year_by_hand` |  |
+| `aggregate_paths` | Constraints.gaps on each draw's annual values, computed apart; a draw perturbed by hand | named reconciliation residuals of aggregated draws | 1e-10 | `tests/test_path_aggregation.py::test_reconciliation_residuals_of_aggregated_draws_by_name_draw_and_year` |  |
 | `anderson_rubin` | hand calculation (F test of the instruments in the reduced form) | statistic and p-value | 1e-10 | `tests/test_gmm_flavours.py::test_anderson_rubin_by_hand` |  |
 | `anderson_rubin` | R sandwich (vcovHC HC0/HC1/HC3, vcovCL, NeweyWest), recorded output | Anderson-Rubin statistic with classic, robust, clustered and HAC covariances | 1e-9 | `tests/test_weak_iv_robust.py::test_the_robust_anderson_rubin_statistic_matches_r_sandwich` |  |
 | `anderson_rubin_set` | the Anderson-Rubin and Stock-Wright statistics at each grid point, computed directly | confidence set and statistics | 1e-10 | `tests/test_gmm_flavours.py::test_the_anderson_rubin_set_and_stock_wright` |  |
@@ -147,6 +148,7 @@ Each row is one test that checks an estimator or function against something outs
 | `DecisionTree` | scikit-learn (wrapped), fitted directly on the same folds | in-sample predictions and cross-validated RMSE under every setting | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_regression_learners_are_scikit_learn_on_the_same_folds` | ml |
 | `DecisionTree` | the fitted scikit-learn tree's own arrays (tree_, apply) | the tree table: splits, counts, leaf predictions | exact | `tests/test_ml_trees_svm_classify.py::test_the_tree_table_is_the_fitted_tree` | ml |
 | `DecisionTreeClassifier` | scikit-learn (wrapped; SVC calibrated by CalibratedClassifierCV), fitted directly on the same folds and seeds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_classifiers_are_scikit_learn_on_the_same_folds` | ml |
+| `decompose_revision` | hand calculation: the Shapley value needs every mixture of groups | a Shapley decomposition with one infeasible mixture | exact | `tests/test_revision_decomposition.py::test_an_infeasible_mixture_leaves_every_shapley_value_missing_and_named` |  |
 | `default_learners` | none | a list of learner settings, not an estimate: each learner is checked in its own tests |  |  |  |
 | `deflate` | hand calculation (nominal x 100 / price index; 100 nominal / real) | real values and the deflator | 1e-12 | `tests/test_indexnumbers.py::test_deflate_by_hand` |  |
 | `did` | statsmodels WLS (weighted two-way fixed effects) | estimate | 1e-10 | `tests/test_synthdid.py::test_the_weighted_twfe_identity_and_did` |  |

@@ -1171,6 +1171,14 @@ add_topic("forecast-workflow", "The forecast workflow", """
     comes from the model's forecast: an adjustment moves both edges of each band (and
     the quantiles) by the same amount, and adds no uncertainty of its own.
 
+    decompose_revision(before, after, evaluate=run, groups={"data": [...], "assumptions":
+    [...]}) splits the revision between two rounds into what each group of inputs
+    contributed: the groups are replaced one at a time in order, and each mixture is
+    rerun. shapley=True averages each group's contribution over every order. A mixture
+    that feasible= refuses, or that fails, leaves the Shapley values that need it
+    missing (every order passes through it), and the result's flags and provenance name
+    the subset and the reason.
+
     Judgement does not recondition the model. A round's conditions are those of the
     model forecast before judgement; an adjustment that moves a conditioned value (the
     policy rate fixed at 2.2, adjusted to 2.7) overrides the condition in the issued
