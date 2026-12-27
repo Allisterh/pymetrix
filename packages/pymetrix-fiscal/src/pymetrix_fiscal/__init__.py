@@ -52,6 +52,7 @@ with plugin_context(PLUGIN):  # the recorded calls (@api) register under the plu
     from .profile import DebtProfile  # noqa: E402
     from .results import DebtPath, StressTestResult  # noqa: E402
     from .simulation import Breaches, DebtSimulation, FinancingLimit  # noqa: E402
+    from .structure import DebtBucket, DebtStructure  # noqa: E402
     from .stress import ConstantPrimaryBalance, Custom, HistoricalScenario, Shock, StressTest, StressTests  # noqa: E402
 
 _registered = False
@@ -72,5 +73,5 @@ def register() -> None:
 register()
 
 __all__ = ["DSA", "EC2014_SEMI_ELASTICITIES", "PLUGIN", "Assumptions", "Breaches", "ConstantPrimaryBalance", "Custom",
-           "CyclicalAdjustment", "DebtPath", "DebtProfile", "DebtSimulation", "FinancingLimit", "HistoricalScenario", "Shock", "StressTest",
+           "CyclicalAdjustment", "DebtBucket", "DebtPath", "DebtProfile", "DebtSimulation", "DebtStructure", "FinancingLimit", "HistoricalScenario", "Shock", "StressTest",
            "StressTestResult", "StressTests", "__version__", "cyclically_adjusted_balance", "layout", "register"]
