@@ -151,12 +151,14 @@ Round 2 checks. All targeted tests pass with `-p no:xdist` and `QT_QPA_PLATFORM=
 
 ## #33 tail benchmark and #32 feedback paths, now on main: where to move to draw IDs (not changed here)
 
-- **#33, `joint_tail_frequencies(paths)`** (`tail_evaluation.py`) turns a one-period `Paths` into a plain frame,
-  which loses the IDs, ignores weights, and raises "missing values" on a failed draw. It should take
-  `paths.select(status="ok")`, index its frame by `draw_ids`, and weight the breach frequencies and their standard
-  errors by `paths.weights`, reporting `valid_weight`. `evaluate_tail_models`' bootstrap draws are resampling
-  replications, not simulated paths, so they need no IDs. When the benchmark compares models on simulated draws,
-  feed each model the same `innovations=` and pair the draws with `Paths.difference` or `select(draws=ids)`.
+- **#33, `joint_tail_frequencies` (done in round 3, at the owner's request).** It now keeps the draw IDs (a `Paths`'
+  `draw_ids`, or a DataFrame's row labels, which must be unique), leaves a `Paths`' failed draws out and names them
+  (`failed`, `valid_weight`), and weights the draws (the `Paths`' weights, or `weights=` for a DataFrame). The
+  frequencies are weighted means, the thresholds `levels` sets are weighted quantiles, and the standard errors use the
+  effective number 1 / sum(w^2). `to_frame("hits")` gives each draw's breaches by ID. Equal weights reproduce the
+  unweighted numbers to 1e-12. Tested in `tests/test_tail_evaluation.py`. `evaluate_tail_models`' bootstrap draws
+  resample origins, so they need no IDs. When the benchmark compares models on simulated draws, feed each model the
+  same `innovations=` and pair the draws by ID.
 - **#32, `iterate_feedback` and `reverse_stress`** (`reverse_stress.py`) work on one vector or scenario at a time
   and hold no draws yet. When they are run over simulated draws, each draw should keep its `draw_id` through the
   rounds: replay a round's `to_paths()` with `innovations=` rather than reseeding, keep a non-converged draw as

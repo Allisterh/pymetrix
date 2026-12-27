@@ -31,6 +31,15 @@
   the weights and leave failed draws out; `aggregate_paths`' coverage table counts them apart from missing values
   (`draws failed`, `draws used`, `weight used`). IDs and weights survive selection, reconciliation, aggregation,
   export and pickling; draws made without weights or failures give the same numbers as before.
+- **Joint tail frequencies by draw ID, weighted.** `joint_tail_frequencies(draws, ..., weights=None)` keeps each draw's
+  ID: a `Paths`' `draw_ids`, or a DataFrame's row labels (as text; repeated labels are now refused). A `Paths`' failed
+  draws are left out and named (`JointTailFrequencies.failed`, with `valid_weight`, the weight the rest had), where
+  they used to raise "missing values". The draws are weighted by the `Paths`' weights or `weights=` for a DataFrame:
+  the frequencies are weighted means of the breaches, the thresholds that `levels` sets are weighted quantiles, and the
+  standard errors use the effective number of draws, 1 / sum(w^2) (`JointTailFrequencies.effective_draws`).
+  `JointTailFrequencies` gains keyword-only `hits`, `weights`, `failed` and `valid_weight`, the `draw_ids` property,
+  and `to_frame("hits")`: each draw's breaches by ID, with its weight, to pair with other results. Unweighted
+  frequencies are unchanged.
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
