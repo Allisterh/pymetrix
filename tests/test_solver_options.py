@@ -25,7 +25,7 @@ from pymetrix.models.ordering import plan
 from pymetrix.models.solvers import FirstOrder, PerfectForesight, _finite_jacobian, _stopped, _worst
 
 SPAN = ("2022Q1", "2023Q4")
-BASE_COLUMNS = ["iterations", "residual", "equation", "converged"]
+BASE_COLUMNS = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback"]
 
 
 # today's solvers, copied as they were before the options, run through the same solve
@@ -145,7 +145,8 @@ def _cases():
 def _same(a, b):
     assert np.array_equal(a.frame.to_numpy(float), b.frame.to_numpy(float), equal_nan=True)
     assert a.iterations == b.iterations
-    pd.testing.assert_frame_equal(a.convergence, b.convergence, check_exact=True)
+    # the solver column names each solver (today's stand-in is not Newton by name); every other column is the same
+    pd.testing.assert_frame_equal(a.convergence.drop(columns="solver"), b.convergence.drop(columns="solver"), check_exact=True)
 
 
 # defaults: today's results exactly
@@ -161,7 +162,7 @@ def test_the_defaults_give_todays_results_exactly(case, compiled, monkeypatch):
     for solver in (None, Newton(), Newton(convergence="residual", line_search=False, refresh="iteration")):
         solved = model.solve(data, span, scenario, solver=solver)
         _same(solved, today)
-        assert list(solved.convergence.columns) == BASE_COLUMNS  # no new columns unless an option asks for them
+        assert list(solved.convergence.columns) == BASE_COLUMNS  # the standard columns, no more unless an option asks for them
     if case not in ("partial_hold",):  # Gauss-Seidel cannot hold a variable with a free one
         today = model.solve(data, span, scenario, solver=_TodayGaussSeidel(tol=1e-12))
         _same(model.solve(data, span, scenario, solver=GaussSeidel(tol=1e-12)), today)
@@ -184,7 +185,8 @@ def test_a_failing_period_fails_as_today(solver, today):
     with pytest.raises(ModelError) as before:
         model.solve(data, SPAN, hard, solver=today)
     assert str(now.value) == str(before.value)
-    pd.testing.assert_frame_equal(now.value.convergence, before.value.convergence, check_exact=True)
+    pd.testing.assert_frame_equal(now.value.convergence.drop(columns="solver"), before.value.convergence.drop(columns="solver"),
+                                  check_exact=True)
 
 
 # A1: the convergence test
@@ -420,7 +422,7 @@ def test_blocks_give_the_joint_solution(solver, compiled, monkeypatch):
     blocks = model.solve(data, span, solver=solver, ordering="blocks")
     np.testing.assert_allclose(blocks.frame.to_numpy(float), joint.frame.to_numpy(float), atol=1e-10, equal_nan=True)
     table = blocks.convergence
-    assert list(table.columns) == [*BASE_COLUMNS, "test", "solver", "jacobians", "blocks", "recursive"]
+    assert list(table.columns) == [*BASE_COLUMNS, "test", "jacobians", "blocks", "recursive"]
     assert (table["blocks"] == 2).all() and (table["recursive"] == 4).all()  # (c, y) and log(q); a, b, s, t once
     assert table.attrs["blocks"] == [("ae",), ("be",), ("ce", "ye"), ("qe",), ("se",), ("te",)]
     for name in ("ae", "be", "se", "te"):  # solved once, exactly (to rounding)
