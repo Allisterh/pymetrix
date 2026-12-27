@@ -289,7 +289,7 @@
   Lags of 1 or more give the same results as before.
 
 - **Surveillance heatmaps with an age limit** (#29). A heatmap drawn with `max_age=` (`surveillance_heatmap`,
-  `SurveillanceSpec`, the heatmap dialog) now leaves readings older than that many periods out of its group averages
+  `SurveillanceSpec`, the heatmap dialog `MakeSurveillanceHeatmap`) now leaves readings older than that many periods out of its group averages
   and composite, so those values change where a cell is stale; before, `max_age` only flagged stale cells in
   `diagnostics`. Without `max_age` the heatmap is unchanged. The provenance counts the stale cells left out.
 
