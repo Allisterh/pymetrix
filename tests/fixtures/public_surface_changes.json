@@ -27,6 +27,7 @@
   "pymetrix.johansen",
   "pymetrix.joint_tail_frequencies",
   "pymetrix.nowcast_refresh",
-  "pymetrix.output.Table"
+  "pymetrix.output.Table",
+  "pymetrix.shrinkage_covariance"
  ]
 }

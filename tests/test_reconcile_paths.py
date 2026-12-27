@@ -198,6 +198,49 @@ def test_sample_and_shrunk_covariances_from_the_draws():
         assert any(f"covariance ({name})" in n for n in rec.notes)
 
 
+def test_weighted_draws_give_weighted_sample_and_shrunk_covariances():
+    from dataclasses import replace
+
+    paths, _ = _paths(draws=300, seed=4)
+    c = Constraints.from_identities(_data(), IDENTITIES)
+    E = _in_c(paths.values - paths.point)
+    w = np.random.default_rng(8).uniform(0.1, 1.0, paths.draws)
+    w /= w.sum()
+    weighted = replace(paths, weights=w)
+    sample = E.T @ (w[:, None] * E)  # the weighted second moment about the point
+    shrunk, lam = shrinkage_covariance(E, weights=w)
+    np.testing.assert_allclose(np.diag(shrunk), np.diag(sample), rtol=1e-12)
+    off = ~np.eye(len(sample), dtype=bool)
+    np.testing.assert_allclose(shrunk[off], (1 - lam) * sample[off], rtol=1e-12)
+    assert 0 <= lam <= 1
+    for name, cov in (("sample", sample), ("shrink", shrunk)):
+        rec = reconcile_paths(weighted, c, covariance=name)
+        direct = reconcile_paths(weighted, c, covariance=cov)
+        assert np.allclose(rec.values, direct.values, atol=1e-9)
+        assert any(f"covariance ({name}, weighted by the draws' weights)" in n for n in rec.notes)
+        np.testing.assert_array_equal(rec.weights, w)
+    # equal weights give the unweighted covariances exactly
+    equal = replace(paths, weights=np.full(paths.draws, 1 / paths.draws))
+    for name in ("sample", "shrink"):
+        np.testing.assert_allclose(reconcile_paths(equal, c, covariance=name).values,
+                                   reconcile_paths(paths, c, covariance=name).values, atol=1e-10)
+    cov_eq, lam_eq = shrinkage_covariance(E, weights=np.ones(len(E)))
+    cov_un, lam_un = shrinkage_covariance(E)
+    assert lam_eq == pytest.approx(lam_un, rel=1e-10) and np.allclose(cov_eq, cov_un, rtol=1e-10, atol=1e-14)
+    # a failed draw is left out, the rest's weights scaled to one
+    values = paths.values.copy()
+    values[5] = np.nan
+    failed = replace(paths, values=values, status=tuple("failed" if k == 5 else "ok" for k in range(paths.draws)), weights=w)
+    keep = np.arange(paths.draws) != 5
+    wk = w[keep] / w[keep].sum()
+    direct = reconcile_paths(failed, c, covariance=E[keep].T @ (wk[:, None] * E[keep]))
+    assert np.allclose(reconcile_paths(failed, c, covariance="sample").values[keep], direct.values[keep], atol=1e-9)
+    with pytest.raises(SpecificationError, match="centred=False"):
+        shrinkage_covariance(E, centred=True, weights=w)
+    with pytest.raises(SpecificationError, match="non-negative"):
+        shrinkage_covariance(E, weights=-w)
+
+
 def test_fixed_series_keep_each_draws_values_and_bounds_hold_in_every_draw():
     paths, S = _paths(draws=50, seed=5, scale=4.0)
     c = Constraints.from_identities(_data(), IDENTITIES)

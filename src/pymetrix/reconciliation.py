@@ -216,7 +216,7 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
 
 @maturity("beta")
 @api("pymetrix:shrinkage_covariance")
-def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, float]:
+def shrinkage_covariance(errors: Any, *, centred: bool = False, weights: Any = None) -> tuple[Any, float]:
     """The covariance of ``errors`` (observations by series: an array or DataFrame) shrunk towards its diagonal, as
     MinT(Shrink) forecast reconciliation uses it (Wickramasuriya, Athanasopoulos and Hyndman, 2019): the off-diagonal
     entries times ``1 - lambda``, the variances kept, with Schafer and Strimmer's (2005) estimate of lambda,
@@ -226,12 +226,26 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
     ``r_ij`` the sample correlations and ``Var(r_ij)`` their estimated sampling variance. ``centred``: False (the
     default, as forecast errors are) takes the errors' second moments about zero; True about their means. Returns the
     covariance (a DataFrame labelled by series for a DataFrame) and lambda. With more series than observations the
-    sample covariance is singular and the shrunk one is not."""
+    sample covariance is singular and the shrunk one is not.
+
+    ``weights``: one per observation, non-negative (scaled to sum to one over the complete observations), as a
+    weighted set of simulated draws has them. The covariance is then the weighted second moment sum_k w_k x_k x_k',
+    and Var(r_ij) the weighted variance of the products z_ki z_kj (with the reliability-weights correction, divided by
+    1 - sum w_k^2) times sum w_k^2; equal weights give the unweighted estimate exactly. Weights are for errors about
+    zero (``centred=False``)."""
     frame = errors if isinstance(errors, pd.DataFrame) else None
     X = np.asarray(errors, dtype=float)
     if X.ndim != 2 or X.shape[0] < 2:
         raise SpecificationError("errors are observations by series (two dimensions), with two observations or more")
-    X = X[np.all(np.isfinite(X), axis=1)]
+    complete = np.all(np.isfinite(X), axis=1)
+    if weights is not None:
+        if centred:
+            raise SpecificationError("weights are for errors about zero (centred=False)")
+        wt = np.asarray(weights, dtype=float).ravel()
+        if wt.size != X.shape[0] or not np.all(np.isfinite(wt)) or np.any(wt < 0):
+            raise SpecificationError(f"weights are {X.shape[0]} non-negative numbers, one per observation")
+        return _weighted_shrinkage(X[complete], wt[complete], frame)
+    X = X[complete]
     n = X.shape[0]
     if n < 2:
         raise DataError("the errors have fewer than two complete observations")
@@ -259,6 +273,30 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
     return out, lam
 
 
+def _weighted_shrinkage(X: np.ndarray, w: np.ndarray, frame: pd.DataFrame | None) -> tuple[Any, float]:
+    """``shrinkage_covariance`` about zero with observation weights ``w`` (see there)."""
+    if len(X) < 2 or np.count_nonzero(w) < 2:
+        raise DataError("the errors have fewer than two complete observations with weight")
+    w = w / w.sum()
+    S = X.T @ (w[:, None] * X)
+    sd = np.sqrt(np.diag(S))
+    lam = 1.0
+    sw2 = float(np.sum(w**2))
+    if np.count_nonzero(w) > 3 and sw2 < 1:
+        Z = np.divide(X, sd, out=np.zeros_like(X), where=sd > 0)
+        R = Z.T @ (w[:, None] * Z)  # the weighted mean of the products z_ki z_kj: the correlations
+        second = (Z**2).T @ (w[:, None] * Z**2)
+        var_r = (second - R**2) / (1.0 - sw2) * sw2
+        off = ~np.eye(len(sd), dtype=bool)
+        denom = float(np.sum(R[off] ** 2))
+        lam = float(np.clip(np.sum(var_r[off]) / denom, 0.0, 1.0)) if denom > 0 else 1.0
+    out = (1 - lam) * S
+    np.fill_diagonal(out, np.diag(S))
+    if frame is not None:
+        return pd.DataFrame(out, index=frame.columns, columns=frame.columns), lam
+    return out, lam
+
+
 @maturity("beta")
 @api("pymetrix:reconcile_paths", positional=("constraints",))
 def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
@@ -271,8 +309,9 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
 
     The criterion is the same for every draw: ``method`` (built from the paths' point, so proportional criteria do not
     change from draw to draw) or ``covariance``: a matrix, ``{series: ...}`` as for ``reconcile``, ``"sample"`` (the
-    draws' own covariance about the point) or ``"shrink"`` (that covariance shrunk towards its diagonal,
-    ``shrinkage_covariance``: MinT(Shrink), Wickramasuriya, Athanasopoulos and Hyndman, 2019). With a covariance and
+    draws' own covariance about the point, weighted by the paths' ``weights`` when they have them) or ``"shrink"``
+    (that covariance shrunk towards its diagonal, ``shrinkage_covariance``, weighted the same way: MinT(Shrink),
+    Wickramasuriya, Athanasopoulos and Hyndman, 2019). With a covariance and
     draws from ``N(point, covariance)``, each reconciled draw is a draw from the distribution given the constraints
     (Matheron's rule), so their quantiles are the conditional ones. ``fixed`` series keep each draw's own values (a
     total forecast held, say); ``bounds`` and ``smoothness`` as for ``reconcile`` (with bounds, each draw is solved
@@ -317,7 +356,12 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
         if paths.draws < 2:
             raise SpecificationError("a covariance from the draws needs two draws or more")
         E = V - point
-        covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
+        wd = paths._ok_weights()  # the draws' weights (None: equal), over the draws that did not fail
+        if wd is None:
+            covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
+        else:
+            wd = wd / wd.sum()
+            covariance = E.T @ (wd[:, None] * E) if covariance == "sample" else shrinkage_covariance(E, weights=wd)[0]
     w = _weights(weights, list(c.names))
     from ._random import generator
 
@@ -328,7 +372,8 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     values[np.ix_(ok, cols)] = info.draws
     new_point = paths.point.copy()
     new_point[cols] = y
-    used = f"covariance ({label})" if label else ("covariance" if covariance is not None else method)
+    by = ", weighted by the draws' weights" if paths.weights is not None else ""
+    used = f"covariance ({label}{by})" if label else ("covariance" if covariance is not None else method)
     notes = (*paths.notes, f"Reconciled to {len(set(c.groups))} constraint{'s' if len(set(c.groups)) != 1 else ''} by {used}"
              + (f"; {', '.join(held)} held at each draw's values" if held else ""))
     hard = c.hard

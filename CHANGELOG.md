@@ -40,6 +40,13 @@
   `JointTailFrequencies` gains keyword-only `hits`, `weights`, `failed` and `valid_weight`, the `draw_ids` property,
   and `to_frame("hits")`: each draw's breaches by ID, with its weight, to pair with other results. Unweighted
   frequencies are unchanged.
+- **Weighted covariances from weighted draws in `reconcile_paths`.** With `covariance="sample"` or `"shrink"`, a
+  `Paths` with `weights` now gives the weighted second moment of the draws about the point, sum_k w_k e_k e_k', over
+  the draws that did not fail (their weights scaled to one), and the shrunk one from it; the notes say so.
+  `shrinkage_covariance(errors, *, centred=False, weights=None)` takes the weights: the weighted covariance, and
+  Schafer and Strimmer's lambda from the weighted variance of the correlations' products (reliability-weights
+  correction, times sum w_k^2). Equal weights give the unweighted covariance and lambda exactly; weights with
+  `centred=True` are refused. Unweighted paths reconcile as before.
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the

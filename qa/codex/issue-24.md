@@ -112,6 +112,12 @@ The branch is merged with main (merged, not rebased). The conflicts were in `pat
    - `Paths.valid_weight` gives the weight of the draws that did not fail. The summary notes and the aggregation's
      coverage table report it.
    - `difference` takes the weights from either side. If both sides have weights that differ, it refuses.
+   - `reconcile_paths` with `covariance="sample"` or `"shrink"` weights the covariance it estimates from the draws
+     (round 4). The sample one is sum_k w_k e_k e_k' about the point, over the draws that did not fail with their
+     weights scaled to one. The shrunk one comes from `shrinkage_covariance(..., weights=)`: Schafer and Strimmer's
+     lambda, with the correlations' sampling variance taken as the weighted (reliability-corrected) variance of the
+     products z_ki z_kj times sum w_k^2. Equal weights reproduce the unweighted covariance and lambda (1e-10).
+     Weights with `centred=True` are refused. The FoReco reference tests are unchanged.
 3. **Status** means only ok or failed, a numerical or solve failure. Fiscal outcomes are left to #25's table.
 4. **Error codes.** This branch raises no new `ModelError`: its refusals are `SpecificationError` or `NotFoundError`.
    Nothing needs to switch when #36's `MODEL_ERROR_CODES` lands. The one existing `ModelError` in this path ("no draw
