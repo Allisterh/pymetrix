@@ -178,7 +178,7 @@ def project_journey(work: Path) -> dict:
 
     s = Session()
     s.run(LoadExample("sample_macro"))
-    s.run(ConvertFrequency("data", "Y", how="sum", name="annual"))
+    s.run(ConvertFrequency(data="data", freq="Y", how="sum", name="annual"))
     s.run(Disaggregate("y ~ c + i", low="annual", high="data", add_to_high=False, name="td"))
     s.run(FitEquation("c ~ y", name="fit"))
     path = save_project(s, work / "with_mixedfreq.pymx")

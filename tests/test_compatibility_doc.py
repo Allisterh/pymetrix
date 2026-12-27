@@ -29,10 +29,17 @@ def test_the_capabilities_the_table_names_are_here():
         assert {"as_of", "refit"} <= set(inspect.signature(cls.update).parameters), cls
     assert hasattr(SurveillanceHeatmap, "diagnostics") and hasattr(SurveillanceHeatmap, "coverage")
     assert hasattr(AtRisk, "calibration") and TailCalibration.plot_kinds == {"calibration": "plot"}
+    from pymetrix import Provenance
+    from pymetrix.extension import PROVISIONAL, SUPPORTED, maturity  # noqa: F401
+    from pymetrix.plugins import API
+
+    from packaging.version import Version
+
+    assert Version(API) >= Version("1.24") and hasattr(Provenance, "maturity")
 
 
 def test_the_table_covers_what_clients_asked_for():
     for words in ("Paths.from_draws", "capabilities()", "aggregate_paths", "Model.plan", "ModelError.code",
                   "ForecastStore.scores", "update_policy", "plot_data", "SurveillanceHeatmap.diagnostics",
-                  "tail_calibration", "missing plugin", "AttributeError", "TypeError", "NotFoundError", "KeyError"):
+                  "tail_calibration", "missing plugin", "DeprecationWarning", "Provenance.maturity", "PROVISIONAL", "AttributeError", "TypeError", "NotFoundError", "KeyError"):
         assert words in DOC, words
