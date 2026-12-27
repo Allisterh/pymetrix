@@ -499,6 +499,8 @@ class Model:
         error_scale: Mapping[Any, float] | None = None,
         workers: int | None = None,
         ordering: str = "joint",
+        *,
+        innovations: Any = None,
     ) -> Solution:
         """Solve over ``span`` under ``scenario``. With ``draws``, a stochastic simulation as well: the deterministic
         solution with that many draws (``Solution.simulation``; ``quantiles``, ``mean``, ``sd``, ``fan``). A
@@ -529,7 +531,24 @@ class Model:
         recursive equation once, in order, and iterates only within the simultaneous blocks, each with the solver given
         (``Newton``, ``GaussSeidel`` or a ``Fallback``, block by block); see ``pymetrix.models.ordering``. The same
         solution, with far fewer evaluations for a model that is mostly recursive. ``Solution.convergence`` then
-        reports the blocks iterated on and the recursive equations by period, and the blocks in ``.attrs["blocks"]``."""
+        reports the blocks iterated on and the recursive equations by period, and the blocks in ``.attrs["blocks"]``.
+
+        ``innovations`` (a ``Paths`` of kind ``"innovations"``, as ``Solution.simulation.to_paths()`` gives): the
+        stochastic simulation adds these shocks, draw by draw and period by period, in place of drawing them, so
+        models and scenarios solved with the same ``innovations`` see the same shocks, each draw keeping its ID and
+        status (``Simulations.to_paths``). They are additive (an equation's add factor, or a first-order solution's
+        shock), not imposed values. ``draws``, ``seed``, ``errors``, ``shock_sd``, ``shock_corr``, ``coefficients``
+        and ``error_scale`` say how to draw innovations and are refused with them; a ``seed`` left at its default
+        is ignored, as nothing is drawn. Innovations may run past the span: only its periods are used, and the
+        provenance records them. See
+        ``pymetrix.models.innovations``."""
+        if innovations is not None:
+            from .innovations import check_options
+
+            draws = check_options(innovations, draws=draws, seed=seed, errors=errors, shock_sd=shock_sd,
+                                  shock_corr=shock_corr, coefficients=coefficients, error_scale=error_scale,
+                                  regimes=regimes, over=self.over, solver=solver)
+            seed = None
         if ordering not in ("joint", "blocks"):
             raise SpecificationError(f"ordering is 'joint' or 'blocks', not {ordering!r}")
         if ordering == "blocks" and (regimes or self.links or isinstance(solver, (FirstOrder, PerfectForesight))):
@@ -571,7 +590,7 @@ class Model:
         solver = solver or Newton()
         scenario = scenario or Scenario(name="baseline")
         if draws:  # what a stochastic simulation can do, said before solving
-            if int(draws) < 2:
+            if int(draws) < 2 and innovations is None:
                 raise SpecificationError("draws is the number of simulations: at least 2")
             if not sample and errors not in ("normal", "bootstrap"):
                 raise SpecificationError("errors is 'normal' or 'bootstrap', or a DataFrame of residuals to resample")
@@ -587,10 +606,11 @@ class Model:
         from . import stochastic
 
         if isinstance(solver, FirstOrder):
-            sims = stochastic.first_order(base.model, base, int(draws), shock_sd, seed, shock_corr=shock_corr)
+            sims = stochastic.first_order(base.model, base, int(draws), shock_sd, seed, shock_corr=shock_corr,
+                                          innovations=innovations)
         else:
             sims = stochastic.backward(self, data, span, scenario, solver, base, int(draws), seed, errors, shock_sd, coefficients,
-                                       error_scale, workers)
+                                       error_scale, workers, innovations)
         return with_simulation(base, sims)
 
     def _solve(self, data: Dataset, span: tuple[Any, Any] | None, scenario: Scenario, solver: Any, regimes: Any = None,
@@ -1483,6 +1503,10 @@ def with_simulation(base: Solution, sims: Any) -> Solution:
     """``base`` with a stochastic simulation's draws, and how they were made in its provenance."""
     from dataclasses import replace
 
+    if getattr(sims, "centre", "absent") is None:  # the deterministic solution the draws are spread around
+        names = [n for n in sims.names if n in base.frame.columns]
+        if len(names) == len(sims.names) and all(p in base.frame.index for p in sims.periods):
+            sims = replace(sims, centre=base.frame.loc[sims.periods, names].to_numpy(float))
     if base.provenance is None:
         return replace(base, simulation=sims)
     method = base.provenance.method

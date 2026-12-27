@@ -4,6 +4,51 @@
 
 ### Added
 
+- **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
+  innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
+  to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's
+  shocks (`pymetrix.extension.stochastic_first_order` takes `innovations=` too), so banking, external and fiscal
+  models, or two scenarios of one, see exactly the same dated shocks, which a common seed cannot promise. A held
+  target (`hold=` with a `free=` instrument) is met exactly in every draw. `Solution.simulation.to_paths()` gives the
+  realised innovations back and `to_paths("variables")` the simulated variables; both keep each draw's ID (the
+  innovations' own, or `s<seed>.<n>` for drawn ones), status (`"ok"` or `"failed"`, a numerical or solve failure
+  only: a failed draw stays in its place, its values missing, so the draws after it keep their pairing), names,
+  units, periods and weights (`pymetrix.extension.Simulations` gains `draw_ids`, `status`, `units`, `centre`,
+  `weights`, `failed` and `to_paths`, keyword-only). Innovations may run past the span: only its periods are used,
+  and the provenance records them. `draws`, `seed` (other than its default, which is ignored), `errors`, `shock_sd`,
+  `shock_corr`, `coefficients` and `error_scale` are refused with `innovations`; regimes, perfect foresight and models
+  solved per entity refuse them (docs/known-gaps.md). See `pymetrix.models.innovations`.
+- **Draw IDs, status, kind and weights on `Paths`.** `Paths` gains keyword-only `draw_ids` (always text, always filled:
+  the canonical draw identity; `draw_labels` stays, the same IDs, for code written before them, and given by
+  position or keyword it sets them), `status`, `kind` (`"values"` or `"innovations"`: additive shocks are kept apart
+  from a scenario's imposed values, and an innovation on an equation the scenario fixes is refused rather than lost),
+  `units` and `weights` (one per draw, non-negative, summing to one; None: equal). `Paths.from_draws` takes `kind`,
+  `units`, `draw_ids`, `status` and `weights`; new are `Paths.select(draws, names=, span=, status=)` (the kept
+  weights scaled to one, their total noted), `Paths.to_frame`/`Paths.from_frame` (long form with `draw`, `status` and
+  `weight` columns, for CSV), `Paths.difference` (paired by ID, weights carried), `Paths.failed` and
+  `Paths.valid_weight`. `mean`, `quantiles` (a weighted quantile that equals NumPy's with equal weights), `summary`,
+  `Solution.quantiles`, `mean`, `sd` and `bands`, `reconcile_paths` and `aggregate_paths`/`Paths.aggregate` honour
+  the weights and leave failed draws out; `aggregate_paths`' coverage table counts them apart from missing values
+  (`draws failed`, `draws used`, `weight used`). IDs and weights survive selection, reconciliation, aggregation,
+  export and pickling; draws made without weights or failures give the same numbers as before.
+- **Joint tail frequencies by draw ID, weighted.** `joint_tail_frequencies(draws, ..., weights=None)` keeps each draw's
+  ID: a `Paths`' `draw_ids`, or a DataFrame's row labels (as text; repeated labels are now refused). A `Paths`' failed
+  draws are left out and named (`JointTailFrequencies.failed`, with `valid_weight`, the weight the rest had), where
+  they used to raise "missing values". The draws are weighted by the `Paths`' weights or `weights=` for a DataFrame:
+  the frequencies are weighted means of the breaches, the thresholds that `levels` sets are weighted quantiles, and the
+  standard errors use the effective number of draws, 1 / sum(w^2) (`JointTailFrequencies.effective_draws`).
+  `JointTailFrequencies` gains keyword-only `hits`, `weights`, `failed` and `valid_weight`, the `draw_ids` property,
+  and `to_frame("hits")`: each draw's breaches by ID, with its weight, to pair with other results. Unweighted
+  frequencies are unchanged.
+- **Weighted covariances from weighted draws in `reconcile_paths`.** With `covariance="sample"` or `"shrink"`, a
+  `Paths` with `weights` now gives the weighted second moment of the draws about the point, sum_k w_k e_k e_k', over
+  the draws that did not fail (their weights scaled to one), and the shrunk one from it; the notes say so.
+  `shrinkage_covariance(errors, *, centred=False, weights=None)` takes the weights: the weighted covariance, and
+  Schafer and Strimmer's lambda from the weighted variance of the correlations' products (reliability-weights
+  correction, times sum w_k^2). With `centred=True` the errors are taken about their weighted mean, the covariance
+  is the reliability-weighted one (`np.cov` with `aweights`), and lambda uses Schafer and Strimmer's
+  n / (n - 1)^3 factor with n = 1 / sum w_k^2, Kish's effective number. Equal weights give the unweighted covariance
+  and lambda exactly, centred or not. Unweighted paths reconcile as before.
 - **Model plans and structured solver failures** (issue #22). `model.plan(data, span, scenario=..., solver=...)`
   returns a `ModelPlan` without solving or changing anything: by period (`plan.periods`) and by spell
   (`plan.changes`), the equation each hold or fix replaces, the free instrument, and the period the original equation

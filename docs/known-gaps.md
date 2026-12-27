@@ -720,6 +720,10 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Models: solution and estimation
 
+- **Supplied innovations** (`Model.solve(..., innovations=paths)`, issue #24) work for backward-looking models and
+  first-order solutions of one time series. Known-date regimes (`regimes=`), perfect foresight
+  (`solver=PerfectForesight()`) and models solved per entity (`Model(..., over=...)`, links included) refuse them,
+  each with its own message; draw the shocks there instead (`draws=`, `shock_sd=`).
 - **A calibrated QPM (or any template) in dialogs, and the QPM template** (found building the QPM demo, December
   2026):
   - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a
