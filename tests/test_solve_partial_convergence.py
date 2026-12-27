@@ -201,7 +201,8 @@ def test_convergence_by_period(solver, compiled):
     solved = model.solve(data, SPAN, solver=solver)
     table = solved.convergence
     assert list(table.index) == list(pd.period_range(*SPAN, freq="Q"))
-    assert list(table.columns) == ["iterations", "residual", "equation", "converged", "status", "solver", "fallback"]
+    assert list(table.columns) == ["iterations", "residual", "equation", "converged", "status", "solver", "fallback",
+                                   "requested", "reason"]
     assert table["converged"].all() and (table["residual"] < solver.tol).all()
     assert int(table["iterations"].sum()) == solved.iterations and solved.converged
     assert set(table["equation"]) <= {e.name for e in model.model_equations}

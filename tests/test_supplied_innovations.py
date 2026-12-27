@@ -184,6 +184,31 @@ def test_paired_comparison_refuses_different_draw_ids():
         a.simulation.to_paths("variables").difference(b.simulation.to_paths("variables"))
 
 
+def test_paired_comparison_over_different_spans_covers_the_periods_both_have():
+    data, model = _data(), _linear()
+    shocks = _innovations(draws=5)
+    base = model.solve(data, SPAN, innovations=shocks).simulation.to_paths("variables")
+    plan = model.solve(data, ("2010Q1", "2011Q2"), scenario=Scenario(shift={"x": 1.0}), innovations=shocks)
+    short = plan.simulation.to_paths("variables")
+    effect = short.difference(base)
+    assert list(effect.index) == list(short.index) and effect.draw_ids == shocks.draw_ids
+    assert any("Over the 6 periods both cover, 2010Q1 to 2011Q2" in n for n in effect.notes)
+    same = short.difference(base.select(span=("2010Q1", "2011Q2")))  # the base cut to the plan's span by hand
+    np.testing.assert_array_equal(effect.values, same.values)
+    np.testing.assert_array_equal(effect.point, same.point)
+    # the other way round, and with the series in another order: the shared periods, in this paths' order
+    back = base.select(names=list(reversed(base.names))).difference(short)
+    assert back.names == tuple(reversed(base.names)) and list(back.index) == list(short.index)
+    np.testing.assert_allclose(back.frame("y").to_numpy(), -effect.frame("y").to_numpy(), atol=1e-12)
+    # equal spans: no note
+    assert not any(n.startswith("Over the") for n in base.difference(base).notes)
+    with pytest.raises(SpecificationError, match="same series: only here z"):
+        base.difference(base.select(names=["y"]))
+    late = model.solve(data, ("2011Q3", "2011Q4"), innovations=shocks).simulation.to_paths("variables")
+    with pytest.raises(SpecificationError, match="share no period"):
+        short.difference(late)
+
+
 # ---------------------------------------------------------------------------------------------
 # IDs through selection, reconciliation and export; failed draws
 
