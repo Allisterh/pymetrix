@@ -146,7 +146,7 @@ class DSA:
             "historical_sds": {k: float(v) for k, v in context.sds.items() if pd.notna(v)}}), skipped)
 
     @maturity("experimental")
-    def simulate(self, paths: Any, *, mapping: dict[str, str], financing: Any = None) -> Any:
+    def simulate(self, paths: Any, *, mapping: dict[str, str], financing: Any = None, structure: Any = None) -> Any:
         """Debt, gross financing needs and unmet financing by draw and year, from joint draws of the drivers.
 
         ``paths``: a ``pymetrix.Paths`` of annual series covering the projection years, each draw keyed by its
@@ -156,7 +156,11 @@ class DSA:
         ``fx_share``, ``short_term_share``, ``amortisation``, ``foreign_inflation``), in the layout's units. With
         ``paths.kind == "values"`` a series replaces the assumption; with ``"innovations"`` it is added to it. The
         assumptions not mapped are the DSA's. ``financing``: a ``FinancingLimit`` (or a number, the annual borrowing
-        limit in per cent of GDP) for the financing outcome by draw and year.
+        limit in per cent of GDP) for the financing outcome by draw and year. ``structure``: a ``DebtStructure``
+        (maturity buckets by currency, with their coupons, maturities and repricing dates, and the market rates new
+        and repriced debt pay), from which the effective interest rate, amortisation and foreign-currency share are
+        worked out draw by draw; ``mapping`` may then draw the market rates (``market_rate_local``,
+        ``market_rate_foreign``) and not the rates, shares or amortisation the buckets give.
 
         Every draw goes through the identity ``project`` uses (``engine.project``, all draws at once), so draws equal
         to the assumptions give ``project``'s path; the exchange rate revalues foreign-currency debt once, and a
@@ -165,7 +169,7 @@ class DSA:
         failure. Returns a ``DebtSimulation``."""
         from .simulation import run
 
-        return run(self, paths, mapping, financing)
+        return run(self, paths, mapping, financing, structure)
 
     def _no_exchange_rate_test(self) -> str:
         """Why an exchange-rate shock cannot be evaluated ("" when it can): no foreign-currency debt in the history
