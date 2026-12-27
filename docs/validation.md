@@ -692,7 +692,7 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 
 ## Replications of published results
 
-The [replication gallery](replications.md) reproduces fifteen published results end to end, and sketches one (Haldane and
+The [replication gallery](replications.md) reproduces sixteen published results end to end, and sketches one (Haldane and
 McMahon), each with a notebook in `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
 (or name the program, where the reference is Dynare or R):
 
@@ -712,6 +712,7 @@ McMahon), each with a notebook in `examples/replications/` and a test, `tests/te
 | Arellano and Bond (1991), Table 4 (a1) and (a2) (data fetched; skipped without them) | `Equation(...).fit(method=ArellanoBond())` | coefficients, one-step robust standard errors and m2 1e-3 (a unit in the printed third decimal); the conventional two-step standard errors (`windmeijer=False`) 1e-3; the two-step Sargan statistic 0.05 and its degrees of freedom exactly |
 | Blundell and Bond (1998), Table 4 as the DPD for Ox manual reprints it (columns 3 and 4), and the system estimate against xtabond2's output in Roodman (2009) (data fetched; skipped without them) | `Equation(...).fit(method=ArellanoBond(...))` | DPD: coefficients 5e-5, robust standard errors half a unit in the third decimal (one 1e-3), m1, m2 and Sargan to the printed decimals; xtabond2: coefficients 1e-7, robust standard errors 2e-5 relative (small-sample factor applied), instruments and Hansen df exactly, Hansen, AR(1), AR(2) 0.005 |
 | Quantile regression on Engel's data, against the output printed in Koenker's quantreg vignette (median regression, nid standard errors, Table 1) | `Equation(...).fit(method=Quantile(...))` | half a unit in the printed decimal: coefficients 7 (median) and 3 (Table 1), standard errors 5 |
+| Train and Croissant's logit and mixed logit exercises, against mlogit's printed output (data fetched; skipped without them) | `choice_logit`, `mixed_logit` | conditional logits: a unit in the seventh decimal, LR tests half a unit in the third; mixed logit (slow): each estimate within 3 simulation standard deviations of pymetrix's mean over ten 100-draw sequences |
 | Haldane and McMahon (2018), readability and Table 1, **a sketch, not a replication** (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
 | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (counts rebuilt from the transcripts, in the repository) | `FixedEffects` (Driscoll-Kraay) | documented differences: the paper's sample; six of eight D(Trans) signs and all eight PhD signs as published; pymetrix's numbers pinned to 1e-6 |
 

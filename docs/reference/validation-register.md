@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-577 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+579 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -86,6 +86,7 @@ Each row is one test that checks an estimator or function against something outs
 | `chain_link` | published (IMF QNA Manual 2017, Examples 8.6 and 8.7: annual-overlap and one-quarter-overlap chain-linking) | chain volumes, chain indices and discrepancies, quarterly and annual | half the last printed digit (0.05; 0.005 for indices) | `tests/test_qna_manual_examples.py::test_chain_link_reproduces_examples_8_6_and_8_7` |  |
 | `choice_logit` | statsmodels MNLogit | coefficients, standard errors, log likelihood | 1e-6 | `tests/test_clogit_effects.py::test_anes96_party_identification_against_statsmodels_mnlogit` |  |
 | `choice_logit` | hand likelihood | log likelihood and gradient | 1e-8 | `tests/test_conditional_logit.py::test_choice_model_against_its_likelihood_by_hand` |  |
+| `choice_logit` | mlogit as printed in Train and Croissant's exercise 1 (heating systems) | conditional logit without and with alternative constants: coefficients, standard errors, two likelihood-ratio tests | a unit in the 7th decimal for estimates, half a unit in the 3rd for the tests | `tests/test_replication_train_croissant.py::test_heating_logits` |  |
 | `choice_margins` | hand calculation | probabilities and effects at a profile | 1e-10 | `tests/test_choice_margins.py::test_at_a_profile_by_hand` |  |
 | `choice_margins` | statsmodels MNLogit get_margeff(at='overall', method='dydx', atexog=...) and predict (a conditional logit with only case variables is a multinomial logit) | average derivatives of each probability, at a profile and over the sample, their delta-method standard errors; predicted probabilities at a profile | 1e-9 (s.e. 1e-7) | `tests/test_outside_references.py::test_choice_margins_with_case_variables_are_mnlogits` |  |
 | `choose_threshold` | brute-force search of the definitions (KLR 1998, Sarlin 2013, Youden 1950) | chosen threshold and trade-off | exact | `tests/test_signals.py::test_choose_threshold_by_brute_force` |  |
@@ -297,6 +298,7 @@ Each row is one test that checks an estimator or function against something outs
 | `Minnesota` | closed form (a tight prior gives the prior mean) | posterior mean | 1e-4 | `tests/test_bvar.py::test_tight_prior_gives_the_prior_mean` |  |
 | `mixed_logit` | xlogit 0.2.7 (recorded) | coefficients and log likelihood | 1e-5 | `tests/test_mixed_logit.py::test_against_xlogit` |  |
 | `mixed_logit` | hand calculation | conditional means and effects | 1e-12 | `tests/test_mixed_logit.py::test_conditional_means_and_effects_by_hand` |  |
+| `mixed_logit` | mlogit as printed in Train and Croissant's exercise 3 (electricity suppliers) | panel mixed logit, six normal coefficients, 100 Halton draws: means and standard deviations | within 3 simulation standard deviations (pymetrix on ten scrambled Halton sequences) | `tests/test_replication_train_croissant.py::test_electricity_mixed_logit` |  |
 | `MixedFrequencyBVAR` | the pymetrix Minnesota BVAR on monthly data (a special case) | posterior means | 0.05 | `tests/test_mfbvar.py::test_monthly_only_is_the_bvar` |  |
 | `MixedFrequencyBVAR` | closed form (the conditional normal) | mean and covariance of the draws | 0.15 | `tests/test_mfbvar.py::test_the_simulation_smoother_draws_the_conditional_normal` |  |
 | `ML` | statsmodels GenericLikelihoodModel | coefficients and standard errors of explicit-form likelihoods | 1e-6 (s.e. 1e-5) | `tests/test_ml_explicit.py::test_nonlinear_indexes_against_statsmodels` |  |

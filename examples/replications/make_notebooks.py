@@ -1089,6 +1089,117 @@ print(f"least squares: intercept {ols.params.as_dict()['const']:.3f}, slope {ols
 ])
 
 
+# -- Train and Croissant: logit and mixed logit exercises -----------------------------------------------------------
+
+notebook("train_croissant_logit", "Train and Croissant: logit and mixed logit exercises", [
+    ("md", """\
+# Train and Croissant: logit and mixed logit exercises
+
+Train, K. and Croissant, Y., *Exercise 1: Multinomial logit model* and *Exercise 3: Mixed logit model*, vignettes of
+the R package mlogit (version 2.0-0, CRAN, 2026). The exercises follow Train, K. (2009), *Discrete Choice Methods with
+Simulation*, 2nd edition, Cambridge University Press, chapters 3 and 6.
+
+**Heating systems.** Builders of 900 new Californian houses chose among gas central, gas room, electric central,
+electric room and heat pump systems; the data give each system's installation and operating cost for each house. A
+conditional logit on the costs alone implies a builder pays only about 73 cents up front to save a dollar a year (a
+136 per cent discount rate) and predicts the market shares poorly; alternative constants fix the shares and bring the
+implied discount rate down to about 22 per cent.
+
+**Electricity suppliers.** Huber and Train's 361 respondents each chose among four hypothetical suppliers in up to 12
+experiments, the suppliers differing in price (fixed, time-of-day or seasonal), contract length and whether local or
+well known. A mixed logit lets every coefficient vary across people, normally, with each person's choices sharing one
+draw (the panel form).
+
+**Published numbers.** mlogit's output as the exercises print it, program output written by Train with mlogit's
+author (`data/published/train_croissant_logit.json`).
+
+**Data.** Both ship in R's mlogit (GPL), so they are not kept in this repository: **this notebook downloads** mlogit's
+source from CRAN (version pinned in `cran.py`) and keeps only the two data files, checked by SHA-256, in
+`~/.cache/pymetrix/replications/cran/`. They are R data files (.rda), read by `cran.read_rda`, written from R's
+documented serialization format. The test (`tests/test_replication_train_croissant.py`) reads them from there and is
+skipped without them.
+
+**In pymetrix.** `choice_logit` for the conditional logit and `mixed_logit` for the mixed logit, both on data in long
+form (one row per choice situation and alternative)."""),
+    ("code", SETUP + """
+import cran
+
+for name in ("heating", "electricity"):
+    cran.fetch(name)
+heating = cran.heating()
+data = pmx.Dataset.from_frame(heating, entity=["case", "alt"])
+costs = pmx.choice_logit(data, "choice", ["ic", "oc"])
+print(costs.summary())"""),
+    ("code", """\
+pub = published("train_croissant_logit")
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+ref = pub["heating"]["costs"]
+pd.concat({"coefficient": compare(ref["values"], costs.params.as_dict(), 7),
+           "standard error": compare(ref["standard_errors"], dict(zip(costs.params.names, costs.params.se)), 7)})"""),
+    ("md", """\
+Both coefficients and standard errors agree to the seven decimals printed. **A 12 per cent discount rate** means
+utility depends on life-cycle cost, installation cost plus operating cost over 0.12; the likelihood-ratio test of that
+restriction, and the model with alternative constants (heat pump the base):"""),
+    ("code", """\
+heating["lcc"] = heating["ic"] + heating["oc"] / 0.12
+lifecycle = pmx.choice_logit(pmx.Dataset.from_frame(heating, entity=["case", "alt"]), "choice", ["lcc"])
+constants = pmx.choice_logit(data, "choice", ["ic", "oc"], alternative_constants=True, base="hp")
+income = pmx.choice_logit(data, "choice", ["oc", "ic"], alternative_constants=True, base="hp", case_variables=["income"])
+tests = {"LR, 12% discount rate": 2 * (costs.stats["loglike"] - lifecycle.stats["loglike"]),
+         "LR, income effects": 2 * (income.stats["loglike"] - constants.stats["loglike"])}
+reference = {"LR, 12% discount rate": pub["heating"]["lr_discount_rate_12_percent"]["value"],
+             "LR, income effects": pub["heating"]["lr_income_effects"]["value"]}
+ref = pub["heating"]["constants"]
+pd.concat({"coefficient": compare(ref["values"], constants.params.as_dict(), 7),
+           "standard error": compare(ref["standard_errors"], dict(zip(constants.params.names, constants.params.se)), 7),
+           "test": compare(reference, tests, 3)})"""),
+    ("md", """\
+Everything agrees to the printed decimals but the gas-room constant, 3e-8 from mlogit's (both optimizers stop within
+their convergence tolerance). The implied willingness to pay, operating over installation cost coefficients:"""),
+    ("code", """\
+c = constants.params.as_dict()
+print(f"willingness to pay for $1 a year less operating cost: ${c['oc'] / c['ic']:.2f}, a discount rate of {c['ic'] / c['oc']:.0%}")"""),
+    ("md", """\
+**The mixed logit.** Simulated maximum likelihood: each person's choice probability is averaged over draws of the
+coefficients, here 100 Halton draws per person, so the estimates depend on the draws. mlogit's own Halton draws are
+"defaults" its documentation does not spell out (which primes, how many points dropped), so pymetrix cannot use the
+same ones. The comparison is therefore within simulation error: pymetrix's estimates on ten scrambled Halton
+sequences of 100 draws show how much the estimates move with the draws alone, and the published value is set against
+their mean in units of their standard deviation (z). This takes a minute or so."""),
+    ("code", """\
+electricity = pmx.Dataset.from_frame(cran.electricity(), entity=["chid", "alt"])
+attributes = list(cran.ELECTRICITY_ATTRIBUTES)
+ref = pub["electricity"]
+fits = [pmx.mixed_logit(electricity, "choice", attributes, random={x: "normal" for x in attributes}, panel="id",
+                        draws=ref["draws"], draw_type="scrambled_halton", seed=seed) for seed in range(10)]
+estimates = pd.DataFrame([f.params.as_dict() for f in fits])
+pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+table = pd.DataFrame({"published": pd.Series(ref["values"]), "pymetrix (mean of 10)": estimates.mean(),
+                      "simulation sd": estimates.std(), "lowest": estimates.min(), "highest": estimates.max(),
+                      "standard error": pd.Series(dict(zip(fits[0].params.names, fits[0].params.se)))})
+table["z"] = (table["published"] - table["pymetrix (mean of 10)"]) / table["simulation sd"]
+table"""),
+    ("md", """\
+Every published estimate lies within one and a half simulation standard deviations of the mean of pymetrix's ten,
+and all but one within their range (the location mean, 2.076, is just below the lowest, 2.088). With 100 draws the
+simulation error is not small next to the sampling error (the standard errors): the seasonal-rate standard deviation,
+in particular, ranges from 0.15 to 1.47 across sequences. More draws:"""),
+    ("code", """\
+rows = {}
+for draws in (100, 500, 1000):
+    f = pmx.mixed_logit(electricity, "choice", attributes, random={x: "normal" for x in attributes}, panel="id", draws=draws)
+    rows[draws] = {**f.params.as_dict(), "log likelihood": f.stats["loglike"]}
+pd.DataFrame(rows).T"""),
+    ("md", """\
+With more draws the simulated log likelihood rises by more than 70 and most of the estimates move, some by more than
+their standard errors (the location coefficient from 2.07 to 2.35, its standard deviation from 1.68 to 1.89): simulated
+maximum likelihood is biased when the draws are few, as Train (2009, chapter 10) explains, and 100 draws, enough for
+an exercise, is not enough for six random coefficients here. The ratios that carry the economics move little: the
+average respondent would pay about a quarter of a cent per kWh more for a contract a year shorter (`cl / pf`), and
+dislikes time-of-day and seasonal rates about as much as a fixed rate of 9.5 to 9.7 cents."""),
+], network=True)
+
+
 # -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
 
 notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [
