@@ -455,13 +455,27 @@ an audit of the nowcasting workflow against central-bank practice):
   equation's revisions are by series, not by figure. Component bridges still split a non-factor component's change
   into new data and re-estimation only.
 - **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
-  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, but a bridge equation's fill (the
-  autoregressions or VAR that forecast its missing months) is still estimated on each day's data, as part of reading
-  them: freezing those too would need the fill's coefficients kept with the fit. The refresh has no ensemble, so no
-  approved combination weights to hold (`nowcast.combine` takes weights as given); the command line cannot hold
-  parameters (fitted models are Python objects); and the transformations are recorded (provenance
-  `transformations`), not checked against those the fit was made with. The `parameters` part of the change reads
-  the previous day's data as known today, so a source without vintages folds its revisions to that day's figures into it.
+  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, a bridge equation's fill models
+  included, and a MIDAS model's news fill (its AR(2)) likewise (`FillModel`, held as estimated on the monthly data
+  it was fitted on; an unfrozen fit still re-estimates them on each nowcast's data, as before). A bridge or MIDAS
+  model fitted before fill models were kept, or on too few months to estimate them, cannot be updated frozen
+  (refused, `NowcastRefreshError.code == "fills"` in a refresh). A MIDAS model's own nowcast does not fill missing
+  months, so it gives no nowcast of a quarter whose months are not all out: on such days its refresh rows stop at the
+  last complete quarter, with no nowcast or news for the current one. Where a refresh re-estimates an auxiliary model
+  (under `update_policy="refit"`: a bridge's fill, a MIDAS model's news fill) it says so (the row's `auxiliary
+  refit`, its `fills`, `summary()`) and books the effect under `parameters` (`auxiliary`), not news; under "refit"
+  `parameters` holds the equation's re-estimation too. A fit made before transformations were recorded is not checked
+  for them. A bridge's `fill="cross"` does not exist, so there is none to hold. The
+  combined row's standard error is the weighted sum of the models' (their errors taken as perfectly correlated, an
+  upper bound), and its band is normal around it; the weights are the caller's (no weights are estimated, and
+  `nowcast.combine` is not used, since it rescales). A factor model's filled months are listed without values (they
+  are its Kalman filter's). The command line cannot hold parameters or pass weights other than the specification's
+  (fitted models are Python objects). The `parameters` part of the change reads the previous day's data as known
+  today, so a source without vintages folds its revisions to that day's figures into it. A MIDAS refresh stores a
+  row for every quarter it has a fitted value for, published ones included, without news for those.
+  `NowcastRefreshError.code`'s values ("weights", "transformations", "fills", "specification") are the refresh's own,
+  not yet in the core registry `pymetrix.errors.MODEL_ERROR_CODES` (`ModelError`'s); they are to be mapped into it,
+  unrenamed, later.
 - **Fat tails after the pandemic.** Masks and the outlier rule set values to missing; there are no fat-tailed or
   stochastic-volatility idiosyncratic errors, and no dummies in the factor model. A bridge equation's or MIDAS
   model's mask leaves quarters out of the sample but keeps their values as lags.
