@@ -128,6 +128,9 @@ def _stacked(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, s
     arrays, eqs, unknowns = prep.arrays, prep.eqs, prep.unknowns
     positions = np.flatnonzero(prep.rows)
     first, last = int(positions[0]), int(positions[-1])
+    issues = lead_issues(model, prep, sc, solver)  # what the leads need, refused before solving
+    if issues:
+        raise issues[0]
     T, n = len(positions), len(unknowns)
     uidx = {u: j for j, u in enumerate(unknowns)}
     nrows = len(prep.full)
@@ -170,9 +173,6 @@ def _stacked(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, s
             out.append(terms)
         return out
 
-    if prep.varying and _partial_holds(sc):
-        raise ModelError("perfect foresight takes partial fixes (Scenario(partial=...)) but not partial holds: hold the "
-                         "variable over the whole span, or solve a backward-looking model period by period (Newton)")
     fast = None if schedule is not None or prep.varying else _compiled(model, prep, positions, first, last, T, n, uidx, nrows, terminal, solver, growth)
     if schedule is None:
         derivs = derivatives(eqs) if fast is None else []  # compiled: the derivatives are taken there
@@ -237,8 +237,11 @@ def _stacked(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, s
             if where == "value":
                 return float(what)
             if solver.terminal == "data" and name in uidx and t + lag > last:
-                raise ModelError(f"{name}[{lag:+d}] beyond {prep.full[last]} is not in the data; use terminal='constant' or 'steady_state'")
-            raise ModelError(f"{prep.full[t] if t < nrows else t}: no value for {name}[{lag:+d}]")
+                raise _terminal_missing(name, lag, prep.full[last])
+            period = prep.full[t] if t < nrows else t
+            raise ModelError(f"{period}: no value for {name}[{lag:+d}]", code="missing_input",
+                             details={"variable": name, "period": str(period), "periods": [str(period)],
+                                      "input": f"{name}[{lag:+d}]", "role": "lagged" if lag < 0 else "exogenous"})
         return resolve
 
     def residuals(Xc: np.ndarray) -> np.ndarray:
@@ -281,7 +284,8 @@ def _stacked(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, s
     iterations = 0
     for iterations in range(1, solver.max_iter + 1):
         if not np.all(np.isfinite(F)):
-            raise ModelError("a residual is not finite; check the starting values and the data")
+            raise _failed("a residual is not finite; check the starting values and the data", "non_finite_residual",
+                          prep, positions, eqs_at, F, iterations, solver)
         if np.max(np.abs(F)) < solver.tol:
             break
         J = jacobian(X)
@@ -289,7 +293,8 @@ def _stacked(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, s
 
         step = lu.solve(-F).reshape(T, n)
         if not np.all(np.isfinite(step)):
-            raise ModelError("the stacked system is singular; does each equation determine its variable?")
+            raise _failed("the stacked system is singular; does each equation determine its variable?", "singular_jacobian",
+                          prep, positions, eqs_at, F, iterations, solver)
         size = np.linalg.norm(F / scale)
         for _ in range(30):  # backtrack until the residuals shrink
             trial = X + step
@@ -309,12 +314,63 @@ def _stacked(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, s
             X, F = trial, F_trial
     else:
         if np.max(np.abs(F)) >= solver.tol:
-            exc = ModelError(f"perfect foresight did not converge in {solver.max_iter} iterations (largest residual {np.max(np.abs(F)):.3g})")
-            exc.convergence = _convergence(prep, positions, eqs_at, F, iterations, solver.tol)  # type: ignore[attr-defined]
-            raise exc
+            raise _failed(f"perfect foresight did not converge in {solver.max_iter} iterations (largest residual "
+                          f"{np.max(np.abs(F)):.3g})", "no_convergence", prep, positions, eqs_at, F, iterations, solver)
     for j, u in enumerate(unknowns):
         arrays[u][positions] = X[:, j]
-    return _solution(model, data, sc, solver, prep, iterations, _convergence(prep, positions, eqs_at, F, iterations, solver.tol))
+    return _solution(model, data, sc, solver, prep, iterations, _convergence(prep, positions, eqs_at, F, iterations, solver.tol,
+                                                                             _name(solver)))
+
+
+def _name(solver: Any) -> str:
+    from .solvers import describe
+
+    return describe(solver)
+
+
+def _terminal_missing(name: str, lag: int, last: Any) -> ModelError:
+    return ModelError(f"{name}[{lag:+d}] beyond {last} is not in the data; use terminal='constant' or 'steady_state'",
+                      code="terminal_data_missing", details={"variable": name, "lead": lag, "period": str(last + lag)})
+
+
+def lead_issues(model: Model, prep: Any, sc: Scenario, solver: Any) -> list[ModelError]:
+    """What perfect foresight refuses before solving: partial holds, and with ``terminal="data"`` the leads beyond the
+    span the data do not give (``terminal_data_missing``, by variable and period)."""
+    out: list[ModelError] = []
+    if prep.varying and _partial_holds(sc):
+        out.append(ModelError("perfect foresight takes partial fixes (Scenario(partial=...)) but not partial holds: hold the "
+                              "variable over the whole span, or solve a backward-looking model period by period (Newton)",
+                              code="partial_hold_with_leads", details={"holds": [v for v in sc.hold]}))
+    if getattr(solver, "terminal", None) == "data":
+        positions = np.flatnonzero(prep.rows)
+        last, nrows = int(positions[-1]), len(prep.full)
+        leads: dict[str, int] = {}
+        for e in model.model_equations:
+            for ref in e.residual.refs():
+                if ref.lag > 0 and ref.id in prep.unknowns:
+                    leads[ref.id] = max(leads.get(ref.id, 0), ref.lag)
+        for name in sorted(leads):
+            for lag in range(1, leads[name] + 1):
+                p = last + lag
+                if p >= nrows or not np.isfinite(prep.arrays[name][p]):
+                    out.append(_terminal_missing(name, lag, prep.full[last]))
+                    break
+    return out
+
+
+def _failed(message: str, code: str, prep: Any, positions: np.ndarray, eqs_at: Any, F: np.ndarray, iterations: int,
+            solver: Any) -> ModelError:
+    """The stacked solve's failure: its code, and the period, residual and equation it was worst at."""
+    table = _convergence(prep, positions, eqs_at, F, iterations, solver.tol, _name(solver))
+    table["reason"] = [code if status == "failed" else "" for status in table["status"]]
+    residual = table["residual"].to_numpy()
+    worst = int(np.argmax(np.where(np.isfinite(residual), residual, np.inf))) if len(table) else 0
+    exc = ModelError(message, code=code, details={
+        "period": str(table.index[worst]) if len(table) else "", "iterations": iterations,
+        "residual": float(residual[worst]) if len(table) and np.isfinite(residual[worst]) else None,
+        "equation": str(table["equation"].iloc[worst]) if len(table) else "", "solver": _name(solver), "fallback": False})
+    exc.convergence = table  # type: ignore[attr-defined]
+    return exc
 
 
 def _partial_holds(sc: Scenario) -> bool:
@@ -323,7 +379,8 @@ def _partial_holds(sc: Scenario) -> bool:
     return any(v in sc.hold for v in _partial_names(sc))
 
 
-def _convergence(prep: Any, positions: np.ndarray, eqs_at: Any, F: np.ndarray, iterations: int, tol: float) -> Any:
+def _convergence(prep: Any, positions: np.ndarray, eqs_at: Any, F: np.ndarray, iterations: int, tol: float,
+                 solver: str = "") -> Any:
     """``Solution.convergence`` of the stacked system: each period's largest absolute residual and its equation; the
     iterations are the whole system's, the same in every row."""
     from .model import convergence_frame
@@ -334,7 +391,7 @@ def _convergence(prep: Any, positions: np.ndarray, eqs_at: Any, F: np.ndarray, i
     worst = size.argmax(axis=1) if size.shape[1] else np.zeros(T, dtype=int)
     largest = size[np.arange(T), worst] if size.shape[1] else np.zeros(T)
     names = [eqs_at[k][int(i)].name if size.shape[1] else "" for k, i in enumerate(worst)]
-    return convergence_frame(prep.full[positions], [iterations] * T, largest, names, largest < tol)
+    return convergence_frame(prep.full[positions], [iterations] * T, largest, names, largest < tol, solver)
 
 
 _CHORD = 0.1  # a step with an iteration's factorised Jacobian (a chord step) is kept when it cuts the residuals' norm tenfold
@@ -409,14 +466,17 @@ def _compiled(model: Any, prep: Any, positions: np.ndarray, first: int, last: in
                 else:
                     value = prep.arrays[name][ps] if ps < nrows else np.nan
                     if not np.isfinite(value):
-                        raise ModelError(f"{name}[{lag:+d}] beyond {prep.full[last]} is not in the data; use terminal='constant' or 'steady_state'")
+                        raise _terminal_missing(name, lag, prep.full[last])
                     fixed[k] = value
             elif 0 <= ps < nrows and np.isfinite(prep.arrays[name][ps]):
                 fixed[k] = prep.arrays[name][ps]
             elif solver.terminal == "steady_state" and name in terminal:
                 fixed[k] = terminal[name]
             if index[k] < 0 and not np.isfinite(fixed[k]):
-                raise ModelError(f"{prep.full[int(positions[k])]}: no value for {name}[{lag:+d}]")
+                period = prep.full[int(positions[k])]
+                raise ModelError(f"{period}: no value for {name}[{lag:+d}]", code="missing_input",
+                                 details={"variable": name, "period": str(period), "periods": [str(period)],
+                                          "input": f"{name}[{lag:+d}]", "role": "lagged" if lag < 0 else "exogenous"})
         return index, fixed, add
 
     plans = {ref: gather(*ref) for ref in {*fns.residuals.refs, *fns.derivatives.refs}}

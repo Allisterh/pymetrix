@@ -20,7 +20,8 @@ _INPUTS = {  # an input's name in the assumptions table
     "foreign-currency debt", "depreciation": "Depreciation", "primary_balance": "Primary balance",
     "other_flows": "Other debt-creating flows", "amortisation": "Amortisation (medium and long term)",
     "fx_share": "Foreign-currency share of debt", "short_term_share": "Short-term share of debt",
-    "foreign_inflation": "Foreign GDP deflator inflation", "revenue": "Revenue", "average_to_end": "Average to end-of-year exchange rate"}
+    "foreign_inflation": "Foreign GDP deflator inflation", "revenue": "Revenue", "average_to_end": "Average to end-of-year exchange rate",
+    "market_rate_local": "Market interest rate, local currency", "market_rate_foreign": "Market interest rate, foreign currency"}
 
 
 def _label(style: str) -> dict[str, str]:
@@ -40,7 +41,9 @@ class DebtPath:
     residual included. ``financing`` holds the parts of gross financing needs. ``history`` is the profile's debt
     ratio before the projection, for the charts. ``not_supplied`` names the parts of gross financing needs the inputs
     did not give (``"amortisation"``, ``"short_term"``): the needs shown are then partial, and every view says so.
-    ``sources`` says where each assumption came from."""
+    ``sources`` says where each assumption came from. ``structure``, when the DSA has a ``DebtStructure``: by year,
+    each bucket's debt and new debt (adding up to the debt), new debt issued, interest paid, amortisation, the
+    effective interest rate and the foreign-currency share, in per cent."""
 
     name: str
     kind: str
@@ -55,6 +58,7 @@ class DebtPath:
     provenance: Any = field(default=None, repr=False)
     not_supplied: tuple[str, ...] = ()
     sources: dict[str, str] = field(default_factory=dict)
+    structure: pd.DataFrame | None = field(default=None, kw_only=True)  # with a DebtStructure: what its buckets gave
 
     stage: ClassVar[str] = "forecast"
     next_steps: ClassVar[tuple[tuple[str, str, str, str], ...]] = (

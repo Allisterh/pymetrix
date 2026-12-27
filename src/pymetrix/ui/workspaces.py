@@ -54,7 +54,7 @@ _STAGES = {
     "explore": ("Dataset", "Selection"),
     "model": ("FittedModel", "Template", "DynareModel", "Model", "ModelSystem", "Solution", "LinearSolution", "StateSpaceSystem",
               "Decomposition", "SweepResult", "ScenarioSet", "SecondOrderSolution", "ThirdOrderSolution", "ParticleFilter", "OptimalPolicy", "OSRResult", "Posterior",
-              "Identification", "OccBinPath", "ModelCheck", "Translation", "EViewsXmlModel", "OptimalControl"),
+              "Identification", "OccBinPath", "ModelCheck", "ModelPlan", "Translation", "EViewsXmlModel", "OptimalControl"),
     "forecast": ("ForecastRound", "Backtest", "ForecastStore"),
     "report": ("Figure", "Table"),
 }

@@ -118,3 +118,34 @@ def test_matched_draws_reproduce_and_cancel_noise():
     # the same draws in every rerun: the noise cancels and the known contributions come back exactly
     np.testing.assert_allclose(a.contributions[["data", "assumptions"]].to_numpy(float), [[1.0, 3.0]] * 3, atol=1e-12)
     assert a.provenance.seed == 11 and "seed 11" in " ".join(a.summary().notes)
+
+
+@pytest.mark.reference("decompose_revision", ref="hand calculation: the Shapley value needs every mixture of groups",
+                       what="a Shapley decomposition with one infeasible mixture", tol="exact")
+def test_an_infeasible_mixture_leaves_every_shapley_value_missing_and_named():
+    """With three groups and the mixture {data, assumptions} infeasible, every group's Shapley average needs it (data
+    and assumptions as the mixture with them, notes as the mixture without), so all three are missing, never a
+    partial average; the result names the mixture. The ordered contributions along an order avoiding it are kept."""
+    def feasible(inputs):  # the new data and the new assumptions together, with the old notes, is no forecast
+        return "data and assumptions without the notes" if (inputs["x"], inputs["y"], inputs["note"]) == (1.5, 1.0, "round 1") else True
+
+    r = decompose_revision(BEFORE, AFTER, evaluate=interacting, groups=GROUPS, feasible=feasible, shapley=True,
+                           order=["notes", "data", "assumptions"])
+    assert r.shapley.isna().all().all() and list(r.shapley.columns) == ["data", "assumptions", "notes"]
+    assert r.provenance.method["shapley unavailable"] == [
+        {"groups": ["assumptions", "data"], "reason": "infeasible: data and assumptions without the notes"}]
+    flag = [f for f in r.flags if f.startswith("Shapley:")]
+    assert len(flag) == 1 and "{assumptions, data}" in flag[0] and "data, assumptions, notes are missing" in flag[0]
+    assert not r.complete and not len(r.failed)  # the order notes, data, assumptions never passes through it
+    # by hand along that order: notes 0; data (1.5 - 1) x 2 = 1; assumptions 1.5 x (1 - 2) = -1.5
+    np.testing.assert_allclose(r.contributions.iloc[0][["notes", "data", "assumptions"]], [0.0, 1.0, -1.5])
+    np.testing.assert_allclose(r.check()["gap"], 0.0, atol=1e-12)
+    # without the infeasible mixture, the same Shapley values as before
+    free = decompose_revision(BEFORE, AFTER, evaluate=interacting, groups=GROUPS, shapley=True)
+    assert "shapley unavailable" not in free.provenance.method and free.complete
+
+
+def test_decompose_revision_is_at_the_top_level_with_its_tier():
+    import pymetrix
+
+    assert pymetrix.decompose_revision is decompose_revision and decompose_revision.maturity == "experimental"
