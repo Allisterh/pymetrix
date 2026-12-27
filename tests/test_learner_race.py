@@ -84,7 +84,7 @@ def test_the_model_confidence_set_is_forecast_confidence_set(race):
     pytest.importorskip("arch")
     from pymetrix import forecast_confidence_set
 
-    mcs = forecast_confidence_set({**race.backtests, "combination": race.combination}, "gc", 2, alpha=0.1).to_frame()
+    mcs = forecast_confidence_set({**race.backtests, "combination": race.combination}, "gc", horizon=2, alpha=0.1).to_frame()
     np.testing.assert_allclose(race.table["MCS p-value"].to_numpy(), mcs["MCS p-value"].reindex(race.table.index).to_numpy())
     assert list(race.table["in set"]) == list(race.table["MCS p-value"] >= 0.1)
     assert "model confidence set" in "\n".join(race.summary().notes)

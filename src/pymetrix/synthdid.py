@@ -32,6 +32,7 @@ from ._api import api
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -135,6 +136,7 @@ class SyntheticDiD:
         return f"<SyntheticDiD {self.outcome}: {self.att:.4f} ({self.se:.4f})>"
 
 
+@maturity("beta")
 @api("pymetrix:synthetic_did")
 def synthetic_did(data: Dataset, outcome: str, treatment: str, se: Literal["auto", "jackknife", "placebo"] = "auto",
                   placebos: int = 200, seed: int = 0) -> SyntheticDiD:

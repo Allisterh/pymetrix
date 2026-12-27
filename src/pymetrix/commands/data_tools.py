@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -75,6 +76,7 @@ def _days(freq: str) -> float:
     return (period.end_time - period.start_time).total_seconds() / 86400
 
 
+@positional()
 @command(menu="Data/Convert frequency...")
 @dataclass(frozen=True)
 class ConvertFrequency(Command):
@@ -90,6 +92,7 @@ class ConvertFrequency(Command):
     To a higher frequency there is nothing to add up: Data → Transform → Temporal disaggregation spreads annual or
     quarterly totals over the quarters or months, guided by indicators.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ("frequency-conversion",)
 
@@ -136,6 +139,7 @@ class ConvertFrequency(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Aggregate over entities...")
 @dataclass(frozen=True)
 class AggregateEntities(Command):
@@ -146,6 +150,7 @@ class AggregateEntities(Command):
     summed, rates, indices and ratios averaged (an unweighted average: for a weighted one, derive the weighted
     series first). A series without a measure needs a rule (Advanced) or one choice for all.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ("frequency-conversion", "panel-data-tools")
 
@@ -208,6 +213,7 @@ def _with_end() -> list[str]:
     return [k for k, c in connectors().items() if c.end]
 
 
+@positional(2)
 @command(menu="File/Load from connector...")
 @dataclass(frozen=True)
 class LoadFromConnector(Command):
@@ -223,6 +229,7 @@ class LoadFromConnector(Command):
     A project keeps the data as read, so it opens with the same numbers whatever the provider holds by then; File →
     Refresh data… reads it again.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("data-connectors",)
 

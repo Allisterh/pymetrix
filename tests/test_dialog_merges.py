@@ -77,7 +77,7 @@ def test_probability_forecasts_from_series_as_binary_forecast_scores_did():
     pd.testing.assert_frame_equal(got, s["scores"].to_frame())
     assert EvaluateProbabilityForecasts(source="series", probabilities="nope", outcomes="event").validate(s) == [
         "data has no series 'nope'"]
-    assert EvaluateProbabilityForecasts("").source == "a backtest"  # steps saved before score a backtest
+    assert EvaluateProbabilityForecasts(backtest="").source == "a backtest"  # steps saved before score a backtest
     assert from_json(to_json(merged)) == merged
 
 
@@ -184,11 +184,11 @@ def test_combine_forecasts_dialog_has_a_publication_lag_for_nowcasts():
     assert CombineForecasts.inactive_fields({"backtests": "a, b"}, s) == set()
     s.objects["a_bt"] = s["a"].as_backtest()  # a backtest made from a nowcast backtest has days as origins too
     assert CombineForecasts.inactive_fields({"backtests": "a_bt, p"}, s) == set()
-    assert "publication_lag" not in CombineForecasts("a, b", "inverse_mse", min_history=2).to_call(s).to_code()
-    s.run(CombineForecasts("a, b", "inverse_mse", min_history=2, name="lagged", publication_lag=2))
+    assert "publication_lag" not in CombineForecasts("a, b", method="inverse_mse", min_history=2).to_call(s).to_code()
+    s.run(CombineForecasts("a, b", method="inverse_mse", min_history=2, name="lagged", publication_lag=2))
     code = s.history[-1].code
     assert "publication_lag=2" in code and s["lagged"].provenance.spec["publication lag"] == 2
-    want = combine_forecasts({"a": s["a"].as_backtest(), "b": s["b"].as_backtest()}, "inverse_mse", min_history=2, publication_lag=2)
+    want = combine_forecasts({"a": s["a"].as_backtest(), "b": s["b"].as_backtest()}, method="inverse_mse", min_history=2, publication_lag=2)
     pd.testing.assert_frame_equal(s["lagged"].weights, want.weights)
     ns = {"a": s["a"], "b": s["b"]}
     exec("from pymetrix import *\n" + code, ns)

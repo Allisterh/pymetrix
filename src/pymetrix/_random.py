@@ -40,6 +40,7 @@ from typing import Any
 import numpy as np
 
 from .errors import SpecificationError
+from ._maturity import maturity
 
 __all__ = ["GENERATORS", "generator", "get_random_generator", "random_generator", "seed_sequence", "set_random_generator"]
 
@@ -71,11 +72,13 @@ def _initial() -> str:
 _CURRENT = _initial()
 
 
+@maturity("beta")
 def get_random_generator() -> str:
     """The bit generator pymetrix draws with: ``"pcg64"`` (the default), ``"mt19937"``, ``"philox"`` or ``"sfc64"``."""
     return _CURRENT
 
 
+@maturity("beta")
 def set_random_generator(name: str) -> str:
     """Choose the bit generator for every random draw pymetrix makes from now on; returns the previous one.
 
@@ -87,6 +90,7 @@ def set_random_generator(name: str) -> str:
     return previous
 
 
+@maturity("beta")
 @contextlib.contextmanager
 def random_generator(name: str) -> Iterator[str]:
     """Use another bit generator inside the block, then go back to the one before."""
@@ -97,6 +101,7 @@ def random_generator(name: str) -> Iterator[str]:
         set_random_generator(previous)
 
 
+# public as pymetrix.extension.random_number_generator (supported: keep its parameters)
 def generator(seed: Any = None, name: str | None = None) -> np.random.Generator:
     """A NumPy ``Generator`` from ``seed`` (an integer, a sequence of them, a ``SeedSequence`` or None), with the bit
     generator chosen by ``set_random_generator`` (or ``name``). A Generator is returned as it is. With the default
@@ -111,6 +116,7 @@ def generator(seed: Any = None, name: str | None = None) -> np.random.Generator:
     return np.random.Generator(GENERATORS[key](seed))
 
 
+# public as pymetrix.extension.seed_sequence (provisional: may change in a minor version)
 def seed_sequence(seed: Any = None) -> np.random.SeedSequence:
     """The ``SeedSequence`` that independent streams (chains, particle blocks, replications) are spawned from; each
     child becomes a Generator through ``generator(child)``, so the chosen bit generator applies to every stream."""

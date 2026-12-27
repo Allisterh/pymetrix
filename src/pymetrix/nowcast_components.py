@@ -78,6 +78,8 @@ import pandas as pd
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from typing import ClassVar
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -428,6 +430,7 @@ def _correlation(spec: ComponentBridge, fits: Mapping[str, Any]) -> tuple[pd.Dat
 # the specification
 
 
+@positional()
 @dataclass(frozen=True)
 class ComponentBridge:
     """An aggregate nowcast built from its components' nowcasts, aggregated as the national accounts do (GDPNow style).
@@ -442,6 +445,7 @@ class ComponentBridge:
     pair, a matrix, a frame of historical errors by component, or a ``NowcastBacktest`` of a component bridge.
     ``name``: the aggregate's name. See the module's docstring for the formulas and their approximation errors.
     """
+    maturity: ClassVar[str] = "beta"
 
     components: Mapping[str, Any]
     levels: Mapping[str, str]
@@ -670,7 +674,7 @@ class FittedComponentBridge:
         from ._api import check_coverage
 
         check_coverage(coverage)
-        return self.nowcast_components(low, high, through, coverage).density()
+        return self.nowcast_components(low, high, through=through, coverage=coverage).density()
 
     def table(self) -> pd.DataFrame:
         """Each component: its model, its level series (and deflator) and the standard deviation of its in-sample errors."""

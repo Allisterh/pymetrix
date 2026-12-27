@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 from ..forms import build
 from ..plugins import registry
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -17,6 +18,7 @@ def _names(text: str) -> list[str]:
     return [s.strip() for s in text.split(",") if s.strip()]
 
 
+@positional()
 @command(menu="Estimate/System of equations...")
 @dataclass(frozen=True)
 class FitSystem(Command):
@@ -35,6 +37,7 @@ class FitSystem(Command):
     Compare 2SLS and 3SLS estimates as an informal check. Each equation must be identified: at least as many
     instruments as endogenous regressors on its right-hand side.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("systems",)
 
@@ -55,8 +58,8 @@ class FitSystem(Command):
     def _system(self, session: Session) -> Any:
         from ..systems import System
 
-        return System([session[n] for n in _names(self.equations)], tuple(_names(self.instruments)),
-                      tuple(_names(self.endogenous)), self.restrictions)
+        return System([session[n] for n in _names(self.equations)], instruments=tuple(_names(self.instruments)),
+                      endogenous=tuple(_names(self.endogenous)), restrictions=self.restrictions)
 
     def _span(self) -> tuple[str | None, str | None] | None:
         return (self.start or None, self.end or None) if self.start or self.end else None

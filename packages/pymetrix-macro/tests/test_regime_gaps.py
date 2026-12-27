@@ -110,9 +110,9 @@ def test_the_solve_dialog_takes_a_surprise_regime_with_perfect_foresight():
     from pymetrix.commands.builtin import DefineEquation, SolveModel
 
     s = Session()
-    s.run(DefineEquation("y ~ y[+1] - s*(i - pi[+1]) + ey", "s", name="eq_is"))
-    s.run(DefineEquation("pi ~ b*pi[+1] + k*y + epi", "b, k", name="eq_pc"))
-    s.run(DefineEquation("i ~ r*i[-1] + (1-r)*(phi*pi + 0.5*y) + ei", "r, phi", name="eq_tr"))
+    s.run(DefineEquation("y ~ y[+1] - s*(i - pi[+1]) + ey", params="s", name="eq_is"))
+    s.run(DefineEquation("pi ~ b*pi[+1] + k*y + epi", params="b, k", name="eq_pc"))
+    s.run(DefineEquation("i ~ r*i[-1] + (1-r)*(phi*pi + 0.5*y) + ei", params="r, phi", name="eq_tr"))
     s.objects["data"] = _nk_data("2044Q4")
     cmd = SolveModel("eq_is, eq_pc, eq_tr", "2025Q1", "2044Q4", solver="perfect_foresight", solver_settings="terminal='steady_state'",
                      params="s=1, b=0.99, k=0.1, r=0.8, phi=1.5", regimes="2026Q1 surprise: phi=2.5")
@@ -231,12 +231,12 @@ def test_the_occbin_filter_with_a_surprise_regime_is_the_regime_filter_when_noth
     idx = pd.period_range("1980Q1", periods=60, freq="Q", name="time")
     data = Dataset.from_frame(pd.DataFrame(rng.normal(0, 0.3, (60, 3)), index=idx, columns=COLS))
     regimes = [Regime("1985Q1", {"phi_pi": 2.5}, expected=False, name="hawk"), Regime("1990Q1", {"phi_y": 0.1}, name="soft")]
-    result = occbin_filter(far, data, noisy, regimes=regimes)
-    linear = regime_filter(far.model, data, regimes, measurement=noisy, shock_sd=far.shock_sd, shocks=far.shocks)
+    result = occbin_filter(far, data, measurement=noisy, regimes=regimes)
+    linear = regime_filter(far.model, data, regimes=regimes, measurement=noisy, shock_sd=far.shock_sd, shocks=far.shocks)
     assert not result.binding.to_numpy().any()
     assert result.loglike == pytest.approx(linear.loglike, rel=1e-9)
     assert np.max(np.abs(result.smoothed.frame[COLS].to_numpy() - linear.smoothed.frame[COLS].to_numpy())) < 1e-8
-    expected = regime_filter(far.model, data, [Regime("1985Q1", {"phi_pi": 2.5}), regimes[1]], measurement=noisy,
+    expected = regime_filter(far.model, data, regimes=[Regime("1985Q1", {"phi_pi": 2.5}), regimes[1]], measurement=noisy,
                              shock_sd=far.shock_sd, shocks=far.shocks)
     assert abs(expected.loglike - linear.loglike) > 1e-6
 
@@ -268,22 +268,22 @@ def test_identification_with_regimes_equal_to_the_base_is_the_identification_wit
     assert np.array_equal(a.sensitivity, b.sensitivity) and np.array_equal(a.collinearity, b.collinearity)
     ea, eb = plain.identification(elasticity=True), same.identification(elasticity=True)
     assert np.array_equal(ea.jacobian, eb.jacobian)
-    m, mr = nk.identification(["kappa", "phi_pi"]), nk.identification(["kappa", "phi_pi"], regimes="2000Q1: phi_y=0.5",
+    m, mr = nk.identification(params=["kappa", "phi_pi"]), nk.identification(params=["kappa", "phi_pi"], regimes="2000Q1: phi_y=0.5",
                                                                         span=("1990Q1", "2019Q4"))
     assert np.array_equal(m.jacobian, mr.jacobian)
 
 
 def test_a_regime_parameter_is_identified_only_when_its_regime_is_in_the_sample(nk):
     span = ("1990Q1", "2019Q4")
-    never = nk.identification(["kappa", "phi_pi", "phi_pi@late"], regimes=[Regime("2030Q1", {"phi_pi": 2.5}, name="late")], span=span)
+    never = nk.identification(params=["kappa", "phi_pi", "phi_pi@late"], regimes=[Regime("2030Q1", {"phi_pi": 2.5}, name="late")], span=span)
     assert "phi_pi@late" in never.problems and not never.identified
     assert never.sensitivity[2] < 1e-8 * np.max(never.sensitivity) and "kappa" not in never.problems
-    inside = nk.identification(["kappa", "phi_pi", "phi_pi@late"], regimes=[Regime("2005Q1", {"phi_pi": 2.5}, name="late")], span=span)
+    inside = nk.identification(params=["kappa", "phi_pi", "phi_pi@late"], regimes=[Regime("2005Q1", {"phi_pi": 2.5}, name="late")], span=span)
     assert inside.identified and not inside.problems and inside.sensitivity[2] > 1e-3
-    assert nk.identification(["kappa", "phi_pi", "phi_pi@late"], regimes=[Regime("2005Q1", {"phi_pi": 2.5}, name="late")], span=span,
+    assert nk.identification(params=["kappa", "phi_pi", "phi_pi@late"], regimes=[Regime("2005Q1", {"phi_pi": 2.5}, name="late")], span=span,
                              elasticity=True).identified
     with pytest.raises(Exception, match="span"):
-        nk.model.identification(nk.measurement, ["kappa"], nk.shocks, nk.shock_sd, regimes="2005Q1: phi_pi=2")
+        nk.model.identification(nk.measurement, params=["kappa"], shocks=nk.shocks, shock_sd=nk.shock_sd, regimes="2005Q1: phi_pi=2")
 
 
 def test_moments_through_a_permanent_regime_settle_at_the_regimes_own(nk):
@@ -294,7 +294,7 @@ def test_moments_through_a_permanent_regime_settle_at_the_regimes_own(nk):
     periods = pd.period_range("1990Q1", periods=160, freq="Q")
     stacked = regime_moments(sol, system, [Regime("1992Q3", {"phi_pi": 2.5, "rho": 0.6})], periods, lags=2)
     own = nk.model.with_parameters({"phi_pi": 2.5, "rho": 0.6}).linearize(nk.steady_state(), shocks=nk.shocks).solve()
-    target = moments(own.system(nk.measurement, nk.shock_sd), 2)
+    target = moments(own.system(nk.measurement, shock_sd=nk.shock_sd), 2)
     assert np.max(np.abs(stacked[-len(target):] * np.sqrt(len(periods)) - target)) < 1e-8 * max(1.0, np.max(np.abs(target)))
     first = moments(system, 2)
     assert np.max(np.abs(stacked[:3] * np.sqrt(len(periods)) - first[:3])) < 1e-10  # the means, before anything changes
@@ -311,7 +311,7 @@ def test_a_fit_with_regimes_is_checked_as_the_model_and_by_the_dialog(nk):
     ident = fit.identification()
     assert ident.identified
     at = fit.params.as_dict()
-    model = nk.identification(["kappa", "phi_pi", "phi_pi@post"], at=at, regimes=regimes, span=("1990Q1", "2019Q4"))
+    model = nk.identification(params=["kappa", "phi_pi", "phi_pi@post"], at=at, regimes=regimes, span=("1990Q1", "2019Q4"))
     assert np.allclose(ident.jacobian, model.jacobian, rtol=1e-5, atol=1e-8)
     s = Session()
     s.objects["fit"] = fit

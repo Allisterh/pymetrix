@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .forecasting import _LINEX, _LOSS, _NOWCAST_HORIZON, _TAU, _backtest_ref, _backtests, _names, _outturn_problems
 from .registry import Command, Widget, command, renamed_fields
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -16,6 +17,7 @@ if TYPE_CHECKING:
 _TOPICS: tuple[str, ...] = ("forecast-workflow",)
 
 
+@positional()
 @command(menu="Forecast/Superior predictive ability...")
 @dataclass(frozen=True)
 class SuperiorPredictiveAbility(Command):
@@ -98,6 +100,7 @@ class SuperiorPredictiveAbility(Command):
 renamed_fields("pymetrix:superior_predictive_ability", 1, reps="draws")
 
 
+@positional()
 @command(menu=None)  # Forecast → Binary forecast scores… until 0.1.0a30: Evaluate probability forecasts…, From: series
 @dataclass(frozen=True)
 class BinaryForecastScores(Command):
@@ -161,6 +164,7 @@ class BinaryForecastScores(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Evaluate probability forecasts...")
 @dataclass(frozen=True)
 class EvaluateProbabilityForecasts(Command):
@@ -244,7 +248,7 @@ class EvaluateProbabilityForecasts(Command):
         if problems:
             return problems
         try:
-            session[self.backtest].probability_evaluation(self.variable or None, self.horizon, self.threshold, self.bins)
+            session[self.backtest].probability_evaluation(self.variable or None, horizon=self.horizon, threshold=self.threshold, bins=self.bins)
         except Exception as exc:  # noqa: BLE001 - said in the dialog: not a probability backtest, no such horizon
             return [str(exc)]
         return []
@@ -271,6 +275,7 @@ _INTERVALS = {"the whole unit interval": (0.0, 1.0), "the lower tail (0 to 0.25)
               "the centre (0.25 to 0.75)": (0.25, 0.75), "the upper tail (0.75 to 1)": (0.75, 1.0)}
 
 
+@positional()
 @command(menu="Forecast/Density calibration tests...")
 @dataclass(frozen=True)
 class DensityCalibration(Command):
@@ -368,6 +373,7 @@ class DensityCalibration(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Quantile hit tests...")
 @dataclass(frozen=True)
 class QuantileHitTests(Command):
@@ -447,6 +453,7 @@ class QuantileHitTests(Command):
 _EW_TOPICS: tuple[str, ...] = ("early-warning-signals", "forecast-workflow")
 
 
+@positional()
 @command(menu="Forecast/Evaluate early-warning signals...")
 @dataclass(frozen=True)
 class EvaluateEarlyWarning(Command):

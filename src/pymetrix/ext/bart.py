@@ -36,6 +36,8 @@ from ..errors import SpecificationError
 from ..forms import Widget
 from ..plugins import PluginInfo, register
 from .sklearn import _FOLDS, FittedLearner, _learn
+from .._maturity import maturity
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -165,6 +167,7 @@ def __getattr__(name: str) -> Any:
         return _wrapper()
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
+@positional()
 @dataclass(frozen=True)
 class BART:
     """Bayesian additive regression trees: a sum of many small trees, each kept weak by its prior, with a posterior from Markov chain Monte Carlo.
@@ -233,6 +236,8 @@ class BART:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@maturity("experimental")
+@positional(2)
 def posterior_draws(fit: FittedLearner, data: Dataset | None = None, span: Any = None, predictive: bool = False, seed: int = 0) -> pd.DataFrame:
     """The posterior draws of a BART fit's regression function (periods x draws) over its sample, or over ``span`` of
     ``data`` (periods whose regressors are all observed; static predictions of the left-hand side). With

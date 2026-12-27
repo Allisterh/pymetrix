@@ -32,6 +32,7 @@ from ._api import api, renamed_arguments, renamed_call
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -126,6 +127,7 @@ class KernelDensity:
         return f"<KernelDensity {self.variable}: bandwidth {self.bandwidth:.4g} ({self.rule})>"
 
 
+@maturity("beta")
 @api("pymetrix:kde")
 def kde(data: Dataset, variable: str, bandwidth: float | Literal["silverman", "scott", "cv"] = "silverman",
         kernel: Literal["gaussian", "epanechnikov"] = "gaussian", points: int = 256, cut: float = 3.0, span: Any = None) -> KernelDensity:
@@ -338,6 +340,7 @@ def _regression(frame: pd.DataFrame, y_name: str, x_names: Sequence[str], kind: 
                             _r2(y, m), rule, X, y)
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
 @api("pymetrix:kernel_regression", version=2)
 def kernel_regression(data: Dataset, outcome: str, regressors: Sequence[str], kind: Literal["ll", "lc"] = "ll",
@@ -365,6 +368,7 @@ def _with_regression_provenance(out: KernelRegression, data: Dataset, names: lis
     return replace(out, provenance=prov)
 
 
+@maturity("beta")
 @api("pymetrix:nonparametric_autoregression")
 def nonparametric_autoregression(data: Dataset, variable: str, lags: int = 1, kind: Literal["ll", "lc"] = "ll",
                                  bandwidth: Any = "cv", span: Any = None) -> KernelRegression:
@@ -436,6 +440,7 @@ class PartiallyLinear:
         return f"<PartiallyLinear {self.y_name}: {dict(zip(self.linear, np.round(self.params, 4)))}>"
 
 
+@maturity("beta")
 @api("pymetrix:partially_linear")
 def partially_linear(data: Dataset, y: str, linear: Sequence[str], nonparametric: Sequence[str], bandwidth: Any = "cv",
                      span: Any = None) -> PartiallyLinear:
@@ -623,6 +628,7 @@ def _semi_fit(r: np.ndarray, index: pd.Index, bandwidth: Any, rounds: int) -> tu
     return theta, qml_theta, qml_cov, density, float(ll)
 
 
+@maturity("beta")
 @api("pymetrix:semiparametric_garch")
 def semiparametric_garch(data: Dataset, variable: str, bandwidth: Any = "silverman", rounds: int = 2, draws: int = 0,
                          seed: int = 0, span: Any = None) -> SemiparametricGARCH:

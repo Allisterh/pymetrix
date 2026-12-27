@@ -17,6 +17,7 @@ from ..plugins import register
 
 
 from ..errors import ModelError  # noqa: E402,F401 (defined in pymetrix.errors; imported from here too)
+from .._positional import positional
 
 
 class PeriodSystem(Protocol):
@@ -95,6 +96,7 @@ def _check_convergence(test: str) -> None:
         raise ModelError(f"convergence is 'residual', 'step' or 'both', not {test!r}")
 
 
+@positional()
 @dataclass(frozen=True)
 class Newton:
     """Newton's method with the analytic Jacobian; solves all equations jointly.
@@ -110,6 +112,7 @@ class Newton:
     Jacobian is evaluated and factorised once and kept while each step cuts the largest residual at least to a
     quarter, and evaluated again when convergence slows; for models whose Jacobian is costly to evaluate.
     """
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Newton"
     topics: ClassVar[tuple[str, ...]] = ('model-solution',)
@@ -223,6 +226,7 @@ def _armijo(system: PeriodSystem, x: np.ndarray, dx: np.ndarray, F: np.ndarray) 
     return None
 
 
+@positional()
 @dataclass(frozen=True)
 class GaussSeidel:
     """Update each equation's own variable in turn. Cannot handle target/free swaps.
@@ -235,6 +239,7 @@ class GaussSeidel:
     ``|x_new - x_old| / (1 + |x_old|)``, is below the tolerance, whatever the equations' units (``"both"`` requires
     both tests).
     """
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Gauss-Seidel"
     topics: ClassVar[tuple[str, ...]] = ('model-solution',)
@@ -287,6 +292,7 @@ def describe(solver: Any) -> str:
         return type(solver).__name__
 
 
+@positional()
 @dataclass(frozen=True, init=False)
 class Fallback:
     """Period-by-period solvers tried in order: a period the first cannot solve is solved again by the next, from the
@@ -297,6 +303,7 @@ class Fallback:
     that solved each period (its ``solver`` column) and counts every attempt's iterations; when all fail, the error
     lists each attempt with its worst equation. With ``ordering="blocks"`` the solvers are tried block by block.
     """
+    maturity: ClassVar[str] = "beta"
 
     code_positional: ClassVar[int] = 1  # generated code gives the solvers by position: Fallback([GaussSeidel(), Newton()])
     label: ClassVar[str] = "Fallback"
@@ -367,6 +374,7 @@ def _last_worst(system: PeriodSystem) -> tuple[float, str]:
     return (float("nan") if residual is None else residual), equation or ""
 
 
+@positional()
 @dataclass(frozen=True)
 class PerfectForesight:
     """Models with expectations (leads such as x[+1]): every period solved at once (stacked-time Newton).
@@ -376,6 +384,7 @@ class PerfectForesight:
     simulated value (constant), the data, or the steady state. Simulate well past the periods of interest
     so the terminal condition matters little.
     """
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Perfect foresight"
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "model-solution")
@@ -390,6 +399,7 @@ class PerfectForesight:
         raise ModelError("perfect foresight solves all periods together; use it through Model.solve")
 
 
+@positional()
 @dataclass(frozen=True)
 class FirstOrder:
     """Models with expectations, approximated to first order around the steady state (linearised and solved by QZ).
@@ -398,6 +408,7 @@ class FirstOrder:
     period) unless the scenario names them ``unanticipated``; targets can be held with free shocks (exogenize and
     endogenize). Exact for linear models; for nonlinear ones, accurate near the steady state.
     """
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "First order (linearised)"
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "model-solution")

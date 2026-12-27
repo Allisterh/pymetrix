@@ -63,3 +63,41 @@ def test_a_column_widened_by_hand_still_moves_the_frame(fits):
     grid.horizontalHeader().resizeSection(1, grid.columnWidth(1) + 40)
     _app().processEvents()
     assert len(fits) > before and grid.maximumWidth() == width + 40
+
+
+def test_a_heatmap_table_draws_its_group_lines():
+    """A table's separators (a heatmap's groups) are drawn above their rows, in its own order; sorted, none is."""
+    from PySide6.QtGui import QImage
+
+    from pymetrix.output import Table
+    from pymetrix.ui.qt import _fill_grid, _qt
+    from pymetrix.ui.table_model import FrameGrid
+
+    _app()
+    table = Table(["v"], [[float(r)] for r in range(6)], index=[f"r{r}" for r in range(6)], separators=(2, 4))
+    grid = FrameGrid()
+    _fill_grid(_qt(), grid, table.to_frame(), table)
+    grid.resize(300, 300)
+    grid.show()
+    _app().processEvents()
+    model = grid.model()
+    assert model.ruled_rows() == [2, 4]
+
+    def dark_rows() -> set[int]:  # rows of the viewport with a line drawn across it
+        image = QImage(grid.viewport().size(), QImage.Format.Format_RGB32)
+        image.fill(grid.palette().color(grid.palette().ColorRole.Base))
+        grid.viewport().render(image)
+        x = grid.viewport().width() // 2
+        text = grid.palette().color(grid.palette().ColorRole.Text).rgb()
+        return {y for y in range(image.height()) if image.pixel(x, y) == text}
+
+    drawn = dark_rows()
+    for row in (2, 4):
+        assert grid.rowViewportPosition(row) in drawn
+    assert grid.rowViewportPosition(3) not in drawn
+    model.set_order([5, 4, 3, 2, 1, 0])  # sorted: the groups are no longer together
+    _app().processEvents()
+    assert model.ruled_rows() == [] and not {grid.rowViewportPosition(r) for r in (2, 4)} & dark_rows()
+    plain = FrameGrid()
+    _fill_grid(_qt(), plain, table.to_frame(), Table(["v"], [[1.0]], index=["a"]))
+    assert plain.model().ruled_rows() == []

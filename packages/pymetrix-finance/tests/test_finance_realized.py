@@ -77,7 +77,7 @@ def daily_dataset(frame):
 def test_har_against_least_squares_and_its_forecasts():
     data, _, _ = _intraday(days=400, seed=7)
     daily = realized_measures(data, "r")
-    fit = har(daily, "rv")
+    fit = har(daily, series="rv")
     rv = daily["rv"].to_numpy()
     X = np.column_stack([np.ones(len(rv)), rv, pd.Series(rv).rolling(5).mean(), pd.Series(rv).rolling(22).mean()])[21:-1]
     b = np.linalg.lstsq(X, rv[22:], rcond=None)[0]
@@ -89,7 +89,7 @@ def test_har_against_least_squares_and_its_forecasts():
     from pymetrix_finance.risk import normal
 
     assert fit.value_at_risk(0.99)["var"] == pytest.approx(normal(0.0, np.sqrt(hist[-3]), 0.01)[0])
-    logfit = har(daily, "rv", log=True)
+    logfit = har(daily, series="rv", log=True)
     lb = np.linalg.lstsq(np.column_stack([np.ones(len(rv)), np.log(rv), pd.Series(np.log(rv)).rolling(5).mean(),
                                           pd.Series(np.log(rv)).rolling(22).mean()])[21:-1], np.log(rv[22:]), rcond=None)[0]
     assert logfit.params.to_numpy() == pytest.approx(lb, rel=1e-8)

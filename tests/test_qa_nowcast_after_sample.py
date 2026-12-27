@@ -126,7 +126,7 @@ def test_component_bridge(data):
 @pytest.mark.parametrize("model", ["bridge", "factor"])
 def test_targeted_predictors(data, model):
     q, m, low, tq, tm = data
-    spec = TargetedPredictors("gy", ("gr", "gemp", "pmi"), threshold=0.0, model=model)
+    spec = TargetedPredictors("gy", candidates=("gr", "gemp", "pmi"), threshold=0.0, model=model)
     got = spec.fit(low, m).nowcast(low, m)
     want = spec.fit(tq, tm).nowcast(tq, tm)
     assert list(got.index) == [Q1]

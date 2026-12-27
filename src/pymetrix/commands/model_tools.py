@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -19,6 +20,7 @@ def _names(text: str) -> list[str]:
     return [s.strip() for s in text.split(",") if s.strip()]
 
 
+# public as pymetrix.extension.dialog_model (provisional: may change in a minor version)
 def _model(equations: str, params: str) -> Any:
     """The model of the equations a dialog names, with parameter values typed in it (``Model([fc, fi], params=...)``)."""
     from .builtin import _model_fields
@@ -26,11 +28,13 @@ def _model(equations: str, params: str) -> Any:
     return _model_fields(equations, params)
 
 
+# public as pymetrix.extension.dialog_missing (provisional: may change in a minor version)
 def _missing(session: Session, *names: str) -> list[str]:
     """A dialog's problems: "no object named ..." for each name given that the session does not have."""
     return [f"no object named {n!r}" for n in names if n and n not in session.objects]
 
 
+@positional()
 @command(menu="Model/Shock decomposition...")
 @dataclass(frozen=True)
 class ShockDecomposition(Command):
@@ -50,6 +54,7 @@ class ShockDecomposition(Command):
     constants a part of their own ("regimes"). With correlated shocks, the parts are of the shocks orthogonalised by
     Cholesky in the model's order, as impulse responses are.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "state-space")
 
@@ -85,11 +90,12 @@ class ShockDecomposition(Command):
         return self.to_call(session).run(session)
 
     def to_code(self) -> str:
-        args = ([repr(self.start)] if self.start != "first" else []) + ([f"occbin={self.occbin!r}"] if self.occbin is not None else [])
+        args = ([f"start={self.start!r}"] if self.start != "first" else []) + ([f"occbin={self.occbin!r}"] if self.occbin is not None else [])
         return f"{self.name} = {self.source}.decompose({', '.join(args)})"
 
 
 
+@positional()
 @command(menu="Model/Import FRB/US XML file...")
 @dataclass(frozen=True)
 class ImportFRBUS(Command):
@@ -102,6 +108,7 @@ class ImportFRBUS(Command):
     Solve model (its name among the equations), make it track the data with Model > Solution > Add factors, and
     control it with Model > Policy > Optimal control. The package itself is the Fed's and is not shipped with pymetrix.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("model-solution",)
 
@@ -129,6 +136,7 @@ class ImportFRBUS(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Model/Import EViews state-space object...", id="pymetrix:import_eviews_sspace")
 @dataclass(frozen=True)
 class ImportEViewsStateSpace(Command):
@@ -141,6 +149,7 @@ class ImportEViewsStateSpace(Command):
     or given here. What does not map is refused with its line and column: covariances of errors, variances not of
     that form, terms mixing data and states, data in state equations, and EViews's programming language.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ("state-space",)
 
@@ -176,6 +185,7 @@ class ImportEViewsStateSpace(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Model/Add factors...")
 @dataclass(frozen=True)
 class AddFactors(Command):
@@ -188,6 +198,7 @@ class AddFactors(Command):
     (Model > Solution > Solve model, Advanced, Error draws: The data's residuals). Every variable of the model needs
     values in the span; an equation's add factor is missing where its lags reach before the data.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("model-solution",)
 

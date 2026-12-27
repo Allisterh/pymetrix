@@ -13,8 +13,10 @@ from ..errors import SpecificationError
 from ..estimation import FittedEquation
 from ..output import Table
 from .base import TestResult
+from .._maturity import maturity
 
 
+@maturity("stable")
 @api("pymetrix:compare")
 def compare(*fits: FittedEquation, test: Literal["lr", "hausman"] | None = None, sigma: str = "efficient") -> Table | TestResult:
     """Without ``test``: a table of fit statistics. ``test="lr"``: nested likelihood ratio.

@@ -43,7 +43,7 @@ def _run(existing: bool) -> tuple[Session, dict]:
     s.objects.update(low=low, data=high)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        s.run(Disaggregate("y ~ ip", "low", "data", method="denton"))
+        s.run(Disaggregate("y ~ ip", "low", high="data", method="denton"))
         ns = {"low": low, "data": high}
         exec(s.script(), ns)  # the script replays the same
     return s, ns

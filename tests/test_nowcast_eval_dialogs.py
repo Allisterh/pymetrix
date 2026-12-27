@@ -56,7 +56,7 @@ def vintages(data):
 def _session(q, m, **objects):
     s = Session()
     s.objects.update(quarterly=q, monthly=m, **objects)
-    s.run(FitBridge("gy ~ gr + pmi", "quarterly", "monthly"))
+    s.run(FitBridge("gy ~ gr + pmi", "quarterly", high="monthly"))
     return s
 
 
@@ -122,7 +122,7 @@ def test_backtest_with_weekly_data(data):
     weekly = _weekly()
     joined = join_monthly(m, weekly_to_monthly(weekly))
     s = _session(q, m, weekly=weekly, joined=joined)
-    s.run(FitBridge("gy ~ gr + claims", "quarterly", "joined", name="wbridge"))
+    s.run(FitBridge("gy ~ gr + claims", "quarterly", high="joined", name="wbridge"))
     bt = BacktestNowcasts("wbridge", "gy", "2024Q3", "2024Q4", low="quarterly", high="monthly", weekly="weekly", **SHORT)
     assert bt.validate(s) == []
     assert bt.to_code().endswith("weekly=weekly)")

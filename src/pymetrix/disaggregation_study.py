@@ -50,6 +50,8 @@ import pandas as pd
 from ._api import api
 from .errors import NotFoundError, NotSupportedError, PyMetrixError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -262,6 +264,7 @@ def overlap_warnings(model: Any, data: Dataset, limit: int = 6) -> tuple[str, ..
     return tuple(lines)
 
 
+@maturity("beta")
 @api("pymetrix:indicator_overlap")
 def indicator_overlap(model: Any, data: Dataset) -> Table:
     """Whether ``model``'s regressors share how its series were built: a row per overlap between the dependent
@@ -329,6 +332,7 @@ def _turns(g: np.ndarray) -> np.ndarray:
     return np.flatnonzero((s[1:] * s[:-1]) < 0) + 1
 
 
+@maturity("beta")
 def disaggregation_metrics(estimate: Any, actual: Any, *, status: Any = None, intervals: pd.DataFrame | None = None,
                            C: np.ndarray | None = None, low: np.ndarray | None = None, indicator: Any = None,
                            season: int = 4, revision: Any = None) -> tuple[pd.Series, list[str]]:
@@ -421,6 +425,7 @@ def disaggregation_metrics(estimate: Any, actual: Any, *, status: Any = None, in
 # pseudo-disaggregation
 
 
+@positional()
 @dataclass(frozen=True)
 class Scarcity:
     """What the methods are given in a scenario. ``years``: only the last ``years`` low-frequency values (and the
@@ -429,6 +434,7 @@ class Scarcity:
     drawn afresh in each replication. ``withhold``: the last ``withhold`` low-frequency values are kept from the
     methods, so their periods are extrapolated (forecast errors), and the revision once they are known is scored.
     ``name``: the scenario's label (by default, from its settings)."""
+    maturity: ClassVar[str] = "beta"
 
     years: int | None = None
     noise: float = 0.0
@@ -473,6 +479,7 @@ class DisaggregationStudy:
     """A pseudo-disaggregation experiment (``pseudo_disaggregation``): ``results`` has a row per method, scenario and
     replication and a column per statistic (``METRICS``); ``fits`` the fits, keyed (method, scenario, replication);
     ``actual`` the withheld high-frequency series."""
+    maturity: ClassVar[str] = "beta"
 
     variable: str
     actual: pd.Series
@@ -700,6 +707,7 @@ def _methods(methods: Any) -> list[Any]:
     return items
 
 
+@maturity("beta")
 @api("pymetrix:pseudo_disaggregation")
 def pseudo_disaggregation(data: Dataset, methods: Any, to: str = "Y", *, scenarios: Any = None, replications: int = 1,
                           conversion: str | None = None, coverage: float = 0.9, seed: int | None = 0) -> DisaggregationStudy:
@@ -863,6 +871,7 @@ class PathSensitivity:
     draw, a column per statistic), ``se`` (their standard errors, when the estimator reports them), ``point`` (the
     estimate on the point path), and ``inference``: ``"multiple imputation"`` (Rubin's rules apply: ``combined``) or
     ``"sensitivity analysis"`` (they do not, and ``reason`` says why)."""
+    maturity: ClassVar[str] = "beta"
 
     names: tuple[str, ...]
     estimates: np.ndarray

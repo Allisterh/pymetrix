@@ -34,7 +34,7 @@ def test_a_working_set_limits_the_series_offered(wide, tmp_path):
     assert shown == [f"gdp_{k:03d}" for k in range(10)] + ["u_001"]
     assert s.choices(field, {"data": "data"}) == shown  # every series list: the working set's
     assert len(s.choices(field, {"data": "data"}, scoped=False)) == 400  # Show all
-    s.run(SelectSeries("cpi_01*", name="prices"))
+    s.run(SelectSeries(series="cpi_01*", name="prices"))
     assert s.set_working_set("data", "prices") == [f"cpi_{k:03d}" for k in range(10, 20)]  # or a selection
     with pytest.raises(SpecificationError, match="matches no series"):
         s.set_working_set("data", "nothing_*")

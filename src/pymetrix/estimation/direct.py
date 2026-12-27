@@ -30,12 +30,14 @@ from .._api import api
 from ..errors import DataError, SpecificationError
 from .covariance import Cluster
 from .design import LinearDesign
+from .._maturity import maturity
 
 __all__ = ["ols"]
 
 _NAME = re.compile(r"^[^\W\d]\w*$")
 
 
+@maturity("beta")
 @api("pymetrix:ols")
 def ols(
     y: Any,

@@ -97,7 +97,7 @@ def test_pesaran_timmermann_of_event_forecasts_against_its_formula():
     assert result.details["threshold"] == 0.5 and result.details["share of signs right"] == pytest.approx(0.8)
     table = bt.event_forecasts().to_frame().iloc[0]
     assert table["PT statistic"] == pytest.approx(result.statistic) and table["Kuipers"] == pytest.approx(4 / 6 - 2 / 14)
-    evaluation = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", 1).rows)
+    evaluation = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", horizon=1).rows)
     assert evaluation["Pesaran-Timmermann p-value"] == pytest.approx(result.p_value)
     assert evaluation["Kuipers score"] == pytest.approx(4 / 6 - 2 / 14)
     assert bt.evaluation().to_frame().iloc[0]["events at 0.5 (Pesaran-Timmermann)"] == pytest.approx(result.p_value)
@@ -121,7 +121,7 @@ def test_pesaran_timmermann_is_blank_when_every_forecast_is_the_same():
     table = bt.event_forecasts(threshold=0.95).to_frame().iloc[0]
     assert (table["hits"], table["false alarms"]) == (0, 0) and table["Kuipers"] == 0.0
     assert np.isnan(table["PT statistic"]) and np.isnan(table["PT p-value"])
-    rows = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", 1, threshold=0.95).rows)
+    rows = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", horizon=1, threshold=0.95).rows)
     assert np.isnan(rows["Pesaran-Timmermann p-value"])
 
 
@@ -188,7 +188,7 @@ def test_a_real_backtest_agrees_with_the_stats_functions(probit_bt):
     bt, _ = probit_bt
     one = bt.errors[bt.errors["horizon"] == 1]
     p, y = one["forecast"].to_numpy(float), one["actual"].to_numpy(float)
-    rows = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", 1, threshold=0.4, bins=5).rows)
+    rows = dict((r[0], r[1]) for r in bt.probability_evaluation("rec", horizon=1, threshold=0.4, bins=5).rows)
     assert rows["forecasts"] == len(one) == 55
     assert rows["ROC area"] == pytest.approx(roc_auc(p, y))
     assert rows["Kuipers score"] == pytest.approx(kuipers_score((p >= 0.4).astype(float), y))
@@ -224,9 +224,9 @@ def test_the_dialog_records_replays_and_reopens(tmp_path):
     s.run(FitEquation("x ~ x[-1]", start="1970Q2", end="2005Q4", name="ols"))
     s.run(RunBacktest("probit", "2006Q1", "2019Q3", horizon=2, name="bt"))
     s.run(RunBacktest("ols", "2006Q1", "2010Q4", horizon=1, name="bt_ols"))
-    assert EvaluateProbabilityForecasts("bt_ols").validate(s)  # not a probability backtest: said in the dialog
-    assert EvaluateProbabilityForecasts("nothing").validate(s)
-    step = EvaluateProbabilityForecasts("bt", "rec", horizon=2, threshold=0.4, name="scores")
+    assert EvaluateProbabilityForecasts(backtest="bt_ols").validate(s)  # not a probability backtest: said in the dialog
+    assert EvaluateProbabilityForecasts(backtest="nothing").validate(s)
+    step = EvaluateProbabilityForecasts(backtest="bt", variable="rec", horizon=2, threshold=0.4, name="scores")
     assert step.validate(s) == []
     s.run(step)
     assert s.history[-1].ok

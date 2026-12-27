@@ -9,6 +9,7 @@ from ..forms import build
 from ..plugins import registry
 from ..seasonal import PLUGIN_METHODS as _PLUGIN_METHODS  # in pymetrix-seasonal: a project that used one names it when missing
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -18,6 +19,7 @@ def _names(text: str) -> list[str]:
     return [s.strip() for s in text.split(",") if s.strip()]
 
 
+@positional()
 @command(menu="Data/Seasonal adjustment...")
 @dataclass(frozen=True)
 class SeasonalAdjust(Command):
@@ -92,6 +94,7 @@ class SeasonalAdjust(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Calendar regressors...")
 @dataclass(frozen=True)
 class CalendarRegressors(Command):
@@ -100,6 +103,7 @@ class CalendarRegressors(Command):
     Six trading-day contrasts (td_mon ... td_sat: each weekday's count less Sundays), or one (td_weekdays: weekdays
     less 5/2 of weekend days); easter_w, the share of the w days before Easter in the period; leap_year.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("seasonal-adjustment",)
 

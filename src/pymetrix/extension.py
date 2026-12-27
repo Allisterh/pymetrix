@@ -1,4 +1,4 @@
-"""The extension API (1.23): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
+"""The extension API (1.24): everything a plugin imports from pymetrix, besides the stable modules in ``STABLE``.
 
 A plugin registers its calls, dialogs, results' views, help, report templates, example datasets, workspace, menu and
 panels through this module alone, so pymetrix can change its internals without breaking plugins:
@@ -176,6 +176,25 @@ opens, typed as code or nested in another call, as the core's own exports are; a
 (``Command.writes_files``).
 
     register_writing_call("officialstats:write_sdmx", "path")   # the argument naming the file; or "$receiver"
+
+1.24 adds ``maturity``: ``@maturity("experimental")`` gives a function or a recorded call its tier, as a class declares
+its own with ``maturity: ClassVar[str]`` (docs/design/beta-plan.md, decision 5). The tier is shown by ``help()`` and the
+API pages, and a plugin's public functions carry one as its classes do. ``Provenance`` gains ``maturity``, the tier of
+the code that made a result (``{"tier": "experimental", "of": "pymetrix_finance.tail_dependence"}``): a recorded call
+writes it into its result's provenance, the least mature in the making, so a plugin's results carry it with nothing
+more to do. It also adds ``positional``: a public function takes its leading arguments by position (those without a
+default, and the data and span of a method) and the rest by keyword, warning ``DeprecationWarning`` for one of the
+rest by position until 0.2 makes them keyword-only (docs/design/beta-plan.md, decision 6). A recorded call
+(``@api``) is checked with nothing more to do; ``@positional()`` checks another function, and ``@positional(n)``
+gives either a longer lead, for a specification argument with a default (``copula(data, series, "t")``). And it
+splits the names into ``SUPPORTED`` and ``PROVISIONAL`` (decision 12): a supported name only gains within major 1
+(nothing removed, renamed or changed so that a call written for an earlier minor version breaks), while a provisional
+one, a core feature's internals given a public name for one first-party plugin, may change in a minor version of
+pymetrix, with a CHANGELOG entry. tests/test_extension_api.py pins both, per minor version.
+
+    @maturity("experimental")
+    @api("finance:tail_dependence")
+    def tail_dependence(data, ...): ...
 """
 
 from __future__ import annotations
@@ -269,6 +288,8 @@ _PUBLIC = {
     "TimeVaryingSystem": ("pymetrix.statespace_tv", "TimeVaryingSystem"),  # 1.22: the time-varying state-space engine
     "conversion_for": ("pymetrix.aggregation", "_conversion_for"),  # 1.22: (conversion or None, low, target) -> (conversion, why)
     "register_writing_call": ("pymetrix.calls", "register_writing_call"),  # 1.23: a call that writes a file, held on opening
+    "maturity": ("pymetrix._maturity", "maturity"),  # 1.24: @maturity("beta"), a function's or recorded call's tier
+    "positional": ("pymetrix._positional", "positional"),  # 1.24: @positional(n), the arguments a function takes by position
     "solve_balancing": ("pymetrix.reconciliation", "solve_balancing"),  # a table balanced to row, column and linear totals, moved as little as a criterion says
     "BALANCING_CRITERIA": ("pymetrix.reconciliation", "BALANCING_CRITERIA"),  # the named criteria: "least-squares", "weighted"
     "seasonally_adjust": ("pymetrix.seasonal", "adjust_series"),  # (adjusted, seasonal) of one series, as Dataset.seasonal_adjust computes them
@@ -410,7 +431,30 @@ _PUBLIC = {
     "dynamic_quantile": ("pymetrix.stats.evaluation", "dynamic_quantile"),  # Engle and Manganelli's DQ test -> TestResult
 }
 
-__all__ = ["STABLE", "AIUseNote", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout", "ReportNote", "Workspace", *_PUBLIC]  # noqa: PLE0604 (_PUBLIC is a dict of names)
+# Provisional names (docs/design/beta-plan.md, decision 12): a core feature's internals, given a public name for one
+# first-party plugin (an alias of a private attribute that at most one of them uses, and pymetrix-macro's helpers from
+# pymetrix's private modules). They may change in a minor version of pymetrix, with a CHANGELOG entry; only the
+# first-party plugins, released with the core, should use them. Every other name is supported: within major 1, only
+# additions (tests/test_extension_api.py pins the names and their parameters, per minor version).
+PROVISIONAL = frozenset({
+    "at_optimum", "compiled_kalman_available", "compiled_kalman_kernels", "conversion_for", "described_name",
+    "dialog_assignments", "dialog_bounds", "dialog_missing", "dialog_model", "dialog_model_fields", "dialog_names",
+    "dialog_prior_specs", "dialog_priors", "dialog_regime_problems", "dialog_span", "dialog_values",
+    "eviews_blank_comments", "eviews_statements", "EViewsBinary", "EViewsBrackets", "EViewsCall",
+    "EViewsCoefficient", "EViewsExpressionError", "EViewsName", "EViewsNegative", "EViewsNumber",
+    "fast_derivatives", "fast_static", "figure_notes", "fingerprint", "fit_provenance", "fitted_title", "in_full",
+    "mcmc_adapted", "mcmc_autocovariance", "mcmc_chain", "mcmc_proposal_factor", "mcmc_sparsity", "MCMC_TARGET",
+    "model_path", "model_record", "ModelLayer", "names_in", "notation_given", "parse_eviews_expression",
+    "plan_path", "plan_periods", "plan_state_of", "prepare_model", "provenance_view", "records_forecast",
+    "regimes_within", "render_eviews_expression", "RICCATI_TOL", "run_in_processes", "run_scenarios",
+    "scenario_guarded", "seed_sequence", "solve_plan", "stochastic_errors", "stochastic_fitted", "stochastic_garch",
+    "stochastic_rng", "title_chars", "var_lag_matrices", "var_ma", "VARArrays", "VAREstimate",
+    "walk_eviews_expression"
+})
+
+__all__ = ["STABLE", "SUPPORTED", "PROVISIONAL", "AIUseNote", "AppInterface", "AppPanel", "ExampleDataset", "MenuLayout",  # noqa: PLE0604
+           "ReportNote", "Workspace", *_PUBLIC]  # (_PUBLIC is a dict of names)
+SUPPORTED = frozenset(__all__) - PROVISIONAL
 
 
 def __getattr__(name: str) -> Any:

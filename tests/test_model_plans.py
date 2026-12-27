@@ -43,7 +43,7 @@ def test_a_two_period_hold_resumes_its_equation_on_the_third_and_the_solve_agree
     model, data = _model(), _data()
     before = data.frame.copy()
     scenario = Scenario(hold={"c": {"2021Q1": 1.5, "2021Q2": 1.6}}, free=["z"], partial=True)
-    plan = model.plan(data, SPAN, scenario)
+    plan = model.plan(data, SPAN, scenario=scenario)
     assert isinstance(plan, ModelPlan) and plan.ok and plan.solver == "Newton()"
     assert plan.changes.to_dict("records") == [{"variable": "c", "kind": "hold", "replaces": "cons", "instrument": "z",
                                                 "first": "2021Q1", "last": "2021Q2", "resumes": "2021Q3"}]
@@ -54,7 +54,7 @@ def test_a_two_period_hold_resumes_its_equation_on_the_third_and_the_solve_agree
     assert list(plan.periods["equations"]) == list(plan.periods["unknowns"]) == [2, 2, 2, 2]
     pd.testing.assert_frame_equal(data.frame, before)  # the plan changes nothing
 
-    solved = model.solve(data, SPAN, scenario).frame
+    solved = model.solve(data, SPAN, scenario=scenario).frame
     held = plan.periods.index[plan.periods["held"] == "c"]
     free = plan.periods.index[plan.periods["held"] == ""]
     assert np.allclose(solved.loc[held, "c"], [1.5, 1.6])  # held where the plan says...
@@ -66,7 +66,7 @@ def test_a_two_period_hold_resumes_its_equation_on_the_third_and_the_solve_agree
 
 
 def test_a_fix_drops_its_equation_and_the_plan_says_so():
-    plan = _model().plan(_data(), SPAN, Scenario(fix={"c": {"2021Q2": 1.2}}, partial=True))
+    plan = _model().plan(_data(), SPAN, scenario=Scenario(fix={"c": {"2021Q2": 1.2}}, partial=True))
     row = plan.changes.iloc[0]
     assert (row["kind"], row["replaces"], row["instrument"], row["first"], row["resumes"]) == ("fix", "cons", "", "2021Q2", "2021Q3")
     assert list(plan.periods["equations"]) == [2, 1, 2, 2]
@@ -90,7 +90,7 @@ def test_a_missing_input_is_named_by_variable_and_period_in_the_plan_and_the_sol
 
 def test_a_held_variable_without_a_value_is_a_missing_input():
     with pytest.raises(ModelError) as info:
-        _model().solve(_data({("c", "2021Q1"): np.nan, ("c", "2021Q2"): np.nan}), ("2021Q1", "2021Q2"), Scenario(hold={"c": {"2021Q1": 1.5}}, free=["z"]))
+        _model().solve(_data({("c", "2021Q1"): np.nan, ("c", "2021Q2"): np.nan}), ("2021Q1", "2021Q2"), scenario=Scenario(hold={"c": {"2021Q1": 1.5}}, free=["z"]))
     assert info.value.code == "missing_input"
     assert (info.value.details["variable"], info.value.details["period"], info.value.details["role"]) == ("c", "2021Q2", "held")
     assert info.value.details["periods"] == ["2021Q2"]
@@ -101,13 +101,13 @@ def test_a_hold_whose_instrument_does_not_enter_is_infeasible_before_solving():
     model = Model([Equation("c = 0.5*y + 0.3*c[-1]", name="cons"), Equation("y = c + g + z[-1]", name="gdp")])
     data = _data()
     scenario = Scenario(hold={"c": {"2021Q2": 1.5}}, free=["z"], partial=True)
-    plan = model.plan(data, SPAN, scenario)
+    plan = model.plan(data, SPAN, scenario=scenario)
     [issue] = plan.issues
     assert issue.code == "infeasible_hold"
     assert {k: issue.details[k] for k in ("variable", "instrument", "period", "equation", "reason")} == \
         {"variable": "c", "instrument": "z", "period": "2021Q2", "equation": "cons", "reason": "structural"}
     with pytest.raises(ModelError) as info:
-        model.solve(data, SPAN, scenario)
+        model.solve(data, SPAN, scenario=scenario)
     assert info.value.code == "infeasible_hold" and info.value.details["period"] == "2021Q2"
     assert not hasattr(info.value, "convergence")  # refused before any period was solved
 
@@ -117,9 +117,9 @@ def test_a_target_out_of_the_instruments_reach_is_infeasible_at_its_period():
     index = pd.period_range("2020Q1", periods=12, freq="Q", name="time")
     data = Dataset.from_frame(pd.DataFrame({"s": 1.0, "y": 2.0, "g": 1.0, "u": 0.0}, index=index))
     scenario = Scenario(hold={"s": {"2021Q2": -1.0}}, free=["u"], partial=True)
-    assert model.plan(data, SPAN, scenario).ok  # the instrument enters: only the solve can tell
+    assert model.plan(data, SPAN, scenario=scenario).ok  # the instrument enters: only the solve can tell
     with pytest.raises(ModelError) as info:
-        model.solve(data, SPAN, scenario)
+        model.solve(data, SPAN, scenario=scenario)
     details = info.value.details
     assert info.value.code == "infeasible_hold"
     assert (details["variable"], details["instrument"], details["period"], details["reason"]) == ("s", "u", "2021Q2", "no_solution")
@@ -129,12 +129,12 @@ def test_a_target_out_of_the_instruments_reach_is_infeasible_at_its_period():
 
 def test_a_solver_that_cannot_hold_is_refused_before_solving():
     scenario = Scenario(hold={"c": {"2021Q3": 1.5}}, free=["z"], partial=True)
-    plan = _model().plan(_data(), SPAN, scenario, solver=GaussSeidel())
+    plan = _model().plan(_data(), SPAN, scenario=scenario, solver=GaussSeidel())
     assert plan.codes == ["solver_cannot_hold"] and plan.issues[0].details["period"] == "2021Q3"
     with pytest.raises(ModelError) as info:
         _model().solve(_data(), SPAN, scenario, solver=GaussSeidel())
     assert info.value.code == "solver_cannot_hold" and not hasattr(info.value, "convergence")
-    assert _model().plan(_data(), SPAN, scenario, solver=Fallback(GaussSeidel(), Newton())).ok
+    assert _model().plan(_data(), SPAN, scenario=scenario, solver=Fallback(GaussSeidel(), Newton())).ok
 
 
 def _forward():

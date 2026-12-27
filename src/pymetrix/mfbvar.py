@@ -46,6 +46,8 @@ from ._random import generator as make_rng
 from .bvar import Minnesota, _niw, _prior, _Setup
 from .errors import DataError, SpecificationError
 from .output import Table
+from typing import ClassVar
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -216,6 +218,7 @@ def _setup(Z: np.ndarray, p: int, prior: Minnesota, K: int, psi: np.ndarray | No
     return _Setup(Y, X, _scales(Z, p, prior.scale_lags) if psi is None else psi, ybar, mean, ["const"], p)
 
 
+@positional()
 @dataclass(frozen=True)
 class SteadyStatePrior:
     """Villani's (2009) steady-state prior for a mixed-frequency BVAR: the VAR in deviations from its steady state mu,
@@ -226,6 +229,7 @@ class SteadyStatePrior:
     this is what the data cannot pin down in a short sample; Ankargren, Unosson and Yang (2020) use it for
     mixed-frequency VARs. Sampled by Gibbs: Sigma, then the A's, then mu, each given the others and the completed
     data."""
+    maturity: ClassVar[str] = "beta"
 
     mean: float | Mapping[str, float]
     sd: float | Mapping[str, float] = 1.0
@@ -390,6 +394,7 @@ def _initial(panel: _Panel, quarterly: Sequence[str], low: Dataset | None, month
     return Z
 
 
+@positional()
 @dataclass(frozen=True)
 class MixedFrequencyBVAR:
     """A monthly VAR of ``monthly`` series and monthly versions of the ``quarterly`` ones, under a Minnesota prior,
@@ -406,6 +411,7 @@ class MixedFrequencyBVAR:
     ``aggregation``: "mean" (the low-frequency period's months averaged), "sum" (added: flows such as annual GDP from
     quarterly) or "growth" (Mariano and Murasawa's triangle weights for growth rates); ``draws`` kept after ``burn``;
     ``seed`` for the sampler (the same seed, the same draws)."""
+    maturity: ClassVar[str] = "beta"
 
     monthly: tuple[str, ...]
     quarterly: tuple[str, ...] = ()
@@ -632,7 +638,7 @@ class FittedMixedFrequencyBVAR:
     def nowcast(self, low: Dataset | None = None, high: Dataset | None = None, through: Any = None, variable: str | None = None) -> pd.Series:
         """The posterior predictive mean of each quarter after the variable's last figure (default: the first quarterly
         variable). With data, the parameters' draws are kept and only the months are drawn again."""
-        draws = self.predictive_draws(variable, low, high, through)
+        draws = self.predictive_draws(variable, low, high, through=through)
         return pd.Series(draws.mean(axis=0).to_numpy(float), index=draws.columns, name=self._variable(variable))
 
     @renamed_arguments(level="coverage")
@@ -646,7 +652,7 @@ class FittedMixedFrequencyBVAR:
         check_coverage(coverage)
         from .nowcast import NowcastDensity
 
-        draws = self.predictive_draws(variable, low, high, through)
+        draws = self.predictive_draws(variable, low, high, through=through)
         name = self._variable(variable)
         from .nowcast import density_provenance
 

@@ -144,8 +144,8 @@ class FitComponentBridge(_Runs, Command):
         try:
             from ..nowcast_components import ComponentBridge
 
-            ComponentBridge({c: session.objects[m] for c, m in models.items()}, levels, self.aggregation,
-                            deflators or None, self.growth, float(self.scale), float(self.common) if self.correlation == "assumed" else "residuals")
+            ComponentBridge({c: session.objects[m] for c, m in models.items()}, levels, aggregation=self.aggregation,
+                            deflators=deflators or None, growth=self.growth, scale=float(self.scale), correlation=float(self.common) if self.correlation == "assumed" else "residuals")
         except SpecificationError as exc:
             errors.append(str(exc))
         return errors

@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 from ..errors import SpecificationError
 from ..matrix_expr import ALLOWED_BUILTINS, GIVEN, MATRIX_EXPRESSION, ExpressionError, check_expression, evaluate, expression_names
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -52,6 +53,7 @@ def _expression_call(expression: str, name: str, recorded_by: str) -> Any:
                      inputs={n: Ref(n) for n in _objects(expression)})
 
 
+@positional()
 @command(menu="Model/Matrix expression...", id="pymetrix:define_matrix")
 @dataclass(frozen=True)
 class DefineMatrix(Command):
@@ -66,6 +68,7 @@ class DefineMatrix(Command):
     ``lambda``, attributes starting with ``_`` and anything that reads or writes files are refused. The step records
     ``name = expression`` and is recomputed when the objects it uses change.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = TOPICS
     live_expression: ClassVar[str] = "expression"  # the dialog checks it as it is typed (live_check)
@@ -109,6 +112,7 @@ def live_check(expression: str, name: str, session: Session) -> Any:
 SOURCES = ("coefficients", "covariance", "lag matrix", "error covariance", "series", "design")
 
 
+@positional(1)
 @command(menu="Model/Matrix from data or a result...", id="pymetrix:matrix_from")
 @dataclass(frozen=True)
 class MatrixFrom(Command):
@@ -120,6 +124,7 @@ class MatrixFrom(Command):
     ``Y = Matrix.from_dataset(data, ['c', 'y'], span=('2000Q1', '2019Q4'))`` or ``X, y = Matrix.design('c ~ y',
     data)``, and recomputed when the result or the data changes.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = TOPICS
 
@@ -320,6 +325,7 @@ def _names_list(text: str) -> list[str]:
     return [p.strip() for p in text.split(",")] if text.strip() else []
 
 
+@positional()
 @command(menu="Model/Enter matrix...", id="pymetrix:enter_matrix")
 @dataclass(frozen=True)
 class EnterMatrix(Command):
@@ -330,6 +336,7 @@ class EnterMatrix(Command):
     (Ctrl+V; a first row or column of names is read as the names), and double-click a row or column header to rename
     it. Recorded as the matrix written out, ``M = Matrix([[1, 0.5], [0.5, 1]], rows=['a', 'b'], cols=['a', 'b'])``.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = TOPICS
 

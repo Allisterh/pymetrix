@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .._api import api
+from .._positional import positional
 from .._serial import to_jsonable
 from .._capture import data_fingerprint
 from .._version import __version__
@@ -31,6 +32,10 @@ _ZERO = Num(0.0)
 
 @dataclass(frozen=True)
 class ModelEquation:
+    """One of a model's equations as it is solved (``Model.model_equations``): its ``name``, the variable it determines
+    (``dependent``), its ``residual`` (an expression that is zero when the equation holds, with the parameters' values
+    substituted) and whether it is ``stochastic`` (has a shock) or an identity."""
+
     name: str
     dependent: str  # the variable it determines (was target)
     residual: Expr  # zero when the equation holds; parameters already substituted
@@ -45,12 +50,17 @@ class ModelEquation:
 
 @dataclass(frozen=True)
 class Block:
+    """A block of a model's solution order (``Model.blocks``): its ``variables``, and whether they are solved together
+    (``simultaneous``: they depend on one another in the same period) or one after another."""
+
     variables: tuple[str, ...]
     simultaneous: bool
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class Model:
+    maturity: ClassVar[str] = "beta"
     code_positional: ClassVar[int] = 1  # generated code gives the equations by position: Model([...])
     equations: Sequence[Equation | FittedEquation]
     roles: Mapping[str, Role] | None = None
@@ -195,6 +205,7 @@ class Model:
 
         return check_model(self, data, span, shocks, steady, guess, scenario, growth)
 
+    @positional(3)
     @api()
     def missing_inputs(self, data: Dataset, span: tuple[Any, Any], scenario: Scenario | None = None) -> pd.DataFrame:
         """The inputs each equation lacks in each period of ``span``, before solving: a table with one row per period,
@@ -207,7 +218,7 @@ class Model:
         return missing_inputs(self, data, span, scenario)
 
     @api()
-    def plan(self, data: Dataset, span: tuple[Any, Any], scenario: Scenario | None = None,
+    def plan(self, data: Dataset, span: tuple[Any, Any], *, scenario: Scenario | None = None,
              solver: Newton | GaussSeidel | Fallback | PerfectForesight | FirstOrder | None = None) -> Any:
         """What ``solve`` would do over ``span``, period by period, worked out without solving (a ``ModelPlan``).
 
@@ -345,6 +356,7 @@ class Model:
             eqs.append(replace(e, text=_logs(e.text, targets)))  # parameters, priors and names kept
         return Model(eqs, roles=self.roles, over=self.over, params=self.params)
 
+    @positional(1)
     @api()
     def linearize(self, at: Any = None, shocks: Sequence[str] = (), exogenous: Mapping[str, float] | None = None,
                   guess: Mapping[str, float] | None = None) -> Any:
@@ -468,6 +480,7 @@ class Model:
             out[e.name] = series[np.isfinite(series.to_numpy())]
         return out
 
+    @positional(3)
     @api()
     def solve(
         self,
@@ -716,8 +729,8 @@ def _solve_entities(model: Model, data: Dataset, span: Any, scenario: Any, solve
             own = base.with_parameters(entity_params[key]) if entity_params and key in entity_params else base
             own_scenario = scenario.get(key) if isinstance(scenario, Mapping) else scenario
             try:
-                solutions[key] = own.solve(data.entity(key, by=over), span, own_scenario, solver, draws,
-                                           None if seed is None else seed + i, errors, shock_sd, coefficients,
+                solutions[key] = own.solve(data.entity(key, by=over), span, own_scenario, solver=solver, draws=draws,
+                                           seed=None if seed is None else seed + i, errors=errors, shock_sd=shock_sd, coefficients=coefficients,
                                            **({"ordering": ordering} if ordering != "joint" else {}))
             except (ModelError, SpecificationError) as exc:
                 raise ModelError(f"{over} {key}: {exc}") from exc
@@ -775,6 +788,7 @@ def missing_inputs(model: Model, data: Dataset, span: Any, scenario: Scenario | 
     return frame
 
 
+# public as pymetrix.extension.model_path (provisional: may change in a minor version)
 def _path(value: Any, periods: pd.PeriodIndex) -> np.ndarray:
     """A value given for a span's periods (a number, a {period: value} mapping or a series) as an array, NaN where not given."""
     if value is None:
@@ -1343,6 +1357,7 @@ def _solution(model: Model, data: Dataset, sc: Scenario, solver: Any, prep: _Pre
                     convergence=convergence)
 
 
+# public as pymetrix.extension.prepare_model (provisional: may change in a minor version)
 def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, lenient: bool = False) -> _Prepared:
     """The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``)."""
     if sc.hold_sd or sc.free_sd or sc.ranges:

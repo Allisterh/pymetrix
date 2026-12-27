@@ -42,23 +42,23 @@ def test_template_without_data_equals_fitting_and_testing(nk, nk_data):
     fit = nk.estimate(nk_data, names)
     calibration = {"kappa": nk.model.parameters["kappa"].value, "rho": nk.model.parameters["rho"].value, "sd_ey": nk.shock_sd["ey"]}
     for elasticity in (False, True):
-        _same(nk.identification(names, lags=3, elasticity=elasticity), fit.identification(lags=3, at=calibration, elasticity=elasticity))
+        _same(nk.identification(params=names, lags=3, elasticity=elasticity), fit.identification(lags=3, at=calibration, elasticity=elasticity))
     # at= moves the point in both
     other = {"kappa": 0.2, "rho": 0.7, "sd_ey": 0.4}
-    _same(nk.identification(names, at=other), fit.identification(at=other))
+    _same(nk.identification(params=names, at=other), fit.identification(at=other))
     # the default parameters are estimate's: every calibrated parameter and shock size
     assert set(nk.identification().names) == {*nk.model.parameters.by_status("calibrated"), *(f"sd_{s}" for s in nk.shocks)}
 
 
 def test_a_product_of_two_parameters_is_one_short(nk_data):
     product = Model([Equation("x ~ a*b*x[-1] + e", params=["a", "b"])], params={"a": 0.8, "b": 0.9}, roles={"e": Role.SHOCK})
-    bad = product.identification(["x"], ["a", "b", "sd_e"], shock_sd={"e": 0.5})
+    bad = product.identification(["x"], params=["a", "b", "sd_e"], shock_sd={"e": 0.5})
     assert bad.rank == 2 and len(bad.names) == 3 and not bad.identified and set(bad.problems) == {"a", "b"}
     assert bad.closest[:2] == ("b", "a") and bad.pairwise[0] == pytest.approx(1.0, abs=1e-8)
-    good = product.identification(["x"], ["a", "sd_e"], shock_sd={"e": 0.5})
+    good = product.identification(["x"], params=["a", "sd_e"], shock_sd={"e": 0.5})
     assert good.identified
     with pytest.raises(ModelError, match="not among the parameters tested"):
-        product.identification(["x"], ["a"], at={"b": 0.5})
+        product.identification(["x"], params=["a"], at={"b": 0.5})
 
 
 def _pairwise_by_hand(idn, base=None):
@@ -80,7 +80,7 @@ def test_pairwise_collinearity_in_levels_and_elasticities(nk):
     assert list(levels.closest) == closest
     assert np.all(levels.pairwise <= levels.collinearity + 1e-12)  # one parameter explains no more than all the others
     elastic = nk.identification(elasticity=True)
-    system = nk.solve().system(nk.measurement, nk.shock_sd)
+    system = nk.solve().system(nk.measurement, shock_sd=nk.shock_sd)
     pairwise, closest = _pairwise_by_hand(elastic, moments(system, 4))
     np.testing.assert_allclose(elastic.pairwise, pairwise, rtol=1e-10)
     assert list(elastic.closest) == closest and elastic.elasticity and not levels.elasticity
@@ -91,7 +91,7 @@ def test_pairwise_collinearity_in_levels_and_elasticities(nk):
 def test_moments_are_public_and_match_an_ar1():
     rho, s = 0.7, 0.5
     model = Model([Equation("x ~ rho*x[-1] + e", params=["rho"])], params={"rho": rho}, roles={"e": Role.SHOCK})
-    system = model.linearize().solve().system(["x"], {"e": s})
+    system = model.linearize().solve().system(["x"], shock_sd={"e": s})
     g0 = s**2 / (1 - rho**2)
     np.testing.assert_allclose(moments(system, 3), [0.0, g0, rho * g0, rho**2 * g0, rho**3 * g0], rtol=1e-12)
     np.testing.assert_array_equal(_moments(system, 3), moments(system, 3))  # the old private name still works
