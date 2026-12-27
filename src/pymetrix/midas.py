@@ -17,7 +17,7 @@ least squares.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -123,7 +123,10 @@ class MIDAS:
         method = {"type": "MIDAS", "weights": self.weights, **({"mask": self.mask} if self.mask is not None else {})}
         prov = provenance_for(self, low, [target], fitted.resid.index, used, caught, method, converged, span=span)
         vintages = {**prov.data_vintages, **{n: high.variables[n].vintage for n in names if n in high.variables}}  # indicators too
-        return replace(fitted, provenance=replace(prov, data_vintages=vintages))
+        from .nowcast import transformations_of
+
+        return replace(fitted, provenance=replace(prov, data_vintages=vintages), fill_model=_news_fill(high, names),
+                       transformations=transformations_of([target, *names], low, high))
 
     def _fit(self, low: Dataset, high: Dataset, span: tuple[Any, Any] | None = None) -> FittedMIDAS:
         target, names, intercept = self._parts()
@@ -228,26 +231,40 @@ class FittedMIDAS:
     fitted: pd.Series
     stats: dict[str, float] = field(default_factory=dict)
     provenance: Any = None
+    transformations: Mapping[str, str] | None = None  # how each series was made when the parameters were estimated (None: not recorded)
+    fill_model: Any = None  # the AR(2) fill of the news's missing months, as estimated with the fit (a nowcast.FillModel)
+    frozen: bool = False  # True after a frozen update: the news's fill is held, not re-estimated on each day's data
 
     update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see pymetrix.nowcast.UPDATE_POLICIES
 
     @property
     def parameter_fingerprint(self) -> str:
-        """A short hash of the estimated parameters: the same while they are held (``update``)."""
+        """A short hash of the estimated parameters and of the news's fill models kept with the fit: the same while they
+        are held (``update``)."""
         from .nowcast import parameter_fingerprint
 
-        return parameter_fingerprint(self.params)
+        params = pd.Series(self.params.as_dict() if hasattr(self.params, "as_dict") else self.params, dtype=float)
+        if self.fill_model is not None:
+            params = pd.concat([params, self.fill_model.params()])
+        return parameter_fingerprint(params)
 
     def update(self, low: Dataset, high: Dataset, *, as_of: Any = None, refit: bool = False) -> FittedMIDAS:
-        """This model for newer data (as known on ``as_of``, a day, when given): itself with ``refit=False``, since its
-        nowcasts take the data as arguments and so hold the parameters; a new fit of the same specification on the
-        data with ``refit=True`` (this one unchanged)."""
-        if not refit:
-            return self
-        from .nowcast import updated_data
+        """This model for newer data (as known on ``as_of``, a day, when given). With ``refit=False`` (frozen
+        parameters): the same fit with the news's fill held too, so its nowcasts use the estimated parameters (they
+        take the data as arguments) and its news fills the indicators' missing months by the AR(2) models estimated with
+        the fit, not re-estimated on each day's data as a fit does by default (``frozen`` is then True).
+        ``refit=True``: a new fit of the same specification on the data. This fit is unchanged either way."""
+        if refit:
+            from .nowcast import updated_data
 
-        low, high = updated_data(low, high, as_of)
-        return self.spec.fit(low, high)
+            low, high = updated_data(low, high, as_of)
+            return self.spec.fit(low, high)
+        if self.fill_model is None:
+            raise SpecificationError("this MIDAS model keeps no fill models to hold (fitted before pymetrix kept them, or on too few "
+                                     "months to estimate them): fit it again, or update with refit=True")
+        from dataclasses import replace
+
+        return self if self.frozen else replace(self, frozen=True)
 
     def __post_init__(self) -> None:  # params.interval on Student's t, as the summary's p-values
         from .estimation.params import PointEstimate
@@ -346,14 +363,16 @@ class FittedMIDAS:
 
     def _point(self, low: Dataset, high: Dataset, period: pd.Period) -> tuple[float, Dataset]:
         """The nowcast of ``period`` as a nowcast backtest makes it: the indicators' months still missing through the
-        period's end forecast by an AR(2) (``fill_edge``), then ``nowcast``; and the monthly data as completed."""
+        period's end forecast by an AR(2) (``fill_edge``; held as estimated with the fit after a frozen ``update``),
+        then ``nowcast``; and the monthly data as completed."""
         from .nowcast import fill_edge
 
         target, names, _ = self.spec._parts()
         known = low.frame[target].last_valid_index() if target in low.names else None
         if known is not None and pd.Period(str(known), freq=period.freq) >= period:
             raise SpecificationError(f"nothing to nowcast: {target} is known through {known}")
-        filled = fill_edge(high, 2, through=period.asfreq(pd.PeriodIndex(high.frame.index).freqstr, "e"), names=names)
+        filled = fill_edge(high, 2, through=period.asfreq(pd.PeriodIndex(high.frame.index).freqstr, "e"), names=names,
+                           fixed=self.fill_model if self.frozen else None)
         out = self.nowcast(low, filled, through=str(period))
         if period not in out.index:
             raise SpecificationError(f"the indicators do not reach {period}")
@@ -411,3 +430,14 @@ class FittedMIDAS:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _news_fill(high: Dataset, names: Sequence[str]) -> Any:
+    """The AR(2) fill of the indicators the news uses (``FittedMIDAS._point``), estimated on the data fitted on; None
+    when it cannot be (too few months: the news says so when it needs it)."""
+    from .nowcast import FillModel
+
+    try:
+        return FillModel.estimate(high, "ar", 2, [n for n in names if n in high.names])
+    except SpecificationError:
+        return None

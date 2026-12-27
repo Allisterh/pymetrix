@@ -125,6 +125,9 @@ class MakeSurveillanceHeatmap(Command):
                                                    "a continuous scale")] = ""
     last: Annotated[int, Widget("number", min=0, max=10000, help="show only the last n periods; 0 = all (the normalising still uses "
                                                                  "the whole history)")] = 0
+    max_age: Annotated[int, Widget("number", min=0, max=10000, advanced=True,
+                                   help="leave readings older than this many periods out of the group averages and the composite "
+                                        "(a quarterly figure carried forward, a series that stopped); 0 = keep them all")] = 0
     clusters: Annotated[str, Widget("object", source="KMeansClusters", help="k-means clusters of the dates, drawn as a band above them")] = ""
     regime_series: Annotated[str, Widget("text", help="series drawn as bands above the dates, e.g. a recession dummy")] = ""
     more_data: Annotated[str, Widget("object", source="Dataset", help="a dataset of another frequency (quarterly beside monthly)")] = ""
@@ -228,7 +231,8 @@ class MakeSurveillanceHeatmap(Command):
             frequency=self.frequency.strip() or None, fill=self.fill, last=self.last or None,
             changes=tuple(int(float(c)) for c in _names(self.changes)), dendrogram=self.order == "cluster", annotate=self.annotate,
             date_format=self.date_format, title=self.title, cmap="" if self.colours == "auto" else self.colours,
-            labels=_labels(self.labels) or None, legend=self.legend.strip(), note=self.note.strip(), about=self.about.strip())
+            labels=_labels(self.labels) or None, legend=self.legend.strip(), note=self.note.strip(), about=self.about.strip(),
+            max_age=self.max_age or None)
 
     def to_call(self) -> Any:
         from ..calls import make_call
