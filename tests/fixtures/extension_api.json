@@ -245,7 +245,13 @@
     "periods",
     "info=",
     "errors=",
-    "error_names="
+    "error_names=",
+    "*",
+    "draw_ids=",
+    "status=",
+    "units=",
+    "centre=",
+    "weights="
    ],
    "SourceCheck": [
     "syntax",
@@ -752,7 +758,9 @@
     "shock_sd",
     "seed",
     "rules=",
-    "shock_corr="
+    "shock_corr=",
+    "*",
+    "innovations="
    ],
    "stochastic_observables": [
     "measurement",

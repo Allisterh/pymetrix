@@ -39,6 +39,8 @@ from pymetrix.output import Table
 from pymetrix import ModelError
 from pymetrix.extension import random_number_generator as make_rng
 
+from ._errors import model_error
+
 if TYPE_CHECKING:
     from pymetrix.data import Dataset
     from pymetrix import Model
@@ -161,7 +163,7 @@ def steady_state(model: Model, exogenous: Mapping[str, float] | None = None, gue
         found = optimize.root(F, x0, jac=J, method="lm", options={"xtol": 1e-14})
     if off(found.x):
         worst = int(np.argmax(np.nan_to_num(np.abs(F(found.x)), nan=np.inf)))
-        raise ModelError(f"no steady state found from these starting values (equation {model._system.equations[worst].name!r} "
+        raise model_error(f"no steady state found from these starting values (equation {model._system.equations[worst].name!r} "
                          f"off by {F(found.x)[worst]:.3g}); give guess={{...}}, or check the model has one", code="no_steady_state",
                          details={"equation": model._system.equations[worst].name, "residual": float(F(found.x)[worst])})
     solved = {u: (0.0 if abs(v) < 1e-14 else float(v)) for u, v in zip(endo, found.x)}
@@ -766,23 +768,23 @@ def _solve(lin: LinearModel) -> LinearSolution:
         eig = np.where(np.abs(beta) > 1e-12, alpha / beta, np.inf)
     n_stable = int(np.sum(np.abs(eig) < 1 + _UNIT))
     if n_stable < m:
-        raise ModelError(f"no stable solution: {n_stable} stable roots for {m} predetermined variables (Blanchard-Kahn). "
+        raise model_error(f"no stable solution: {n_stable} stable roots for {m} predetermined variables (Blanchard-Kahn). "
                          "Too many explosive roots: check signs and the strength of policy responses",
                          code="determinacy_explosive", details={"stable": n_stable, "predetermined": m})
     if n_stable > m:
-        raise ModelError(f"the solution is not unique: {n_stable} stable roots for {m} predetermined variables (indeterminacy, "
+        raise model_error(f"the solution is not unique: {n_stable} stable roots for {m} predetermined variables (indeterminacy, "
                          "Blanchard-Kahn). E.g. a Taylor rule that responds less than one for one to inflation",
                          code="determinacy_indeterminate", details={"stable": n_stable, "predetermined": m})
     P = np.zeros((n, n))
     if m:
         Z11, Z21 = Zq[:m, :m], Zq[m:, :m]
         if np.linalg.cond(Z11) > 1e12:
-            raise ModelError("the stable roots do not determine the lagged variables (Z11 singular): the solution is not unique",
+            raise model_error("the stable roots do not determine the lagged variables (Z11 singular): the solution is not unique",
                              code="determinacy_singular", details={"stable": n_stable, "predetermined": m})
         try:  # on the stable subspace y = Z1 w: w(t+1) = BB11^-1 AA11 w(t), and x_L(t-1) = Z11 w(t)
             step = np.linalg.solve(BB[:m, :m], AA[:m, :m])
         except np.linalg.LinAlgError:
-            raise ModelError("the stable roots do not determine the lagged variables: the solution is not unique",
+            raise model_error("the stable roots do not determine the lagged variables: the solution is not unique",
                              code="determinacy_singular", details={"stable": n_stable, "predetermined": m}) from None
         P[np.ix_(lagged, lagged)] = np.linalg.solve(Z11.T, (Z11 @ step).T).T  # Z11 BB11^-1 AA11 Z11^-1
         if f:
