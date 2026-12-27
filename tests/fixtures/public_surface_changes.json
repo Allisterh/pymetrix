@@ -13,6 +13,7 @@
   "pymetrix.Solution.from_frame",
   "pymetrix.Solution.johansen",
   "pymetrix.SurveillanceHeatmap",
+  "pymetrix.SurveillanceSpec",
   "pymetrix.Table",
   "pymetrix.VECM",
   "pymetrix.at_risk",
@@ -20,10 +21,12 @@
   "pymetrix.commands.FitVECM",
   "pymetrix.commands.Johansen",
   "pymetrix.commands.LoadData",
+  "pymetrix.commands.MakeSurveillanceHeatmap",
   "pymetrix.commands.RunBacktest",
   "pymetrix.extension.PluginInfo",
   "pymetrix.johansen",
   "pymetrix.nowcast_refresh",
-  "pymetrix.output.Table"
+  "pymetrix.output.Table",
+  "pymetrix.surveillance_heatmap"
  ]
 }

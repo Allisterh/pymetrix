@@ -306,8 +306,9 @@ blocking you, say so: that is how priorities get set.
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
 - **Evidence for heatmaps and at-risk forecasts** (`SurveillanceHeatmap.diagnostics(max_age=)`, `coverage()`,
-  `AtRisk.calibration()`, `tail_calibration`, #29). An age limit flags stale cells but does not blank them: the
-  composite still averages every row with a value (`coverage` reports what it rests on). A heatmap drawn before
+  `AtRisk.calibration()`, `tail_calibration`, #29). A heatmap's `max_age` leaves stale cells out of its group
+  averages and composite only; the cells themselves are still coloured, and the latest table's changes still use
+  them. A heatmap drawn before
   this release has no evidence kept, and says so (draw it again). The diagnostics cover the indicator rows; group
   averages and the composite are covered by `coverage`. The heatmap's one-sided flag is about the normalisation and
   the fill; a reading itself revised later is a matter of the data's vintage, which the heatmap does not track.

@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-593 checks of 301 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+594 checks of 301 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -534,6 +534,7 @@ Each row is one test that checks an estimator or function against something outs
 | `SupportVectorMachine` | scikit-learn (wrapped), fitted directly on the same folds | in-sample predictions and cross-validated RMSE under every setting | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_regression_learners_are_scikit_learn_on_the_same_folds` | ml |
 | `SUR` | Published: Theil (1971), pp. 295 and 300 (Zellner's 1962 example) | OLS and SUR coefficients and standard errors, General Electric and Westinghouse | half a unit in the fourth, last printed decimal | `tests/test_replication_zellner.py::test_theils_tables` |  |
 | `SUR` | linearmodels SUR | coefficients, standard errors, residual covariance | 1e-10 | `tests/test_systems.py::test_sur_matches_linearmodels` | panel |
+| `surveillance_heatmap` | hand calculation | with max_age, the composite and the group averages are the means of the normalised readings no older than max_age periods; the stale cells still show | 1e-12 | `tests/test_heatmap_diagnostics.py::test_stale_cells_are_left_out_of_the_composite_under_max_age` |  |
 | `surveillance_heatmap` | scipy.cluster.hierarchy leaves_list | series order | exact | `tests/test_surveillance_heatmap.py::test_cluster_order_is_scipys_leaves_order` |  |
 | `surveillance_heatmap` | hand calculation (z-scores, percentiles) | normalised values | 1e-12 | `tests/test_surveillance_heatmap.py::test_normalised_values_by_hand` |  |
 | `sweep` | closed form (the three-equation New Keynesian model by undetermined coefficients) | impulse responses of y, pi and i at each phi_pi | 1e-10 | `packages/pymetrix-macro/tests/test_sweeps.py::test_the_swept_parameter_reaches_each_solution` |  |

@@ -288,6 +288,16 @@
   levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
   Lags of 1 or more give the same results as before.
 
+- **Surveillance heatmaps with an age limit** (#29). A heatmap drawn with `max_age=` (`surveillance_heatmap`,
+  `SurveillanceSpec`, the heatmap dialog) now leaves readings older than that many periods out of its group averages
+  and composite, so those values change where a cell is stale; before, `max_age` only flagged stale cells in
+  `diagnostics`. Without `max_age` the heatmap is unchanged. The provenance counts the stale cells left out.
+
+- **Tail calibration of few forecasts, or of none or all hits** (#29). The hit rate's interval of `tail_calibration`
+  and `AtRisk.calibration` is Clopper and Pearson's exact interval when fewer than `min_forecasts` (20) forecasts are
+  scored or the hits are none or all, where it was a Newey-West interval that could collapse to [0, 0]; with enough
+  forecasts and some hits it is unchanged (Added, above).
+
 - **Nowcast refreshes with frozen parameters** (#27). `nowcast_refresh(..., update_policy="frozen", fitted={"dfm":
   fit, ...})` (or `update_policy = "frozen"` in the specification) holds each model's estimated parameters instead of
   re-estimating it: a factor model's Kalman filter runs on the day's data with them, so its state and nowcast move
@@ -304,7 +314,10 @@
   indicator cell's reading, the period it was observed in and its age, how it was filled (observed, aggregated,
   repeated, published, carried forward), its effective sample and reference window, whether it is one-sided (uses
   no later reading), and its status (available, stale beyond `max_age`, unavailable); `coverage(max_age=)` gives each
-  date's count and share of available series and the share of the composite's weight they carry.
+  date's count and share of available series and the share of the composite's weight they carry. A heatmap drawn
+  with `max_age=` (`surveillance_heatmap`, `SurveillanceSpec`; "Leave out of the averages readings older than" in the
+  dialog) leaves the stale cells out of its group averages and composite, still colouring them in their own rows;
+  without it, the averages are as before.
   `AtRisk.calibration(horizon, level=, tail=, backtest=)` and `tail_calibration(backtest, ...)` return a
   `TailCalibration`: each forecast's hit and quantile loss, the hit rate with a Newey-West interval that allows for
   overlapping horizons, Kupiec's test, and counts of rearranged (crossing) quantiles and poorly fitted
