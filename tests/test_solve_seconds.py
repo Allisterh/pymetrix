@@ -16,7 +16,7 @@ import pytest
 from pymetrix import Dataset, Equation, Fallback, GaussSeidel, Model, ModelError, Newton
 
 SPAN = ("2001Q1", "2002Q4")  # eight quarters
-BASE_COLUMNS = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback"]
+BASE_COLUMNS = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback", "requested", "reason"]
 
 
 def _model() -> Model:

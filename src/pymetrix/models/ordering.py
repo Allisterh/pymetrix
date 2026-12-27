@@ -206,6 +206,12 @@ class BlockSolve:
                 if sub.report.get("fallback"):
                     system.report["fallback"] = True
                 raise
+            for key in ("reason", "attempts"):  # a Fallback's, in this block: the first reason, every attempt
+                if sub.report.get(key):
+                    if key == "reason":
+                        system.report.setdefault("reason", sub.report["reason"])
+                    else:
+                        system.report["attempts"] = [*system.report.get("attempts", []), *sub.report["attempts"]]
             x[list(step.unknowns)] = xs
             iterations += used
             residual, equation = sub.final_residuals(xs)
