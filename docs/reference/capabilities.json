@@ -5,7 +5,7 @@
     "functions": 520,
     "dialogs": 282,
     "groups": 20,
-    "validated": 292,
+    "validated": 294,
     "public_names": 869
   },
   "rows": [
@@ -373,7 +373,7 @@
       "group": "Fiscal (plugin)",
       "functions": 9,
       "dialogs": 5,
-      "validated": 2,
+      "validated": 4,
       "basic": {
         "label": "Debt dynamics: the change in the debt ratio decomposed",
         "name": "pymetrix_fiscal.DSA",

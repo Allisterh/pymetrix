@@ -915,7 +915,13 @@ an audit of the nowcasting workflow against central-bank practice):
     quantiles, breach frequencies and a simple annual borrowing limit with a cash buffer. Not yet: drawing the shocks
     itself (normal or bootstrapped from the history), fiscal reaction functions, interest repricing dates and
     maturity or currency buckets (each year's effective rate is the input or the draw), new borrowing's terms, and
-    feeding unmet financing back into debt (the debt path is the identity's, the needs taken as financed);
+    feeding unmet financing back into debt (the debt path is the identity's, the needs taken as financed: how
+    unmet financing is closed is the caller's decision, and `FinancingLimit`'s `buffer` is an opt-in closure);
+  - `DSA.simulate`'s errors and `MODEL_ERROR_CODES`: an unknown assumption or series in `mapping` is `ModelError`
+    `unknown_name`, paths short of the projection years `missing_input`. No code fits the rest, which stay as they
+    are: a mapping that would revalue foreign debt twice, two interest forms or one series twice
+    (`SpecificationError`); paths that are not annual (`DataError`); paths that are not a `Paths`, a financing rule
+    of the wrong type, an unknown metric (`SpecificationError`); a limit or threshold missing a year (`DataError`);
   - the MAC SRDSF's medium-term module (fan chart, DFI, GFI, MTI), phase 3b. Its near-term logit and the fan chart's
     realism adjustment are not planned: they need data only the IMF has.
 - **The 2013 MAC DSA's macro-fiscal stress tests** (its Table 3) are not a preset. Their sizes need judgement (the

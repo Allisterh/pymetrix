@@ -230,11 +230,15 @@
   threshold, *, above=True)` (a `Breaches`: annual and any-year weighted frequencies, the first breach's distribution
   and the conditional excess, with a threshold by year for a country's own); `paths()` (a core `Paths` with the IDs,
   status and weights, for `aggregate_paths`, `to_frame` and `difference`); and `failed_count` and `valid_weight`, the
-  denominator. A draw's `status` is numerical only; a borrowing limit (`FinancingLimit(limit, buffer=...)`, per cent
-  of GDP, by year if wanted) gives a separate outcome by draw and year (`outcomes`: `"met"`, `"limit_binding"` when a
-  cash buffer covers the excess, `"unmet"` with the amount), never a failure. A mapping that would revalue foreign-
+  denominator. A draw's `status` is numerical only; a borrowing limit (`FinancingLimit(limit)`, per cent of GDP, by
+  year if wanted) gives a separate outcome by draw and year (`outcomes`: `"met"`, or `"unmet"` with the amount),
+  never a failure. How unmet financing is closed is the caller's decision: `buffer=` is an opt-in closure the caller
+  chooses (deposits drawn first; then `"limit_binding"` when they cover the excess). A mapping that would revalue foreign-
   currency debt twice is refused: the exchange rate with its depreciation, the effective rate with the split rates, or
-  a foreign rate whose `units` say it is in local currency together with an exchange-rate path. The debt path is the
+  a foreign rate whose `units` say it is in local currency together with an exchange-rate path. A mapping naming
+  an unknown assumption or series raises `ModelError` with code `unknown_name`, and paths that do not cover the
+  projection years raise `ModelError` with code `missing_input` (`MODEL_ERROR_CODES`); the other refusals stay
+  `SpecificationError` and `DataError` (docs/known-gaps.md). The debt path is the
   identity's, the needs taken as financed (the gap reported, not fed back). `layout.drivers_from_arrays` is the
   layout's drivers over a leading axis of draws (`layout.drivers` now calls it; no result changes).
 
