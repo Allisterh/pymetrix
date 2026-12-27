@@ -45,4 +45,7 @@ what is kept stable already, what may change, and how to protect a course or a p
 - **Upgrade on purpose.** Read the changelog, open the project in the new release, and compare its results with
   the old ones before relying on them.
 
+Which pymetrix and plugin versions each capability needs, and how an older installation fails, is in
+[compatibility](compatibility.md).
+
 A fuller policy, with the guarantees that start at 0.1, is part of the [roadmap](roadmap.md).

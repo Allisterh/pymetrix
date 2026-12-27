@@ -14,17 +14,21 @@ involve a ``gmm`` variable are treated as strictly exogenous and instrument them
 
 Conventions follow xtabond2 (Roodman 2009): instruments are one column per period and lag
 unless ``collapse``; missing instrument values count as zero; the one-step weight matrix
-uses the MA(1) structure of differenced errors (and the identity for the levels rows); the
-two-step standard errors carry the Windmeijer (2005) correction. Reported: Hansen's J test
-of the overidentifying restrictions (after two steps, the minimised two-step criterion: the
-second step's own weight matrix, as xtabond2), and Arellano-Bond tests for first- and second-order
+uses the MA(1) structure of differenced errors (and the identity for the levels rows), as DPD for
+Ox (``weight="xtabond2"`` adds the covariance of the differenced and levels errors, xtabond2's
+default; ``weight="identity"``, Blundell and Bond 1998); the period dummies instrument both
+equations (``time_instruments="levels"``: the levels equation only); the
+two-step standard errors carry the Windmeijer (2005) correction (``windmeijer=False``: the
+conventional ones, as Arellano and Bond 1991 report them). Reported: Hansen's J test
+of the overidentifying restrictions (the minimised two-step criterion, with the second step's own
+weight matrix, as xtabond2, after one step too), and Arellano-Bond tests for first- and second-order
 serial correlation in the differenced residuals (AR(1) is expected; AR(2) should not be).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Any, ClassVar
+from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -83,8 +87,8 @@ class ArellanoBond:
         print(eq.fit(panel, method=ArellanoBond(lags="3:", collapse=True)).summary())  # lags from 3: what to use when AR(2) rejects
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("coef, std err, z", ("two-step estimates with Windmeijer-corrected standard errors (one-step: robust); the "
-                              "Standard errors line says which")),
+        ("coef, std err, z", ("two-step estimates with Windmeijer-corrected standard errors (one-step: robust; "
+                              "windmeijer=False: the conventional two-step ones); the Standard errors line says which")),
         ("period[...]", "the period dummies of time_effects, absorbing shocks common to all entities"),
         ("groups, instruments", ("in the note: keep the instrument count below the groups, or the Hansen test loses "
                                  "its power")),
@@ -110,9 +114,20 @@ class ArellanoBond:
     two_step: Annotated[bool, Widget("checkbox", help="two-step GMM with Windmeijer-corrected standard errors")] = True
     collapse: Annotated[bool, Widget("checkbox", help="one instrument column per lag, not per period and lag (fewer instruments)")] = False
     time_effects: Annotated[bool, Widget("checkbox", help="period dummies, instrumenting themselves: absorb common shocks that would correlate the errors across entities")] = True
+    windmeijer: Annotated[bool, Widget("checkbox", help="after two steps, Windmeijer's correction of the standard errors; off: the conventional ones, biased down in small samples (as Arellano and Bond 1991 report)")] = True
+    weight: Annotated[Literal["dpd", "xtabond2", "identity"], Widget("choice", advanced=True,
+                      help="the one-step weight matrix's error covariance: dpd (DPD for Ox), xtabond2 (with the covariance of the differenced and levels errors; same as dpd in difference GMM) or identity (Blundell and Bond 1998)")] = "dpd"
+    time_instruments: Annotated[Literal["both", "levels"], Widget("choice", advanced=True,
+                                help="system GMM: the period dummies instrument both equations, or the levels equation only (as xtabond2's ivstyle(yr*, equation(level)))")] = "both"
 
     def __post_init__(self) -> None:
         _lag_range(self.lags)
+        if self.weight not in ("dpd", "xtabond2", "identity"):
+            raise SpecificationError(f"weight must be 'dpd', 'xtabond2' or 'identity', not {self.weight!r}")
+        if self.time_instruments not in ("both", "levels"):
+            raise SpecificationError(f"time_instruments must be 'both' or 'levels', not {self.time_instruments!r}")
+        if self.time_instruments == "levels" and not self.system:
+            raise SpecificationError("time_instruments='levels' needs system=True: difference GMM has no levels equation")
 
     def estimate(self, eq: Equation, data: Dataset, *, span: Any = None, where: str | None = None, weights: str | None = None,
                  missing: str = "drop") -> FittedEquation:
@@ -191,8 +206,9 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
                         z[("d", g, lag) if m.collapse else ("d", g, t, lag)] = value
             for j in exo:
                 z[("dx", j)] = dx[j]
-            for s in dummies:
-                z[("dt", s)] = float(s == t) - float(s == t - 1)
+            if m.time_instruments == "both":
+                for s in dummies:
+                    z[("dt", s)] = float(s == t) - float(s == t - 1)
             rows.y.append(dy), rows.X.append(regs), rows.Z.append(z), rows.t.append(t), rows.level.append(False)
         if m.system:
             for t in range(1, T):  # the levels equation
@@ -233,10 +249,16 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
     zkeep = np.flatnonzero(np.any(np.vstack([b[2] for b in blocks]) != 0, axis=0))
     blocks = [(y, Xi, Zi[:, zkeep], t, lv) for y, Xi, Zi, t, lv in blocks]
     k, L = len(reg_names), len(zkeep)
-    if L < k:
-        raise SpecificationError(f"the equation is underidentified: {L} instruments for {k} coefficients")
+    # the instrument count is the rank: once lags trim the first periods, the period dummies' differences sum to zero
+    # over the periods left, one redundant column that adds nothing to the moments and is not a degree of freedom
+    rank = int(np.linalg.matrix_rank(np.vstack([b[2] for b in blocks])))
+    if rank < k:
+        raise SpecificationError(f"the equation is underidentified: {rank} instruments for {k} coefficients")
 
     def H(t: np.ndarray, level: np.ndarray) -> np.ndarray:
+        # the errors' covariance, up to scale, if they were i.i.d. (and the entity effects' variance zero)
+        if m.weight == "identity":  # Blundell and Bond (1998)
+            return np.eye(len(t))
         h = np.zeros((len(t), len(t)))
         d = ~level
         td = t[d]
@@ -244,6 +266,11 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
         h[np.ix_(idx, idx)] = 2 * (td[:, None] == td[None, :]) - 1.0 * (np.abs(td[:, None] - td[None, :]) == 1)
         lv = np.flatnonzero(level)
         h[lv, lv] = 1.0
+        if m.weight == "xtabond2" and len(lv):  # Cov(v_t - v_t-1, v_s): 1 at s = t, -1 at s = t - 1 (xtabond2's h(3))
+            tl = t[level]
+            c = 1.0 * (td[:, None] == tl[None, :]) - 1.0 * (td[:, None] - 1 == tl[None, :])
+            h[np.ix_(idx, lv)] = c
+            h[np.ix_(lv, idx)] = c.T
         return h
 
     ZX = sum(Zi.T @ Xi for _, Xi, Zi, _, _ in blocks)
@@ -267,15 +294,22 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
         for j in range(k):  # Windmeijer (2005): how the weight matrix moves with the one-step estimates
             dS = -sum(Zi.T @ (np.outer(Xi[:, j], u1i) + np.outer(u1i, Xi[:, j])) @ Zi for (_, Xi, Zi, _, _), u1i in zip(blocks, u1))
             D[:, j] = -M2 @ ZX.T @ A2 @ dS @ A2 @ g2
-        V = M2 + D @ M2 + M2 @ D.T + D @ V1 @ D.T
+        V = M2 + D @ M2 + M2 @ D.T + D @ V1 @ D.T if m.windmeijer else M2
         A, M_final = A2, M2
     else:
         b, u, V, A, M_final = b1, u1, V1, A1, M1
     # Hansen J (Roodman 2009; xtabond2): the two-step criterion at its minimum, g' A2 g with the second step's own
-    # weight matrix A2 = S(one-step residuals)^-1; after one step, the same robust weight at the one-step residuals
-    g = sum(Zi.T @ ui for (_, _, Zi, _, _), ui in zip(blocks, u))
-    J = float(g @ (A2 if m.two_step else np.linalg.pinv(S1)) @ g)
-    df_j = L - k
+    # weight matrix A2 = S(one-step residuals)^-1. After one step too: the criterion at the one-step estimates is not
+    # minimised and not chi-squared, so the two-step estimates are computed for the test alone
+    if m.two_step:
+        g = sum(Zi.T @ ui for (_, _, Zi, _, _), ui in zip(blocks, u))
+        J = float(g @ A2 @ g)
+    else:
+        A_j = np.linalg.pinv(S1)
+        b_j, _ = solve(A_j)
+        g = sum(Zi.T @ (y - Xi @ b_j) for y, Xi, Zi, _, _ in blocks)
+        J = float(g @ A_j @ g)
+    df_j = rank - k
 
     def ar_test(order: int) -> tuple[float, float]:
         num = 0.0
@@ -309,17 +343,18 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
                 resid_idx.append((rows.entity, periods[tt]))
     resid = pd.Series(resid_rows, index=pd.MultiIndex.from_tuples(resid_idx, names=[ent, tname]), name="resid")
     n_diff = int(sum((~lv).sum() for _, _, _, _, lv in blocks))
-    stats = {"nobs": float(n_diff), "groups": float(len(blocks)), "instruments": float(L), "k": float(k),
+    stats = {"nobs": float(n_diff), "groups": float(len(blocks)), "instruments": float(rank), "k": float(k),
              "hansen_j": J, "hansen_j_pvalue": float(sps.chi2.sf(J, df_j)) if df_j > 0 else np.nan,
              "ar1": ar1, "ar1_pvalue": ar1_p, "ar2": ar2, "ar2_pvalue": ar2_p}
     kind = "system" if m.system else "difference"
-    notes = [f"{'Two' if m.two_step else 'One'}-step {kind} GMM; {len(blocks)} groups, {L} instruments"
+    notes = [f"{'Two' if m.two_step else 'One'}-step {kind} GMM; {len(blocks)} groups, {rank} instruments"
              + (" (collapsed)" if m.collapse else "") + f"; GMM-style: {', '.join(gmm_vars)} lags {m.lags}",
-             "Standard errors: " + ("Windmeijer-corrected" if m.two_step else "robust"),
+             "Standard errors: " + (("Windmeijer-corrected" if m.windmeijer else "conventional two-step (no Windmeijer "
+                                    "correction: biased down in small samples)") if m.two_step else "robust"),
              f"Hansen J = {J:.3f} (df {df_j}, p = {stats['hansen_j_pvalue']:.4f})" if df_j > 0 else "Exactly identified: no Hansen test",
              f"Arellano-Bond AR(1) z = {ar1:.3f} (p = {ar1_p:.4f}); AR(2) z = {ar2:.3f} (p = {ar2_p:.4f})"]
-    if L > len(blocks):
-        notes.append(f"More instruments ({L}) than groups ({len(blocks)}): the Hansen test is weak; consider collapse=True or fewer lags")
+    if rank > len(blocks):
+        notes.append(f"More instruments ({rank}) than groups ({len(blocks)}): the Hansen test is weak; consider collapse=True or fewer lags")
     prov = provenance(eq, m, data, resid.index, 0, extra_variables=gmm_vars)
     return FittedEquation(eq, point(reg_names, b, V), m, resid=resid, stats=stats, provenance=prov, extra={"notes": notes})
 

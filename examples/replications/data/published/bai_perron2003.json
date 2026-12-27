@@ -1,0 +1,14 @@
+{
+  "paper": "Bai, J. and Perron, P. (2003), Computation and analysis of multiple structural change models, Journal of Applied Econometrics 18(1), 1-22, Section 6.1: the US ex-post real interest rate, 1961Q1-1986Q3, a mean that may shift, at most five breaks, segments of at least 15 quarters (h = 15, trimming 0.15)",
+  "where": "the output of Bai and Perron's own GAUSS program (brcode.src) for this model, as Zeileis and Kleiber (2005, Validating multiple structural change models - a case study, Journal of Applied Econometrics 20(5), 685-690) ran it and filed it with their replication files (table1.out, Journal of Applied Econometrics data archive at journaldata.zbw.eu, CC BY 4.0). Not Bai and Perron's printed Table 1, which could not be reached from here. Break dates are observation numbers, the last quarter of each regime; the information criteria are Bai and Perron's scaling, ln(SSR/T) plus the penalty, not strucchange's. R's strucchange 1.6-0 (breakpoints(RealInt ~ 1, h = 15)) gives the same sums of squares and dates",
+  "units": "per cent a year",
+  "printed_decimals": 8,
+  "ssr": [1214.9218700845, 644.99551781, 455.95017854, 445.18186462, 444.87974911, 449.63948545],
+  "ssr_note": "the program prints the SSR for 1 to 5 breaks; with none it is the total sum of squares (1214.922 printed), given here at strucchange's precision",
+  "breaks": {"1": [79], "2": [47, 79], "3": [24, 47, 79], "4": [24, 47, 64, 79], "5": [16, 31, 47, 64, 79]},
+  "bic": [2.46770606, 1.92450912, 1.66764403, 1.73373811, 1.82305398, 1.92369082],
+  "lwz": [2.47746224, 2.00945667, 1.82818304, 1.97028515, 2.13604319, 2.31357498],
+  "chosen_by_bic": 2,
+  "regime_means": {"2": [1.355037, -1.796138, 5.642890], "3": [1.823617, 0.866085, -1.796138, 5.642890]},
+  "regime_means_decimals": 6
+}

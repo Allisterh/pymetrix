@@ -1,0 +1,91 @@
+{
+  "paper": "Greene, W. H., Econometrics I, lecture slides, part 18 (Maximum likelihood), slides 93-95, 'Application: Female Labor Supply', on Mroz, T. A. (1987), The sensitivity of an empirical model of married women's hours of work to economic and statistical assumptions, Econometrica 55(4), 765-799; the data are Table F5.1 of Greene's Econometric Analysis (7th edition)",
+  "where": "PROGRAM OUTPUT: Greene's NLOGIT output for the probit and logit of labour force participation, as printed on the slides (https://pages.stern.nyu.edu/~wgreene/Econometrics/Econometrics-I-18.pdf), kept as printed (strings, with NLOGIT's D exponents) so that each is compared to its printed digits. FAMINC is in thousands of dollars (its printed mean is 23.0806); KIDS is 1 if any children under 18",
+  "probit": {
+    "loglike": "-488.26476",
+    "values": {
+      "Constant": ".77143",
+      "WA": "-.02008",
+      "WE": ".13881",
+      "HHRS": "-.00019",
+      "HA": "-.00526",
+      "HE": "-.06136",
+      "FAMINC": ".00997",
+      "KIDS": "-.34017"
+    },
+    "standard_errors": {
+      "Constant": ".52381",
+      "WA": ".01305",
+      "WE": ".02710",
+      "HHRS": ".801461D-04",
+      "HA": ".01285",
+      "HE": ".02058",
+      "FAMINC": ".00435",
+      "KIDS": ".12556"
+    },
+    "partial_effects": {
+      "values": {
+        "WA": "-.00788",
+        "WE": ".05445",
+        "HHRS": "-.74164D-04",
+        "HA": "-.00206",
+        "HE": "-.02407",
+        "FAMINC": ".00391",
+        "KIDS": "-.13093"
+      },
+      "standard_errors": {
+        "WA": ".00512",
+        "WE": ".01062",
+        "HHRS": ".314375D-04",
+        "HA": ".00504",
+        "HE": ".00807",
+        "FAMINC": ".00171",
+        "KIDS": ".04708"
+      }
+    }
+  },
+  "logit": {
+    "loglike": "-488.17640",
+    "values": {
+      "Constant": "1.24556",
+      "WA": "-.03289",
+      "WE": ".22584",
+      "HHRS": "-.00030",
+      "HA": "-.00856",
+      "HE": "-.10096",
+      "FAMINC": ".01727",
+      "KIDS": "-.54990"
+    },
+    "standard_errors": {
+      "Constant": ".84987",
+      "WA": ".02134",
+      "WE": ".04504",
+      "HHRS": ".00013",
+      "HA": ".02098",
+      "HE": ".03381",
+      "FAMINC": ".00752",
+      "KIDS": ".20416"
+    },
+    "partial_effects": {
+      "values": {
+        "WA": "-.00804",
+        "WE": ".05521",
+        "HHRS": "-.74419D-04",
+        "HA": "-.00209",
+        "HE": "-.02468",
+        "FAMINC": ".00422",
+        "KIDS": "-.13120"
+      },
+      "standard_errors": {
+        "WA": ".00521",
+        "WE": ".01099",
+        "HHRS": ".319831D-04",
+        "HA": ".00513",
+        "HE": ".00826",
+        "FAMINC": ".00184",
+        "KIDS": ".04709"
+      }
+    }
+  },
+  "partial_effects_note": "At the means of the regressors; for the dummy KIDS the change in the probability from 0 to 1. Delta-method standard errors. The elasticities also printed are not compared"
+}

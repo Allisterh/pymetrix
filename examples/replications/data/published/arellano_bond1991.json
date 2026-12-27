@@ -1,0 +1,69 @@
+{
+  "paper": "Arellano, M. and Bond, S. (1991), Some tests of specification for panel data: Monte Carlo evidence and an application to employment equations, Review of Economic Studies 58(2), 277-297",
+  "where": "Table 4 (p. 290), columns (a1) and (a2): the employment equation in first differences, 140 UK companies, 611 observations, 1979-1984, time dummies in all equations, lags of employment dated t-2 and earlier as instruments (note vi), the other regressors strictly exogenous. Read from the printed page (image of p. 290). Roodman (2009), How to do xtabond2, Stata Journal 9(1), 86-136, reproduces both columns with these data",
+  "units": "logs: n employment, w the real wage, k gross capital, ys industry output",
+  "printed_decimals": 3,
+  "one_step": {
+    "values": {
+      "n[-1]": 0.686,
+      "n[-2]": -0.085,
+      "w": -0.608,
+      "w[-1]": 0.393,
+      "k": 0.357,
+      "k[-1]": -0.058,
+      "k[-2]": -0.02,
+      "ys": 0.608,
+      "ys[-1]": -0.711,
+      "ys[-2]": 0.106
+    },
+    "standard_errors": {
+      "n[-1]": 0.145,
+      "n[-2]": 0.056,
+      "w": 0.178,
+      "w[-1]": 0.168,
+      "k": 0.059,
+      "k[-1]": 0.073,
+      "k[-2]": 0.033,
+      "ys": 0.172,
+      "ys[-1]": 0.232,
+      "ys[-2]": 0.141
+    },
+    "m2": -0.516,
+    "note": "column (a1): one-step GMM; standard errors and m2 robust to heteroskedasticity"
+  },
+  "two_step": {
+    "values": {
+      "n[-1]": 0.629,
+      "n[-2]": -0.065,
+      "w": -0.526,
+      "w[-1]": 0.311,
+      "k": 0.278,
+      "k[-1]": 0.014,
+      "k[-2]": -0.04,
+      "ys": 0.592,
+      "ys[-1]": -0.566,
+      "ys[-2]": 0.101
+    },
+    "standard_errors": {
+      "n[-1]": 0.09,
+      "n[-2]": 0.027,
+      "w": 0.054,
+      "w[-1]": 0.094,
+      "k": 0.045,
+      "k[-1]": 0.053,
+      "k[-2]": 0.026,
+      "ys": 0.116,
+      "ys[-1]": 0.14,
+      "ys[-2]": 0.113
+    },
+    "m2": -0.434,
+    "sargan": 31.4,
+    "sargan_df": 25,
+    "sargan_decimals": 1,
+    "note": "column (a2): two-step GMM; the standard errors are the conventional two-step ones (pymetrix's windmeijer=False; its default carries Windmeijer's 2005 correction), which the paper (p. 291) suspects are biased downwards in samples of this size; the Sargan test is the minimised two-step criterion (Hansen's J)"
+  },
+  "documented_differences": {
+    "two_step_m2": "the paper prints -0.434; pymetrix's two-step AR(2) statistic is -0.416 with the conventional two-step variance (windmeijer=False) and -0.352 with Windmeijer's correction (the default). Not compared",
+    "one_step_sargan": "the paper's one-step Sargan (65.8) assumes i.i.d. errors; pymetrix reports the robust Hansen statistic, the two-step criterion at its minimum (31.38, as xtabond2), a different statistic. Not compared"
+  }
+}

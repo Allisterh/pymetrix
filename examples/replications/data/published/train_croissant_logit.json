@@ -1,0 +1,78 @@
+{
+  "paper": "Train, K. and Croissant, Y., Exercise 1: Multinomial logit model and Exercise 3: Mixed logit model, vignettes of the R package mlogit 2.0-0 (CRAN, published 2026-06-02); the exercises follow Train, K. (2009), Discrete Choice Methods with Simulation, 2nd edition, Cambridge University Press",
+  "where": "PROGRAM OUTPUT: mlogit's estimates as the exercises print them, read from the vignettes' rendered HTML in the package's source (inst/doc/e1.mlogit.html and e3.mxlogit.html). Heating: the logit on installation and operating cost without constants, the likelihood-ratio test of a 12 per cent discount rate (life-cycle cost), the logit with alternative constants (heat pump the base), and the likelihood-ratio test of alternative-specific income effects. Electricity: the mixed logit with all six coefficients normal, 100 Halton draws, the panel form",
+  "heating": {
+    "costs": {
+      "values": {
+        "ic": -0.0062319,
+        "oc": -0.0045801
+      },
+      "standard_errors": {
+        "ic": 0.0003528,
+        "oc": 0.0003222
+      },
+      "decimals": 7
+    },
+    "lr_discount_rate_12_percent": {
+      "value": 306.93,
+      "decimals": 3
+    },
+    "constants": {
+      "values": {
+        "ec": 1.6588459,
+        "er": 1.853437,
+        "gc": 1.7109793,
+        "gr": 0.3082633,
+        "ic": -0.0015332,
+        "oc": -0.0069964
+      },
+      "standard_errors": {
+        "ec": 0.4484194,
+        "er": 0.3619551,
+        "gc": 0.2267421,
+        "gr": 0.2065922,
+        "ic": 0.0006209,
+        "oc": 0.0015541
+      },
+      "decimals": 7
+    },
+    "lr_income_effects": {
+      "value": 4.68,
+      "df": 4,
+      "decimals": 3
+    }
+  },
+  "electricity": {
+    "draws": 100,
+    "values": {
+      "pf": -0.97339,
+      "cl": -0.20556,
+      "loc": 2.07572,
+      "wk": 1.47565,
+      "tod": -9.05254,
+      "seas": -9.10376,
+      "sd.pf": 0.21994,
+      "sd.cl": 0.3783,
+      "sd.loc": 1.48297,
+      "sd.wk": 1.00006,
+      "sd.tod": 2.28948,
+      "sd.seas": 1.18087
+    },
+    "standard_errors": {
+      "pf": 0.03432,
+      "cl": 0.01332,
+      "loc": 0.08043,
+      "wk": 0.06517,
+      "tod": 0.28722,
+      "seas": 0.28904,
+      "sd.pf": 0.01084,
+      "sd.cl": 0.01849,
+      "sd.loc": 0.0813,
+      "sd.wk": 0.07418,
+      "sd.tod": 0.11073,
+      "sd.seas": 0.10901
+    },
+    "decimals": 5,
+    "note": "Simulated maximum likelihood: the estimates depend on the draws, and mlogit's Halton draws (which primes, how many dropped) are not documented beyond 'defaults', so they are compared within the estimates' simulation error, measured from pymetrix's own estimates on ten scrambled Halton sequences of 100 draws"
+  }
+}

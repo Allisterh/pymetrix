@@ -159,6 +159,7 @@ nav:
       - Install: install.md
       - Coming from another package: coming-from.md
       - Stability and versions: stability.md
+      - Compatibility of versions: compatibility.md
       - Modelling quickstart: modelling-quickstart.md
   - Teaching:
       - Overview: teaching.md
