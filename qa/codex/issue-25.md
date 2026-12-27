@@ -1,8 +1,18 @@
 # Issue #25: simulate debt sustainability and financing shortfalls across joint macro paths
 
-Branch `feat/issue-25-dsa-simulate`, from `feat/issue-24-innovations` at 0899d20 (PR #44: `Paths.draw_ids`, `status`,
-`weights`, weighted quantiles, `aggregate_paths`' failed-draw counts). Scope 1 (simulate, breaches, financing limits) and scope 2 (interest
-repricing dates, maturity and currency buckets) are both done; scope 2 is the section "Debt structure" below.
+Branch `feat/issue-25-debt-structure`: the debt structure (scope 2 and its use in `DSA.project`, `stress` and
+`scenario`), stacked on scope 1 (`feat/issue-25-dsa-simulate` at dce3af2). That branch builds on
+`feat/issue-24-innovations` at 0899d20 (PR #44: `Paths.draw_ids`, `status`, `weights`, weighted quantiles,
+`aggregate_paths`' failed-draw counts).
+
+The structure is split out pending the owner's decision. Issue #25 was rewritten after the #46 review ("extend
+fiscal calculations only where existing deterministic functions fall short"; clients supply debt mappings, borrowing
+policy and reporting thresholds), and that wording no longer names repricing or buckets. MacroWorkbench's
+analytical boundary gives reusable debt dynamics to pymetrix-fiscal but keeps borrowing policy, tenor allocation and
+operational schedules in the client. So `new_maturity` and `new_foreign_share` are caller inputs here, and an
+issuance strategy by instrument is not proposed. Review this branch after scope 1; it merges on top of it.
+
+The sections below cover both scopes; the debt structure is in the sections "Debt structure".
 
 ## What was built
 
@@ -143,7 +153,7 @@ Without a structure nothing changes; the earlier tests pass unchanged.
 
 ## Follow-ups
 
-Issuance strategy by instrument (several new-debt maturities and currencies), a yield curve by maturity, a
+A yield curve by maturity, a
 structure in `DSA.project`/`stress`, reaction functions, drawing shocks internally, and a fan-chart figure and
 dialog.
 
