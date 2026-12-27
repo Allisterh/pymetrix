@@ -692,7 +692,7 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 
 ## Replications of published results
 
-The [replication gallery](replications.md) reproduces thirteen published results end to end, and sketches one (Haldane and
+The [replication gallery](replications.md) reproduces fourteen published results end to end, and sketches one (Haldane and
 McMahon), each with a notebook in `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
 (or name the program, where the reference is Dynare or R):
 
@@ -710,6 +710,7 @@ McMahon), each with a notebook in `examples/replications/` and a test, `tests/te
 | Bai and Perron (2003), Section 6.1, against their GAUSS program's output | `bai_perron` | the sums of squares and BIC to 5e-9 (eight printed decimals), every break date, the regime means to six decimals |
 | The GARCH benchmark on Bollerslev and Ghysels's DEM/GBP returns (data fetched; skipped without them) | `GARCH(start="sample")` | 5 significant digits (estimates), 4 (standard errors), the log likelihood 5e-4; the benchmark transcribed from rugarch and fGarch |
 | Arellano and Bond (1991), Table 4 (a1) and (a2) (data fetched; skipped without them) | `Equation(...).fit(method=ArellanoBond())` | coefficients, one-step robust standard errors and m2 1e-3 (a unit in the printed third decimal); the conventional two-step standard errors (`windmeijer=False`) 1e-3; the two-step Sargan statistic 0.05 and its degrees of freedom exactly |
+| Blundell and Bond's (1998) system GMM against xtabond2's output in Roodman (2009) (data fetched; skipped without them) | `Equation(...).fit(method=ArellanoBond(system=True, weight="xtabond2", time_instruments="levels"))` | coefficients 1e-7; robust standard errors 2e-5 relative (xtabond2's small-sample factor applied); instruments, Hansen df exactly; Hansen, AR(1), AR(2) 0.005 |
 | Haldane and McMahon (2018), readability and Table 1, **a sketch, not a replication** (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
 | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (counts rebuilt from the transcripts, in the repository) | `FixedEffects` (Driscoll-Kraay) | documented differences: the paper's sample; six of eight D(Trans) signs and all eight PhD signs as published; pymetrix's numbers pinned to 1e-6 |
 

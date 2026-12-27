@@ -64,6 +64,6 @@
   },
   "documented_differences": {
     "two_step_m2": "the paper prints -0.434; pymetrix's two-step AR(2) statistic is -0.416 with the conventional two-step variance (windmeijer=False) and -0.352 with Windmeijer's correction (the default). Not compared",
-    "one_step_sargan": "the paper's one-step Sargan (65.8) assumes i.i.d. errors; pymetrix's one-step Hansen statistic is the robust one, a different statistic. Not compared"
+    "one_step_sargan": "the paper's one-step Sargan (65.8) assumes i.i.d. errors; pymetrix reports the robust Hansen statistic, the two-step criterion at its minimum (31.38, as xtabond2), a different statistic. Not compared"
   }
 }

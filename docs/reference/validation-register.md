@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-572 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+574 checks of 290 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -176,6 +176,8 @@ Each row is one test that checks an estimator or function against something outs
 | `Equation` | statsmodels WLS on the rows with a positive weight | zero weights: coefficients, standard errors (classic, HC1), statistics | 1e-10 | `tests/test_numerical_leftovers.py::test_zero_weight_rows_are_left_out_as_statsmodels_wls_on_the_positive_rows` |  |
 | `Equation` | Published: Arellano and Bond (1991), Table 4, column (a1) | method=ArellanoBond(two_step=False), one-step difference GMM: coefficients, robust standard errors and m2 | 1e-3 (a unit in the printed third decimal) | `tests/test_replication_arellano_bond.py::test_one_step_column_a1` |  |
 | `Equation` | Published: Arellano and Bond (1991), Table 4, column (a2) | method=ArellanoBond(windmeijer=False), two-step difference GMM: coefficients, the conventional standard errors and the Sargan (Hansen J) statistic with its degrees of freedom | 1e-3 (coefficients and standard errors); 0.05 (the statistic, one printed decimal) | `tests/test_replication_arellano_bond.py::test_two_step_column_a2` |  |
+| `Equation` | xtabond2 as printed in Roodman (2009), pp. 117-118 (Blundell and Bond's 1998 specification) | method=ArellanoBond(system=True, weight='xtabond2', time_instruments='levels'), one-step system GMM: coefficients and robust standard errors | 1e-7 (coefficients, seven printed digits); 2e-5 relative (standard errors, scaled by xtabond2's small-sample factor) | `tests/test_replication_blundell_bond.py::test_coefficients_and_standard_errors` |  |
+| `Equation` | xtabond2 as printed in Roodman (2009), pp. 117-118 (Blundell and Bond's 1998 specification) | one-step system GMM: instrument count, Hansen statistic and its degrees of freedom, AR(1) and AR(2) tests | 0.005 (printed two decimals); the counts exactly | `tests/test_replication_blundell_bond.py::test_specification_tests` |  |
 | `Equation` | hand recursion | dynamic forecast with an unknown last lag | 1e-10 | `tests/test_sweep_numerical.py::test_a_truly_unknown_last_lag_is_forecast_through` |  |
 | `Equation` | hand recursion | dynamic forecast after a past gap | 1e-10 | `tests/test_sweep_numerical.py::test_an_old_gap_followed_by_complete_data_does_not_change_the_forecast` |  |
 | `Equation` | Bartlett sandwich on dated pairs (by hand) | exactly identified GMM with HAC weighting and calendar holes | 1e-8 | `tests/test_sweep_numerical.py::test_gmm_hac_uses_calendar_lags` |  |

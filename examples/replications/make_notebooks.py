@@ -917,6 +917,87 @@ table"""),
 ], network=True)
 
 
+notebook("blundell_bond_1998", "Blundell and Bond (1998): system GMM on the UK employment data", [
+    ("md", """\
+# Blundell and Bond (1998): system GMM on the UK employment data
+
+Blundell, R. and Bond, S. (1998), "Initial conditions and moment restrictions in dynamic panel data models",
+*Journal of Econometrics* 87(1), 115-143 (the estimator and the specification); Roodman, D. (2009), "How to do
+xtabond2: An introduction to difference and system GMM in Stata", *Stata Journal* 9(1), 86-136 (the reference
+output).
+
+When a series is persistent its lagged levels say little about its later differences, and difference GMM's
+instruments are weak. Blundell and Bond add the equation in levels, instrumented by lagged differences, which is valid
+if the entity effects are uncorrelated with the changes. They return to Arellano and Bond's employment data with a
+smaller model (employment on its first lag, the wage and capital with their first lags, year dummies) and treat the
+wage and capital as endogenous too.
+
+**Reference.** Roodman prints the full xtabond2 output for the one-step estimate of this model (pp. 117-118):
+`data/published/blundell_bond1998.json`. It is **program output**, not Blundell and Bond's published table, which
+Roodman says it does not match (they weighted the first step by the identity) and which could not be reached from
+here.
+
+**Data.** Arellano and Bond's panel as Stata Press publishes it, fetched as in the Arellano and Bond notebook (no
+licence to redistribute it is stated, so it is not kept here; the test is skipped without it).
+
+**In pymetrix.** `ArellanoBond(system=True, gmm="n, w, k", two_step=False)` with xtabond2's two conventions that
+affect the one-step estimates: `weight="xtabond2"` (the first step's weight allows for the covariance of the
+differenced and levels errors) and `time_instruments="levels"` (the year dummies instrument the levels equation
+only)."""),
+    ("code", SETUP + """
+from pymetrix.estimation import ArellanoBond
+import stata_press
+
+stata_press.fetch("abdata")
+panel = pmx.Dataset.from_frame(stata_press.abdata(), entity="id", time="year", freq="Y")
+eq = pmx.Equation("n ~ n[-1] + w + w[-1] + k + k[-1]")
+method = ArellanoBond(system=True, gmm="n, w, k", two_step=False, weight="xtabond2", time_instruments="levels")
+fit = eq.fit(panel, method=method)
+print(fit.summary())"""),
+    ("md", """\
+**Coefficients**, against the seven digits xtabond2 prints:"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+pub = published("blundell_bond1998")
+compare(pub["values"], fit.params.as_dict(), label="xtabond2")"""),
+    ("md", """\
+**Standard errors.** xtabond2's `small` option scales the robust variance by G/(G - 1) (N - 1)/(N - K), with G = 140
+companies, N = 891 observations in the levels sample and K = 13 coefficients; pymetrix reports the unscaled
+asymptotic ones. Scaled, they agree to about 1e-5 relative (Roodman's output warns that a generalized inverse was
+used):"""),
+    ("code", """\
+small = pub["small_sample"]
+factor = np.sqrt(small["groups"] / (small["groups"] - 1) * (small["observations"] - 1) / (small["observations"] - small["coefficients"]))
+se = {name: value * factor for name, value in zip(fit.params.names, fit.params.se)}
+compare(pub["standard_errors"], se, label="xtabond2")"""),
+    ("code", """\
+pd.set_option("display.float_format", None)
+tests = {"instruments": fit.stats["instruments"], "Hansen": fit.stats["hansen_j"],
+         "Hansen df": fit.stats["instruments"] - fit.stats["k"], "AR(1)": fit.stats["ar1"], "AR(2)": fit.stats["ar2"]}
+reference = {"instruments": pub["instruments"], "Hansen": pub["hansen"], "Hansen df": pub["hansen_df"],
+             "AR(1)": pub["ar1"], "AR(2)": pub["ar2"]}
+compare(reference, tests, 2, label="xtabond2")"""),
+    ("md", """\
+The Hansen statistic after one step is, as in xtabond2, the two-step criterion at its minimum (the criterion at the
+one-step estimates is not minimised and not chi-squared). The coefficient on lagged employment, 0.936, lies inside
+the range bracketed by least squares in levels (biased up) and the within estimator (biased down), as it should.
+
+**The conventions matter.** With pymetrix's defaults (`weight="dpd"`, as DPD for Ox, and the year dummies
+instrumenting both equations) or Blundell and Bond's identity weight, the estimates differ, and they still differ after
+two steps: with 113 instruments for 140 companies the estimated two-step weight matrix is noisy and inherits the
+first step's choice, the many-instruments problem Roodman's paper warns about. Comparisons across programs therefore
+need the same conventions:"""),
+    ("code", """\
+rows = {}
+for label, options in {"xtabond2 conventions": dict(weight="xtabond2", time_instruments="levels"),
+                       "pymetrix defaults": {}, "identity weight (Blundell and Bond)": dict(weight="identity", time_instruments="levels")}.items():
+    for steps in (False, True):
+        f = eq.fit(panel, method=ArellanoBond(system=True, gmm="n, w, k", two_step=steps, **options))
+        rows[(label, "two-step" if steps else "one-step")] = f.params.as_dict()
+pd.DataFrame(rows).T[["n[-1]", "w", "w[-1]", "k", "k[-1]"]].round(3)"""),
+], network=True)
+
+
 notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [
     ("md", """\
 # The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns

@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import OLS, Dataset, Equation
+from pymetrix.errors import SpecificationError
 from pymetrix.estimation import ArellanoBond
 
 
@@ -138,3 +139,32 @@ def test_conventional_two_step_standard_errors(panel):
     assert "conventional two-step" in str(conventional.summary())
     one_step = eq.fit(panel, method=ArellanoBond(two_step=False, windmeijer=False))  # no effect after one step
     assert np.allclose(one_step.params.se, eq.fit(panel, method=ArellanoBond(two_step=False)).params.se)
+
+
+def test_one_step_hansen_j_is_the_two_step_criterion(panel):
+    """After one step the Hansen statistic is the two-step criterion at its minimum, as xtabond2 reports it: the
+    criterion at the one-step estimates is not minimised and not chi-squared."""
+    eq = Equation("y ~ y[-1] + x")
+    one = eq.fit(panel, method=ArellanoBond(two_step=False))
+    two = eq.fit(panel, method=ArellanoBond())
+    assert one.stats["hansen_j"] == pytest.approx(two.stats["hansen_j"], rel=1e-10)
+
+
+def test_system_gmm_conventions(panel):
+    """weight changes only the one-step estimates in system GMM (in difference GMM, dpd and xtabond2 are the same
+    matrix); time_instruments='levels' drops the differenced dummies from the instruments."""
+    eq = Equation("y ~ y[-1] + x")
+    fits = {w: eq.fit(panel, method=ArellanoBond(system=True, two_step=False, weight=w)) for w in ("dpd", "xtabond2", "identity")}
+    assert not np.allclose(fits["dpd"].params.values, fits["xtabond2"].params.values)
+    assert not np.allclose(fits["dpd"].params.values, fits["identity"].params.values)
+    for w in fits.values():
+        assert abs(w.params.values[0] - 0.5) < 0.06
+    diff = {w: eq.fit(panel, method=ArellanoBond(two_step=False, weight=w)).params.values for w in ("dpd", "xtabond2")}
+    assert np.allclose(diff["dpd"], diff["xtabond2"])
+    both = eq.fit(panel, method=ArellanoBond(system=True))
+    levels = eq.fit(panel, method=ArellanoBond(system=True, time_instruments="levels"))
+    assert levels.stats["instruments"] < both.stats["instruments"]
+    with pytest.raises(SpecificationError, match="needs system=True"):
+        ArellanoBond(time_instruments="levels")
+    with pytest.raises(SpecificationError, match="weight must be"):
+        ArellanoBond(weight="h3")
