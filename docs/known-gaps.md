@@ -306,15 +306,21 @@ blocking you, say so: that is how priorities get set.
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
 - **Evidence for heatmaps and at-risk forecasts** (`SurveillanceHeatmap.diagnostics(max_age=)`, `coverage()`,
-  `AtRisk.calibration()`, `tail_calibration`, #29). An age limit flags stale cells but does not blank them: the
-  composite still averages every row with a value (`coverage` reports what it rests on). A heatmap drawn before
+  `AtRisk.calibration()`, `tail_calibration`, #29). A heatmap's `max_age` leaves stale cells out of its group
+  averages and composite only; the cells themselves are still coloured, and the latest table's changes still use
+  them. A heatmap drawn before
   this release has no evidence kept, and says so (draw it again). The diagnostics cover the indicator rows; group
   averages and the composite are covered by `coverage`. The heatmap's one-sided flag is about the normalisation and
   the fill; a reading itself revised later is a matter of the data's vintage, which the heatmap does not track.
   Tail calibration scores the quantiles one horizon at a time with an unconditional (Kupiec) test and a Newey-West
   interval; there is no conditional coverage across horizons, no joint calibration of several tails, and in-sample
   calibration is a check of the fit (quantile regression matches its level in sample by construction). Colour
-  bands, thresholds and overrides are left to the client.
+  bands, thresholds and overrides are left to the client. An at-risk backtest's `vintages=`/`outcomes=` choose the
+  release of the outcome only: the regressions are still estimated on the data given, not on each origin's vintage,
+  and the vintages must be of the dependent variable as it is modelled (a growth rate's own vintages, e.g. from
+  `VintageTable.transform`). The historical benchmark has no panel form on `AtRisk` (`evaluate_tail_models` has one). The insufficient-evidence
+  threshold (`min_forecasts`, 20) is one number for every tail level, not the sample a test needs at that level, and
+  the exact interval takes the hits as independent (it ignores the overlap of h-step forecasts).
 
 - **Interventions and transfer functions:** a transfer function's decays come from a short grid of the profile
   likelihood then a joint BFGS (a multimodal likelihood can need other starting decays, not settable yet); the

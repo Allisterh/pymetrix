@@ -1,6 +1,9 @@
 {
  "Unreleased": [
   "pymetrix.AtRisk",
+  "pymetrix.AtRisk.backtest",
+  "pymetrix.AtRisk.calibration",
+  "pymetrix.Backtest.quantile_hits",
   "pymetrix.Dataset.from_frame",
   "pymetrix.Dataset.johansen",
   "pymetrix.FittedBridge",
@@ -20,6 +23,7 @@
   "pymetrix.Solution.from_frame",
   "pymetrix.Solution.johansen",
   "pymetrix.SurveillanceHeatmap",
+  "pymetrix.SurveillanceSpec",
   "pymetrix.Table",
   "pymetrix.VECM",
   "pymetrix.at_risk",
@@ -27,6 +31,7 @@
   "pymetrix.commands.FitVECM",
   "pymetrix.commands.Johansen",
   "pymetrix.commands.LoadData",
+  "pymetrix.commands.MakeSurveillanceHeatmap",
   "pymetrix.commands.RunBacktest",
   "pymetrix.extension.PluginInfo",
   "pymetrix.extension.Simulations",
@@ -40,6 +45,7 @@
   "pymetrix.nowcast.fill_edge",
   "pymetrix.nowcast_refresh",
   "pymetrix.output.Table",
-  "pymetrix.shrinkage_covariance"
+  "pymetrix.shrinkage_covariance",
+  "pymetrix.surveillance_heatmap"
  ]
 }

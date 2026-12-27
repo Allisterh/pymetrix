@@ -403,6 +403,16 @@
   levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
   Lags of 1 or more give the same results as before.
 
+- **Surveillance heatmaps with an age limit** (#29). A heatmap drawn with `max_age=` (`surveillance_heatmap`,
+  `SurveillanceSpec`, the heatmap dialog `MakeSurveillanceHeatmap`) now leaves readings older than that many periods out of its group averages
+  and composite, so those values change where a cell is stale; before, `max_age` only flagged stale cells in
+  `diagnostics`. Without `max_age` the heatmap is unchanged. The provenance counts the stale cells left out.
+
+- **Tail calibration of few forecasts, or of none or all hits** (#29). The hit rate's interval of `tail_calibration`
+  and `AtRisk.calibration` is Clopper and Pearson's exact interval when fewer than `min_forecasts` (20) forecasts are
+  scored or the hits are none or all, where it was a Newey-West interval that could collapse to [0, 0]; with enough
+  forecasts and some hits it is unchanged (Added, above).
+
 - **Approved weights, fill reasons, transformation fingerprints and held fill models in nowcast refreshes** (#27,
   #26). `nowcast_refresh(..., weights={"dfm": 0.6, "bridge": 0.4})` (or a `[weights]` table in the specification)
   adds a row named `combined`: the models' nowcasts weighted as approved, the same weights at every refresh, never
@@ -448,13 +458,42 @@
   indicator cell's reading, the period it was observed in and its age, how it was filled (observed, aggregated,
   repeated, published, carried forward), its effective sample and reference window, whether it is one-sided (uses
   no later reading), and its status (available, stale beyond `max_age`, unavailable); `coverage(max_age=)` gives each
-  date's count and share of available series and the share of the composite's weight they carry.
+  date's count and share of available series and the share of the composite's weight they carry. A heatmap drawn
+  with `max_age=` (`surveillance_heatmap`, `SurveillanceSpec`; "Leave out of the averages readings older than" in the
+  dialog) leaves the stale cells out of its group averages and composite, still colouring them in their own rows;
+  without it, the averages are as before.
   `AtRisk.calibration(horizon, level=, tail=, backtest=)` and `tail_calibration(backtest, ...)` return a
   `TailCalibration`: each forecast's hit and quantile loss, the hit rate with a Newey-West interval that allows for
   overlapping horizons, Kupiec's test, and counts of rearranged (crossing) quantiles and poorly fitted
   distributions, with the target's definition (point, average or change), horizon and outcome source kept; its
   chart's numbers come from `plot_data("calibration")`. `AtRisk.backtest` rows gain `crossed`, `knot gap` and
   `interquartile range`; the heatmap's values and the backtest's scores are unchanged.
+
+- **Insufficient evidence told apart from low risk in at-risk backtests** (#29). `AtRisk.backtest(..., *, min_obs=)`
+  sets the fewest known targets an origin's regressions are estimated on (None, the default, keeps today's rule: the
+  coefficients plus 5); every origin and horizon that made no forecast is listed in `Backtest.exclusions` (origin,
+  horizon, reason "too little history" or "regressors missing", targets available and required) and counted in the
+  provenance's dropped rows, where it was skipped silently before. Each row keeps its `effective sample` (the targets
+  it was estimated on), `future` (point, average or change) and `outcome` (the release scored against), and
+  `TailCalibration` rows and stats carry them (`excluded`, `smallest effective sample`). `AtRisk.backtest(..., *,
+  vintages=, outcomes=)` scores the targets against a chosen release of the outcome's vintages (`"first"`,
+  `"latest"`, a fixed maturity k, as `ForecastStore.errors`): the forecasts are unchanged, and a target whose release
+  is not published is left unscored, never filled from a later one. `AtRisk.benchmark(kind="historical")` is the
+  expanding (or rolling) empirical quantile of the target's own known past, the past-only rule of
+  `evaluate_tail_models`, scored by the same calibration and quantile loss. `AtRisk.calibration` and
+  `tail_calibration` take `*, fit_tolerance=0.1` (the fit flag, a share of the interquartile range) and
+  `coverage=0.95` (the hit rate's interval, 1.96 as before). With the defaults every forecast, score and calibration
+  number is unchanged; the backtest's provenance now counts the origins left out among its dropped rows.
+
+- **Too few forecasts flagged, not passed** (#29). `tail_calibration`, `AtRisk.calibration` and
+  `Backtest.quantile_hits` take `*, min_forecasts=20`: with fewer scored forecasts, the result's `evidence` is
+  "insufficient" (a column of the hit tests, a stat of the calibration) and its notes say "too few forecasts to judge
+  calibration, not a pass"; Kupiec's test is still given. Twenty because a 5% tail then expects at least one hit: with
+  19 calibrated forecasts there is a 38% chance of none. The calibration's hit-rate interval is Clopper and Pearson's
+  exact interval when the evidence is insufficient or the hits are none or all (where the Newey-West interval
+  collapsed to [0, 0] or [1, 1]), and the Newey-West one otherwise; `stats["interval"]` says which. **Results that
+  change:** that interval, for calibrations with fewer than 20 forecasts or with no hits or only hits; the hit tests'
+  table gains an `evidence` column. Every other number is unchanged.
 
 - **Forecast revisions split by groups of inputs** (#31). `pymetrix.revision_decomposition.decompose_revision(before,
   after, evaluate=, groups=, order=, seed=)` reruns a forecast from the earlier inputs with the caller's groups of
