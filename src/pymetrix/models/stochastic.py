@@ -256,8 +256,21 @@ def first_order(sol: Any, base: Any, draws: int, shock_sd: Mapping[str, float] |
                 "seed": None, "failed": 0, **described(innovations, periods)}
         ids = innovations.draw_ids
         units.update(innovations.units)
-    return Simulations(levels[None, :, :] + dev, tuple(observed), periods, info, E, tuple(shocks), draw_ids=ids,
-                       status=("ok",) * int(draws), units=units, weights=None if innovations is None else innovations.weights)
+    values = levels[None, :, :] + dev
+    status = ("ok",) * int(draws)
+    if innovations is not None:
+        from .innovations import failed_before
+
+        before = failed_before(innovations)
+        if before.all():
+            raise ModelError("every draw of the innovations failed before: there is nothing to solve",
+                             code="draws_failed", details={"draws": int(draws), "failed": int(draws),
+                                                           "draw_ids": list(ids[:20]), "innovations": True})
+        values[before] = np.nan
+        status = tuple("failed" if b else "ok" for b in before)
+        info["failed"] = int(before.sum())
+    return Simulations(values, tuple(observed), periods, info, E, tuple(shocks), draw_ids=ids,
+                       status=status, units=units, weights=None if innovations is None else innovations.weights)
 
 
 def _units(variables: Any, names: Mapping[str, str]) -> dict[str, str]:
@@ -699,9 +712,18 @@ def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base:
             info["workers"] = len(chunks)
     if results is None:
         values, failed, names = _solve_draws(model, data, span, scenario, solver, frame, E, stochastic, drawn, garch)
+    if innovations is not None:  # a draw the innovations mark failed stays failed, its values missing
+        from .innovations import failed_before
+
+        before = failed_before(innovations)
+        failed = failed | before
+        values[before] = np.nan
     if failed.all():
+        tried = innovations.draw_ids if innovations is not None else draw_ids(seed, D)
         raise ModelError("no draw of the stochastic simulation could be solved: check the deterministic solution, and "
-                         "the size of the errors (shock_sd)")
+                         "the size of the errors (shock_sd, or the innovations given)", code="draws_failed",
+                         details={"draws": D, "failed": int(failed.sum()), "draw_ids": list(tried[:20]),
+                                  "innovations": innovations is not None})
     info.update({"method": "backward-looking model: errors as add factors, each draw solved by Newton's method",
                  "draws": D, "seed": None if innovations is not None else seed, "failed": int(failed.sum())})
     dependent = {e.name: e.dependent for e in model.model_equations}

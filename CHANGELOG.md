@@ -4,6 +4,15 @@
 
 ### Added
 
+- **Joint replay across models, and a code for simulations with no draw solved** (#24). examples/joint_innovations.py
+  gives one labelled set of innovations (explicit periods, shock names, draw IDs, weights) to a macro block and a
+  fiscal block, the second with draws, periods and shocks in another order, and pairs the results by ID; its tests
+  check every draw against a reference worked out by hand and show that a shared seed does not pair draws across
+  models. Innovations that mark a draw `"failed"` (a model's `to_paths()` does for a draw it could not solve) now keep
+  it failed, in place and its values missing, in the next model, which used to solve it again as if it were fine; its
+  innovations may be missing. When no draw of a stochastic simulation can be solved the `ModelError` has the code
+  `draws_failed` (new in `pymetrix.errors.MODEL_ERROR_CODES`, with details `draws`, `failed`, `draw_ids` and
+  `innovations`). Scenario selection and release stay with the client.
 - **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
   innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
   to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's
