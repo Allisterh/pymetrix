@@ -18,6 +18,11 @@
   series (`{column: series}` names them apart when both sides share a name), `weight` and `status` (`"failed"` when
   the draw failed on either side, its values missing). The two may cover different series and periods; they must hold
   the same draw IDs, and weights that agree when both have them.
+- **`Paths.difference` over different spans.** Like `paired`, it now takes paths whose periods differ (two scenarios
+  solved over different spans, say): the difference covers the periods both have, in this paths' order, with a note
+  saying so; paths that share no period are refused. The series may come in another order (the same set is still
+  required, and a mismatch names the series on each side). Paths over the same periods give the same result as
+  before.
 - **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
   innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
   to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's

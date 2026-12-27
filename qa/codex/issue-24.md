@@ -216,3 +216,8 @@ This is the owner's revised wording of #24: "Prove joint replay by supplying inn
   - `status` is failed when the draw failed on either side, and then the values are missing.
   - The two paths may have different series and spans. The draw IDs must be the same set, and the weights must agree.
   - `test_paired_lines_up_two_paths_by_draw_id` covers reordered draws, a different span, a failed draw, the default names, and each refusal: shared column names, a missing period, an unknown series, differing IDs and differing weights.
+- `Paths.difference` takes different spans too (as asked), and covers the periods both paths have.
+  - The result follows this paths' order and adds a note when either side has more periods.
+  - The series may come in another order.
+  - It refuses paths that share no period and, as before, different series or draw IDs.
+  - `test_paired_comparison_over_different_spans_covers_the_periods_both_have`: equal to cutting the longer paths by hand (exact). Swapping the sides negates the result (1e-12). There is no note when the spans are equal.
