@@ -40,8 +40,15 @@
     variable gives the plan without it exactly.
   - **Timing:** a shock known from a later date (`unanticipated=` given as a mapping) is refused with
     `unsupported_timing`. Before, the mapping was read as a list of names.
-  - **Labels:** the plan's provenance keeps the model's and the data's labels.
-  - **Example:** `examples/conditional_paths.py`.
+  - **Labels:** the plan's provenance keeps the model's and the data's labels, and the solution's variables and shocks
+    take the model's labels where the data give none.
+  - **Replay:** `path.solved().keep(*sol.shocks)` gives the implied shocks as a dated, labelled `Dataset`, which can
+    be saved with `write` and read back with `Dataset.read`. With the holds released, those frozen shocks set as fixed
+    inputs with the same `unanticipated=` timing give the conditioned path back (tested to 1e-10; observed exact).
+  - **Example:** `examples/conditional_paths.py`, including the replay. It states what the caller owns: the policy
+    rule, the calibration, the judgement, and which frozen baseline is adopted.
+  - **Signatures:** `Scenario` gains `free_for`, and the core's `solve_plan` (`pymetrix.extension.solve_plan`) gains
+    the keyword-only `start`. Both have defaults, so code written before runs unchanged.
 
   It needs the core from this release and pymetrix-macro with `start=`; without `start=`, the macro plugin works with
   an older core.

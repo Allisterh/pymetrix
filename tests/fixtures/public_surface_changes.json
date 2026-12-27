@@ -6,6 +6,7 @@
   "pymetrix.FittedDynamicFactor.update",
   "pymetrix.Paths",
   "pymetrix.PluginInfo",
+  "pymetrix.Scenario",
   "pymetrix.ScenarioSet",
   "pymetrix.Solution.from_frame",
   "pymetrix.Solution.johansen",
@@ -19,7 +20,9 @@
   "pymetrix.commands.LoadData",
   "pymetrix.commands.RunBacktest",
   "pymetrix.extension.PluginInfo",
+  "pymetrix.extension.solve_plan",
   "pymetrix.johansen",
+  "pymetrix.models.Scenario",
   "pymetrix.nowcast_refresh",
   "pymetrix.output.Table"
  ]

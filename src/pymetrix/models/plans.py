@@ -54,6 +54,14 @@ so they carry a later surprise into the periods before it.
 
 ``Scenario(free_for={held: [free shocks]})`` (least norm) says which free shocks each held variable may use: each is
 free up to the last held period of the variables that list it, then released, while the plan is solved jointly.
+
+Replaying a plan. The path's shock columns hold the implied shocks (and the given ones) in levels, labelled with the
+model's labels where the data give none: ``frozen = path.solved().keep(*sol.shocks)`` is a dated ``Dataset`` the
+caller can keep (``frozen.write("shocks.parquet")``, ``Dataset.read``). Released holds and the frozen shocks set as
+fixed inputs with the same timing, ``Scenario(set={s: frozen[s] for s in frozen.names}, unanticipated=...)``, give
+the conditioned path back. Dropping a shock moves the path by that shock's response; another timing is another path.
+The caller owns the policy rule and the other equations, the calibration, the judgement (what is held, on which
+paths, by which shocks, at what cost and with what timing) and which frozen baseline is adopted.
 """
 
 from __future__ import annotations
@@ -354,6 +362,10 @@ def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any]
     )
     shell = Dataset.from_frame(out) if data is None else data
     variables_meta = {k: v for k, v in shell.variables.items() if k in out.columns}
+    for name, label in (provenance.labels or {}).items():  # the model's labels where the data give none, so the
+        # implied shocks taken out of the path (solution.solved().keep(*shocks)) keep what each shock is
+        if name in out.columns:
+            variables_meta[name] = _labelled(variables_meta.get(name), name, label)
     from .model import solved_frame
 
     return Solution(out, shell.axes, variables_meta, meta=shell.meta, model=sol, scenario=sc, converged=True, iterations=0,
@@ -366,6 +378,17 @@ def _labels(sol: Any, data: Dataset | None, names: list[str]) -> dict[str, dict[
 
     found = {k: v for k, v in normalised_labels(getattr(sol, "labels", None) or {}).items() if k in names}
     return {**found, **(series_labels(data, names) if data is not None else {})}
+
+
+def _labelled(variable: Any, name: str, label: Mapping[str, str]) -> Any:
+    """``variable`` (a ``Variable``, or None) with ``label``'s label and units where it has none."""
+    import dataclasses
+
+    from ..metadata import Variable
+
+    found = variable if variable is not None else Variable(name)
+    changes = {k: label[k] for k in ("label", "units") if label.get(k) and not getattr(found, k, "")}
+    return dataclasses.replace(found, **changes) if changes else found
 
 
 def _held_record(sc: Scenario, periods: pd.PeriodIndex, x: np.ndarray, dev: np.ndarray, variables: list[str], shocks: list[str],

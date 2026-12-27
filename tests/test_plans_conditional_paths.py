@@ -376,8 +376,12 @@ def test_the_example(capsys):
     assert np.max(np.abs(plan(0.25, ["epi"]) - plan(0.0, ["epi"]))) > 1e-4
     np.testing.assert_allclose(plan(0.25, ["epi", "epim", "eres"]).to_numpy(float),
                                plan(0.0, ["epi", "epim", "eres"]).to_numpy(float), atol=1e-12)
+    frozen, replayed = example.freeze_and_replay(paths)
+    assert frozen.variables["epim"].label == "Imported inflation shock" and frozen["epi"].loc["2025Q2"] == 0.25
+    assert np.max(np.abs(replayed.frame.loc["2025Q1":, first].to_numpy() - both.frame.loc["2025Q1":, first].to_numpy())) <= 1e-10
     example.main()
-    assert "released at expiry" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "released at expiry" in out and "replayed with the holds released" in out
 
 
 def test_crossed_pairings_are_solved_jointly(sol, data):
@@ -387,3 +391,42 @@ def test_crossed_pairings_are_solved_jointly(sol, data):
     straight = sol.solve(data, SPAN, Scenario(hold=hold, free=["epim", "eres"]))
     np.testing.assert_allclose(_paths(crossed), _paths(straight), atol=1e-10)
     assert crossed.provenance.resolved["conditioning"]["rank"] == 8
+
+
+@pytest.mark.reference("FirstOrder", ref="the conditioned path itself, and the response to one shock alone (linearity)",
+                       what="replaying frozen implied shocks with the holds released", tol="1e-10")
+def test_released_holds_replay_the_frozen_implied_shocks(sol, data, tmp_path):
+    """Hold, take the implied shocks out as a dated, labelled Dataset (the caller's frozen baseline), release the holds
+    and replay the shocks as fixed inputs with the same timing: the conditioned path comes back."""
+    held = Scenario(name="conditioned", hold={"pim": _dated(IMPORTED), "res": _dated(GLIDE)}, free=["epim", "eres", "ei"],
+                    free_for={"pim": ["epim"], "res": ["eres", "ei"]}, free_sd={"ei": 0.25},  # permissions, scaling
+                    set={"epi": {Q[2]: 0.2}}, unanticipated=["epi"])  # and a named surprise
+    path = sol.solve(data, SPAN, held, start="data")
+    frozen = path.solved().keep(*SHOCKS)  # the implied shocks (and the given ones), dated, with the model's labels
+    assert list(frozen.frame.index.astype(str)) == Q and frozen.names == SHOCKS
+    assert frozen.variables["epim"].label == "Imported inflation shock"
+
+    def replay(shocks, unanticipated=("epi",)):
+        return sol.solve(data, SPAN, Scenario(name="replay", set={s: shocks[s] for s in shocks.names},
+                                              unanticipated=list(unanticipated)), start="data")
+
+    again = replay(frozen)
+    assert np.max(np.abs(_paths(again) - _paths(path))) <= 1e-10  # observed: 0 (the same deviations, the same rules)
+    assert "conditioning" not in again.provenance.resolved  # nothing held: the targets are released
+    for v, p in (("pim", IMPORTED), ("res", GLIDE)):
+        assert max(abs(again[v].loc[Q[t]] - value) for t, value in p.items()) <= 1e-10
+    # the frozen shocks saved and read back replay the same path
+    frozen.write(str(tmp_path / "frozen.parquet"))
+    read = Dataset.read(str(tmp_path / "frozen.parquet"))
+    assert read.names == SHOCKS and read.variables["epim"].label == "Imported inflation shock"
+    np.testing.assert_array_equal(_paths(replay(read)), _paths(again))
+    # one shock dropped: the path moves by exactly that shock's response, not silently the same
+    dropped = Dataset.from_frame(frozen.frame.drop(columns=["eres"]))
+    gap = _paths(path) - _paths(replay(dropped))
+    alone = sol.solve(None, SPAN, Scenario(set={"eres": frozen["eres"]}))
+    np.testing.assert_allclose(gap, _paths(alone) - _paths(sol.solve(None, SPAN)), atol=1e-10)
+    assert np.max(np.abs(gap[:, V.index("res")])) > 0.5
+    # the same shocks with another timing are another path: the surprise as news moves the periods before it
+    news = replay(frozen, unanticipated=())
+    assert np.max(np.abs(_paths(news)[:2] - _paths(path)[:2])) > 1e-3
+    np.testing.assert_array_equal(_paths(replay(frozen))[:2], _paths(again)[:2])

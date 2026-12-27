@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-596 checks of 300 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
+597 checks of 300 estimators and functions; 15 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -213,6 +213,7 @@ Each row is one test that checks an estimator or function against something outs
 | `FirstDifference` | linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped) | coefficients and standard errors | default | `tests/test_linearmodels.py::test_panel_estimators_match_linearmodels` | panel |
 | `FirstOrder` | the linear solution's impulse responses | paths | 1e-12 | `tests/test_plans.py::test_an_unanticipated_shock_is_an_impulse_response` |  |
 | `FirstOrder` | the model stacked by hand in levels over 300 quarters, solved by numpy | free, one-target and two-target paths from a dated state, and the implied shocks | 1e-10 | `tests/test_plans_conditional_paths.py::test_free_and_conditional_paths_match_a_stacked_solve` |  |
+| `FirstOrder` | the conditioned path itself, and the response to one shock alone (linearity) | replaying frozen implied shocks with the holds released | 1e-10 | `tests/test_plans_conditional_paths.py::test_released_holds_replay_the_frozen_implied_shocks` |  |
 | `FirstOrder` | numpy's pseudo-inverse on the stacked responses | scaled least norm | 1e-10 | `tests/test_plans_conditional_paths.py::test_scaled_least_norm` |  |
 | `FirstOrder` | hand formula for a surprise (P^(t-k) Q e) and the stacked solve for news | contemporaneous surprises and anticipated shocks | 1e-10 | `tests/test_plans_conditional_paths.py::test_surprises_are_not_news` |  |
 | `FirstOrder` | hand formula: pim = 0.7 pim[-1] + 0.9 + epim from pim = 5 in 2024Q4 | the example's implied imported-inflation shocks | 1e-12 | `tests/test_plans_conditional_paths.py::test_the_example` |  |

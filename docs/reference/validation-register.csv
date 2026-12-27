@@ -204,6 +204,7 @@ FIML,linearmodels IVLIML (FIML of one structural equation is LIML),coefficients,
 FirstDifference,"linearmodels RandomEffects, BetweenOLS, FirstDifferenceOLS, FamaMacBeth (wrapped)",coefficients and standard errors,default,tests/test_linearmodels.py::test_panel_estimators_match_linearmodels,panel
 FirstOrder,the linear solution's impulse responses,paths,1e-12,tests/test_plans.py::test_an_unanticipated_shock_is_an_impulse_response,
 FirstOrder,"the model stacked by hand in levels over 300 quarters, solved by numpy","free, one-target and two-target paths from a dated state, and the implied shocks",1e-10,tests/test_plans_conditional_paths.py::test_free_and_conditional_paths_match_a_stacked_solve,
+FirstOrder,"the conditioned path itself, and the response to one shock alone (linearity)",replaying frozen implied shocks with the holds released,1e-10,tests/test_plans_conditional_paths.py::test_released_holds_replay_the_frozen_implied_shocks,
 FirstOrder,numpy's pseudo-inverse on the stacked responses,scaled least norm,1e-10,tests/test_plans_conditional_paths.py::test_scaled_least_norm,
 FirstOrder,hand formula for a surprise (P^(t-k) Q e) and the stacked solve for news,contemporaneous surprises and anticipated shocks,1e-10,tests/test_plans_conditional_paths.py::test_surprises_are_not_news,
 FirstOrder,hand formula: pim = 0.7 pim[-1] + 0.9 + epim from pim = 5 in 2024Q4,the example's implied imported-inflation shocks,1e-12,tests/test_plans_conditional_paths.py::test_the_example,

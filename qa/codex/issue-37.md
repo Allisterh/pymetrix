@@ -1,6 +1,7 @@
 # Issue #37: multi-target conditional QPM paths
 
-Branch `feat/issue-37-conditional-paths`, from `feat/issue-22-model-plans` at 3325503. That branch carries
+Branch `feat/issue-37-conditional-paths`, from `feat/issue-22-model-plans` at 3325503, with that branch merged
+again at d022cc8 (which carries main's road-to-beta work, 46de7d7). That branch carries
 `ModelError.code`/`details` and `MODEL_ERROR_CODES` (#22). The scope is core `src/pymetrix/models/plans.py`,
 `scenario.py` and `errors.py`, and `packages/pymetrix-macro` (`LinearSolution.solve`).
 
@@ -67,9 +68,32 @@ free, one-target and two-target paths exactly. This work extends it with:
     reaches earlier periods through the announced instrument path; this was observed as about 1e-3 in the example.
     With unanticipated free shocks it does not (tested).
 - The plan's provenance keeps the model's and the data's **labels**.
-- **Example:** `examples/conditional_paths.py`.
+- **Example:** `examples/conditional_paths.py`, including the replay step below and a statement of what the caller
+  owns.
+- **Replay (the owner's revision of #37).** `LinearSolution` is the interface tested first: hold, then take out the
+  implied shocks, then release and replay.
+  - The solution's shock columns are the implied shocks in levels, with the given ones beside them.
+  - `frozen = path.solved().keep(*sol.shocks)` is a dated `Dataset` that keeps the model's labels: the plan now
+    fills empty variable and shock labels from the model's.
+  - `frozen.write("shocks.parquet")` saves it and `Dataset.read` reads it back. `Paths` is for simulation draws, so a
+    `Dataset` is the natural core object.
+  - With the holds released, `Scenario(set={s: frozen[s] for s in frozen.names}, unanticipated=<same>)` replays the
+    conditioned path.
+  - Nothing new was added to the API: the replay reuses `solved()`, `keep`, `write`/`read` and `Scenario(set=)`.
+- **What the caller owns**, stated in the plans module's docstring and the example, not chosen by pymetrix:
+  - the policy rule and the other equations;
+  - the calibration;
+  - the judgement: what is held, on which paths, by which shocks, at what cost (`free_sd`) and with what timing;
+  - which frozen baseline is adopted.
+- **Beta rules (#22 branch at d022cc8):**
+  - no new public names: `Scenario` is already tier beta, and `free_for`/`start` are marked experimental in the
+    docstrings and CHANGELOG;
+  - `start` is keyword-only;
+  - `python scripts/public_surface.py --pin` reports `Scenario`, `models.Scenario` and `extension.solve_plan`, now under
+    "Unreleased" in `tests/fixtures/public_surface_changes.json` and named in the CHANGELOG;
+  - the reference docs were regenerated with every plugin installed editable.
 
-## Acceptance tests (`tests/test_plans_conditional_paths.py`, 14 tests)
+## Acceptance tests (`tests/test_plans_conditional_paths.py`, 15 tests)
 
 The synthetic model has six variables (`y`, `pi`, `pim`, `res`, `i`, `i4 = 4 i`) and five shocks, with steady state
 pi 3, i 5, res 10. It starts from a dated 2024Q4 state off that steady state. The independent check writes the
@@ -98,12 +122,17 @@ equations by hand in levels, stacks them over 300 quarters and solves with numpy
 | Bitwise reproducibility, and `save_result`/`load_result` | shock order, variable order, implied-shock order, `start` record, conditioning and labels kept |
 | The example's implied `epim` = -0.4, -0.1, -0.12, -0.11 by hand | 1e-12 |
 | Crossed exact pairings (pim↔eres, res↔epim) give the straight solution | 1e-10 |
+| Replay of frozen implied shocks, holds released, same timing; two targets with `free_for`, `free_sd` and a 2025Q3 surprise, from the dated 2024Q4 state | ≤ 1e-10 (observed 0.0) |
+| The same replay from the shocks saved to parquet and read back | identical (observed 0.0) |
+| One shock (`eres`) dropped: the gap equals `eres`'s response alone | 1e-10 (observed 3.6e-15; the gap is 2.24, on `res`) |
+| The surprise replayed as news (another timing) | nonzero before it (observed 0.75) |
+| The example's replay | ≤ 1e-10 (observed 0.0) |
 
 ## Replay
 
 ```bash
 pip install -e ".[dev]" -e packages/pymetrix-macro
-QT_QPA_PLATFORM=offscreen python -m pytest -p no:xdist -q tests/test_plans_conditional_paths.py   # 14 passed
+QT_QPA_PLATFORM=offscreen python -m pytest -p no:xdist -q tests/test_plans_conditional_paths.py   # 15 passed
 QT_QPA_PLATFORM=offscreen python -m pytest -p no:xdist -q tests/test_plans.py tests/test_plans_least_norm.py \
     tests/test_conditional_ranges.py tests/test_model_plans.py                                    # all pass
 python examples/conditional_paths.py
