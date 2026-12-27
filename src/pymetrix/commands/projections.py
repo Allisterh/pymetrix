@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .._api import complement
 from .registry import Command, Widget, command, renamed_fields
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -16,6 +17,7 @@ def _names(text: str) -> list[str]:
     return [s.strip() for s in text.split(",") if s.strip()]
 
 
+@positional()
 @command(menu="Estimate/Local projections...")
 @dataclass(frozen=True)
 class FitLocalProjection(Command):
@@ -116,8 +118,8 @@ class FitLocalProjection(Command):
     def _spec(self) -> Any:
         from ..projections import LocalProjection
 
-        return LocalProjection(self.response, self.shock, self.horizons, self.lags, _names(self.controls), _names(self.contemporaneous),
-                               self.long_difference, self.cov, self.state or None, self.scale, _names(self.instruments))
+        return LocalProjection(self.response, self.shock, horizons=self.horizons, lags=self.lags, controls=_names(self.controls), contemporaneous=_names(self.contemporaneous),
+                               long_difference=self.long_difference, cov=self.cov, state=self.state or None, scale=self.scale, instruments=_names(self.instruments))
 
     def _bootstrap(self) -> Any:
         """The Bootstrap group as a ``Bootstrap(...)``; None for the analytic bands (as before)."""
@@ -185,6 +187,7 @@ class FitAtRisk(Command):
     expectations. With few recessions in a sample the extreme quantiles rest on few observations, so treat the 5%
     quantile and expected shortfall as imprecise: bootstrap draws give bands (999 is the usual number).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("at-risk",)
     guess_from: ClassVar[tuple[str, ...]] = ("outcome",)
@@ -311,6 +314,7 @@ class BacktestAtRisk(Command):
     window's Hit tests (and Forecast → Evaluate → Quantile hit tests…) test each quantile's hits with Kupiec's and
     the dynamic quantile test. A rolling window (in periods) re-estimates on the latest periods only; empty keeps every period known (expanding).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")
 
@@ -369,6 +373,8 @@ class BenchmarkAtRisk(Command):
     predictors must be series of the data.
     """
 
+    maturity: ClassVar[str] = "beta"
+
     topics: ClassVar[tuple[str, ...]] = ("at-risk", "forecast-workflow")
 
     model: Annotated[str, Widget("object", source="AtRisk", help="an at-risk model (Estimate → VARs and local projections → At risk…)")]
@@ -421,6 +427,8 @@ class AtRiskScenarios(Command):
     standard deviations by name ("nfci: 0.5, credit: 0.2"), and pool the draws' distributions: each draw is one more
     fit, about a tenth of a second per draw and horizon for the skewed t.
     """
+
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("at-risk", "financial-conditions")
 

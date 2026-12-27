@@ -37,6 +37,7 @@ import pandas as pd
 
 from ._api import api
 from .errors import SpecificationError
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -57,6 +58,7 @@ def _aggregate(values: pd.Series, how: str) -> float:
     return float(values.iloc[-1])
 
 
+@maturity("beta")
 @api("pymetrix:weekly_to_monthly")
 def weekly_to_monthly(data: Dataset, when: Any = None, names: Sequence[str] | None = None, how: Literal["mean", "sum", "last"] = "mean",
                       partial: Literal["separate", "fill", "drop"] = "separate", lags: Mapping[str, int] | None = None,

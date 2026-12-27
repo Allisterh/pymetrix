@@ -6,11 +6,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import pandas as pd
+from typing import ClassVar
+from .._positional import positional
 
 
 Path = pd.Series | float
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class Scenario:
     """How a simulation departs from the data. ``hold`` and ``free`` exogenize and endogenize: by default each held
@@ -29,6 +32,7 @@ class Scenario:
     its value in the data. A fix at the data's values (``fix={"x": None}``) applies where the data have values. Without
     ``partial`` a fixed or held variable needs a value in every period of the span, as before. A first-order solution
     holds variables only where their paths give values in any case."""
+    maturity: ClassVar[str] = "beta"
 
     set: Mapping[str, Path] = field(default_factory=dict)  # replace exogenous paths
     shift: Mapping[str, Path] = field(default_factory=dict)  # add to exogenous paths

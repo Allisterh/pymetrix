@@ -86,21 +86,81 @@ All passed. Four `test_capabilities` checks skipped because arch, linearmodels, 
 - There is no new dialog field or help topic, so `wording.py` and `HELP_GROUPS` are unchanged.
 - `ModelError` and `solution.convergence` are not touched, to avoid conflicts with #22.
 
-## #33 tail benchmark and #32 feedback paths: where to move to draw IDs (not changed here)
+## Round 2 (27 Dec): merged main 46de7d7, the agreed cross-package decisions
 
-Neither is on main yet. When they land, they should use these IDs instead of plain draw labels or row positions:
+The branch is merged with main (merged, not rebased). The conflicts were in `paths.py`, `reconciliation.py`,
+`stochastic.py`, `CHANGELOG.md` and the generated reference. Main's `draw_labels`, `labels`, `aggregate_paths` and
+`Paths.aggregate` are kept.
 
-- **#33, the joint-tail benchmark.**
-  - Build the joint scenarios as one `Paths` per model, from `Simulations.to_paths()` or from `Paths.from_draws` with labelled frames.
-  - Feed the same innovations to the benchmark and to the simpler baselines with `innovations=`.
-  - Compare draws with `Paths.difference` or `select(draws=ids)` rather than by row number.
-  - Tail counts should exclude `failed` draws by ID (`select(status="ok")`), not drop rows, so the hit sequences stay aligned across models.
-  - Panel pooling should key draws by `(entity, draw_id)`.
-- **#32, the bounded-feedback paths.**
-  - Each feedback round should replay the previous round's `to_paths()` innovations with `innovations=`, rather than reseeding.
-  - It should store the round's paths with their `draw_ids` and `status`, so a draw that fails in one round keeps its ID.
-  - Feasibility counts should then be per ID.
-  - The reverse-stress search should report the IDs of the scenarios it finds.
+1. **Draw identity.**
+   - `draw_ids` is the one canonical field. It is always text and always filled.
+   - `draw_labels` stays where main had it: the 13th positional field and a keyword. It reads the same IDs. When
+     given, it sets the IDs, and giving both with different values is refused.
+   - `labels` and `frame()` columns are the IDs. Labels given as numbers become text, so `7` becomes `"7"`.
+   - `from_draws` turns frame row labels into IDs.
+2. **Weights.** `Paths.weights` is a keyword-only core field, and None means equal weights.
+   - It is checked: one weight per draw, finite, non-negative, and summing to one within `1e-8 * max(1, draws)`.
+   - It is kept through `select`, `reconcile_paths`, `aggregate_paths`/`Paths.aggregate`, `difference`,
+     `to_frame`/`from_frame` (a `weight` column), pickling, `Model.solve(innovations=)`, `Simulations.weights` and
+     `to_paths()`.
+   - `select` scales the kept weights back to one and notes the total they had.
+   - These honour the weights: `Paths.mean`, `quantiles` and `summary`; `Solution.quantiles`, `mean`, `sd` and
+     `bands` (and so `fan`); and `PathAggregation.quantiles` and `mean`.
+   - The weighted quantile is a new private helper, `pymetrix._weighted`, which interpolates the weighted empirical
+     distribution. With equal weights it gives exactly NumPy's linear (type 7) quantile, and the mean and sd match
+     NumPy's too, so unweighted results do not change.
+   - `Paths.valid_weight` gives the weight of the draws that did not fail. The summary notes and the aggregation's
+     coverage table report it.
+   - `difference` takes the weights from either side. If both sides have weights that differ, it refuses.
+3. **Status** means only ok or failed, a numerical or solve failure. Fiscal outcomes are left to #25's table.
+4. **Error codes.** This branch raises no new `ModelError`: its refusals are `SpecificationError` or `NotFoundError`.
+   Nothing needs to switch when #36's `MODEL_ERROR_CODES` lands. The one existing `ModelError` in this path ("no draw
+   of the stochastic simulation could be solved", in `stochastic.backward`) should take #36's code for an unsolved
+   simulation.
+
+Also in this round:
+
+- **Failed draws in aggregation.** `aggregate_paths` leaves failed draws out of the quantiles and means. Its coverage
+  table has new columns: `draws failed`, `draws used` (the denominator) and `weight used`. `draws missing` now counts
+  only the draws that did not fail but have a missing value. A failure is not a missing value, so the period's status
+  stays `complete`. The provenance records `draws failed` and `weighted`.
+- **Held target with supplied innovations.** A backward-looking model with `Scenario(hold={"y": 1.5}, free=["x"])`
+  and supplied innovations meets y = 1.5 in every draw and period (1e-9), keeps the IDs, and x absorbs y's innovation
+  exactly.
+- **Beta rules.**
+  - New options are keyword-only: `Model.solve(*, innovations=)`, `Paths(..., *, draw_ids, status, kind, units,
+    weights)`, `Paths.select(draws, *, names, span, status)`, `Simulations(..., *, draw_ids, status, units, centre,
+    weights)` and `stochastic_first_order(..., *, innovations=)`.
+  - There are no new top-level names, so no new tiers are needed. `Paths` and `PathAggregation` keep theirs.
+  - `public_surface.py --pin` was rerun. `public_surface_changes.json` gains `Model.solve`, `Paths.from_draws`,
+    `extension.Simulations` and `extension.stochastic_first_order` under Unreleased, and the CHANGELOG mentions each.
+  - The reference was regenerated with every first-party plugin installed in editable mode.
+- **Save/load.** Results are saved through their views. `Paths`' views (summary, mean) carry no IDs, and main's
+  coming saved draws view (PR #40) is the place for them, so I have not added one. `to_frame()` already gives what
+  that view needs: `draw`, `status`, `series`, `period`, `value` and `weight`. Pickles keep everything, and older
+  pickles load with default IDs (labels become IDs) and no weights.
+
+Round 2 checks. All targeted tests pass with `-p no:xdist` and `QT_QPA_PLATFORM=offscreen`, with every first-party plugin and scikit-learn installed:
+
+- `test_supplied_innovations` (36 tests), `test_paths_from_draws`, `test_reconcile_paths`, `test_path_aggregation`, `test_tail_evaluation`
+- `test_plot_data`, `test_saved_results`, `test_stochastic_simulation`, `test_disaggregation_uncertainty`
+- `test_untiered_names`, `test_keyword_arguments`, `test_public_surface_pin`, `test_public_surface_inventory`, `test_changelog`
+- `test_api_reference`, `test_capabilities` (4 skipped: optional libraries not installed here), `test_validation_register`, `test_target_renames`
+
+`ruff check src tests packages scripts` is clean.
+
+## #33 tail benchmark and #32 feedback paths, now on main: where to move to draw IDs (not changed here)
+
+- **#33, `joint_tail_frequencies(paths)`** (`tail_evaluation.py`) turns a one-period `Paths` into a plain frame,
+  which loses the IDs, ignores weights, and raises "missing values" on a failed draw. It should take
+  `paths.select(status="ok")`, index its frame by `draw_ids`, and weight the breach frequencies and their standard
+  errors by `paths.weights`, reporting `valid_weight`. `evaluate_tail_models`' bootstrap draws are resampling
+  replications, not simulated paths, so they need no IDs. When the benchmark compares models on simulated draws,
+  feed each model the same `innovations=` and pair the draws with `Paths.difference` or `select(draws=ids)`.
+- **#32, `iterate_feedback` and `reverse_stress`** (`reverse_stress.py`) work on one vector or scenario at a time
+  and hold no draws yet. When they are run over simulated draws, each draw should keep its `draw_id` through the
+  rounds: replay a round's `to_paths()` with `innovations=` rather than reseeding, keep a non-converged draw as
+  `failed` with its ID, and report the scenarios found by ID.
 
 ## Decisions (from the parent session, applied in the second commit)
 

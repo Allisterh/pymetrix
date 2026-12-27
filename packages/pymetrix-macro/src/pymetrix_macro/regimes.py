@@ -827,5 +827,5 @@ def regime_filter(obj: Any, data: Any, regimes: Any = None, measurement: Any = N
 
             regimes = _within(obj.regimes, data, span)[0] or None
         corr = getattr(obj, "shock_corr", None) or None
-    system = sol.system(measurement, sds, shock_corr=corr)
+    system = sol.system(measurement, shock_sd=sds, shock_corr=corr)
     return smooth(sol, system, regimes, data, span, start, presample)

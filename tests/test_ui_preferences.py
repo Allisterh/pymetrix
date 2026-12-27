@@ -47,7 +47,7 @@ def test_the_preference_is_kept_and_applied_to_a_new_session_as_a_step(app, buil
         dialog.gaps.setCurrentIndex(dialog.gaps.findData("connect"))
         dialog.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.StandardButton.Ok).click()
         assert preferences.saved_gaps() == "connect" and figure_defaults()["gaps"] == "connect"
-        assert "set_figure_defaults('connect')" in first.state["session"].script()  # recorded where it is set
+        assert "set_figure_defaults(gaps='connect')" in first.state["session"].script()  # recorded where it is set
     finally:
         _close(first)
     set_figure_defaults(reset=True)  # as a new process starts: the built-in default, the setting still "connect"
@@ -55,7 +55,7 @@ def test_the_preference_is_kept_and_applied_to_a_new_session_as_a_step(app, buil
     try:
         session = second.state["session"]
         assert figure_defaults()["gaps"] == "connect"
-        assert [r.code for r in session.history] == ["set_figure_defaults('connect')"]
+        assert [r.code for r in session.history] == ["set_figure_defaults(gaps='connect')"]
     finally:
         _close(second)
 

@@ -38,6 +38,7 @@ from .forms import Widget
 from .output import Table
 from .plugins import register
 from .results import BackendResult
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -48,6 +49,7 @@ _NAMES = {"smoothing_level": "alpha (level)", "smoothing_trend": "beta (trend)",
           "damping_trend": "phi (damping)"}
 
 
+@positional()
 @dataclass(frozen=True)
 class ExponentialSmoothing:
     """Exponential smoothing (ETS), estimated by maximum likelihood (statsmodels' ETSModel).
@@ -62,6 +64,7 @@ class ExponentialSmoothing:
     type matters mainly for the intervals, which widen with the level under multiplicative errors. Compare candidate models by information criteria (on the same sample) or by
     out-of-sample forecast errors; ETS has no regressors.
     """
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Exponential smoothing (ETS)"
     topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)

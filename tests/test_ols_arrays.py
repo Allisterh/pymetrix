@@ -58,6 +58,9 @@ def _same(direct, formula, *, tests=True):
         if field.name == "vintage_request":
             assert a == {"policy": "direct"}
             continue
+        if field.name == "maturity":  # each records its own call's tier: ols (beta), Equation.fit (stable)
+            assert a == {"tier": "beta", "of": "pymetrix.ols"} and b["of"] == "pymetrix.Equation.fit"
+            continue
         assert a == b, (field.name, a, b)
     if tests:
         assert direct.tests() == formula.tests()

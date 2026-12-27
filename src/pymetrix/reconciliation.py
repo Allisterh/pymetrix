@@ -34,6 +34,8 @@ from ._api import api
 from .aggregation import conversion_matrix
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .constraints import Constraints
@@ -51,6 +53,8 @@ def _names(value: str | Sequence[str]) -> list[str]:
     return [str(v) for v in value]
 
 
+@maturity("beta")
+@positional(4)
 @api("pymetrix:reconcile", positional=("components", "total"))
 def reconcile(data: Dataset, components: str | Sequence[str] | None = None, total: str | None = None, low: Dataset | None = None, *,
               constraints: Constraints | None = None, covariance: Any = None, fixed: str | Sequence[str] = (),
@@ -210,6 +214,7 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
                           info.multipliers, info.smoothness, info.unbounded)
 
 
+@maturity("beta")
 @api("pymetrix:shrinkage_covariance")
 def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, float]:
     """The covariance of ``errors`` (observations by series: an array or DataFrame) shrunk towards its diagonal, as
@@ -254,6 +259,7 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
     return out, lam
 
 
+@maturity("beta")
 @api("pymetrix:reconcile_paths", positional=("constraints",))
 def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
                     fixed: str | Sequence[str] = (), weights: Mapping[str, float] | None = None, bounds: Any = None,
@@ -330,7 +336,8 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     Gh[:, cols] = c.G[hard]
     return Paths(values, paths.names, paths.index, new_point, paths.seed, paths.parameters,
                  f"{paths.source} reconciled" if paths.source else "reconciled", Gh, c.g[hard], notes, paths.provenance,
-                 paths.indicators, paths.draw_ids, paths.status, paths.kind, paths.units)
+                 paths.indicators, draw_ids=paths.draw_ids, status=paths.status, kind=paths.kind,
+                 units=paths.units, weights=paths.weights)
 
 
 def _weights(weights: Mapping[str, float] | None, names: Sequence[str]) -> dict[str, float]:
@@ -538,8 +545,39 @@ def _infeasible_bounds(c: Constraints, A: np.ndarray, b: np.ndarray, lower: np.n
             parts.append(f"{who}'s {side} bound {bound:g} {move} by {big:.4g}" + (f" ({when})" if when else ""))
     total = float(down.sum() + up.sum())
     shown = "; ".join(parts[:6]) + (f"; and {len(parts) - 6} more" if len(parts) > 6 else "")
-    return SpecificationError(f"the bounds cannot hold together with the constraints: the least relaxation that lets them "
-                              f"(in total {total:.4g}) moves {shown}")
+    err = SpecificationError(f"the bounds cannot hold together with the constraints: the least relaxation that lets them "
+                             f"(in total {total:.4g}) moves {shown}")
+    err.code = "infeasible_bounds"  # type: ignore[attr-defined]
+    err.details = {"bounds": [{"series": who, "side": side, "bound": bound, "periods": [w for _, w in items],  # type: ignore[attr-defined]
+                               "relaxation": float(sum(a for a, _ in items))}
+                              for (who, side, bound), items in sorted(groups.items(), key=lambda kv: -sum(a for a, _ in kv[1]))],
+                   "relaxation": total}
+    return err
+
+
+def _contradiction(c: Constraints, A: np.ndarray, b: np.ndarray, fixed_at: np.ndarray, p: np.ndarray, held: Sequence[str],
+                   miss: float, why: str, scale: float) -> SpecificationError:
+    """The error for hard rows that no values of the free series can meet: the rows that cannot all hold (the least-squares
+    gaps of the free values, largest first, by group) and the fixed series in them. ``code`` is
+    ``"contradictory_constraints"``; ``details`` has ``rows`` ({label: gap}), ``groups`` and ``fixed`` (the fixed series
+    in those rows)."""
+    free = ~fixed_at
+    target = b - A[:, fixed_at] @ p[fixed_at]
+    x = linalg.lstsq(A[:, free], target)[0] if free.any() else np.zeros(0)
+    gaps = target - A[:, free] @ x
+    hard_labels = [lab for lab, h in zip(c.labels, c.hard, strict=True) if h]
+    hard_groups = [grp for grp, h in zip(c.groups, c.hard, strict=True) if h]
+    off = [i for i in np.argsort(-np.abs(gaps)) if abs(gaps[i]) > 1e-8 * scale]
+    rows = {hard_labels[i]: float(gaps[i]) for i in off}
+    groups = list(dict.fromkeys(hard_groups[i] for i in off))
+    involved = [n for n in held if any(np.any(A[i, c.positions(n)]) for i in off)]
+    shown = "; ".join(f"{hard_labels[i]} (by {abs(gaps[i]):.4g})" for i in off[:4]) + (f"; and {len(off) - 4} more" if len(off) > 4 else "")
+    text = (f"the constraints contradict each other (by up to {miss:.4g}): {why}; the rows that cannot all hold: {shown}"
+            + (f"; fixed series in them: {', '.join(involved)}" if involved else "") + "; correct the data or fix fewer series")
+    err = SpecificationError(text)
+    err.code = "contradictory_constraints"  # type: ignore[attr-defined]
+    err.details = {"rows": rows, "groups": groups, "fixed": involved, "miss": float(miss)}  # type: ignore[attr-defined]
+    return err
 
 
 def _smoothness(smoothness: Any, c: Constraints, held: Sequence[str]) -> dict[str, float]:
@@ -697,7 +735,7 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         active[free], mult[free] = sol.active, sol.multipliers
         extras = _Extras(lower, upper, active, mult, lam, spec)
     if miss > 1e-8 * scale:
-        raise SpecificationError(f"the constraints contradict each other (by up to {miss:.4g}): {why}; correct the data or fix fewer series")
+        raise _contradiction(c, A, b, fixed_at, p, held, miss, why, scale)
     y = p.copy()
     y[free] = solved
     if draws is not None:

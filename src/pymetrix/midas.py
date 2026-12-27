@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
@@ -30,6 +30,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api, renamed_arguments
 from .errors import NotFoundError, SpecificationError
 from .output import Table
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -57,9 +58,11 @@ def lag_weights(kind: str, theta: Sequence[float], K: int) -> np.ndarray:
     return w / total if total > 0 and np.isfinite(total) else np.full(K, 1.0 / K)
 
 
+@positional()
 @dataclass(frozen=True)
 class MIDAS:
     """``formula``: the low-frequency series on one or more high-frequency indicators (``gdp ~ ip + sales``)."""
+    maturity: ClassVar[str] = "beta"
 
     formula: str
     lags: int = 12
@@ -225,6 +228,26 @@ class FittedMIDAS:
     fitted: pd.Series
     stats: dict[str, float] = field(default_factory=dict)
     provenance: Any = None
+
+    update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see pymetrix.nowcast.UPDATE_POLICIES
+
+    @property
+    def parameter_fingerprint(self) -> str:
+        """A short hash of the estimated parameters: the same while they are held (``update``)."""
+        from .nowcast import parameter_fingerprint
+
+        return parameter_fingerprint(self.params)
+
+    def update(self, low: Dataset, high: Dataset, *, as_of: Any = None, refit: bool = False) -> FittedMIDAS:
+        """This model for newer data (as known on ``as_of``, a day, when given): itself with ``refit=False``, since its
+        nowcasts take the data as arguments and so hold the parameters; a new fit of the same specification on the
+        data with ``refit=True`` (this one unchanged)."""
+        if not refit:
+            return self
+        from .nowcast import updated_data
+
+        low, high = updated_data(low, high, as_of)
+        return self.spec.fit(low, high)
 
     def __post_init__(self) -> None:  # params.interval on Student's t, as the summary's p-values
         from .estimation.params import PointEstimate

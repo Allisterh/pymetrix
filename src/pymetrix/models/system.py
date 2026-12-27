@@ -26,6 +26,7 @@ from ..errors import NotFoundError, SpecificationError
 from ..expr import BinOp, Coef, Expr, Name, Num, diff
 from ..metadata import Param, Role
 from ..output import Table, bounds_text
+from typing import ClassVar
 
 if TYPE_CHECKING:
     from ..estimation import Equation
@@ -43,6 +44,7 @@ class Parameter:
     ``status``: ``estimated`` (from a fit), ``calibrated`` (set by the user), or ``fixed`` (held at its value
     when the model's parameters are estimated). ``spec`` carries the ``Param`` metadata: bounds, transform,
     start, prior and symbol."""
+    maturity: ClassVar[str] = "beta"
 
     name: str
     value: float

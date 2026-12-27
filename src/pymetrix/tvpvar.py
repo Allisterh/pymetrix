@@ -34,6 +34,7 @@ from ._random import generator as make_rng
 from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -81,9 +82,11 @@ def _iw(scale: np.ndarray, dof: float, rng: np.random.Generator) -> np.ndarray:
     return np.atleast_2d(sps.invwishart.rvs(df=dof, scale=scale, random_state=rng))
 
 
+@positional()
 @dataclass(frozen=True)
 class TVPVAR:
     """A time-varying-parameter VAR with stochastic volatility, estimated by Gibbs sampling (Primiceri 2005)."""
+    maturity: ClassVar[str] = "experimental"
 
     code_positional: ClassVar[int] = 1  # generated code gives the variables by position: TVPVAR(['a', 'b'])
 

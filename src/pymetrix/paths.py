@@ -49,9 +49,11 @@ class Paths:
     point estimate the draws are spread around. ``G``, ``g``: the hard constraints each draw meets (``check``).
     ``parameters``: what was drawn besides the errors (empty: the parameters were held at their estimates).
     ``indicators``: the series the model that drew them conditioned on (a disaggregation's indicators).
-    ``draw_ids``: each draw's ID (default ``"draw 1"``, ``"draw 2"``, ...). ``status``: each draw's, ``"ok"`` or
-    ``"failed"`` (default all ok). ``kind``: ``"values"`` or ``"innovations"`` (additive shocks). ``units``:
-    ``{series: units}``."""
+    ``draw_ids``: each draw's ID, as text (default ``"draw 1"``, ``"draw 2"``, ...); ``draw_labels`` is the same,
+    kept for code written before IDs (given, it sets the IDs). ``status``: each draw's, ``"ok"`` or ``"failed"`` (a
+    numerical or solve failure only; default all ok). ``kind``: ``"values"`` or ``"innovations"`` (additive shocks).
+    ``units``: ``{series: units}``. ``weights``: each draw's weight, non-negative and summing to one (None: equal),
+    used by ``mean``, ``quantiles``, ``aggregate`` and ``difference``."""
 
     values: np.ndarray
     names: tuple[str, ...]
@@ -65,12 +67,16 @@ class Paths:
     notes: tuple[str, ...] = ()
     provenance: Any = None
     indicators: tuple[str, ...] = ()  # the imputation model's indicator series (for Rubin's rules in ``propagate``)
-    draw_ids: tuple[str, ...] = ()  # each draw's ID, kept through selection, reconciliation, export and replay
-    status: tuple[str, ...] = ()  # each draw's: "ok", or "failed" (kept in place, its values missing)
-    kind: str = "values"  # "values" (the series' values) or "innovations" (additive shocks)
-    units: Any = None  # {series: units}
+    draw_labels: tuple[Any, ...] = ()  # the draws' IDs again (read alias of draw_ids); given, they set the IDs
+    draw_ids: tuple[str, ...] = field(default=(), kw_only=True)  # each draw's ID: selection, reconciliation, export, replay
+    status: tuple[str, ...] = field(default=(), kw_only=True)  # each draw's: "ok", or "failed" (kept in place, values missing)
+    kind: str = field(default="values", kw_only=True)  # "values" (the series' values) or "innovations" (additive shocks)
+    units: Any = field(default=None, kw_only=True)  # {series: units}
+    weights: Any = field(default=None, kw_only=True, repr=False)  # each draw's weight, summing to one (None: equal)
 
     def __post_init__(self) -> None:
+        from ._weighted import checked_weights
+
         values = np.atleast_2d(np.asarray(self.values, dtype=float))
         n = len(self.names) * len(self.index)
         if values.shape[1] != n:
@@ -81,7 +87,13 @@ class Paths:
         object.__setattr__(self, "point", np.asarray(self.point, dtype=float).ravel())
         object.__setattr__(self, "indicators", tuple(self.indicators))
         d = values.shape[0]
-        ids = tuple(str(i) for i in self.draw_ids) if len(self.draw_ids) else tuple(f"draw {i + 1}" for i in range(d))
+        given = tuple(str(i) for i in self.draw_ids)
+        labels = tuple(str(i) for i in self.draw_labels)
+        if labels and len(labels) != d:
+            raise SpecificationError(f"give one label per draw ({d}), not {len(labels)}")
+        if given and labels and given != labels:
+            raise SpecificationError("draw_labels and draw_ids are the same IDs: give one of them")
+        ids = given or labels or tuple(f"draw {i + 1}" for i in range(d))
         if len(ids) != d:
             raise SpecificationError(f"draw_ids has an ID per draw ({d}), not {len(ids)}")
         if len(set(ids)) != d:
@@ -97,19 +109,23 @@ class Paths:
         if unknown:
             raise SpecificationError(f"units names {', '.join(unknown)}, which are not series of these paths")
         object.__setattr__(self, "draw_ids", ids)
+        object.__setattr__(self, "draw_labels", ids)
         object.__setattr__(self, "status", status)
         object.__setattr__(self, "units", units)
+        object.__setattr__(self, "weights", checked_weights(self.weights, d))
 
     def __setstate__(self, state: dict[str, Any]) -> None:
-        """Paths pickled before draws had IDs get the default IDs, status, kind and units."""
+        """Paths pickled before draws had IDs or weights get the defaults (labels, if any, become the IDs)."""
         self.__dict__.update(state)
-        if "draw_ids" not in state:
-            self.__dict__.update(draw_ids=(), status=(), kind="values", units=None)
+        if "draw_ids" not in state or "weights" not in state:
+            self.__dict__.update({"draw_labels": (), "draw_ids": (), "status": (), "kind": "values", "units": None,
+                                  "weights": None, **state})
             self.__post_init__()
 
     @classmethod
     def from_draws(cls, draws: Any, index: Any = None, *, point: Any = None, seed: int | None = None, source: str = "",
-                   kind: str = "values", units: Any = None, draw_ids: Any = None, status: Any = None) -> Paths:
+                   kind: str = "values", units: Any = None, draw_ids: Any = None, status: Any = None,
+                   weights: Any = None) -> Paths:
         """Paths from simulated draws made elsewhere (a forecast's simulated paths, scenarios): ``draws`` is
         ``{series: draws by periods}``, ``index`` the periods (taken from the first DataFrame's columns when not
         given). ``point``: ``{series: values by period}`` (default: the draws' mean). No constraints are attached;
@@ -125,7 +141,9 @@ class Paths:
 
         The draws' IDs are the first DataFrame's row labels (as text), or ``draw_ids`` for arrays (default ``"draw 1"``,
         ...). ``kind="innovations"`` marks the draws as additive shocks, for ``Model.solve(..., innovations=...)``;
-        ``units`` is ``{series: units}``; ``status`` each draw's (``"ok"`` or ``"failed"``)."""
+        ``units`` is ``{series: units}``; ``status`` each draw's (``"ok"`` or ``"failed"``); ``weights`` each draw's
+        weight, in the draws' order (summing to one; default equal). The IDs are kept as ``draw_labels`` too, and
+        through ``reconcile_paths`` and ``aggregate``."""
         if not isinstance(draws, dict) or not draws:
             raise SpecificationError("draws is {series: draws by periods}")
         names = list(draws)
@@ -162,7 +180,7 @@ class Paths:
             if centre.size != values.shape[1]:
                 raise SpecificationError("point has a value per series and period")
         return cls(values, tuple(names), index, centre, seed, (), source or "draws", draw_ids=tuple(draw_ids or ()),
-                   status=tuple(status or ()), kind=kind, units=units)
+                   status=tuple(status or ()), kind=kind, units=units, weights=weights)
 
     @property
     def draws(self) -> int:
@@ -179,24 +197,54 @@ class Paths:
         j = self.names.index(name)
         return self.values[:, j * n : (j + 1) * n]
 
+    @property
+    def labels(self) -> list[Any]:
+        """Each draw's label: its ID (``draw_ids``)."""
+        return list(self.draw_ids)
+
     def frame(self, name: str | None = None) -> pd.DataFrame:
-        """One series' draws: a column per draw, a row per period (the only series when there is one)."""
-        return pd.DataFrame(self._block(name).T, index=self.index, columns=pd.Index(self.draw_ids, name="draw"))
+        """One series' draws: a column per draw (by its ID), a row per period (the only series when there is one)."""
+        return pd.DataFrame(self._block(name).T, index=self.index, columns=self.labels)
+
+    def aggregate(self, freq: str, rules: Any, *, partial: str = "raise", actual: Any = None,
+                  ratios: Any = None) -> Any:
+        """Each draw aggregated to ``freq`` (a fiscal year "Y-JUN", calendar years "Y", quarters "Q"), by the
+        caller's ``rules``, with a coverage table: see ``pymetrix.path_aggregation.aggregate_paths``."""
+        from .path_aggregation import aggregate_paths
+
+        return aggregate_paths(self, freq, rules, partial=partial, actual=actual, ratios=ratios)
+
+    @property
+    def valid_weight(self) -> float:
+        """The total weight of the draws that did not fail (1.0 when none failed; with equal weights, their share)."""
+        ok = self._ok()
+        if self.weights is None:
+            return float(ok.mean()) if self.draws else 0.0
+        return float(self.weights[ok].sum())
+
+    def _ok_weights(self) -> np.ndarray | None:
+        """The weights of the draws that did not fail, as given (None: equal)."""
+        return None if self.weights is None else self.weights[self._ok()]
 
     def mean(self) -> pd.DataFrame:
-        """The draws' mean, by period and series (failed draws left out)."""
+        """The draws' mean, by period and series, weighted by ``weights``, failed draws left out."""
+        from ._weighted import weighted_mean
+
         n = len(self.index)
-        m = self._solved().mean(axis=0)
+        m = weighted_mean(self._solved(), self._ok_weights())
         return pd.DataFrame({c: m[j * n : (j + 1) * n] for j, c in enumerate(self.names)}, index=self.index)
 
     def quantiles(self, q: Any = (0.05, 0.5, 0.95), name: str | None = None) -> pd.DataFrame:
-        """The draws' quantiles by period, failed draws left out: a column per quantile (one series), or per (series, quantile)."""
+        """The draws' quantiles by period, weighted, failed draws left out: a column per quantile (one series), or per (series, quantile)."""
+        from ._weighted import weighted_quantile
+
         qs = np.atleast_1d(np.asarray(q, dtype=float))
         if np.any((qs < 0) | (qs > 1)):
             raise SpecificationError("quantiles are between 0 and 1")
         names = [name] if name is not None else list(self.names)
         ok = self._ok()
-        parts = {(c, float(p)): np.quantile(self._block(c)[ok], p, axis=0) for c in names for p in qs}
+        w = self._ok_weights()
+        parts = {(c, float(p)): weighted_quantile(self._block(c)[ok], p, w) for c in names for p in qs}
         if len(names) == 1:
             return pd.DataFrame({p: v for (_, p), v in parts.items()}, index=self.index)
         return pd.DataFrame(parts, index=self.index)
@@ -276,12 +324,13 @@ class Paths:
         """The IDs of the draws that failed."""
         return tuple(d for d, v in zip(self.draw_ids, self.status) if v == "failed")
 
-    def select(self, draws: Any = None, names: Any = None, span: Any = None, status: str | None = None) -> Paths:
+    def select(self, draws: Any = None, *, names: Any = None, span: Any = None, status: str | None = None) -> Paths:
         """Some of the draws, series or periods, each draw keeping its ID and status.
 
         ``draws``: IDs, in the order wanted. ``names``: series. ``span``: ``(first, last)`` periods. ``status``:
-        ``"ok"`` for the draws that did not fail, ``"failed"`` for those that did. The hard constraints are kept when every series and period is; otherwise they are dropped, as they
-        no longer apply, and a note says so."""
+        ``"ok"`` for the draws that did not fail, ``"failed"`` for those that did. The hard constraints are kept when
+        every series and period is; otherwise they are dropped, as they no longer apply, and a note says so. With
+        ``weights``, the kept draws' weights are scaled to sum to one again, and a note gives the total they had."""
         rows = list(range(self.draws)) if draws is None else self._positions([draws] if isinstance(draws, str) else draws)
         if status is not None:
             if status not in STATUSES:
@@ -305,16 +354,26 @@ class Paths:
         if not whole and G is not None:
             G, g, notes = None, None, (*notes, "Constraints dropped: they were on series or periods left out")
         units = {k: v for k, v in self.units.items() if k in keep}
+        weights = None
+        if self.weights is not None:
+            kept = self.weights[rows]
+            total = float(kept.sum())
+            if total <= 0:
+                raise SpecificationError("the draws kept have no weight between them")
+            weights = kept / total
+            if abs(total - 1.0) > 1e-12:
+                notes = (*notes, f"Weights scaled to sum to one over the {len(rows)} draws kept (their total was {total:.6g})")
         return Paths(self.values[rows][:, cols], tuple(keep), index, self.point[cols], self.seed, self.parameters,
-                     self.source, G if G is None else G[:, cols], g, notes, self.provenance,
-                     self.indicators, tuple(self.draw_ids[r] for r in rows), tuple(self.status[r] for r in rows),
-                     self.kind, units)
+                     self.source, G if G is None else G[:, cols], g, notes, self.provenance, self.indicators,
+                     draw_ids=tuple(self.draw_ids[r] for r in rows), status=tuple(self.status[r] for r in rows),
+                     kind=self.kind, units=units, weights=weights)
 
     def to_frame(self) -> pd.DataFrame:
         """The draws in long form, one row per draw, series and period.
 
-        The columns are ``draw``, ``status``, ``series``, ``period`` and ``value``, as a CSV or a database takes them; ``from_frame`` reads them back. ``attrs`` hold the kind, units,
-        seed and source."""
+        The columns are ``draw``, ``status``, ``series``, ``period`` and ``value`` (and ``weight``, with weights), as
+        a CSV or a database takes them; ``from_frame`` reads them back. ``attrs`` hold the kind, units, seed, source
+        and frequency."""
         n, d = len(self.index), self.draws
         out = pd.DataFrame({
             "draw": np.repeat(np.array(self.draw_ids, dtype=object), len(self.names) * n),
@@ -323,6 +382,8 @@ class Paths:
             "period": np.tile(np.tile(self.index.astype(str).to_numpy(dtype=object), len(self.names)), d),
             "value": self.values.ravel(),
         })
+        if self.weights is not None:
+            out["weight"] = np.repeat(self.weights, len(self.names) * n)
         out.attrs.update({"kind": self.kind, "units": dict(self.units), "seed": self.seed, "source": self.source,
                           "freq": self.index.freqstr})
         return out
@@ -332,8 +393,9 @@ class Paths:
                    source: str = "") -> Paths:
         """Paths from draws in long form, as ``to_frame`` writes them, each draw keeping its ID.
 
-        The columns are ``draw``, ``series``, ``period``, ``value``, and ``status`` if any; ``kind``, ``units`` and ``freq`` default to the frame's
-        ``attrs`` (``"values"``, none, and the periods' own). Every draw needs every series and period, once."""
+        The columns are ``draw``, ``series``, ``period``, ``value``, and ``status`` and ``weight`` if any; ``kind``,
+        ``units`` and ``freq`` default to the frame's ``attrs`` (``"values"``, none, and the periods' own). Every draw
+        needs every series and period, once."""
         need = [c for c in ("draw", "series", "period", "value") if c not in frame.columns]
         if need:
             raise SpecificationError(f"the frame needs the columns draw, series, period and value; {', '.join(need)} missing")
@@ -356,18 +418,29 @@ class Paths:
         if "status" in f.columns:
             per = f.groupby("draw", sort=False)["status"].agg(lambda s: "failed" if (s == "failed").any() else "ok")
             status = tuple(per.loc[ids])
+        weights = None
+        if "weight" in f.columns:
+            per_draw = f.groupby("draw", sort=False)["weight"]
+            if (per_draw.nunique(dropna=False) > 1).any():
+                raise SpecificationError("each draw has one weight: the frame gives a draw several")
+            weights = per_draw.first().loc[ids].to_numpy(dtype=float)
         ok = np.array([v == "ok" for v in status], dtype=bool) if status else np.ones(len(ids), dtype=bool)
-        point = values[ok].mean(axis=0) if ok.any() else np.full(values.shape[1], np.nan)
+        from ._weighted import weighted_mean
+
+        point = (weighted_mean(values[ok], None if weights is None else weights[ok]) if ok.any()
+                 else np.full(values.shape[1], np.nan))
         return cls(values, tuple(names), index, point, attrs.get("seed"), (), source or attrs.get("source") or "frame",
                    draw_ids=tuple(ids), status=status or (), kind=kind or attrs.get("kind", "values"),
-                   units=units if units is not None else attrs.get("units"))
+                   units=units if units is not None else attrs.get("units"), weights=weights)
 
     def difference(self, other: Paths) -> Paths:
         """These draws minus ``other``'s, paired by draw ID rather than by position.
 
-        This is the paired effect of one scenario against another solved with the same innovations. Both must hold the same draw IDs (in any order), series and
-        periods; a draw that failed in either is failed in the difference, its values missing. The point is this
-        point minus the other's."""
+        This is the paired effect of one scenario against another solved with the same innovations. Both must hold
+        the same draw IDs (in any order), series and periods; a draw that failed in either is failed in the
+        difference, its values missing. The point is this point minus the other's. Weights carry over (from either
+        side; when both have them they must agree draw by draw), so the effect's ``mean`` and ``quantiles`` are
+        weighted as the draws were."""
         if not isinstance(other, Paths):
             raise SpecificationError(f"other is a Paths, not {type(other).__name__}")
         if set(other.draw_ids) != set(self.draw_ids):
@@ -383,23 +456,34 @@ class Paths:
         status = tuple("failed" if "failed" in (a, other.status[r]) else "ok" for a, r in zip(self.status, rows))
         values = self.values - theirs
         values[np.array([s == "failed" for s in status], dtype=bool)] = np.nan
+        mine, other_w = self.weights, None if other.weights is None else other.weights[rows]
+        if mine is not None and other_w is not None and not np.allclose(mine, other_w, rtol=0, atol=1e-12):
+            raise SpecificationError("the paths weight their draws differently: pair draws with the same weights")
+        weights = mine if mine is not None else other_w
         return Paths(values, self.names, self.index, self.point - other.point, self.seed, self.parameters,
                      f"{self.source} minus {other.source}", None, None, (*self.notes, "Paired by draw ID"),
-                     self.provenance, self.indicators, self.draw_ids, status, "values", self.units)
+                     self.provenance, self.indicators, draw_ids=self.draw_ids, status=status, kind="values",
+                     units=self.units, weights=weights)
 
     def summary(self) -> Table:
         """By series: the draws' mean, median and 90% band at the first, middle and last period, and the notes."""
+        from ._weighted import weighted_mean, weighted_quantile
+
         rows, index = [], []
         n = len(self.index)
+        w = self._ok_weights()
         for c in self.names:
             block = self._block(c)[self._ok()]
             for i in sorted({0, n // 2, n - 1}):
-                lo, med, hi = np.quantile(block[:, i], [0.05, 0.5, 0.95])
-                rows.append([float(self.point[self.names.index(c) * n + i]), float(block[:, i].mean()), float(med), float(lo), float(hi)])
+                col = block[:, i : i + 1]
+                lo, med, hi = (float(weighted_quantile(col, p, w)[0]) for p in (0.05, 0.5, 0.95))
+                rows.append([float(self.point[self.names.index(c) * n + i]), float(weighted_mean(col, w)[0]), med, lo, hi])
                 index.append(f"{c} {self.index[i]}")
         failed = self.status.count("failed")
         notes = [f"{self.draws} draws from {self.source}" + (f", seed {self.seed}" if self.seed is not None else "")
-                 + (f"; {failed} failed (kept in place, their values missing)" if failed else ""),
+                 + (f"; {failed} failed (kept in place, their values missing; the rest weigh {self.valid_weight:.4g})"
+                    if failed else ""),
+                 *(["Draws weighted (weights summing to one)"] if self.weights is not None else []),
                  ("Parameters drawn: " + ", ".join(self.parameters)) if self.parameters else "Parameters held at their estimates",
                  f"Every draw meets the hard constraints to within {self.check():.2e}", *self.notes]
         return Table(["point estimate", "mean", "median", "5%", "95%"], rows, index=index, title="Simulated paths", notes=notes)

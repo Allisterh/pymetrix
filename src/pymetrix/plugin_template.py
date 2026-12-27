@@ -34,7 +34,7 @@ license = "BSD-3-Clause"  # change it, LICENSE and PLUGIN's licence together
 license-files = ["LICENSE"]  # in the sdist and the wheel (*.dist-info/licenses/)
 requires-python = ">=3.11"
 authors = [{{ name = "{author}" }}]
-dependencies = ["pymetrix>={pymetrix_version}"]
+dependencies = ["pymetrix>={pymetrix_version},<{pymetrix_ceiling}"]  # the next minor version may break
 
 [project.optional-dependencies]
 test = ["pytest>=9.0.3"]
@@ -370,6 +370,7 @@ def new_plugin(folder: str | Path, description: str = "", author: str = "", menu
     fill = {"dist": dist, "module": dist.replace("-", "_"), "short": short, "prefix": short,
             "description": description or f"The {short.replace('_', ' ')} plugin", "author": author or "the authors",
             "menu": menu or short.replace("_", " ").title(), "pymetrix_version": __version__,
+            "pymetrix_ceiling": ".".join([__version__.split(".")[0], str(int(__version__.split(".")[1]) + 1)]),
             "year": datetime.date.today().year}
     for template, text in _FILES.items():
         path = root / template.format(**fill)

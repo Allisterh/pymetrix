@@ -60,7 +60,7 @@ def test_no_restrictions_is_least_squares(frame):
 
 @pytest.mark.parametrize("iterate", [False, True], ids=["fgls", "iterated"])
 def test_against_linearmodels_sur(frame, iterate):
-    fit = VAR(["oil", "a", "b"], lags=2).fit(Dataset.from_frame(frame), method=Restricted(RESTRICTION.zeros, RESTRICTION.block_exogenous, iterate))
+    fit = VAR(["oil", "a", "b"], lags=2).fit(Dataset.from_frame(frame), method=Restricted(zeros=RESTRICTION.zeros, block_exogenous=RESTRICTION.block_exogenous, iterate=iterate))
     eqs, ref = _sur(frame, iterate)
     assert np.allclose(_stack(fit, eqs, fit.estimate.B), ref.params.to_numpy(), atol=1e-10)
     se = np.sqrt(np.diag(fit.estimate.cov)).reshape(3, -1).T

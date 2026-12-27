@@ -86,7 +86,7 @@ def test_rebase_by_hand():
     x = pd.Series([90.0, 92, 94, 96, 98, 100, 102, 104], index=quarters)
     out = rebase(x, 2020)  # 2020's quarters average 101
     assert out.iloc[0] == pytest.approx(100 * 90 / 101, abs=1e-12) and out["2020"].mean() == pytest.approx(100)
-    assert rebase(x, "2020Q2")["2020Q2"] == pytest.approx(100) and rebase(x, "2020Q2", 1)["2019Q1"] == pytest.approx(0.9)
+    assert rebase(x, "2020Q2")["2020Q2"] == pytest.approx(100) and rebase(x, "2020Q2", value=1)["2019Q1"] == pytest.approx(0.9)
     assert rebase(x, "2019:2020").mean() == pytest.approx(100)  # a span: every period in it averaged
     assert rebase(x, ("2019Q4", "2020Q1")).iloc[0] == pytest.approx(100 * 90 / 97)
     frame = rebase(pd.DataFrame({"x": x, "y": 2 * x}), 2019)
@@ -139,7 +139,7 @@ def test_deflate_by_hand():
     assert real.tolist() == pytest.approx([220, 220, 220])
     assert real["2020"] == pytest.approx(nominal["2020"])  # equal to the nominal value in the base year
     assert implicit_deflator(nominal, real).tolist() == pytest.approx([100 / 1.1, 100, 125 / 1.1])
-    assert deflate(pd.DataFrame({"x": nominal, "y": 2 * nominal}), price, 2019, 1)["y"].tolist() == pytest.approx([400] * 3)
+    assert deflate(pd.DataFrame({"x": nominal, "y": 2 * nominal}), price, base=2019, value=1)["y"].tolist() == pytest.approx([400] * 3)
 
 
 # -- index formulas --------------------------------------------------------------------------------------------------
@@ -435,7 +435,7 @@ def test_rebase_splice_and_deflate_are_formula_functions():
     assert f["c1"]["2020Q2"] == 1.0
     assert f["joined"].tolist() == pytest.approx([100, 102, 104, 106, 108, 111, 112, 113])
     assert f["fwd"].tolist() == pytest.approx([50, 51, 52, 53, 55, 58, 59, 60])
-    assert f["real"].tolist() == pytest.approx(deflate(data["y"], data["cpi"], 2020).tolist())
+    assert f["real"].tolist() == pytest.approx(deflate(data["y"], data["cpi"], base=2020).tolist())
     # derived: they follow their inputs
     edited = out.with_series(cpi=data["cpi"] * 2)
     assert edited.frame["c20"].tolist() == pytest.approx(f["c20"].tolist())
@@ -519,7 +519,7 @@ def test_the_dialog_records_steps_that_replay(tmp_path):
     s.run(IndexNumbers("g", "contributions", values="a, b", prices="p_a, p_b", contribution_method="annual-overlap"))
     after = s["data"]
     assert after["pa20"]["2002"].mean() == pytest.approx(100)
-    assert after["joined"].tolist() == pytest.approx(splice(data["p_a"], data["p_b"], "2002", "difference", False).tolist())
+    assert after["joined"].tolist() == pytest.approx(splice(data["p_a"], data["p_b"], "2002", method="difference", backcast=False).tolist())
     assert after["defl"]["2002Q1"] == pytest.approx(100)
     assert np.allclose(after["vol"], chain_link(p * q, p, method="one-period-overlap", reference=2002)["total"], equal_nan=True)
     assert {"vol_a", "vol_b", "vol_discrepancy", "g", "g_a", "g_b"} <= set(after.names)
@@ -813,7 +813,7 @@ def test_formulas_describe_the_series_they_make():
     # with_series too (values fixed), and the numbers are those of the functions
     w = data.with_series(real="deflate(a, p_a, 2002)")
     assert w.variables["real"].prices == Prices.CONSTANT and w.variables["real"].base_period == "2002"
-    assert w["real"].tolist() == pytest.approx(deflate(data["a"], data["p_a"], 2002).tolist())
+    assert w["real"].tolist() == pytest.approx(deflate(data["a"], data["p_a"], base=2002).tolist())
     assert d["dfl"].tolist() == pytest.approx(implicit_deflator(data["a"], d["ra"]).tolist())
 
 

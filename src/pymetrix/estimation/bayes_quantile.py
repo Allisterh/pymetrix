@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 import numpy as np
 import pandas as pd
 
+from .._positional import positional
 from ..errors import SpecificationError
 from ..forms import Widget
 
@@ -81,6 +82,7 @@ def ald_gibbs(y: np.ndarray, X: np.ndarray, q: float, draws: int, burn: int, rng
     return keep_b, keep_s
 
 
+@positional()
 @dataclass(frozen=True)
 class BayesQuantile:
     """Bayesian quantile regression at quantile ``q``, sampled by Kozumi and Kobayashi's Gibbs sampler.

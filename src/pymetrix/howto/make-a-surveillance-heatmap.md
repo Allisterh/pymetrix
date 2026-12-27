@@ -75,7 +75,7 @@ heatmap.dendrogram()                                          # the clustering o
 
 from pymetrix.heatmap import normalise
 
-z = normalise(monthly, ["gr"], "zscore", reference=("2010", "2019"))   # March 2025: -1.94 against the 2010s
+z = normalise(monthly, series=["gr"], method="zscore", reference=("2010", "2019"))   # March 2025: -1.94 against the 2010s
 
 from pymetrix import Report
 

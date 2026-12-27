@@ -653,7 +653,7 @@ class LinearSolution:
         """Estimate every model variable from the observed ones with the Kalman smoother (in levels):
         e.g. the output gap and neutral rate behind observed output, inflation and interest rates.
         ``observables`` is a list of model variables observed as they are, or a ``MeasurementMap``."""
-        return self.system(observables, shock_sd, measurement_sd, shock_corr).filter(data, span).frame[list(self.model.observed)]
+        return self.system(observables, shock_sd=shock_sd, measurement_sd=measurement_sd, shock_corr=shock_corr).filter(data, span).frame[list(self.model.observed)]
 
     def particle_filter(self, data: Dataset, measurement: Any, shock_sd: Mapping[str, float] | None = None, span: Any = None,
                         particles: int = 2000, seed: int | None = 0, resample: float = 0.5, proposal: str = "bootstrap",
@@ -672,7 +672,7 @@ class LinearSolution:
     def plot(self, periods: int = 20, shock_sd: Mapping[str, float] | None = None, shock_corr: Mapping[Any, float] | None = None,
              **kw: Any) -> Any:
         """Impulse responses to every shock, as a grid of panels."""
-        return self.irf(periods, shock_sd, shock_corr).plot(**kw)
+        return self.irf(periods, shock_sd=shock_sd, shock_corr=shock_corr).plot(**kw)
 
     def summary(self) -> Table:
         return self.rules()

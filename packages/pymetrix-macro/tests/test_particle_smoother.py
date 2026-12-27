@@ -39,7 +39,7 @@ def nk():
 
 def test_a_linear_gaussian_model_against_the_kalman_smoother(nk):
     template, sol, m, data = nk
-    system = sol.system(m, template.shock_sd)
+    system = sol.system(m, shock_sd=template.shock_sd)
     y, _ = system.observations(data)
     kr = kalman_run(y, system, "auto")
     kalman = system.filter(data, shocks=True).frame

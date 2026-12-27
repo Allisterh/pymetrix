@@ -125,15 +125,15 @@ def test_equation_lags_by_criterion_iv_and_long_run(data):
 
 def test_rolling_and_recursive_windows(data):
     base = Equation("dc ~ dc[-1] + dy").fit(data)
-    grid = specification_grid(base, data, vary={"sample": Windows("rolling", 60, step=19)}, quantity="dy")
-    spans = Windows("rolling", 60, step=19).spans(base.provenance.sample)
+    grid = specification_grid(base, data, vary={"sample": Windows(kind="rolling", size=60, step=19)}, quantity="dy")
+    spans = Windows(kind="rolling", size=60, step=19).spans(base.provenance.sample)
     assert spans == [("2000Q3", "2015Q2"), ("2005Q2", "2020Q1"), ("2010Q1", "2024Q4")]
     for k, span in enumerate(spans):
         _close(grid.estimates[k], Equation("dc ~ dc[-1] + dy").fit(data, span=span).params.as_dict()["dy"])
-    assert Windows("recursive", 90, step=4).spans(base.provenance.sample) == [("2000Q3", "2022Q4"), ("2000Q3", "2023Q4"),
+    assert Windows(kind="recursive", size=90, step=4).spans(base.provenance.sample) == [("2000Q3", "2022Q4"), ("2000Q3", "2023Q4"),
                                                                                ("2000Q3", "2024Q4")]
     with pytest.raises(pm.SpecificationError):
-        Windows("expanding", 4)
+        Windows(kind="expanding", size=4)
 
 
 def test_vecm_ranks_and_local_projections(data):
@@ -271,7 +271,7 @@ def test_options_are_checked(data):
         specification_grid(eq, data, vary={"lags": [1]}, specifications=[{"lags": 1}], quantity="dy")
     grid = specification_grid(eq, data, specifications=[{"lags": 1}, {"lags": 2, "sample": ("2005Q1", None)}], quantity="dy")
     assert grid.settings.to_numpy().tolist() == [["1", "all"], ["2", "2005Q1–end"], ["0", "all"]] and grid.base == 2
-    assert isinstance(ResponseAt("r", "y", 8), ResponseAt) and repr(grid).startswith("<SpecificationResults")
+    assert isinstance(ResponseAt("r", "y", horizon=8), ResponseAt) and repr(grid).startswith("<SpecificationResults")
 
 
 # -- the dialog, its code and the project ----------------------------------------------------------------------------

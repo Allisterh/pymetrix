@@ -57,6 +57,7 @@ from ._api import api, complement, renamed_arguments, renamed_call
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -482,6 +483,7 @@ class FittedDoubleML:
         return f"<FittedDoubleML {self.model} {self.treatment} on {self.outcome}: {self.theta:.4g} (s.e. {self.se:.3g})>"
 
 
+@maturity("beta")
 @api("pymetrix:double_ml")
 def double_ml(data: Dataset, outcome: str, treatment: str, controls: Sequence[str], model: Literal["plr", "pliv", "irm"] = "plr",
               instrument: str | None = None, score: Literal["ATE", "ATTE", "partialling out", "IV-type"] = "ATE", learner: Any = "ols",
@@ -759,6 +761,7 @@ class DoubleMLSensitivity:
 DoubleMLSensitivity.__init__ = renamed_arguments(level=("alpha", complement))(DoubleMLSensitivity.__init__)  # type: ignore[method-assign]
 
 
+@maturity("beta")
 @renamed_arguments(level=("alpha", complement))
 @api("pymetrix:dml_sensitivity", version=2)
 def dml_sensitivity(fit: FittedDoubleML, cf_y: float = 0.03, cf_d: float = 0.03, rho: float = 1.0, alpha: float = 0.05, null: float = 0.0,

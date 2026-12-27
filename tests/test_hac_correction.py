@@ -61,5 +61,5 @@ def test_iv(data):
 
 def test_positional_order_unchanged():
     """The new field comes last, so a call written positionally before means the same."""
-    assert OLS("hac", 4).hac_lags == 4 and OLS("hac", 4).hac_correction is True
-    assert IV(["x"], ["z"], "hac", 3, {"x": 1.0}).start == {"x": 1.0}
+    assert OLS(cov="hac", hac_lags=4).hac_lags == 4 and OLS(cov="hac", hac_lags=4).hac_correction is True
+    assert IV(["x"], ["z"], cov="hac", hac_lags=3, start={"x": 1.0}).start == {"x": 1.0}

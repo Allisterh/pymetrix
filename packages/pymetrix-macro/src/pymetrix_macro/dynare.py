@@ -302,7 +302,7 @@ class DynareModel:
         kwargs.setdefault("shock_corr", self._corr(self.start) or None)
         lags = int(self.options.get("dsge_varlag", 4)) if lags is None else lags
         estimate_names = names + ([LAMBDA] if hasattr(lambda_, "logpdf") else [])
-        return model.dsge_var(data, self._measurement(self.start), lags, lambda_, shocks=list(self.exogenous),
+        return model.dsge_var(data, self._measurement(self.start), lags=lags, lambda_=lambda_, shocks=list(self.exogenous),
                               shock_sd=self._shock_sd(self.start), estimate=estimate_names, priors=chosen or None,
                               bounds=bounds or None, guess=self.guess or None, **kwargs)
 
@@ -373,7 +373,7 @@ class DynareModel:
         model = Model(self.model.equations, params=self.model.parameters.with_values(structural), roles=self.model.roles,
                       labels=self.model.labels)
         solution = model.linearize(model.steady_state(guess=self.guess or None), shocks=list(self.exogenous)).solve()
-        system = solution.system(self._measurement(point), self._shock_sd(point), shock_corr=self._corr(point) or None)
+        system = solution.system(self._measurement(point), shock_sd=self._shock_sd(point), shock_corr=self._corr(point) or None)
         start, presample = self._filter_options()
         loglike = system.loglike_observed(*system.observations(self.data() if data is None else data), start=start, presample=presample)
         return float(loglike + sum(prior.logpdf(point[n]) for n, prior in self.priors.items()))

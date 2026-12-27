@@ -138,7 +138,7 @@ def _var_session(macro, var):
 
 def test_the_conditional_forecast_dialog_bootstraps_the_var(macro, var):
     session = _var_session(macro, var)
-    step = ConditionalForecast("var", "2025Q1", "2025Q4", "y[2025Q1:2025Q2]=600, i=64", seed=2, bootstrap_kind="wild",
+    step = ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y[2025Q1:2025Q2]=600, i=64", seed=2, bootstrap_kind="wild",
                                bootstrap_draws=60, wild_dist="mammen")
     assert step.validate(session) == []
     session.run(step)
@@ -153,14 +153,14 @@ def test_the_conditional_forecast_dialog_bootstraps_the_var(macro, var):
     replayed = _replayed(session, {"data": macro, "var": var, "Bootstrap": Bootstrap}, "conditional")
     assert replayed.frame.equals(got.frame)
     # the default draws (500) are the library's: not written
-    assert ConditionalForecast("var", "2025Q1", "2025Q4", "y=600", bootstrap_kind="block", block_length=6).to_code().endswith(
+    assert ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y=600", bootstrap_kind="block", block_length=6).to_code().endswith(
         "{'y': 600.0}, bootstrap=Bootstrap('block', block_length=6))")
 
 
 def test_a_conditional_forecast_step_saved_before_replays_unchanged(macro, var):
     session = _var_session(macro, var)
     group = ("bootstrap_kind", "bootstrap_draws", "block_length", "wild_dist", "bias_correct", "bootstrap_design")
-    step = _old_step(ConditionalForecast("var", "2025Q1", "2025Q4", "y[2025Q1:2025Q2]=600, i=64", coverage=0.9), *group)
+    step = _old_step(ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y[2025Q1:2025Q2]=600, i=64", coverage=0.9), *group)
     assert step.bootstrap_kind == "none" and step.validate(session) == []
     session.run(step)
     assert session.history[-1].code == ("conditional = var.conditional_forecast(data, ('2025Q1', '2025Q4'), "
@@ -172,18 +172,18 @@ def test_a_conditional_forecast_step_saved_before_replays_unchanged(macro, var):
 
 def test_conditional_forecast_bootstrap_validation(macro, var):
     session = _var_session(macro, var)
-    base = ("var", "2025Q1", "2025Q4", "y=600")
-    inactive = ConditionalForecast(*base, bias_correct=True)  # the group's settings apply only with a kind: ignored
+    base = ("var", "2025Q1", "2025Q4")
+    inactive = ConditionalForecast(*base, conditions="y=600", bias_correct=True)  # the group's settings apply only with a kind: ignored
     assert inactive.validate(session) == [] and inactive.to_call(session).arguments["bootstrap"] is None
-    assert ConditionalForecast(*base, bootstrap_kind="pairs", bias_correct=True).validate(session) == [
+    assert ConditionalForecast(*base, conditions="y=600", bootstrap_kind="pairs", bias_correct=True).validate(session) == [
         "bias correction needs the recursive design (and not pairs)"]
-    assert ConditionalForecast(*base, bootstrap_kind="residual", bias_correct=True, bootstrap_design="fixed").validate(session) == [
+    assert ConditionalForecast(*base, conditions="y=600", bootstrap_kind="residual", bias_correct=True, bootstrap_design="fixed").validate(session) == [
         "bias correction needs the recursive design (and not pairs)"]
-    assert ConditionalForecast(*base, bootstrap_kind="residual", bias_correct=True).validate(session) == []
+    assert ConditionalForecast(*base, conditions="y=600", bootstrap_kind="residual", bias_correct=True).validate(session) == []
     import warnings
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         session.objects["bvar"] = VAR(["c", "y"], lags=1).fit(macro, method=Bayes(prior=Minnesota(), draws=50))
-    problems = ConditionalForecast("bvar", "2025Q1", "2025Q4", "y=600", bootstrap_kind="residual").validate(session)
+    problems = ConditionalForecast("bvar", "2025Q1", "2025Q4", conditions="y=600", bootstrap_kind="residual").validate(session)
     assert len(problems) == 1 and problems[0].startswith("FittedBVAR conditional forecasts take no bootstrap")

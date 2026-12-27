@@ -14,6 +14,7 @@ import json
 from typing import Any
 
 from .errors import NotFoundError, SpecificationError
+from ._maturity import maturity
 
 __all__ = ["demo", "demos", "headline", "missing", "needs", "title"]
 
@@ -291,6 +292,7 @@ _CA_BANK_PATH = "rs[2026Q4]=2.48, rs[2027Q1]=2.75"
 _CA_SKEW = "2026Q4=0.2, 2027Q1=0.2, 2027Q2=0.2, 2027Q3=0.2, 2027Q4=0.2"
 
 
+@maturity("beta")
 def demos() -> dict[str, str]:
     """The demo projects: name -> what it shows."""
     return dict(_DEMOS)
@@ -362,6 +364,7 @@ def weo_read(countries: Any) -> str:
     return f"IMF/IMF.RES,WEO/{codes}.{'+'.join(_WEO_SERIES)}.A"
 
 
+@maturity("beta")
 def demo(name: str = "forecast_round", *, live: bool = False, countries: Any = None) -> Any:
     """A new session with the demo's steps already run. The capital inflows and debt sustainability demos can instead
     read the IMF (``live=True``: the same steps on the data as they are today, which File → Refresh data… brings up to
@@ -501,7 +504,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
         s.run(LoadExample("em_capital_flows", name="flows"))
         s.run(LoadExample("em_gdp", name="gdp"))
     s.run(GenerateSeries("group_gdp", "sum(gdp, time)", data="gdp", keep_updated=False))  # the group's GDP each year, every country in it
-    s.run(AddSeriesFrom("flows", "gdp", "gdp, group_gdp"))  # annual GDP in each quarter of its year
+    s.run(AddSeriesFrom(data="flows", other="gdp", series="gdp, group_gdp"))  # annual GDP in each quarter of its year
     gen("fdi", "l_nil_t_d_f")  # gross inflows by type, US dollars
     gen("pdebt", "l_nil_t_p_f3")
     gen("pequity", "l_nil_t_p_f5")
@@ -510,7 +513,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
     gen("net", "total - a_nfa_t_d_f - a_nfa_t_p_f - a_nfa_t_o_f")  # less gross outflows: net non-reserve flows
     gen("inflows", "100*movsum(total, 4)/gdp")  # 4-quarter sums, % of GDP
     gen("net_gdp", "100*movsum(net, 4)/gdp")
-    s.run(ToWide("flows", "inflows", name="by_country"))
+    s.run(ToWide(data="flows", series="inflows", name="by_country"))
     groups = "; ".join(f"{region}: {' '.join(f'inflows_{c}' for c in members)}" for region, members in regions.items())
     rows = ", ".join(f"inflows_{c}" for members in regions.values() for c in members)
     start, end = _Z_AGAINST
@@ -525,7 +528,7 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
         for_each="fdi pdebt pequity other gdp")  # over those reporting, when they have 95% of the group's GDP
     gen("em_{x}_gdp", "100*movsum(em_{x}, 4)/em_gdp", for_each="fdi pdebt pequity other")
     gen("em_total_gdp", "em_fdi_gdp + em_pdebt_gdp + em_pequity_gdp + em_other_gdp")
-    s.run(AggregateEntities("flows", by="time", how="mean", name="em"))  # one row a quarter (the group's are the same in each)
+    s.run(AggregateEntities(data="flows", by="time", how="mean", name="em"))  # one row a quarter (the group's are the same in each)
     s.run(MakeSurveillanceHeatmap("em_total_gdp, em_fdi_gdp, em_pdebt_gdp, em_pequity_gdp, em_other_gdp", data="em",
                                   normalise="zscore", reference_start=start, reference_end=end, start=start, name="types_heatmap",
                                   labels="em_total_gdp: Total; em_fdi_gdp: Direct investment; em_pdebt_gdp: Portfolio debt; "
@@ -549,10 +552,10 @@ def _capital_inflows(s: Any, live: bool = False, countries: Any = None) -> None:
         for what, end_ in (("surges", ""), ("stops", "_stop")):
             rules = " + ".join(f"{prefix}{rule}{end_}" for rule in ("forbes_warnock", "ghosh_threshold", "ghosh_clusters", "hamilton"))
             gen(f"{prefix}{what}", rules)
-    s.run(ToWide("flows", "surges, stops, net_surges, net_stops", name="counts"))
+    s.run(ToWide(data="flows", series="surges, stops, net_surges, net_stops", name="counts"))
     traced = "BRA" in countries  # one reading traced back to its four rules: Brazil's surge of gross inflows in 2010Q4
     if traced:
-        s.run(ToWide("flows", ", ".join(_RULES), name="rules"))
+        s.run(ToWide(data="flows", series=", ".join(_RULES), name="rules"))
         first, last = _TRACED
         s.run(MakeSurveillanceHeatmap(", ".join(f"{rule}_BRA" for rule in _RULES), data="rules", normalise="level", composite="none",
                                       start=first, end=last, name="why_brazil", colours="Reds", annotate=True,
@@ -688,7 +691,7 @@ def _debt_sustainability(s: Any, live: bool = False, countries: Any = None) -> N
     s.run(GenerateSeries("r_g", "interest - 100*((1 + growth/100)*(1 + inflation/100) - 1)", data="weo", keep_updated=False))
     for c in order:
         data, profile = f"weo_{c}", f"profile_{c}"
-        s.run(Slice("weo", entity=c, name=data))
+        s.run(Slice(data="weo", entity=c, name=data))
         s.run(fiscal["DebtProfileDialog"]("debt", data=data, growth="growth", inflation="inflation",
                                           primary_balance="primary_balance", interest="interest", end=_HISTORY_TO,
                                           name=profile))
@@ -700,7 +703,7 @@ def _debt_sustainability(s: Any, live: bool = False, countries: Any = None) -> N
     if "ZAF" in order:  # a scenario of one's own: 2027's growth a point lower, the WEO's other flows held as they are
         s.run(fiscal["DebtStressTests"]("profile_ZAF", data="weo_ZAF", preset="None", scenario="growth[2027] += -1",
                                         scenario_name=_ZAF_SCENARIO, name="growth_ZAF"))
-    s.run(ToWide("weo", "debt, r_g", name="by_country"))
+    s.run(ToWide(data="weo", series="debt, r_g", name="by_country"))
     last = s["by_country"].frame.index.max()  # the WEO's last projection year
     for c in order:  # each line named by its country, with its ISO code
         s.run(RenameSeries("by_country", f"debt_{c}", c))
@@ -755,7 +758,7 @@ def treasury_numbers(s: Any) -> dict[str, Any]:
             episodes[-1][1] = last
         else:
             episodes.append([first, last])
-    starts = [pd.Period(first, "M") for first, _, _ in recessions("nber", "M")]
+    starts = [pd.Period(first, "M") for first, _, _ in recessions("nber", freq="M")]
     lead = {}  # an earlier episode's first month -> months until the next NBER recession began (None: none yet)
     for first, _ in episodes:
         after = [r for r in starts if r > first]
@@ -1093,13 +1096,13 @@ def _qpm(s: Any, live: bool = False) -> None:
             name = dataset if provider == "statcan" else f"us_{dataset}" if dataset != "daily" else "fx_daily"
             s.run(LoadFromConnector(provider, codes, start=start, end=end, name=name))
             if provider == "fred":
-                s.run(AddSeriesFrom(dataset, name))
+                s.run(AddSeriesFrom(data=dataset, other=name))
     else:
         for dataset in ("quarterly", "monthly", "daily"):
             s.run(LoadExample(f"ca_{dataset}", name=dataset))
     for dataset in ("monthly", "daily"):  # quarterly averages; a quarter missing a month or a week is left missing
-        s.run(ConvertFrequency(dataset, freq="Q", how="mean", name=f"{dataset}_q"))
-        s.run(AddSeriesFrom("quarterly", f"{dataset}_q"))
+        s.run(ConvertFrequency(data=dataset, freq="Q", how="mean", name=f"{dataset}_q"))
+        s.run(AddSeriesFrom(data="quarterly", other=f"{dataset}_q"))
     for series, (formula, label, units) in _CA_OBSERVED.items():  # what the QPM observes, as BKL's template names them
         s.run(GenerateSeries(series, formula, data="quarterly", keep_updated=True))
         s.run(SeriesInfo("quarterly", series, json.dumps({"label": label, "units": units})))
@@ -1113,7 +1116,7 @@ def _qpm(s: Any, live: bool = False) -> None:
     # the multivariate filter (Blagrave et al. 2015) on annual GDP and inflation: its potential growth, with its standard
     # error, into the QPM's filter as soft tunes in each year's fourth quarter (the how-to "Take a multivariate filter's
     # potential output into a QPM forecast round")
-    s.run(ConvertFrequency("quarterly", freq="Y", how="mean", name="annual"))  # a year missing a quarter is left missing
+    s.run(ConvertFrequency(data="quarterly", freq="Y", how="mean", name="annual"))  # a year missing a quarter is left missing
     s.run(GenerateSeries("obs_pi", "obs_l_cpi - obs_l_cpi[-1]", data="annual", keep_updated=True))
     s.run(SeriesInfo("annual", "obs_pi", json.dumps({"label": "CPI inflation, Canada, annual average", "units": "percent"})))
     s.run(LoadTemplate("mvf", params=f"g_ss={_CA_G_SS:g}, u_ss={_CA_U_SS:g}", name="mvf",
@@ -1134,7 +1137,7 @@ def _qpm(s: Any, live: bool = False) -> None:
         s.run(SeriesInfo(data, f"y_gap_{suffix}", json.dumps({"label": f"Output gap, {words}", "units": "percent of potential"})))
         s.run(SeriesInfo(data, f"y_gap_{suffix}_se", json.dumps({"label": f"Standard error of the output gap, {words}",
                                                                  "units": "percentage points"})))
-    s.run(AddSeriesFrom("filtered_mvf", "filtered", "y_gap_qpm, y_gap_qpm_se"))
+    s.run(AddSeriesFrom(data="filtered_mvf", other="filtered", series="y_gap_qpm, y_gap_qpm_se"))
     judged_text = "; ".join(f"{k[6:12]} {v:g} (sd {error[k]:g})" for k, v in growth.items())
     s.run(PlotSeries("y_gap_qpm, y_gap_mvf", data="filtered_mvf", kind="fan", overlay=True, coverages="90", start="2022Q1",
                      name="slack", title="How much slack did Canada have in 2026Q3?",
@@ -1284,8 +1287,8 @@ def _consumption(s: Any, live: bool = False) -> None:
         (quarterly, q_start, q_end), (monthly, m_start, m_end) = _C_READS
         s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
         s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
-        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
-        s.run(AddSeriesFrom("data", "monthly_q"))
+        s.run(ConvertFrequency(data="monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom(data="data", other="monthly_q"))
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _C_SERIES.items():
@@ -1450,7 +1453,7 @@ def _zlb(s: Any, live: bool = False) -> None:
     if live:  # FRED's monthly series, the same vintage as the snapshot, averaged to quarters
         codes, first, last = _ZLB_MONTHLY
         s.run(LoadFromConnector("fred", codes, start=first, end=last, vintage=_C_VINTAGE, name="monthly"))
-        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="us"))
+        s.run(ConvertFrequency(data="monthly", freq="Q", how="mean", name="us"))
     else:  # the consumption demo's snapshot, read as a file: the project and an exported script keep a copy
         s.run(LoadData(us_macro_file(), name="us"))
     s.run(GenerateSeries("pce_infl", "400*log(pcepi/pcepi[-1])", data="us", keep_updated=False))
@@ -1594,8 +1597,8 @@ def _forecast_round(s: Any, live: bool = False) -> None:
         (quarterly, q_start, q_end), (monthly, m_start, m_end) = _C_READS
         s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
         s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
-        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
-        s.run(AddSeriesFrom("data", "monthly_q"))
+        s.run(ConvertFrequency(data="monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom(data="data", other="monthly_q"))
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _R_SERIES.items():  # 1. the data
@@ -1725,8 +1728,8 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
         (quarterly, q_start, q_end), (monthly, m_start, m_end) = _F_READS
         s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
         s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
-        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
-        s.run(AddSeriesFrom("data", "monthly_q"))
+        s.run(ConvertFrequency(data="monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom(data="data", other="monthly_q"))
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _F_SERIES.items():  # the data
@@ -1741,7 +1744,7 @@ def _forecast_comparison(s: Any, live: bool = False) -> None:
     s.run(CombineForecasts(", ".join(f"bt_{n}" for n in _F_MODELS), method="equal", name="combination"))  # 4. combined
     for name, first, second, test in _F_TESTS:  # 3. and 4. the comparisons
         s.run(CompareBacktests(first, second, "pi", horizon=1, test=test, name=name))
-    s.run(PlotBacktests("bt_mean, bt_ar, combination", "pi", horizon=1, title=_F_QUESTION, name="forecasts"))  # 5. the chart
+    s.run(PlotBacktests("bt_mean, bt_ar, combination", variable="pi", horizon=1, title=_F_QUESTION, name="forecasts"))  # 5. the chart
 
 
 # The New Keynesian estimation demo (_nk_estimation): US data, the snapshot us_macro (FRED, ALFRED vintage 2026-12-11)
@@ -1860,8 +1863,8 @@ def _nk_estimation(s: Any, live: bool = False) -> None:
         (quarterly, q_start, q_end), (monthly, m_start, m_end) = _NK_READS
         s.run(LoadFromConnector("fred", quarterly, start=q_start, end=q_end, vintage=_C_VINTAGE, name="data"))
         s.run(LoadFromConnector("fred", monthly, start=m_start, end=m_end, vintage=_C_VINTAGE, name="monthly"))
-        s.run(ConvertFrequency("monthly", freq="Q", how="mean", name="monthly_q"))
-        s.run(AddSeriesFrom("data", "monthly_q"))
+        s.run(ConvertFrequency(data="monthly", freq="Q", how="mean", name="monthly_q"))
+        s.run(AddSeriesFrom(data="data", other="monthly_q"))
     else:  # the snapshot, read as a file: the project and an exported script keep a copy, checked by its SHA-256
         s.run(LoadData(us_macro_file(), name="data"))
     for series, (formula, label, units, source) in _NK_SERIES.items():  # 1. the observed series

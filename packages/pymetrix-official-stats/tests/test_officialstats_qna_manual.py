@@ -224,7 +224,7 @@ def test_example_8_6_annual_overlap_through_the_round():
 
 def _compile(chain: str):
     ind, prices, annual, round = _example_8_round(chain)
-    return compile_qna(round, annual, ind, prices)
+    return compile_qna(round, annual, ind, deflators=prices)
 
 
 @pytest.mark.reference("chain_link", ref="published (IMF QNA Manual 2017, Example 8.7 through compile_qna, "

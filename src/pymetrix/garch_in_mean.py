@@ -20,6 +20,7 @@ from scipy import optimize
 from ._api import api
 from .count_series import SeriesModel, _hessian, _scores, _series, _with_provenance
 from .errors import SpecificationError
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -48,6 +49,7 @@ def _path(r: np.ndarray, theta: np.ndarray, form: str | None, backcast: float) -
     return e, h
 
 
+@maturity("beta")
 @api("pymetrix:garch_in_mean")
 def garch_in_mean(data: Dataset, variable: str, form: Literal["variance", "sd", "log"] | None = "variance", span: Any = None) -> SeriesModel:
     """A GARCH(1, 1)-in-mean model of ``variable`` by maximum likelihood with normal errors (``form=None``: an ordinary

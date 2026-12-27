@@ -99,7 +99,7 @@ def test_forecast_tables_have_structured_results(tmp_path, data):
     store.save(ForecastRound.from_forecast("b", var.forecast(d, ("2025Q1", "2025Q4")), data=d))
     rev = store.revisions("a", "b", ["ly"])
     assert isinstance(rev.index, pd.PeriodIndex) and "ly revision" in rev.columns
-    shown = store.compare("a", "b", ["ly"]).to_frame()["ly revision"].astype(float).to_numpy()
+    shown = store.compare("a", "b", variables=["ly"]).to_frame()["ly revision"].astype(float).to_numpy()
     assert np.allclose(shown, rev["ly revision"].to_numpy(), equal_nan=True)
     assert list(store.scores("ly", d).columns) == ["n", "RMSE", "MAE", "mean error"]
     bt = backtest(var, d, ("2020Q1", "2022Q4"), horizon=2)

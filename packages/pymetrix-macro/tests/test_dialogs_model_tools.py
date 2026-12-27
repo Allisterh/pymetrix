@@ -77,7 +77,7 @@ def test_shock_decomposition_of_an_estimated_model(estimated):
             pd.testing.assert_frame_equal(_replay(s, name).contributions[v], by_api.contributions[v])
     script = s.script()
     assert "shock_decomposition = estimated.decompose()" in script
-    assert "from_presample = estimated.decompose('presample')" in script
+    assert "from_presample = estimated.decompose(start='presample')" in script
     assert ShockDecomposition("estimated", start="presample", name="from_presample").to_code() in script
     assert ShockDecomposition("estimated", start="presample", occbin=True).validate(s) == [
         "OccBin decompositions start from the first period's state: choose start first"]

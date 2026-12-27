@@ -50,6 +50,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -580,6 +581,7 @@ def _terminal_frame(S: _Search, terminals: list[frozenset[int]], ic: str) -> tup
     return frame, terminals[best]
 
 
+@maturity("experimental")
 @api("pymetrix:gets")
 def gets(model: Any, data: Dataset, t_pval: float = 0.05, diagnostics: Sequence[str] | str | None = ("autocorrelation", "arch"),
          diag_pval: float = 0.025, keep: Sequence[str] | str | None = ("const",), ic: Literal["bic", "aic", "hq"] = "bic",
@@ -716,6 +718,7 @@ def _indicator_table(fit: Any) -> pd.DataFrame:
     return frame.set_index("term")
 
 
+@maturity("experimental")
 @api("pymetrix:isat")
 def isat(model: Any, data: Dataset, iis: bool = True, sis: bool = False, t_pval: float = 0.001, blocks: int = 2,
          diagnostics: Sequence[str] | str | None = None, diag_pval: float = 0.025, ic: Literal["bic", "aic", "hq"] = "bic",

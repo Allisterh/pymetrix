@@ -90,7 +90,7 @@ def test_show_prints_routes_and_stays_quiet(data, capsys, monkeypatch):
     seen = []
     previous = set_show_handler(lambda obj, title: seen.append((obj, title)))
     try:
-        show(fit, "my fit")
+        show(fit, title="my fit")
         with quiet_show():
             show(fit)
         assert seen == [(fit, "my fit")]

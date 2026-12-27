@@ -32,7 +32,7 @@ CASES = {
     "risk_contributions": lambda d: _numbers(risk_contributions(d, ["a", "b", "c"], [0.3, 0.3, 0.4])),
     "performance": lambda d: _numbers(performance(d, ["a", "b"])),
     "factor_model": lambda d: _numbers(factor_model(d, ["a", "b"], ["mkt"])),
-    "backtest_strategy": lambda d: _numbers(backtest_strategy(d, ["a", "b", "c"], ["equal_weight", "min_variance"], window=60)),
+    "backtest_strategy": lambda d: _numbers(backtest_strategy(d, ["a", "b", "c"], strategies=["equal_weight", "min_variance"], window=60)),
     "mgarch": lambda d: np.asarray([mgarch(d, ["a", "b"], model="ccc").loglike]),
     "copula": lambda d: np.asarray([copula(d, ["a", "b"], family="gaussian").loglike]),
     "merton": lambda d: _numbers(merton(d, "equity", "debt")),

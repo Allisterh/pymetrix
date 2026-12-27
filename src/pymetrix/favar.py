@@ -35,6 +35,7 @@ from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
 from ._random import generator as make_rng
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -258,6 +259,7 @@ class FittedFAVAR:
         return f"<FittedFAVAR {len(self.factor_names)} factors, observed {', '.join(self.observed)}, {len(self.loadings)} series>"
 
 
+@maturity("experimental")
 @api("pymetrix:favar")
 def favar(data: Dataset, panel: Sequence[str], observed: Sequence[str], factors: int | FactorCriterion = 3, lags: int | str = 2,
           slow: Sequence[str] | None = None, span: Any = None, max_factors: int = 8, max_lags: int = 8) -> FittedFAVAR:

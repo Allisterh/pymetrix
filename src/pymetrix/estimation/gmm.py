@@ -40,6 +40,8 @@ from ..forms import Widget
 from ..plugins import register
 from . import weak_iv
 from .covariance import hac_positions
+from .._maturity import maturity
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -47,6 +49,7 @@ if TYPE_CHECKING:
     from .fitted import FittedEquation
 
 
+@positional()
 @dataclass(frozen=True)
 class GMM:
     """Generalised method of moments: the equation's residual is orthogonal to the instruments (Hansen 1982).
@@ -361,6 +364,7 @@ def _S_moments(kind: str, g: np.ndarray, lags: int | None, center: bool, positio
     return S
 
 
+@positional()
 @dataclass(frozen=True)
 class MomentGMM:
     """GMM on moment conditions written as a Python function: ``moments(params, frame)`` returns each period's (or
@@ -380,6 +384,7 @@ class MomentGMM:
     settle, ``"cue"`` continuously updates S. S is robust (``cov="white"``) or Newey-West (``"hac"``, ``hac_lags`` lags:
     None for 4(n/100)^(2/9), 0 for none), from the contributions as they are or ``center``-ed. Derivatives are numerical. Hansen's J tests the over-identifying
     restrictions. Written in code only: a function cannot be recorded as a dialog step."""
+    maturity: ClassVar[str] = "experimental"
 
     moments: Any
     start: Mapping[str, float]
@@ -603,6 +608,7 @@ def _moment_gmm(m: MomentGMM, data: Any, span: Any) -> FittedGMM:
     return FittedGMM(point(names, theta, cov), stats, pd.DataFrame(g(theta), index=index, columns=moment_names), m, notes, provenance)
 
 
+@maturity("experimental")
 @api("pymetrix:c_test")
 def c_test(equation: Equation, data: Dataset, method: GMM, suspect: Sequence[str], span: Any = None) -> Any:
     """The C (difference-in-Sargan) test that the ``suspect`` instruments are valid, given the others: Hansen's J with all
@@ -650,6 +656,7 @@ def c_test(equation: Equation, data: Dataset, method: GMM, suspect: Sequence[str
                       float(sps.chi2.sf(C, df)), "chi2", details={"J (all instruments)": J_full, "J (without them)": J_sub})
 
 
+@maturity("experimental")
 @api("pymetrix:stock_wright")
 def stock_wright(equation: Equation, data: Dataset, method: GMM, values: Mapping[str, float], span: Any = None) -> Any:
     """Stock and Wright's (2000) S test that every parameter has the given ``values``: the continuously updated GMM
@@ -699,6 +706,7 @@ def _ar_statistics(equation: Equation, data: Dataset, endog: str, instruments: S
     return statistics(d.y, d.X[:, j], d.Z, X1, cov, absorbed=getattr(d, "absorbed", 0), options=options, endog=endog)
 
 
+@maturity("experimental")
 @api("pymetrix:anderson_rubin")
 def anderson_rubin(equation: Equation, data: Dataset, endog: str, instruments: Sequence[str], value: float, cov: Any = "classic",
                    span: Any = None, hac_lags: int | None = None, hac_correction: bool = True) -> Any:
@@ -744,6 +752,7 @@ def _check_excluded_rank(X1: np.ndarray, Z2: np.ndarray, x_names: Sequence[str],
                                  "instrument must add a direction of its own")
 
 
+@maturity("experimental")
 @api("pymetrix:anderson_rubin_set")
 def anderson_rubin_set(equation: Equation, data: Dataset, endog: str, instruments: Sequence[str], grid: Sequence[float] | None = None,
                        alpha: float = 0.05, cov: Any = "classic", span: Any = None, hac_lags: int | None = None,
@@ -767,6 +776,7 @@ def anderson_rubin_set(equation: Equation, data: Dataset, endog: str, instrument
     return out
 
 
+@maturity("experimental")
 @api("pymetrix:conditional_lr")
 def conditional_lr(equation: Equation, data: Dataset, endog: str, instruments: Sequence[str], value: float,
                    span: Any = None) -> Any:
@@ -786,6 +796,7 @@ def conditional_lr(equation: Equation, data: Dataset, endog: str, instruments: S
                                "Anderson-Rubin (S'S/k)": t["AR"], "LM (Kleibergen)": t["LM"]})
 
 
+@maturity("experimental")
 @api("pymetrix:conditional_lr_set")
 def conditional_lr_set(equation: Equation, data: Dataset, endog: str, instruments: Sequence[str], alpha: float = 0.05,
                        span: Any = None) -> Any:
@@ -798,6 +809,7 @@ def conditional_lr_set(equation: Equation, data: Dataset, endog: str, instrument
                                   "conditional likelihood ratio set"), alpha)
 
 
+@maturity("experimental")
 @api("pymetrix:tf_interval")
 def tf_interval(equation: Equation, data: Dataset, endog: str, instruments: Sequence[str], alpha: float = 0.05,
                 cov: Any = "classic", value: float = 0.0, span: Any = None, hac_lags: int | None = None,
@@ -864,6 +876,8 @@ class MinimumDistance:
         return f"<MinimumDistance {dict(zip(self.names, np.round(self.values, 4)))}>"
 
 
+@maturity("experimental")
+@positional()
 def minimum_distance(estimates: Sequence[float], cov: Any, restriction: Any, theta0: Sequence[float], names: Sequence[str] | None = None) -> MinimumDistance:
     """Classical minimum distance (Chamberlain 1982): theta minimising (pi - h(theta))' V^-1 (pi - h(theta)), with ``pi``
     reduced-form ``estimates``, V their covariance and h the ``restriction``; standard errors (H' V^-1 H)^-1, H the

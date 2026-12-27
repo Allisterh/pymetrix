@@ -44,6 +44,7 @@ from scipy import linalg, optimize
 from .aggregation import Conversion, _aggregation_rows, _conversion_for, aggregation_matrix, conversion_matrix
 from .errors import DataError, NotFoundError, NotSupportedError, SpecificationError
 from .output import Table
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -357,6 +358,7 @@ def _too_few(method: str, n: int, what: str) -> str:
             "from them; Denton benchmarking (method='denton' or 'denton-additive') needs only one")
 
 
+@positional()
 @dataclass(frozen=True)
 class TemporalDisaggregation:
     """``formula``: the low-frequency series on high-frequency indicators (``gdp ~ ip + emp``; ``gdp ~ 1`` for none).
@@ -415,6 +417,7 @@ class TemporalDisaggregation:
     Durbin and Koopman's (2002) simulation smoother. Exact constraints, no penalty, and an aggregation matrix whose
     rows cover separate spans.
     """
+    maturity: ClassVar[str] = "beta"
 
     formula: str
     method: Method = "chow-lin"

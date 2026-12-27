@@ -39,6 +39,8 @@ from .metadata import Provenance, labels_of
 from .output import Table
 from .var import FEVD, IRF, Cholesky, LagSelection, _impact, _ma, _scheme_label
 from ._random import generator as make_rng
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -78,6 +80,7 @@ def _frame(variables: Sequence[str], data: Dataset, span: tuple | None, exog: Se
 @dataclass(frozen=True, eq=False)
 class JohansenResult:
     """Trace and maximum-eigenvalue statistics for each null rank r = 0 .. K-1."""
+    maturity: ClassVar[str] = "stable"
 
     table: Table
     rank_trace: int
@@ -93,6 +96,8 @@ class JohansenResult:
         return self.table._repr_html_()
 
 
+@maturity("stable")
+@positional()
 def johansen(data: Dataset, variables: Sequence[str], lags: int = 1, det_order: Literal[-1, 0, 1] = 0,
              signif: float = 0.05, span: tuple | None = None, seasons: int = 0, first_season: int = 0,
              restricted_constant: bool = False) -> JohansenResult:
@@ -258,6 +263,7 @@ def _backend_provenance(data: Dataset, variables: Sequence[str], index: pd.Index
     return with_effective_sample(prov, data, index[taken:], span=span, variables=variables, presample=index[:taken])
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class VECM:
     """Vector error-correction model (statsmodels), with the cointegrating rank chosen by Johansen tests or given.
@@ -271,6 +277,7 @@ class VECM:
     VAR in differences is the model; if they find full rank the series look stationary and a VAR in levels is.
     Impulse responses of a VECM need not die out: shocks can move the levels permanently.
     """
+    maturity: ClassVar[str] = "stable"
 
     code_positional: ClassVar[int] = 1  # generated code gives the first field by position: VECM(...)
 
@@ -629,7 +636,7 @@ class FittedVECM(BackendResult):
         """The fluctuation statistic's path for each eigenvalue and their sum, with its bootstrap 5% critical value."""
         from .figures import Figure, Line, Panel, Rule
 
-        test = self.fluctuation_test(start, draws, seed)
+        test = self.fluctuation_test(start=start, draws=draws, seed=seed)
         paths, five = test.details["paths"], test.details["critical values"]
         panels = tuple(Panel((Line(paths[c], c), Rule(float(five[c]), "--")), title=c, legend=False) for c in paths.columns)
         return Figure(panels, title="Fluctuation test of the eigenvalues", columns=2 if len(panels) > 3 else 1,
@@ -639,7 +646,7 @@ class FittedVECM(BackendResult):
         """The first ``rank`` recursive eigenvalues (``recursive_eigenvalues``), each in a panel."""
         from .figures import Figure, Line, Panel
 
-        frame = self.recursive_eigenvalues(start, base).frame
+        frame = self.recursive_eigenvalues(start=start, base=base).frame
         panels = tuple(Panel((Line(frame[c], c),), title=c.replace("lambda", "eigenvalue "), legend=False) for c in frame.columns[: self.rank])
         return Figure(panels, title=f"Recursive eigenvalues ({base} representation)", columns=2 if len(panels) > 3 else 1,
                       footnote=f"Samples from {self.index[-len(np.asarray(self.results.resid))]} to each period; stable cointegration keeps them steady.")

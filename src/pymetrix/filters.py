@@ -24,6 +24,7 @@ from scipy.sparse.linalg import spsolve
 from .errors import SpecificationError
 from .forms import Widget
 from .plugins import register
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -39,6 +40,7 @@ def periods_per_year(freqstr: str) -> int:
     raise SpecificationError(f"no default filter settings for frequency {freqstr!r}; give them explicitly")
 
 
+@positional(1)
 @dataclass(frozen=True)
 class HP:
     """Hodrick-Prescott filter. ``lamb=None``: 1600*(f/4)**power (power 2: EViews' rule; 4: Ravn-Uhlig).
@@ -95,6 +97,7 @@ class HP:
         return np.array([hp_trend(y[: t + 1], lamb)[-1] for t in range(len(y))])
 
 
+@positional()
 @dataclass(frozen=True)
 class BaxterKing:
     """Baxter-King band-pass filter: keeps cycles between ``low`` and ``high`` periods; loses ``k`` points at each end.
@@ -151,6 +154,7 @@ class BaxterKing:
         return out
 
 
+@positional()
 @dataclass(frozen=True)
 class ChristianoFitzgerald:
     """Christiano-Fitzgerald asymmetric band-pass filter (random-walk approximation), full sample.
@@ -217,6 +221,7 @@ class ChristianoFitzgerald:
         return c
 
 
+@positional()
 @dataclass(frozen=True)
 class Hamilton:
     """Hamilton (2018) regression filter: cycle = error in predicting y[t] from y[t-h] .. y[t-h-p+1].
@@ -273,6 +278,7 @@ class Hamilton:
         return out
 
 
+@positional(1)
 @dataclass(frozen=True)
 class MovingAverage:
     """Moving-average trend.

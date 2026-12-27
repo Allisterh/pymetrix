@@ -34,6 +34,7 @@ from ._api import api
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["EXACT_UP_TO", "ShapleyR2", "shapley_r2"]
 
@@ -204,6 +205,7 @@ def _payoffs(base: np.ndarray, X: np.ndarray, y: np.ndarray, tss: float, cols: l
     return 1.0 - rss0 / tss, r2
 
 
+@maturity("beta")
 @api("pymetrix:shapley_r2")
 def shapley_r2(fit: Any, groups: Mapping[str, Sequence[str]] | None = None, controls: Sequence[str] = (),
                draws: int | None = None, seed: int = 0) -> ShapleyR2:

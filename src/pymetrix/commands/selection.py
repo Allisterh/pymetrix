@@ -14,6 +14,7 @@ from ..errors import SpecificationError
 from ..forms import parse_options
 from ..plugins import registry
 from .registry import Command, Widget, command, existing_series
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -62,6 +63,7 @@ class _Loop:
         return make_call("pymetrix:dataset.series", Ref(self.data), patterns=tuple(_names(self.series)))  # type: ignore[attr-defined]
 
 
+@positional()
 @command(menu="Data/Select series...")
 @dataclass(frozen=True)
 class SelectSeries(Command):
@@ -70,6 +72,7 @@ class SelectSeries(Command):
     Tick series, give patterns (`*_cycle` for every cycle, `d*` for every series starting with d), or both.
     In code, series can also be selected by metadata: `data.series(units="USD bn")`.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -106,6 +109,7 @@ class SelectSeries(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # Data → Derived series for each… until 0.1.0a30: Data → Calculate series… with a Selection; kept so steps replay
 @dataclass(frozen=True)
 class DeriveEach(_Loop, Command):
@@ -114,6 +118,7 @@ class DeriveEach(_Loop, Command):
     Tick the series here, or choose a selection made with Data > Select series. With Keep updated (the default)
     they are derived series that follow their inputs; otherwise their values are computed once.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = (*_TOPICS, "derived-series")
 
@@ -153,6 +158,7 @@ class DeriveEach(_Loop, Command):
         return f"{self.data} = {self.data}.{verb}(**{self._selection_code()}.formulas({self.name!r}, {self.formula!r}))"
 
 
+@positional()
 @command(menu="Estimate/Equation for each selected series...")
 @dataclass(frozen=True)
 class FitEach(_Loop, Command):
@@ -162,6 +168,7 @@ class FitEach(_Loop, Command):
     selection made with Data > Select series. The result shows the coefficients side by side, with rows lined up
     across series (`d{s}[-1]`), and the fit statistics.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = (*_TOPICS, "least-squares")
 
@@ -218,6 +225,7 @@ class FitEach(_Loop, Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Test/Test each selected series...")
 @dataclass(frozen=True)
 class TestEach(_Loop, Command):
@@ -230,6 +238,7 @@ class TestEach(_Loop, Command):
     when the null is true for all of them (about one in twenty), so read the decisions as a screen, not as separate
     findings; a multiple-testing correction or a panel test is the way to draw a joint conclusion.
     """
+    maturity: ClassVar[str] = "beta"
 
     __test__ = False  # not a pytest test class
     topics: ClassVar[tuple[str, ...]] = (*_TOPICS, "unit-roots")

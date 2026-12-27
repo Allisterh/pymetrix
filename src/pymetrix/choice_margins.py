@@ -39,6 +39,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["choice_margins"]
 
@@ -101,6 +102,7 @@ def _number(v: float) -> str:
     return f"{v:g}"
 
 
+@maturity("beta")
 @api("pymetrix:choice_margins")
 def choice_margins(fit: Any, at: Mapping[str, Any] | None = None, dydx: Sequence[str] | None = None, change: Mapping[str, Any] | None = None,
                    alternative: Any = None, predict: bool = False, contrast: bool = False, atmeans: bool = False,

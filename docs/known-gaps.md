@@ -299,12 +299,22 @@ blocking you, say so: that is how priorities get set.
   calendar (`calendar=`) dates only the lower-frequency readings under `fill="latest"` (a series at the heatmap's own
   frequency is shown in its own period, as before); a window longer than a series' history leaves it blank rather than shortening the window; the
   composite's PCA weights come from the periods where every series is observed; the heatmap is a picture in reports,
-  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables show neither the
-  colours nor the lines between the groups (the chart has both); there is no interactive drill-down from a cell to
-  its series. K-means uses
+  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables have the lines
+  between the groups (not when sorted) but not the colours (the chart has them); there is no interactive drill-down
+  from a cell to its series. K-means uses
   Euclidean distances only (no k-medoids, Gaussian mixtures or other linkages), drops or refuses dates with missing
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
+- **Evidence for heatmaps and at-risk forecasts** (`SurveillanceHeatmap.diagnostics(max_age=)`, `coverage()`,
+  `AtRisk.calibration()`, `tail_calibration`, #29). An age limit flags stale cells but does not blank them: the
+  composite still averages every row with a value (`coverage` reports what it rests on). A heatmap drawn before
+  this release has no evidence kept, and says so (draw it again). The diagnostics cover the indicator rows; group
+  averages and the composite are covered by `coverage`. The heatmap's one-sided flag is about the normalisation and
+  the fill; a reading itself revised later is a matter of the data's vintage, which the heatmap does not track.
+  Tail calibration scores the quantiles one horizon at a time with an unconditional (Kupiec) test and a Newey-West
+  interval; there is no conditional coverage across horizons, no joint calibration of several tails, and in-sample
+  calibration is a check of the fit (quantile regression matches its level in sample by construction). Colour
+  bands, thresholds and overrides are left to the client.
 
 - **Interventions and transfer functions:** a transfer function's decays come from a short grid of the profile
   likelihood then a joint BFGS (a multimodal likelihood can need other starting decays, not settable yet); the
@@ -411,6 +421,15 @@ blocking you, say so: that is how priorities get set.
   with no low-frequency totals to meet has no unique answer (a constant can move between components), and the one
   returned depends on the linear-algebra library. An
   aggregation matrix entered in code is not part of a saved project unless a step made it.
+- **Aggregating simulated paths** (`aggregate_paths`, `Paths.aggregate`, issue #28) is draw by draw with the
+  caller's rules (sum, average, first, last) and a coverage table. Not yet: rules read from `Variable.measure`
+  (`Paths` carry no variable metadata, so nothing is guessed); actual and forecast flags from per-observation
+  `Status` (the caller gives the last actual period); a closure report in one form for reconciliation, model
+  solutions and aggregation (client-integration R11); the annual constraints carried on the result as a matrix
+  (they hold on each aggregated draw and are checked on the values). A contradiction or infeasible bound in
+  `reconcile` now carries `code` and `details` on its `SpecificationError`; a `code` and `details` on every error
+  is issue #22's. Paths have no dialog. Draw labels are kept from `Paths.from_draws` with DataFrames, through
+  `reconcile_paths` and aggregation; stable draw IDs from every simulator are issue #24's.
 - **Threshold and smooth-transition autoregressions** have two regimes, split by a lag of the series itself; no neural
   networks; there is no smooth-transition VAR.
 - **Generalised impulse responses** (`girf`, Koop, Pesaran and Potter) are for threshold and smooth-transition ARs,
@@ -435,6 +454,14 @@ an audit of the nowcasting workflow against central-bank practice):
   tracking has no order-free split. Each series' revisions are applied together, so a bridge
   equation's revisions are by series, not by figure. Component bridges still split a non-factor component's change
   into new data and re-estimation only.
+- **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
+  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, but a bridge equation's fill (the
+  autoregressions or VAR that forecast its missing months) is still estimated on each day's data, as part of reading
+  them: freezing those too would need the fill's coefficients kept with the fit. The refresh has no ensemble, so no
+  approved combination weights to hold (`nowcast.combine` takes weights as given); the command line cannot hold
+  parameters (fitted models are Python objects); and the transformations are recorded (provenance
+  `transformations`), not checked against those the fit was made with. The `parameters` part of the change reads
+  the previous day's data as known today, so a source without vintages folds its revisions to that day's figures into it.
 - **Fat tails after the pandemic.** Masks and the outlier rule set values to missing; there are no fat-tailed or
   stochastic-volatility idiosyncratic errors, and no dummies in the factor model. A bridge equation's or MIDAS
   model's mask leaves quarters out of the sample but keeps their values as lags.
@@ -543,6 +570,12 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Forecasting and evaluation
 
+- **Revision decomposition** (`pymetrix.revision_decomposition.decompose_revision`, #31) reruns a forecast from
+  mixtures of two sets of inputs through a function the caller writes, so it is not a recorded call (a session cannot
+  write a Python function as a step) and it does not read a `ForecastStore` round's inputs for itself: the caller
+  passes the inputs that `ForecastStore.changes` names. It works for any model family the caller can rerun; no
+  family has a ready-made `evaluate` yet. Matched draws are one seed shared by every rerun (common random numbers),
+  not the draw IDs of #24, which is not built. The Shapley average is exact (2^k reruns) and limited to ten groups.
 - **Anchored and guarded combinations** ([design note](design/combination-anchor-guards.md)): the anchor weight is
   on a grid (no continuous weight); the spread guard's scale is the range of past outcomes, which loosens for a
   trending level; `nowcast.combine` has neither (combine a `NowcastBacktest` through `as_backtest()`); a guarded
@@ -575,6 +608,18 @@ an audit of the nowcasting workflow against central-bank practice):
     prior's hyperparameters fixed at the fitted values, and needs every shock free to move;
   - realized-volatility (HAR) and multivariate GARCH models (chapter 13) are in the finance plugin
     (`pymetrix-finance`), not the core package.
+- **Reverse stress tests** (`reverse_stress`, issue #32) search locally (SLSQP from several starts) for the least
+  severe shocks reaching a target: no global optimiser, no probability of the scenario (a severity ranks scenarios
+  only), one scalar outcome (several targets at once are not taken), and no adapters to pymetrix's own scenario
+  objects yet: an at-risk model's or a structural model's scenario is wrapped in a function by hand. A function
+  argument cannot be encoded, so in a session the step is recorded as its code (which replays) rather than as a
+  call. `iterate_feedback` is a damped fixed-point iteration with no acceleration (Anderson, Newton) and one damping
+  for every element of the state. There is no dialog for either.
+- **Tail model evaluation on a panel** (`evaluate_tail_models`, issue #33) scores one quantile's loss only (no CRPS
+  or log score of the at-risk distributions), takes fixed publication lags but not real-time vintages, has no
+  correction for comparing several models (its "improves" is a screen, not a test controlling the error rate; no
+  model confidence set), and has no dialog. Its benchmark (docs/design/tail-model-benchmark.md) is on simulated
+  panels; a run on a real cross-country panel is still to come.
 
 ## Inference and model selection
 
@@ -817,7 +862,12 @@ an audit of the nowcasting workflow against central-bank practice):
   (Dynare's default, 1e-10, is not applied); a shifted `inv_gamma2_pdf` keeps the mean given, where Dynare 6.0 takes
   its scale from the mean before the shift (see the help on Dynare files); `weibull_pdf` is not read; correlations of
   measurement errors are not written back by `export_model`, and the particle filter refuses them; `@#line` is
-  accepted but messages keep the model file's lines. IRIS's correlations of measurement shocks are not read. Writing models in other
+  accepted but messages keep the model file's lines. IRIS's correlations of measurement shocks are not read.
+  `inspect_model_file` (issue #30) reports what a file declares and its diagnostics; not yet: lines inside text a
+  Dynare macro or an IRIS `!for` loop generated are those of the directive (or the name's first appearance); its
+  diagnostics are its own rows, not yet the `code` and `details` of model errors that issue #22 plans; there is no
+  dialog; and it reports what pymetrix's readers take, not every construct of IRIS's or Dynare's own
+  preprocessors (an IRIS `!import`, Dynare's `model_replace`, are listed as unknown or not run). Writing models in other
   syntaxes (`export_model`): Dynare's estimation blocks and commands, comments and IRIS's loops do not carry across,
   estimated equations must have named coefficients, IRIS models cannot have deterministic exogenous variables, and
   measurement transforms are written only in pymetrix's syntax (reported series in pymetrix's and IRIS's). The model

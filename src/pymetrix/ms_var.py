@@ -32,11 +32,13 @@ import numpy as np
 import pandas as pd
 
 from ._api import api, renamed_arguments, renamed_call
+from ._positional import positional
 from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
 from ._random import generator as make_rng
 from .ms_var_bands import band_source, check_coverage, quantile_bands
+from typing import ClassVar
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -96,9 +98,11 @@ def _design(Y: np.ndarray, p: int) -> tuple[np.ndarray, np.ndarray]:
     return Y[p:], np.column_stack([Y[p - l:T - l] for l in range(1, p + 1)])
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class MSVAR:
     """A Markov-switching VAR."""
+    maturity: ClassVar[str] = "experimental"
 
     variables: Sequence[str]
     lags: int = 1
@@ -226,6 +230,7 @@ class FittedMSVAR:
     def probabilities(self, smoothed: bool = True) -> pd.DataFrame:
         return self.smoothed if smoothed else self.filtered
 
+    @positional(2)  # irf(regime, periods)
     @api()
     def irf(self, regime: int = 0, periods: int = 20, draws: int = 0, coverage: float = 0.68, seed: int = 0) -> Any:
         """Responses within a regime (as if it lasted), recursively identified with that regime's covariance. With
@@ -291,6 +296,7 @@ class FittedMSVAR:
         coefs = self.coefs[regime] if coefs is None else coefs
         return np.stack([coefs[:, K * l:K * (l + 1)] for l in range(p)]) if p else np.zeros((1, K, K))
 
+    @positional(2)  # fevd(regime, periods)
     @api()
     def fevd(self, regime: int = 0, periods: int = 20, draws: int = 0, coverage: float = 0.68, seed: int = 0) -> Any:
         """Forecast-error variance decomposition within a regime (held fixed over the horizon, as ``irf``), the shocks

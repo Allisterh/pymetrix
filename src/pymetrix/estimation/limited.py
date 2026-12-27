@@ -42,6 +42,7 @@ from .families import (
     ZeroInflatedPoisson,
 )
 from .numdiff import hessian, jacobian
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -480,6 +481,7 @@ from .margins import marginal_effects  # noqa: F401
 
 # -- Heckman's sample selection --------------------------------------------------------------------------------------
 
+@positional(1)  # Heckman("inlf ~ educ + kids")
 @dataclass(frozen=True)
 class Heckman:
     """Heckman's sample-selection model, for an outcome observed only where ``selection`` is 1.

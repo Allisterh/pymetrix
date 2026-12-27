@@ -58,6 +58,7 @@ if TYPE_CHECKING:
     from .solution import Solution
 
 
+# public as pymetrix.extension.plan_periods (provisional: may change in a minor version)
 def _periods(span: tuple[Any, Any], freq: Any = None) -> pd.PeriodIndex:
     """The periods of a span (``1990Q1:2019Q4`` or a pair), refused when it ends before it starts."""
     from ..data.sample import as_span
@@ -70,6 +71,7 @@ def _periods(span: tuple[Any, Any], freq: Any = None) -> pd.PeriodIndex:
     return pd.period_range(start, end, freq=start.freq, name="time")
 
 
+# public as pymetrix.extension.plan_path (provisional: may change in a minor version)
 def _path(value: Any, periods: pd.PeriodIndex) -> np.ndarray:
     """A path over the periods: a number (every period), a Series, or a mapping of periods to values."""
     if value is None:
@@ -117,6 +119,7 @@ def solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any],
     return _solve_plan(sol, data, span, scenario, regimes)[0]
 
 
+# public as pymetrix.extension.solve_plan (provisional: may change in a minor version)
 def _solve_plan(sol: LinearSolution, data: Dataset | None, span: tuple[Any, Any], scenario: Scenario | None = None,
                 regimes: Any = None) -> tuple[Solution, Any, Any]:
     """``solve_plan``, with the solution it used (that of the regime in force before the first period) and the regimes'
@@ -427,6 +430,7 @@ def _within(u: np.ndarray, ranged: list[tuple[int, int, float, float]], response
     return v
 
 
+# public as pymetrix.extension.plan_state_of (provisional: may change in a minor version)
 def _state_of(name: str, observed: list[str]) -> tuple[str | None, int]:
     """The variable and lag a state stands for: ``x`` is x at t-1 (lag 0 beyond the one in the state), ``x_lag2`` is
     x two periods further back; leads are not states."""

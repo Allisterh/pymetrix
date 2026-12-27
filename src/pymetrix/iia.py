@@ -36,6 +36,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .errors import SpecificationError
 from .stats.base import TestResult
+from ._maturity import maturity
 
 __all__ = ["hausman_mcfadden"]
 
@@ -87,6 +88,7 @@ def _restricted(fit: Any, drop: list[Any]) -> tuple[dict[str, Any], list[str], d
     return out, names, about
 
 
+@maturity("beta")
 @api("pymetrix:hausman_mcfadden")
 def hausman_mcfadden(fit: Any, drop: Any, coefficients: Sequence[str] | None = None) -> TestResult:
     """Hausman and McFadden's test of IIA after ``choice_logit``: the model refitted without the alternatives in

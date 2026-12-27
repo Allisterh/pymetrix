@@ -30,6 +30,7 @@ MODULES = ("bayes", "calibrate", "dsge_var", "dynare", "estimation", "iris", "li
            "regimes", "source", "third_order")
 
 
+# public as pymetrix.extension.ModelLayer (provisional: may change in a minor version)
 @dataclass(frozen=True)
 class ModelLayer:
     """Where the DSGE layer's modules are: ``package`` holds ``linear``, ``regimes``, ``estimation``... by those names."""

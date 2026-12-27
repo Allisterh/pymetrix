@@ -181,10 +181,10 @@ def test_bridge_and_midas_dialogs_take_masked_periods(data, tmp_path):
     np.testing.assert_allclose(np.asarray(s["bridge"].params.values, float), np.asarray(direct.params.values, float), rtol=1e-12)
     assert s["bridge"].masked == direct.masked and direct.masked[0] == "2020Q1"
     assert "mask" not in FitBridge("gy ~ gr + pmi", low="quarterly", high="monthly").to_code()
-    midas = FitMIDAS("gy ~ gr", "quarterly", "monthly", lags=6, weights="unrestricted", mask="2020Q1 to 2021Q2; 2022Q1")
+    midas = FitMIDAS("gy ~ gr", "quarterly", high="monthly", lags=6, weights="unrestricted", mask="2020Q1 to 2021Q2; 2022Q1")
     assert midas.validate(s) == []
     check_project(s, midas, tmp_path)
     direct = MIDAS("gy ~ gr", lags=6, weights="unrestricted", mask={"2020Q1": "2021Q2", "2022Q1": "2022Q1"}).fit(q, m)
     np.testing.assert_allclose(np.asarray(s["midas"].params.values, float), np.asarray(direct.params.values, float), rtol=1e-12)
-    assert FitMIDAS("gy ~ gr", "quarterly", "monthly", mask="2020-13").validate(s)[0].startswith("masked periods:")
+    assert FitMIDAS("gy ~ gr", "quarterly", high="monthly", mask="2020-13").validate(s)[0].startswith("masked periods:")
     assert FitBridge("gy ~ gr", low="quarterly", high="monthly", mask="soon").validate(s)[0].startswith("masked periods:")

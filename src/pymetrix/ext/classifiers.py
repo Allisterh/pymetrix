@@ -37,6 +37,8 @@ from ..output import Table
 from ..plugins import register
 from ..results import BackendResult
 from .sklearn import _FOLDS, PLUGIN, FittedLearner, _changed, _scaled, time_series_folds, tree_table
+from .._maturity import maturity
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -56,6 +58,8 @@ _TOPICS = ("machine-learning-classifiers", "learner-tuning")
 # scores
 
 
+@maturity("beta")
+@positional()
 def classification_scores(proba: Any, outcome: Any, threshold: float = 0.5) -> dict[str, float]:
     """Log loss, Brier score, ROC area (AUC) and accuracy of class probabilities ``proba`` (n by K, columns in class
     order) for ``outcome`` (class codes 0 .. K-1). Log loss: -mean log p(observed class), probabilities clipped to
@@ -199,7 +203,7 @@ class FittedClassifier(BackendResult):
     def scores_of(self, sample: str = "cv", threshold: float = 0.5) -> dict[str, float]:
         """``classification_scores`` of the cross-validated (``"cv"``) or in-sample probabilities."""
         P, y, _ = self._pair(sample)
-        return classification_scores(P, y, threshold)
+        return classification_scores(P, y, threshold=threshold)
 
     @property
     def stats(self) -> dict[str, float]:
@@ -404,6 +408,7 @@ def _weighting(method: Any) -> dict[str, Any]:
 # the classifiers
 
 
+@positional()
 @dataclass(frozen=True)
 class DecisionTreeClassifier:
     """A single classification tree: the sample split again and again on one regressor at a time, each leaf giving its periods' class shares.
@@ -473,6 +478,7 @@ def _forest_model(method: Any, run: Any, cls: Any, bootstrap_default: bool) -> A
                     random_state=int(method.seed), **_weighting(method), **more)
 
 
+@positional()
 @dataclass(frozen=True)
 class RandomForestClassifier:
     __doc__ = ("A random forest of classification trees, each grown on a bootstrap sample with random subsets of regressors." + _FOREST_DOC)
@@ -513,6 +519,7 @@ class RandomForestClassifier:
         return _classify(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class ExtraTreesClassifier:
     __doc__ = ("Extremely randomised classification trees: each regressor split at a random point, the best of those random splits kept, "
@@ -558,6 +565,7 @@ class ExtraTreesClassifier:
         return _classify(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class GradientBoostingClassifier:
     """Boosted classification trees: small trees fitted one after another to the log loss's gradient, each scaled by the learning rate.
@@ -613,6 +621,7 @@ class GradientBoostingClassifier:
         return _classify(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class NearestNeighboursClassifier:
     """Nearest neighbours: each class's share among the k most similar periods (standardized regressors), as its probability.
@@ -656,6 +665,7 @@ class NearestNeighboursClassifier:
         return _classify(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class SupportVectorClassifier:
     """A support vector machine: the boundary between classes with the widest margin in a kernel's feature space, its scores calibrated to probabilities.

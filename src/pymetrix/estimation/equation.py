@@ -22,6 +22,7 @@ from ..expr import BinOp, Call, Coef, Expr, ExpressionError, Num, parse_equation
 from ..expr.nodes import Level, Neg, add, mul
 from ..metadata import Param
 from .families import Family, Gaussian
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -97,6 +98,7 @@ def _formula_warnings(text: str, terms: Sequence[Term]) -> tuple[str, ...]:
     return notes
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class Equation:
     """An equation written as text: ``"c ~ y + c[-1]"`` to estimate, or ``"y = c + i + g"`` (an identity).
@@ -105,6 +107,7 @@ class Equation:
     ``Equation("x ~ rho*x[-1]", params=["rho"])``. Lags are ``x[-1]``, and functions such as ``log``, ``dlog``
     and ``d`` may appear on either side. ``errors`` (``ARMA(...)``) and ``variance`` (``GARCH(...)``) add an error
     process. Estimate it with ``fit``."""
+    maturity: ClassVar[str] = "stable"
 
     code_positional: ClassVar[int] = 1  # generated code gives the first field by position: Equation(...)
 

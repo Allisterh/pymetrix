@@ -362,3 +362,129 @@ def test_a_model_solved_per_entity_is_refused_with_its_own_message():
     with pytest.raises(SpecificationError, match="per entity"):
         check_options(_innovations(), draws=None, seed=0, errors="normal", shock_sd=None, shock_corr=None,
                       coefficients=False, error_scale=None, regimes=None, over="country", solver=None)
+
+
+# ---------------------------------------------------------------------------------------------
+# a held target with supplied innovations (issue #24, 27 Dec)
+
+
+def test_a_held_target_is_met_exactly_in_every_draw_with_ids_kept():
+    data, model = _data(), _linear()
+    shocks = _innovations(draws=10)
+    plan = Scenario(hold={"y": 1.5}, free=["x"], name="hold y")
+    sol = model.solve(data, SPAN, scenario=plan, innovations=shocks)
+    sims = sol.simulation
+    assert sims.draw_ids == shocks.draw_ids and sims.status == ("ok",) * 10
+    np.testing.assert_allclose(sims["y"].to_numpy(), 1.5, atol=1e-9)  # the target, in every draw and period
+    # the instrument absorbs y's innovation: x = 1.5 - A y[-1] - e_y, draw by draw
+    e_y = shocks.frame("y").to_numpy()
+    x = sims["x"].to_numpy()
+    np.testing.assert_allclose(x[1:], 1.5 - A * 1.5 - e_y[1:], atol=1e-9)
+    np.testing.assert_array_equal(sims.to_paths().values, shocks.values)  # the innovations as given
+
+
+# ---------------------------------------------------------------------------------------------
+# weights
+
+
+def _weights(n: int, seed: int = 9) -> np.ndarray:
+    w = np.random.default_rng(seed).uniform(0.2, 1.0, n)
+    return w / w.sum()
+
+
+def test_weights_are_checked():
+    v, p = np.zeros((3, 1)), PERIODS[:1]
+    for bad, match in (([0.5, 0.5], "a weight per draw"), ([0.5, 0.6, -0.1], "not negative"),
+                       ([0.2, 0.2, 0.2], "sum to one"), ([np.nan, 0.5, 0.5], "finite")):
+        with pytest.raises(SpecificationError, match=match):
+            Paths(v, ("y",), p, np.zeros(1), weights=bad)
+
+
+def test_weighted_mean_and_quantiles_and_equal_weights_change_nothing():
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(400, len(PERIODS)))
+    w = _weights(400)
+    p = Paths.from_draws({"y": x}, PERIODS, weights=w)
+    np.testing.assert_allclose(p.mean()["y"].to_numpy(), w @ x, atol=1e-12)
+    # a weighted median: half the weight on each side
+    med = p.quantiles([0.5])[0.5].to_numpy()
+    for t in range(len(PERIODS)):
+        below = w[x[:, t] < med[t]].sum()
+        assert abs(below - 0.5) < 0.01
+    equal = Paths.from_draws({"y": x}, PERIODS, weights=np.full(400, 1 / 400))
+    plain = Paths.from_draws({"y": x}, PERIODS)
+    np.testing.assert_allclose(equal.quantiles([0.05, 0.5, 0.95]).to_numpy(), plain.quantiles([0.05, 0.5, 0.95]).to_numpy(), atol=1e-12)
+    np.testing.assert_allclose(equal.mean().to_numpy(), plain.mean().to_numpy(), atol=1e-12)
+
+
+def test_weights_survive_selection_reconciliation_aggregation_export_and_replay():
+    from pymetrix import Constraints, reconcile_paths
+
+    data, model = _data(), _linear()
+    w = _weights(6)
+    shocks = Paths.from_draws({"y": _innovations().frame("y").T, "z": _innovations().frame("z").T},
+                              kind="innovations", weights=w)
+    assert shocks.draw_ids == _innovations().draw_ids
+    sol = model.solve(data, SPAN, innovations=shocks)
+    np.testing.assert_array_equal(sol.simulation.weights, w)
+    back = sol.simulation.to_paths()
+    np.testing.assert_array_equal(back.weights, w)
+    values = sol.simulation.to_paths("variables")
+    np.testing.assert_allclose(values.mean()["y"].to_numpy(), w @ sol.simulation["y"].to_numpy().T, atol=1e-10)
+    np.testing.assert_allclose(sol.mean()["y"].to_numpy(), values.mean()["y"].to_numpy(), atol=1e-10)
+    np.testing.assert_allclose(sol.quantiles([0.5])["y_q50"].to_numpy(), values.quantiles([0.5])[("y", 0.5)].to_numpy(), atol=1e-10)
+    # selection: the kept weights scaled to one, the total they had noted
+    picked = values.select(draws=list(values.draw_ids[:3]))
+    np.testing.assert_allclose(picked.weights, w[:3] / w[:3].sum())
+    assert any("their total was" in n for n in picked.notes)
+    # reconciliation and aggregation keep them
+    frame = values.mean()
+    frame.index.name = "time"
+    rec = reconcile_paths(values.select(names=["y", "z"]), Constraints.from_identities(Dataset.from_frame(frame[["y", "z"]]), "z = y"))
+    np.testing.assert_array_equal(rec.weights, w)
+    agg = values.select(names=["y"]).aggregate("Y", "sum")
+    np.testing.assert_array_equal(agg.paths.weights, w)
+    yearly = values.select(names=["y"], span=("2010Q1", "2010Q4")).frame("y").sum().to_numpy()
+    assert agg.quantiles([0.5]).iloc[0, 0] == pytest.approx(
+        float(Paths.from_draws({"y": yearly[:, None]}, PERIODS[:1], weights=w).quantiles([0.5]).iloc[0, 0]), abs=1e-10)
+    # export: a weight column, read back
+    again = Paths.from_frame(values.to_frame())
+    np.testing.assert_allclose(again.weights, w)
+    # paired comparison keeps the weights
+    other = model.solve(data, SPAN, scenario=Scenario(shift={"x": 0.0}), innovations=back)
+    diff = other.simulation.to_paths("variables").difference(values)
+    np.testing.assert_array_equal(diff.weights, w)
+
+
+# ---------------------------------------------------------------------------------------------
+# failed draws in aggregation, and the draw_labels alias
+
+
+def test_aggregation_leaves_failed_draws_out_and_counts_them_apart_from_missing_values():
+    data, model = _data(), _fragile()
+    e = np.random.default_rng(6).normal(scale=0.1, size=(5, len(PERIODS)))
+    e[1, 2] = -100.0  # draw "b" fails
+    shocks = Paths.from_draws({"w": pd.DataFrame(e, index=list("abcde"), columns=PERIODS)}, kind="innovations")
+    paths = model.solve(data, SPAN, innovations=shocks).simulation.to_paths("variables")
+    agg = paths.select(names=["y"]).aggregate("Y", "sum")
+    assert agg.paths.draw_ids == tuple("abcde") and agg.paths.status[1] == "failed"
+    cov = agg.coverage.set_index("period")
+    assert (cov["draws failed"] == 1).all() and (cov["draws used"] == 4).all() and (cov["draws missing"] == 0).all()
+    assert cov["weight used"].iloc[0] == pytest.approx(0.8)
+    assert (cov["status"] == "complete").all()  # a failure is not a missing value
+    ok = paths.select(names=["y"], status="ok")
+    yearly = ok.frame("y").groupby(ok.index.year).sum()
+    np.testing.assert_allclose(agg.quantiles([0.5]).iloc[:, 0].to_numpy(), yearly.median(axis=1).to_numpy(), atol=1e-10)
+    np.testing.assert_allclose(agg.mean()["y"].to_numpy(), yearly.mean(axis=1).to_numpy(), atol=1e-10)
+    assert any("1 draws failed" in n for n in agg.summary().notes)
+
+
+def test_draw_labels_are_the_ids():
+    p = Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), draw_labels=(7, 8))
+    assert p.draw_ids == ("7", "8") == p.draw_labels and p.labels == ["7", "8"]
+    q = Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), None, (), "", None, None, (), None, (), ("a", "b"))
+    assert q.draw_ids == ("a", "b")  # by position, as before
+    with pytest.raises(SpecificationError, match="give one of them"):
+        Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), draw_labels=("a", "b"), draw_ids=("c", "d"))
+    with pytest.raises(TypeError):
+        Paths(np.zeros((2, 1)), ("y",), PERIODS[:1], np.zeros(1), None, (), "", None, None, (), None, (), (), ("a", "b"))

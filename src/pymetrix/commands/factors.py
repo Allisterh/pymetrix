@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -34,6 +35,7 @@ def _checks(session: Session, data: str, variables: str, at_least: int) -> list[
     return errors
 
 
+@positional()
 @command(menu="Estimate/Principal components...")
 @dataclass(frozen=True)
 class FitPCA(Command):
@@ -47,6 +49,7 @@ class FitPCA(Command):
     Only periods where every series is observed are used: for missing values and mixed frequencies, use the
     dynamic factor model (Estimate → Mixed frequency).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -63,7 +66,7 @@ class FitPCA(Command):
     def _spec(self) -> Any:
         from ..factors import PCA
 
-        return PCA(tuple(_names(self.variables)), None if not self.n else self.n, self.standardize)
+        return PCA(tuple(_names(self.variables)), n=None if not self.n else self.n, standardize=self.standardize)
 
     def validate(self, session: Session) -> list[str]:
         errors = _checks(session, self.data, self.variables, 2)
@@ -85,6 +88,7 @@ class FitPCA(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/Factor analysis...")
 @dataclass(frozen=True)
 class FitFactorModel(Command):
@@ -98,6 +102,7 @@ class FitFactorModel(Command):
     dataset. A uniqueness at its lower bound (0.005) is a Heywood case: a series the factors explain entirely,
     often a sign of too many factors. The results match R's factanal.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -152,6 +157,7 @@ def _pairs(text: str, what: str) -> dict[str, str]:
     return out
 
 
+@positional()
 @command(menu="Estimate/Financial conditions indices...")
 @dataclass(frozen=True)
 class BuildPartitions(Command):
@@ -171,6 +177,8 @@ class BuildPartitions(Command):
     horizon periods is below its cutoff quantile, 0.3 by default as in the IMF's tool. The outcome chose the weights,
     so such an index fits it better in sample than it will out of sample.
     """
+
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("financial-conditions", "factor-analysis")
 
@@ -241,6 +249,7 @@ class BuildPartitions(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/Global index...")
 @dataclass(frozen=True)
 class BuildGlobalIndex(Command):
@@ -251,6 +260,8 @@ class BuildGlobalIndex(Command):
     entities' series do (the loadings' sum is positive), or with a named entity. It is a series by period: add it to a
     time series, or to a panel (the same in every entity) with ``add_to`` in code.
     """
+
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("financial-conditions",)
 

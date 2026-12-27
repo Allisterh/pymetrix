@@ -33,6 +33,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -112,12 +113,14 @@ class Spectrum:
         return f"<Spectrum {self.variable}: {len(self.frequency)} frequencies, bandwidth {self.bandwidth}>"
 
 
+@maturity("beta")
 @api("pymetrix:periodogram")
 def periodogram(data: Dataset, variable: str, span: Any = None) -> Spectrum:
     """The periodogram of ``variable`` at the Fourier frequencies."""
-    return spectrum(data, variable, 0, span)
+    return spectrum(data, variable, bandwidth=0, span=span)
 
 
+@maturity("beta")
 @api("pymetrix:spectrum")
 def spectrum(data: Dataset, variable: str, bandwidth: int = 5, span: Any = None) -> Spectrum:
     """The spectral density of ``variable``: the periodogram smoothed by a Daniell window of 2 ``bandwidth`` + 1 ordinates."""
@@ -186,6 +189,7 @@ class CrossSpectrum:
         return f"<CrossSpectrum {self.y} and {self.x}>"
 
 
+@maturity("beta")
 @api("pymetrix:cross_spectrum")
 def cross_spectrum(data: Dataset, y: str, x: str, bandwidth: int = 5, span: Any = None) -> CrossSpectrum:
     """The cross-spectrum of ``y`` and ``x`` on their common sample, Daniell-smoothed."""
@@ -219,6 +223,7 @@ def _m(T: int, power: float) -> int:
     return m
 
 
+@maturity("beta")
 @api("pymetrix:gph")
 def gph(data: Dataset, variable: str, power: float = 0.5, span: Any = None) -> Any:
     """Geweke and Porter-Hudak's log-periodogram estimate of d, from the first T^power Fourier frequencies."""
@@ -238,6 +243,7 @@ def gph(data: Dataset, variable: str, power: float = 0.5, span: Any = None) -> A
                       details={"d": d, "std err": float(se), "frequencies": m, "observations": T})
 
 
+@maturity("beta")
 @api("pymetrix:local_whittle")
 def local_whittle(data: Dataset, variable: str, power: float = 0.65, span: Any = None) -> Any:
     """Robinson's local Whittle estimate of d, from the first T^power Fourier frequencies."""
@@ -318,6 +324,7 @@ class FittedARFIMA:
         return f"<FittedARFIMA({self.p}, d, {self.q}) {self.variable}: d = {self.params[0]:.4f}>"
 
 
+@maturity("beta")
 @api("pymetrix:arfima")
 def arfima(data: Dataset, variable: str, p: int = 0, q: int = 0, span: Any = None) -> FittedARFIMA:
     """ARFIMA(p, d, q) of ``variable`` by conditional sum of squares, the mean removed first."""

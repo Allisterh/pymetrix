@@ -38,6 +38,7 @@ class ProcessError(PyMetrixError):
     """A job failed in its process."""
 
 
+# public as pymetrix.extension.run_in_processes (provisional: may change in a minor version)
 def run_in_processes(jobs: Sequence[tuple[Callable[..., Any], tuple]], workers: int,
                      done: Callable[[int, Any], Any] | None = None, what: str = "job") -> list[Any] | None:
     """The results of ``func(*args)`` for each job, ``workers`` processes at a time; ``done(i, result)`` as each ends.
