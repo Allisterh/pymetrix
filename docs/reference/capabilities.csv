@@ -418,6 +418,7 @@ Forecasting & forecast evaluation,binary_scores,function,pymetrix,yes
 Forecasting & forecast evaluation,choose_threshold,function,pymetrix,yes
 Forecasting & forecast evaluation,classification_table,function,pymetrix,yes
 Forecasting & forecast evaluation,combine_forecasts,function,pymetrix,yes
+Forecasting & forecast evaluation,decompose_revision,function,pymetrix,yes
 Forecasting & forecast evaluation,diebold_mariano,function,pymetrix,yes
 Forecasting & forecast evaluation,early_warning,function,pymetrix,yes
 Forecasting & forecast evaluation,evaluate_tail_models,function,pymetrix,yes
@@ -803,4 +804,3 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",ExportReport,dialog,File → Export report…,
 "Reporting, reproducibility & translation",OpenResult,dialog,File → Open result…,
 "Reporting, reproducibility & translation",TranslateEViewsProgram,dialog,File → Translate EViews program…,
-(none),decompose_revision,function,pymetrix,yes
