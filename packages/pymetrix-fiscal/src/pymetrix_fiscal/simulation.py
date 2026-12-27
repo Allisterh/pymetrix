@@ -30,14 +30,12 @@ import pandas as pd
 from pymetrix.errors import DataError, SpecificationError
 
 from . import engine, layout
+from .structure import DERIVED, MARKET  # with a DebtStructure: what the buckets give, and the rates that may be drawn
 
 # the assumptions a path may stand for (the layout's columns, in its units)
 MAPPABLE = ("growth", "inflation", "interest", "interest_domestic", "interest_foreign", "primary_balance", "other_flows",
             "depreciation", "exchange_rate", "exchange_rate_avg", "fx_share", "short_term_share", "amortisation",
             "foreign_inflation")
-# with a DebtStructure these come from the buckets, and the market rates may be drawn instead
-DERIVED = ("interest", "interest_domestic", "interest_foreign", "fx_share", "short_term_share", "amortisation")
-MARKET = ("market_rate_local", "market_rate_foreign")
 METRICS = ("debt", "gfn", "financing_gap")
 METRIC_LABELS = {"debt": "Gross debt", "gfn": "Gross financing needs", "financing_gap": "Unmet financing"}
 FINANCING_STATUSES = ("met", "limit_binding", "unmet", "not_evaluated")
