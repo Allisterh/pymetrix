@@ -96,8 +96,6 @@ NO_REFERENCE: dict[str, str] = {
     "block_holdout_splits": "index samples for cross-validation, not an estimate: the searches that use them are checked "
                             "against scikit-learn on the same samples (tests/test_block_bootstrap_cv.py)",
     "default_learners": "a list of learner settings, not an estimate: each learner is checked in its own tests",
-    "nowcast_refresh": "runs nowcasts and news day by day: checked only against those run directly "
-                       "(tests/test_nowcast_refresh.py)",
 }
 
 

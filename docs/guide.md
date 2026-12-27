@@ -2917,6 +2917,14 @@ Each run replaces that day's rows if it runs again, so a failed job can simply b
 `FRED_API_KEY` (as above): `read_vintages` and FRED's search need it, and reading FRED series by ID uses it, since FRED's
 site refuses its public download to programs such as a CI runner.
 
+In production the models are often estimated once and then held: `nowcast_refresh(spec, store, fitted={"dfm": dfm,
+"bridge": bridge}, update_policy="frozen", weights={"dfm": 0.6, "bridge": 0.4})` runs each fit on
+the day's data with its parameters held (a bridge equation's fill models included), adds a
+`combined` row with the approved weights, and records on each row its parameter and transformation fingerprints and
+which months were filled in, and how. A fit made on series transformed otherwise than the specification's is refused.
+[Monthly drivers and production refreshes](tutorials/monthly-drivers-and-refreshes.md) says how to keep a quarter's
+endpoint rules when monthly drivers are interpolated, and what each institution decides for itself.
+
 #### More nowcasting models: quantiles, targeted predictors, weekly data, a mixed-frequency BVAR
 
 ```python

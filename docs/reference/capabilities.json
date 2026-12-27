@@ -5,7 +5,7 @@
     "functions": 522,
     "dialogs": 282,
     "groups": 20,
-    "validated": 295,
+    "validated": 297,
     "public_names": 871
   },
   "rows": [
@@ -229,7 +229,7 @@
       "group": "Forecasting & forecast evaluation",
       "functions": 26,
       "dialogs": 25,
-      "validated": 25,
+      "validated": 26,
       "basic": {
         "label": "Forecast accuracy (RMSE, MAE, bias)",
         "name": "forecast_accuracy",
@@ -253,7 +253,7 @@
       "group": "Nowcasting & mixed frequency",
       "functions": 14,
       "dialogs": 17,
-      "validated": 11,
+      "validated": 12,
       "basic": {
         "label": "Bridge equations",
         "name": "Bridge",
