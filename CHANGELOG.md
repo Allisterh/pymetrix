@@ -9,7 +9,7 @@ Lags of 1 or more give the same results as before.
 
 ### Added
 
-- **A replication gallery** ([replications](docs/replications.md)): twelve published results reproduced end to end,
+- **A replication gallery** ([replications](docs/replications.md)): thirteen published results reproduced end to end,
   and one sketch, each a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a
   test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
   Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
@@ -17,20 +17,22 @@ Lags of 1 or more give the same results as before.
   (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples,
   Smets and Wouters (2007) against Dynare, Bai and Perron's (2003) breaks in the US real interest rate against the
   authors' GAUSS program (every date, the sums of squares to eight decimals) and the GARCH benchmark on Bollerslev
-  and Ghysels's DEM/GBP returns (five or more significant digits, with the new `GARCH(start="sample")`); a sketch
+  and Ghysels's DEM/GBP returns (five or more significant digits, with the new `GARCH(start="sample")`), and
+  Arellano and Bond's (1991) employment equations (Table 4's one-step and two-step columns, data fetched); a sketch
   (labelled as such, not a replication, since the paper does not publish its tools, text or samples) of Haldane and
   McMahon's (2018) readability grades and survey regressions on central bank communication (pymetrix-text's
   `complexity`, OLS on the Bank of England's Inflation Attitudes Survey); and, in part, Hansen, McMahon and Prat's
   (2018) difference regressions on how FOMC members spoke once the transcripts were to be published (`FixedEffects`
-  with Driscoll-Kraay errors, on counts rebuilt from the
-  Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
-  data vintage), two of Johansen and Juselius's maximal-eigenvalue statistics (a unit in the last decimal off the
-  paper's own eigenvalues; everything else in their Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
-  each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
-  published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the
-  rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
-  coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
-  the paper's.
+  with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). Documented differences: the
+  Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step standard errors
+  (pymetrix's are Windmeijer-corrected), two of Johansen and Juselius's maximal-eigenvalue statistics (a unit in the
+  last decimal off the paper's own eigenvalues; everything else in their Tables 2 and 3 agrees to the printed
+  decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or
+  samples: each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients
+  have the published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never
+  released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight
+  transparency coefficients and all eight on the PhD control have the published signs, and the effects on words are
+  about twice the paper's.
 - **GARCH started at the mean squared error.** `GARCH(start="sample")` sets the variance before the sample to the
   mean of the squared errors at the parameters being tried, as R's rugarch and fGarch do and as Fiorentini,
   Calzolari and Panattoni (1996) computed Bollerslev and Ghysels's benchmark; the default, `start="backcast"`, is
@@ -54,6 +56,11 @@ Lags of 1 or more give the same results as before.
 
 ### Fixed
 
+- **Arellano-Bond instrument count (results change).** When lags trimmed the first periods, the differenced period
+  dummies summed to zero over the periods left and one of their instrument columns was redundant; `ArellanoBond`
+  counted it, so the instruments reported and the Hansen test's degrees of freedom were one too many (and its p-value
+  too large). The count is now the instruments' rank, as xtabond2's: Arellano and Bond's (1991) two-step Sargan
+  statistic has their 25 degrees of freedom. Estimates and the statistic itself are unchanged.
 - **Johansen tests with no lagged differences used the current levels (results change).** With `lags=0`,
   statsmodels' `coint_johansen` (`k_ar_diff=0`) regresses the differences on the levels at t rather than t - 1, so
   `johansen(..., lags=0)`, `Dataset.johansen(..., lags=0)`, the Johansen dialog with lags 0 and the rank selection of

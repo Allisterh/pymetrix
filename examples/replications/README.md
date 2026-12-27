@@ -8,7 +8,8 @@ table of them, with the match each achieves, is on the documentation site's
   `python examples/replications/make_notebooks.py` (`--network` also runs the ones that download data).
 - `gallery.py`: the comparison table and the published numbers, shared with the tests; `haldane_mcmahon.py` and
   `hansen_mcmahon_prat.py`: those entries' fetching, text extraction and regressions, shared with their tests;
-  `cran.py`: benchmark data that ship only in R packages (GPL), fetched from CRAN and kept outside the repository.
+  `cran.py`: benchmark data that ship only in R packages (GPL), fetched from CRAN and kept outside the repository;
+  `stata_press.py`: Stata Press's example data (no stated licence to redistribute), fetched the same way.
 - `haldane_mcmahon_2018.ipynb` is a **sketch**, not a replication: the paper does not publish what a replication
   would need, so it redoes the analysis under stated assumptions.
 - `data/`: the data extracts, each with the `make_*.py` script that made it (its source and licence in the

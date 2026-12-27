@@ -836,6 +836,80 @@ which pymetrix's `bai_perron` does not compute. They are not compared."""),
 
 # -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
 
+notebook("arellano_bond_1991", "Arellano and Bond (1991): UK employment equations", [
+    ("md", """\
+# Arellano and Bond (1991): UK employment equations
+
+Arellano, M. and Bond, S. (1991), "Some tests of specification for panel data: Monte Carlo evidence and an
+application to employment equations", *Review of Economic Studies* 58(2), 277-297.
+
+A labour-demand equation for 140 UK companies, 1976-1984: employment on its own two lags, the real wage, capital and
+industry output with their lags, and time dummies. A company effect makes the lagged dependent variable endogenous in
+levels and in the within transformation; Arellano and Bond difference it out and instrument the differenced equation
+with all the levels of employment dated two periods back or more, one column per period and lag. Their Table 4,
+columns (a1) and (a2), are the one-step and two-step estimates, the example every dynamic-panel program reproduces.
+
+**Reference.** Table 4 (p. 290), read from the printed page: `data/published/arellano_bond1991.json`.
+
+**Data.** The panel as Stata Press publishes it (`abdata.dta`, the file Roodman 2009 reproduces the table with). No
+licence to redistribute it is stated, so it is not kept in this repository: **this notebook downloads it** (pinned
+by its SHA-256 in `stata_press.py`) into `~/.cache/pymetrix/replications/stata-press/`. The test
+(`tests/test_replication_arellano_bond.py`) reads it from there and is skipped without it.
+
+**In pymetrix.** `ArellanoBond()`: difference GMM with employment instrumented by its own lags from the second on,
+the other regressors instrumenting themselves (the paper treats them as strictly exogenous) and period dummies.
+`two_step=False` for column (a1)."""),
+    ("code", SETUP + """
+from pymetrix.estimation import ArellanoBond
+import stata_press
+
+stata_press.fetch("abdata")
+panel = pmx.Dataset.from_frame(stata_press.abdata(), entity="id", time="year", freq="Y")
+eq = pmx.Equation("n ~ n[-1] + n[-2] + w + w[-1] + k + k[-1] + k[-2] + ys + ys[-1] + ys[-2]")
+one_step = eq.fit(panel, method=ArellanoBond(two_step=False))
+print(one_step.summary())"""),
+    ("md", """\
+The sample is the paper's: 611 observations, 1979-1984, after two lags and the first difference. **Column (a1)**,
+the one-step estimates with standard errors robust to heteroskedasticity:"""),
+    ("code", """\
+pub = published("arellano_bond1991")
+coef, se = one_step.params.as_dict(), dict(zip(one_step.params.names, one_step.params.se))
+pd.concat({"coefficient": compare(pub["one_step"]["values"], coef, 3),
+           "standard error": compare(pub["one_step"]["standard_errors"], se, 3)}, axis=1)"""),
+    ("code", """\
+compare({"m2": pub["one_step"]["m2"]}, {"m2": one_step.stats["ar2"]}, 3)"""),
+    ("md", """\
+Every coefficient and standard error agrees with the printed three decimals but two: the coefficient on current
+industry output and its standard error are 0.6085 and 0.1725 in pymetrix, which round up where the paper prints
+0.608 and 0.172 (they are 7e-6 and 3e-5 past the half). m2, the test for second-order serial correlation in the
+differenced residuals, is the paper's -0.516.
+
+**Column (a2)**, the two-step estimates:"""),
+    ("code", """\
+two_step = eq.fit(panel, method=ArellanoBond())
+compare(pub["two_step"]["values"], two_step.params.as_dict(), 3)"""),
+    ("code", """\
+df = int(two_step.stats["instruments"] - two_step.stats["k"])
+print(f"Sargan (Hansen J): {two_step.stats['hansen_j']:.2f} on {df} degrees of freedom; the paper: "
+      f"{pub['two_step']['sargan']} on {pub['two_step']['sargan_df']}")"""),
+    ("md", """\
+The coefficients and the Sargan statistic agree as printed, on the same degrees of freedom (41 instruments for 16
+coefficients: once the lags trim the sample to 1979-1984 the differenced period dummies sum to zero, so one of their
+columns is redundant and pymetrix counts the instruments' rank).
+
+**Documented differences.** The two-step standard errors are not the paper's: pymetrix applies Windmeijer's (2005)
+finite-sample correction, which postdates the paper and here makes them 1.4 to 2.9 times as large. The paper
+itself (p. 291) suspects that its two-step standard errors are too small in a sample of this size, which is the bias
+Windmeijer corrects. The two-step m2 is computed with the corrected variance as well, and is not compared:"""),
+    ("code", """\
+se2 = dict(zip(two_step.params.names, two_step.params.se))
+table = compare(pub["two_step"]["standard_errors"], se2, 3, label="published (uncorrected)")
+table["corrected / published"] = table["pymetrix"] / table["published (uncorrected)"]
+print("two-step m2:", round(two_step.stats["ar2"], 3), "(paper:", pub["two_step"]["m2"], ")")
+table"""),
+], network=True)
+
+
 notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [
     ("md", """\
 # The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns

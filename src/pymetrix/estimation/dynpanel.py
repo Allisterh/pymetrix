@@ -231,8 +231,11 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
     zkeep = np.flatnonzero(np.any(np.vstack([b[2] for b in blocks]) != 0, axis=0))
     blocks = [(y, Xi, Zi[:, zkeep], t, lv) for y, Xi, Zi, t, lv in blocks]
     k, L = len(reg_names), len(zkeep)
-    if L < k:
-        raise SpecificationError(f"the equation is underidentified: {L} instruments for {k} coefficients")
+    # the instrument count is the rank: once lags trim the first periods, the period dummies' differences sum to zero
+    # over the periods left, one redundant column that adds nothing to the moments and is not a degree of freedom
+    rank = int(np.linalg.matrix_rank(np.vstack([b[2] for b in blocks])))
+    if rank < k:
+        raise SpecificationError(f"the equation is underidentified: {rank} instruments for {k} coefficients")
 
     def H(t: np.ndarray, level: np.ndarray) -> np.ndarray:
         h = np.zeros((len(t), len(t)))
@@ -273,7 +276,7 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
     # weight matrix A2 = S(one-step residuals)^-1; after one step, the same robust weight at the one-step residuals
     g = sum(Zi.T @ ui for (_, _, Zi, _, _), ui in zip(blocks, u))
     J = float(g @ (A2 if m.two_step else np.linalg.pinv(S1)) @ g)
-    df_j = L - k
+    df_j = rank - k
 
     def ar_test(order: int) -> tuple[float, float]:
         num = 0.0
@@ -307,17 +310,17 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
                 resid_idx.append((rows.entity, periods[tt]))
     resid = pd.Series(resid_rows, index=pd.MultiIndex.from_tuples(resid_idx, names=[ent, tname]), name="resid")
     n_diff = int(sum((~lv).sum() for _, _, _, _, lv in blocks))
-    stats = {"nobs": float(n_diff), "groups": float(len(blocks)), "instruments": float(L), "k": float(k),
+    stats = {"nobs": float(n_diff), "groups": float(len(blocks)), "instruments": float(rank), "k": float(k),
              "hansen_j": J, "hansen_j_pvalue": float(sps.chi2.sf(J, df_j)) if df_j > 0 else np.nan,
              "ar1": ar1, "ar1_pvalue": ar1_p, "ar2": ar2, "ar2_pvalue": ar2_p}
     kind = "system" if m.system else "difference"
-    notes = [f"{'Two' if m.two_step else 'One'}-step {kind} GMM; {len(blocks)} groups, {L} instruments"
+    notes = [f"{'Two' if m.two_step else 'One'}-step {kind} GMM; {len(blocks)} groups, {rank} instruments"
              + (" (collapsed)" if m.collapse else "") + f"; GMM-style: {', '.join(gmm_vars)} lags {m.lags}",
              "Standard errors: " + ("Windmeijer-corrected" if m.two_step else "robust"),
              f"Hansen J = {J:.3f} (df {df_j}, p = {stats['hansen_j_pvalue']:.4f})" if df_j > 0 else "Exactly identified: no Hansen test",
              f"Arellano-Bond AR(1) z = {ar1:.3f} (p = {ar1_p:.4f}); AR(2) z = {ar2:.3f} (p = {ar2_p:.4f})"]
-    if L > len(blocks):
-        notes.append(f"More instruments ({L}) than groups ({len(blocks)}): the Hansen test is weak; consider collapse=True or fewer lags")
+    if rank > len(blocks):
+        notes.append(f"More instruments ({rank}) than groups ({len(blocks)}): the Hansen test is weak; consider collapse=True or fewer lags")
     prov = provenance(eq, m, data, resid.index, 0, extra_variables=gmm_vars)
     return FittedEquation(eq, point(reg_names, b, V), m, resid=resid, stats=stats, provenance=prov, extra={"notes": notes})
 
