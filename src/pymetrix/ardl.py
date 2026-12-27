@@ -31,6 +31,7 @@ from .adapters.base import AdapterSpec, BackendOptions, check_backend_options, w
 from .forms import Widget
 from .output import Table
 from .results import BackendResult
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -50,9 +51,11 @@ def _bounds(bt: Any) -> tuple[float, pd.DataFrame, pd.Series]:
     return float(stat), bt.critical_values, bt.pvalue
 
 
+@positional()
 @dataclass(frozen=True)
 class ARDL:
     """``formula``: the dependent variable on the distributed-lag regressors (``lc ~ ly + lw``; expressions allowed)."""
+    maturity: ClassVar[str] = "beta"
 
     formula: str
     lags: int = 1  # lags of the dependent variable

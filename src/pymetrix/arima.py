@@ -40,6 +40,7 @@ from .forms import Widget
 from .output import Table
 from .plugins import register
 from .results import BackendResult
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -166,6 +167,7 @@ def _param_label(name: str) -> str:
 
 # -- seasonal ARIMA ---------------------------------------------------------------------------------------------------
 
+@positional(2)
 @dataclass(frozen=True)
 class SARIMA:
     """Seasonal ARIMA(p, d, q)(P, D, Q)s with optional regressors, by exact maximum likelihood (statsmodels' SARIMAX).
@@ -181,6 +183,7 @@ class SARIMA:
     a regression with SARIMA errors, and forecasts need the regressors' future values. Forecast intervals widen
     with the horizon, without bound once the series is differenced; they assume the model and its parameters.
     """
+    maturity: ClassVar[str] = "stable"
 
     label: ClassVar[str] = "Seasonal ARIMA"
     topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)
@@ -382,6 +385,7 @@ class FittedSARIMA(BackendResult):
 
 # -- the theta method -------------------------------------------------------------------------------------------------
 
+@positional()
 @dataclass(frozen=True)
 class Theta:
     """The theta method: simple exponential smoothing plus half the slope of a linear trend (statsmodels' ThetaModel),
@@ -393,6 +397,7 @@ class Theta:
     Alpha near 1 means the level follows the latest observations (close to a random walk); near 0 a long average.
     The intervals come from the exponential smoothing's variance, ignoring the uncertainty in the trend.
     """
+    maturity: ClassVar[str] = "stable"
 
     label: ClassVar[str] = "Theta method"
     topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)
@@ -514,6 +519,7 @@ class FittedTheta(BackendResult):
 
 # -- STL forecasting --------------------------------------------------------------------------------------------------
 
+@positional()
 @dataclass(frozen=True)
 class STLForecast:
     """STL, then a model of the seasonally adjusted series: its forecasts plus the last year's seasonal component
@@ -525,6 +531,7 @@ class STLForecast:
     series alone, treating the seasonal component as known. The decomposition is additive: take logs first when
     the seasonal swings grow with the level of the series.
     """
+    maturity: ClassVar[str] = "stable"
 
     label: ClassVar[str] = "STL forecasting"
     topics: ClassVar[tuple[str, ...]] = ("forecast-workflow", "seasonal-adjustment")

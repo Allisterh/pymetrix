@@ -53,19 +53,19 @@ _GROUPS = {
                  "FittedMixedFrequency", "AggregatedARMA"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "system": ("System", "FittedSystem", "VAR", "FittedVAR", "FittedBVAR", "FittedBVARSV", "FittedVECM", "FittedVARMA",
                "FittedPanelVAR", "FittedQuantileVAR", "FittedTVPVAR", "FittedThresholdVAR", "FittedMSVAR", "FittedFAVAR",
-               "FittedDSGEVAR", "FittedDynamicFactor", "FittedMixedFrequencyBVAR", "FittedComponentBridge", "FittedFactorModel", "FittedLocalProjection",
+               "FittedDSGEVAR", "FittedDynamicFactor", "FittedMixedFrequencyBVAR", "FittedComponentBridge", "FittedFactorModel", "Partitions", "FittedLocalProjection",
                "FittedSmoothLocalProjection", "IRF", "GeneralisedIRF", "FEVD", "ImpulseResponse", "VarianceDecomposition",
                "HistoricalDecomposition", "LagSelection", "VARLagOrder", "VECMLagOrder",
                "AggregatedVAR", "FittedAnnualTargetDFM", "FittedMultiCountryBVAR"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
     "model": ("Model", "Template", "DynareModel", "ModelSystem", "FittedModel", "Solution", "LinearSolution", "LinearModel",
               "SecondOrderSolution", "ThirdOrderSolution", "PanelSolution", "StateSpace", "StateSpaceSystem", "FittedStateSpace", "Decomposition",
               "SweepResult", "Scenario", "ScenarioSet", "ParticleFilter", "OptimalPolicy", "OSRResult", "OptimalControl", "PolicyRules",
-              "Posterior", "Identification", "OccBinPath", "ModelCheck", "Translation", "EViewsXmlModel", "SteadyState",
+              "Posterior", "Identification", "OccBinPath", "ModelCheck", "ModelPlan", "Translation", "EViewsXmlModel", "SteadyState",
               "Calibration", "MonteCarloResult",
               "HASteadyState", "HALinear", "HADecomposition", "HATransition",  # the heterogeneous-agent plugin's (pymetrix-ha)
               "DebtPath", "StressTestResult", "CyclicalAdjustment",  # the fiscal plugin's (pymetrix-fiscal)
               "RecoveryExperiment"),  # the mixed-frequency plugin's (pymetrix-mixedfreq)
-    "forecast": ("Forecast", "ForecastRound", "Backtest", "ForecastStore", "FanChart", "Nowcast", "ComponentNowcast", "AtRisk",
+    "forecast": ("Forecast", "ForecastRound", "Backtest", "ForecastStore", "FanChart", "Nowcast", "ComponentNowcast", "AtRisk", "ScenarioDensity",
                  "LearnerRace"),
     "figure": ("Figure", "SurveillanceHeatmap"),
     "report": ("Report", "ReportTemplate"),

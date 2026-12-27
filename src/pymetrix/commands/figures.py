@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .._api import percent_complement
 from .registry import Command, Widget, command, renamed_fields
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -42,6 +43,7 @@ def _figure_chain(source: str, tab: str, calls: list[tuple[str, tuple[Any, ...],
     return call
 
 
+@positional()
 @command(menu="Data/Plot series...")
 @dataclass(frozen=True)
 class PlotSeries(Command):
@@ -66,6 +68,7 @@ class PlotSeries(Command):
     copied as an image, saved as PNG, SVG or PDF, or its data copied. Results have figures of their own in their
     windows' Graph tabs.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
 
@@ -223,6 +226,7 @@ class PlotSeries(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… button
 @dataclass(frozen=True)
 class FigureOptions(Command):
@@ -233,6 +237,7 @@ class FigureOptions(Command):
     chart, impulse responses). The figure is kept as a new object, so the result itself is untouched; a figure in the
     workspace is changed in place.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
 
@@ -276,10 +281,12 @@ class FigureOptions(Command):
         from ..figures import shade_text
 
         low, high = figure.ylim or (None, None)
-        return cls(source, tab, figure.title, figure.subtitle, figure.footnote, shade_text(figure.shade),
-                   ", ".join(p + (f"={label}" if label else "") for p, label in figure.events),
-                   ", ".join(f"{v:.15g}" + (f"={label}" if label else "") for v, label in figure.reference),  # every digit
-                   figure.line_labels, figure.log, "" if low is None else f"{low:.15g}", "" if high is None else f"{high:.15g}",
+        return cls(source, tab=tab, title=figure.title, subtitle=figure.subtitle, footnote=figure.footnote,
+                   shade=shade_text(figure.shade),
+                   events=", ".join(p + (f"={label}" if label else "") for p, label in figure.events),
+                   reference=", ".join(f"{v:.15g}" + (f"={label}" if label else "") for v, label in figure.reference),  # every digit
+                   line_labels=figure.line_labels, log_scale=figure.log, lowest="" if low is None else f"{low:.15g}",
+                   highest="" if high is None else f"{high:.15g}",
                    name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}",
                    start="" if not figure.span or figure.span[0] is None else str(figure.span[0]),
                    end="" if not figure.span or figure.span[1] is None else str(figure.span[1]),
@@ -393,6 +400,7 @@ def _number(text: str) -> Any:
     return int(value) if value.is_integer() and "." not in text else value
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > Style…
 @dataclass(frozen=True)
 class StyleFigure(Command):
@@ -403,6 +411,7 @@ class StyleFigure(Command):
     ``fig = figure_of(fit).line('actual', color='C3', linestyle='dashed').set(ax=0, yscale='log')``, so it replays.
     Values are checked by matplotlib as the step runs: a colour or line style it does not know is reported here.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Figure style"
@@ -443,7 +452,7 @@ class StyleFigure(Command):
     @classmethod
     def for_figure(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False) -> StyleFigure:
         """The dialog, opened on ``figure``: a workspace figure is styled in place, a result's kept as ``<result>_<tab>``."""
-        return cls(source, tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
+        return cls(source, tab=tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
     def _target(self) -> str:
         return self.name or f"{self.source}_figure"
@@ -551,6 +560,7 @@ def _part(text: str) -> tuple[str, Any, str]:
     return kind.rstrip(")"), None, label
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > All properties…
 @dataclass(frozen=True)
 class SetProperties(Command):
@@ -561,6 +571,7 @@ class SetProperties(Command):
     they are. The step is recorded as the call that makes it, e.g. ``figure_of(fit).line('actual', drawstyle='steps-post',
     markevery=4)``, and matplotlib checks each value as it runs.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Figure properties"
@@ -574,7 +585,7 @@ class SetProperties(Command):
 
     @classmethod
     def for_figure(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False) -> SetProperties:
-        return cls(source, tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
+        return cls(source, tab=tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
     def _target(self) -> str:
         return self.name or f"{self.source}_figure"
@@ -626,6 +637,7 @@ def _position(text: str) -> Any:
         return text
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Add a note (click where it goes) or Edit… > Add a note…
 @dataclass(frozen=True)
 class AnnotateFigure(Command):
@@ -643,6 +655,7 @@ class AnnotateFigure(Command):
     e.g. ``figure_of(fit).annotate('Lehman', xy=('2008Q3', 3.2), xytext=(15, 20), textcoords='offset points',
     arrowprops={'arrowstyle': '->'})``, so it replays at any size.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Add a note"
@@ -698,7 +711,7 @@ class AnnotateFigure(Command):
         with ``start``, the tail's (x, y): an arrow from the first click to the second."""
         value = "" if y == "" else f"{float(y):.4g}"
         tail = {} if start is None else {"from_x": str(start[0]), "from_y": f"{float(start[1]):.4g}"}
-        return cls(source, tab, what=what, panel=str(panel), x=str(x), y=value, **tail,
+        return cls(source, tab=tab, what=what, panel=str(panel), x=str(x), y=value, **tail,
                    name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
     def _target(self) -> str:
@@ -788,6 +801,7 @@ class AnnotateFigure(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > Mark a change… (or two clicks on the figure)
 @dataclass(frozen=True)
 class MarkChange(Command):
@@ -798,6 +812,7 @@ class MarkChange(Command):
     The change is in percentage points (pp) where the panel's axis is a rate or a percentage, unless units say
     otherwise. The step is recorded as ``figure_of(x).change('u', '2019Q4', '2020Q2', show='both')``: the values are
     read from the data each time the figure is drawn, so the label stays right when the data change."""
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Mark a change"
@@ -820,7 +835,7 @@ class MarkChange(Command):
     def at(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False, series: str = "", start: Any = "",
            end: Any = "") -> MarkChange:
         """The dialog for two clicked points of ``series``."""
-        return cls(source, tab, series=series, start=str(start), end=str(end),
+        return cls(source, tab=tab, series=series, start=str(start), end=str(end),
                    name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
     def _target(self) -> str:
@@ -865,6 +880,7 @@ class MarkChange(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > matplotlib method…
 @dataclass(frozen=True)
 class CallAxesMethod(Command):
@@ -874,6 +890,7 @@ class CallAxesMethod(Command):
     (``'equal'``) and keyword (``axis='y', style='sci', scilimits=(0, 0)``). The step is recorded as
     ``figure_of(fit).call('ticklabel_format', axis='y', style='sci')``, and matplotlib checks the call as it runs.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "matplotlib Axes method"
@@ -889,7 +906,7 @@ class CallAxesMethod(Command):
 
     @classmethod
     def for_figure(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False) -> CallAxesMethod:
-        return cls(source, tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
+        return cls(source, tab=tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
     def _target(self) -> str:
         return self.name or f"{self.source}_figure"
@@ -943,6 +960,7 @@ def _steps(text: str) -> list[int]:
     return out
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > Recorded styles…
 @dataclass(frozen=True)
 class ArrangeStyles(Command):
@@ -951,6 +969,7 @@ class ArrangeStyles(Command):
     the last two of three; ``0, 2`` removes step 1. Recorded as ``figure_of(fit).without_style(1)`` or
     ``.reorder_style([0, 2, 1])``.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Recorded styles"
@@ -963,7 +982,7 @@ class ArrangeStyles(Command):
 
     @classmethod
     def for_figure(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False) -> ArrangeStyles:
-        return cls(source, tab, keep=", ".join(str(k) for k in range(len(figure.style))),
+        return cls(source, tab=tab, keep=", ".join(str(k) for k in range(len(figure.style))),
                    name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}", steps=len(figure.style))
 
     def _target(self) -> str:
@@ -1010,6 +1029,7 @@ class ArrangeStyles(Command):
         return f"{self._target()} = figure_of({self.source}{tab}).{method}({inner})"
 
 
+@positional()
 @command(menu=None)  # opened by Recorded styles… > Change…
 @dataclass(frozen=True)
 class ChangeStyle(Command):
@@ -1018,6 +1038,7 @@ class ChangeStyle(Command):
     (``color='C2', linewidth=2``); with **replace all** they replace the call's arguments, otherwise they change only
     those given (``None`` removes one). Recorded as ``figure_of(fit).restyle(0, color='C2')``.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Change a style"
@@ -1034,7 +1055,7 @@ class ChangeStyle(Command):
         """The dialog on one step, its current keyword arguments filled in (all of them, so they replace the old)."""
         call = figure.style[step]
         props = call.props["kwargs"] if call.kind == "call" else call.props
-        return cls(source, tab, step=f"{step}: {call.code()}", replace_all=True,
+        return cls(source, tab=tab, step=f"{step}: {call.code()}", replace_all=True,
                    properties=", ".join(f"{k}={v!r}" for k, v in props.items()),
                    name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
@@ -1078,6 +1099,7 @@ class ChangeStyle(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > Apply style from…
 @dataclass(frozen=True)
 class CopyStyle(Command):
@@ -1086,6 +1108,7 @@ class CopyStyle(Command):
     the right-hand axis, for one on it). Notes, text, lines and bands mark the other chart's data, so they are
     copied only if asked. Recorded as ``figure_of(fit).with_style_of(figure_of(house_chart))``.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Apply style from"
@@ -1099,7 +1122,7 @@ class CopyStyle(Command):
 
     @classmethod
     def for_figure(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False) -> CopyStyle:
-        return cls(source, tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
+        return cls(source, tab=tab, name=source if is_figure else f"{source}_{'_'.join(tab.lower().split())}")
 
     def _target(self) -> str:
         return self.name or f"{self.source}_figure"
@@ -1140,6 +1163,7 @@ class CopyStyle(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Save…
 @dataclass(frozen=True)
 class SaveFigure(Command):
@@ -1148,6 +1172,7 @@ class SaveFigure(Command):
     outlines unless it is kept editable. Text keeps its size in points. The file records what made it (pymetrix and
     matplotlib versions, the series, the style calls). Recorded as ``figure_of(fit).save('fit.pdf', size='column')``.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Save figure"
@@ -1167,7 +1192,7 @@ class SaveFigure(Command):
 
     @classmethod
     def for_figure(cls, source: str, figure: Any, tab: str = "Graph", is_figure: bool = False) -> SaveFigure:
-        return cls(source, tab, path=f"{source}.png" if is_figure else f"{source}_{'_'.join(tab.lower().split())}.png")
+        return cls(source, tab=tab, path=f"{source}.png" if is_figure else f"{source}_{'_'.join(tab.lower().split())}.png")
 
     def _size(self) -> Any:
         if self.size == "as drawn":
@@ -1216,6 +1241,7 @@ class SaveFigure(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/Coefficient plot...")
 @dataclass(frozen=True)
 class CoefficientPlot(Command):
@@ -1231,6 +1257,7 @@ class CoefficientPlot(Command):
     comparable across rows only if the regressors share units, so standardise or choose comparable terms first.
     Overlapping intervals of two equations do not imply that the coefficients are not significantly different.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
 
@@ -1271,7 +1298,7 @@ class CoefficientPlot(Command):
 
         names = _names(self.results)
         results = session[names[0]] if len(names) == 1 else {n: session[n] for n in names}
-        return coefficient_figure(results, self._terms() or None, float(self.alpha), self.title)
+        return coefficient_figure(results, terms=self._terms() or None, alpha=float(self.alpha), title=self.title)
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -1298,6 +1325,7 @@ _alpha_of_level.formula = "1 - {old}/100"  # type: ignore[attr-defined]
 renamed_fields("pymetrix:coefficient_plot", 1, level=("alpha", _alpha_of_level))
 
 
+@positional()
 @command(menu=None)  # opened by a table's Heatmap button
 @dataclass(frozen=True)
 class TableHeatmap(Command):
@@ -1308,6 +1336,7 @@ class TableHeatmap(Command):
     its own where the columns are in different units, such as a posterior's means beside its effective draws.
     Recorded as ``heatmap_figure(granger, view='Results', scale='auto', diagnostics=False)``.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "Table as a heatmap"
@@ -1351,6 +1380,7 @@ class TableHeatmap(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by Edit → Preferences… (Charts), which records it in each new session
 @dataclass(frozen=True)
 class FigureDefaults(Command):
@@ -1360,6 +1390,7 @@ class FigureDefaults(Command):
     ``set_figure_defaults(gaps=...)``, so a script or project draws the same anywhere; Edit → Preferences… keeps the
     choice for the app's next start and records this step.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("chart-look",)
     dialog_title: ClassVar[str] = "Chart defaults"
@@ -1380,6 +1411,7 @@ class FigureDefaults(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # opened by a figure's Edit… > Use as house style…
 @dataclass(frozen=True)
 class UseHouseStyle(Command):
@@ -1389,6 +1421,7 @@ class UseHouseStyle(Command):
     figures without a house style again. Recorded as ``set_house_style(figure_of(chart))``; open windows show it when
     they are drawn again.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
     dialog_title: ClassVar[str] = "House style"

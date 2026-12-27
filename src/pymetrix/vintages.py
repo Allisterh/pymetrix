@@ -117,6 +117,7 @@ import pandas as pd
 from ._api import api
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -199,6 +200,38 @@ class VintageTable:
                 raise VintageError(f"the vintage of {when} has no series {variable!r}")
             columns[_day(when)] = data.frame[variable].astype(float)
         return cls(variable, pd.DataFrame(columns), source)
+
+    # -- a copy of it, as a project keeps one -----------------------------------------------------------------------
+
+    def to_dict(self) -> dict[str, Any]:
+        """JSON-ready, every value exact (missing as None): what a project keeps of a vintage read
+        (``VintageTable.from_dict`` reads it back)."""
+        frame = self.values
+        return {"variable": self.variable, "source": self.source, "retrieved": self.retrieved, "cached": self.cached,
+                "units": self.units, "license": self.license, "freq": frame.index.freqstr,
+                "periods": [str(p) for p in frame.index], "vintages": [c.strftime("%Y-%m-%d") for c in frame.columns],
+                "values": [[None if v != v else float(v) for v in row] for row in frame.to_numpy(float)]}
+
+    @classmethod
+    def from_dict(cls, d: Mapping[str, Any]) -> VintageTable:
+        frame = pd.DataFrame([[np.nan if v is None else float(v) for v in row] for row in d["values"]],
+                             index=pd.PeriodIndex([pd.Period(p, freq=d["freq"]) for p in d["periods"]]),
+                             columns=pd.DatetimeIndex(pd.to_datetime(d["vintages"])), dtype=float)
+        return cls(str(d["variable"]), frame, **{k: str(d.get(k) or "") for k in ("source", "retrieved", "cached", "units", "license")})
+
+    def write(self, path: str | Path) -> Path:
+        """Write the table to ``path`` as JSON, every value exact (the copy a project keeps of a vintage read, and a
+        script exported with its inputs reads with ``VintageTable.read``). Returns the path."""
+        path = Path(path)
+        path.write_bytes(json.dumps({"format": 1, "table": self.to_dict()}, sort_keys=True).encode("utf-8"))
+        return path
+
+    @classmethod
+    def read(cls, path: str | Path) -> VintageTable:
+        """A table written by ``VintageTable.write``: the vintages exactly as they were, with their source and when
+        they were retrieved, without asking the real-time database."""
+        content = json.loads(Path(path).read_bytes())
+        return cls.from_dict(content.get("table", content))
 
     # -- the vintages ----------------------------------------------------------------------------------------------
 
@@ -569,6 +602,7 @@ def _observations(sid: str, window: tuple[str, str], key: str) -> list[dict[str,
     return rows
 
 
+@maturity("beta")
 @api("pymetrix:read_vintages", secrets=("api_key",))
 def read_vintages(series: str | Sequence[str], vintages: Sequence[Any] | None = None, start: Any = None, end: Any = None,
                   api_key: str | None = None, cache: bool = True, refresh: bool = False) -> Any:
@@ -1192,6 +1226,7 @@ class RevisionAnalysis:
         return self.summary()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:revision_analysis")
 def revision_analysis(vintages: VintageTable, releases: int = 4, final: Any = "latest", periods: tuple[Any, Any] | None = None) -> RevisionAnalysis:
     """Revisions of a series from its vintages: from the first release to releases 2 ... ``releases`` and to the

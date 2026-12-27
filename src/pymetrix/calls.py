@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import dataclasses
 import math
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
@@ -45,7 +46,7 @@ if TYPE_CHECKING:
     from .commands.session import Session
 
 __all__ = ["API_CALLS", "WRITING_CALLS", "Call", "CallSpec", "api", "as_calls", "call_migration", "call_of", "call_record", "make_call", "method_call", "python_code",
-           "recording"]
+           "recording", "register_writing_call"]
 
 VALUE = "pymetrix:value"
 MATRIX_EXPRESSION = "pymetrix:matrix.expression"  # pymetrix.matrix_expr: a matrix step, written as its expression
@@ -75,6 +76,23 @@ def _attribute(obj: Any, name: str) -> Any:
 # the method is called on, such as a forecast store's folder). A step making one of these calls, itself or nested in
 # it, is never run while a project is being opened (``Command.writes_files``). Plugins add theirs here.
 WRITING_CALLS: dict[str, str] = {"pymetrix:figure.save": "path", "pymetrix:forecast_store.save": "$receiver"}
+
+
+def register_writing_call(call_id: str, destination: str = "path") -> None:
+    """Say that the recorded call ``call_id`` (an ``@api`` ID, ``"prefix:name"``) writes a file or folder outside the
+    session, named by its argument ``destination`` (or ``"$receiver"``: the object the method is called on). A step
+    making the call, typed as code or nested in another call, is then held when a project opens, as the core's own
+    exports are, and can be run to another file (``Call.with_destination``). Plugins call it as they register their
+    calls (``pymetrix.extension.register_writing_call``, extension API 1.23). Registering the same call again with the
+    same destination does nothing; with another, it is an error."""
+    if not (isinstance(call_id, str) and re.fullmatch(r"[\w.-]+:[\w.-]+", call_id)):
+        raise SpecificationError(f"a writing call is named by its @api ID, 'prefix:name', not {call_id!r}")
+    if not (isinstance(destination, str) and (destination == "$receiver" or destination.isidentifier())):
+        raise SpecificationError(f"{call_id}: the destination is an argument's name or '$receiver', not {destination!r}")
+    known = WRITING_CALLS.get(call_id)
+    if known is not None and known != destination:
+        raise SpecificationError(f"{call_id} is registered as writing to {known!r}, not {destination!r}")
+    WRITING_CALLS[call_id] = destination
 
 
 def _destination(encoded: Any) -> str:
@@ -112,6 +130,7 @@ def _writing_calls(encoded: dict[str, Any]) -> list[Any]:
 @dataclass(frozen=True)
 class Call(Command):
     """A call of a public pymetrix function, recorded from typed code or built by a dialog."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Python"
     schema_version: ClassVar[int] = 2  # 2: target became receiver
@@ -257,7 +276,11 @@ class Call(Command):
             else:
                 kwargs[name] = value
         with _quiet():
-            return spec.function(*args, **kwargs)
+            result = spec.function(*args, **kwargs)
+        from ._maturity import stamp
+
+        stamp(spec, result)  # as the call made directly does: the tier of the code that made it
+        return result
 
     def run(self, session: Session) -> Any:
         result = self.invoke(session.objects)
@@ -287,7 +310,13 @@ class Call(Command):
         params = list(spec.signature.parameters.values())[0 if spec.kind == "function" else 1:]
         # the first argument is given by position when it is required, or when nothing is (with_sample(...))
         loose = not any(p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in params)
-        for name, p in spec.signature.parameters.items():
+        from ._positional import _LEADING, leading
+
+        method = spec.kind != "function"  # and never past what the call takes by position (pymetrix._positional)
+        lead = leading(spec.function, _LEADING.get(spec.id), extra=spec.positional, method=method) - method
+        if any(p.kind is p.VAR_POSITIONAL and decode(arguments.get(n) or ()) for n, p in spec.signature.parameters.items()):
+            lead = len(params)  # values for *args: the arguments before it go by position
+        for at, (name, p) in enumerate(spec.signature.parameters.items()):
             if name not in arguments:
                 continue
             value = arguments[name]
@@ -302,7 +331,8 @@ class Call(Command):
                 continue
             # with nothing required, a first number is named (solve(order=2)), anything else is not (example('sample_macro'))
             loose = loose and not isinstance(value, (bool, int, float))
-            if positional and (p.default is p.empty or loose or name in spec.positional) and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD):
+            if (positional and at - method < lead and (p.default is p.empty or loose or name in spec.positional)
+                    and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)):
                 parts.append(_saved_code(value, top=True))
                 loose = False
             else:
@@ -432,7 +462,10 @@ def method_call(cls: type, method: str, receiver: Any, /, *, output: str = "", r
 
 def _same(value: Any, default: Any) -> bool:
     try:
-        return value == encode(default)
+        if value == encode(default):
+            return True
+        # a tuple default given as a list (dialogs record [0.0, 1.0] for (0.0, 1.0)) is still the default
+        return isinstance(default, tuple) and isinstance(value, list) and value == encode(list(default))
     except SerialisationError:
         return False
 

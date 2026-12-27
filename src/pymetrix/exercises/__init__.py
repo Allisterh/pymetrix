@@ -298,7 +298,7 @@ def _data_files(root: Path, problems: _Problems, tables: dict[str, Any]) -> tupl
     return out, options
 
 
-DATA_FREQUENCIES = ("", "Y", "Y-JUN", "Q", "M", "W", "D")  # as File → Load data… offers them
+DATA_FREQUENCIES = ("", "Y", "Y-JUN", "Y-MAR", "Y-SEP", "Q", "M", "W", "D")  # as File → Load data… offers them
 
 
 def _data_folder(root: Path, problems: _Problems) -> tuple[dict[str, Path], dict[str, dict[str, str]]]:

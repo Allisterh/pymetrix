@@ -40,6 +40,9 @@ import pandas as pd
 
 from .errors import NotFoundError, SpecificationError
 from .output import Table, _fmt
+from typing import ClassVar
+from ._maturity import maturity
+from ._positional import positional
 
 __all__ = ["Report", "ReportTemplate", "report_templates"]
 
@@ -79,6 +82,7 @@ def _all_templates() -> dict[str, ReportTemplate]:
     return out
 
 
+@maturity("stable")
 def report_templates() -> list[str]:
     """The names of the report templates, the built-in ones and plugins'."""
     return list(_all_templates())
@@ -91,6 +95,30 @@ def _fills(t: Table) -> list[list[str | None]] | None:
         return None
     lead = [None] if t.index is not None else []
     return [lead + list(row) for row in fills]
+
+
+def _separated(t: Table) -> set[int]:
+    """The body rows a line is drawn above (a heatmap's groups), counted from 0."""
+    return {int(k) for k in getattr(t, "separators", ()) or () if 0 < int(k) < len(t.rows)}
+
+
+def _rule_word_row(row: Any) -> None:
+    """A line above a Word table row: a top border on each of its cells."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    for cell in row.cells:
+        borders = OxmlElement("w:tcBorders")
+        top = OxmlElement("w:top")
+        for key, value in (("w:val", "single"), ("w:sz", "8"), ("w:space", "0"), ("w:color", "444444")):
+            top.set(qn(key), value)
+        borders.append(top)
+        properties = cell._tc.get_or_add_tcPr()
+        shading = properties.find(qn("w:shd"))  # the schema puts the borders before the shading
+        if shading is not None:
+            shading.addprevious(borders)
+        else:
+            properties.append(borders)
 
 
 def _ink(colour: str) -> str:
@@ -124,9 +152,11 @@ class _Block:
     level: int = 1
 
 
+@positional()
 @dataclass
 class Report:
     """A document of headings, text, tables and figures, saved as .xlsx, .docx, .html or .md."""
+    maturity: ClassVar[str] = "stable"
 
     title: str
     author: str = ""
@@ -333,9 +363,9 @@ class Report:
             return None
         from .forecasting import tune_sources_text
         from .nowcast import cutoff_text
-        from .views import sample_text
+        from .views import maturity_text, sample_text
 
-        rows, cut, scored, tuned = [], False, False, False
+        rows, cut, scored, tuned, early = [], False, False, False, False
         for name, p in self._sources:
             by_origin, varying = _vintages_by_origin(p)  # a real-time backtest's series: a vintage per forecast origin
             fixed = ", ".join(f"{k}: {v.released}" for k, v in (p.data_vintages or {}).items() if v is not None and k not in varying)
@@ -348,12 +378,15 @@ class Report:
             cut = cut or bool(as_of)
             sources = tune_sources_text(p)  # tunes taken from other results (a filter's potential growth), with their data
             tuned = tuned or bool(sources)
-            rows.append([name, method, sample, p.nobs, vintages, p.package_version, status_text(p), uncertainty_text(p), as_of,
-                         sources, basis])
-        columns = ["result", "method", "sample", "observations", "data vintages (release dates)", "pymetrix", "converged",
-                   "uncertainty", "data as of", "tune sources", "scored against"]
+            made_with = getattr(p, "maturity", None)  # the tier of the code that made it (Provenance.maturity)
+            early = early or (isinstance(made_with, dict) and made_with.get("tier") == "experimental")
+            rows.append([name, method, sample, p.nobs, vintages, p.package_version, maturity_text(made_with) or "not recorded",
+                         status_text(p), uncertainty_text(p), as_of, sources, basis])
+        columns = ["result", "method", "sample", "observations", "data vintages (release dates)", "pymetrix", "maturity",
+                   "converged", "uncertainty", "data as of", "tune sources", "scored against"]
+        # the maturity column when a result was made with experimental code, so the reader of the work learns it
         keep = [i for i, c in enumerate(columns) if (c != "data as of" or cut) and (c != "scored against" or scored)
-                and (c != "tune sources" or tuned)]
+                and (c != "tune sources" or tuned) and (c != "maturity" or early)]
         return Table([columns[i] for i in keep], [[r[i] for i in keep] for r in rows], title="Where the numbers come from")
 
     @staticmethod
@@ -450,10 +483,16 @@ class Report:
             r += 2
         frame = self._frame(t)
         fills = _fills(t)
+        ruled = _separated(t)
         for c, name in enumerate(frame.columns, 1):
             ws.cell(r, c, str(name)).font = Font(bold=True)
         for i, values in enumerate(frame.itertuples(index=False)):
             r += 1
+            if i in ruled:  # a line between a heatmap's groups
+                from openpyxl.styles import Border, Side
+
+                for c in range(1, len(frame.columns) + 1):
+                    ws.cell(r, c).border = Border(top=Side(style="thin", color="444444"))
             for c, v in enumerate(values, 1):
                 if isinstance(v, (float, np.floating)):
                     if np.isfinite(v):
@@ -522,6 +561,8 @@ class Report:
                         colour = fills[r - 1][c] if fills else None
                         if colour:  # a heatmap's cell: shaded with its colour
                             _shade_word_cell(cell, colour)
+                for r in sorted(_separated(t)):  # a line between a heatmap's groups (the header is row 0)
+                    _rule_word_row(table.rows[r + 1])
                 for row in table.rows:
                     for cell in row.cells:
                         for run in cell.paragraphs[0].runs:
@@ -573,6 +614,7 @@ class Report:
 
         frame = self._frame(t)
         fills = _fills(t)
+        ruled = _separated(t)
         head = "".join(f"<th>{html.escape(str(c))}</th>" for c in frame.columns)
         body = []
         for i, values in enumerate(frame.itertuples(index=False)):
@@ -582,7 +624,7 @@ class Report:
 
             cells = "".join(f"<td class='n'{style(j)}>{_fmt(v, self.digits)}</td>" if isinstance(v, (int, float, np.number)) and not isinstance(v, bool)
                             else f"<td{style(j)}>{html.escape(_fmt(v, self.digits))}</td>" for j, v in enumerate(values))
-            body.append(f"<tr>{cells}</tr>")
+            body.append(f"<tr style='border-top:2px solid #444'>{cells}</tr>" if i in ruled else f"<tr>{cells}</tr>")
         title = html.escape(caption or t.title)
         notes = f"<div class='note'>{notes_html(t.notes)}</div>" if t.notes else ""  # statistics grouped, as in a notebook
         return f"<p><b>{title}</b></p><table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>{notes}"

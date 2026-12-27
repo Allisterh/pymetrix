@@ -312,6 +312,14 @@ def _backward_solution():
     return model.solve(data, span=("2005Q1", "2010Q4"))
 
 
+def _model_plan():
+    from pymetrix import Scenario
+    from test_models import _economy
+
+    model, data = _economy()
+    return model.plan(data, ("2005Q1", "2010Q4"), scenario=Scenario(hold={"y": {"2005Q1": 120.0, "2005Q2": 121.0}}, free=["g"], partial=True))
+
+
 def _scenarios():
     from pymetrix import Scenario, compare_solutions
     from test_models import _economy
@@ -392,7 +400,7 @@ def _targeted():
     from pymetrix import TargetedPredictors
 
     monthly, quarterly = _monthly_quarterly()
-    return TargetedPredictors("gy", ("gr", "pmi"), threshold=0.0, model="bridge").fit(quarterly.select(span=("2010Q1", "2018Q4")), monthly)
+    return TargetedPredictors("gy", candidates=("gr", "pmi"), threshold=0.0, model="bridge").fit(quarterly.select(span=("2010Q1", "2018Q4")), monthly)
 
 
 def _mfbvar():
@@ -535,6 +543,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedSystem": lambda: __import__("pymetrix").System([__import__("pymetrix").Equation("c ~ y"), __import__("pymetrix").Equation("i ~ y")]).fit(_macro(), method=__import__("pymetrix").SUR()),
     "FittedStateSpace": lambda: __import__("pymetrix").UnobservedComponents("y", trend="local linear trend", cycle=0).fit(_macro()),
     "FittedPCA": lambda: __import__("pymetrix").PCA(["c", "y", "i", "g"]).fit(_macro()),
+    "Partitions": lambda: __import__("pymetrix").partitions(_macro(), {"demand": ["c", "i", "g"]}, sign={"demand": "c"}),
     "FittedFactorModel": lambda: __import__("pymetrix").FactorModel(["educ", "motheduc", "fatheduc", "huseduc", "age", "exper"], 2,
                                                                      rotation="promax").fit(__import__("pymetrix").Dataset.example("mroz")),
     "RollingFit": lambda: __import__("pymetrix").Equation("c ~ y").fit_rolling(_macro(), 40),
@@ -549,6 +558,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedDisaggregation": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "Reconciliation": lambda: __import__("pymetrix").reconcile(_macro().with_series(cg="c + g"), ["c", "g"], "cg", _macro().to_freq("Y", how="sum").keep("c")),
     "Paths": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(50, seed=1),
+    "PathAggregation": lambda: __import__("pymetrix").TemporalDisaggregation("c ~ y").fit(_macro().to_freq("Y", how="sum").keep("c"), _macro()).draws(50, seed=1).aggregate("Y", "sum", partial="drop"),
     "FittedJointDisaggregation": lambda: __import__("pymetrix").JointDisaggregation(["c ~ g", "i ~ g"]).fit(_macro().to_freq("Y", how="sum").keep("c", "i"), _macro()),
     "DisaggregationAverage": lambda: __import__("pymetrix").average_disaggregations([__import__("pymetrix").TemporalDisaggregation("c ~ y"), __import__("pymetrix").TemporalDisaggregation("c ~ y", method="fernandez")], _macro().to_freq("Y", how="sum").keep("c"), _macro()),
     "DisaggregationStudy": lambda: __import__("pymetrix").pseudo_disaggregation(_macro(), [__import__("pymetrix").TemporalDisaggregation("c ~ y")]),
@@ -560,6 +570,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "ParameterSet": lambda: _nk().model.compile().parameters,
     "ModelSystem": lambda: _nk().model.compile(),
     "ModelCheck": lambda: _nk().model.check(),
+    "ModelPlan": _model_plan,
     "MeasurementMap": lambda: _nk().measurement,
     "StateSpaceSystem": lambda: _solution().system(_nk().measurement, _nk().shock_sd),
     "ScenarioSet": _scenarios,
@@ -623,10 +634,10 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "VolatilitySmile": lambda: __import__("pymetrix").implied_volatility(_quotes(), "price", "strike", "expiry", spot=100, rate=0.02),
     "YieldCurve": lambda: __import__("pymetrix").yield_curve(_yields(), ["m3", "y1", "y2", "y5", "y10", "y30"], [0.25, 1, 2, 5, 10, 30]),
     "RiskContributions": lambda: __import__("pymetrix").risk_contributions(_two_returns(), ["x", "y"], [0.6, 0.4]),
-    "BlackLittermanPosterior": lambda: __import__("pymetrix").black_litterman(_two_returns().cov(["x", "y"]), [0.6, 0.4], [[1, -1]], [0.0002]),
+    "BlackLittermanPosterior": lambda: __import__("pymetrix").black_litterman(_two_returns().cov(["x", "y"]), [0.6, 0.4], views=[[1, -1]], q=[0.0002]),
     "AbnormalReturns": lambda: __import__("pymetrix").abnormal_returns(_two_returns(), {"x": ["2001-09-11", "2001-12-03"]}, market="y",
                                                                       estimation=(-200, -11)),
-    "FittedHAR": lambda: __import__("pymetrix").har(__import__("pymetrix").realized_measures(_intraday(), "r"), "rv"),
+    "FittedHAR": lambda: __import__("pymetrix").har(__import__("pymetrix").realized_measures(_intraday(), "r"), series="rv"),
     "StrategyBacktest": lambda: __import__("pymetrix").backtest_strategy(_two_returns(), ["x", "y"], window=100, rebalance=20),
     # 20 iterations: a third of the time of 50; the windows show the fit, converged or not
     "FittedDNS": lambda: __import__("pymetrix").dynamic_nelson_siegel(_yields(), ["m3", "y1", "y2", "y5", "y10", "y30"], [0.25, 1, 2, 5, 10, 30],
@@ -640,6 +651,7 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "FittedVolSurface": lambda: __import__("pymetrix").vol_surface(_quotes(), "price", "strike", "expiry", spot=100, rate=0.02, model="sabr"),
     "RiskForecast": lambda: __import__("pymetrix").value_at_risk(__import__("pymetrix").Dataset.example("sample_macro").with_series(gy="dlog(y)"), "gy", method="normal", window=40),
     "AtRisk": lambda: __import__("pymetrix").at_risk(_gar_data(), "g", ["nfci"], horizons=(1,)),
+    "ScenarioDensity": lambda: __import__("pymetrix").at_risk(_gar_data(), "g", ["nfci"], horizons=(1,), fit="normal").scenario(shift={"nfci": 1.0}),
     "FittedSmoothTransitionAR": lambda: __import__("pymetrix").SmoothTransitionAR("g", lags=1).fit(_gar_data()),
     "ProxySVAR": lambda: _proxy(),
     "SimulationEstimate": lambda: _simulation(),

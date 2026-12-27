@@ -133,6 +133,7 @@ FIELD_LABELS: dict[str, str] = {
     "deterministic": "Deterministic terms",
     "seasons": "Seasonal dummies",
     "first_season": "Season of the first period",
+    "pvalue_ks": "Kolmogorov-Smirnov p-value cut-off",
     "lags": "Lags",
     "max_lags": "Maximum lags",
     "max_ar": "Maximum AR order",
@@ -812,7 +813,11 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "EstimateModel": {"order": "Solution order", "source": "Model", "growth": "Balanced growth"},
     "Calibrate": {"growth": "Balanced growth", "free": "Free parameters"},
     "FitPanelMeanGroup": {"outcome": "Dependent series", "regressors": "Regressors"},
-    "FitAtRisk": {"outcome": "Variable at risk", "horizons": "Horizons (periods)", "regressors": "Predictors", "draws": "Bootstrap draws"},
+    "FitAtRisk": {"outcome": "Variable at risk", "horizons": "Horizons (periods)", "regressors": "Predictors", "draws": "Bootstrap draws",
+                  "fit": "Distribution"},
+    "BuildPartitions": {"groups": "Groups of series", "sign": "Rises with"},
+    "BuildGlobalIndex": {"sign": "Rises with"},
+    "BayesQuantile": {"prior_sd": "Prior standard deviation"},
     "BacktestAtRisk": {"first": "First origin", "last": "Last origin", "window": "Rolling window (periods)"},
     "GregoryHansenTest": {"model": "Break type", "draws": "Replications (p-values)", "outcome": "Dependent series", "regressors": "Regressors"},
     "FitMGARCH": {"model": "Model", "series": "Returns", "variables": "Returns"},
@@ -833,7 +838,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "FactorRegression": {"factors": "Factor returns", "assets": "Asset returns"},
     "StudyEvents": {"factors": "Factor returns", "market": "Market returns", "events": "Events"},
     "FitRolling": {"window": "Window (0 = expanding)", "step": "Re-estimate every (periods)"},
-    "RunBacktest": {"window": "Window (0 = expanding)", "horizon": "Longest horizon"},
+    "RunBacktest": {"window": "Window (0 = expanding)", "horizon": "Longest horizon", "outturn": "Score against",
+                    "release": "Release number"},
     "BacktestStrategy": {"window": "Estimation window (periods)", "assets": "Asset returns", "rf": "Risk-free rate"},
     "ChangeStyle": {"step": "Style step"},
     "FitTVPVAR": {"kq": "Coefficient drift prior (k_Q)", "ks": "Contemporaneous drift prior (k_S)",
@@ -907,7 +913,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     "FitStateSpace": {"cov": "Standard errors", "params": "Parameters", "shocks": "Shock sizes", "fixed": "Fixed values"},
     "StateSpaceForm": {"errors": "Measurement errors (s.d.)"},
     "KalmanFilter": {"system": "State-space model", "shocks": "Smoothed shocks"},
-    "FitVECM": {"variables": "Series (levels)", "exog": "Exogenous series (unrestricted)"},
+    "FitVECM": {"variables": "Series (levels)", "exog": "Exogenous series (unrestricted)",
+                "rank_test_terms": "Seasons and restricted constant in the rank test"},
     "VECMLagOrder": {"exog": "Exogenous series (unrestricted)"},
     "VECMRestrictionTest": {"variables": "Variables tested (weak exogeneity)", "h_matrix": "H matrix"},
     "OptimizePortfolio": {"assets": "Asset returns", "covariance": "Covariance from (multivariate GARCH)"},
@@ -990,7 +997,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
                                 "composite": "Composite row", "gap_filter": "Trend for gaps", "frequency": "Calendar frequency",
                                 "fill": "Lower-frequency readings", "changes": "Changes over (periods)", "annotate": "Write values in cells",
                                 "colours": "Colours", "labels": "Row labels", "legend": "Legend", "note": "Note", "about": "About",
-                                "date_format": "Date format", "title": "Title", "calendar": "Release calendar"},
+                                "date_format": "Date format", "title": "Title", "calendar": "Release calendar",
+                                "max_age": "Leave out of the averages readings older than (periods)"},
     "FitKMeans": {"series": "Series", "data": "Data", "by": "Cluster", "standardize": "Standardise the series",
                   "starts": "Starts", "seed": "Random seed", "max_iter": "Most rounds per start", "missing": "Dates with missing values"},
     "ChooseKMeansClusters": {"series": "Series", "data": "Data", "smallest": "Fewest clusters", "largest": "Most clusters", "by": "Cluster",
@@ -1002,6 +1010,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
                          "guard_spread": "Leave out a forecast farther than (times the outcomes' range)"},
     "UnitRootTable": {"log_positive": "Log every positive series"},
     "DensityCalibration": {"backtest": "Backtest with densities", "interval": "Test calibration over", "tail": "Weight the tail"},
+    "QuantileHitTests": {"backtest": "Backtest with quantiles", "quantiles": "Quantiles", "variables": "Variables",
+                         "lags": "Lags of the hits (DQ test)"},
     "NearestNeighbours": {"k": "Neighbours (k)"},
     "BART": {"alpha": "Tree prior: chance a node splits (alpha)", "beta": "Tree prior: depth penalty (beta)",
              "backend_options": "Other stochtree options"},
@@ -1186,12 +1196,13 @@ CHOICE_LABELS: dict[str, dict[Any, str]] = {  # codes kept in scripts, words in 
              "encompassing": "forecast encompassing", "anderson_rubin": "Anderson-Rubin", "anderson_rubin_set": "Anderson-Rubin confidence set",
              "conditional_lr": "conditional likelihood ratio (Moreira)", "conditional_lr_set": "conditional likelihood ratio confidence set", "tf_interval": "tF interval (one instrument)",
              "stock_wright": "Stock-Wright S", "c_test": "C test", "j": "J test (Davidson-MacKinnon)", "cox": "Cox test (Pesaran)"},
-    "loss": {"lin-lin": "lin-lin (asymmetric)", "linex": "linex", "crps": "CRPS", "squared_error": "squared error",
+    "loss": {"lin-lin": "lin-lin (asymmetric)", "linex": "linex", "quantile": "quantile score (at tau)", "crps": "CRPS", "squared_error": "squared error",
              "absolute_error": "absolute error"},
     "conversion": {"sum": "sum (flows)", "average": "average (rates)", "first": "first", "last": "last"},
     "weights": {"exp_almon": "exponential Almon", "beta": "beta", "unrestricted": "unrestricted", "optimal": "optimal",
                 "identity": "identity"},
-    "freq": {"": "(guess from the data)", "Y": "annual", "Y-JUN": "annual, July-June fiscal year", "Q": "quarterly", "M": "monthly",
+    "freq": {"": "(guess from the data)", "Y": "annual", "Y-JUN": "annual, July-June fiscal year",
+             "Y-MAR": "annual, April-March fiscal year", "Y-SEP": "annual, October-September fiscal year", "Q": "quarterly", "M": "monthly",
              "W": "weekly", "D": "daily"},
     "size": {"half-a4": "half an A4 page"},
     "level": {"90": "90%", "95": "95%", "99": "99%"},
@@ -1318,6 +1329,7 @@ COMMAND_CHOICE_LABELS: dict[str, dict[str, dict[Any, str]]] = {
     "BacktestNowcasts": {"reestimate": {"each": "each day", "quarter": "once a quarter", "year": "once a year", "once": "only on the first day"},
                          "benchmark": {"ar": "AR(1) of the quarterly series", "mean": "its mean", "none": "none"},
                          "outturn": {"latest": "the latest data", "first": "the first release", "release": "a chosen release (number)"}},
+    "RunBacktest": {"outturn": {"latest": "the latest data", "first": "the first release", "release": "a chosen release (number)"}},
     "GeneralisedImpulseResponses": {"regime": {"evolve": "evolve after the shock", "fixed": "held where the shock arrives"}},
     "FitQuantileBridge": {"form": {"bridge": "quarterly averages (bridge)", "umidas": "each month of the quarter (U-MIDAS)"},
                           "how": {"mean": "mean", "sum": "sum", "last": "last month"}},
@@ -1420,6 +1432,15 @@ def dialog_title(cls: type, menu: str | None = None) -> str:
         return menu_label(menu).rstrip(".… ")
     words = re.findall(r"[A-Z][a-z]*|[a-z]+", cls.__name__)
     return " ".join([words[0], *(w.lower() for w in words[1:])]) if words else cls.__name__
+
+
+def dialog_window_title(cls: type, menu: str | None = None) -> str:
+    """The title bar of a dialog's window: its title (``dialog_title``), and "— experimental" when its tier is (the
+    beta plan's marking of experimental features). Every dialog's help shows its tier, whatever it is."""
+    from ._maturity import tier_of
+
+    title = dialog_title(cls, menu)
+    return f"{title} — experimental" if tier_of(cls) == "experimental" else title
 
 
 # ------------------------------------------------------------------------------------------- summary statistics

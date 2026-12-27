@@ -37,6 +37,7 @@ from pymetrix._lazy import stats as sps
 
 from ..errors import SpecificationError
 from ..forms import Widget
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -59,6 +60,7 @@ def _lag_range(text: str) -> tuple[int, int | None]:
     return lo, hi
 
 
+@positional()
 @dataclass(frozen=True)
 class ArellanoBond:
     """Dynamic panel GMM: difference GMM (Arellano-Bond); ``system=True`` for system GMM (Blundell-Bond).
@@ -110,9 +112,9 @@ class ArellanoBond:
     lags: Annotated[str, Widget("text", help="lags used as instruments, first:last, e.g. 2:4; 2: = all from the second")] = "2:"
     system: Annotated[bool, Widget("checkbox", help="add the levels equation (Blundell-Bond system GMM)")] = False
     two_step: Annotated[bool, Widget("checkbox", help="two-step GMM with Windmeijer-corrected standard errors")] = True
-    windmeijer: Annotated[bool, Widget("checkbox", help="after two steps, Windmeijer's correction of the standard errors; off: the conventional ones, biased down in small samples (as Arellano and Bond 1991 report)")] = True
     collapse: Annotated[bool, Widget("checkbox", help="one instrument column per lag, not per period and lag (fewer instruments)")] = False
     time_effects: Annotated[bool, Widget("checkbox", help="period dummies, instrumenting themselves: absorb common shocks that would correlate the errors across entities")] = True
+    windmeijer: Annotated[bool, Widget("checkbox", help="after two steps, Windmeijer's correction of the standard errors; off: the conventional ones, biased down in small samples (as Arellano and Bond 1991 report)")] = True
     weight: Annotated[Literal["dpd", "xtabond2", "identity"], Widget("choice", advanced=True,
                       help="the one-step weight matrix's error covariance: dpd (DPD for Ox), xtabond2 (with the covariance of the differenced and levels errors; same as dpd in difference GMM) or identity (Blundell and Bond 1998)")] = "dpd"
     time_instruments: Annotated[Literal["both", "levels"], Widget("choice", advanced=True,

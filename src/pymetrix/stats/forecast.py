@@ -8,8 +8,10 @@ import numpy as np
 import pandas as pd
 
 from ..output import Table
+from .._maturity import maturity
 
 
+@maturity("stable")
 def forecast_accuracy(actual: pd.Series, forecasts: pd.Series | Mapping[str, pd.Series]) -> Table:
     """RMSE, MAE, MAPE and Theil's U for one or more forecasts of the same series.
 

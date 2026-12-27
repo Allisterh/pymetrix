@@ -40,4 +40,10 @@ Install it with pip install "pymetrix[macro]". It was part of pymetrix until 0.1
 then work as before (from pymetrix import read_mod, templates.new_keynesian(), the Model menu's dialogs). Without it,
 pymetrix still solves and simulates semi-structural models (Model > Solution > Solve model..., stochastic simulation,
 scenarios); a project step that needs the plugin is kept, not run, and names it.
+
+inspect_model_file("qpm.model") (or a .mod file) says what an IRIS or Dynare file declares before anything is
+built: each name's role, spelling, description and line, the equations by block, what each measurement variable
+measures, Dynare's commands (listed, never run) and diagnostics with a code and a line (an unknown section, a name
+nothing declares, a name declared twice). It reads with read_iris's and read_mod's own parsing, evaluates and solves
+nothing, and changes nothing; report.compare(read_iris(...)) checks the mapping against the model built.
 """

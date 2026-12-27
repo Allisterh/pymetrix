@@ -9,6 +9,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from ._positional import positional
+
+__all__ = ["Figure", "Table", "bounds_text", "quiet_show", "set_show_handler", "show"]
 
 
 def _fmt(v: Any, digits: int = 4) -> str:
@@ -40,6 +43,7 @@ class Table:
     notes: Sequence[str] = ()
     index_name: str = ""
     fills: Sequence[Sequence[str | None]] | None = None  # each body cell's background colour (hex, or None), as a heatmap's
+    separators: Sequence[int] = ()  # body rows a line is drawn above (between a heatmap's groups), as the Heatmap layer's
 
     @classmethod
     def from_frame(cls, df: pd.DataFrame, title: str = "", notes: Sequence[str] = ()) -> Table:
@@ -137,6 +141,7 @@ _show_handler: Any = None
 _quiet = 0
 
 
+@positional()
 def show(obj: Any, title: str | None = None) -> None:
     """Show a result: its window in the desktop app, rich output in a notebook, text in a terminal.
 

@@ -101,11 +101,11 @@ def test_regimes_and_correlations_from_text_are_those_built_in_code():
     assert not np.allclose(by_code, code.solve(None, span, sc).frame.loc["2025Q1":, ["y", "pi", "i"]].to_numpy(float))  # the regimes matter
     # the likelihood on data simulated with correlated shocks, through the regimes inside the sample
     data = _data(code)
-    system = code.system(MEASUREMENT, SD, shock_corr=CORR)
+    system = code.system(MEASUREMENT, shock_sd=SD, shock_corr=CORR)
     y, index = system.observations(data, None)
     by_hand = regime_loglike(code, system, INSIDE, y, index)
     assert regime_filter(t, data).loglike == pytest.approx(by_hand, abs=1e-9)
-    assert by_hand != pytest.approx(regime_loglike(code, code.system(MEASUREMENT, SD), INSIDE, y, index), abs=1e-3)  # corr matters
+    assert by_hand != pytest.approx(regime_loglike(code, code.system(MEASUREMENT, shock_sd=SD), INSIDE, y, index), abs=1e-3)  # corr matters
     # an estimate: the template's regimes inside the sample estimated with, those after it kept for the forecast
     fit_text = t.estimate(data, ["rho"], cov="none")
     fit_code = _code_model().estimate(data, MEASUREMENT, list(SHOCKS), SD, ["rho"], cov="none", regimes=INSIDE, shock_corr=CORR)

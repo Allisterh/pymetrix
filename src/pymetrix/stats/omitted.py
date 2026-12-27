@@ -33,6 +33,7 @@ from .._api import api
 from .._lazy import stats as sps
 from ..errors import SpecificationError
 from .base import TestResult
+from .._maturity import maturity
 
 __all__ = ["omitted_variables"]
 
@@ -49,6 +50,7 @@ def _terms(add: str | Sequence[str]) -> list[str]:
     return parts
 
 
+@maturity("beta")
 @api("pymetrix:omitted_variables")
 def omitted_variables(eq: Any, data: Any, add: str | Sequence[str], method: Any = None, span: Any = None,
                       where: str | None = None, weights: str | None = None) -> TestResult:

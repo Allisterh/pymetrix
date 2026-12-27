@@ -39,6 +39,7 @@ class FitKernelDensity(Command):
     small samples. Compare the estimate with the normal overlay to judge departures from normality, and try a few
     bandwidths before reading much into a bump.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("nonparametric",)
 
@@ -82,6 +83,7 @@ class FitKernelRegression(Command):
     gradient (local linear only) is the average slope, comparable to a linear coefficient. The plot holds the other
     regressors at their medians. The fit describes the conditional mean, not a causal effect.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("nonparametric",)
 

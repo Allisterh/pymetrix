@@ -30,6 +30,7 @@ def enabled() -> bool:
 _ZERO_TEXT = "0"
 
 
+# public as pymetrix.extension.fast_static (provisional: may change in a minor version)
 def _static(expr: Any) -> Any:
     """An expression with every lag and lead set to the current period: its steady-state form."""
     return expr.map(lambda n: Name(n.id, 0) if isinstance(n, Name) and n.lag else None)
@@ -78,6 +79,7 @@ class ModelFunctions:
         return _static_jacobian(tuple(_static(r) for r in self.residual_exprs), self.endogenous)
 
 
+# public as pymetrix.extension.fast_derivatives (provisional: may change in a minor version)
 @lru_cache(maxsize=64)
 def _derivatives(exprs: tuple[Any, ...]) -> tuple[tuple[tuple[int, str, int], Any], ...]:
     out = []

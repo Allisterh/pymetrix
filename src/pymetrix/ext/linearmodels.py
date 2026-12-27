@@ -30,6 +30,7 @@ from ..estimation.fitted import FittedEquation
 from ..estimation.params import point
 from ..forms import Widget
 from ..plugins import PluginInfo, register
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -193,6 +194,7 @@ def _weak_stats(extra: dict[str, Any]) -> dict[str, float]:
     return weak_iv.statistics(extra)
 
 
+@positional()
 @dataclass(frozen=True)
 class LIML(_Wrapped):
     """Limited-information maximum likelihood (or k-class with ``kappa``; Fuller with ``fuller``)."""
@@ -236,6 +238,7 @@ class LIML(_Wrapped):
                        weights=weights)
 
 
+@positional()
 @dataclass(frozen=True)
 class IVGMM(_Wrapped):
     """Efficient GMM with instruments; reports Hansen's J test of overidentifying restrictions."""
@@ -371,13 +374,13 @@ def _panel_fit(m: Any, model_name: str, eq: Equation, data: Dataset, span, where
     return _result(eq, m, data, d, res, index, extra, stats, names, Xu, run.record, weights=weights)
 
 
+@positional()
 @dataclass(frozen=True)
 class FixedEffects(_Wrapped):
-    """Fixed-effects (within) panel estimator with entity effects, and time effects if asked.
+    """Fixed-effects (within) panel estimator: entity effects, and time effects if asked.
 
     Its covariances include Driscoll and Kraay's (cov='hac', with hac_lags periods), robust to correlation across
-    entities and over time, and clustering by entity, time or both. The coefficients are those of OLS with fe()
-    terms."""
+    entities and over time, and clustering by entity, time or both. The coefficients are those of OLS with fe() terms."""
 
     maturity: ClassVar[str] = "stable"
     label: ClassVar[str] = "Fixed effects"
@@ -404,6 +407,7 @@ class FixedEffects(_Wrapped):
                           model_kw={"time_effects": self.time_effects})
 
 
+@positional()
 @dataclass(frozen=True)
 class RandomEffects(_Wrapped):
     """Random-effects (GLS) panel estimator."""
@@ -431,6 +435,7 @@ class RandomEffects(_Wrapped):
         return _panel_fit(self, "RandomEffects", eq, data, span, where, weights, missing, False, small_sample=self.small_sample)
 
 
+@positional()
 @dataclass(frozen=True)
 class Between(_Wrapped):
     """Between estimator: OLS on entity means."""
@@ -457,6 +462,7 @@ class Between(_Wrapped):
         return _panel_fit(self, "BetweenOLS", eq, data, span, where, weights, missing, False, reweight=self.reweight)
 
 
+@positional()
 @dataclass(frozen=True)
 class FirstDifference(_Wrapped):
     """First-difference estimator (the constant drops out)."""
@@ -482,6 +488,7 @@ class FirstDifference(_Wrapped):
         return _panel_fit(self, "FirstDifferenceOLS", eq, data, span, where, weights, missing, True)
 
 
+@positional()
 @dataclass(frozen=True)
 class FamaMacBeth(_Wrapped):
     """Fama-MacBeth: cross-section regressions each period, averaged."""

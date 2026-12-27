@@ -151,7 +151,7 @@ def test_a_normal_forecasts_round_keeps_its_normal_bands(fit, data):
 def test_a_bayesian_vars_bounded_round_keeps_its_interval(data):
     from pymetrix import Bayes, Minnesota
 
-    bvar = VAR(["output_gap", "rate"], lags=1).fit(data, method=Bayes(Minnesota(), draws=200, seed=4))
+    bvar = VAR(["output_gap", "rate"], lags=1).fit(data, method=Bayes(prior=Minnesota(), draws=200, seed=4))
     fc = bvar.conditional_forecast(data, SPAN, {"rate": {"2025Q1": Bounds(*BOUNDS)}}, coverage=0.9, draws=128, seed=33)
     rnd = ForecastRound.from_forecast("bvar", fc, data=data)
     original = tuple(fc.frame.loc[Q1, ["rate_lower", "rate_upper"]])

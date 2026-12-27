@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 from ..errors import SpecificationError
 from ..forms import whole_number
 from .registry import Command, Widget, command, migration
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -47,6 +48,7 @@ class _Selection(Command):
         return self.to_call().to_code()  # type: ignore[attr-defined]
 
 
+@positional()
 @command(menu="Estimate/General to specific (GETS)...")
 @dataclass(frozen=True)
 class GeneralToSpecific(_Selection):
@@ -138,6 +140,7 @@ def _gets_automatic_paths(fields: dict[str, Any]) -> dict[str, Any]:  # schema 2
     return fields
 
 
+@positional()
 @command(menu="Estimate/Indicator saturation (outliers and breaks)...")
 @dataclass(frozen=True)
 class SaturateIndicators(_Selection):
@@ -200,6 +203,7 @@ class SaturateIndicators(_Selection):
                          iis=bool(self.iis), sis=bool(self.sis), t_pval=float(self.t_pval), blocks=int(self.blocks))
 
 
+@positional()
 @command(menu="Estimate/Transfer function (intervention model)...")
 @dataclass(frozen=True)
 class FitTransferFunction(Command):
@@ -254,7 +258,7 @@ class FitTransferFunction(Command):
         if unknown:
             raise SpecificationError(f"decay: {', '.join(sorted(unknown))} is not among the inputs")
         transfers = tuple(Transfer(i, den=1) if i.replace(" ", "") in decaying else i for i in inputs)
-        return TransferFunction(self.series, transfers, _triple(self.order, "order"), _triple(self.seasonal_order, "seasonal order"),
+        return TransferFunction(self.series, inputs=transfers, order=_triple(self.order, "order"), seasonal_order=_triple(self.seasonal_order, "seasonal order"),
                                 trend=self.trend)
 
     def validate(self, session: Session) -> list[str]:

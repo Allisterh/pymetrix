@@ -16,6 +16,7 @@ from ..metadata import Provenance
 
 @dataclass(frozen=True, eq=False, repr=False)
 class Solution(Dataset):
+    maturity: ClassVar[str] = "beta"
     model: Any = None
     scenario: Any = None
     converged: bool = True
@@ -23,7 +24,8 @@ class Solution(Dataset):
     provenance: Provenance | None = None
     simulation: Any = None  # a stochastic simulation's draws (``Simulations``), if one was asked for
     # by period (Newton, Gauss-Seidel, perfect foresight): iterations, the largest absolute residual at the end and its
-    # equation, whether it converged; None for a first-order solution (and for solutions saved before it was recorded)
+    # equation, whether it converged; a first-order solution's periods are "solved", without iterations; None for
+    # solutions saved before it was recorded
     # period by period, its .attrs["seconds"] gives the seconds each period's solve took (not a column)
     convergence: pd.DataFrame | None = None
 
@@ -32,6 +34,22 @@ class Solution(Dataset):
     @property
     def span(self) -> tuple[str, str] | None:
         return self.provenance.sample if self.provenance else None
+
+    @property
+    def status(self) -> str:
+        """How the solve went, from its convergence table: ``failed`` when any period's status is; ``solved`` when every
+        period was solved without iterating (a first-order solution, which passed the Blanchard-Kahn check);
+        ``converged`` when every period converged; and ``unknown`` otherwise, also when there is no table (a solution
+        saved before it was recorded): a missing diagnostic never reads as success."""
+        from .model import standard_convergence
+
+        table = standard_convergence(getattr(self, "convergence", None))
+        if table is None or not len(table):
+            return "unknown"
+        status = set(table["status"])
+        if "failed" in status:
+            return "failed"
+        return "solved" if status == {"solved"} else "converged" if status <= {"converged", "solved"} else "unknown"
 
     def solved(self) -> Dataset:
         """The simulated periods only: a ``Forecast`` (a ``Dataset``) keeping the solution's provenance, so a round made
@@ -71,7 +89,11 @@ class Solution(Dataset):
         return f"q{q * 100:g}".replace(".", "_")
 
     def quantiles(self, qs: Sequence[float] = (0.05, 0.5, 0.95), variables: Sequence[str] | None = None) -> Dataset:
-        """The draws' quantiles in each period of the span: ``{variable}_q5``, ``{variable}_q50``, ... (``q2_5`` for 2.5%)."""
+        """The draws' quantiles in each period of the span: ``{variable}_q5``, ``{variable}_q50``, ... (``q2_5`` for 2.5%).
+
+        Draws given weights (``innovations=`` with weights) are weighted; failed draws are left out."""
+        from .._weighted import weighted_quantile
+
         sims = self._simulations()
         names = list(variables) if variables else list(sims.names)
         if any(not 0 <= q <= 1 for q in qs):
@@ -81,34 +103,41 @@ class Solution(Dataset):
             j = sims.names.index(v)
             for q in qs:
                 cols.append(f"{v}_{self._label(q)}")
-                values.append(np.nanquantile(sims.values[:, :, j], q, axis=0))
+                values.append(weighted_quantile(sims.values[:, :, j], q, _weights(sims), skipna=True))
         return self._summary(np.column_stack(values), cols)
 
     def mean(self) -> Dataset:
         """The draws' mean in each period (for a nonlinear model, not the deterministic solution)."""
+        from .._weighted import weighted_mean
+
         sims = self._simulations()
-        return self._summary(np.nanmean(sims.values, axis=0), sims.names)
+        return self._summary(weighted_mean(sims.values, _weights(sims), skipna=True), sims.names)
 
     def sd(self) -> Dataset:
         """The draws' standard deviation in each period."""
+        from .._weighted import weighted_sd
+
         sims = self._simulations()
-        return self._summary(np.nanstd(sims.values, axis=0, ddof=1), sims.names)
+        return self._summary(weighted_sd(sims.values, _weights(sims), skipna=True), sims.names)
 
     def bands(self, coverages: Sequence[float] = (0.3, 0.6, 0.9), variables: Sequence[str] | None = None) -> pd.DataFrame:
         """The median of the draws and central bands holding each share of them: ``{variable}``, ``{variable}_lo90``,
         ``{variable}_hi90``, ..., as forecast rounds and fan charts take them."""
         from .._api import check_coverages
 
+        from .._weighted import weighted_quantile
+
         check_coverages(coverages)
         sims = self._simulations()
+        w = _weights(sims)
         out = {}
         for v in (list(variables) if variables else list(sims.names)):
             draws = sims.values[:, :, sims.names.index(v)]
-            out[v] = np.nanmedian(draws, axis=0)
+            out[v] = np.nanmedian(draws, axis=0) if w is None else weighted_quantile(draws, 0.5, w, skipna=True)
             for c in coverages:
                 pct = int(round(c * 100))
-                out[f"{v}_lo{pct}"] = np.nanquantile(draws, (1 - c) / 2, axis=0)
-                out[f"{v}_hi{pct}"] = np.nanquantile(draws, (1 + c) / 2, axis=0)
+                out[f"{v}_lo{pct}"] = weighted_quantile(draws, (1 - c) / 2, w, skipna=True)
+                out[f"{v}_hi{pct}"] = weighted_quantile(draws, (1 + c) / 2, w, skipna=True)
         return pd.DataFrame(out, index=sims.periods)
 
     def fan(self, variables: Sequence[str] | None = None, coverages: Sequence[float] = (0.3, 0.6, 0.9), history: int = 16) -> Any:
@@ -165,6 +194,14 @@ class PanelSolution(Dataset):
     def converged(self) -> bool:
         return all(s.converged for s in self.solutions.values())
 
+    @property
+    def status(self) -> str:
+        """``failed`` if any entity's solve failed, ``unknown`` if any entity's diagnostics are missing, else as each says."""
+        each = {s.status for s in self.solutions.values()}
+        if "failed" in each:
+            return "failed"
+        return "solved" if each == {"solved"} else "converged" if each <= {"converged", "solved"} else "unknown"
+
     def solved(self) -> Dataset:
         """The simulated periods only, for every entity."""
         return self.select(span=self.span) if self.span else self
@@ -173,3 +210,8 @@ class PanelSolution(Dataset):
         span = f"{self.span[0]} to {self.span[1]}" if self.span else "?"
         linked = f", linked by {', '.join(self.links)} in {self.rounds} rounds" if self.links else ""
         return f"<PanelSolution {span} for {len(self.solutions)} {self.over} values{linked}>"
+
+
+def _weights(sims: Any) -> Any:
+    """A simulation's draw weights (None: equal, or saved before weights were kept)."""
+    return getattr(sims, "weights", None)

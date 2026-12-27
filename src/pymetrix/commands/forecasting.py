@@ -9,13 +9,14 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from ..errors import SpecificationError
 from .registry import Command, Widget, command, renamed_fields
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
 
 _TOPICS: tuple[str, ...] = ("forecast-workflow",)
-_LOSS = Literal["squared", "absolute", "lin-lin", "linex", "crps", "log score", "crps left", "crps right", "crps centre", "crps tails"]
-_TAU = Widget("number", min=0.01, max=0.99, step=0.05, advanced=True, help="lin-lin loss: the weight on under-forecasts (0.5 is symmetric)")
+_LOSS = Literal["squared", "absolute", "lin-lin", "linex", "quantile", "crps", "log score", "crps left", "crps right", "crps centre", "crps tails"]
+_TAU = Widget("number", min=0.01, max=0.99, step=0.05, advanced=True, help="lin-lin loss: the weight on under-forecasts (0.5 is symmetric); quantile score: the level (0.05: the 5% quantile)")
 _LINEX = Widget("number", min=-10, max=10, step=0.5, advanced=True, help="linex loss: a > 0 makes under-forecasts costlier, a < 0 over-forecasts")
 
 
@@ -90,6 +91,7 @@ def round_label(entry: Mapping[str, Any]) -> str:
     return " · ".join(parts)
 
 
+@positional()
 @command(menu="Forecast/Make round...")
 @dataclass(frozen=True)
 class MakeRound(Command):
@@ -103,6 +105,7 @@ class MakeRound(Command):
     period (the preview's Last observed row). Where that is not recorded (a model solution, a forecast imported or
     typed in), it starts empty: choose the data, or the round records its cutoff as not known.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     # the dialog: the forecast and the data it used (beside each other, as the preview's cutoff comes from them), its
@@ -264,6 +267,7 @@ class MakeRound(Command):
         return f"{self.name} = ForecastRound.from_forecast({', '.join(args)})"
 
 
+@positional()
 @command(menu="Forecast/Adjust round...")
 @dataclass(frozen=True)
 class AdjustRound(Command):
@@ -276,6 +280,7 @@ class AdjustRound(Command):
     on overrides the condition in the issued path, which the round's views say (rerun the conditional forecast to
     condition on the new value).
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -318,6 +323,7 @@ def _numbers_or_cells(text: str, what: str) -> Any:
     return values[0] if len(values) == 1 else values
 
 
+@positional()
 @command(menu="Forecast/Fan chart...")
 @dataclass(frozen=True)
 class MakeFanChart(Command):
@@ -337,6 +343,7 @@ class MakeFanChart(Command):
     probability of being below and above each (inflation above 3%, below 1%). The window's Quantiles tab has the 5%,
     15%, ..., 95% quantiles by period.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("fan-charts", "forecast-workflow")
 
@@ -427,6 +434,7 @@ class MakeFanChart(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Save round...")
 @dataclass(frozen=True)
 class SaveRound(Command):
@@ -438,6 +446,7 @@ class SaveRound(Command):
     round again does nothing; a different round under an existing name is refused unless Overwrite is ticked, which
     loses the earlier record.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     writes_files: ClassVar[bool] = True  # the store's files: never written while a project opens
@@ -463,6 +472,7 @@ class SaveRound(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Compare rounds...")
 @dataclass(frozen=True)
 class CompareRounds(Command):
@@ -482,6 +492,7 @@ class CompareRounds(Command):
     and its last observed period. On a saved round, Next > Compare with a saved round… opens this with its store and
     the round filled in.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     form_order: ClassVar[tuple[str, ...]] = ("folder", "old", "new")  # the store first: the rounds are picked from it
@@ -532,6 +543,7 @@ class CompareRounds(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Revisions to a round...")
 @dataclass(frozen=True)
 class RoundRevisions(Command):
@@ -542,6 +554,7 @@ class RoundRevisions(Command):
     they started from, the model and its sample, the forecast's settings and periods, the conditions, and each judgement
     added, removed or changed with its reason. Compare rounds does the same for rounds saved in a store.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -570,6 +583,7 @@ class RoundRevisions(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Score round...")
 @dataclass(frozen=True)
 class ScoreRound(Command):
@@ -581,6 +595,7 @@ class ScoreRound(Command):
     the first releases the round would have been judged on at the time (load a vintage to score against those). A
     handful of outturns is a record, not a test: Backtest gives a model's track record over many origins.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -606,6 +621,7 @@ class ScoreRound(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Backtest...")
 @dataclass(frozen=True)
 class RunBacktest(Command):
@@ -623,7 +639,9 @@ class RunBacktest(Command):
 
     For a real-time backtest, give Vintages: for each origin, the dataset as it was then (origin=dataset, separated by
     commas, one for every origin from Start to End). The model is then re-estimated and forecast from the data
-    available at each origin, while the errors are still measured against the latest release (Data).
+    available at each origin, while the errors are measured against the latest release (Data), or, with Score against,
+    against each period's first or k-th release in the Vintages (a period whose release is not among them, such as a
+    target after the last origin, is not scored).
 
     A logit or probit equation's forecasts are probabilities of the event, from its regressors in each target period
     (lag them for genuine forecasts): the result adds their Brier and log scores with Murphy's decomposition, the hit
@@ -631,6 +649,7 @@ class RunBacktest(Command):
     Timmermann's test, the ROC curve, a calibration table and a reliability diagram; Evaluate probability forecasts
     scores one horizon at another threshold.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -647,6 +666,12 @@ class RunBacktest(Command):
     name: str = "backtest_result"
     vintages: Annotated[str, Widget("text", advanced=True, help="real time: origin=dataset for every origin, e.g. 2015Q1=v2015q1, 2015Q2=v2015q2 "
                                                  "(the data as they were then); empty = the latest data throughout")] = ""
+    outturn: Annotated[Literal["latest", "first", "release"], Widget("choice", advanced=True,
+                                                                      help="what the forecasts are scored against: the latest data "
+                                                                           "(Data), each period's first release, or its k-th release; a "
+                                                                           "release is read from the Vintages, in the order of the origins")] = "latest"
+    release: Annotated[int, Widget("number", min=1, max=40, advanced=True, show_if=("outturn", ("release",)),
+                                   help="which release to score against: 1 the first, 2 the second...")] = 2
 
     note_fields: ClassVar[tuple[str, ...]] = ("fit", "data")  # the dialog's lines under these fields (form_notes)
 
@@ -684,15 +709,21 @@ class RunBacktest(Command):
             vintages = _vintages(self.vintages)
         except SpecificationError as exc:
             return problems + [f"vintages: {exc}"]
+        if self.outturn != "latest" and not vintages:
+            problems.append("score against a release only with Vintages: the releases are read from them")
+        if self.outturn == "release" and int(self.release) < 1:
+            problems.append("the release number is 1 or more")
         return problems + [f"vintages: no object named {n!r}" for n in dict.fromkeys(vintages.values()) if n not in session.objects]
 
     def to_call(self) -> Any:
         from ..calls import make_call
         from ..codec import Ref
 
+        outcomes = None if self.outturn == "latest" else "first" if self.outturn == "first" else int(self.release)
         return make_call("pymetrix:backtest", output=self.name, recorded_by=self.command_id, fitted=Ref(self.fit),
                          data=Ref(self.data), origins=(self.start, self.end), horizon=self.horizon, label=self.fit,
-                         window=self.window or None, vintages={k: Ref(v) for k, v in _vintages(self.vintages).items()} or None)
+                         window=self.window or None, vintages={k: Ref(v) for k, v in _vintages(self.vintages).items()} or None,
+                         outcomes=outcomes)
 
     def run(self, session: Session) -> Any:
         return self.to_call().run(session)
@@ -701,6 +732,7 @@ class RunBacktest(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Plot forecasts and outturns...")
 @dataclass(frozen=True)
 class PlotBacktests(Command):
@@ -715,6 +747,7 @@ class PlotBacktests(Command):
     Probability forecasts (a logit or probit equation's backtest) are drawn between 0 and 1, with the periods in which
     the event happened shaded.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -741,7 +774,7 @@ class PlotBacktests(Command):
 
         names = _names(self.backtests)
         target = _backtest_of(session, names[0]) if len(names) == 1 else {n: _backtest_of(session, n) for n in names}
-        return backtest_figure(target, self.variable or None, self.horizon, self.title)
+        return backtest_figure(target, self.variable or None, horizon=self.horizon, title=self.title)
 
     def to_call(self, session: Session | None = None) -> Any:
         from ..calls import make_call
@@ -825,6 +858,7 @@ def _outturn_problems(session: Session, name: str) -> list[str]:
     return [] if isinstance(session.objects[name], Dataset) else [f"outturn: {name} is not a dataset"]
 
 
+@positional()
 @command(menu="Forecast/Combine forecasts...")
 @dataclass(frozen=True)
 class CombineForecasts(Command):
@@ -847,6 +881,7 @@ class CombineForecasts(Command):
     For nowcast backtests (origins that are days), Publication lag (advanced) says when a target's outcome is known:
     from the end of the period that many periods after it (1: a quarter's once the next quarter has ended).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -923,6 +958,7 @@ def _split_settings(settings: str) -> tuple[dict[str, Any], dict[str, list[Any]]
     return fixed, {k: v for k, v in kw.items() if isinstance(v, list)}
 
 
+@positional()
 @command(menu="Forecast/Learner race...", id="pymetrix:learner_race")
 @dataclass(frozen=True)
 class RaceLearners(Command):
@@ -1129,6 +1165,7 @@ class RaceLearners(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Compare backtests...")
 @dataclass(frozen=True)
 class CompareBacktests(Command):
@@ -1151,6 +1188,7 @@ class CompareBacktests(Command):
     the other against the latest data, the comparison is refused, naming the first period that differs; choose an
     Outturn dataset to score both against it.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -1191,6 +1229,7 @@ class CompareBacktests(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Forecast/Compare many forecasts...")
 @dataclass(frozen=True)
 class CompareManyForecasts(Command):
@@ -1209,6 +1248,7 @@ class CompareManyForecasts(Command):
     Outturn dataset to score them all against it. The table's notes say which outturn the losses use and how many
     common targets they cover.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -1239,7 +1279,7 @@ class CompareManyForecasts(Command):
         from ..calls import make_call
         from ..codec import Ref
 
-        options = {"tau": self.tau} if self.loss == "lin-lin" else {"a": self.linex_a} if self.loss == "linex" else {}
+        options = {"tau": self.tau} if self.loss in ("lin-lin", "quantile") else {"a": self.linex_a} if self.loss == "linex" else {}
         bootstrap = {k: getattr(self, k) for k, d in (("draws", 1000), ("block", None), ("seed", 0)) if getattr(self, k) != d}
         return make_call("pymetrix:forecast_confidence_set", output=self.name, recorded_by=self.command_id,
                          backtests={n: _backtest_ref(session, n) for n in _names(self.backtests)}, variable=self.variable,

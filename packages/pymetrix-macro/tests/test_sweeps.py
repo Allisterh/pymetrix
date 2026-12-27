@@ -16,18 +16,18 @@ def nk():
 
 
 def test_each_run_equals_the_model_solved_with_those_values(nk):
-    s = sweep(nk, {"phi_pi": [1.2, 2.0], "kappa": [0.05, 0.1]}, "irf", periods=8)
+    s = sweep(nk, {"phi_pi": [1.2, 2.0], "kappa": [0.05, 0.1]}, what="irf", periods=8)
     assert len(s) == 4 and s.points[1] == (1.2, 0.1) and all(e is None for e in s.errors)
     alone = templates.new_keynesian(phi_pi=2.0, kappa=0.05).solve().irf(8, shock_sd=nk.shock_sd)
     assert np.allclose(s[{"phi_pi": 2.0, "kappa": 0.05}].values, alone.values)
     table = s.table("y", "ei", horizon=2)
     assert table.index[2] == "phi_pi=2, kappa=0.05" and table.rows[2][0] == pytest.approx(alone["y", "ei"].iloc[2])
     assert len(s.plot("y", "ei").panels[0].layers) == 4
-    paired = sweep(nk, {"phi_pi": [1.2, 2.0], "kappa": [0.05, 0.1]}, "steady_state", grid="zip")
+    paired = sweep(nk, {"phi_pi": [1.2, 2.0], "kappa": [0.05, 0.1]}, what="steady_state", grid="zip")
     assert paired.points == ((1.2, 0.05), (2.0, 0.1))
-    sizes = sweep(nk, {"sd_ei": [0.1, 0.2]}, "moments")
+    sizes = sweep(nk, {"sd_ei": [0.1, 0.2]}, what="moments")
     assert sizes.table("i").rows[1][0] > sizes.table("i").rows[0][0]  # larger policy shocks, more volatile rates
-    custom = sweep(nk, {"beta": [0.98, 0.99]}, lambda m: m.solve().irf(4)["pi", "ey"].iloc[1])
+    custom = sweep(nk, {"beta": [0.98, 0.99]}, what=lambda m: m.solve().irf(4)["pi", "ey"].iloc[1])
     assert custom.values(float).shape == (2, 1)
 
 
@@ -58,7 +58,7 @@ def test_the_swept_parameter_reaches_each_solution(nk):
     shock hardly moves (an iid shock, a smoothed rule and a flat Phillips curve leave policy little to do), so that
     panel looks the same for every run; output's response to a cost-push shock shows the difference (it doubles)."""
     values = [1.2, 1.5, 2.0, 3.0]
-    s = sweep(nk, {"phi_pi": values}, "irf", periods=12)
+    s = sweep(nk, {"phi_pi": values}, what="irf", periods=12)
     for v, run in zip(values, s.results):
         hand = 0.5 * _by_hand(v, periods=13)  # the template's demand shock (sd 0.5), horizons 0 to 12
         for i, name in enumerate(("y", "pi", "i")):
@@ -92,7 +92,7 @@ def test_a_scenario_less_the_baseline_is_the_closed_form_response(nk):
 def test_the_graph_shows_the_pair_chosen(nk):
     from pymetrix.views import view_sections
 
-    s = sweep(nk, {"phi_pi": [1.2, 3.0]}, "irf", periods=6, response="y", shock="epi")
+    s = sweep(nk, {"phi_pi": [1.2, 3.0]}, what="irf", periods=6, response="y", shock="epi")
     assert s.plot().panels[0].title == "y, shock to epi" and s.plot("pi", "ei").panels[0].title == "pi, shock to ei"
     assert sweep(nk, {"phi_pi": [1.2]}, periods=6).plot().panels[0].title == "y, shock to ey"  # the first pair
     assert [t for t, _ in view_sections(s)][:3] == ["Runs", "Graph", "y, shock to epi"]
@@ -101,7 +101,7 @@ def test_the_graph_shows_the_pair_chosen(nk):
     with pytest.raises(NotFoundError, match="no response 'q'"):
         sweep(nk, {"phi_pi": [1.2]}, response="q")
     with pytest.raises(SpecificationError, match="what='irf'"):
-        sweep(nk, {"phi_pi": [1.2]}, "moments", response="y")
+        sweep(nk, {"phi_pi": [1.2]}, what="moments", response="y")
     session = Session()
     session.run(LoadTemplate("new_keynesian", name="nk"))
     session.run(ParameterSweep("nk", "phi_pi", "1.2, 3", periods=6, response="y", shock="epi"))
@@ -113,13 +113,13 @@ def test_a_sweep_of_occbin_paths_runs_each_with_the_shocks(nk):
     from pymetrix.commands import ParameterSweep, Session
 
     zlb = templates.new_keynesian(lower_bound=0.0, rho_d=0.9, rho=0.0)
-    s = sweep(zlb, {"rho_d": [0.8, 0.9]}, "occbin", shocks={"ey": {1: -0.6}}, periods=20, response="rate")
+    s = sweep(zlb, {"rho_d": [0.8, 0.9]}, what="occbin", shocks={"ey": {1: -0.6}}, periods=20, response="rate")
     assert np.allclose(s[{"rho_d": 0.9}].frame.values, occbin(templates.new_keynesian(lower_bound=0.0, rho_d=0.9, rho=0.0),
                                                                 {"ey": {1: -0.6}}, periods=20).frame.values)
     assert [row[0] for row in s.table().rows] == [0, 3]  # periods at the bound: longer with persistence
     assert s.plot().panels[0].title.endswith("(rate), with the constraints") and s.table().columns[-1] == "lowest rate without"
     with pytest.raises(NotFoundError):
-        sweep(zlb, {"rho_d": [0.8]}, "occbin", shocks={"ey": {1: -0.6}}, response="q")
+        sweep(zlb, {"rho_d": [0.8]}, what="occbin", shocks={"ey": {1: -0.6}}, response="q")
     path = occbin(zlb, {"ey": {1: -0.6}}, periods=8, start="2009Q1")  # dated: to set beside data
     dated = path.dated().frame
     assert str(dated.index[0]) == "2009Q1" and {"rate", "rate_without", "infl", "y_without"} <= set(dated.columns)
@@ -133,7 +133,7 @@ def test_a_sweep_of_occbin_paths_runs_each_with_the_shocks(nk):
 
 
 def test_failed_runs_are_kept_and_names_checked(nk):
-    s = sweep(nk, {"phi_pi": [0.5, 1.5]}, "irf")  # 0.5: no unique stable solution (the Taylor principle fails)
+    s = sweep(nk, {"phi_pi": [0.5, 1.5]}, what="irf")  # 0.5: no unique stable solution (the Taylor principle fails)
     assert s.errors[0] is not None and s.errors[1] is None and s.results[0] is None
     assert "failed" in s.summary().notes[0] and np.isnan(s.table("y", "ei", horizon=0).rows[0][0])
     with pytest.raises(ValueError, match="failed"):
@@ -143,15 +143,15 @@ def test_failed_runs_are_kept_and_names_checked(nk):
     with pytest.raises(ValueError, match="same number of values"):
         sweep(nk, {"phi_pi": [1.2, 2.0], "kappa": [0.1]}, grid="zip")
     with pytest.raises(ValueError, match="no shocks"):
-        sweep(nk.model, {"kappa": [0.1]}, "irf")
+        sweep(nk.model, {"kappa": [0.1]}, what="irf")
 
 
 def test_runs_in_parallel_give_the_same_results(nk):
-    one = sweep(nk, {"phi_pi": [1.2, 1.5, 2.0]}, "irf", periods=6)
-    many = sweep(nk, {"phi_pi": [1.2, 1.5, 2.0]}, "irf", periods=6, workers=2)
+    one = sweep(nk, {"phi_pi": [1.2, 1.5, 2.0]}, what="irf", periods=6)
+    many = sweep(nk, {"phi_pi": [1.2, 1.5, 2.0]}, what="irf", periods=6, workers=2)
     assert all(np.allclose(a.values, b.values) for a, b in zip(one.results, many.results))
     with pytest.raises(ValueError, match="other processes"):
-        sweep(nk, {"phi_pi": [1.2, 1.5]}, lambda m: 1.0, workers=2)
+        sweep(nk, {"phi_pi": [1.2, 1.5]}, what=lambda m: 1.0, workers=2)
 
 
 def _fit(nk):
@@ -165,7 +165,7 @@ def test_scenario_lists_equal_each_scenario_on_its_own(nk):
     span = ("2020Q1", "2021Q4")
     tight = Scenario(shift={"ei": {"2020Q1": 1.0}})
     c = scenarios(fit, {"baseline": Scenario(), "tight": tight}, span)
-    assert np.allclose(c.frame("i")["tight"], fit.forecast(span, tight).solved().frame["i"])
+    assert np.allclose(c.frame("i")["tight"], fit.forecast(span, scenario=tight).solved().frame["i"])
     diff = c.difference("tight", "baseline", ["y", "i"]).to_frame()
     assert diff["i"].iloc[0] > 0 and diff["y"].iloc[0] < 0
     assert len(c.plot(["y", "i"]).panels) == 2

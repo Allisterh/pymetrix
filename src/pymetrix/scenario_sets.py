@@ -29,12 +29,14 @@ import pandas as pd
 from ._api import api
 from .errors import NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["ScenarioSet", "compare_solutions", "scenarios"]
 
 
 # --- running jobs, in this process or several -----------------------------------------------------------
 
+# public as pymetrix.extension.run_scenarios (provisional: may change in a minor version)
 def _run_all(job: Callable[..., Any], args: list[tuple], workers: int | None) -> list[tuple[Any, str | None]]:
     """(result, error) for each job's arguments; in ``workers`` processes when more than one (``pymetrix._processes``:
     Cancel starts no further run and stops those running)."""
@@ -67,6 +69,7 @@ def _run_all(job: Callable[..., Any], args: list[tuple], workers: int | None) ->
     return out
 
 
+# public as pymetrix.extension.scenario_guarded (provisional: may change in a minor version)
 def _guarded(job: Callable[..., Any], *args: Any) -> tuple[Any, str | None]:
     """A job run, its error kept as text: (result, None), or (None, "Error: message") when it failed."""
     try:
@@ -79,7 +82,7 @@ def _guarded(job: Callable[..., Any], *args: Any) -> tuple[Any, str | None]:
 
 def _scenario_job(source: Any, scenario: Any, span: Any, data: Any) -> Any:
     if getattr(type(source), "_scenarios_forecast", False):  # an estimated model (FittedModel): forecast from its data
-        return source.forecast(span, scenario, data=data)
+        return source.forecast(span, scenario=scenario, data=data)
     return source.solve(data, span, scenario)
 
 
@@ -101,6 +104,7 @@ class ScenarioSet:
     discount: float = 1.0  # the loss's discount factor per period; 1: none
     shown: tuple[str, ...] = ()  # the variables its charts and tables show first (showing); empty: the model's order
     labels: Mapping[str, str] = field(default_factory=dict)  # scenario -> its name in words, for the charts' legends (showing)
+    densities: Mapping[str, Mapping[int, Any]] = field(default_factory=dict)  # scenario -> horizon -> predictive distribution (at-risk scenarios)
     provenance: Any = field(default=None, repr=False)  # the baseline's (model, data, span), with the scenarios under its method (pymetrix.metadata.Provenance)
 
     def __post_init__(self) -> None:
@@ -286,6 +290,32 @@ class ScenarioSet:
         title = f"Scenarios less {self.baseline}" if deviations else "Scenarios"
         return Figure(tuple(panels), title=title, columns=min(2, len(panels)))
 
+    @property
+    def density_horizons(self) -> list[int]:
+        """The horizons every scenario has a predictive distribution for (at-risk scenarios)."""
+        sets = [set(d) for d in (getattr(self, "densities", None) or {}).values()]
+        return sorted(set.intersection(*sets)) if sets else []
+
+    def plot_densities(self, horizon: int | None = None) -> Any:
+        """The scenarios' predictive distributions at ``horizon`` (default: the longest) overlaid, the baseline first:
+        the picture of how far each scenario moves the tail (at-risk scenarios, ``AtRisk.scenarios``)."""
+        from .figures import Figure, Line, Panel
+
+        hs = self.density_horizons
+        if not hs:
+            raise SpecificationError("these scenarios have no predictive distributions: they come from AtRisk.scenarios")
+        h = hs[-1] if horizon is None else int(horizon)
+        if h not in hs:
+            raise NotFoundError(f"no densities at horizon {h}; the horizons are {', '.join(map(str, hs))}")
+        dists = {n: d[h] for n, d in self.densities.items() if self.solutions.get(n) is not None}
+        lo = min(float(d.quantile(0.001)) for d in dists.values())
+        hi = max(float(d.quantile(0.999)) for d in dists.values())
+        x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 400)
+        order = [n for n in dists if n == self.baseline] + [n for n in dists if n != self.baseline]
+        named_as = getattr(self, "labels", None) or {}
+        lines = tuple(Line(pd.Series(np.asarray(dists[n].pdf(x), float), index=pd.Index(x)), named_as.get(n, n)) for n in order)
+        return Figure((Panel(lines, title=f"Predictive densities by scenario, {h} periods ahead"),))
+
     def summary(self) -> Table:
         rows = [[name, "baseline" if name == self.baseline else "", "ok" if not self.errors.get(name) else self.errors[name]]
                 for name in self.solutions]
@@ -303,6 +333,7 @@ class ScenarioSet:
         return self.summary()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:scenarios")
 def scenarios(source: Any, scenarios: Mapping[str, Any] | Sequence[Any], span: tuple[Any, Any], data: Any = None,
               workers: int | None = None, baseline: str | None = None) -> ScenarioSet:
@@ -332,6 +363,7 @@ def _scenarios_provenance(out: ScenarioSet, base: Any = None) -> Any:
                               "baseline": out.baseline, "failed": [n for n, e in out.errors.items() if e] or None})
 
 
+@maturity("beta")
 @api("pymetrix:compare_solutions")
 def compare_solutions(**solutions: Any) -> ScenarioSet:
     """Solutions already computed (e.g. by Model > Solve model, one per scenario), side by side; the baseline is the

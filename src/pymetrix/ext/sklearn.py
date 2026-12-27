@@ -48,6 +48,7 @@ from ..forms import Widget
 from ..output import Table
 from ..plugins import PluginInfo, register
 from ..results import BackendResult
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -196,6 +197,7 @@ def _shrinkage_fit(method: Any, kind: str, eq: Equation, data: Dataset, span: An
                           design=pd.DataFrame(d.X, index=d.index, columns=d.names), extra=extra)
 
 
+@positional()
 @dataclass(frozen=True)
 class Ridge:
     """Ridge regression: least squares with a penalty on the sum of squared coefficients, shrinking them all toward zero.
@@ -231,6 +233,7 @@ class Ridge:
         return _shrinkage_fit(self, "ridge", eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class Lasso:
     """The lasso: least squares with a penalty on the sum of absolute coefficients, which sets some exactly to zero (selection).
@@ -266,6 +269,7 @@ class Lasso:
         return _shrinkage_fit(self, "lasso", eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class ElasticNet:
     """The elastic net: a mix of the lasso's and ridge's penalties (``l1_ratio`` 1 is the lasso, near 0 ridge).
@@ -308,6 +312,7 @@ class ElasticNet:
 # bagging
 
 
+@positional()
 @dataclass(frozen=True)
 class Bagging:
     """Bootstrap aggregation of a pretest (Inoue and Kilian 2008), averaging the coefficients over bootstrap samples.
@@ -488,13 +493,13 @@ class FittedLearner(BackendResult):
         """SHAP values: each regressor's contribution to each prediction (``pymetrix.shap_values``; needs ``shap``)."""
         from ..ml_explain import shap_values
 
-        return shap_values(self, data, span, **options)
+        return shap_values(self, data, span=span, **options)
 
     def conformal(self, data: Dataset, span: tuple[Any, Any], alpha: float = 0.1, **options: Any) -> Any:
         """Conformal (1 - alpha) prediction intervals over ``span`` (``pymetrix.conformal``): split, CQR or adaptive."""
         from ..ml_conformal import conformal
 
-        return conformal(self, data, span, alpha, **options)
+        return conformal(self, data, span, alpha=alpha, **options)
 
     def _features(self, data: Dataset) -> pd.DataFrame:
         from ..estimation.design import as_series
@@ -776,6 +781,7 @@ def _scaled(model: Any) -> Any:
     return pipeline.make_pipeline(preprocessing.StandardScaler(), model)
 
 
+@positional()
 @dataclass(frozen=True)
 class RandomForest:
     """A random forest: the average of many regression trees, each grown on a bootstrap sample with random subsets of regressors.
@@ -832,6 +838,7 @@ class RandomForest:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class GradientBoosting:
     """Boosted regression trees: small trees fitted one after another to the errors left by the earlier ones, each scaled by the learning rate.
@@ -897,6 +904,7 @@ class GradientBoosting:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class NeuralNetwork:
     """A feed-forward neural network (one or more hidden layers): a flexible sieve approximation, on standardized regressors.
@@ -958,6 +966,7 @@ class NeuralNetwork:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class NearestNeighbours:
     """Nearest neighbours: the average of the outcomes in the k most similar periods (a local, kernel-like regression).
@@ -1002,6 +1011,7 @@ class NearestNeighbours:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class PLS:
     """Partial least squares: a regression on a few components of the regressors, each chosen for its covariance with the outcome.
@@ -1056,6 +1066,7 @@ class PLS:
             raise SpecificationError(f"{self.components} components: keep at most as many as the regressors") from None
 
 
+@positional()
 @dataclass(frozen=True)
 class DecisionTree:
     """A single regression tree: the sample split again and again on one regressor at a time, each leaf predicting its periods' mean.
@@ -1106,6 +1117,7 @@ class DecisionTree:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class ExtraTrees:
     """Extremely randomised trees: a forest whose trees split each regressor at a random point, the best of those random splits kept.
@@ -1165,6 +1177,7 @@ class ExtraTrees:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class SupportVectorMachine:
     """Support vector regression: a function that ignores errors smaller than epsilon and penalises larger ones linearly, in a kernel's feature space.

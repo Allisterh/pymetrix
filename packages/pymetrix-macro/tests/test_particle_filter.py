@@ -41,7 +41,7 @@ def nk():
 
 def test_first_order_converges_to_the_kalman_likelihood(nk):
     template, sol, m, data = nk
-    kalman = sol.system(m, template.shock_sd).loglike(data)
+    kalman = sol.system(m, shock_sd=template.shock_sd).loglike(data)
     spread = {}
     for n in (250, 4000):
         ll = np.array([sol.particle_filter(data, m, template.shock_sd, particles=n, seed=s, quantiles=()).loglike for s in range(12)])
@@ -61,7 +61,7 @@ def test_first_order_filtered_means_match_kalman(nk):
     from pymetrix.statespace import kalman_filter
 
     template, sol, m, data = nk
-    system = sol.system(m, template.shock_sd)
+    system = sol.system(m, shock_sd=template.shock_sd)
     y, _ = system.observations(data)
     a0, P0, _ = system.initial("stationary")
     kf = kalman_filter(y, system, a0, P0)

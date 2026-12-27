@@ -115,13 +115,13 @@ def test_dialogs_record_and_replay(panel, tmp_path):
     assert s.choices(entity, {"data": "data"}) == ["", "AUS", "NZL", "WSM"]  # optional: blank first, nothing picked unasked
     s.run(PivotTable(rows="region", columns="t", values="y", agg="mean, count", margins=True))
     s.run(ToWide(series="y"))
-    s.run(ToLong("wide", entity="country", name="back"))
+    s.run(ToLong(data="wide", entity="country", name="back"))
     s.run(Slice(entity="WSM", name="one"))
     s.run(BalancePanel(keep="entities"))
     s.run(PanelStatistics(show="variation", series="y"))
     script = s.script()
     for line in ("pivot = data.pivot('region', columns='t', values='y', agg=['mean', 'count'], margins=True)",
-                 "wide = data.wide('y')", "back = wide.long('country')", "one = data.entity('WSM')",
+                 "wide = data.wide('y')", "back = wide.long(entity='country')", "one = data.entity('WSM')",
                  "balanced = data.balance(keep='entities')", "panel_stats = data.describe_panel('y')"):
         assert line in script
     assert Slice().validate(s) == ["choose either an entity or a period"]

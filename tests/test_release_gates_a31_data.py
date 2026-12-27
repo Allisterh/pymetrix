@@ -36,6 +36,7 @@ from pymetrix import catalogues as K
 from pymetrix import connectors as C
 from pymetrix.commands import LoadFromConnector, Session
 from pymetrix.commands.project import save_project
+from pymetrix.commands.session import READ_NOT_KEPT
 from pymetrix.ext import connectors as ext
 
 pytestmark = pytest.mark.release_gate
@@ -286,7 +287,7 @@ def test_the_key_is_not_in_an_error_or_its_box(net, monkeypatch, caplog):
     box = _dialog_error(session, step)
     shown = "\n".join([box.windowTitle(), box.text(), box.informativeText(), box.detailedText()])
     assert "GDPC1" in shown and KEY not in shown and KEY not in caplog.text
-    assert KEY not in repr(session.history)  # the failed step's record keeps the error without the key
+    assert KEY not in repr(session.history)  # nothing kept: no record holds the key
 
 
 # == FRED without a key =================================================================================================
@@ -303,9 +304,11 @@ def _dialog_error(session, step):
         assert dialog.code_text() == step.to_code()
         before = len(session.history)
         dialog.findChild(QtWidgets.QDialogButtonBox).accepted.emit()
-        assert len(session.history) == before + 1 and not session.history[-1].ok, "a failed step is recorded as failed"
+        # a read that fails is not kept in History (it would only fail again), and its box says so
+        assert len(session.history) == before, "a failed read is not kept"
         box = getattr(dialog, "last_error", None)
         assert box is not None, "no error box"
+        assert READ_NOT_KEPT in box.informativeText()
         return box
     finally:
         dialog.close()

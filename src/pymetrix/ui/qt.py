@@ -1078,10 +1078,10 @@ def command_dialog(command_cls: type[Command], session: Session, parent: Any = N
 
     dialog = StepDialog(parent)
     menu = next((i.menu for i in COMMANDS.values() if i.cls is command_cls), None)
-    from ..wording import dialog_title
+    from ..wording import dialog_window_title
 
-    title = dialog_title(command_cls, menu)  # the menu item's words (less the "…"), unless the table says more
-    dialog.setWindowTitle(title)
+    # the menu item's words (less the "…"), unless the table says more; "— experimental" when it is
+    dialog.setWindowTitle(dialog_window_title(command_cls, menu))
     root = Qt.QVBoxLayout(dialog)
     metrics.set_margins(root, "dialog_margin")
     body = Qt.QHBoxLayout()
@@ -2082,6 +2082,7 @@ def _fill_grid(Qt: Any, grid: Any, frame: Any, table: Any) -> None:
 
     labels = [str(i) for i in frame.index] if table.index is not None else None
     model = FrameModel(frame, labels, grid)
+    model.separators = {int(k) for k in getattr(table, "separators", ()) or ()}  # a heatmap's groups: a line above each
     grid.setModel(model)
     first = model.values[0] if len(frame.columns) else ()
     if table.index is None and len(frame.columns) and len(frame) and all(isinstance(v, str) for v in first):
@@ -4191,8 +4192,9 @@ def main_window(session: Session) -> Any:
         names = s.refreshable()
         if not names:
             Qt.QMessageBox.information(window, "Refresh data", "No dataset here was read from a file or a data service "
-                                       "(File → Load data… or File → Load from connector…), and no model from a model file "
-                                       "(Model → Import Dynare file… or Import IRIS file…), so there is nothing to refresh.")
+                                       "(File → Load data… or File → Load from connector…), no model from a model file "
+                                       "(Model → Import Dynare file… or Import IRIS file…) and no vintages from a real-time "
+                                       "database (Data → Real-time data → Vintages from ALFRED…), so there is nothing to refresh.")
             return None
         dialog = Qt.QDialog(window)
         dialog.setWindowTitle("Refresh data")
@@ -4200,7 +4202,8 @@ def main_window(session: Session) -> Any:
         layout.addWidget(Qt.QLabel("Read these datasets and models again from their sources. The steps that changed them "
                                    "are run again, and results computed from them are recomputed (Automatic) or marked out "
                                    "of date (Manual). A load pinned to a vintage reads that vintage again; a model is read "
-                                   "from its file as it is now, not the copy the project keeps."))
+                                   "from its file as it is now, not the copy the project keeps; vintages are read from "
+                                   "their real-time database with those published since."))
         listing = Qt.QListWidget(dialog)
         for name in names:
             source = s._load_step(name)
@@ -4489,7 +4492,7 @@ def main_window(session: Session) -> Any:
         def select(names: list[str]) -> None:
             taken = set(current().objects)
             label = next(f"selection{k or ''}" for k in range(len(taken) + 2) if f"selection{k or ''}" not in taken)
-            run_dialog(SelectSeries, initial=SelectSeries(", ".join(names), data=dataset, name=label))
+            run_dialog(SelectSeries, initial=SelectSeries(series=", ".join(names), data=dataset, name=label))
 
         def generate(names: list[str]) -> None:
             run_dialog(GenerateSeries, initial=GenerateSeries("{x}_g", "", data=dataset, for_each=" ".join(names)))
@@ -4782,7 +4785,7 @@ def main_window(session: Session) -> Any:
 
         session = current()
         try:
-            session.run(TableHeatmap(name, tab, scale="auto"))  # each column its own scale where the units differ
+            session.run(TableHeatmap(name, table=tab, scale="auto"))  # each column its own scale where the units differ
         except Exception as exc:
             Qt.QMessageBox.critical(window, *titled("Could not make the heatmap", str(exc)))
             return
@@ -4849,7 +4852,7 @@ def main_window(session: Session) -> Any:
         else:
             if action == "restyle":
                 step, props = args
-                command: Any = ChangeStyle(name, tab, step=str(step), properties=", ".join(f"{k}={v!r}" for k, v in props.items()),
+                command: Any = ChangeStyle(name, tab=tab, step=str(step), properties=", ".join(f"{k}={v!r}" for k, v in props.items()),
                                            name=target)
             else:
                 (step,) = args
@@ -4921,7 +4924,7 @@ def main_window(session: Session) -> Any:
             if dialog.change is not None and dialog.change in order:
                 run_dialog(ChangeStyle, initial=ChangeStyle.for_step(target, figure, order.index(dialog.change), tab, is_figure))
         elif kind == "house":
-            run_dialog(UseHouseStyle, initial=UseHouseStyle(name, tab))
+            run_dialog(UseHouseStyle, initial=UseHouseStyle(source=name, tab=tab))
         elif kind == "save":
             run_dialog(SaveFigure, initial=SaveFigure.for_figure(name, figure, tab, is_figure=is_figure))
         elif kind == "copy":

@@ -33,6 +33,8 @@ import pandas as pd
 from ._api import api
 from .errors import NotFoundError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -265,6 +267,7 @@ def _meta_equal(actual: Any, wanted: Any) -> bool:
 SelectionLike = Selection | Sequence[str] | str  # what any function taking series names accepts
 
 
+@maturity("beta")
 def as_selection(value: SelectionLike, data: Dataset | None = None) -> Selection:
     """Series names as a ``Selection``: a Selection unchanged; a list or tuple of names; one name; or, with ``data``,
     a pattern such as ``"*_cycle"``. A string is one name (or a pattern if it has ``*`` or ``?``), never split
@@ -278,11 +281,14 @@ def as_selection(value: SelectionLike, data: Dataset | None = None) -> Selection
     return Selection(tuple(str(v) for v in value))
 
 
+@maturity("beta")
+@positional()
 def fit_each(names: SelectionLike, formula: str, data: Dataset, errors: str = "raise", **fit_options: Any) -> Results:
     """``Selection.fit`` for any list of names: ``fit_each(["c", "i"], "d{s} ~ d{s}[-1]", data)``."""
     return as_selection(names, data).fit(formula, data, errors=errors, **fit_options)
 
 
+@maturity("beta")
 def test_each(names: SelectionLike, data: Dataset, test: str, *args: Any, errors: str = "raise", **options: Any) -> Results:
     """``Selection.test`` for any list of names: ``test_each(["c", "i"], data, "adf", lags=4)``."""
     return as_selection(names, data).test(data, test, *args, errors=errors, **options)

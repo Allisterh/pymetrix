@@ -202,13 +202,7 @@ class HelpPage:
         return "\n".join(out).strip() + "\n"
 
 
-MATURITY = {
-    "stable": "checked against an independent implementation and on the main, well-used path",
-    "beta": "validated in tests, little use so far",
-    "experimental": "working but thinly checked, likely to change",
-}
-"""The maturity tiers a class may declare (``maturity: ClassVar[str]``), with what each means; docs/features.md
-defines them."""
+from ._maturity import MATURITY, tier_of  # noqa: E402  (the tiers and what each means; pymetrix._maturity)
 
 
 
@@ -278,7 +272,7 @@ def help_page(obj: Any) -> HelpPage:
         mapping=spec.describe() if (spec := getattr(cls, "adapter_spec", None)) is not None else "",
         example=inspect.cleandoc(getattr(cls, "example", "") or ""),
         results=tuple(getattr(cls, "results", ()) or ()),
-        maturity=getattr(cls, "maturity", "") or "",
+        maturity=tier_of(cls),
         menu=menu_path(cls) if entry and entry.group == "commands" else "",
     )
 
@@ -1177,6 +1171,14 @@ add_topic("forecast-workflow", "The forecast workflow", """
     comes from the model's forecast: an adjustment moves both edges of each band (and
     the quantiles) by the same amount, and adds no uncertainty of its own.
 
+    decompose_revision(before, after, evaluate=run, groups={"data": [...], "assumptions":
+    [...]}) splits the revision between two rounds into what each group of inputs
+    contributed: the groups are replaced one at a time in order, and each mixture is
+    rerun. shapley=True averages each group's contribution over every order. A mixture
+    that feasible= refuses, or that fails, leaves the Shapley values that need it
+    missing (every order passes through it), and the result's flags and provenance name
+    the subset and the reason.
+
     Judgement does not recondition the model. A round's conditions are those of the
     model forecast before judgement; an adjustment that moves a conditioned value (the
     policy rate fixed at 2.2, adjusted to 2.7) overrides the condition in the issued
@@ -1232,6 +1234,62 @@ add_topic("fan-charts", "Fan charts and the balance of risks", """
           "Wallis, K. F. (1999). Asymmetric density forecasts of inflation and the Bank of England's fan chart. National Institute Economic Review 167, 106-112.",
           "Wallis, K. F. (2004). An assessment of Bank of England and National Institute inflation forecast uncertainties. National Institute Economic Review 189, 64-71."),
           ("forecast-workflow", "at-risk"))
+add_topic("reverse-stress", "Reverse stress tests and feedback", """
+    A stress test asks what an adverse scenario does; a reverse stress test asks which scenario does a given amount
+    of harm. reverse_stress(evaluate, threshold=-5, instruments=["gdp", "rates"]) takes any model as a function from
+    shocks by name to one outcome (a loss, a capital ratio, growth at risk) and finds the least severe shocks with which
+    the outcome reaches the threshold: at most it (side="below"), at least it ("above") or equal to it ("equal"), within
+    bounds={"rates": (0, 3)}. Severity is the weighted sum of squared moves from the baseline (metric="norm",
+    weights=), the moves' Mahalanobis distance under a covariance (metric="mahalanobis", the plausibility measure of
+    Breuer and others), or a function of your own. A severity ranks scenarios; it is not the probability of the
+    adverse outcome, and nothing here reports one.
+
+    The search is local. Each start (the baseline, then random points within the bounds with starts=8, or starting
+    shocks you list) is solved by sequential quadratic programming; the least severe solution that reaches the target
+    is reported, with every start's result in starts_table, and the summary says how many starts found it and that
+    it is not shown to be the global optimum. binding names the bounds the solution sits on. When no start reaches the
+    target, the outcome is pushed as far towards it as the bounds allow: if it still falls short, the status is
+    "unreachable", with the closest outcome found; if that push fails (the outcome is not a finite number, the
+    optimiser does not converge), the status is "failed", a numerical problem rather than a finding.
+
+    Second-round effects that another model supplies (a bank's losses cutting credit, cutting growth, raising
+    losses) are a fixed point: iterate_feedback(step, initial, damping=0.5, tol=1e-8, max_iter=200) repeats
+    x = (1 - damping) step(x) + damping x until the largest change is below tol, keeping the change at each round in
+    trace. A run that reaches max_iter, or whose state stops being finite, is marked not converged and keeps the
+    state it reached. feedback=False gives the first round only, step(initial). An evaluate that runs the
+    iteration inside it gives the baseline and the stressed outcome by the same rule: reverse_stress evaluates the
+    baseline with the same function. Rules particular to an institution (which losses feed back, and how) stay in the
+    step you write.
+    """, ("Breuer, T., Jandacka, M., Rheinberger, K. and Summer, M. (2009). How to find plausible, severe, and useful stress scenarios. International Journal of Central Banking 5(3), 205-224.",
+          "Kraft, D. (1988). A software package for sequential quadratic programming. DFVLR-FB 88-28, Deutsche Forschungs- und Versuchsanstalt fur Luft- und Raumfahrt."),
+          ("at-risk", "fan-charts"))
+add_topic("tail-model-evaluation", "Tail forecasts on a panel against simpler baselines", """
+    Whether a tail model earns its place is a forecasting question: does it beat a simpler one from origins where only
+    the past was known? evaluate_tail_models(data, "g", ["fci"], origins=("2004Q1", "2018Q4"), horizons=(1, 4),
+    level=0.05, penalties=(1, 10)) answers it for a panel. At each origin and horizon it fits, on the targets known by
+    then, the historical quantile (each country's past outcomes), the pooled historical quantile, a quantile regression
+    per country and the pooled regression with a fixed effect per country (no penalty, then each penalty: the pooling
+    strength, an L1 penalty on the fixed effects), and forecasts each country's quantile. release_lags={"c7": 1}
+    makes a country that publishes late condition on its data of that many periods before; a country with fewer than
+    min_obs past targets, no outcome or a missing regressor is left out of that cell and counted by reason in
+    exclusions, so that every model is scored on the same cells.
+
+    losses() gives each model's mean quantile (pinball) loss and its difference from the reference (reference=, the
+    historical quantile by default) with a 90% band from a moving-block bootstrap of the origins, which keeps every
+    country of an origin together; decision() says a model "improves" only when the whole band is below zero, and
+    otherwise keeps the reference. coverage() gives hit rates with Kupiec's test, by_entity() the losses country by
+    country, pooling() the country and pooled models side by side, and joint(model) how often at least k countries
+    breached together, against what independent breaches would give.
+
+    A set of marginal tail quantiles is not a joint scenario: two series at their 5% quantiles together can be far
+    rarer, or far less rare, than 5%. joint_tail_frequencies(draws, {"gdp": -2, "credit": -5}) counts, in joint draws
+    of several variables (a simulation's paths, a scenario density's draws), how often each breaches its threshold,
+    how often all do, and the product of the marginal frequencies for comparison; levels={"gdp": 0.05} uses each
+    series' own quantile instead.
+    """, ("Koenker, R. (2004). Quantile regression for longitudinal data. Journal of Multivariate Analysis 91(1), 74-89.",
+          "Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. Journal of Derivatives 3(2), 73-84.",
+          "Kunsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. Annals of Statistics 17(3), 1217-1241."),
+          ("at-risk", "density-evaluation", "reverse-stress"))
 add_topic("density-evaluation", "Evaluating density forecasts", """
     A density forecast says how likely each outcome is, not just which is most likely.
     Judging it needs a backtest (Forecast → Evaluate → Backtest…) of a model whose
@@ -1525,6 +1583,17 @@ add_topic("temporal-disaggregation", "Temporal disaggregation", """
     draw (Paths.from_draws wraps draws made elsewhere). shrinkage_covariance(errors) is
     MinT(Shrink)'s covariance of forecast errors (Wickramasuriya, Athanasopoulos and
     Hyndman 2019): with it, reconcile is minimum-trace reconciliation.
+
+    aggregate_paths(paths, "Y-JUN", {"deficit": "sum", "debt": "last"}, actual="2020Q4")
+    (or paths.aggregate(...)) turns quarterly draws into fiscal or calendar years draw by
+    draw, by the rules you give (a flow sums, a closing stock is its last quarter), so the
+    quantiles are of the annual values. Its coverage table says, for each series and year,
+    which quarters made it, how many were actual and how many forecast, and whether the
+    year is complete. A year the paths only partly cover is refused unless partial="drop"
+    or "keep"; a missing closing stock stays missing; a year boundary inside a quarter is
+    refused. ratios={"debt ratio": ("debt", "gdp")} divides two annual series draw by draw.
+    When fixed series contradict a hard total, the error names the rows that cannot all
+    hold and the fixed series in them (its code and details say the same as data).
 
     JointDisaggregation(["cons ~ retail", "inv ~ capgoods", "gov ~ 1"], identity="gdp =
     cons + inv + gov").fit(annual, quarterly) estimates the components together (Di Fonzo
@@ -3411,7 +3480,12 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     (bootstrap="block", 999 draws) re-estimates every regression on resampled blocks of periods, giving bands for the
     coefficients, the quantiles and, for one period, the tail measures. Out of sample, gar.backtest(data, (first,
     last)) re-estimates at each origin and scores each forecast's whole distribution: its CRPS, log score and PIT,
-    and the share of outturns below the 5% quantile (about one in twenty when the tail is right).
+    and the share of outturns below the 5% quantile (about one in twenty when the tail is right). Its hit tests
+    (bt.quantile_hits(), the backtest window's Hit tests, or Forecast → Evaluate → Quantile hit tests…) count, for
+    each quantile and horizon, the outturns below it (above it for a quantile above the median), with Kupiec's test
+    of their share and Engle and Manganelli's dynamic quantile test of whether they can be predicted from their own
+    past and the quantile. With a few dozen forecasts only a handful of hits are expected at 5%, so neither test has
+    much power; beyond one step ahead the hits overlap and the dynamic quantile test rejects too often.
 
     On a panel (countries by quarter), the coefficients are common and each country has its own intercept at each
     quantile, its fixed effect, as in the IMF's panel growth at risk (Adrian, Grinberg, Liang and Malik). By default
@@ -3424,6 +3498,42 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     gar.by_entity(4) for every country at once, gar.fixed_effects(4) for the effects. The bootstrap draws the same
     blocks of quarters for every country, keeping the correlation across countries. Fitting the distributions takes
     about a tenth of a second for each country and quarter; workers= spreads the countries over processes.
+
+    What drives the tail? gar.contributions(4) splits each period's predicted quantile (the 5% one by default) into
+    each regressor's coefficient times its value, beside the intercept (a country's fixed effect on a panel);
+    centred=True measures each from its mean, and plot_contributions draws the bars. With financial conditions indices
+    as the regressors (Estimate → Factors → Financial conditions indices…), these are the IMF's bars of which group of
+    indicators moves the lower tail.
+
+    What if conditions tightened? A scenario holds the quantile regressions' coefficients, moves the conditions at one
+    period (the latest by default) and fits the distribution again: gar.scenario(shift={"nfci": 1}) adds to a
+    regressor, scale={"nfci": 0.5} multiplies it by 1.5 (the IMF tool's shock to a partition, X(1 + s), which moves an
+    index away from zero: it eases one below its mean), and set={"nfci": 2} replaces it, with a number, a value by
+    horizon ({1: 0.5, 4: 2}) or a series such as a forecast round's path, read at the period. Its risk() gives the
+    measures by horizon with the probability below a threshold (below=0: a contraction), change() the same less the
+    baseline (the conditions as they are), and plot() the two densities. covariance= ("sample": the regressors'
+    covariance; or standard deviations by name) with draws= adds correlated shocks around the scenario and pools the
+    draws' distributions as one mixture: the uncertainty about where conditions will be on top of the uncertainty
+    about growth given them; each draw is one more fit, about a tenth of a second per draw and horizon for the skewed
+    t. gar.scenarios({"tight": {"shift": {"nfci": 1}}, "easy": {"shift": {"nfci": -1}}}) runs several into a
+    scenario set compared with a baseline, whose Impact, Densities and policy brief read them (Estimate → VARs and local
+    projections → At-risk scenarios…, where "tight: nfci + 1; imf: nfci * 1.5; held: nfci = 0" types them).
+
+    Is the quantile regression better than the alternatives? gar.benchmark(data, ("2005Q1", "2019Q4")) backtests a
+    benchmark on the same target, predictors and horizons: kind="garch" (the default) is a regression of the target on
+    the predictors with skewed-t GARCH errors, whose distribution moves only in location and scale; kind="bvar-sv" a
+    VAR in the outcome and predictors with stochastic volatility (BVARSV), slow because every origin is a Gibbs run;
+    kind="historical" the empirical quantiles of the target's own known past, the unconditional reading. Each keeps
+    each forecast's distribution, and gar.calibration(4, backtest=bench) scores its hits and quantile loss as the
+    model's. A backtest lists the origins that made no forecast in bt.exclusions (too little history, with the targets
+    available and required by min_obs=; regressors missing), and each row its effective sample, so too little
+    evidence is not read as low risk; vintages= and outcomes="first" score the targets against their first release.
+    Compare them with the model's backtest by
+    bt.compare(bench, "g", 1, loss="quantile", tau=0.05), the 5% quantile's tick loss (the tail), or loss="crps"
+    (Estimate → VARs and local projections → At-risk benchmark…). at_risk(..., bayes=True) estimates the quantile
+    regressions as Bayesian quantile regressions (BayesQuantile: the asymmetric Laplace likelihood, Kozumi and
+    Kobayashi's Gibbs sampler), whose posterior draws give the bands in place of a bootstrap: Bayesian under that
+    working likelihood, not frequentist intervals.
     """, ("Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923",
           "Azzalini, A. and Capitanio, A. (2003). Distributions generated by perturbation of symmetry with emphasis on a multivariate skew t-distribution. Journal of the Royal Statistical Society, Series B (Statistical Methodology) 65(2), 367-389. doi:10.1111/1467-9868.00391",
           "Canay, I. A. (2011). A simple approach to quantile regression for panel data. Econometrics Journal 14(3), 368-386. doi:10.1111/j.1368-423x.2011.00349.x",
@@ -3432,8 +3542,48 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
           "Koenker, R. and Ng, P. (2005). Inequality constrained quantile regression. Sankhyā 67(2), 418-440.",
           "López-Salido, D. and Loria, F. (2020). Inflation at risk. Finance and Economics Discussion Series 2020-013, Board of Governors of the Federal Reserve System. doi:10.17016/FEDS.2020.013",
           "Adrian, T., Grinberg, F., Liang, N. and Malik, S. (2018). The term structure of growth-at-risk. IMF Working Paper 18/180.",
-          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001"),
-          ("quantile-regression", "local-projections", "forecast-workflow"))
+          "Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001",
+          "Kupiec, P. H. (1995). Techniques for verifying the accuracy of risk measurement models. Journal of Derivatives 3(2), 73-84. doi:10.3905/jod.1995.407942",
+          "Engle, R. F. and Manganelli, S. (2004). CAViaR: conditional autoregressive value at risk by regression quantiles. Journal of Business and Economic Statistics 22(4), 367-381. doi:10.1198/073500104000000370"),
+          ("quantile-regression", "local-projections", "forecast-workflow", "financial-conditions"))
+add_topic("financial-conditions", "Financial conditions indices", """
+    A financial conditions index sums up many indicators (spreads, volatility, credit, house prices) in one number,
+    higher when conditions are tighter. Growth at risk conditions on such indices, and the IMF's methodology builds
+    them by partitions: the indicators are grouped by what they measure (the price of risk, leverage, external
+    conditions), and each group becomes one index, its first principal component (Estimate → Factors → Financial
+    conditions indices…; partitions(data, {"price_of_risk": [...], "leverage": [...]}) in code). Each index has mean 0
+    and standard deviation 1.
+
+    Indicators rarely start together. Rather than cut every group to its shortest series, the EM algorithm for
+    principal components fills the missing values (Stock and Watson): each starts at its series' mean, is replaced by
+    the first component's fit, and the component is recomputed until the filled values settle. An index then covers
+    every period with at least one of its series, and the Observed tab says how many lie behind each period: the early
+    periods rest on fewer series. A component's sign is arbitrary, so name a series each index rises with (a spread;
+    -name for one it falls with, such as equity returns), and it keeps its meaning from one vintage to the next.
+
+    On a panel each country's groups are reduced on its own data. Estimate → Factors → Global index… (global_index)
+    takes the first principal component of one index across the countries, the IMF's Global FCI. Add the indices to the
+    dataset (Data → Add results to dataset…, or fci.add_to(data)) and use them as regressors in Estimate → VARs and local projections → At risk…;
+    the Contributions tabs then split each period's tail quantile into what each index adds, beta_j(q) x_j,t, which
+    group drives the lower tail.
+
+    The IMF's other reduction, linear discriminant analysis (Method: LDA; method="lda", outcome="gdp"), weighs each
+    group's series to separate low-growth periods from the rest rather than to explain their variance. As the IMF's
+    tool forms them, a period is low when GDP's annualized growth over the next four quarters (Horizon) is below its 30%
+    quantile (Cutoff), each country's own on a panel; the Classes tab gives the threshold and the periods in each
+    class, and the index rises as a period looks more like the low ones. Because growth chose the weights, an LDA index
+    explains growth better in sample than it will out of sample: judge it by At risk's Backtest, not its fit.
+
+    An index in the style of the Chicago Fed's NFCI is a dynamic factor of many indicators instead: in Estimate →
+    Mixed frequency → Dynamic factor model (nowcasting)…, give the monthly indicators, one factor and Keep each
+    series' full history (under Advanced settings), so that the months before an indicator starts are missing rather than cut; the Factors
+    tab is the index. The adjusted form (the ANFCI) first regresses each indicator on current activity and inflation
+    and takes the factor of the residuals, so that it measures conditions beyond the state of the economy. The task
+    page Build a financial conditions index takes all of this step by step.
+    """, ("Prasad, A., Elekdag, S., Jeasakul, P., Lafarguette, R., Alter, A., Feng, A. X. and Wang, C. (2019). Growth at risk: concept and application in IMF country surveillance. IMF Working Paper 19/36. doi:10.5089/9781484397015.001",
+          "Stock, J. H. and Watson, M. W. (2002). Macroeconomic forecasting using diffusion indexes. Journal of Business and Economic Statistics 20(2), 147-162. doi:10.1198/073500102317351921",
+          "Adrian, T., Boyarchenko, N. and Giannone, D. (2019). Vulnerable growth. American Economic Review 109(4), 1263-1289. doi:10.1257/aer.20161923"),
+          ("at-risk", "factor-analysis", "nowcasting"))
 add_topic("panel-var", "Panel VARs", """
     A panel VAR fits one VAR to many entities (firms, countries, regions), each with its own fixed effect. With few
     periods per entity, demeaning biases the lags towards zero (Nickell), so the standard estimator transforms each
@@ -3879,6 +4029,23 @@ add_topic("model-solution", "Solving models", """
     A solution's Convergence view shows, period by period, the iterations and the largest
     residual left with its equation; a period that fails to converge stops the solve, and
     the error (its convergence table in code) names that period.
+
+    In code, model.plan(data, span, scenario=..., solver=...) says what a solve would do
+    without solving and without changing anything: period by period, the equation each
+    hold or fix replaces, the free instrument, and the period the original equation
+    resumes; and the problems it can find first (missing inputs by variable and period,
+    holds no instrument can meet, leads the solver cannot take, Blanchard-Kahn for a
+    first-order solution). Every convergence table has the same columns, whatever the
+    solver: iterations, residual, the worst equation, converged, status (converged;
+    solved, for a first-order solution, found without iterating; failed; or unknown:
+    a diagnostic that is missing is never read as success), solver
+    and fallback (a Fallback needed a solver after its first), then requested (the solver
+    asked for first) and reason (the code it was left or failed with: empty when the
+    solver asked for solved the period). A model's errors carry a
+    stable reason code (error.code, such as missing_input, infeasible_hold or
+    determinacy_indeterminate) and its facts (error.details: the variable, the period,
+    the stable roots and predetermined variables), so a program need not read the
+    message.
     """, ("Hall, S. G. and Henry, S. G. B. (1988). Macroeconomic Modelling. North-Holland.",
           "Fair, R. C. (1980). Estimating the expected predictive accuracy of econometric models. International Economic Review 21(2), 355-378. doi:10.2307/2526186"),
           ("howto-solve-a-large-backward-looking-model",))

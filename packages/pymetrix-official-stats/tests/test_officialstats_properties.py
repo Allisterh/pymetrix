@@ -145,7 +145,7 @@ def test_lowe_against_pymetrix_core(seed):
     quotes = pd.DataFrame([{"period": p, "aggregate": c, "product": "only", "price": prices.at[p, c]}
                            for p in periods for c in codes])
     tree = Classification(tuple(codes), (None,) * 5)
-    cpi = price_index(PriceIndexSpec(tree, aggregation="lowe", price_reference="2024-12"), quotes, lowe)
+    cpi = price_index(PriceIndexSpec(tree, aggregation="lowe", price_reference="2024-12"), prices=quotes, weights=lowe)
     quantities = pd.DataFrame(np.tile(q_b, (len(periods), 1)), index=periods, columns=codes)
     core = core_price_index(prices, quantities, formula="lowe", weight_period="2023", base="2024-12")
     np.testing.assert_allclose(cpi.all_items.to_numpy(), core.loc["2024-12":].to_numpy(), rtol=1e-10)
@@ -164,8 +164,8 @@ def test_strata_combine_by_the_formulas_mean():
     tree = Classification(("A",), (None,))
     for formula, geometric in (("jevons", True), ("dutot", False)):
         ea = ElementaryAggregate("A", formula=formula, strata={"u": 0.7, "r": 0.3})
-        cpi = price_index(PriceIndexSpec(tree, aggregates=[ea], aggregation="young"), quotes,
-                          WeightSet({"A": 1.0}, weight_period="2025-01"))
+        cpi = price_index(PriceIndexSpec(tree, aggregates=[ea], aggregation="young"), prices=quotes,
+                          weights=WeightSet({"A": 1.0}, weight_period="2025-01"))
         u = elementary_index(p[strata == "u"], formula).to_numpy()
         r = elementary_index(p[strata == "r"], formula).to_numpy()
         expected = np.exp(0.7 * np.log(u) + 0.3 * np.log(r)) if geometric else 0.7 * u + 0.3 * r

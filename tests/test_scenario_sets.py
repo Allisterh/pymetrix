@@ -94,7 +94,7 @@ def test_the_loss_by_hand(three):
 ])
 def test_loss_settings_refused(three, loss, desired, discount, error, words):
     with pytest.raises(error, match=words):
-        three.with_loss(loss, desired, discount)
+        three.with_loss(loss, desired=desired, discount=discount)
     with pytest.raises(SpecificationError, match="set the loss first"):
         three.losses()
 

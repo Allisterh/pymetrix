@@ -51,6 +51,7 @@ The tasks most readers meet first are at the top:
 - [Estimate a policy effect with treated and comparison groups](../../src/pymetrix/howto/estimate-a-policy-effect-with-treated-and-comparison-groups.md)
 - [Take a multivariate filter's potential output into a QPM forecast round](../../src/pymetrix/howto/take-potential-output-into-a-qpm-round.md) (the `pymetrix-macro` plugin)
 - [Measure central bank communication and use it in a regression](../../src/pymetrix/howto/measure-central-bank-communication.md) (the `pymetrix-text` plugin)
+- [Build a financial conditions index and see what moves growth at risk](../../src/pymetrix/howto/build-a-financial-conditions-index.md)
 
 ## By audience
 
@@ -85,6 +86,7 @@ IRIS or Dynare), **code** (people who work in Python first), **forecasters** (fo
 | 23 | Estimate a policy effect with treated and comparison groups | policy analysts, applied economists | Estimate → Treatment effects → Difference-in-differences… | written |
 | 24 | Take a multivariate filter's potential output into a QPM forecast round (the `pymetrix-macro` plugin) | forecasters, IRIS/Dynare | Model → Template model… | written |
 | 25 | Measure central bank communication and use it in a regression (the `pymetrix-text` plugin) | central bank and policy economists, applied macroeconomists | Text → Load example corpus… | written |
+| 26 | Build a financial conditions index and see what moves growth at risk | financial stability and macroprudential analysts, forecasters | Estimate → Factors → Financial conditions indices… | written |
 
 ## For contributors
 
@@ -93,6 +95,11 @@ lists above; `tests/test_how_do_i.py` checks that it does.
 
 ### Notes on the list
 
+- **Financial conditions indices (26) are added** with growth at risk's fourth phase, for financial stability and
+  macroprudential analysts: indicators grouped by what they measure become one index each (the IMF's partitions, with
+  series that start late filled by EM), the countries' indices a global one, and the indices go into growth at risk on
+  a panel, where each country's lower tail is split into what each index adds. An NFCI-style dynamic factor index and
+  its adjusted form follow in code. Its example datasets are simulated, so the effects it finds are known.
 - **Central bank communication (25) is added** with the text plugin's second phase, for central bank and policy
   economists: statements become dated measures (dictionary tone, topic shares from a topic model, conceptual
   complexity), the measures become monthly series beside the economy's, and the series go into an equation and a

@@ -12,7 +12,7 @@ scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is o
 
 > **Status: development build (0.1.0a31, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause).
 > Reviews, bug reports, validation cases and course material are welcome now; broad code contributions wait until the
-> contribution terms are settled ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
+> project lead opens them; the terms are the DCO sign-off ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
 > works and is tested on Windows and Linux; see [known gaps](docs/known-gaps.md) for what is missing or rough, and
 > the [changelog](CHANGELOG.md).
 
@@ -156,7 +156,7 @@ experimental.
 | [pymetrix-fiscal](packages/pymetrix-fiscal/README.md) | Debt sustainability analysis and cyclically adjusted balances | PyPI 0.1.0a4, in `[all]` |
 | [pymetrix-ha](packages/pymetrix-ha/README.md) | Heterogeneous-agent models (Krusell-Smith, HANK) by sequence-jacobian | PyPI 0.1.0a1, `[ha]`; not in `[all]` (numba) |
 | [pymetrix-text](packages/pymetrix-text/README.md) | Text as data for policy communication: corpora, tf-idf and similarity, dictionary tone, readability and jargon, topic models and conceptual complexity, as dated series | PyPI 0.1.0a1, `[text]`; in `[all]` from 0.1.0a31 |
-| [pymetrix-official-stats](packages/pymetrix-official-stats/README.md) | Official statistics production: a consumer price index and quarterly national accounts, with every step recorded | PyPI 0.1.0a2, `[official-stats]`; not yet in `[all]` |
+| [pymetrix-official-stats](packages/pymetrix-official-stats/README.md) | Official statistics production: a consumer price index and quarterly national accounts, with every step recorded | PyPI 0.1.0a2, `[official-stats]`; in `[all]` from 0.1.0a32 |
 | [pymetrix-psets](packages/pymetrix-psets/README.md) | Series read from a PSETS database, with their vintages | from a clone, with PSETS |
 
 From a clone, `pip install -e packages/pymetrix-<name>` installs one. Each plugin's README says more, and the

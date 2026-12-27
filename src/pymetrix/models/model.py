@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .._api import api
+from .._positional import positional
 from .._serial import to_jsonable
 from .._capture import data_fingerprint
 from .._version import __version__
@@ -31,6 +32,10 @@ _ZERO = Num(0.0)
 
 @dataclass(frozen=True)
 class ModelEquation:
+    """One of a model's equations as it is solved (``Model.model_equations``): its ``name``, the variable it determines
+    (``dependent``), its ``residual`` (an expression that is zero when the equation holds, with the parameters' values
+    substituted) and whether it is ``stochastic`` (has a shock) or an identity."""
+
     name: str
     dependent: str  # the variable it determines (was target)
     residual: Expr  # zero when the equation holds; parameters already substituted
@@ -45,12 +50,17 @@ class ModelEquation:
 
 @dataclass(frozen=True)
 class Block:
+    """A block of a model's solution order (``Model.blocks``): its ``variables``, and whether they are solved together
+    (``simultaneous``: they depend on one another in the same period) or one after another."""
+
     variables: tuple[str, ...]
     simultaneous: bool
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class Model:
+    maturity: ClassVar[str] = "beta"
     code_positional: ClassVar[int] = 1  # generated code gives the equations by position: Model([...])
     equations: Sequence[Equation | FittedEquation]
     roles: Mapping[str, Role] | None = None
@@ -195,6 +205,7 @@ class Model:
 
         return check_model(self, data, span, shocks, steady, guess, scenario, growth)
 
+    @positional(3)
     @api()
     def missing_inputs(self, data: Dataset, span: tuple[Any, Any], scenario: Scenario | None = None) -> pd.DataFrame:
         """The inputs each equation lacks in each period of ``span``, before solving: a table with one row per period,
@@ -205,6 +216,22 @@ class Model:
         fixed and held variables (whose equations are not solved where they are fixed; a fixed variable without a value
         is reported against its equation), partial fixes (``Scenario(partial=...)``) and free variables."""
         return missing_inputs(self, data, span, scenario)
+
+    @api()
+    def plan(self, data: Dataset, span: tuple[Any, Any], *, scenario: Scenario | None = None,
+             solver: Newton | GaussSeidel | Fallback | PerfectForesight | FirstOrder | None = None) -> Any:
+        """What ``solve`` would do over ``span``, period by period, worked out without solving (a ``ModelPlan``).
+
+        For each period: the equations solved and their unknowns, the variables held and fixed, the free instruments,
+        the equation each hold or fix replaces and the period that equation resumes (``plan.periods``; by spell,
+        ``plan.changes``). ``plan.issues`` are what would make the solve fail that can be found before it, each a
+        ``ModelError`` with its ``code`` and ``details``: missing inputs by variable and period, holds no instrument
+        can meet, a solver that cannot solve for an instrument, leads a period-by-period solver cannot take or the
+        data do not give, and for ``FirstOrder()`` the Blanchard-Kahn conditions (``plan.determinacy``). Nothing is
+        changed: the data, the model and the scenario are as they were. See ``pymetrix.models.model_plan``."""
+        from .model_plan import plan_model
+
+        return plan_model(self, data, span, scenario, solver)
 
     @classmethod
     def from_file(cls, path: str | Path, **options: Any) -> Model:
@@ -329,6 +356,7 @@ class Model:
             eqs.append(replace(e, text=_logs(e.text, targets)))  # parameters, priors and names kept
         return Model(eqs, roles=self.roles, over=self.over, params=self.params)
 
+    @positional(1)
     @api()
     def linearize(self, at: Any = None, shocks: Sequence[str] = (), exogenous: Mapping[str, float] | None = None,
                   guess: Mapping[str, float] | None = None) -> Any:
@@ -452,6 +480,7 @@ class Model:
             out[e.name] = series[np.isfinite(series.to_numpy())]
         return out
 
+    @positional(3)
     @api()
     def solve(
         self,
@@ -470,6 +499,8 @@ class Model:
         error_scale: Mapping[Any, float] | None = None,
         workers: int | None = None,
         ordering: str = "joint",
+        *,
+        innovations: Any = None,
     ) -> Solution:
         """Solve over ``span`` under ``scenario``. With ``draws``, a stochastic simulation as well: the deterministic
         solution with that many draws (``Solution.simulation``; ``quantiles``, ``mean``, ``sd``, ``fan``). A
@@ -500,7 +531,24 @@ class Model:
         recursive equation once, in order, and iterates only within the simultaneous blocks, each with the solver given
         (``Newton``, ``GaussSeidel`` or a ``Fallback``, block by block); see ``pymetrix.models.ordering``. The same
         solution, with far fewer evaluations for a model that is mostly recursive. ``Solution.convergence`` then
-        reports the blocks iterated on and the recursive equations by period, and the blocks in ``.attrs["blocks"]``."""
+        reports the blocks iterated on and the recursive equations by period, and the blocks in ``.attrs["blocks"]``.
+
+        ``innovations`` (a ``Paths`` of kind ``"innovations"``, as ``Solution.simulation.to_paths()`` gives): the
+        stochastic simulation adds these shocks, draw by draw and period by period, in place of drawing them, so
+        models and scenarios solved with the same ``innovations`` see the same shocks, each draw keeping its ID and
+        status (``Simulations.to_paths``). They are additive (an equation's add factor, or a first-order solution's
+        shock), not imposed values. ``draws``, ``seed``, ``errors``, ``shock_sd``, ``shock_corr``, ``coefficients``
+        and ``error_scale`` say how to draw innovations and are refused with them; a ``seed`` left at its default
+        is ignored, as nothing is drawn. Innovations may run past the span: only its periods are used, and the
+        provenance records them. See
+        ``pymetrix.models.innovations``."""
+        if innovations is not None:
+            from .innovations import check_options
+
+            draws = check_options(innovations, draws=draws, seed=seed, errors=errors, shock_sd=shock_sd,
+                                  shock_corr=shock_corr, coefficients=coefficients, error_scale=error_scale,
+                                  regimes=regimes, over=self.over, solver=solver)
+            seed = None
         if ordering not in ("joint", "blocks"):
             raise SpecificationError(f"ordering is 'joint' or 'blocks', not {ordering!r}")
         if ordering == "blocks" and (regimes or self.links or isinstance(solver, (FirstOrder, PerfectForesight))):
@@ -542,7 +590,7 @@ class Model:
         solver = solver or Newton()
         scenario = scenario or Scenario(name="baseline")
         if draws:  # what a stochastic simulation can do, said before solving
-            if int(draws) < 2:
+            if int(draws) < 2 and innovations is None:
                 raise SpecificationError("draws is the number of simulations: at least 2")
             if not sample and errors not in ("normal", "bootstrap"):
                 raise SpecificationError("errors is 'normal' or 'bootstrap', or a DataFrame of residuals to resample")
@@ -558,10 +606,11 @@ class Model:
         from . import stochastic
 
         if isinstance(solver, FirstOrder):
-            sims = stochastic.first_order(base.model, base, int(draws), shock_sd, seed, shock_corr=shock_corr)
+            sims = stochastic.first_order(base.model, base, int(draws), shock_sd, seed, shock_corr=shock_corr,
+                                          innovations=innovations)
         else:
             sims = stochastic.backward(self, data, span, scenario, solver, base, int(draws), seed, errors, shock_sd, coefficients,
-                                       error_scale, workers)
+                                       error_scale, workers, innovations)
         return with_simulation(base, sims)
 
     def _solve(self, data: Dataset, span: tuple[Any, Any] | None, scenario: Scenario, solver: Any, regimes: Any = None,
@@ -572,9 +621,9 @@ class Model:
             raise ModelError("give the simulation span, e.g. span=('2025Q1', '2030Q4')")
         if isinstance(solver, FirstOrder):
             steady = self.steady_state(growth=solver.growth)
-            return self.linearize(steady, shocks=self.exogenous).solve().solve(data, span, scenario)
+            return _provided(self.linearize(steady, shocks=self.exogenous).solve().solve(data, span, scenario), solver)
         if self.has_leads and not isinstance(solver, PerfectForesight):
-            raise ModelError("the model has leads (x[+1]); use solver=PerfectForesight() or FirstOrder()")
+            raise leads_error(self, solver)
         if isinstance(solver, PerfectForesight):
             from .perfect_foresight import simulate_stacked, simulate_with_surprises
 
@@ -583,6 +632,31 @@ class Model:
             return simulate_stacked(self, data, span, scenario, solver, regimes)
         # without leads nothing is expected, so whether a shock is anticipated makes no difference
         return _simulate(self, data, span, scenario, solver, ordering)
+
+
+def _provided(sol: Any, solver: Any) -> Any:
+    """A solution the DSGE layer's plugin computed (``FirstOrder``), its ``Provenance.backend`` naming that plugin and
+    its version (``{"name": "pymetrix-macro", "version": ..., "wraps": "FirstOrder()"}``), beside pymetrix's own
+    ``package_version``; a backend the plugin recorded itself is kept."""
+    from dataclasses import replace
+
+    from ._layer import provider
+    from .solvers import describe
+
+    prov, plugin = getattr(sol, "provenance", None), provider()
+    if prov is None or plugin is None or getattr(prov, "backend", None):
+        return sol
+    object.__setattr__(sol, "provenance", replace(prov, backend={**plugin, "wraps": describe(solver)}))
+    return sol
+
+
+def leads_error(model: Model, solver: Any) -> ModelError:
+    """The refusal, before solving, of a model with leads given a solver that solves period by period."""
+    from .solvers import describe
+
+    leads = sorted({str(n) for e in model.model_equations for n in e.residual.refs() if n.lag > 0})
+    return ModelError(f"the model has leads (x[+1]); use solver=PerfectForesight() or FirstOrder(), not {describe(solver)}",
+                      code="leads_need_forward_solver", details={"solver": describe(solver), "leads": leads})
 
 
 def _residual_sample(errors: Any) -> Any:
@@ -691,8 +765,8 @@ def _solve_entities(model: Model, data: Dataset, span: Any, scenario: Any, solve
             own = base.with_parameters(entity_params[key]) if entity_params and key in entity_params else base
             own_scenario = scenario.get(key) if isinstance(scenario, Mapping) else scenario
             try:
-                solutions[key] = own.solve(data.entity(key, by=over), span, own_scenario, solver, draws,
-                                           None if seed is None else seed + i, errors, shock_sd, coefficients,
+                solutions[key] = own.solve(data.entity(key, by=over), span, own_scenario, solver=solver, draws=draws,
+                                           seed=None if seed is None else seed + i, errors=errors, shock_sd=shock_sd, coefficients=coefficients,
                                            **({"ordering": ordering} if ordering != "joint" else {}))
             except (ModelError, SpecificationError) as exc:
                 raise ModelError(f"{over} {key}: {exc}") from exc
@@ -750,6 +824,7 @@ def missing_inputs(model: Model, data: Dataset, span: Any, scenario: Scenario | 
     return frame
 
 
+# public as pymetrix.extension.model_path (provisional: may change in a minor version)
 def _path(value: Any, periods: pd.PeriodIndex) -> np.ndarray:
     """A value given for a span's periods (a number, a {period: value} mapping or a series) as an array, NaN where not given."""
     if value is None:
@@ -918,6 +993,17 @@ class _PeriodSystem:
         f = evaluate(self.eqs[i].residual, self.resolve) - self.adjust[i][self.pos]
         return float(f), float(evaluate(self.own_diff[i], self.resolve)), self.own_index[i]
 
+    def missing_refs(self) -> list[tuple[str, Name]]:
+        """The inputs this period lacks, each with its equation, in the equations' order."""
+        out = []
+        for e in self.eqs:
+            for n in sorted(e.residual.refs(), key=lambda r: (r.id, r.lag)):
+                if n.lag == 0 and n.id in self.uidx:
+                    continue
+                if not np.isfinite(self.resolve(n.id, n.lag)):
+                    out.append((e.name, n))
+        return out
+
     def missing_inputs(self) -> list[str]:
         out = set()
         for e in self.eqs:
@@ -992,8 +1078,12 @@ def _simulate(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, 
 
     blocks = ordering == "blocks"
     positions = np.flatnonzero(rows)
-    record = _Convergence(len(positions), detailed=blocks or uses_options(solver), blocks=blocks)
-    name = describe(solver) if record.detailed else ""
+    _refuse_before_solving(model, prep, sc, solver, positions)
+    from .solvers import primary
+
+    name = describe(solver)
+    record = _Convergence(len(positions), detailed=blocks or uses_options(solver), blocks=blocks,
+                          requested=describe(primary(solver)))
     total = 0
     with blas_threads():  # one period's Jacobian is small: BLAS's threads cost more than they save (pymetrix.threads)
         for t, pos in enumerate(positions):
@@ -1001,8 +1091,10 @@ def _simulate(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, 
             system.at(int(pos))
             gaps = system.missing_inputs()
             if gaps:
-                record.failed(t, 0, None, None)
-                raise _with_convergence(ModelError(f"{full[pos]}: missing values for {gaps}"), record, full[positions])
+                record.failed(t, 0, None, None, solver=name)
+                missing = _missing_error(model, system, full[pos], gaps)
+                record.reason[t] = missing.code
+                raise _with_convergence(missing, record, full[positions])
             plan = blocks_at(int(pos), system) if blocks else None
             started = time.perf_counter()
             try:
@@ -1010,7 +1102,9 @@ def _simulate(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, 
             except ModelError as exc:
                 record.seconds[t] = time.perf_counter() - started
                 record.failed(t, getattr(exc, "iterations", None), *(getattr(exc, "last", None) or system.last_residuals()),
-                              system.report, plan)
+                              system.report, plan, solver=name)
+                _annotate(exc, record, t, full[pos], name, _held_at(prep, sc, int(pos)), model)
+                record.reason[t] = str(getattr(exc, "code", "model_error"))
                 raise _with_convergence(exc, record, full[positions])
             record.seconds[t] = time.perf_counter() - started
             record.solved(t, iterations, *(plan.final if plan is not None else system.final_residuals(x)),
@@ -1031,9 +1125,11 @@ class _Convergence:
     solver that solved it and the Jacobians evaluated; ``blocks``: also the blocks iterated on and the recursive
     equations solved once (``ordering="blocks"``). ``seconds``: each period's solve, timed by ``time.perf_counter``
     around the solver's call (building the period's system is not in it), kept in the table's ``.attrs["seconds"]``,
-    one a row, not as a column."""
+    one a row, not as a column. ``requested``: the solver asked for first (a Fallback's first); each period's
+    ``reason`` is the code that made it leave that solver (a Fallback's first failure) or fail, and the attempts of a
+    Fallback that needed more than one solver are kept in ``.attrs["attempts"]``, by period."""
 
-    def __init__(self, periods: int, detailed: bool = False, blocks: bool = False) -> None:
+    def __init__(self, periods: int, detailed: bool = False, blocks: bool = False, requested: str = "") -> None:
         self.iterations = np.zeros(periods, dtype=np.int64)
         self.known = np.ones(periods, dtype=bool)  # whether the iterations are known (a solver's error may not say)
         self.residual = np.full(periods, np.nan)
@@ -1042,6 +1138,10 @@ class _Convergence:
         self.detailed, self.blocks = detailed, blocks
         self.test: list[str] = [""] * periods
         self.solver: list[str] = [""] * periods
+        self.fallback = np.zeros(periods, dtype=bool)
+        self.requested = requested
+        self.reason: list[str] = [""] * periods
+        self.attempts: dict[int, list[dict[str, Any]]] = {}
         self.jacobians = np.zeros(periods, dtype=np.int64)
         self.simultaneous = np.zeros(periods, dtype=np.int64)
         self.recursive = np.zeros(periods, dtype=np.int64)
@@ -1052,6 +1152,10 @@ class _Convergence:
         report = report or {}
         self.test[t] = str(report.get("test", ""))
         self.solver[t] = str(report.get("solver", ""))
+        self.fallback[t] = bool(report.get("fallback", False))
+        self.reason[t] = str(report.get("reason") or "")
+        if report.get("attempts"):
+            self.attempts[t] = [dict(a) for a in report["attempts"]]
         self.jacobians[t] = int(report.get("jacobians", 0))
         if plan is not None:
             self.simultaneous[t], self.recursive[t] = plan.simultaneous, plan.recursive
@@ -1063,36 +1167,232 @@ class _Convergence:
         self.done = t + 1
 
     def failed(self, t: int, iterations: int | None, residual: float | None, equation: str | None,
-               report: Mapping[str, Any] | None = None, plan: Any = None) -> None:
+               report: Mapping[str, Any] | None = None, plan: Any = None, solver: str = "") -> None:
         self.known[t] = iterations is not None
         self.iterations[t] = iterations or 0
         self.residual[t] = np.nan if residual is None else residual
         self.equation[t] = equation or ""
-        self._details(t, {k: v for k, v in (report or {}).items() if k != "solver"}, plan)
+        self._details(t, {**{k: v for k, v in (report or {}).items() if k != "solver"}, "solver": solver}, plan)
         self.done = t + 1
 
     def frame(self, periods: pd.PeriodIndex) -> pd.DataFrame:
         n = self.done
         iterations = pd.array(self.iterations[:n], dtype="Int64")
         iterations[~self.known[:n]] = pd.NA
-        out = convergence_frame(periods[:n], iterations, self.residual[:n], self.equation[:n], self.converged[:n])
+        out = convergence_frame(periods[:n], iterations, self.residual[:n], self.equation[:n], self.converged[:n],
+                                self.solver[:n], self.fallback[:n], requested=self.requested, reason=self.reason[:n])
         if self.detailed:
             out["test"] = self.test[:n]
-            out["solver"] = self.solver[:n]
             out["jacobians"] = pd.array(self.jacobians[:n], dtype="Int64")
         if self.blocks:
             out["blocks"] = pd.array(self.simultaneous[:n], dtype="Int64")
             out["recursive"] = pd.array(self.recursive[:n], dtype="Int64")
         out.attrs["seconds"] = [float(v) for v in self.seconds[:n]]  # metadata: the columns are as without it
+        if any(t < n for t in self.attempts):  # a Fallback's attempts before the solver that solved (or none did)
+            out.attrs["attempts"] = {str(periods[t]): a for t, a in sorted(self.attempts.items()) if t < n}
         return out
 
 
-def convergence_frame(periods: pd.PeriodIndex, iterations: Any, residual: Any, equation: Sequence[str], converged: Any) -> pd.DataFrame:
+# Solution.convergence's standard columns, in order, whatever the solver; options add theirs after them
+CONVERGENCE_COLUMNS = ("iterations", "residual", "equation", "converged", "status", "solver", "fallback")
+# and right after them, in every table made since: the solver asked for (a Fallback's first) and the reason code the
+# period left it or failed ("" when the solver asked for solved it; NA in a table that did not record it)
+REASON_COLUMNS = ("requested", "reason")
+CONVERGENCE_STATUS = ("converged", "solved", "failed", "unknown")
+
+
+def convergence_frame(periods: pd.PeriodIndex, iterations: Any, residual: Any, equation: Sequence[str], converged: Any,
+                      solver: Any = "", fallback: Any = False, *, requested: Any = None, reason: Any = "") -> pd.DataFrame:
     """``Solution.convergence``: by period, the solver's iterations, the largest absolute residual at the end and the
-    equation it belongs to, and whether the period converged."""
+    equation it belongs to (the worst), whether the period converged, its ``status``, the ``solver`` that solved it
+    and whether a ``Fallback`` needed a solver after its first (``fallback``); then the solver asked for (``requested``,
+    by default ``solver``) and the reason code the period left it or failed (``reason``, "" when it did not). The
+    status is ``converged`` only where the period converged and its residual is known; ``failed`` where it did not
+    converge; ``unknown`` otherwise, so that a missing diagnostic never reads as success."""
     index = pd.PeriodIndex(periods, name=periods.name or "time")
-    return pd.DataFrame({"iterations": pd.array(iterations, dtype="Int64"), "residual": np.asarray(residual, dtype=float),
-                         "equation": list(equation), "converged": np.asarray(converged, dtype=bool)}, index=index)
+    n = len(index)
+    residual = np.asarray(residual, dtype=float).reshape(-1) if n else np.zeros(0)
+    converged = np.asarray(converged, dtype=bool).reshape(-1) if n else np.zeros(0, dtype=bool)
+    solvers = [solver] * n if isinstance(solver, str) else list(solver)
+    fallbacks = np.broadcast_to(np.asarray(fallback, dtype=bool), (n,))
+    asked = solvers if requested is None else [requested] * n if isinstance(requested, str) else list(requested)
+    reasons = [reason] * n if isinstance(reason, str) else [str(r or "") for r in reason]
+    status = _status(converged, residual, np.ones(n, dtype=bool))
+    reasons = [r or ("model_error" if s == "failed" else "") for r, s in zip(reasons, status)]  # failed, no code given
+    return pd.DataFrame({"iterations": pd.array(iterations, dtype="Int64"), "residual": residual,
+                         "equation": list(equation), "converged": converged, "status": status, "solver": solvers,
+                         "fallback": fallbacks.copy(), "requested": asked, "reason": reasons}, index=index)
+
+
+def solved_frame(periods: pd.PeriodIndex, solver: str = "FirstOrder()") -> pd.DataFrame:
+    """``Solution.convergence`` of a solution found without iterating (a first-order solution, which passed the
+    Blanchard-Kahn check to exist): each period ``solved``, with no iterations and no residual, as no equation was
+    evaluated at the solution."""
+    index = pd.PeriodIndex(periods, name=periods.name or "time")
+    n = len(index)
+    return pd.DataFrame({"iterations": pd.array([0] * n, dtype="Int64"), "residual": np.full(n, np.nan),
+                         "equation": [""] * n, "converged": np.ones(n, dtype=bool), "status": ["solved"] * n,
+                         "solver": [solver] * n, "fallback": np.zeros(n, dtype=bool), "requested": [solver] * n,
+                         "reason": [""] * n}, index=index)
+
+
+def _status(converged: np.ndarray, residual: np.ndarray, reported: np.ndarray) -> list[str]:
+    """Each period's status: converged (said so, with a finite residual), failed (said not), or unknown."""
+    return ["converged" if c and r and np.isfinite(x) else "failed" if r and not c else "unknown"
+            for c, x, r in zip(converged, residual, reported)]
+
+
+def standard_convergence(table: pd.DataFrame | None) -> pd.DataFrame | None:
+    """A convergence table with the standard columns (``CONVERGENCE_COLUMNS``), whatever made it: a solution saved
+    before they were added, or a plugin's solver that reports less, followed by ``REASON_COLUMNS``. What a table does
+    not say is ``unknown`` (``status``), NA (``iterations``, ``fallback``, ``reason``) or empty (``solver``,
+    ``equation``, ``requested``), never success. None stays None."""
+    if table is None:
+        return None
+    out = table.copy()
+    n = len(out)
+    reported = np.asarray(out["converged"], dtype=bool) if "converged" in out else np.zeros(n, dtype=bool)
+    if "converged" not in out:
+        out["converged"] = pd.array([pd.NA] * n, dtype="boolean")
+    if "residual" not in out:
+        out["residual"] = np.full(n, np.nan)
+    if "iterations" not in out:
+        out["iterations"] = pd.array([pd.NA] * n, dtype="Int64")
+    if "equation" not in out:
+        out["equation"] = [""] * n
+    if "status" not in out:
+        known = np.ones(n, dtype=bool) if "converged" in table else np.zeros(n, dtype=bool)
+        out["status"] = _status(reported, np.asarray(out["residual"], dtype=float), known)
+    if "solver" not in out:
+        out["solver"] = [""] * n
+    if "fallback" not in out:
+        out["fallback"] = pd.array([pd.NA] * n, dtype="boolean")
+    if "requested" not in out:
+        out["requested"] = [""] * n
+    if "reason" not in out:
+        out["reason"] = pd.array([pd.NA] * n, dtype="string")
+    standard = (*CONVERGENCE_COLUMNS, *REASON_COLUMNS)
+    rest = [c for c in out.columns if c not in standard]
+    return out[[*standard, *rest]]
+
+
+def _missing_error(model: Model, system: _PeriodSystem, period: Any, gaps: list[str]) -> ModelError:
+    """The error of a period whose equations lack inputs: ``missing_input``, by variable and period."""
+    refs = system.missing_refs()
+    first_eq, first = refs[0] if refs else ("", Name(gaps[0].split("[")[0], 0))
+    role = "exogenous" if first.id in model.exogenous else "lagged" if first.lag < 0 else "endogenous"
+    return ModelError(f"{period}: missing values for {gaps}", code="missing_input",
+                      details={"variable": first.id, "period": str(period), "periods": [str(period)],
+                               "equation": first_eq, "input": str(first), "role": role, "inputs": list(gaps),
+                               "variables": sorted({n.id for _, n in refs})})
+
+
+def _held_at(prep: _Prepared, sc: Scenario, pos: int) -> dict[str, str]:
+    """The variables held in row ``pos`` (their equations solved for an instrument instead), each with its free
+    instrument, as the scenario pairs them in order ("" when they are not paired one for one)."""
+    eqs, unknowns, _ = prep.at(pos)
+    solved = set(unknowns)
+    held = [e.dependent for e in eqs if e.dependent not in solved]
+    pairs = dict(zip(sc.hold, sc.free)) if len(sc.hold) == len(sc.free) else {}
+    return {v: pairs.get(v, "") for v in held}
+
+
+def unmatched_holds(eqs: Sequence[ModelEquation], unknowns: Sequence[str], held: Mapping[str, str]) -> list[str]:
+    """The held variables whose equations no unknown can be solved from: a maximum matching of the equations to the
+    unknowns that appear in them in the current period leaves them (or their instruments) out, so no solver can meet
+    the hold. Empty when every equation can be paired with an unknown of its own."""
+    if not held:
+        return []
+    names = set(unknowns)
+    incidence = [sorted({n.id for n in e.residual.refs() if n.lag == 0 and n.id in names}) for e in eqs]
+    owner: dict[str, int] = {}
+
+    def augment(i: int, seen: set[str]) -> bool:
+        for u in incidence[i]:
+            if u in seen:
+                continue
+            seen.add(u)
+            if u not in owner or augment(owner[u], seen):
+                owner[u] = i
+                return True
+        return False
+
+    order = sorted(range(len(eqs)), key=lambda i: eqs[i].dependent in held)  # the held equations last: they are the ones left
+    unpaired = [i for i in order if not augment(i, set())]
+    out = [eqs[i].dependent for i in unpaired if eqs[i].dependent in held]
+    free = {u for u in unknowns if u not in owner}  # instruments nothing could be solved for
+    out += [v for v, f in held.items() if f in free and v not in out]
+    if unpaired and not out:  # an unpaired equation of its own: every hold is in doubt, the first named
+        out = [next(iter(held))]
+    return out
+
+
+def _can_hold(solver: Any) -> bool:
+    """Whether a period-by-period solver can solve for a free instrument (Gauss-Seidel cannot; a Fallback can if any
+    of its solvers can; a plugin's solver is let try)."""
+    if isinstance(solver, GaussSeidel):
+        return False
+    if isinstance(solver, Fallback):
+        return any(_can_hold(s) for s in solver.solvers)
+    return True
+
+
+def hold_issues(model: Model, prep: _Prepared, sc: Scenario, solver: Any, positions: np.ndarray) -> list[ModelError]:
+    """What makes a period-by-period solve with holds fail before it starts: a solver that cannot solve for a free
+    instrument, and holds no instrument can meet (``infeasible_hold``, structural), by variable and the first period."""
+    from .solvers import describe
+
+    out: list[ModelError] = []
+    seen: dict[int, list[str]] = {}
+    reported: set[str] = set()
+    for pos in positions:
+        held = _held_at(prep, sc, int(pos))
+        if not held:
+            continue
+        if not _can_hold(solver) and not any(e.code == "solver_cannot_hold" for e in out):
+            out.append(ModelError(f"Gauss-Seidel ({describe(solver)}) cannot solve for a free instrument ({', '.join(held)} "
+                                  f"held from {prep.full[pos]}); use Newton, or a Fallback that includes it",
+                                  code="solver_cannot_hold", details={"solver": describe(solver), "holds": list(held),
+                                                                      "period": str(prep.full[pos])}))
+        k = -1 if prep.layout is None else int(prep.layout[pos])
+        if k not in seen:
+            eqs, unknowns, _ = prep.at(int(pos))
+            seen[k] = unmatched_holds(eqs, unknowns, held)
+        for v in seen[k]:
+            if v in reported:
+                continue
+            reported.add(v)
+            equation = next(e.name for e in model.model_equations if e.dependent == v)
+            out.append(ModelError(f"{prep.full[pos]}: {v!r} cannot be held: its instrument {held[v] or '(none)'!r} does not "
+                                  f"enter the equations solved in that period", code="infeasible_hold",
+                                  details={"variable": v, "instrument": held[v], "period": str(prep.full[pos]),
+                                           "equation": equation, "reason": "structural"}))
+    return out
+
+
+def _refuse_before_solving(model: Model, prep: _Prepared, sc: Scenario, solver: Any, positions: np.ndarray) -> None:
+    issues = hold_issues(model, prep, sc, solver, positions)
+    if issues:
+        raise issues[0]
+
+
+def _annotate(exc: ModelError, record: _Convergence, t: int, period: Any, solver: str, held: Mapping[str, str],
+              model: Model) -> None:
+    """A solver's error, given the period, the residual and equation it stopped at, and the solver; when that equation
+    is a held variable's, it is that hold that could not be met (``infeasible_hold``, the solver's code kept)."""
+    details = getattr(exc, "details", None)
+    if not isinstance(details, dict):
+        return
+    iterations = record.iterations[t] if record.known[t] else None
+    residual = float(record.residual[t])
+    details.update({"period": str(period), "iterations": None if iterations is None else int(iterations),
+                    "residual": residual if np.isfinite(residual) else None, "equation": record.equation[t],
+                    "solver": solver, "fallback": bool(record.fallback[t])})
+    dependent = next((e.dependent for e in model.model_equations if e.name == record.equation[t]), None)
+    if dependent in held and exc.code != "solver_cannot_hold":
+        details.update({"variable": dependent, "instrument": held[dependent], "reason": "no_solution",
+                        "solver_code": exc.code})
+        exc.code = "infeasible_hold"
 
 
 def _with_convergence(exc: Exception, record: _Convergence, periods: pd.PeriodIndex) -> Exception:
@@ -1123,10 +1423,12 @@ def _solution(model: Model, data: Dataset, sc: Scenario, solver: Any, prep: _Pre
                     convergence=convergence)
 
 
+# public as pymetrix.extension.prepare_model (provisional: may change in a minor version)
 def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, lenient: bool = False) -> _Prepared:
     """The simulation set up; ``lenient``: a fixed or held variable without values is left so (for ``missing_inputs``)."""
-    if sc.hold_sd or sc.free_sd or sc.ranges:
-        raise ModelError("soft holds (hold_sd=), ranges (hold_lower=, hold_upper=) and least-norm free shocks (free_sd=) need a first-order solution: "
+    if sc.hold_sd or sc.free_sd or sc.ranges or sc.free_for:
+        raise ModelError("soft holds (hold_sd=), ranges (hold_lower=, hold_upper=), least-norm free shocks (free_sd=) and free "
+                         "shocks by held variable (free_for=) need a first-order solution: "
                          "solve with solver=FirstOrder(), or linearize().solve() first")
     t = data.time_axis
     assert t is not None
@@ -1141,7 +1443,10 @@ def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, l
     endo, exo = model.endogenous, model.exogenous
     missing = [v for v in exo if v not in frame.columns and v not in sc.free]
     if missing:
-        raise ModelError(f"exogenous variable(s) {missing} are not in the data")
+        periods = [str(p) for p in pd.period_range(start, end, freq=idx.freq)]
+        raise ModelError(f"exogenous variable(s) {missing} are not in the data", code="missing_input",
+                         details={"variable": missing[0], "variables": missing, "period": periods[0], "periods": periods,
+                                  "role": "exogenous"})
     innovations = getattr(model, "_innovations", {})
     for v in (*endo, *sc.free):
         if v not in frame.columns:
@@ -1156,7 +1461,9 @@ def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, l
     def check(names, allowed, what):
         bad = [v for v in names if v not in allowed]
         if bad:
-            raise ModelError(f"{what}: {bad} are not {'exogenous' if allowed is exo else 'endogenous'} in this model")
+            role = "exogenous" if allowed is exo else "endogenous"
+            raise ModelError(f"{what}: {bad} are not {role} in this model", code="unknown_name",
+                             details={"field": what.rstrip("="), "names": bad, "role": role})
 
     check(sc.set, exo, "set=")
     check(sc.shift, exo, "shift=")
@@ -1179,10 +1486,15 @@ def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, l
             continue
         arrays[v][rows] = np.where(np.isfinite(p), p, arrays[v][rows])
         if not np.all(np.isfinite(arrays[v][rows])) and not lenient:
-            raise ModelError(f"{v!r} is fixed or targeted but has no value in some simulation periods")
+            gaps = [str(q) for q in periods[~np.isfinite(arrays[v][rows])]]
+            raise ModelError(f"{v!r} is fixed or targeted but has no value in some simulation periods", code="missing_input",
+                             details={"variable": v, "period": gaps[0], "periods": gaps,
+                                      "role": "held" if v in sc.hold else "fixed",
+                                      "equation": next((e.name for e in model.model_equations if e.dependent == v), "")})
     if any(v in sc.hold for v in active) and len(sc.free) != len(sc.hold):
         raise ModelError(f"{len(sc.hold)} held variables but {len(sc.free)} free variables: with partial holds each hold= "
-                         "is paired with one free= variable, in order")
+                         "is paired with one free= variable, in order", code="hold_pairing",
+                         details={"holds": list(sc.hold), "free": list(sc.free)})
     names = {e.name for e in model.model_equations}
     unknown_adjust = set(sc.adjust) - names
     if unknown_adjust:
@@ -1197,7 +1509,8 @@ def _prepare(model: Model, data: Dataset, span: tuple[Any, Any], sc: Scenario, l
         frees = [f for h, f in zip(sc.hold, sc.free) if h in held] if active else list(sc.free)
         unknowns = [e.dependent for e in eqs if e.dependent not in held] + frees
         if len(unknowns) != len(eqs):
-            raise ModelError(f"{len(eqs)} equations but {len(unknowns)} unknowns; each hold= needs one free= variable")
+            raise ModelError(f"{len(eqs)} equations but {len(unknowns)} unknowns; each hold= needs one free= variable",
+                             code="hold_pairing", details={"holds": list(sc.hold), "free": list(sc.free)})
         adjust = []
         for e in eqs:
             a = np.zeros(len(full))
@@ -1237,6 +1550,10 @@ def with_simulation(base: Solution, sims: Any) -> Solution:
     """``base`` with a stochastic simulation's draws, and how they were made in its provenance."""
     from dataclasses import replace
 
+    if getattr(sims, "centre", "absent") is None:  # the deterministic solution the draws are spread around
+        names = [n for n in sims.names if n in base.frame.columns]
+        if len(names) == len(sims.names) and all(p in base.frame.index for p in sims.periods):
+            sims = replace(sims, centre=base.frame.loc[sims.periods, names].to_numpy(float))
     if base.provenance is None:
         return replace(base, simulation=sims)
     method = base.provenance.method

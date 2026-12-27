@@ -26,6 +26,7 @@ import pandas as pd
 
 from ..errors import SpecificationError
 from ..forms import Widget
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -38,6 +39,7 @@ _TUNING = {"huber": 1.345, "bisquare": 4.685}
 _MAD_NORMAL = 0.6744897501960817  # the standard normal's 75% quantile: MAD / this estimates sigma under normal errors
 
 
+@positional()
 @dataclass(frozen=True)
 class RobustLS:
     """Robust regression (M-estimation): Huber's norm or Tukey's bisquare, the scale estimated by the MAD.

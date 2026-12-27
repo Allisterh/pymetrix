@@ -123,19 +123,42 @@ def drivers(rows: pd.DataFrame, previous: pd.Series, exchange: str = "average", 
     """The engine's drivers for the years ``rows`` (canonical columns, in percent), with ``previous`` the year before
     the first (its ``fx_share``, ``short_term_share`` and ``exchange_rate``). Missing optional columns take the
     layout's defaults, each noted in ``notes``."""
+    columns: dict[str, np.ndarray] = {}
+    partial: dict[str, list[str]] = {}
+    for name in rows.columns:
+        if rows[name].notna().all():
+            columns[name] = rows[name].to_numpy(dtype=float)
+        elif rows[name].notna().any():
+            partial[name] = [str(p) for p, v in rows[name].items() if pd.isna(v)]
+    return drivers_from_arrays(columns, previous, exchange, notes, years=(rows.index[0], rows.index[-1]),
+                               interest=interest_columns(rows), partial=partial)
+
+
+def drivers_from_arrays(columns: dict[str, np.ndarray], previous: pd.Series, exchange: str = "average",
+                        notes: list[str] | None = None, *, years: tuple[Any, Any] = ("", ""), interest: str = "",
+                        partial: dict[str, list[str]] | None = None) -> Drivers:
+    """The engine's drivers from the layout's columns as arrays in percent, years on the last axis (a leading axis of
+    draws broadcasts): what ``drivers`` does for one frame, and ``DSA.simulate`` for many draws at once. ``interest``
+    is ``"effective"`` or ``"split"`` (``interest_columns``; found from the columns when empty); ``partial`` names
+    columns given for some years only, refused when used."""
     notes = notes if notes is not None else []
-    n = len(rows)
+    partial = partial or {}
+    shape = np.broadcast_shapes(*(np.shape(v) for v in columns.values())) if columns else (0,)
+    n = shape[-1]
 
     def col(name: str, default: float | None, scale: float = 100.0) -> np.ndarray:
-        if name in rows.columns and rows[name].notna().all():
-            return rows[name].to_numpy(dtype=float) / scale
-        if name in rows.columns and rows[name].notna().any():
-            missing = [str(p) for p, v in rows[name].items() if pd.isna(v)]
-            raise DataError(f"{name} is missing in {', '.join(missing)}: give it for every year, or for none")
+        if name in columns:
+            return np.asarray(columns[name], dtype=float) / scale
+        if name in partial:
+            raise DataError(f"{name} is missing in {', '.join(partial[name])}: give it for every year, or for none")
         if default is None:
-            raise SpecificationError(f"{name} is needed ({COLUMNS[name][0]}, {COLUMNS[name][1]}) for {rows.index[0]} to {rows.index[-1]}")
+            raise SpecificationError(f"{name} is needed ({COLUMNS[name][0]}, {COLUMNS[name][1]}) for {years[0]} to {years[1]}")
         notes.append(f"{name}: not given, {default * scale:g} used")
         return np.full(n, default)
+
+    def lagged(first: float, values: np.ndarray) -> np.ndarray:
+        head = np.broadcast_to(np.asarray(first, dtype=float), values.shape[:-1])[..., None]
+        return np.concatenate([head, values[..., :-1]], axis=-1)
 
     g, pi = col("growth", None), col("inflation", None)
     pb = col("primary_balance", None)
@@ -146,29 +169,30 @@ def drivers(rows: pd.DataFrame, previous: pd.Series, exchange: str = "average", 
     amort = col("amortisation", 0.0)
     pif = col("foreign_inflation", 0.0)
     # the exchange rate: its depreciation, and the average over the end-of-year rate
-    if "depreciation" in rows.columns and rows["depreciation"].notna().all():
-        eps = rows["depreciation"].to_numpy(dtype=float) / 100
+    if "depreciation" in columns:
+        eps = np.asarray(columns["depreciation"], dtype=float) / 100
         eop = None
-    elif "exchange_rate" in rows.columns and rows["exchange_rate"].notna().all():
-        eop = rows["exchange_rate"].to_numpy(dtype=float)
+    elif "exchange_rate" in columns:
+        eop = np.asarray(columns["exchange_rate"], dtype=float)
         before = previous.get("exchange_rate", np.nan)
         if pd.isna(before):
-            raise DataError(f"the exchange rate of {previous.name} is needed for the depreciation in {rows.index[0]}")
-        eps = eop / np.concatenate([[float(before)], eop[:-1]]) - 1
+            raise DataError(f"the exchange rate of {previous.name} is needed for the depreciation in {years[0]}")
+        eps = eop / lagged(float(before), eop) - 1
     else:
         if (alpha > 0).any() or float(previous.get("fx_share", 0) or 0) > 0:
             notes.append("exchange rate: not given, held constant (no depreciation)")
         eps, eop = np.zeros(n), None
-    if exchange == "average" and eop is not None and "exchange_rate_avg" in rows.columns and rows["exchange_rate_avg"].notna().all():
-        a = rows["exchange_rate_avg"].to_numpy(dtype=float) / eop
-    elif exchange == "average" and "average_to_end" in rows.columns and rows["average_to_end"].notna().all():
-        a = rows["average_to_end"].to_numpy(dtype=float)
+    if exchange == "average" and eop is not None and "exchange_rate_avg" in columns:
+        a = np.asarray(columns["exchange_rate_avg"], dtype=float) / eop
+    elif exchange == "average" and "average_to_end" in columns:
+        a = np.asarray(columns["average_to_end"], dtype=float)
     else:
         a = np.ones(n)
     alpha0 = float(previous.get("fx_share", 0.0)) / 100 if pd.notna(previous.get("fx_share", np.nan)) else 0.0
     short0 = float(previous.get("short_term_share", 0.0)) / 100 if pd.notna(previous.get("short_term_share", np.nan)) else 0.0
-    alpha_lag = np.concatenate([[alpha0], alpha[:-1]])
-    if interest_columns(rows) == "effective":
+    alpha_lag = lagged(alpha0, np.broadcast_to(alpha, np.broadcast_shapes(np.shape(alpha), np.shape(eps))))
+    mode = interest or ("effective" if "interest" in columns else "split")
+    if mode == "effective":
         j, i_nv = effective_rates(alpha_lag, eps, a, interest=col("interest", None))
     else:
         j, i_nv = effective_rates(alpha_lag, eps, a, domestic=col("interest_domestic", None), foreign=col("interest_foreign", None))

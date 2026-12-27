@@ -1,0 +1,816 @@
+{
+ "1.24": {
+  "provisional": [
+   "EViewsBinary",
+   "EViewsBrackets",
+   "EViewsCall",
+   "EViewsCoefficient",
+   "EViewsExpressionError",
+   "EViewsName",
+   "EViewsNegative",
+   "EViewsNumber",
+   "MCMC_TARGET",
+   "ModelLayer",
+   "RICCATI_TOL",
+   "VARArrays",
+   "VAREstimate",
+   "at_optimum",
+   "compiled_kalman_available",
+   "compiled_kalman_kernels",
+   "conversion_for",
+   "described_name",
+   "dialog_assignments",
+   "dialog_bounds",
+   "dialog_missing",
+   "dialog_model",
+   "dialog_model_fields",
+   "dialog_names",
+   "dialog_prior_specs",
+   "dialog_priors",
+   "dialog_regime_problems",
+   "dialog_span",
+   "dialog_values",
+   "eviews_blank_comments",
+   "eviews_statements",
+   "fast_derivatives",
+   "fast_static",
+   "figure_notes",
+   "fingerprint",
+   "fit_provenance",
+   "fitted_title",
+   "in_full",
+   "mcmc_adapted",
+   "mcmc_autocovariance",
+   "mcmc_chain",
+   "mcmc_proposal_factor",
+   "mcmc_sparsity",
+   "model_path",
+   "model_record",
+   "names_in",
+   "notation_given",
+   "parse_eviews_expression",
+   "plan_path",
+   "plan_periods",
+   "plan_state_of",
+   "prepare_model",
+   "provenance_view",
+   "records_forecast",
+   "regimes_within",
+   "render_eviews_expression",
+   "run_in_processes",
+   "run_scenarios",
+   "scenario_guarded",
+   "seed_sequence",
+   "solve_plan",
+   "stochastic_errors",
+   "stochastic_fitted",
+   "stochastic_garch",
+   "stochastic_rng",
+   "title_chars",
+   "var_lag_matrices",
+   "var_ma",
+   "walk_eviews_expression"
+  ],
+  "supported": {
+   "AIUseNote": [
+    "name",
+    "lines"
+   ],
+   "Actor": [
+    "kind=",
+    "name=",
+    "via="
+   ],
+   "AppInterface": [
+    "_session",
+    "_selected",
+    "_open_dialog",
+    "_run",
+    "_status",
+    "_listeners=",
+    "_open_demo=",
+    "_closed="
+   ],
+   "AppPanel": [
+    "title",
+    "create",
+    "area=",
+    "label="
+   ],
+   "BALANCING_CRITERIA": "value",
+   "Catalogue": [],
+   "CatalogueDescription": [
+    "scheme",
+    "code",
+    "title=",
+    "units=",
+    "frequency=",
+    "source=",
+    "licence=",
+    "last_updated=",
+    "start=",
+    "end=",
+    "seasonal_adjustment=",
+    "notes=",
+    "kind=",
+    "vintages="
+   ],
+   "CatalogueFacet": [
+    "name",
+    "label",
+    "values="
+   ],
+   "CatalogueNode": [
+    "key",
+    "label",
+    "kind=",
+    "code=",
+    "notes=",
+    "info="
+   ],
+   "CataloguePage": [
+    "items=",
+    "page=",
+    "size=",
+    "total="
+   ],
+   "ColumnSummary": [
+    "name",
+    "type",
+    "min=",
+    "max=",
+    "nulls=",
+    "partition="
+   ],
+   "Command": [],
+   "DYNARE_COMMANDS_NOTE": "value",
+   "DYNARE_COMMANDS_TITLE": "value",
+   "DYNARE_SCHEDULE_NOTE": "value",
+   "Diagnostic": [
+    "line",
+    "column",
+    "message",
+    "severity=",
+    "length="
+   ],
+   "EXPRESSION_DISTRIBUTIONS": "value",
+   "EXPRESSION_EXPANDING": "value",
+   "EXPRESSION_FUNCTIONS": "value",
+   "EXPRESSION_MOVING": "value",
+   "ExampleDataset": [
+    "name",
+    "description",
+    "path"
+   ],
+   "Fields": [
+    "cls",
+    "fields"
+   ],
+   "MCPPolicy": [
+    "root=",
+    "allow_code=",
+    "allow_writes=",
+    "allow_network="
+   ],
+   "MODEL_PARTS": "value",
+   "MenuLayout": [
+    "top",
+    "entries=",
+    "label="
+   ],
+   "POLICY_RULES": "value",
+   "PROVISIONAL": "value",
+   "ParquetScan": [
+    "path",
+    "bytes",
+    "rows",
+    "row_groups",
+    "files",
+    "columns=",
+    "axes=",
+    "partitioning=",
+    "notes="
+   ],
+   "PluginInfo": [
+    "name",
+    "version",
+    "api=",
+    "requires=",
+    "license=",
+    "maintainer=",
+    "description=",
+    "install="
+   ],
+   "RealTimeRun": [
+    "variable=",
+    "gap=",
+    "reestimate="
+   ],
+   "Ref": [
+    "name"
+   ],
+   "ReportNote": [
+    "name",
+    "heading",
+    "note"
+   ],
+   "ReportTemplate": [
+    "name",
+    "description",
+    "sections",
+    "provenance=",
+    "version="
+   ],
+   "STABLE": "value",
+   "SUPPORTED": "value",
+   "SessionEvent": [
+    "kind",
+    "session",
+    "records=",
+    "code=",
+    "path=",
+    "during=",
+    "detail=",
+    "time=",
+    "actor="
+   ],
+   "SessionObserver": [
+    "name",
+    "handle",
+    "records="
+   ],
+   "Simulations": [
+    "values",
+    "names",
+    "periods",
+    "info=",
+    "errors=",
+    "error_names=",
+    "*",
+    "draw_ids=",
+    "status=",
+    "units=",
+    "centre=",
+    "weights="
+   ],
+   "SourceCheck": [
+    "syntax",
+    "diagnostics",
+    "symbols",
+    "equations",
+    "max_lead=",
+    "max_lag=",
+    "constraints="
+   ],
+   "Symbol": [
+    "name",
+    "role",
+    "value=",
+    "description=",
+    "line=",
+    "used=",
+    "estimation="
+   ],
+   "Template": [
+    "name",
+    "model",
+    "shocks",
+    "shock_sd",
+    "measurement=",
+    "guess=",
+    "description=",
+    "labels=",
+    "shock_corr=",
+    "regimes=",
+    "growth=",
+    "estimated=",
+    "sources="
+   ],
+   "TimeVaryingSystem": [
+    "d",
+    "Z",
+    "H",
+    "c",
+    "T",
+    "RQR",
+    "a0",
+    "P0",
+    "A",
+    "n"
+   ],
+   "Translation": [
+    "script",
+    "report",
+    "program=",
+    "ops=",
+    "functions=",
+    "objects=",
+    "arguments=",
+    "sources=",
+    "script_lines="
+   ],
+   "TranslationOutcome": [
+    "statement",
+    "status",
+    "reason=",
+    "ops=",
+    "file=",
+    "kind=",
+    "children=",
+    "orelse=",
+    "else_outcome=",
+    "closer="
+   ],
+   "TranslationPanelSpec": [
+    "language",
+    "translations",
+    "dialog",
+    "menu",
+    "what",
+    "noun=",
+    "prefix="
+   ],
+   "TranslationReport": [
+    "rows",
+    "program=",
+    "language="
+   ],
+   "ViewSection": "type alias",
+   "Widget": [
+    "kind",
+    "source=",
+    "help=",
+    "label=",
+    "depends_on=",
+    "multiple=",
+    "show_if=",
+    "group=",
+    "min=",
+    "max=",
+    "step=",
+    "advanced=",
+    "exclude=",
+    "empty=",
+    "ordered=",
+    "columns=",
+    "required=",
+    "lines="
+   ],
+   "Workspace": [
+    "key",
+    "title",
+    "menus",
+    "docks",
+    "tools",
+    "tip"
+   ],
+   "add_help_topic": [
+    "id",
+    "title",
+    "text",
+    "references=",
+    "see_also="
+   ],
+   "api": [
+    "id=",
+    "version=",
+    "show=",
+    "as_dataset=",
+    "secrets=",
+    "positional="
+   ],
+   "as_span": [
+    "span"
+   ],
+   "blas_threads": [],
+   "build_mcp_server": [
+    "session=",
+    "policy=",
+    "*",
+    "session_of=",
+    "run=",
+    "call="
+   ],
+   "call_migration": [
+    "call_id",
+    "from_version"
+   ],
+   "capture": [],
+   "catalogue_page": [
+    "items",
+    "page=",
+    "size=",
+    "total="
+   ],
+   "check_cancelled": [],
+   "check_eviews": [
+    "text"
+   ],
+   "command": [
+    "menu",
+    "id="
+   ],
+   "compile_expressions": [
+    "exprs",
+    "coefs="
+   ],
+   "complement": [
+    "x"
+   ],
+   "conversion_matrix": [
+    "low",
+    "high",
+    "conversion"
+   ],
+   "corr_pairs": [
+    "shocks"
+   ],
+   "correlation_matrix": [
+    "shocks",
+    "shock_corr"
+   ],
+   "decompose_solution": [
+    "sol",
+    "levels",
+    "start=",
+    "regimes="
+   ],
+   "decomposition_provenance": [
+    "result",
+    "base",
+    "seed=",
+    "**method"
+   ],
+   "derived_provenance": [
+    "base",
+    "**method"
+   ],
+   "dynamic_quantile": [
+    "hits",
+    "quantile",
+    "level=",
+    "lags="
+   ],
+   "eviews_data_functions": "value",
+   "eviews_expression": [
+    "expr",
+    "params=",
+    "rename="
+   ],
+   "eviews_functions": "value",
+   "eviews_names": [
+    "names"
+   ],
+   "expression_signature": [
+    "fn"
+   ],
+   "fast_enabled": [],
+   "fast_functions": [
+    "model",
+    "equations="
+   ],
+   "fast_parameter_values": [
+    "model",
+    "fns"
+   ],
+   "figure_views": [
+    "make"
+   ],
+   "frame_table": [
+    "frame",
+    "title=",
+    "notes="
+   ],
+   "from_latex": [
+    "text"
+   ],
+   "holiday_dates": [
+    "holidays",
+    "start=",
+    "end="
+   ],
+   "input_provenance": [
+    "spec",
+    "method",
+    "*",
+    "wraps=",
+    "seed=",
+    "converged=",
+    "resolved=",
+    "caught=",
+    "base="
+   ],
+   "is_confidential": [
+    "obj"
+   ],
+   "json_schema": [
+    "obj"
+   ],
+   "kupiec": [
+    "hits",
+    "level="
+   ],
+   "line_and_column": [
+    "text",
+    "offset"
+   ],
+   "make_call": [
+    "call_id",
+    "receiver=",
+    "*",
+    "output=",
+    "recorded_by=",
+    "**arguments"
+   ],
+   "maturity": [
+    "tier"
+   ],
+   "menu_label": [
+    "menu"
+   ],
+   "method_call": [
+    "cls",
+    "method",
+    "receiver",
+    "*",
+    "output=",
+    "recorded_by=",
+    "**arguments"
+   ],
+   "migration": [
+    "command_id",
+    "from_version"
+   ],
+   "model_file_exists": [
+    "path"
+   ],
+   "next_trading_days": [
+    "last",
+    "horizon",
+    "observed",
+    "holidays="
+   ],
+   "normalise_correlations": [
+    "shocks",
+    "shock_corr"
+   ],
+   "notation_expression": [
+    "e",
+    "style=",
+    "values=",
+    "digits=",
+    "symbols=",
+    "parameters="
+   ],
+   "numerical_hessian": [
+    "f",
+    "x"
+   ],
+   "numerical_jacobian": [
+    "f",
+    "x"
+   ],
+   "on_trading_calendar": [
+    "x",
+    "holidays="
+   ],
+   "open_archive": [
+    "file",
+    "label="
+   ],
+   "parquet_fingerprint": [
+    "path"
+   ],
+   "path_decomposition": [
+    "T",
+    "c",
+    "R",
+    "X",
+    "e",
+    "index",
+    "variables",
+    "observed",
+    "shocks",
+    "constant",
+    "title",
+    "factor=",
+    "start="
+   ],
+   "plugin_context": [
+    "info"
+   ],
+   "point_estimate": [
+    "names",
+    "values",
+    "cov=",
+    "aliases="
+   ],
+   "positional": [
+    "n="
+   ],
+   "prior_text": [
+    "prior"
+   ],
+   "random_number_generator": [
+    "seed=",
+    "name="
+   ],
+   "read_model_file": [
+    "path"
+   ],
+   "read_selected": [
+    "path",
+    "columns=",
+    "where=",
+    "span=",
+    "**kw"
+   ],
+   "refuse_outside_read": [
+    "what"
+   ],
+   "register": [
+    "group",
+    "obj=",
+    "*",
+    "name=",
+    "label=",
+    "kind=",
+    "requires=",
+    "preset=",
+    "plugin="
+   ],
+   "register_catalogue": [
+    "scheme",
+    "cat"
+   ],
+   "register_reader": [
+    "key",
+    "fn",
+    "connector="
+   ],
+   "register_real_time": [
+    "cls",
+    "refilter",
+    "hold=",
+    "*",
+    "describe=",
+    "held=",
+    "reestimates=",
+    "name=",
+    "plugin=",
+    "inputs="
+   ],
+   "register_view": [
+    "cls",
+    "fn=",
+    "*",
+    "plugin="
+   ],
+   "register_writing_call": [
+    "call_id",
+    "destination="
+   ],
+   "renamed_arguments": [
+    "**renames"
+   ],
+   "renamed_call": [
+    "call_id",
+    "from_version",
+    "**renames"
+   ],
+   "renamed_fields": [
+    "command_id",
+    "from_version",
+    "**renames"
+   ],
+   "report_progress": [
+    "fraction=",
+    "message="
+   ],
+   "require": [
+    "module"
+   ],
+   "safe_eval": [
+    "expr",
+    "values",
+    "functions=",
+    "*",
+    "conditions=",
+    "columns="
+   ],
+   "scan_parquet": [
+    "path"
+   ],
+   "seasonal_apply": [
+    "data",
+    "names",
+    "method",
+    "derived="
+   ],
+   "seasonal_components": [
+    "data",
+    "name",
+    "method",
+    "notes="
+   ],
+   "seasonal_method": [
+    "name=",
+    "**settings"
+   ],
+   "seasonal_methods": [],
+   "seasonally_adjust": [
+    "series",
+    "method=",
+    "notes="
+   ],
+   "shock_covariance": [
+    "shocks",
+    "sd",
+    "shock_corr"
+   ],
+   "shock_factor": [
+    "shocks",
+    "sd",
+    "shock_corr"
+   ],
+   "short_name": [
+    "code"
+   ],
+   "sniff_data_file": [
+    "source",
+    "rows="
+   ],
+   "solve_balancing": [
+    "criterion",
+    "constraints",
+    "initial",
+    "*",
+    "weights=",
+    "fixed=",
+    "tolerance=",
+    "covariance=",
+    "bounds="
+   ],
+   "stochastic_first_order": [
+    "sol",
+    "base",
+    "draws",
+    "shock_sd",
+    "seed",
+    "rules=",
+    "shock_corr=",
+    "*",
+    "innovations="
+   ],
+   "stochastic_observables": [
+    "measurement",
+    "solution",
+    "sims",
+    "data=",
+    "noise="
+   ],
+   "stochastic_posterior": [
+    "post",
+    "span",
+    "scenario",
+    "data",
+    "tunes",
+    "draws",
+    "shocks",
+    "seed",
+    "occbin=",
+    "regimes=",
+    "measurement_errors="
+   ],
+   "table_rows": [
+    "text",
+    "width"
+   ],
+   "trading_calendar": [
+    "index",
+    "holidays="
+   ],
+   "translation_panel": [
+    "spec"
+   ],
+   "view_sections": [
+    "obj"
+   ],
+   "views_frame": [
+    "self",
+    "view="
+   ],
+   "weekdays_only": [
+    "index"
+   ],
+   "with_simulation": [
+    "base",
+    "sims"
+   ],
+   "withhold_row_labels": [
+    "texts",
+    "data"
+   ]
+  }
+ }
+}

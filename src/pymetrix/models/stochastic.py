@@ -47,7 +47,7 @@ The result is the deterministic ``Solution`` with its draws (``Solution.simulati
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -72,8 +72,73 @@ class Simulations:
     names: tuple[str, ...]
     periods: pd.PeriodIndex
     info: Mapping[str, Any] = field(default_factory=dict)
-    errors: np.ndarray | None = None  # the errors drawn (a backward-looking model): draws x periods x equations
-    error_names: tuple[str, ...] = ()  # the equations of ``errors``' last axis
+    errors: np.ndarray | None = None  # the innovations added: draws x periods x equations (or a first-order solution's shocks)
+    error_names: tuple[str, ...] = ()  # the equations (or shocks) of ``errors``' last axis
+    draw_ids: tuple[str, ...] = field(default=(), kw_only=True)  # each draw's ID: given with the innovations, or from the seed
+    status: tuple[str, ...] = field(default=(), kw_only=True)  # each draw's: "ok", or "failed" (kept in place, values missing)
+    units: Mapping[str, str] = field(default_factory=dict, kw_only=True)  # {variable, equation or shock: units}
+    centre: np.ndarray | None = field(default=None, kw_only=True)  # the deterministic solution (periods x variables)
+    weights: np.ndarray | None = field(default=None, kw_only=True)  # each draw's weight, summing to one (None: equal)
+
+    def __post_init__(self) -> None:
+        d = int(np.shape(self.values)[0])
+        if not self.draw_ids:
+            object.__setattr__(self, "draw_ids", draw_ids(self.info.get("seed") if self.info else None, d))
+        if not self.status:
+            failed = np.all(~np.isfinite(np.asarray(self.values, dtype=float).reshape(d, -1)), axis=1) if d else []
+            object.__setattr__(self, "status", tuple("failed" if f else "ok" for f in failed))
+        if self.weights is not None:
+            from .._weighted import checked_weights
+
+            object.__setattr__(self, "weights", checked_weights(self.weights, d))
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Draws pickled before they had IDs get IDs from their seed, and a status from their values."""
+        self.__dict__.update({"draw_ids": (), "status": (), "units": {}, "centre": None, "weights": None, **state})
+        self.__post_init__()
+
+    @property
+    def failed(self) -> tuple[str, ...]:
+        """The IDs of the draws that could not be solved (kept in place, their values missing)."""
+        return tuple(d for d, v in zip(_ids(self), _status(self)) if v == "failed")
+
+    def to_paths(self, of: str = "innovations") -> Any:
+        """The draws as a ``Paths``, each keeping its ID and status. ``of="innovations"`` (default): the innovations
+        each draw added (an equation's add factor, in its left-hand side's units, or a first-order solution's shocks),
+        ``kind="innovations"``, to replay in this or another model with ``Model.solve(..., innovations=...)``.
+        ``of="variables"``: the simulated variables, around the deterministic solution, to compare with another
+        scenario's draws by ID (``Paths.difference``)."""
+        from ..paths import Paths
+
+        info = dict(self.info or {})
+        ids, status, units = _ids(self), _status(self), dict(getattr(self, "units", None) or {})
+        if of == "innovations":
+            if self.errors is None or not self.error_names:
+                raise SpecificationError("this simulation kept no innovations (a posterior or Occbin draw): solve with "
+                                         "draws=... or innovations=... for them")
+            E = np.asarray(self.errors, dtype=float)
+            values = np.concatenate([E[:, :, j] for j in range(E.shape[2])], axis=1)
+            names = tuple(self.error_names)
+            return Paths(values, names, self.periods, np.zeros(values.shape[1]), info.get("seed"), (),
+                         "stochastic simulation (innovations)", draw_ids=ids, status=status, kind="innovations",
+                         units={k: v for k, v in units.items() if k in names}, weights=_weights(self))
+        if of != "variables":
+            raise SpecificationError(f"of is 'innovations' or 'variables', not {of!r}")
+        V = np.asarray(self.values, dtype=float)
+        values = np.concatenate([V[:, :, j] for j in range(V.shape[2])], axis=1)
+        centre = getattr(self, "centre", None)
+        if centre is None:
+            from .._weighted import weighted_mean
+
+            ok = np.array([v == "ok" for v in status], dtype=bool)
+            w = _weights(self)
+            point = weighted_mean(values[ok], None if w is None else w[ok]) if ok.any() else np.full(values.shape[1], np.nan)
+        else:
+            point = np.concatenate([np.asarray(centre, dtype=float)[:, j] for j in range(V.shape[2])])
+        names = tuple(self.names)
+        return Paths(values, names, self.periods, point, info.get("seed"), (), "stochastic simulation", draw_ids=ids,
+                     status=status, kind="values", units={k: v for k, v in units.items() if k in names},
+                     weights=_weights(self))
 
     def __getitem__(self, name: str) -> pd.DataFrame:
         """One variable's draws: periods by draws."""
@@ -91,6 +156,40 @@ class Simulations:
         return pd.DataFrame(self.errors[:, :, j].T, index=self.periods, columns=pd.RangeIndex(self.errors.shape[0], name="draw"))
 
 
+def draw_ids(seed: Any, draws: int) -> tuple[str, ...]:
+    """IDs for ``draws`` new draws, made from the seed.
+
+    They read ``s<seed>.<n>`` (``s1.17``: draw 17 with seed 1), so two simulations with other seeds cannot be paired by
+    mistake; without a seed, a random tag stands in for it."""
+    if seed is None:
+        import secrets
+
+        tag = "r" + secrets.token_hex(3)
+    else:
+        tag = "s" + "_".join(str(seed).replace(" ", "").strip("[]()").split(","))
+    return tuple(f"{tag}.{i + 1}" for i in range(int(draws)))
+
+
+def _ids(sims: Any) -> tuple[str, ...]:
+    """A simulation's draw IDs (made from its seed for one saved before they were kept)."""
+    got = tuple(getattr(sims, "draw_ids", ()) or ())
+    return got or draw_ids((sims.info or {}).get("seed"), np.shape(sims.values)[0])
+
+
+def _weights(sims: Any) -> np.ndarray | None:
+    """A simulation's draw weights (None: equal, and for one saved before weights were kept)."""
+    return getattr(sims, "weights", None)
+
+
+def _status(sims: Any) -> tuple[str, ...]:
+    got = tuple(getattr(sims, "status", ()) or ())
+    if got:
+        return got
+    d = np.shape(sims.values)[0]
+    return tuple("failed" if f else "ok" for f in np.all(~np.isfinite(np.reshape(sims.values, (d, -1))), axis=1))
+
+
+# public as pymetrix.extension.stochastic_rng (provisional: may change in a minor version)
 def _rng(seed: int | None) -> np.random.Generator:
     """The random generator a stochastic simulation draws with, from its seed."""
     return make_rng(seed)
@@ -101,19 +200,13 @@ def _rng(seed: int | None) -> np.random.Generator:
 
 
 def first_order(sol: Any, base: Any, draws: int, shock_sd: Mapping[str, float] | None, seed: int | None,
-                rules: Any = None, shock_corr: Mapping[Any, float] | None = None) -> Simulations:
+                rules: Any = None, shock_corr: Mapping[Any, float] | None = None, *, innovations: Any = None) -> Simulations:
     """Draws around ``base`` (``sol.solve``'s deterministic Solution): shocks unanticipated in each period of its span,
-    normal with standard deviations ``shock_sd`` and correlations ``shock_corr`` (``{(a, b): r}``); ``rules``: each
-    period's ``(P, Q)`` when they change with known-date regimes."""
+    normal with standard deviations ``shock_sd`` and correlations ``shock_corr`` (``{(a, b): r}``), or the shocks
+    ``innovations`` gives (a ``Paths`` of kind ``"innovations"``, by shock; shocks it leaves out are zero); ``rules``:
+    each period's ``(P, Q)`` when they change with known-date regimes."""
     from .covariance import normalise, shock_factor
     shocks = list(sol.shocks)
-    unknown = sorted(set(shock_sd or {}) - set(shocks))
-    if unknown:
-        raise SpecificationError(f"shock_sd names {', '.join(unknown)}, which are not shocks of this solution ({', '.join(shocks)})")
-    sd = np.array([float((shock_sd or {}).get(s, 0.0)) for s in shocks])
-    if not np.any(sd > 0):
-        raise SpecificationError("a stochastic simulation of a first-order solution needs the shocks' standard deviations: "
-                                 f"shock_sd={{{', '.join(repr(s) + ': ...' for s in shocks[:3])}}}")
     if base.scenario is not None and (base.scenario.hold or base.scenario.ranges):
         raise SpecificationError("targets (exogenize and endogenize) with a stochastic simulation are not supported for "
                                  "first-order solutions: simulate without targets, or use a backward-looking model")
@@ -122,27 +215,80 @@ def first_order(sol: Any, base: Any, draws: int, shock_sd: Mapping[str, float] |
     observed = list(sol.model.observed)
     variables = list(sol.variables)
     where = [variables.index(v) for v in observed]
-    factor = shock_factor(shocks, sd, shock_corr)  # None: independent shocks, drawn as they always were
-    rng = _rng(seed)
+    factor = sd = None
+    if innovations is None:
+        unknown = sorted(set(shock_sd or {}) - set(shocks))
+        if unknown:
+            raise SpecificationError(f"shock_sd names {', '.join(unknown)}, which are not shocks of this solution ({', '.join(shocks)})")
+        sd = np.array([float((shock_sd or {}).get(s, 0.0)) for s in shocks])
+        if not np.any(sd > 0):
+            raise SpecificationError("a stochastic simulation of a first-order solution needs the shocks' standard deviations: "
+                                     f"shock_sd={{{', '.join(repr(s) + ': ...' for s in shocks[:3])}}}")
+        factor = shock_factor(shocks, sd, shock_corr)  # None: independent shocks, drawn as they always were
+        rng = _rng(seed)
+        E = np.empty((draws, len(periods), len(shocks)))
+    else:
+        from .innovations import supplied
+
+        E = supplied(innovations, shocks, periods, "shocks of this solution")
+        draws = E.shape[0]
     x = np.zeros((draws, len(variables)))
     dev = np.empty((draws, len(periods), len(observed)))
     for t in range(len(periods)):
         P, Q = (sol.P, sol.Q) if rules is None else rules[t]
-        z = rng.standard_normal((draws, len(shocks)))
-        x = x @ P.T + (z * sd if factor is None else z @ factor.T) @ Q.T
+        if innovations is None:
+            z = rng.standard_normal((draws, len(shocks)))
+            E[:, t] = z * sd if factor is None else z @ factor.T
+        x = x @ P.T + E[:, t] @ Q.T
         dev[:, t] = x[:, where]
     levels = base.frame.loc[periods, observed].to_numpy(float)
-    info = {"method": "first-order solution: unanticipated shocks in each period", "draws": int(draws), "seed": seed,
-            "shock_sd": {s: float(v) for s, v in zip(shocks, sd) if v > 0}, "failed": 0}
-    if factor is not None:
-        info["shock_corr"] = {f"{a},{b}": r for (a, b), r in normalise(shocks, shock_corr).items() if r != 0}
-    return Simulations(levels[None, :, :] + dev, tuple(observed), periods, info)
+    units = _units(getattr(base, "variables", None), {**{v: v for v in observed}, **{s: s for s in shocks}})
+    if innovations is None:
+        info = {"method": "first-order solution: unanticipated shocks in each period", "draws": int(draws), "seed": seed,
+                "shock_sd": {s: float(v) for s, v in zip(shocks, sd) if v > 0}, "failed": 0}
+        if factor is not None:
+            info["shock_corr"] = {f"{a},{b}": r for (a, b), r in normalise(shocks, shock_corr).items() if r != 0}
+        ids: tuple[str, ...] = ()
+    else:
+        from .innovations import described
+
+        info = {"method": "first-order solution: the shocks supplied, unanticipated in each period", "draws": int(draws),
+                "seed": None, "failed": 0, **described(innovations, periods)}
+        ids = innovations.draw_ids
+        units.update(innovations.units)
+    values = levels[None, :, :] + dev
+    status = ("ok",) * int(draws)
+    if innovations is not None:
+        from .innovations import failed_before
+
+        before = failed_before(innovations)
+        if before.all():
+            raise ModelError("every draw of the innovations failed before: there is nothing to solve",
+                             code="draws_failed", details={"draws": int(draws), "failed": int(draws),
+                                                           "draw_ids": list(ids[:20]), "innovations": True})
+        values[before] = np.nan
+        status = tuple("failed" if b else "ok" for b in before)
+        info["failed"] = int(before.sum())
+    return Simulations(values, tuple(observed), periods, info, E, tuple(shocks), draw_ids=ids,
+                       status=status, units=units, weights=None if innovations is None else innovations.weights)
+
+
+def _units(variables: Any, names: Mapping[str, str]) -> dict[str, str]:
+    """``{name: units}`` for each name (an equation or shock) from its variable's units in the data, where it has some."""
+    out = {}
+    for name, var in names.items():
+        found = (variables or {}).get(var) if isinstance(variables, Mapping) else None
+        units = str(getattr(found, "units", "") or "")
+        if units:
+            out[name] = units
+    return out
 
 
 # ---------------------------------------------------------------------------------------------
 # backward-looking models: errors as add factors, all draws solved together
 
 
+# public as pymetrix.extension.stochastic_fitted (provisional: may change in a minor version)
 def _fitted(model: Any) -> dict[str, Any]:
     """The model's fitted equations, by equation name."""
     from ..estimation import FittedEquation
@@ -150,6 +296,7 @@ def _fitted(model: Any) -> dict[str, Any]:
     return {item.equation.label: item for item in model.equations if isinstance(item, FittedEquation)}
 
 
+# public as pymetrix.extension.stochastic_garch (provisional: may change in a minor version)
 def _garch(fit: Any) -> bool:
     """Whether a fitted equation has a GARCH variance."""
     return getattr(fit.equation, "variance", None) is not None
@@ -188,6 +335,7 @@ def _weighted(fit: Any, frame: pd.DataFrame | None, periods: pd.PeriodIndex | No
     return est, sim
 
 
+# public as pymetrix.extension.stochastic_errors (provisional: may change in a minor version)
 def _errors(model: Any, names: list[str], periods: int, draws: int, kind: str, shock_sd: Mapping[str, float] | None,
             rng: np.random.Generator, frame: pd.DataFrame | None = None,
             span: pd.PeriodIndex | None = None) -> tuple[np.ndarray, dict[str, Any], list[str]]:
@@ -507,8 +655,10 @@ def _coefficient_draws(model: Any, draws: int, rng: np.random.Generator) -> tupl
 
 def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base: Any, draws: int, seed: int | None,
              errors: Any, shock_sd: Mapping[str, float] | None, coefficients: bool,
-             error_scale: Mapping[Any, float] | None = None, workers: int | None = None) -> Simulations:
-    """Draws of a backward-looking model around ``base`` (its deterministic Solution); see the module docstring."""
+             error_scale: Mapping[Any, float] | None = None, workers: int | None = None,
+             innovations: Any = None) -> Simulations:
+    """Draws of a backward-looking model around ``base`` (its deterministic Solution); see the module docstring.
+    ``innovations``: a ``Paths`` of kind ``"innovations"``, by equation, added as they are in place of drawn errors."""
     from .model import _prepare
 
     prep = _prepare(model, data, span, scenario)
@@ -517,7 +667,17 @@ def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base:
     T, D = len(positions), int(draws)
     scales = _scales(error_scale, prep.full[positions])
     eqs = prep.eqs
-    if isinstance(errors, pd.DataFrame):
+    if innovations is not None:
+        from .innovations import described, kept_in_every_period, supplied
+
+        stochastic = list(innovations.names)
+        E = supplied(innovations, [e.name for e in model.model_equations], prep.full[positions], "equations of the model",
+                     fill=False)
+        kept_in_every_period(stochastic, prep, positions)
+        D = E.shape[0]
+        info = {"errors": "supplied innovations", **described(innovations, prep.full[positions])}
+        garch = []
+    elif isinstance(errors, pd.DataFrame):
         if shock_sd:
             raise SpecificationError("shock_sd rescales errors drawn from fitted equations: with a residual sample given, "
                                      "scale its columns before passing it")
@@ -552,12 +712,29 @@ def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base:
             info["workers"] = len(chunks)
     if results is None:
         values, failed, names = _solve_draws(model, data, span, scenario, solver, frame, E, stochastic, drawn, garch)
+    if innovations is not None:  # a draw the innovations mark failed stays failed, its values missing
+        from .innovations import failed_before
+
+        before = failed_before(innovations)
+        failed = failed | before
+        values[before] = np.nan
     if failed.all():
+        tried = innovations.draw_ids if innovations is not None else draw_ids(seed, D)
         raise ModelError("no draw of the stochastic simulation could be solved: check the deterministic solution, and "
-                         "the size of the errors (shock_sd)")
+                         "the size of the errors (shock_sd, or the innovations given)", code="draws_failed",
+                         details={"draws": D, "failed": int(failed.sum()), "draw_ids": list(tried[:20]),
+                                  "innovations": innovations is not None})
     info.update({"method": "backward-looking model: errors as add factors, each draw solved by Newton's method",
-                 "draws": D, "seed": seed, "failed": int(failed.sum())})
-    return Simulations(values, names, prep.full[positions], info, E, tuple(stochastic))
+                 "draws": D, "seed": None if innovations is not None else seed, "failed": int(failed.sum())})
+    dependent = {e.name: e.dependent for e in model.model_equations}
+    units = _units(getattr(data, "variables", None), {**{n: n for n in names},
+                                                      **{n: dependent.get(n, n) for n in stochastic}})
+    if innovations is not None:  # the units the innovations were given in, over the data's
+        units.update(innovations.units)
+    ids = innovations.draw_ids if innovations is not None else draw_ids(seed, D)
+    return Simulations(values, names, prep.full[positions], info, E, tuple(stochastic), draw_ids=ids,
+                       status=tuple("failed" if f else "ok" for f in failed), units=units,
+                       weights=None if innovations is None else innovations.weights)
 
 
 def _solve_draws(model: Any, data: Any, span: Any, scenario: Any, solver: Any, frame: pd.DataFrame, E: np.ndarray,
@@ -703,8 +880,6 @@ def observables(measurement: Any, solution: Any, sims: Simulations, data: Any = 
             values = sims.values.copy()
             for n in shared:
                 values[:, :, sims.names.index(n)] = extra[names.index(n)]
-            from dataclasses import replace
-
             sims = replace(sims, values=values)
     if data is not None and getattr(measurement, "transform_exprs", None):
         observed = list(measurement.observables)
@@ -714,7 +889,7 @@ def observables(measurement: Any, solution: Any, sims: Simulations, data: Any = 
         names += rebuilt
     keep = [n for n in names if n not in sims.names]
     values = np.concatenate([sims.values, np.stack([extra[names.index(n)] for n in keep], axis=2)], axis=2) if keep else sims.values
-    return Simulations(values, (*sims.names, *keep), sims.periods, sims.info)
+    return replace(sims, values=values, names=(*sims.names, *keep), centre=None)  # a centre is the model variables' only
 
 
 def _occbin_draw(fit: Any, model: Any, solution: Any, system: Any, span: Any, scenario: Any, data: Any, shocks: bool,
@@ -730,8 +905,8 @@ def _occbin_draw(fit: Any, model: Any, solution: Any, system: Any, span: Any, sc
     method = fit.provenance.method if fit.provenance else {}
     history = fit.data if data is None else data
     names = list(fit.shock_sd)
-    result = occbin_filter(model, history, system.measurement, dict(system.shock_sd), fit.span if data is None else None,
-                           method.get("filter_start", "auto"), presample=int(method.get("presample", 0) or 0), shocks=names,
+    result = occbin_filter(model, history, measurement=system.measurement, shock_sd=dict(system.shock_sd),
+                           span=fit.span if data is None else None, start=method.get("filter_start", "auto"), presample=int(method.get("presample", 0) or 0), shocks=names,
                            regimes=regimes or None, shock_corr=getattr(system, "shock_corr", None) or None)
     smoothed = Dataset.from_frame(result.smoothed.frame.drop(columns=names))
     path = occbin_solution(model, solution, system.measurement, dict(system.shock_sd), smoothed, span, scenario,
@@ -798,7 +973,7 @@ def posterior(post: Any, span: Any, scenario: Any, data: Any, tunes: Any, draws:
     extra = (*getattr(fit, "ahead", ()), *as_regimes(regimes))
     if tunes and own:
         raise SpecificationError("tunes are not available with regimes")
-    base = fit.forecast(span, scenario, data, tunes, occbin=bool(occbin), regimes=as_regimes(regimes) or None)  # at the posterior mode
+    base = fit.forecast(span, scenario=scenario, data=data, tunes=tunes, occbin=bool(occbin), regimes=as_regimes(regimes) or None)  # at the posterior mode
     rng = _rng(seed)
     samples = post._subsample(int(draws))
     paths: list[np.ndarray] = []

@@ -34,6 +34,8 @@ from ._api import api
 from .aggregation import conversion_matrix
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .constraints import Constraints
@@ -51,6 +53,8 @@ def _names(value: str | Sequence[str]) -> list[str]:
     return [str(v) for v in value]
 
 
+@maturity("beta")
+@positional(4)
 @api("pymetrix:reconcile", positional=("components", "total"))
 def reconcile(data: Dataset, components: str | Sequence[str] | None = None, total: str | None = None, low: Dataset | None = None, *,
               constraints: Constraints | None = None, covariance: Any = None, fixed: str | Sequence[str] = (),
@@ -210,8 +214,9 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
                           info.multipliers, info.smoothness, info.unbounded)
 
 
+@maturity("beta")
 @api("pymetrix:shrinkage_covariance")
-def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, float]:
+def shrinkage_covariance(errors: Any, *, centred: bool = False, weights: Any = None) -> tuple[Any, float]:
     """The covariance of ``errors`` (observations by series: an array or DataFrame) shrunk towards its diagonal, as
     MinT(Shrink) forecast reconciliation uses it (Wickramasuriya, Athanasopoulos and Hyndman, 2019): the off-diagonal
     entries times ``1 - lambda``, the variances kept, with Schafer and Strimmer's (2005) estimate of lambda,
@@ -221,12 +226,27 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
     ``r_ij`` the sample correlations and ``Var(r_ij)`` their estimated sampling variance. ``centred``: False (the
     default, as forecast errors are) takes the errors' second moments about zero; True about their means. Returns the
     covariance (a DataFrame labelled by series for a DataFrame) and lambda. With more series than observations the
-    sample covariance is singular and the shrunk one is not."""
+    sample covariance is singular and the shrunk one is not.
+
+    ``weights``: one per observation, non-negative (scaled to sum to one over the complete observations), as a
+    weighted set of simulated draws has them. The covariance is then the weighted second moment sum_k w_k x_k x_k',
+    and Var(r_ij) the weighted variance of the products z_ki z_kj (with the reliability-weights correction, divided by
+    1 - sum w_k^2) times sum w_k^2. With ``centred=True`` the errors are taken about their weighted mean, the
+    covariance is the reliability-weighted one, sum_k w_k (x_k - m)(x_k - m)' / (1 - sum w_k^2) (``np.cov`` with
+    ``aweights``), and Var(r_ij) = sum w_k^2 [sum_k w_k u_k^2 - (sum_k w_k u_k)^2] / (1 - sum w_k^2)^3 for the
+    products u_k = z_ki z_kj: Schafer and Strimmer's n / (n - 1)^3 factor with n written as 1 / sum w_k^2, Kish's
+    effective number of observations. Either way, equal weights give the unweighted estimate exactly."""
     frame = errors if isinstance(errors, pd.DataFrame) else None
     X = np.asarray(errors, dtype=float)
     if X.ndim != 2 or X.shape[0] < 2:
         raise SpecificationError("errors are observations by series (two dimensions), with two observations or more")
-    X = X[np.all(np.isfinite(X), axis=1)]
+    complete = np.all(np.isfinite(X), axis=1)
+    if weights is not None:
+        wt = np.asarray(weights, dtype=float).ravel()
+        if wt.size != X.shape[0] or not np.all(np.isfinite(wt)) or np.any(wt < 0):
+            raise SpecificationError(f"weights are {X.shape[0]} non-negative numbers, one per observation")
+        return _weighted_shrinkage(X[complete], wt[complete], frame, centred)
+    X = X[complete]
     n = X.shape[0]
     if n < 2:
         raise DataError("the errors have fewer than two complete observations")
@@ -254,6 +274,41 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
     return out, lam
 
 
+def _weighted_shrinkage(X: np.ndarray, w: np.ndarray, frame: pd.DataFrame | None,
+                        centred: bool = False) -> tuple[Any, float]:
+    """``shrinkage_covariance`` with observation weights ``w``, about zero or the weighted mean (see there)."""
+    if len(X) < 2 or np.count_nonzero(w) < 2:
+        raise DataError("the errors have fewer than two complete observations with weight")
+    w = w / w.sum()
+    sw2 = float(np.sum(w**2))  # 1 / n with equal weights
+    if centred:
+        X = X - w @ X
+        S = X.T @ (w[:, None] * X) / (1.0 - sw2)  # the divisor n - 1 with equal weights
+    else:
+        S = X.T @ (w[:, None] * X)
+    sd = np.sqrt(np.diag(S))
+    lam = 1.0
+    if np.count_nonzero(w) > 3 and sw2 < 1:
+        Z = np.divide(X, sd, out=np.zeros_like(X), where=sd > 0)
+        mean_u = Z.T @ (w[:, None] * Z)  # the weighted mean of the products z_ki z_kj
+        second = (Z**2).T @ (w[:, None] * Z**2)
+        if centred:  # n / (n - 1)^3 [sum u^2 - (sum u)^2 / n], with n = 1 / sum w^2
+            var_r = sw2 * (second - mean_u**2) / (1.0 - sw2) ** 3
+            R = mean_u / (1.0 - sw2)  # the correlations
+        else:
+            var_r = (second - mean_u**2) / (1.0 - sw2) * sw2
+            R = mean_u
+        off = ~np.eye(len(sd), dtype=bool)
+        denom = float(np.sum(R[off] ** 2))
+        lam = float(np.clip(np.sum(var_r[off]) / denom, 0.0, 1.0)) if denom > 0 else 1.0
+    out = (1 - lam) * S
+    np.fill_diagonal(out, np.diag(S))
+    if frame is not None:
+        return pd.DataFrame(out, index=frame.columns, columns=frame.columns), lam
+    return out, lam
+
+
+@maturity("beta")
 @api("pymetrix:reconcile_paths", positional=("constraints",))
 def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
                     fixed: str | Sequence[str] = (), weights: Mapping[str, float] | None = None, bounds: Any = None,
@@ -265,14 +320,16 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
 
     The criterion is the same for every draw: ``method`` (built from the paths' point, so proportional criteria do not
     change from draw to draw) or ``covariance``: a matrix, ``{series: ...}`` as for ``reconcile``, ``"sample"`` (the
-    draws' own covariance about the point) or ``"shrink"`` (that covariance shrunk towards its diagonal,
-    ``shrinkage_covariance``: MinT(Shrink), Wickramasuriya, Athanasopoulos and Hyndman, 2019). With a covariance and
+    draws' own covariance about the point, weighted by the paths' ``weights`` when they have them) or ``"shrink"``
+    (that covariance shrunk towards its diagonal, ``shrinkage_covariance``, weighted the same way: MinT(Shrink),
+    Wickramasuriya, Athanasopoulos and Hyndman, 2019). With a covariance and
     draws from ``N(point, covariance)``, each reconciled draw is a draw from the distribution given the constraints
     (Matheron's rule), so their quantiles are the conditional ones. ``fixed`` series keep each draw's own values (a
     total forecast held, say); ``bounds`` and ``smoothness`` as for ``reconcile`` (with bounds, each draw is solved
     on its own: the draws are then projected, not drawn from a truncated distribution). With a covariance, soft rows
     and smoothness are observations with noise, so each draw is conditioned on its own noisy target, drawn with
-    ``seed`` (default the paths' seed), as Matheron's rule needs."""
+    ``seed`` (default the paths' seed), as Matheron's rule needs. Each draw keeps its ID and status; a failed draw
+    (its values missing) is left as it is."""
     from .constraints import Constraints
     from .paths import Paths
 
@@ -297,7 +354,10 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
             raise NotFoundError(f"the fixed series {n!r} is not one of the constrained series")
     m = len(paths.index)
     cols = np.concatenate([np.arange(paths.names.index(n) * m, (paths.names.index(n) + 1) * m) for n in c.names])
-    V = paths.values[:, cols]
+    ok = paths._ok()  # a failed draw keeps its ID and place, its values missing: not reconciled
+    if not ok.any():
+        raise SpecificationError("every draw of these paths failed: there is nothing to reconcile")
+    V = paths.values[ok][:, cols]
     point = paths.point[cols]
     P = pd.DataFrame(point.reshape(len(c.names), m).T, index=c.index, columns=list(c.names))
     label = covariance if isinstance(covariance, str) else None
@@ -307,7 +367,12 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
         if paths.draws < 2:
             raise SpecificationError("a covariance from the draws needs two draws or more")
         E = V - point
-        covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
+        wd = paths._ok_weights()  # the draws' weights (None: equal), over the draws that did not fail
+        if wd is None:
+            covariance = E.T @ E / len(E) if covariance == "sample" else shrinkage_covariance(E)[0]
+        else:
+            wd = wd / wd.sum()
+            covariance = E.T @ (wd[:, None] * E) if covariance == "sample" else shrinkage_covariance(E, weights=wd)[0]
     w = _weights(weights, list(c.names))
     from ._random import generator
 
@@ -315,10 +380,11 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     y, _, info = _solve(c, P, held, method, w, covariance, "the constraints contradict each other", bounds, smoothness, V,
                         rng)
     values = paths.values.copy()
-    values[:, cols] = info.draws
+    values[np.ix_(ok, cols)] = info.draws
     new_point = paths.point.copy()
     new_point[cols] = y
-    used = f"covariance ({label})" if label else ("covariance" if covariance is not None else method)
+    by = ", weighted by the draws' weights" if paths.weights is not None else ""
+    used = f"covariance ({label}{by})" if label else ("covariance" if covariance is not None else method)
     notes = (*paths.notes, f"Reconciled to {len(set(c.groups))} constraint{'s' if len(set(c.groups)) != 1 else ''} by {used}"
              + (f"; {', '.join(held)} held at each draw's values" if held else ""))
     hard = c.hard
@@ -326,7 +392,8 @@ def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMe
     Gh[:, cols] = c.G[hard]
     return Paths(values, paths.names, paths.index, new_point, paths.seed, paths.parameters,
                  f"{paths.source} reconciled" if paths.source else "reconciled", Gh, c.g[hard], notes, paths.provenance,
-                 paths.indicators)
+                 paths.indicators, draw_ids=paths.draw_ids, status=paths.status, kind=paths.kind,
+                 units=paths.units, weights=paths.weights)
 
 
 def _weights(weights: Mapping[str, float] | None, names: Sequence[str]) -> dict[str, float]:
@@ -534,8 +601,39 @@ def _infeasible_bounds(c: Constraints, A: np.ndarray, b: np.ndarray, lower: np.n
             parts.append(f"{who}'s {side} bound {bound:g} {move} by {big:.4g}" + (f" ({when})" if when else ""))
     total = float(down.sum() + up.sum())
     shown = "; ".join(parts[:6]) + (f"; and {len(parts) - 6} more" if len(parts) > 6 else "")
-    return SpecificationError(f"the bounds cannot hold together with the constraints: the least relaxation that lets them "
-                              f"(in total {total:.4g}) moves {shown}")
+    err = SpecificationError(f"the bounds cannot hold together with the constraints: the least relaxation that lets them "
+                             f"(in total {total:.4g}) moves {shown}")
+    err.code = "infeasible_bounds"  # type: ignore[attr-defined]
+    err.details = {"bounds": [{"series": who, "side": side, "bound": bound, "periods": [w for _, w in items],  # type: ignore[attr-defined]
+                               "relaxation": float(sum(a for a, _ in items))}
+                              for (who, side, bound), items in sorted(groups.items(), key=lambda kv: -sum(a for a, _ in kv[1]))],
+                   "relaxation": total}
+    return err
+
+
+def _contradiction(c: Constraints, A: np.ndarray, b: np.ndarray, fixed_at: np.ndarray, p: np.ndarray, held: Sequence[str],
+                   miss: float, why: str, scale: float) -> SpecificationError:
+    """The error for hard rows that no values of the free series can meet: the rows that cannot all hold (the least-squares
+    gaps of the free values, largest first, by group) and the fixed series in them. ``code`` is
+    ``"contradictory_constraints"``; ``details`` has ``rows`` ({label: gap}), ``groups`` and ``fixed`` (the fixed series
+    in those rows)."""
+    free = ~fixed_at
+    target = b - A[:, fixed_at] @ p[fixed_at]
+    x = linalg.lstsq(A[:, free], target)[0] if free.any() else np.zeros(0)
+    gaps = target - A[:, free] @ x
+    hard_labels = [lab for lab, h in zip(c.labels, c.hard, strict=True) if h]
+    hard_groups = [grp for grp, h in zip(c.groups, c.hard, strict=True) if h]
+    off = [i for i in np.argsort(-np.abs(gaps)) if abs(gaps[i]) > 1e-8 * scale]
+    rows = {hard_labels[i]: float(gaps[i]) for i in off}
+    groups = list(dict.fromkeys(hard_groups[i] for i in off))
+    involved = [n for n in held if any(np.any(A[i, c.positions(n)]) for i in off)]
+    shown = "; ".join(f"{hard_labels[i]} (by {abs(gaps[i]):.4g})" for i in off[:4]) + (f"; and {len(off) - 4} more" if len(off) > 4 else "")
+    text = (f"the constraints contradict each other (by up to {miss:.4g}): {why}; the rows that cannot all hold: {shown}"
+            + (f"; fixed series in them: {', '.join(involved)}" if involved else "") + "; correct the data or fix fewer series")
+    err = SpecificationError(text)
+    err.code = "contradictory_constraints"  # type: ignore[attr-defined]
+    err.details = {"rows": rows, "groups": groups, "fixed": involved, "miss": float(miss)}  # type: ignore[attr-defined]
+    return err
 
 
 def _smoothness(smoothness: Any, c: Constraints, held: Sequence[str]) -> dict[str, float]:
@@ -693,7 +791,7 @@ def _solve(c: Constraints, P: pd.DataFrame, held: Sequence[str], method: str, w:
         active[free], mult[free] = sol.active, sol.multipliers
         extras = _Extras(lower, upper, active, mult, lam, spec)
     if miss > 1e-8 * scale:
-        raise SpecificationError(f"the constraints contradict each other (by up to {miss:.4g}): {why}; correct the data or fix fewer series")
+        raise _contradiction(c, A, b, fixed_at, p, held, miss, why, scale)
     y = p.copy()
     y[free] = solved
     if draws is not None:

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -71,6 +72,7 @@ def _available(session: Session, *names: str) -> set[str]:
     return out
 
 
+@positional()
 @command(menu="Data/Surveillance heatmap...")
 @dataclass(frozen=True)
 class MakeSurveillanceHeatmap(Command):
@@ -123,6 +125,9 @@ class MakeSurveillanceHeatmap(Command):
                                                    "a continuous scale")] = ""
     last: Annotated[int, Widget("number", min=0, max=10000, help="show only the last n periods; 0 = all (the normalising still uses "
                                                                  "the whole history)")] = 0
+    max_age: Annotated[int, Widget("number", min=0, max=10000, advanced=True,
+                                   help="leave readings older than this many periods out of the group averages and the composite "
+                                        "(a quarterly figure carried forward, a series that stopped); 0 = keep them all")] = 0
     clusters: Annotated[str, Widget("object", source="KMeansClusters", help="k-means clusters of the dates, drawn as a band above them")] = ""
     regime_series: Annotated[str, Widget("text", help="series drawn as bands above the dates, e.g. a recession dummy")] = ""
     more_data: Annotated[str, Widget("object", source="Dataset", help="a dataset of another frequency (quarterly beside monthly)")] = ""
@@ -219,14 +224,15 @@ class MakeSurveillanceHeatmap(Command):
         better = _names(self.higher_is_better)
         groups = _groups(self.groups)
         return SurveillanceSpec(
-            tuple(names), self.normalise, window=self.window or None,
+            tuple(names), normalise=self.normalise, window=self.window or None,
             reference=_span(self.reference_start, self.reference_end), gap_filter=self.gap_filter,
             higher_is_worse={n: False for n in better} if better else True, thresholds=tuple(_numbers(self.thresholds)),
             groups=groups or None, composite=None if self.composite == "auto" else self.composite, order=self.order,
             frequency=self.frequency.strip() or None, fill=self.fill, last=self.last or None,
             changes=tuple(int(float(c)) for c in _names(self.changes)), dendrogram=self.order == "cluster", annotate=self.annotate,
             date_format=self.date_format, title=self.title, cmap="" if self.colours == "auto" else self.colours,
-            labels=_labels(self.labels) or None, legend=self.legend.strip(), note=self.note.strip(), about=self.about.strip())
+            labels=_labels(self.labels) or None, legend=self.legend.strip(), note=self.note.strip(), about=self.about.strip(),
+            max_age=self.max_age or None)
 
     def to_call(self) -> Any:
         from ..calls import make_call
@@ -246,6 +252,7 @@ class MakeSurveillanceHeatmap(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/K-means clusters...")
 @dataclass(frozen=True)
 class FitKMeans(Command):
@@ -325,6 +332,7 @@ def _cluster_errors(session: Session, data: str, series: str, by: str, ks: list[
     return errors
 
 
+@positional()
 @command(menu="Estimate/Number of clusters (k-means)...")
 @dataclass(frozen=True)
 class ChooseKMeansClusters(Command):

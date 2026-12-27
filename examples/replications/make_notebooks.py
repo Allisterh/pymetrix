@@ -126,8 +126,9 @@ ours = {"var_epsilon": sd["sd_irregular"] ** 2, "var_eta": sd["sd_trend"] ** 2}
 pub = published("durbin_koopman_nile")
 compare(pub["values"], ours, pub["printed_decimals"])"""),
     ("md", """\
-Both variances round to the published values (15099 and 1469.1). The signal-to-noise ratio, var_eta / var_epsilon,
-is 0.097, as in the book."""),
+Both variances are within a unit and two tenths of the published values (15099 and 1469.1). The likelihood is flat
+there: it differs by less than 1e-9 between the published values and where the optimiser stops, which moves by about
+0.1 from one machine to another. The signal-to-noise ratio, var_eta / var_epsilon, is 0.097, as in the book."""),
 ])
 
 

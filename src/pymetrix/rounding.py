@@ -25,6 +25,7 @@ import pandas as pd
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 __all__ = ["RoundingDiagnostics", "rounded", "rounding_diagnostics"]
 
@@ -141,6 +142,7 @@ def _group_table(x: pd.Series, flags: Mapping[float, pd.Series], key: pd.Series,
     return out
 
 
+@maturity("beta")
 @api("pymetrix:rounding_diagnostics")
 def rounding_diagnostics(data: Any, series: str, bases: Sequence[float] = (5, 10), by: Sequence[str] = (), tenure: bool = False,
                          zeros: Literal["count", "drop"] = "count", scale: float = 1.0, tolerance: float = 1e-9) -> RoundingDiagnostics:

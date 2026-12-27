@@ -8,6 +8,7 @@ import pytest
 from scipy import stats
 
 from pymetrix import VAR, Bayes, Dataset, Equation, Minnesota
+from pymetrix.errors import SpecificationError
 from pymetrix.forecasting import Backtest, ForecastRound, ForecastStore, backtest, diebold_mariano
 
 
@@ -59,7 +60,7 @@ def test_the_store_saves_compares_and_evaluates_rounds(data, round_2022, tmp_pat
     back = store.load("2022Q4 round")
     assert back.adjustments[0]["reason"] == "port strike" and np.allclose(back.base["ly"], round_2022.path("ly"))
     assert back.paths.index.freqstr == round_2022.paths.index.freqstr
-    revisions = store.compare("2022Q4 round", "2023Q2 round", ["ly"]).to_frame()
+    revisions = store.compare("2022Q4 round", "2023Q2 round", variables=["ly"]).to_frame()
     assert revisions.loc["2023Q3", "ly revision"] == pytest.approx(revisions.loc["2023Q3", "ly (2023Q2 round)"] - revisions.loc["2023Q3", "ly (2022Q4 round)"])
     assert list(store.history("ly").columns) == ["2022Q4 round", "2023Q2 round"]
     accuracy = store.accuracy("ly", data).to_frame()
@@ -90,12 +91,12 @@ def test_diebold_mariano():
     rng = np.random.default_rng(1)
     e1, e2 = rng.normal(0, 1, 120), rng.normal(0, 1.3, 120)
     # at horizon 1 the HLN statistic is the one-sample t-test of the loss differential
-    dm = diebold_mariano(e1, e2, 1)
+    dm = diebold_mariano(e1, e2, horizon=1)
     t = stats.ttest_1samp(e1**2 - e2**2, 0.0)
     assert dm.statistic == pytest.approx(t.statistic) and dm.p_value == pytest.approx(t.pvalue)
     assert dm.statistic < 0 and dm.p_value < 0.05  # the first forecast is more accurate
-    assert diebold_mariano(e2, e1, 1).statistic == pytest.approx(-dm.statistic)
-    same = diebold_mariano(e1, e1, 4)
+    assert diebold_mariano(e2, e1, horizon=1).statistic == pytest.approx(-dm.statistic)
+    same = diebold_mariano(e1, e1, horizon=4)
     assert np.isnan(same.statistic) and same.p_value == 1 and "identical" in same.details["note"]
     # horizon h: the long-run variance includes h-1 autocovariances, by the formula
     d = np.abs(e1) - np.abs(e2)
@@ -103,8 +104,8 @@ def test_diebold_mariano():
     u = d - d.mean()
     lrv = np.sum(u * u) / n + 2 * sum(np.sum(u[k:] * u[:-k]) / n for k in (1, 2))
     raw = d.mean() / np.sqrt(lrv / n)
-    assert diebold_mariano(e1, e2, h, "absolute", small_sample=False).statistic == pytest.approx(raw)
-    assert diebold_mariano(e1, e2, h, "absolute").statistic == pytest.approx(raw * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n))
+    assert diebold_mariano(e1, e2, horizon=h, loss="absolute", small_sample=False).statistic == pytest.approx(raw)
+    assert diebold_mariano(e1, e2, horizon=h, loss="absolute").statistic == pytest.approx(raw * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n))
 
 
 def test_backtests(data):
@@ -255,3 +256,65 @@ def test_a_round_from_a_forecast_with_no_values_is_refused_naming_it():
     assert "forecast_round" not in s.objects
     with pytest.raises(SpecificationError, match="has no forecast values: every period is missing"):
         ForecastRound.from_forecast("base", s["fc"], as_name="y", data=s["data"])
+
+
+def _revised_vintages():
+    """A series whose latest period is first published 0.5 lower and revised up a period later; a vintage at each
+    origin from 2015Q4."""
+    idx = pd.period_range("2010Q1", periods=40, freq="Q")
+    y = 101.0 + np.arange(40) + np.random.default_rng(0).normal(0, 1, 40)
+    data = Dataset.from_frame(pd.DataFrame({"y": y}, index=idx))
+    vintages = {}
+    for i, o in enumerate(idx):
+        if str(o) >= "2015Q4":
+            v = y[:i + 1].copy()
+            v[-1] -= 0.5
+            vintages[o] = Dataset.from_frame(pd.DataFrame({"y": v}, index=idx[:i + 1]))
+    return data, vintages
+
+
+def test_a_backtest_is_scored_against_a_chosen_release():
+    """backtest(outcomes=) as ForecastStore.scores: "first", "latest" or the k-th release, read from the vintages; a
+    period whose chosen release is not among them is not scored, never scored against a later release."""
+    data, vintages = _revised_vintages()
+    fit = Equation("y ~ y[-1]").fit(data)
+    span = ("2015Q4", "2017Q4")
+    base = backtest(fit, data, span, horizon=2, vintages=vintages)
+    first = backtest(fit, data, span, horizon=2, vintages=vintages, outcomes="first")
+    second = backtest(fit, data, span, horizon=2, vintages=vintages, outcomes=2)
+    latest = backtest(fit, data, span, horizon=2, vintages=vintages, outcomes="latest")
+    gap = (first.errors["actual"] - base.errors["actual"]).to_numpy()
+    scored = np.isfinite(gap)
+    assert np.allclose(gap[scored], -0.5)  # the first release is the one published 0.5 lower
+    after = first.errors["target"].astype(str) > "2017Q4"  # targets after the last origin: no first release in the vintages
+    assert (~scored == after.to_numpy()).all() and after.sum() == 3
+    assert np.allclose((first.errors["error"] - base.errors["error"])[scored], -0.5)
+    assert np.allclose(second.errors["actual"].dropna(), base.errors.loc[second.errors["actual"].notna(), "actual"])  # revised once: the latest
+    assert latest.errors.equals(base.errors)
+    prov = first.provenance
+    assert prov.spec["outcomes"] == "first release" and "outcomes" not in base.provenance.spec
+    assert prov.dropped_rows["by_reason"] == {"no first release in the vintages": 3} and prov.dropped == 3
+    with pytest.raises(SpecificationError, match="only with the series' vintages"):
+        backtest(fit, data, span, horizon=2, outcomes="first")
+    with pytest.raises(SpecificationError, match="'first', 'latest' or a release number"):
+        backtest(fit, data, span, horizon=2, vintages=vintages, outcomes=0)
+
+
+def test_the_backtest_dialog_scores_against_a_release():
+    from pymetrix.commands import RunBacktest, Session
+
+    data, vintages = _revised_vintages()
+    s = Session()
+    s.objects["data"] = data
+    s.objects.update({f"v{str(o).lower()}": v for o, v in vintages.items()})
+    s.objects["fit"] = Equation("y ~ y[-1]").fit(data)
+    text = ", ".join(f"{o}=v{str(o).lower()}" for o in vintages if "2015Q4" <= str(o) <= "2017Q4")
+    assert RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, outturn="first").validate(s)  # no vintages: refused
+    step = RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, vintages=text, outturn="first", name="bt")
+    assert step.validate(s) == []
+    assert step.to_code().endswith("outcomes='first')")
+    s.run(step)
+    assert s["bt"].provenance.spec["outcomes"] == "first release"
+    k = RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, vintages=text, outturn="release", release=2, name="bt2")
+    assert k.to_code().endswith("outcomes=2)")
+    assert "outcomes" not in RunBacktest("fit", "2015Q4", "2017Q4", horizon=2, vintages=text).to_code()

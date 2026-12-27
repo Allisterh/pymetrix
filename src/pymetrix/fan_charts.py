@@ -45,6 +45,8 @@ from scipy.special import ndtr, ndtri
 from ._api import api
 from .errors import NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -160,11 +162,13 @@ def two_piece_crps(y: Any, mode: Any, sigma1: Any, sigma2: Any) -> np.ndarray:
     return to_y - 0.5 * spread
 
 
+@positional()
 @dataclass(frozen=True)
 class TwoPieceNormal:
     """The two-piece (split) normal distribution with mode ``mode`` and standard deviations ``sigma1`` below it and
     ``sigma2`` above it; the fields may be arrays (one distribution per element). ``TwoPieceNormal.bank(mode,
     uncertainty, skew)`` builds it from the Bank of England's parameters."""
+    maturity: ClassVar[str] = "beta"
 
     mode: Any
     sigma1: Any
@@ -556,6 +560,8 @@ def _backtest_rmse(backtest: Any, variable: str, horizons: np.ndarray) -> tuple[
     return rmse, {int(h): int(by_h.loc[int(h), "n"]) for h in horizons}
 
 
+@maturity("beta")
+@positional(2)
 @api("pymetrix:fan_chart")
 def fan_chart(forecast: Any, variable: str | None = None, uncertainty: Any = None, skew: Any = 0.0,
               backtest: Any = None, skew_measure: str = "mean-mode", thresholds: Sequence[float] | float | None = None,

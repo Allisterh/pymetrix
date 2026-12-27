@@ -48,6 +48,11 @@ _DESCRIPTIONS = {
     "crisis_panel": "simulated: 12 countries, 1990Q1-2019Q4, banking crises whose chance rises with the credit gap a year "
                     "before, and five candidate indicators (credit gap, debt service, house prices, reserves, a noise spread); "
                     "early-warning signals",
+    "fci_panel": "simulated: 8 countries, 1995Q1-2024Q4, GDP growth and nine financial indicators in three groups (the price of "
+                 "risk, leverage, external conditions), some starting late; tight conditions lower growth's lower quantiles "
+                 "more than its median; financial conditions indices and growth at risk",
+    "fci_monthly": "simulated: one economy, 2000-01 to 2024-12, ten financial indicators driven by one factor (three start late) "
+                   "with industrial production growth and inflation; an NFCI-style dynamic factor index",
     "em_capital_flows": "gross capital inflows to and outflows from 56 emerging markets (the IMF's emerging market and middle-income "
                         "economies with complete quarterly inflows from 2014Q4), 2000Q1-2026Q2, "
                         "from the IMF's balance of payments (by direct, portfolio and other investment, and the SDR "
