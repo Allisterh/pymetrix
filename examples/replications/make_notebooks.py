@@ -485,10 +485,9 @@ with the deposit rate.
 **Data.** The paper's data as statsmodels ships them (public domain), `data/danish_money.csv`, made by
 `data/make_danish_money.py`.
 
-**Published numbers.** The eigenvalues of the reduced-rank problem and the first cointegrating vector, normalised on
-money (`data/published/johansen_juselius1990.json`). They were transcribed from widely reproduced versions of the
-results, not checked against the article's printed tables, which could not be reached where this was written: that
-check is still to do.
+**Published numbers.** From the article (`data/published/johansen_juselius1990.json`): Table 2's eigenvalues of the
+reduced-rank problem and first cointegrating vector, normalised on money, with the restricted constant; the
+adjustment weights printed with that relation on p. 183; Table 3's trace and maximal-eigenvalue statistics.
 
 **In pymetrix.** `VECM(..., lags=1, deterministic="ci", seasons=4)`: one lagged difference (two lags in levels), the
 constant in the relation, centred seasonal dummies. The eigenvalues follow from the maximised likelihoods at
@@ -509,13 +508,13 @@ beta = fits[1].beta["ce1"]
 ours = {f"eigenvalue{i + 1}": v for i, v in enumerate(eigenvalues)}
 ours |= {"beta_lry": beta["lry"], "beta_ibo": beta["ibo"], "beta_ide": beta["ide"],
          "beta_const": float(np.asarray(fits[1].backend_result.det_coef_coint).ravel()[0])}
+ours |= {f"alpha_{name}": value for name, value in fits[1].alpha["ce1"].items()}
 pub = published("johansen_juselius1990")
 compare(pub["values"], ours, pub["printed_decimals"])"""),
     ("md", """\
-The eigenvalues agree to the four decimals. The cointegrating vector agrees to within a unit in the third decimal:
-two of the published coefficients as transcribed (-1.032 and -4.215) are pymetrix's -1.0329 and -4.2159 truncated
-rather than rounded, one more thing to settle against the printed table. The money-demand relation is
-m = 1.03 y - 5.21 ibo + 4.22 ide + 6.06. The trace statistics follow from the same likelihoods, -T times the sum of
+Every number agrees to the decimals printed: the eigenvalues to four, the relation to two (the paper's
+m2 = 1.03 y - 5.21 ibo + 4.22 ide + 6.06) and the adjustment weights to three (money adjusts by about a fifth of the
+excess demand each quarter). The trace statistics follow from the same likelihoods, -T times the sum of
 ln(1 - lambda) over the smaller eigenvalues:"""),
     ("code", """\
 trace = pd.Series({f"r <= {r}": 2 * (loglike[4] - loglike[r]) for r in range(4)}, name="trace")
@@ -523,17 +522,22 @@ trace"""),
     ("md", """\
 **The rank test in the paper's model.** `johansen(..., seasons=4, restricted_constant=True)` includes the centred
 seasonal dummies and puts the constant inside the relations, with Osterwald-Lenum's (1992) critical values for that
-case (Table 1*). Its trace statistics are those above, and they are compared with the ones implied by the published
-eigenvalues (rounding to four decimals moves them by up to about 0.01):"""),
+case (Table 1*). Its statistics against Table 3's:"""),
     ("code", """\
 test = pmx.johansen(data, variables, lags=1, seasons=4, restricted_constant=True)
 print(test)
-lam = np.array([pub["values"][f"eigenvalue{r}"] for r in range(1, 5)])
-implied = {f"trace r0 = {r}": -T * np.log(1 - lam[r:]).sum() for r in range(4)}
-compare(implied, dict(zip(implied, test.table.to_frame()["trace"])), label="implied by the published eigenvalues")"""),
+stats = test.table.to_frame()
+names = [f"{kind} r0 = {r}" for kind in ("trace", "max-eig") for r in range(4)]
+compare(dict(zip(names, pub["trace"] + pub["max_eigenvalue"])),
+        dict(zip(names, list(stats["trace"]) + list(stats["max-eig"]))), 2)"""),
+    ("md", """\
+All four trace statistics agree to the two printed decimals, and two of the maximal-eigenvalue statistics. The other
+two (30.08 and 10.37 in Table 3) are a unit off in the last decimal, but they are also a unit off what the paper's own
+Table 2 eigenvalues imply, -53 ln(1 - 0.4332) = 30.09 and -53 ln(1 - 0.1776) = 10.36, which are pymetrix's: a
+documented difference in the article, not in the estimates."""),
     ("md", """\
 At 5% the trace test does not reject r = 0 (49.14 against 53.12) while the maximum-eigenvalue test chooses one
-relation (30.09 against 28.14), the paper's conclusion. `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the
+relation (30.09 against 28.14), the paper's conclusion (it uses its own simulated critical values). `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the
 rank with the same test. Without `seasons` and `restricted_constant` (the
 defaults) the test is statsmodels', with an unrestricted constant and no dummies, and its statistics differ:"""),
     ("code", """\

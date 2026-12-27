@@ -24,7 +24,8 @@ Lags of 1 or more give the same results as before.
   (2018) difference regressions on how FOMC members spoke once the transcripts were to be published (`FixedEffects`
   with Driscoll-Kraay errors, on counts rebuilt from the
   Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
-  data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
+  data vintage), two of Johansen and Juselius's maximal-eigenvalue statistics (a unit in the last decimal off the
+  paper's own eigenvalues; everything else in their Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
   each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
   published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the
   rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency

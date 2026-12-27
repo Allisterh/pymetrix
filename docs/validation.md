@@ -704,7 +704,7 @@ McMahon), each with a notebook in `examples/replications/` and a test, `tests/te
 | Federal Reserve Board (2018), policy rules | `policy_rules` | 0.01 (two published decimals); one documented difference of 0.022 (2017Q3, balanced approach) |
 | Card (1995) as Wooldridge's Example 15.4; R | `IV`, `OLS` | the printed three decimals; R's seven |
 | Zellner (1962) as Theil (1971) prints it | `SUR`, `OLS` | the printed four decimals, all 24 numbers |
-| Johansen and Juselius (1990), Danish money demand | `VECM`, `johansen` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); trace statistics (seasonal dummies, restricted constant) within 0.015 of those the published eigenvalues imply |
+| Johansen and Juselius (1990), Danish money demand, Tables 2 and 3 | `VECM`, `johansen` | half a unit in the last printed decimal: eigenvalues (4), the relation (2), the adjustment weights (3), trace statistics (2); two maximal-eigenvalue statistics 0.01 (documented difference: a unit off the paper's own eigenvalues) |
 | IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
 | Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
 | Bai and Perron (2003), Section 6.1, against their GAUSS program's output | `bai_perron` | the sums of squares and BIC to 5e-9 (eight printed decimals), every break date, the regime means to six decimals |
