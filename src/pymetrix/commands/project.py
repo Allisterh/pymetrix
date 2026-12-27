@@ -1090,7 +1090,10 @@ def _replay_entry(session: Session, path: Path, manifest: dict[str, Any], comman
             # a slow step is deferred, but not a slow load whose data the project keeps: the copy is taken, as below
             or (mode == "manual" and seconds >= EXPENSIVE and read is None and kept is None
                 and not _mentioned(stub, sorted(later - set(outputs))))):
-        session.history.append(_deferred(session, stub))
+        # deferred for another reason (slow, or using a pending result), but if it reads what held steps write, that is
+        # what it waits for, and its note says so, whatever the step took when it was saved
+        waits = _waits_for(session.history, stub)
+        session.history.append(_deferred(session, stub, note=_wait_note(session.history, waits) if waits else None))
         deferred |= set(outputs)
         return
     if added and (record := _deferred(session, stub)).note:  # Automatic mode, an input missing: kept, never an error
