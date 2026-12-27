@@ -4,6 +4,20 @@
 
 ### Added
 
+- **Explicit refit instructions for an 0.1.0a30 growth-at-risk step, and a compatibility table** (#21).
+  `inspect_project(path)` gives a step of `growth_at_risk` or of the Growth at risk dialog (removed in 0.1.0a31) a
+  `refit` entry, written from the step's own fields without running anything: the `at_risk(...)` call that refits it
+  (`gar = at_risk(data, "dly", ["dly", "dli"], horizons=[1, 4])`; with quantiles other than the default, `matched=`
+  keeps 0.1.0a30's four), its arguments, and what changed since 0.1.0a30 (the outcome's argument, the matched
+  quantiles, the new options' defaults, the skewed t's accuracy and starting values, the `at risk` column); the
+  step's remediation says the same. A later step that uses what a step that cannot run would have made (typed code
+  reading the removed result, say) is `blocked`, with `needs` (the results) and `blocked_by` (the steps), as
+  `load_project` keeps it unrun; it was `ok` before. A problem line no longer repeats a missing plugin's install line.
+  [Compatibility](docs/compatibility.md) lists, for each capability a client relies on, the oldest pymetrix and plugin
+  that have it and how an older installation fails. `scripts/check_plugin_versions.py` reports each plugin whose
+  source changed since its last release tag under the same version. The installed-wheel job also builds and installs
+  pymetrix-mixedfreq, and a release gate (`tests/test_release_gates_compat.py`) runs a journey from a data vintage to
+  aggregated, saved paths with that plugin and without it.
 - **Evidence gaps for issues #28, #30, #31 and #33.**
   - **#28, reconciliation residuals:** `PathAggregation.residuals(constraints)` (experimental, as `PathAggregation`
     is) gives each aggregated draw's gap from identities on the aggregated values: `g - G y`, a row per constraint
@@ -683,6 +697,10 @@
   `PathAggregation` has its own views (Summary, Graph, Coverage, Mean, Draws). Files saved before open as they did;
   `Paths.from_saved` says they hold no paths. `Paths.to_frame(view)` also reads a tab by name ("Summary", "Draws"),
   as other results' `to_frame` do; with no view it is the long form as before. No number changes.
+- **A slow comparison opened beside held saves says what it waits for.** Opening a project in Manual mode defers a
+  step that took 2 seconds or more when saved; a comparison of rounds deferred that way, which reads the store held
+  Save round steps write, said nothing about why it was waiting (it waited for them all the same). It now says it waits
+  for those steps, as a quicker one did. Nothing else changes: it still computes once the saves are run.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that

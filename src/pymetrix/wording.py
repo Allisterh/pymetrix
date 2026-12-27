@@ -695,6 +695,8 @@ COMMAND_LABELS: dict[str, dict[str, str]] = {
     # the same argument name, a different meaning here
     "LoadData": {"path": "Data file", "entity": "Entity column", "first_period": "Dates start at"},
     "OpenResult": {"path": "Result file"},
+    "ArellanoBond": {"windmeijer": "Windmeijer-corrected standard errors", "weight": "One-step weight matrix",
+                     "time_instruments": "Period dummies instrument"},
     "ImportDynare": {"path": "Dynare file"},
     "ImportIris": {"path": "IRIS file"},
     "ImportFRBUS": {"path": "FRB/US XML file"},

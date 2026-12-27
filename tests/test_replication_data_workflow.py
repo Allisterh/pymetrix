@@ -32,6 +32,7 @@ def fetch_data():
 
 
 def test_the_entries_are_the_notebooks_that_fetch(fetch_data):
+    pytest.importorskip("nbformat")  # the notebook builder imports it; the no-extras job has no nbformat
     sys.path.insert(0, str(FOLDER))
     try:
         builder = importlib.import_module("make_notebooks")

@@ -39,6 +39,8 @@ PENDING: dict[str, tuple[str, str]] = {
     "pymetrix-macro": ("0.1.0a32", "its tests expect the keyword arguments pymetrix 0.1.0a32 writes in recorded code, "
                                    "and the deprecation it gives for renamed arguments"),
     "pymetrix-text": ("0.1.0a32", "its tests expect the keyword arguments pymetrix 0.1.0a32 writes in recorded code"),
+    "pymetrix-fiscal": ("0.1.0a32", "DSA.simulate and the debt structure (issue #25) use pymetrix 0.1.0a32's maturity tiers "
+                                    "and aggregate_paths"),
 }
 
 
