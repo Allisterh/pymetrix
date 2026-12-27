@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-612 checks of 306 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+618 checks of 307 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -428,6 +428,9 @@ Each row is one test that checks an estimator or function against something outs
 | `pymetrix_fiscal.cyclically_adjusted_balance` | published (Fedelino, Ivanova and Horton 2009, IMF Technical Notes and Manuals, Tables 1-5, pp. 7-11) | the change in the balance split into automatic stabilisers, interest and discretion, scaled by actual and by potential GDP | the decimals printed | `packages/pymetrix-fiscal/tests/test_fiscal_cab.py::test_the_technical_notes_worked_examples` | fiscal |
 | `pymetrix_fiscal.DebtSimulation` | hand count | annual and any-year breach frequencies, first breach, conditional excess | 1e-15 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_breaches_three_equal_paths` | fiscal |
 | `pymetrix_fiscal.DebtSimulation` | hand formula (weighted type-7 quantile) | weighted fan quantiles | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_fan_quantiles_weighted_by_hand` | fiscal |
+| `pymetrix_fiscal.DebtStructure` | hand formula (DDT equation (8)) | foreign-currency bucket revalued once | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_currency_buckets_revalue_once` | fiscal |
+| `pymetrix_fiscal.DebtStructure` | hand formula | maturity buckets and rollover | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_maturity_buckets_by_hand` | fiscal |
+| `pymetrix_fiscal.DebtStructure` | hand formula | interest repricing at a date | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_repricing_date_by_hand` | fiscal |
 | `pymetrix_fiscal.DSA` | published (Acosta-Ormaechea and Martinez 2021, IMF Technical Notes and Manuals 2021/005: the Macondo example, inputs p. 15, outputs p. 22) | contributions to the change in debt (the mac2013 decomposition) | 0.07 | `packages/pymetrix-fiscal/tests/test_fiscal_ddt_manual.py::test_contributions` | fiscal |
 | `pymetrix_fiscal.DSA` | published (Acosta-Ormaechea and Martinez 2021, IMF Technical Notes and Manuals 2021/005: the Macondo example, inputs p. 15, outputs p. 22) | gross debt less guarantees, 2021-2025 | 0.1 + 0.05 a year (the inputs printed to two decimals) | `packages/pymetrix-fiscal/tests/test_fiscal_ddt_manual.py::test_debt` | fiscal |
 | `pymetrix_fiscal.DSA` | published (Acosta-Ormaechea and Martinez 2021, IMF Technical Notes and Manuals 2021/005: the Macondo example, inputs p. 15, outputs p. 22) | the debt-stabilising primary balance in 2021 | 0.07 | `packages/pymetrix-fiscal/tests/test_fiscal_ddt_manual.py::test_debt_stabilising_primary_balance` | fiscal |
@@ -435,6 +438,9 @@ Each row is one test that checks an estimator or function against something outs
 | `pymetrix_fiscal.DSA` | hand formula (the identity, Escolano 2010) | DSA.simulate: debt roll-forward by draw | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_known_debt_roll_forward` | fiscal |
 | `pymetrix_fiscal.DSA` | hand formula | DSA.simulate: short-term rollover and gross financing needs | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_rollover_at_original_maturity` | fiscal |
 | `pymetrix_fiscal.DSA` | DSA.project (zero volatility) | DSA.simulate: debt and gross financing needs by draw and year | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_zero_volatility_reproduces_project` | fiscal |
+| `pymetrix_fiscal.DSA` | DSA.project with split rates (DDT equation (3)) | decomposition with a foreign-currency bucket | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_structure.py::test_foreign_bucket_decomposes_as_split_rates` | fiscal |
+| `pymetrix_fiscal.DSA` | hand formula | interest-rate stress on new and repriced debt only | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_structure.py::test_interest_shock_moves_market_rates_only` | fiscal |
+| `pymetrix_fiscal.DSA` | hand formula | project with a debt structure: repricing | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_structure.py::test_project_with_a_repricing_date` | fiscal |
 | `pymetrix_fiscal.FinancingLimit` | hand formula | borrowing, buffer and unmet financing; failed count and valid weight | 1e-12 | `packages/pymetrix-fiscal/tests/test_fiscal_simulate.py::test_binding_limit_and_unmet_financing_are_not_failures` | fiscal |
 | `pymetrix_mixedfreq.aggregate_arma` | statsmodels arma_acovf | autocovariances of the implied low-frequency ARMA equal the aggregate's | 1e-12 | `packages/pymetrix-mixedfreq/tests/test_aggregation.py::test_implied_arma_reproduces_the_aggregate` | mixedfreq |
 | `pymetrix_mixedfreq.aggregate_var` | simulation (200,000 quarters of a VAR(2), summed to years) | autocovariances at lags 0 and 1 | 3% (sampling error) | `packages/pymetrix-mixedfreq/tests/test_aggregation.py::test_var2_autocovariances_against_simulation` | mixedfreq |

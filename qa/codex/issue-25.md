@@ -1,9 +1,18 @@
 # Issue #25: simulate debt sustainability and financing shortfalls across joint macro paths
 
-Branch `feat/issue-25-dsa-simulate`, from `feat/issue-24-innovations` at 0899d20 (PR #44: `Paths.draw_ids`, `status`,
-`weights`, weighted quantiles, `aggregate_paths`' failed-draw counts). Scope 1 of the brief, done. Scope 2 (interest
-repricing dates, maturity and currency buckets, also in `DSA.project` and `stress`) is built on its own branch,
-`feat/issue-25-debt-structure`, stacked on this one and awaiting the owner's decision after the #46 review.
+Branch `feat/issue-25-debt-structure`: the debt structure (scope 2 and its use in `DSA.project`, `stress` and
+`scenario`), stacked on scope 1 (`feat/issue-25-dsa-simulate` at dce3af2). That branch builds on
+`feat/issue-24-innovations` at 0899d20 (PR #44: `Paths.draw_ids`, `status`, `weights`, weighted quantiles,
+`aggregate_paths`' failed-draw counts).
+
+The structure is split out pending the owner's decision. Issue #25 was rewritten after the #46 review ("extend
+fiscal calculations only where existing deterministic functions fall short"; clients supply debt mappings, borrowing
+policy and reporting thresholds), and that wording no longer names repricing or buckets. MacroWorkbench's
+analytical boundary gives reusable debt dynamics to pymetrix-fiscal but keeps borrowing policy, tenor allocation and
+operational schedules in the client. So `new_maturity` and `new_foreign_share` are caller inputs here, and an
+issuance strategy by instrument is not proposed. Review this branch after scope 1; it merges on top of it.
+
+The sections below cover both scopes; the debt structure is in the sections "Debt structure".
 
 ## What was built
 
@@ -46,7 +55,12 @@ repricing dates, maturity and currency buckets, also in `DSA.project` and `stres
 | Same with unequal weights | `test_breaches_unequal_weights`: (0.5, 0.3, 0.2) gives 0.5; (0.2, 0.5, 0.3) gives 0.2 | 1e-15 |
 | Binding limit and unmet financing distinct from numerical failure; failed count and denominator | `test_binding_limit_and_unmet_financing_are_not_failures`: limit 10, buffer 3; needs 15 give 3 from buffer, 2 unmet; 12, 11, 11 give limit_binding, limit_binding, unmet 1; a draw failed upstream and one with NaN input are the only failures (2 of 4, valid weight 0.5), `not_evaluated`, excluded; `test_limits_by_year_and_buffer_carried_over_growth` (4/1.1) | 1e-12 |
 | Rollover against hand computation | `test_rollover_at_original_maturity`: 0.2 x 50 x (1 + 0.5 x 0.1) = 10.5; GFN 10.5 + 2.5 + 4 = 17 (16.5 without depreciation) | 1e-12 |
-| Interest repricing dates | On `feat/issue-25-debt-structure` (scope 2), not in this branch | split |
+| Interest repricing dates | `test_repricing_date_by_hand`: 3% bond repricing in 2027 to 6%: interest 1.5, 3.09, 3.2754; debt 51.5, 54.59, 57.8654; needs 1.5, 4.59, 7.8654 | 1e-12 |
+| Maturity buckets and rollover (scope 2) | `test_maturity_buckets_by_hand`: 40% due 2026 at 2%, 60% to 2040 at 4%, new debt 5% for 2 years: debt 51.6, 53.88, 56.274; needs 21.6, 2.28, 23.994 | 1e-12 |
+| Currency buckets, FX once (scope 2) | `test_currency_buckets_revalue_once`: 60.58, foreign stock 39, share 39/60.58 | 1e-12 |
+| Structure at constant rates = `DSA.project` | `test_structure_at_constant_rates_reproduces_project` (8 years, three buckets with maturities, floating and a reset) | 1e-12 |
+| Stocks add up with intra-year FX effects | `test_stocks_add_up_with_intra_year_exchange_rate_effects` (fixed point for the foreign share) | 1e-10 |
+| Drawn market rates, innovations, failed draws | `test_market_rates_drawn_and_floating_debt`: 52 and 54; 52, 54.08, 56.2432 | 1e-12 |
 | Fan quantiles weighted vs hand | `test_fan_quantiles_weighted_by_hand`: 40/50/60/70 with weights 0.1-0.4: median 60, Q1 52.5; equal weights 55, 47.5; failed draw excluded, weights rescaled | 1e-12 |
 | Tail stability across increasing draw counts (report) | `test_tail_stability_across_draw_counts` (growth ~ baseline + N(0, 2), seed 25), below | reported |
 | draw_ids preserved simulate → aggregate_paths (#28) → save/load | `test_draw_ids_survive_aggregation_and_save_and_load`: IDs, status, weights through `paths()`, `aggregate_paths(..., "Y", ...)`, `to_frame`/`from_frame`, pickle | exact |
@@ -59,6 +73,62 @@ Tail stability report (example country, last year 2031):
 | 1,000 | 61.44 | 0.481 |
 | 4,000 | 61.27 | 0.485 |
 | 16,000 | 61.28 | 0.496 |
+
+## Debt structure (scope 2)
+
+`DSA.simulate(..., structure=DebtStructure(buckets, market_rates={"local": r, "foreign": r}, new_maturity=1,
+new_foreign_share=None))`, in the new `pymetrix_fiscal/structure.py`. Each `DebtBucket(name, share, currency, rate,
+matures=None, reprices=None | "annual" | [years], spread=0)` is a share of the debt at the end of the history. Year
+by year, for every draw:
+
+1. A bucket that reprices in year t pays t's market rate (plus its spread) from t on.
+2. Interest is each stock times its rate; foreign interest is valued at the average exchange rate, which gives j.
+3. Stocks are carried to the end of the year: foreign ones are revalued once by (1 + eps), and all are divided by rho.
+4. Maturing buckets are repaid, and that repayment is the year's amortisation.
+5. `engine.project` gives the year's debt. Any debt the remaining stocks do not cover is new debt at the year's market
+   rate, fixed for `new_maturity` years. `new_foreign_share` of it is in foreign currency.
+
+alpha(t) is the foreign stocks over debt; when a ≠ 1 it is found by fixed-point iteration. So:
+
+- the stocks add up to the debt;
+- `mapping` may draw `market_rate_local` and `market_rate_foreign`;
+- `mapping` refuses `interest*`, `fx_share`, `short_term_share` and `amortisation`;
+- `DebtSimulation.structure` holds `effective_interest`, `fx_share`, `amortisation`, `interest`, `new_debt`,
+  `new_local`, `new_foreign` and `stocks`, each by bucket.
+
+Speed: 10,000 draws × 6 years in about 0.1 s.
+
+## Debt structure in `DSA.project` and `stress` (follow-on)
+
+`DSA(profile, assumptions, structure=DebtStructure(...))` (keyword-only field). With a structure:
+
+- `_normalise` sets aside the assumptions' `interest*`, `fx_share`, `short_term_share` and `amortisation`, with a
+  note, and adds `market_rate_local`/`market_rate_foreign`.
+- `_path` runs `structure.project_frame`, which is `layout.drivers` plus the buckets (`engine.project` one year at a
+  time).
+- `structure.project` now also gives `i_nv` (the rate without valuation effects), so both decompositions add up with
+  zero residual.
+- `DebtPath.structure` (keyword-only) holds the buckets' frame by year.
+- `stress` moves the market rates for interest shocks, using the effective rate's history for the sd and mean (in
+  `stress.MARKET_HISTORY`). Its `Custom` scenarios may set market rates. A test that sets what the buckets give is
+  refused.
+- `scenario` keeps the structure, `simulate` uses the DSA's structure by default, and the provenance spec records it.
+
+Tests (`test_fiscal_structure.py`, 10):
+
+| Test | What it checks | Tolerance |
+| --- | --- | --- |
+| Repricing through `project` | debt 51.5, 54.59, 57.8654 | 1e-12 |
+| Constant rates | equal to the plain projection (8 years) | 1e-12 |
+| Foreign bucket against split-rate `DSA.project` | debt and both decompositions (FX term 9.18, real interest 1.4) | 1e-12 |
+| One-point market-rate shock | new debt only: 53.105 against 53.09; floating debt 53.5 | 1e-12 |
+| Shock in standard deviations | uses the effective rate's sd; the historical scenario uses its mean | 1e-12 |
+| DDT tests on the example country | zero residual, stocks add up to the debt | 1e-10 |
+| `Custom` and `scenario` | refusals; structure kept | exact |
+| `simulate` default | uses the DSA's structure | exact |
+| Constructor | refusals | exact |
+
+Without a structure nothing changes; the earlier tests pass unchanged.
 
 ## Decisions and limitations
 
@@ -76,12 +146,16 @@ Tail stability report (example country, last year 2031):
   release.
 - No app dialog or chart yet; `fan()` gives the numbers.
 
+- Structure: new debt has one maturity and one currency split, market rates have no term structure, a surplus larger
+  than maturing debt is a negative new vintage (a buyback at the market rate), and `decompose` (history) does not
+  use a structure. Interest in year t is on debt outstanding at the end of t-1. A reset in t
+  applies to t's interest; new debt issued in t pays from t + 1.
+
 ## Follow-ups
 
-The debt structure is on `feat/issue-25-debt-structure`: maturity and currency buckets with repricing dates, at drawn
-market rates, in `simulate`, `project` and `stress`. Not proposed: an issuance strategy by instrument (the client's,
-per MacroWorkbench's analytical boundary). Still open: reaction functions, drawing shocks internally (normal or
-bootstrapped), a fan-chart figure and dialog.
+A yield curve by maturity, a
+structure in `DSA.project`/`stress`, reaction functions, drawing shocks internally, and a fan-chart figure and
+dialog.
 
 ## Commands
 
