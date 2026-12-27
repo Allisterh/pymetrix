@@ -22,10 +22,12 @@ jobs:
     name: gallery entries against fetched data
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      SOURCES_KEY: ${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}
     steps:
       - uses: actions/checkout@v5
+      # hashFiles is only allowed in steps, so the cache key is made here, after the checkout
+      - name: Key the cache by the files that name the sources and pins
+        id: key
+        run: echo "sources=${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -41,8 +43,8 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/pymetrix/replications
-          key: replication-data-${{ env.SOURCES_KEY }}-${{ github.run_id }}
-          restore-keys: replication-data-${{ env.SOURCES_KEY }}-
+          key: replication-data-${{ steps.key.outputs.sources }}-${{ github.run_id }}
+          restore-keys: replication-data-${{ steps.key.outputs.sources }}-
       - name: Fetch the data (the summary lists each entry)
         id: fetch
         run: python examples/replications/fetch_data.py
@@ -51,7 +53,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ~/.cache/pymetrix/replications
-          key: replication-data-${{ env.SOURCES_KEY }}-${{ github.run_id }}
+          key: replication-data-${{ steps.key.outputs.sources }}-${{ github.run_id }}
       - name: Run the entries' tests (slow ones included)
         if: always() && steps.fetch.outcome != 'cancelled'
         shell: bash
