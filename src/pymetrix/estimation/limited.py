@@ -298,7 +298,8 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
 
 def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np.ndarray, w: np.ndarray,
                groups: list[np.ndarray], frequency: bool = False) -> np.ndarray:
-    """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``Cluster(...)``: scores summed by group.
+    """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``opg``: the inverse of the scores' outer
+    product (BHHH; Heckman's ``ml`` only); ``Cluster(...)``: scores summed by group.
     With ``frequency`` weights the sandwich's meat is the replicated observations' sum of w s s' (as in
     ``estimation.ml``); otherwise (sampling weights, or none) that of the weighted scores, (w s)(w s)'. Clustered
     covariances sum the rows' w s by group under either kind."""
@@ -310,6 +311,13 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
     if kind == "classic":
         return inv_info
     S = jacobian(lambda t: w * loglike(t), theta)  # (n, p): each observation's score
+    if kind == "opg":
+        from .ml import score_outer
+
+        try:
+            return np.linalg.inv(score_outer(S, w if frequency else None))
+        except np.linalg.LinAlgError:
+            raise SpecificationError("the scores' outer product is singular (collinear regressors?)") from None
     if kind == "white":
         from .ml import score_outer
 
@@ -354,7 +362,7 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
     if eq.fixed_effects:
         raise SpecificationError("fe() terms are not taken by these models (the incidental-parameters problem): use C() "
                                  "dummies for a few groups")
-    if method.cov == "hac":
+    if method.cov in ("hac", "opg"):
         raise SpecificationError("these models take cov='classic', 'white' or Cluster(...)")
     d = linear_design(eq, data, span, where, weights, missing, cov=method.cov)
     y, X, names, index = d.y, d.X, list(d.names), d.index
@@ -497,7 +505,10 @@ class Heckman:
     nonlinearity alone, lambda is nearly collinear with the regressors and the estimates are fragile. The
     coefficient on lambda (rho times sigma) measures the selection: a significant one says the uncorrected
     regression would be biased. The outcome coefficients describe the whole population, not only the selected.
-    Maximum likelihood is more efficient if normality holds; the two-step is simpler and a useful check.
+    Maximum likelihood is more efficient if normality holds; the two-step is simpler and a useful check. Its
+    standard errors are from the inverse Hessian by default; ``cov="opg"`` gives the outer product of the scores
+    (BHHH), which NLOGIT reports, and ``cov="white"`` the sandwich. The three agree in large samples if the model is
+    right, but can differ a lot in samples of a few hundred (on Mroz's data, rho's by a factor of two).
     """
 
     maturity: ClassVar[str] = "beta"
@@ -512,7 +523,7 @@ class Heckman:
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
         ("coef, std err, z", ("the outcome equation, for the whole population; two-step standard errors are Heckman's "
-                              "corrected ones, ml's from the inverse Hessian (or white)")),
+                              "corrected ones, ml's from the inverse Hessian (or white, or opg)")),
         ("select: ...", ("the probit of the selection equation: effects on the index of being observed, not on the "
                          "outcome")),
         ("lambda", ("two-step: the coefficient on the inverse Mills ratio, rho times sigma; significant means least "
@@ -532,7 +543,8 @@ class Heckman:
 
     selection: Annotated[str, Widget("text", help="the selection equation: a 0/1 variable on its regressors, e.g. inlf ~ educ + kids")] = ""
     estimator: Annotated[Literal["twostep", "ml"], Widget("choice", help="two-step (probit, then least squares with lambda) or maximum likelihood")] = "twostep"
-    cov: Annotated[str | Cluster, Widget("", help="ml: classic (inverse Hessian) or white (sandwich); the two-step uses "
+    cov: Annotated[str | Cluster, Widget("", help="ml: classic (inverse Hessian), white (sandwich) or opg (outer "
+                                         "product of the scores, BHHH, as NLOGIT reports); the two-step uses "
                                          "Heckman's corrected covariance")] = "classic"
     max_iter: Annotated[int, Widget("", min=1, max=10000, advanced=True,
                                     help="maximum likelihood only: Newton steps after the quasi-Newton search, which may take 20 times as many")] = 100
@@ -622,6 +634,8 @@ def _heckman(m: Heckman, eq: Equation, data: Dataset, span: Any, where: Any, wei
         start = np.r_[b[:-1], gamma, np.arctanh(np.clip(rho, -0.95, 0.95)), 0.5 * np.log(sigma2)]
         w = np.ones(len(s))
         theta, loglike, iterations = maximise(ll, start, w, m.max_iter, m.tol)
+        if m.cov not in ("classic", "white", "opg"):
+            raise SpecificationError("Heckman's maximum likelihood takes cov='classic', 'white' or 'opg'")
         cov_internal = covariance(m.cov, ll, theta, w, [])
 
         def report(t: np.ndarray) -> np.ndarray:
