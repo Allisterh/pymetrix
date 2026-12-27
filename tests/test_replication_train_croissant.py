@@ -58,6 +58,33 @@ def test_the_rda_reader():
         cran.read_rda(bz2.compress(b"something else"))
 
 
+def test_the_rda_reader_refuses_what_it_should_not_read(monkeypatch):
+    """The reader only parses: truncated, garbled or oversized files, and R objects other than data (here a
+    function), are refused with a ValueError, never read past the end, run or left to crash."""
+    good = bz2.decompress(_rda("demo", [1.5, -2.0, 3.25], [2, 1, 2], ["low", "high"]))
+    for cut in range(8, len(good), 7):  # every truncation
+        with pytest.raises(ValueError):
+            cran.read_rda(bz2.compress(good[:cut]))
+    with pytest.raises(ValueError, match="truncated or garbled"):
+        cran.read_rda(_rda("demo", [1.0], [1], ["a"])[:-20])  # a cut compressed stream
+    rng = np.random.default_rng(0)
+    for _ in range(200):  # garbled bytes after the header: refused or read, never another error
+        body = bytearray(good)
+        for at in rng.integers(20, len(body), 3):
+            body[at] = int(rng.integers(0, 256))
+        try:
+            cran.read_rda(bytes(body))
+        except ValueError:
+            pass
+    closure = b"RDX3\nX\n" + struct.pack(">4i", 3, 0x40400, 0x30500, 5) + b"UTF-8" + struct.pack(">i", 0x402) + \
+        struct.pack(">ii", 1, 0x40009) + struct.pack(">i", 1) + b"f" + struct.pack(">i", 3)  # a function (CLOSXP)
+    with pytest.raises(ValueError, match="type 3"):
+        cran.read_rda(closure)
+    monkeypatch.setattr(cran, "RDA_MAX_BYTES", 100)
+    with pytest.raises(ValueError, match="larger than 100 bytes"):
+        cran.read_rda(bz2.compress(good + bytes(200)))
+
+
 @pytest.fixture(scope="module")
 def heating():
     if not cran.available("heating"):

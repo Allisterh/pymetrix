@@ -9,18 +9,21 @@ the package is run or unpacked to disk.
 - ``heating()`` and ``electricity()``: Train's heating-system choices of 900 Californian houses and Huber and Train's
   (2001) stated choices among electricity suppliers, from mlogit, in long form (one row per choice and alternative).
   They ship as R data files (.rda), read by ``read_rda``, a reader for R's serialization format written from R
-  Internals' description of it: it reads data frames of numbers, factors and strings, and nothing in them is run.
+  Internals' description of it. It only parses: it reads data frames of numbers, factors and strings, refuses every
+  other kind of R object (functions, environments, code, external pointers), refuses a file larger than
+  ``RDA_MAX_BYTES`` once decompressed, and reports a truncated or garbled file as a ValueError. Nothing in a file is
+  run or unpickled.
 """
 
 from __future__ import annotations
 
 import bz2
-import gzip
 import hashlib
 import io
 import lzma
 import struct
 import tarfile
+import zlib
 import time
 import urllib.error
 import urllib.request
@@ -129,6 +132,8 @@ def electricity(folder: Path = FOLDER) -> pd.DataFrame:
 # low byte is its type and whose bits 9 and 10 say whether attributes and a tag follow (R Internals, section 1.8).
 
 _NA_INTEGER = -(2**31)
+RDA_MAX_BYTES = 64 * 2**20  # the largest .rda read, decompressed (mlogit's are under 1 MiB)
+_MAX_DEPTH = 500  # nested objects (a data frame needs a handful)
 
 
 class _Vector:
@@ -143,38 +148,60 @@ class _Pairlist:
 
 class _RReader:
     def __init__(self, raw: bytes) -> None:
-        self.raw, self.at, self.references = raw, 0, []
+        self.raw, self.at, self.references, self.depth = raw, 0, [], 0
+
+    def take(self, n: int) -> int:
+        """Where the next n bytes start, refusing to read past the end."""
+        if n < 0 or self.at + n > len(self.raw):
+            raise ValueError("the .rda file is truncated or garbled (an object runs past its end)")
+        start = self.at
+        self.at += n
+        return start
 
     def integer(self) -> int:
-        value = struct.unpack_from(">i", self.raw, self.at)[0]
-        self.at += 4
-        return value
+        return struct.unpack_from(">i", self.raw, self.take(4))[0]
 
-    def length(self) -> int:
+    def length(self, width: int) -> int:
+        """A vector's length, refused if its ``width``-byte elements cannot fit in what is left of the file."""
         n = self.integer()
         if n == -1:  # a long vector: two more integers
             upper, lower = self.integer(), self.integer()
             n = (upper << 32) + lower
+        if n < 0 or n * width > len(self.raw) - self.at:
+            raise ValueError(f"the .rda file is truncated or garbled (a vector of {n} elements does not fit)")
         return n
 
     def numbers(self, code: str, width: int) -> np.ndarray:
-        n = self.length()
-        value = np.frombuffer(self.raw, f">{code}{width}", n, self.at)
-        self.at += width * n
-        return value
+        n = self.length(width)
+        return np.frombuffer(self.raw, f">{code}{width}", n, self.take(width * n))
 
     def with_attributes(self, vector: _Vector, flags: int) -> _Vector:
         if flags & (1 << 9):
-            vector.attributes = dict(self.item().items)
+            attributes = self.item()
+            if not isinstance(attributes, _Pairlist):
+                raise ValueError("the .rda file is garbled (attributes that are not a list)")
+            vector.attributes = dict(attributes.items)
         return vector
 
     def item(self) -> object:
+        self.depth += 1
+        if self.depth > _MAX_DEPTH:
+            raise ValueError("the .rda file nests objects too deeply to be a data frame")
+        try:
+            return self._item()
+        finally:
+            self.depth -= 1
+
+    def _item(self) -> object:
         flags = self.integer()
         kind = flags & 0xFF
         if kind in (254, 253, 252, 251, 250, 242, 241):  # NULL, environments and markers: no data
             return None
         if kind == 255:  # a reference to an earlier symbol
-            return self.references[(flags >> 8) - 1]
+            index = (flags >> 8) - 1
+            if not 0 <= index < len(self.references):
+                raise ValueError("the .rda file is garbled (a reference to an object it does not hold)")
+            return self.references[index]
         if kind == 1:  # a symbol: its name
             name = self.item()
             self.references.append(name)
@@ -189,15 +216,14 @@ class _RReader:
             n = self.integer()
             if n == -1:
                 return None
-            text = self.raw[self.at:self.at + n].decode("utf-8", "replace")
-            self.at += n
-            return text
+            start = self.take(n)
+            return self.raw[start:start + n].decode("utf-8", "replace")
         if kind in (10, 13):  # logical, integer
             return self.with_attributes(_Vector(kind, self.numbers("i", 4).astype("int64")), flags)
         if kind == 14:  # double
             return self.with_attributes(_Vector(kind, self.numbers("f", 8).astype(float)), flags)
         if kind in (16, 19, 20):  # character vector, list, expression
-            items = [self.item() for _ in range(self.length())]
+            items = [self.item() for _ in range(self.length(4))]  # each item takes at least 4 bytes
             return self.with_attributes(_Vector(16 if kind == 16 else 19, items), flags)
         if kind == 238:  # a compact (ALTREP) vector: class, state, attributes
             info, state, attributes = self.item(), self.item(), self.item()
@@ -231,26 +257,54 @@ def _column(vector: _Vector) -> object:
     return vector.value
 
 
-def read_rda(raw: bytes) -> dict[str, pd.DataFrame]:
-    """The data frames in an R .rda file's bytes (gzip, bzip2 or xz compressed), by name."""
-    for decompress in (gzip.decompress, bz2.decompress, lzma.decompress):
+def _decompress(raw: bytes) -> bytes:
+    """An .rda file's bytes uncompressed (gzip, bzip2, xz or none, told by its first bytes), refused past
+    RDA_MAX_BYTES."""
+    if raw[:2] == b"\x1f\x8b":
+        decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    elif raw[:3] == b"BZh":
+        decompressor = bz2.BZ2Decompressor()
+    elif raw[:6] == b"\xfd7zXZ\x00":
+        decompressor = lzma.LZMADecompressor()
+    else:
+        decompressor = None
+    if decompressor is None:
+        out = raw
+    else:
         try:
-            raw = decompress(raw)
-            break
-        except (OSError, ValueError, lzma.LZMAError):
-            continue
+            out = decompressor.decompress(raw, RDA_MAX_BYTES + 1)
+        except (OSError, ValueError, EOFError, zlib.error, lzma.LZMAError) as error:
+            raise ValueError(f"the .rda file is truncated or garbled ({error})") from None
+    if len(out) > RDA_MAX_BYTES:
+        raise ValueError(f"the .rda file is larger than {RDA_MAX_BYTES} bytes uncompressed: not read")
+    if decompressor is not None and not decompressor.eof:
+        raise ValueError("the .rda file is truncated or garbled (its compressed stream ends early)")
+    return out
+
+
+def read_rda(raw: bytes) -> dict[str, pd.DataFrame]:
+    """The data frames in an R .rda file's bytes (gzip, bzip2 or xz compressed), by name. Only parses: any R object
+    but numbers, strings, factors, lists and their attributes is refused, as are truncated or garbled files
+    (ValueError)."""
+    raw = _decompress(raw)
     if raw[:5] not in (b"RDX2\n", b"RDX3\n") or raw[5:7] != b"X\n":
         raise ValueError("not an .rda file in R's XDR format")
     reader = _RReader(raw[7:])
-    version = reader.integer()
-    reader.integer(), reader.integer()
-    if version == 3:
-        n = reader.integer()
-        reader.at += n  # skip the native encoding's name
-    saved = reader.item()
+    try:
+        version = reader.integer()
+        reader.integer(), reader.integer()
+        if version == 3:
+            reader.take(reader.integer())  # the native encoding's name
+        saved = reader.item()
+    except (struct.error, AttributeError, TypeError, IndexError, KeyError) as error:  # objects of the wrong shape
+        raise ValueError(f"the .rda file is truncated or garbled ({type(error).__name__})") from None
     frames = {}
     for name, value in saved.items if isinstance(saved, _Pairlist) else []:
-        if isinstance(value, _Vector) and value.kind == 19 and "names" in value.attributes:
-            frames[name] = pd.DataFrame({column: _column(c) for column, c in zip(value.attributes["names"].value, value.value)})
+        if isinstance(value, _Vector) and value.kind == 19 and isinstance(value.attributes.get("names"), _Vector):
+            try:
+                frames[name] = pd.DataFrame({column: _column(c) for column, c in zip(value.attributes["names"].value,
+                                                                                    value.value)})
+            except (AttributeError, TypeError) as error:
+                raise ValueError(f"the .rda file's {name!r} is not a data frame of vectors ({error})") from None
     return frames
 
