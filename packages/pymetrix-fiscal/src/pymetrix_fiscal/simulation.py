@@ -30,7 +30,6 @@ import pandas as pd
 from pymetrix.errors import DataError, SpecificationError
 
 from . import engine, layout
-from .structure import DERIVED, MARKET  # with a DebtStructure: what the buckets give, and the rates that may be drawn
 
 # the assumptions a path may stand for (the layout's columns, in its units)
 MAPPABLE = ("growth", "inflation", "interest", "interest_domestic", "interest_foreign", "primary_balance", "other_flows",
@@ -130,7 +129,7 @@ def _fx_embedded(units: str) -> bool:
     return any(w in text for w in _FX_EMBEDDED)
 
 
-def check_mapping(mapping: Any, paths: Any, base_columns: Any, *, structured: bool = False) -> dict[str, str]:
+def check_mapping(mapping: Any, paths: Any, base_columns: Any) -> dict[str, str]:
     """``mapping`` (``{assumption: series}``) checked against the paths and the DSA's assumptions: every assumption
     one the layout has, every series one of the paths', no series used twice, and the exchange rate entering once.
 
@@ -138,25 +137,14 @@ def check_mapping(mapping: Any, paths: Any, base_columns: Any, *, structured: bo
     depreciation both mapped; the effective rate on all debt with the split rates (or a path for one way against
     assumptions given the other); and a foreign-currency rate whose series' ``units`` say it is already in local
     currency (its depreciation included) together with an exchange-rate path, which the identity would apply to that
-    interest again. With a debt structure (``structured``) the interest rates, shares and amortisation come from the
-    buckets and cannot be mapped; the market rates (``market_rate_local``, ``market_rate_foreign``) can, and the same
-    check holds for the foreign one."""
+    interest again."""
     if not isinstance(mapping, dict) or not mapping:
         raise SpecificationError("mapping is {assumption: series}, e.g. {'growth': 'g', 'depreciation': 'dep'}")
     mapping = {str(k): str(v) for k, v in mapping.items()}
-    allowed = tuple(c for c in MAPPABLE if c not in DERIVED) + MARKET if structured else MAPPABLE
-    derived = [k for k in mapping if structured and k in DERIVED]
-    if derived:
-        raise SpecificationError(f"with a debt structure, {', '.join(derived)} come from the buckets: map the market "
-                                 "rates (market_rate_local, market_rate_foreign) instead")
-    market = [k for k in mapping if not structured and k in MARKET]
-    if market:
-        raise SpecificationError(f"{', '.join(market)} are the rates new and repriced debt pay: give a debt structure "
-                                 "(structure=DebtStructure(...)) to map them")
-    unknown = [k for k in mapping if k not in allowed]
+    unknown = [k for k in mapping if k not in MAPPABLE]
     if unknown:
         raise SpecificationError(f"mapping names {', '.join(unknown)}, not assumptions a path can stand for; "
-                                 f"they are {', '.join(allowed)}")
+                                 f"they are {', '.join(MAPPABLE)}")
     absent = [v for v in mapping.values() if v not in paths.names]
     if absent:
         raise SpecificationError(f"mapping names {', '.join(absent)}, not series of these paths "
@@ -174,8 +162,6 @@ def check_mapping(mapping: Any, paths: Any, base_columns: Any, *, structured: bo
                                  "whose ratio it gives")
     split = {"interest_domestic", "interest_foreign"}
     effective_base = "interest" in base_columns
-    if structured:
-        split = set()
     if "interest" in mapping and (split & set(mapping) or not effective_base):
         raise SpecificationError("the effective interest rate on all debt (interest) already includes the foreign-"
                                  "currency part at its exchange rate: map it only where the assumptions give it, and "
@@ -185,17 +171,16 @@ def check_mapping(mapping: Any, paths: Any, base_columns: Any, *, structured: bo
                                  "not interest_domestic or interest_foreign")
     fx_path = "exchange_rate" in mapping or "depreciation" in mapping
     units = dict(paths.units or {})
-    foreign_rate = next((k for k in ("interest_foreign", "market_rate_foreign") if k in mapping), None)
-    if fx_path and foreign_rate and _fx_embedded(units.get(mapping[foreign_rate], "")):
+    if fx_path and "interest_foreign" in mapping and _fx_embedded(units.get(mapping["interest_foreign"], "")):
         raise SpecificationError(
-            f"{mapping[foreign_rate]!r} is in local currency ({units[mapping[foreign_rate]]}), its "
+            f"{mapping['interest_foreign']!r} is in local currency ({units[mapping['interest_foreign']]}), its "
             "depreciation already in it, and an exchange-rate path is mapped too: the identity values foreign-currency "
             "interest at the exchange rate, so it would be revalued twice. Map the rate in foreign currency, or leave "
             "the exchange-rate path out")
     return mapping
 
 
-def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None, structure: Any = None) -> DebtSimulation:
+def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None) -> DebtSimulation:
     """``DSA.simulate``'s work: see there."""
     from pymetrix import Paths
 
@@ -217,19 +202,8 @@ def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None, structure: An
     if financing is not None and not isinstance(financing, FinancingLimit):
         raise SpecificationError(f"financing is a FinancingLimit (or a number: the annual borrowing limit, per cent of "
                                  f"GDP), not {type(financing).__name__}")
-    from .structure import DebtStructure
-
-    if structure is not None and not isinstance(structure, DebtStructure):
-        raise SpecificationError(f"structure is a DebtStructure, not {type(structure).__name__}")
     base_columns = {c: base[c].to_numpy(dtype=float) for c in base.columns if base[c].notna().all()}
-    previous = dsa.profile.frame.iloc[-1]
-    notes: list[str] = []
-    if structure is not None:
-        notes += structure.check(previous, years)
-        for c in DERIVED:
-            base_columns.pop(c, None)
-        base_columns.update(structure.baseline_rates(years))
-    mapping = check_mapping(mapping, paths, base_columns, structured=structure is not None)
+    mapping = check_mapping(mapping, paths, base_columns)
     if paths.kind == "innovations":
         lacking = [k for k in mapping if k not in base_columns]
         if lacking or "exchange_rate" in mapping:
@@ -272,40 +246,17 @@ def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None, structure: An
         if fill is None:
             fill = block[status][0] if status.any() else np.zeros(n_years)
         columns[column] = np.where(status[:, None], block, fill[None, :])
+    notes: list[str] = []
+    previous = dsa.profile.frame.iloc[-1]
+    mode = "effective" if "interest" in columns else "split"
+    x = layout.drivers_from_arrays(columns, previous, dsa.exchange, notes, years=(years[0], years[-1]), interest=mode)
+    x = x.with_(**{f: np.broadcast_to(np.asarray(getattr(x, f), dtype=float), (n_draws, n_years)).copy()
+                   for f in (*engine.DRIVERS, "short")})
     d0 = float(dsa.profile.frame["debt"].iloc[-1]) / 100
-
-    def evaluate(columns: dict[str, np.ndarray], rows: int, notes: list[str]) -> tuple[Any, Any, Any, dict[str, Any]]:
-        """Debt, the drivers, the financing needs' parts (per cent) and what the structure kept, for ``rows`` draws."""
-        columns = dict(columns)
-        market = {k: np.broadcast_to(columns.pop(k), (rows, n_years)) for k in MARKET if k in columns}
-        if structure is not None:
-            columns["interest"] = np.zeros(n_years)  # a placeholder: the buckets give the rate
-            if "fx_share" not in columns:
-                columns["fx_share"] = np.full(n_years, structure.foreign_share)  # likewise, for the exchange-rate note
-        mode = "effective" if "interest" in columns else "split"
-        prev_row = previous.copy()
-        if structure is not None:
-            prev_row["fx_share"] = structure.foreign_share
-            prev_row["short_term_share"] = 0.0
-        x = layout.drivers_from_arrays(columns, prev_row, dsa.exchange, notes, years=(years[0], years[-1]),
-                                       interest=mode)
-        x = x.with_(**{f: np.broadcast_to(np.asarray(getattr(x, f), dtype=float), (rows, n_years)).copy()
-                       for f in (*engine.DRIVERS, "short")})
-        kept: dict[str, Any] = {}
-        with np.errstate(all="ignore"):
-            if structure is not None:
-                from .structure import project as structured
-
-                d, x, kept = structured(d0, x, structure, years, market)
-            else:
-                d = engine.project(d0, x)
-            prev = np.concatenate([np.full((rows, 1), d0), d[:, :-1]], axis=1)
-            parts = {k: 100 * np.asarray(v) for k, v in engine.financing_needs(prev, x).items()}
-        return d, x, parts, kept
-
-    d, x, parts, kept = evaluate(columns, n_draws, notes)
-    if structure is not None:
-        notes = [n for n in notes if not n.startswith(("interest:", "fx_share:", "short_term_share:", "amortisation:"))]
+    with np.errstate(all="ignore"):
+        d = engine.project(d0, x)
+        prev = np.concatenate([np.full((n_draws, 1), d0), d[:, :-1]], axis=1)
+        parts = {k: 100 * np.asarray(v) for k, v in engine.financing_needs(prev, x).items()}
     finite = np.all(np.isfinite(d), axis=1)
     for draw, ok, fin_ in zip(paths.draw_ids, status, finite):
         if ok and not fin_:
@@ -324,16 +275,10 @@ def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None, structure: An
         "gfn": gfn.ravel(), "limit": fin["limit"].ravel(), "borrowing": fin["borrowing"].ravel(),
         "buffer_used": fin["buffer_used"].ravel(), "unmet": fin["unmet"].ravel(), "buffer": fin["buffer"].ravel(),
         "financing": labels.ravel()})
-    # the baseline: DSA.project itself (with a structure: the assumptions through the buckets), and its financing
-    if structure is None:
-        path = dsa.project()
-        base_debt = path.debt.to_numpy(dtype=float)
-        base_gfn = path.gfn.to_numpy(dtype=float)
-        base_rho = (1 + path.frame["growth"].to_numpy(dtype=float) / 100) * (1 + path.frame["inflation"].to_numpy(dtype=float) / 100)
-    else:
-        bd, bx, bparts, _ = evaluate(dict(base_columns), 1, [])
-        base_debt, base_gfn = 100 * bd[0], sum(bparts.values())[0]
-        base_rho = ((1 + bx.g) * (1 + bx.pi))[0]
+    # the baseline: DSA.project itself, and its financing outcome
+    path = dsa.project()
+    base_gfn = path.gfn.to_numpy(dtype=float)
+    base_rho = (1 + path.frame["growth"].to_numpy(dtype=float) / 100) * (1 + path.frame["inflation"].to_numpy(dtype=float) / 100)
     bfin = _financing(base_gfn[None, :], base_rho[None, :], financing, years)
     baseline_outcome = pd.DataFrame({k: v[0] for k, v in bfin.items() if k != "code"}, index=years)
     baseline_outcome.insert(0, "gfn", base_gfn)
@@ -343,35 +288,15 @@ def run(dsa: Any, paths: Any, mapping: Any, financing: Any = None, structure: An
     weights = None if paths.weights is None else np.asarray(paths.weights, dtype=float)
     record = {"mapping": dict(mapping), "kind": paths.kind, "draws": n_draws, "failed": int((~status).sum()),
               "weighted": weights is not None, "seed": paths.seed, "source": paths.source,
-              "financing": financing.record() if financing is not None else None,
-              "structure": structure.record() if structure is not None else None}
+              "financing": financing.record() if financing is not None else None}
     provenance = dsa._provenance("simulation", base, extra={"simulation": record}, notes=list(notes))
     return DebtSimulation(
         name=dsa.name, years=years, draw_ids=tuple(paths.draw_ids),
         status=tuple("ok" if s else "failed" for s in status), weights=weights,
         debt=debt, gfn=gfn, financing_needs=parts, financing_gap=fin["unmet"], outcomes=outcomes,
-        baseline={"debt": base_debt, "gfn": base_gfn, "financing_gap": bfin["unmet"][0]},
+        baseline={"debt": path.debt.to_numpy(dtype=float), "gfn": base_gfn, "financing_gap": bfin["unmet"][0]},
         baseline_outcomes=baseline_outcome, mapping=mapping, kind=paths.kind, financing=financing,
-        failure_reasons=reasons, notes=tuple(dict.fromkeys(notes)), provenance=provenance,
-        structure=_kept(kept, x, status, structure))
-
-
-def _kept(kept: dict[str, Any], x: Any, status: np.ndarray, structure: Any) -> dict[str, Any]:
-    """What a debt structure kept, in per cent (of GDP; rates and shares per cent), failed draws missing: the
-    effective interest rate, the foreign-currency share, amortisation, new debt, interest, and each bucket's stock."""
-    if structure is None:
-        return {}
-
-    def pct(a: np.ndarray) -> np.ndarray:
-        out = 100 * np.array(a, dtype=float)
-        out[~status] = np.nan
-        return out
-
-    out = {"effective_interest": pct(x.j), "fx_share": pct(x.alpha), "amortisation": pct(kept["amortisation"]),
-           "new_debt": pct(kept["new_debt"]), "interest": pct(kept["interest"]),
-           "new_local": pct(kept["new_local"]), "new_foreign": pct(kept["new_foreign"])}
-    out["stocks"] = {name: pct(v) for name, v in kept["stocks"].items()}
-    return out
+        failure_reasons=reasons, notes=tuple(dict.fromkeys(notes)), provenance=provenance)
 
 
 def _weights_over(ok: np.ndarray, weights: np.ndarray | None) -> np.ndarray:
@@ -391,9 +316,6 @@ class DebtSimulation:
     or ``"failed"`` (``failure_reasons`` says why); ``outcomes`` the fiscal outcome by draw and year (needs, the
     limit, borrowing, the buffer used and left, unmet needs, and ``financing``: ``"met"``, ``"limit_binding"``,
     ``"unmet"``, or ``"not_evaluated"`` for a failed draw). ``baseline`` the same numbers for the DSA's assumptions.
-    ``structure``, with a ``DebtStructure``: what the buckets gave, draws by years in per cent (``effective_interest``,
-    ``fx_share``, ``amortisation``, ``new_debt``, ``interest``, ``new_local``, ``new_foreign``) and ``stocks``, each
-    bucket's debt at the end of the year (per cent of GDP); the stocks and new debt add up to ``debt``.
     Frequencies and quantiles are over the draws that did not fail, their weights scaled to sum to one over them:
     ``valid_weight`` is the weight that denominator holds, ``failed_count`` the draws left out."""
 
@@ -415,7 +337,6 @@ class DebtSimulation:
     failure_reasons: dict[str, str] = field(default_factory=dict)
     notes: tuple[str, ...] = ()
     provenance: Any = field(default=None, repr=False)
-    structure: dict[str, Any] = field(default_factory=dict, repr=False)
 
     maturity: ClassVar[str] = "experimental"
 

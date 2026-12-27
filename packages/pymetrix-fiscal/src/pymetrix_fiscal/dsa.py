@@ -30,13 +30,7 @@ class DSA:
     ``"average"`` values foreign-currency interest and the year's flows at the average rate when the data give it,
     with the stock-flow adjustment that intra-year changes make, as the Debt Dynamics Tool does; ``"end"`` uses the
     end-of-year rate throughout). Frozen, so a recorded step replays it. Without assumptions (``None``) it can only
-    ``decompose`` the history.
-
-    ``structure`` (keyword-only, experimental): a ``DebtStructure``, the debt's maturity buckets by currency with
-    their coupons and repricing dates, and the market rates new and repriced debt pay. ``project``, ``stress``,
-    ``scenario`` and ``simulate`` then work out the effective interest rate, amortisation and foreign-currency share
-    year by year from the buckets, in place of the assumptions' (which are set aside, with a note); the inputs gain
-    ``market_rate_local`` (and ``market_rate_foreign``), which an interest-rate stress test moves."""
+    ``decompose`` the history."""
 
     profile: DebtProfile
     assumptions: Assumptions | None = None
@@ -44,20 +38,13 @@ class DSA:
     style: str = "srdsf"
     exchange: str = "average"
     name: str = "baseline"
-    structure: Any = field(default=None, kw_only=True)
     _inputs: Any = field(default=None, init=False, repr=False)
-    _set_aside: tuple[str, ...] = field(default=(), init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.style not in engine.STYLES:
             raise SpecificationError(f"style is 'srdsf' or 'mac2013', not {self.style!r}")
         if self.exchange not in ("average", "end"):
             raise SpecificationError(f"exchange is 'average' or 'end', not {self.exchange!r}")
-        if self.structure is not None:
-            from .structure import DebtStructure
-
-            if not isinstance(self.structure, DebtStructure):
-                raise SpecificationError(f"structure is a DebtStructure, not {type(self.structure).__name__}")
         if self.assumptions is None:  # the history only: decompose
             return
         years = self.assumptions.years
@@ -112,16 +99,6 @@ class DSA:
         missing = [c for c in layout.CORE if c not in frame.columns]
         if missing:
             raise SpecificationError(f"the assumptions need {', '.join(missing)} for every projection year")
-        if self.structure is not None:
-            from .structure import DERIVED
-
-            self.structure.check(last, frame.index)
-            set_aside = tuple(c for c in DERIVED if c in frame.columns)
-            frame = frame.drop(columns=list(set_aside))
-            for column, rates in self.structure.baseline_rates(frame.index).items():
-                frame[column] = rates
-            object.__setattr__(self, "_set_aside", set_aside)
-            return frame
         layout.interest_columns(frame)
         return frame
 
@@ -161,13 +138,6 @@ class DSA:
                 skipped[test.name] = why  # it would only repeat the baseline: say so, rather than draw it
                 continue
             inputs = test.apply(self._inputs.copy(), context)
-            if self.structure is not None:
-                from .structure import DERIVED
-
-                given = [c for c in DERIVED if c in inputs.columns]
-                if given:
-                    raise SpecificationError(f"{test.name}: with a debt structure, {', '.join(given)} come from the "
-                                             "buckets; change the market rates (market_rate_local, market_rate_foreign)")
             paths[test.name] = self._path(inputs, test.name, "projection", test=test.record())
         return StressTestResult(paths, tests, self._provenance("stress tests", self._inputs, extra={
             "tests": tests.record(), "window": context.window,
@@ -176,7 +146,7 @@ class DSA:
             "historical_sds": {k: float(v) for k, v in context.sds.items() if pd.notna(v)}}), skipped)
 
     @maturity("experimental")
-    def simulate(self, paths: Any, *, mapping: dict[str, str], financing: Any = None, structure: Any = None) -> Any:
+    def simulate(self, paths: Any, *, mapping: dict[str, str], financing: Any = None) -> Any:
         """Debt, gross financing needs and unmet financing by draw and year, from joint draws of the drivers.
 
         ``paths``: a ``pymetrix.Paths`` of annual series covering the projection years, each draw keyed by its
@@ -186,11 +156,7 @@ class DSA:
         ``fx_share``, ``short_term_share``, ``amortisation``, ``foreign_inflation``), in the layout's units. With
         ``paths.kind == "values"`` a series replaces the assumption; with ``"innovations"`` it is added to it. The
         assumptions not mapped are the DSA's. ``financing``: a ``FinancingLimit`` (or a number, the annual borrowing
-        limit in per cent of GDP) for the financing outcome by draw and year. ``structure``: a ``DebtStructure``
-        (maturity buckets by currency, with their coupons, maturities and repricing dates, and the market rates new
-        and repriced debt pay), from which the effective interest rate, amortisation and foreign-currency share are
-        worked out draw by draw (the DSA's own ``structure`` by default); ``mapping`` may then draw the market rates (``market_rate_local``,
-        ``market_rate_foreign``) and not the rates, shares or amortisation the buckets give.
+        limit in per cent of GDP) for the financing outcome by draw and year.
 
         Every draw goes through the identity ``project`` uses (``engine.project``, all draws at once), so draws equal
         to the assumptions give ``project``'s path; the exchange rate revalues foreign-currency debt once, and a
@@ -199,7 +165,7 @@ class DSA:
         failure. Returns a ``DebtSimulation``."""
         from .simulation import run
 
-        return run(self, paths, mapping, financing, structure if structure is not None else self.structure)
+        return run(self, paths, mapping, financing)
 
     def _no_exchange_rate_test(self) -> str:
         """Why an exchange-rate shock cannot be evaluated ("" when it can): no foreign-currency debt in the history
@@ -216,7 +182,7 @@ class DSA:
         """An alternative scenario: the baseline with some assumptions replaced (``primary_balance={"2027": 0.5}``,
         or a scalar for every year), projected the same way."""
         changed = DSA(self.profile, self._assumptions().with_paths(source=f"scenario {name!r}", **paths), self.span,
-                      self.style, self.exchange, name, structure=self.structure)
+                      self.style, self.exchange, name)
         return changed.project()
 
     def _assumptions(self) -> Assumptions:
@@ -229,8 +195,6 @@ class DSA:
 
     def _foreign_debt(self) -> bool:
         """Whether any of the debt is in foreign currency, in the history or the projection."""
-        if self.structure is not None and self.structure.foreign_share > 0:
-            return True
         return any("fx_share" in frame.columns and bool((frame["fx_share"].fillna(0) > 0).any())
                    for frame in (self.profile.frame, self._inputs) if frame is not None)
 
@@ -238,25 +202,15 @@ class DSA:
 
     def _path(self, inputs: pd.DataFrame, name: str, kind: str, test: dict[str, Any] | None = None) -> DebtPath:
         notes: list[str] = []
+        x = layout.drivers(inputs, self.profile.frame.iloc[-1], self.exchange, notes)
         d0 = float(self.profile.frame["debt"].iloc[-1]) / 100
-        kept = None
-        if self.structure is None:
-            x = layout.drivers(inputs, self.profile.frame.iloc[-1], self.exchange, notes)
-            d = engine.project(d0, x)
-        else:
-            from .structure import NOTE, project_frame
-
-            with np.errstate(all="ignore"):
-                d, x, kept = project_frame(d0, inputs, self.profile.frame.iloc[-1], self.exchange, self.structure, notes)
-            notes.append(NOTE + (f" ({', '.join(self._set_aside)} in the assumptions set aside)" if self._set_aside else ""))
+        d = engine.project(d0, x)
         if not np.all(np.isfinite(d)):
             raise DataError(f"{name}: the projected debt ratio is not finite; check the assumptions")
-        return self._result(d, d0, x, inputs, inputs.index, name, kind, notes, (str(self.profile.last), 100 * d0), test,
-                            kept)
+        return self._result(d, d0, x, inputs, inputs.index, name, kind, notes, (str(self.profile.last), 100 * d0), test)
 
     def _result(self, d: np.ndarray, d0: float, x: Any, inputs: pd.DataFrame, index: pd.PeriodIndex, name: str, kind: str,
-                notes: list[str], initial: tuple[str, float], test: dict[str, Any] | None = None,
-                kept: pd.DataFrame | None = None) -> DebtPath:
+                notes: list[str], initial: tuple[str, float], test: dict[str, Any] | None = None) -> DebtPath:
         prev = np.concatenate([[d0], d[:-1]])
         decomps = {}
         for style in engine.STYLES:
@@ -271,7 +225,7 @@ class DSA:
             "fx_share": 100 * x.alpha, "other_flows": 100 * x.of}, index=index)
         if "revenue" in inputs.columns and inputs["revenue"].notna().all():
             frame["debt_to_revenue"] = 100 * frame["debt"] / inputs["revenue"].astype(float)
-        if kept is None and not ("amortisation" in inputs.columns and inputs["amortisation"].notna().all()):
+        if not ("amortisation" in inputs.columns and inputs["amortisation"].notna().all()):
             notes.append("gross financing needs leave out medium- and long-term amortisation: none was given")
         not_supplied = tuple(part for part, column in (("amortisation", "amortisation"), ("short_term", "short_term_share"))
                              if any(n.startswith(f"{column}: not given") for n in notes))
@@ -283,11 +237,8 @@ class DSA:
         sources = dict(self.assumptions.sources) if self.assumptions is not None and kind == "projection" else {}
         if test is not None:
             sources = {c: f"{s}; changed by the {name} test" if c in _changed(test) else s for c, s in sources.items()}
-        if kept is not None:
-            sources = {**sources, **{c: "the debt structure's market rates" for c in ("market_rate_local", "market_rate_foreign")
-                                      if c in inputs.columns and c not in sources}}
         return DebtPath(name, kind, frame, decomps, financing, self.style, initial, history, spec_inputs, shown, prov,
-                        not_supplied if kind == "projection" else (), sources, structure=kept)
+                        not_supplied if kind == "projection" else (), sources)
 
     def _provenance(self, what: str, inputs: pd.DataFrame, extra: dict[str, Any] | None = None,
                     notes: list[str] | None = None) -> Any:
@@ -298,7 +249,6 @@ class DSA:
                                             "mapping": dict(profile.mapping)},
                 "assumptions": self.assumptions.record() if self.assumptions is not None else None, "span": list(self.span) if self.span else None,
                 "style": self.style, "exchange": self.exchange,
-                **({"structure": self.structure.record()} if self.structure is not None else {}),
                 "inputs": {"years": [str(p) for p in inputs.index],
                            **{c: [None if pd.isna(v) else float(v) for v in inputs[c]] for c in inputs.columns}}}
         method = {"type": f"{METHOD}: {what}", "plugin": f"pymetrix-fiscal {_plugin_version()}",

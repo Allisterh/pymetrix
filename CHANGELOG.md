@@ -205,28 +205,6 @@
   a foreign rate whose `units` say it is in local currency together with an exchange-rate path. The debt path is the
   identity's, the needs taken as financed (the gap reported, not fed back). `layout.drivers_from_arrays` is the
   layout's drivers over a leading axis of draws (`layout.drivers` now calls it; no result changes).
-- **Maturity buckets, currencies and interest repricing dates in the stochastic DSA** (#25, scope 2; experimental).
-  `DSA.simulate(..., structure=DebtStructure(buckets, market_rates={"local": ..., "foreign": ...}, new_maturity=1,
-  new_foreign_share=None))` splits the debt at the end of the history into `DebtBucket(name, share, currency,
-  rate, matures=, reprices=, spread=)`s: a coupon held to maturity, reset to the market rate at given years, or
-  floating (`reprices="annual"`). Year by year and draw by draw the buckets give the effective interest rate (foreign
-  coupons at the average exchange rate), amortisation (maturing principal at the end-of-year rate) and the foreign-
-  currency share; what the stocks left do not cover is new debt at the year's market rate, fixed for `new_maturity`
-  years. The identity is still `engine.project`, stepped a year at a time, so the stocks add up to the debt and the
-  exchange rate revalues foreign debt once. `mapping` may draw `market_rate_local` and `market_rate_foreign` (values
-  or innovations) and refuses the rates, shares and amortisation the buckets give. `DebtSimulation.structure` keeps
-  the effective rate, foreign share, amortisation, interest, new debt and each bucket's stock by draw and year.
-- **A debt structure in the deterministic DSA** (#25; experimental). `DSA(profile, assumptions, structure=...)`
-  (keyword-only) puts the buckets behind `project`, `stress`, `scenario` and, by default, `simulate`. The
-  assumptions' interest rates, foreign-currency and short-term shares and amortisation are set aside, with a note,
-  and the buckets work them out. The inputs gain `market_rate_local` (and `market_rate_foreign`). Both
-  decompositions still add up with zero residual: the buckets give the effective rate with and without valuation
-  effects. `DebtPath.structure` (keyword-only) holds each bucket's debt, new debt, issuance, interest, amortisation,
-  the effective rate and the foreign share by year. With a structure, an interest-rate stress test (`Shock`,
-  `HistoricalScenario`, `StressTests.ddt2021()`) moves the market rates, so only new and repriced debt pay it. Its
-  standard deviation and mean are the effective rate's history (the profile has no market rates). `Custom` can set
-  `market_rate_local` and `market_rate_foreign`, and refuses the inputs the buckets give. Without a structure, no
-  result changes.
 
 ### Changed
 
@@ -430,8 +408,7 @@
 
 ### Plugins
 
-- **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DSA(..., structure=)`, `DebtSimulation`, `Breaches`,
-  `FinancingLimit`, `DebtStructure` and `DebtBucket` (Added, above),
+- **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DebtSimulation`, `Breaches` and `FinancingLimit` (Added, above),
   experimental; `DSA.simulate` needs the `Paths` of this release (draw IDs, status and weights, #24).
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so

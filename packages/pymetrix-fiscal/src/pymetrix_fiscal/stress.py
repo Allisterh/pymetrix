@@ -41,28 +41,8 @@ def _years(inputs: pd.DataFrame, years: tuple[int, int] | None) -> pd.Index:
     return inputs.index[first - 1:min(last, n)]
 
 
-# with a DebtStructure the inputs hold the market rates new and repriced debt pay, not the effective rates; their
-# history is that of the effective rates (the profile has no market rates): local first, then the rate on all debt
-MARKET_HISTORY = {"market_rate_local": ("interest_domestic", "interest"), "market_rate_foreign": ("interest_foreign", "interest")}
-
-
 def _interest_columns(inputs: pd.DataFrame) -> list[str]:
-    """The interest-rate inputs a test moves: the effective rate, or the local- and foreign-currency rates, or with a
-    debt structure the market rates."""
-    market = [c for c in MARKET_HISTORY if c in inputs.columns]
-    if market:
-        return market
     return ["interest"] if "interest" in inputs.columns else ["interest_domestic", "interest_foreign"]
-
-
-def _moment(values: pd.Series, column: str) -> float:
-    """A historical mean or standard deviation of ``column``; for a market rate, that of the effective rate it
-    stands for (``MARKET_HISTORY``)."""
-    for name in (column, *MARKET_HISTORY.get(column, ())):
-        v = values.get(name, float("nan"))
-        if pd.notna(v):
-            return float(v)
-    return float("nan")
 
 
 @dataclass(frozen=True)
@@ -101,12 +81,11 @@ class HistoricalScenario(StressTest):
         rows = _years(out, (self.start, len(out)))
         columns = ["growth", "inflation", *_interest_columns(out), "depreciation", "primary_balance"]
         for c in columns:
-            mean = _moment(context.means, c)
-            if pd.isna(mean):
+            if c not in context.means.index or pd.isna(context.means[c]):
                 if c == "depreciation" and ("depreciation" in out or not context.foreign_debt):
                     continue  # no exchange-rate history: the baseline's (none, when no debt is in foreign currency)
                 raise DataError(f"the historical scenario needs the history of {c}; the profile does not have it")
-            out.loc[rows, c] = mean
+            out.loc[rows, c] = float(context.means[c])
         flows = float(context.means.get("other_flows", 0.0)) if pd.notna(context.means.get("other_flows", float("nan"))) else 0.0
         resid = float(context.means.get("residual", 0.0)) if pd.notna(context.means.get("residual", float("nan"))) else 0.0
         if "other_flows" not in out:
@@ -146,8 +125,7 @@ class Shock(StressTest):
     """One driver moved from the baseline in projection years ``years`` (from 1, both included): by ``size``
     historical standard deviations (``unit="sd"``, over the context's window) or by ``size`` points (``"points"``).
     ``variable`` is one of growth, inflation, interest (the effective rate, or both the local- and the foreign-
-    currency rate, each by its own standard deviation; with a debt structure, the market rates new and repriced debt
-    pay, by the effective rates' standard deviations), primary_balance, depreciation, other_flows and
+    currency rate, each by its own standard deviation), primary_balance, depreciation, other_flows and
     foreign_inflation. The DDT's shock scenarios are these, one driver at a time (section VI.C)."""
 
     name: str = ""
@@ -175,7 +153,7 @@ class Shock(StressTest):
             if c not in out.columns:
                 out[c] = 0.0
             if self.unit == "sd":
-                sd = _moment(context.sds, c)
+                sd = context.sds.get(c, float("nan"))
                 if pd.isna(sd) and c == "depreciation" and not context.foreign_debt:
                     continue  # no exchange-rate history and no foreign-currency debt: nothing to revalue
                 if pd.isna(sd):
@@ -212,11 +190,9 @@ class Custom(StressTest):
         for how, table in (("set", self.values), ("add", self.changes)):
             for column, by_year in table.items():
                 if column not in SHOCKABLE + ("fx_share", "amortisation", "short_term_share", "interest_domestic",
-                                              "interest_foreign", *MARKET_HISTORY):
+                                              "interest_foreign"):
                     raise SpecificationError(f"{column} is not an input a scenario can change")
                 targets = _interest_columns(out) if column == "interest" and "interest" not in out.columns else [column]
-                if column in MARKET_HISTORY and column not in out.columns:
-                    raise SpecificationError(f"{self.name}: {column} is a debt structure's (DSA(..., structure=...))")
                 for c in targets:
                     if c not in out.columns:
                         out[c] = 0.0

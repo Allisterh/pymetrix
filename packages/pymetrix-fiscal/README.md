@@ -27,11 +27,6 @@ It needs nothing beyond pymetrix's own dependencies.
     the drivers (a pymetrix `Paths`, keyed by its draw IDs and weighted by its weights), a `DebtSimulation` with
     weighted fan quantiles, `breaches(metric, threshold)` (annual and any-year frequencies, first breach, conditional
     excess), a financing outcome by draw and year (met, limit binding, unmet) and the failed draws and valid weight.
-    With `structure=DebtStructure([...DebtBucket(...)], market_rates=...)` the interest rate, amortisation and
-    foreign-currency share come from maturity buckets by currency, with their repricing dates, at drawn market rates.
-  - experimental: `DSA(profile, assumptions, structure=DebtStructure(...))` puts the same buckets behind `project`,
-    `stress` and `scenario`. An interest-rate stress then moves the market rate, which only new and repriced debt
-    pay, and `DebtPath.structure` shows each bucket's debt by year.
 - **Each `DebtPath`** has the debt ratio by year and two decompositions of each year's change, which add up exactly:
   - the SRDSF guidance note's Box 3: real interest rate, real growth, real exchange rate, relative inflation;
   - the 2013 MAC DSA guidance note's Figure 2: real interest rate, real growth, exchange rate.
