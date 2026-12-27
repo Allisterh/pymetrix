@@ -36,8 +36,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from pymetrix import Dataset, Equation, Model
-from pymetrix.paths import Paths
+from pymetrix import Dataset, Equation, Model, Paths
 
 SPAN = ("2010Q1", "2011Q4")
 PERIODS = pd.period_range(*SPAN, freq="Q")

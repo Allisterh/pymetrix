@@ -45,6 +45,7 @@ ENGINE_MODELS = ("model", "system", "solvers", "solution", "scenario", "ordering
                  "source_files",  # the model files a project keeps (also read by tcodes, disaggregation, saved, ...)
                  "source_check",  # Diagnostic, Symbol, SourceCheck, line_and_column (stage 1 item 6)
                  "template_base",  # the Template class (stage 1 item 6)
+                 "innovations",  # labelled joint innovations (GitHub #24)
                  "_layer")  # stage 1 item 4: the registry the engine's DSGE methods go through
 
 # --- the core modules allowed to import the plugin or a moved module's old path: remove a line when its imports go ---

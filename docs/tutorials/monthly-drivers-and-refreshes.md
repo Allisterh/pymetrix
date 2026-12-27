@@ -53,8 +53,7 @@ of the months published so far.
 ## A refresh that holds what was approved
 
 ```python
-from pymetrix import Bridge, Dataset, DynamicFactor
-from pymetrix.nowcast_refresh import nowcast_refresh
+from pymetrix import Bridge, Dataset, DynamicFactor, nowcast_refresh
 
 spec = {"variable": "gy",
         "quarterly": {"example": "sample_macro", "derive": {"gy": "400*dlog(y)"}},

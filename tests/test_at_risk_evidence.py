@@ -36,7 +36,7 @@ def test_the_defaults_give_todays_numbers(gar):
     assert len(e) == 48
     assert e["q0.05"].sum() == pytest.approx(29.380160467047943, rel=1e-12)
     assert e["q0.95"].iloc[-1] == pytest.approx(2.801643421468835, rel=1e-12)
-    assert e["crps"].sum() == pytest.approx(18.85440213378449, rel=1e-12)
+    assert e["crps"].sum() == pytest.approx(18.85440213378449, rel=1e-9)  # numerical integration: 1e-10 apart across platforms
     assert e["forecast"].iloc[0] == pytest.approx(2.5667400511002687, rel=1e-12)
     low = r.calibration(4, tail="lower", backtest=bt).stats
     assert (low["observations"], low["hits"], low["fit flagged"]) == (22, 0, 6)
