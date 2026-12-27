@@ -156,7 +156,7 @@
   and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
   `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
   as the nowcast backtest has. By default nothing changes.
-- **A replication gallery** ([replications](docs/replications.md)): eighteen results reproduced end to end, eleven
+- **A replication gallery** ([replications](docs/replications.md)): nineteen results reproduced end to end, twelve
   against tables published in papers, books and manuals (one in part) and seven against the printed output of the
   reference software, and one sketch, each a notebook in `examples/replications/` that prints the reference value
   beside pymetrix's, and a test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation
@@ -167,8 +167,10 @@
   4's one-step and two-step columns, data fetched, with the new `ArellanoBond(windmeijer=False)`), Blundell and
   Bond's (1998) difference and system GMM versions against their Table 4 as the DPD for Ox manual reprints it
   (Doornik, Arellano and Bond 2012; the published system column cannot be reproduced, the manual explains;
-  xtabond2's output in Roodman 2009 is a second check, every coefficient to the digits printed), and, in part,
-  Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were to be
+  xtabond2's output in Roodman 2009 is a second check, every coefficient to the digits printed), Greene's (2008)
+  Poisson and negative binomial models for doctor visits in the German health care data (with his NLOGIT output for
+  the same data in his course slides, and the new `ML(cov="opg")` for the negative binomial), and, in part, Hansen,
+  McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were to be
   published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts).
   **Against the reference software's printed output:** Smets and Wouters (2007) against Dynare, Bai and Perron's
   (2003) breaks in the US real interest rate against the authors' GAUSS program (every date, the sums of squares to
@@ -192,11 +194,13 @@
   rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
   coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
   the paper's.
-- **Heckman's maximum likelihood with BHHH standard errors.** `Heckman(estimator="ml", cov="opg")` gives the inverse
-  of the outer product of the scores, the standard errors NLOGIT reports; on Mroz's data they reproduce Greene's
-  printed ones and differ from the inverse Hessian's (the default, unchanged) by up to a factor of two (rho's). The
-  other limited dependent variable models still take `classic`, `white` or `Cluster(...)`.
-- **The gallery's fetched-data entries run weekly.** Nine replication entries whose data may not be kept in the
+- **BHHH standard errors for the limited dependent variable models.** `ML(cov="opg")` now applies to the negative
+  binomial, zero-inflated Poisson, ordered, multinomial and Tobit models, and `Heckman(estimator="ml", cov="opg")`
+  to Heckman's: the inverse of the outer product of the scores, the standard errors NLOGIT reports. On Greene's
+  examples they reproduce his printed errors and differ from the inverse Hessian's (the default, unchanged) by 11 to
+  16 per cent for the negative binomial on the German health care data and up to a factor of two for Heckman's rho
+  on Mroz's data.
+- **The gallery's fetched-data entries run weekly.** Ten replication entries whose data may not be kept in the
   repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
   repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between
   runs by the files that name the sources and pins, and runs their tests (slow ones included). A source that is down

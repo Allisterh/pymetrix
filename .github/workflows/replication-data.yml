@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      SOURCES_KEY: ${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}
+      SOURCES_KEY: ${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/jae.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

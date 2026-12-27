@@ -5,7 +5,7 @@
     python examples/replications/fetch_data.py --list          # the entries, their tests and sources
     python examples/replications/fetch_data.py --tests         # their test files, for pytest
 
-Nine entries' data may not be kept here (a licence that does not allow it, or none stated) or are too large to keep:
+Ten entries' data may not be kept here (a licence that does not allow it, or none stated) or are too large to keep:
 their notebooks download them into ~/.cache/pymetrix/replications/, and their tests read them from there and skip
 without them. This script fetches them all the way the notebooks do, for the weekly replication-data workflow
 (.github/workflows/replication-data.yml) or a local run, and reports each entry:
@@ -85,7 +85,7 @@ class Entry:
 
 
 def _entries() -> dict[str, Entry]:
-    cran, stata_press, greene = _module("cran"), _module("stata_press"), _module("greene")
+    cran, stata_press, greene, jae = _module("cran"), _module("stata_press"), _module("greene"), _module("jae")
     hm, hmp = _module("haldane_mcmahon"), _module("hansen_mcmahon_prat")
     sw_there = lambda: all((CACHE / "sw2007" / name).is_file() for name in SW_FILES)  # noqa: E731
     return {
@@ -114,6 +114,11 @@ def _entries() -> dict[str, Entry]:
                                  "version", "both data files",
                                  lambda: [cran.fetch("heating"), cran.fetch("electricity")],
                                  lambda: cran.available("heating") and cran.available("electricity")),
+        "greene_count": Entry("greene_count", "tests/test_replication_greene_count.py",
+                              "Riphahn, Wambach and Million's German health care data (the JAE data archive, "
+                              "qed.econ.queensu.ca; scientific use only) and Greene's Table F5.1 (pages.stern.nyu.edu)",
+                              "both files", lambda: [jae.fetch("rwm"), greene.fetch("mroz")],
+                              lambda: jae.available("rwm") and greene.available("mroz")),
         "greene_heckman": Entry("greene_heckman", "tests/test_replication_greene_heckman.py",
                                 "Greene's Table F5.1 (pages.stern.nyu.edu), as for the probit and logit", "the file",
                                 lambda: greene.fetch("mroz"), lambda: greene.available("mroz")),
