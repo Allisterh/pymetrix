@@ -190,3 +190,64 @@ note under the new `### Changed` heading. The beta rules then applied to the new
   `public_surface_changes.json`; the extension API pin is unchanged.
 - `docs/reference` regenerated on the merged tree.
 
+
+## Follow-up after the merge of #36: solve receipts (owner's revised P0 scope)
+
+PR #36 merged into `main` (aa2524a) before this pass; these commits are on `feat/issue-22-model-plans` after it and
+need their own pull request. An audit of check, missing inputs, plan and convergence evidence across core and
+pymetrix-macro found the gaps below; each is closed without changing an existing column, value or signature.
+
+| Owner's criterion | State before | What changed |
+| --- | --- | --- |
+| Requested vs actual solver | only `solver` (actual); `plan.solver` and `provenance.method` give the whole solver as asked | `Solution.convergence` gains `requested` after the standard columns: the solver asked for first (`Fallback`'s first, recursively); `solver` stays the actual one. `pymetrix.models.model.REASON_COLUMNS = ("requested", "reason")`; `pymetrix.models.solvers.primary(solver)` |
+| Fallback and reason code | a later solver's success dropped the earlier attempts, leaving `fallback=True` only | `reason` column: the first failed attempt's code on a fallback, the error's code on a failed period (`infeasible_hold`, `missing_input`, `fallback_exhausted`...), `""` when the solver asked for solved it, NA in a table saved before (`standard_convergence`). Earlier attempts (`solver`, `code`, `iterations`) in `convergence.attrs["attempts"]`, by period; nested Fallbacks are flattened; block ordering gathers them across blocks; `fallback_exhausted`'s `details["attempts"]` gain `iterations` (keys only added) |
+| Versions | `provenance.package_version` (core) only | a first-order solve (`FirstOrder()`, computed by pymetrix-macro through the model layer) records the plugin in the existing `Provenance.backend` field: `{"name": "pymetrix-macro", "version": ..., "wraps": "FirstOrder()"}`. The core's own solvers leave `backend` None. `pymetrix.models._layer.provider()` |
+| Convergence, residual, worst equation, iterations, period/span | done in #36 | unchanged; tested again through the example |
+| Target/instrument swaps; effective dated equations | `plan.periods` (`held`, `instruments`, `replaced`, `resumes`) and `plan.changes` | verified, and a new test compares every plan period with the realised solve for a two-period partial hold resuming on the third: replaced equation closed by the moving instrument, data instrument and the original equation from 2021Q3 |
+| Missing inputs, singular and linear determinacy counts | `determinacy_singular` and `partial_hold_with_leads` untested | tests: `k = 2*k[-1] + e`, `y = 2*y[+1]` gives `determinacy_singular` with `{"stable": 1, "predetermined": 1}` in the plan and the solve; partial holds under perfect foresight give `partial_hold_with_leads`, `{"holds": ["c"]}`, before solving. Codes and counts only, no prose |
+| Unknown diagnostics preserved | `status` unknown, `fallback` NA | also `reason` NA (not `""`) when a table does not record it; a failed period with no code reads `model_error`, never empty |
+| Success, fallback, infeasible, failed solves tested by code | partly | `examples/model_solve_receipt.py` and its test |
+| Cross-version safety | pymetrix-macro's `ModelError(..., code=, details=)` is a `TypeError` on a core without codes | `pymetrix_macro._errors.model_error`: passes the keywords when accepted, else sets `code`/`details` on the plain error. Macro's floor is unchanged (`pymetrix>=0.1.0a31`) |
+
+### The example
+
+`examples/model_solve_receipt.py` (public names only; synthetic data) runs four solves and returns an ordered list of
+receipt steps `{step, requested, actual, versions, status, reason, span, period, details}`:
+
+1. `converged`, `Newton()` / `Newton()`, reason `""`;
+2. `converged`, `GaussSeidel(max_iter=2)` / `Newton()`, reason `no_convergence`, `details["attempts"]` by period;
+3. `failed`, `infeasible_hold` in 2021Q2 (`s = exp(u)` held at -1), `details["reason"] == "no_solution"`;
+4. `failed`, `Newton(max_iter=1)`, `no_convergence` in 2021Q1.
+
+`versions` is `{"pymetrix": ...}` plus the plugin named in `Provenance.backend` when one solved;
+`installed_versions()` reads every available plugin's from `pymetrix.capabilities()`.
+
+### Road-to-beta rules
+
+`Model.plan`'s `scenario` and `solver` were already keyword-only. No pinned public name changed
+(`scripts/public_surface.py --pin` gives no diff), so no `public_surface_changes.json` entry; the new names live in
+`pymetrix.models.model`, `pymetrix.models.solvers` and private modules, outside the pinned surface. CHANGELOG:
+Changed (the two columns, attempts, backend) and Plugins (macro's helper). `docs/reference` regenerated with every
+plugin installed editable: no change. The `model-solution` help topic names the two columns.
+
+### Checks
+
+`QT_QPA_PLATFORM=offscreen python -m pytest -p no:xdist -q tests/test_model_plans.py tests/test_solver_options.py
+tests/test_solve_partial_convergence.py tests/test_solve_seconds.py tests/test_solving_large_models.py
+packages/pymetrix-macro/tests/test_blanchard_kahn_summary.py packages/pymetrix-macro/tests/test_forward.py
+packages/pymetrix-macro/tests/test_error_codes_compat.py tests/test_untiered_names.py tests/test_keyword_arguments.py
+tests/test_public_surface_pin.py tests/test_public_surface_inventory.py tests/test_changelog.py
+tests/test_api_reference.py tests/test_help.py`; `ruff check src tests packages scripts`.
+
+### Left to clients
+
+- **Closure selection**: which variables to hold and which instruments to free, and in which periods, is the
+  client's; the library plans it (`model.plan`) and reports what was done.
+- **Approval**: whether a fallback, an `unknown` status or a `reason` is acceptable for a receipt is the host's
+  policy; the library gives codes and fields, never a verdict.
+- **Receipt format**: the example's dict is a template; hosts map it to their own ordered steps.
+- Perfect foresight never falls back: its `requested` equals `solver` and `reason` is the stacked failure's code.
+- Only `FirstOrder()` names a plugin in `backend`; a third-party period-by-period solver registered by a plugin is not
+  yet traced to its plugin (its `solver` column names it).
+- On a core older than these codes, the plugin's `code`/`details` are plain attributes: they are not pickled with the
+  error there.

@@ -183,6 +183,16 @@
   columns before. The values of the columns that were there are unchanged.
   `pymetrix.models.model.standard_convergence` gives a table saved before this the standard columns, with what it does
   not say as `unknown` or NA.
+- **Convergence tables say which solver was asked for and why it was left** (#22). After the standard columns,
+  `requested` is the solver the solve asked for first (a `Fallback`'s first solver; `solver` stays the one that solved
+  the period) and `reason` the code the period left it or failed with (`pymetrix.errors.MODEL_ERROR_CODES`: a
+  `Fallback`'s first failure, such as `no_convergence`, or the error's code); "" when the solver asked for solved it,
+  NA in a table saved before. A `Fallback` that needed more than one solver keeps its earlier attempts (solver, code,
+  iterations) in the table's `.attrs["attempts"]`, by period, and `fallback_exhausted`'s attempts now give their
+  iterations. A first-order solution, which pymetrix-macro computes, names the plugin and its version in
+  `Provenance.backend` (`{"name": "pymetrix-macro", "version": ..., "wraps": "FirstOrder()"}`), beside
+  `package_version`. Options' columns (`test`, `jacobians`, `blocks`, `recursive`) follow the two new ones; no other
+  column or value changes. `examples/model_solve_receipt.py` builds a receipt of four solves from these fields.
 - **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
   pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
   plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in
@@ -382,6 +392,11 @@
   (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
 
 ### Plugins
+
+- **pymetrix-macro raises its reason codes on any core it supports.** Its determinacy and steady-state errors go
+  through `pymetrix_macro._errors.model_error`, which passes `code=` and `details=` where the core's `ModelError`
+  takes them and otherwise sets them on the plain error, so a newer plugin on an older core still raises the
+  `ModelError` meant, with `code` and `details`, rather than a `TypeError`.
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.

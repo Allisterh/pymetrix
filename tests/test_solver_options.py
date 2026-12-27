@@ -25,7 +25,7 @@ from pymetrix.models.ordering import plan
 from pymetrix.models.solvers import FirstOrder, PerfectForesight, _finite_jacobian, _stopped, _worst
 
 SPAN = ("2022Q1", "2023Q4")
-BASE_COLUMNS = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback"]
+BASE_COLUMNS = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback", "requested", "reason"]
 
 
 # today's solvers, copied as they were before the options, run through the same solve
@@ -145,8 +145,9 @@ def _cases():
 def _same(a, b):
     assert np.array_equal(a.frame.to_numpy(float), b.frame.to_numpy(float), equal_nan=True)
     assert a.iterations == b.iterations
-    # the solver column names each solver (today's stand-in is not Newton by name); every other column is the same
-    pd.testing.assert_frame_equal(a.convergence.drop(columns="solver"), b.convergence.drop(columns="solver"), check_exact=True)
+    # the solver and requested columns name each solver (today's stand-in is not Newton by name); every other is the same
+    names = ["solver", "requested"]
+    pd.testing.assert_frame_equal(a.convergence.drop(columns=names), b.convergence.drop(columns=names), check_exact=True)
 
 
 # defaults: today's results exactly
@@ -185,7 +186,8 @@ def test_a_failing_period_fails_as_today(solver, today):
     with pytest.raises(ModelError) as before:
         model.solve(data, SPAN, hard, solver=today)
     assert str(now.value) == str(before.value)
-    pd.testing.assert_frame_equal(now.value.convergence.drop(columns="solver"), before.value.convergence.drop(columns="solver"),
+    names = ["solver", "requested"]
+    pd.testing.assert_frame_equal(now.value.convergence.drop(columns=names), before.value.convergence.drop(columns=names),
                                   check_exact=True)
 
 

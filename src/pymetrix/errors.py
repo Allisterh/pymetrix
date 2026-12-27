@@ -101,7 +101,8 @@ MODEL_ERROR_CODES: dict[str, str] = {
                            "solver",
     "line_search_failed": "the line search found no step that reduces the residuals: period, iterations, residual, "
                           "equation, solver",
-    "fallback_exhausted": "every solver of a Fallback failed: period, attempts (each a dict of solver and code), "
+    "fallback_exhausted": "every solver of a Fallback failed: period, attempts (each a dict of solver, code and "
+                          "iterations), "
                           "iterations, residual, equation",
     "determinacy_explosive": "no stable solution: fewer stable roots than predetermined variables: stable, "
                              "predetermined",

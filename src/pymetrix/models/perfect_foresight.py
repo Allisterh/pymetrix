@@ -362,6 +362,7 @@ def _failed(message: str, code: str, prep: Any, positions: np.ndarray, eqs_at: A
             solver: Any) -> ModelError:
     """The stacked solve's failure: its code, and the period, residual and equation it was worst at."""
     table = _convergence(prep, positions, eqs_at, F, iterations, solver.tol, _name(solver))
+    table["reason"] = [code if status == "failed" else "" for status in table["status"]]
     residual = table["residual"].to_numpy()
     worst = int(np.argmax(np.where(np.isfinite(residual), residual, np.inf))) if len(table) else 0
     exc = ModelError(message, code=code, details={
