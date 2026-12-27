@@ -5,7 +5,9 @@
 **Results that change:** Johansen tests with no lagged differences (`johansen(..., lags=0)`, `Dataset.johansen`, the
 Johansen dialog with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
 levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
-Lags of 1 or more give the same results as before.
+Lags of 1 or more give the same results as before. `ArellanoBond` counts the instruments' rank: where lags trim the
+first periods, the instruments reported and the Hansen test's degrees of freedom are one fewer and its p-value
+changes; the estimates and the statistic itself do not (Fixed, below).
 
 ### Added
 
@@ -25,14 +27,14 @@ Lags of 1 or more give the same results as before.
   (2018) difference regressions on how FOMC members spoke once the transcripts were to be published (`FixedEffects`
   with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts). Documented differences: the
   Fed's 2017Q3 balanced-approach prescription (0.022, a data vintage), Arellano and Bond's two-step standard errors
-  (pymetrix's are Windmeijer-corrected), two of Johansen and Juselius's maximal-eigenvalue statistics (a unit in the
-  last decimal off the paper's own eigenvalues; everything else in their Tables 2 and 3 agrees to the printed
-  decimals), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or
-  samples: each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients
-  have the published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never
-  released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight
-  transparency coefficients and all eight on the PhD control have the published signs, and the effects on words are
-  about twice the paper's.
+  (pymetrix's are Windmeijer-corrected), two of Johansen and Juselius's maximal-eigenvalue statistics (the printed
+  values differ by a unit in the last decimal from those implied by the printed eigenvalues; everything else in their
+  Tables 2 and 3 agrees to the printed decimals), and Haldane and McMahon's, whose paper does not give its readability
+  tool or text, knowledge index or samples: each grade is within a quarter of a grade under one of two sets of
+  counters, and Table 1's coefficients have the published signs, two of them within 0.003; and Hansen, McMahon and
+  Prat's, whose counts were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against
+  920), six of the eight transparency coefficients and all eight on the PhD control have the published signs, and the
+  effects on words are about twice the paper's.
 - **GARCH started at the mean squared error.** `GARCH(start="sample")` sets the variance before the sample to the
   mean of the squared errors at the parameters being tried, as R's rugarch and fGarch do and as Fiorentini,
   Calzolari and Panattoni (1996) computed Bollerslev and Ghysels's benchmark; the default, `start="backcast"`, is

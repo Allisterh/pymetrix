@@ -531,10 +531,10 @@ names = [f"{kind} r0 = {r}" for kind in ("trace", "max-eig") for r in range(4)]
 compare(dict(zip(names, pub["trace"] + pub["max_eigenvalue"])),
         dict(zip(names, list(stats["trace"]) + list(stats["max-eig"]))), 2)"""),
     ("md", """\
-All four trace statistics agree to the two printed decimals, and two of the maximal-eigenvalue statistics. The other
-two (30.08 and 10.37 in Table 3) are a unit off in the last decimal, but they are also a unit off what the paper's own
-Table 2 eigenvalues imply, -53 ln(1 - 0.4332) = 30.09 and -53 ln(1 - 0.1776) = 10.36, which are pymetrix's: a
-documented difference in the article, not in the estimates."""),
+All four trace statistics agree to the two printed decimals, and two of the maximal-eigenvalue statistics. For the
+other two, Table 3 prints 30.08 and 10.37; the values implied by the eigenvalues printed in Table 2,
+-53 ln(1 - 0.4332) = 30.09 and -53 ln(1 - 0.1776) = 10.36, are pymetrix's. A documented difference of a unit in the
+last decimal."""),
     ("md", """\
 At 5% the trace test does not reject r = 0 (49.14 against 53.12) while the maximum-eigenvalue test chooses one
 relation (30.09 against 28.14), the paper's conclusion (it uses its own simulated critical values). `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the

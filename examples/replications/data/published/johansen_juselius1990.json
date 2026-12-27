@@ -43,6 +43,6 @@
     2.35
   ],
   "documented_differences": {
-    "max_eigenvalue": "Table 3's maximal-eigenvalue statistics for r = 0 and r <= 1 (30.08, 10.37) are not those its own Table 2 eigenvalues imply (-53 ln(1 - 0.4332) = 30.09, -53 ln(1 - 0.1776) = 10.36): a unit in the last printed decimal. pymetrix gives 30.09 and 10.36; the other two, and all four trace statistics, agree to the printed decimals"
+    "max_eigenvalue": "Table 3 prints the maximal-eigenvalue statistics for r = 0 and r <= 1 as 30.08 and 10.37; the values implied by the eigenvalues printed in Table 2 are 30.09 and 10.36 (-53 ln(1 - 0.4332) = 30.09, -53 ln(1 - 0.1776) = 10.36): a unit in the last printed decimal. pymetrix gives 30.09 and 10.36; the other two, and all four trace statistics, agree to the printed decimals"
   }
 }

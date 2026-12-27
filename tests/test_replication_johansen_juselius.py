@@ -5,8 +5,8 @@ VECM(lags=1, deterministic="ci", seasons=4) on the paper's data at ranks 0 to 4,
 by the maximised likelihoods (four decimals), the first cointegrating vector normalised on money with its restricted
 constant (two decimals), its adjustment weights alpha (three decimals), and the rank test's trace statistics with the
 paper's centred seasonal dummies and restricted constant (two decimals), each to half a unit in the last printed
-decimal. Two of Table 3's maximal-eigenvalue statistics are a unit off those its own Table 2 eigenvalues imply, a
-documented difference: those are checked to 0.01.
+decimal. Two of Table 3's printed maximal-eigenvalue statistics differ by a unit from the values implied by the
+eigenvalues printed in Table 2, a documented difference: those are checked to 0.01.
 """
 
 import numpy as np
@@ -57,7 +57,7 @@ def test_the_rank_tests_statistics(data):
     maxeig = frame["max-eig"].to_numpy()
     difference = np.abs(maxeig - published["max_eigenvalue"])
     assert difference[2:].max() <= 0.005 and difference[:2].max() <= 0.01, maxeig
-    # Table 3's two are not those its own Table 2 eigenvalues imply; pymetrix's are
+    # for these two, pymetrix's are the values implied by the eigenvalues printed in Table 2
     eigenvalues = np.array([published["values"][f"eigenvalue{r}"] for r in range(1, 3)])
     assert np.allclose(maxeig[:2], -53 * np.log(1 - eigenvalues), atol=0.005)
     # the 5% critical value for r = 0 (Osterwald-Lenum's Table 1*) is 53.12: the trace test does not reject at 5%
