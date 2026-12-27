@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Joint replay across models, and a code for simulations with no draw solved** (#24). examples/joint_innovations.py
+  gives one labelled set of innovations (explicit periods, shock names, draw IDs, weights) to a macro block and a
+  fiscal block, the second with draws, periods and shocks in another order, and pairs the results by ID; its tests
+  check every draw against a reference worked out by hand and show that a shared seed does not pair draws across
+  models. Innovations that mark a draw `"failed"` (a model's `to_paths()` does for a draw it could not solve) now keep
+  it failed, in place and its values missing, in the next model, which used to solve it again as if it were fine; its
+  innovations may be missing. When no draw of a stochastic simulation can be solved the `ModelError` has the code
+  `draws_failed` (new in `pymetrix.errors.MODEL_ERROR_CODES`, with details `draws`, `failed`, `draw_ids` and
+  `innovations`). Scenario selection and release stay with the client.
+- **`Paths.paired(other, period, *, names=None, other_names=None)`** lines two sets of paths up by draw ID at one
+  period, for statistics across models or scenarios: a row per draw (this paths' order, indexed by ID), a column per
+  series (`{column: series}` names them apart when both sides share a name), `weight` and `status` (`"failed"` when
+  the draw failed on either side, its values missing). The two may cover different series and periods; they must hold
+  the same draw IDs, and weights that agree when both have them.
+- **`Paths.difference` over different spans.** Like `paired`, it now takes paths whose periods differ (two scenarios
+  solved over different spans, say): the difference covers the periods both have, in this paths' order, with a note
+  saying so; paths that share no period are refused. The series may come in another order (the same set is still
+  required, and a mismatch names the series on each side). Paths over the same periods give the same result as
+  before.
 - **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
   innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
   to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's
@@ -63,6 +82,41 @@
   `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
   has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
   `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
+
+- **Multi-target conditional paths** (issue #37, experimental, first-order solutions). Plan failures carry
+  `ModelError` codes:
+  - `missing_input`, with role `initial_state` and each variable and period;
+  - `unknown_name` and `hold_pairing`;
+  - `infeasible_hold`, whose `details.reason` is `underidentified`, `inconsistent` or `before_surprise`; its details
+    name the held values, periods and shocks concerned, and give the rank;
+  - two new codes in `MODEL_ERROR_CODES`: `misdated_input` and `unsupported_timing`.
+
+  What is new:
+  - **Starting state:** `LinearSolution.solve(..., start=)` (keyword-only) takes `"data"` (refused when the state is
+    missing, never the steady state), `"steady_state"` or a mapping of levels. The default is unchanged.
+    `provenance.resolved["start"]` records the state used and where it came from.
+  - **Rank diagnostics:** a plan with holds records them in `provenance.resolved["conditioning"]`: the rank, counts,
+    condition number, redundant and inconsistent held values, and the largest residual.
+  - **Redundant holds:** a least-norm plan accepts held values that are redundant but consistent and reports them; an
+    exact pairing still refuses them, now as `underidentified`.
+  - **`Scenario(free_for={held: [free shocks]})`** sets which free shocks each held variable may use. Each shock is
+    released after the last held period of the variables that list it. Listing every free shock for every held
+    variable gives the plan without it exactly.
+  - **Timing:** a shock known from a later date (`unanticipated=` given as a mapping) is refused with
+    `unsupported_timing`. Before, the mapping was read as a list of names.
+  - **Labels:** the plan's provenance keeps the model's and the data's labels, and the solution's variables and shocks
+    take the model's labels where the data give none.
+  - **Replay:** `path.solved().keep(*sol.shocks)` gives the implied shocks as a dated, labelled `Dataset`, which can
+    be saved with `write` and read back with `Dataset.read`. With the holds released, those frozen shocks set as fixed
+    inputs with the same `unanticipated=` timing give the conditioned path back (tested to 1e-10; observed exact).
+  - **Example:** `examples/conditional_paths.py`, including the replay. It states what the caller owns: the policy
+    rule, the calibration, the judgement, and which frozen baseline is adopted.
+  - **Signatures:** `Scenario` gains `free_for`, and the core's `solve_plan` (`pymetrix.extension.solve_plan`) gains
+    the keyword-only `start`. Both have defaults, so code written before runs unchanged.
+
+  It needs the core from this release and pymetrix-macro with `start=`; without `start=`, the macro plugin works with
+  an older core.
+
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the
@@ -250,6 +304,16 @@
   columns before. The values of the columns that were there are unchanged.
   `pymetrix.models.model.standard_convergence` gives a table saved before this the standard columns, with what it does
   not say as `unknown` or NA.
+- **Convergence tables say which solver was asked for and why it was left** (#22). After the standard columns,
+  `requested` is the solver the solve asked for first (a `Fallback`'s first solver; `solver` stays the one that solved
+  the period) and `reason` the code the period left it or failed with (`pymetrix.errors.MODEL_ERROR_CODES`: a
+  `Fallback`'s first failure, such as `no_convergence`, or the error's code); "" when the solver asked for solved it,
+  NA in a table saved before. A `Fallback` that needed more than one solver keeps its earlier attempts (solver, code,
+  iterations) in the table's `.attrs["attempts"]`, by period, and `fallback_exhausted`'s attempts now give their
+  iterations. A first-order solution, which pymetrix-macro computes, names the plugin and its version in
+  `Provenance.backend` (`{"name": "pymetrix-macro", "version": ..., "wraps": "FirstOrder()"}`), beside
+  `package_version`. Options' columns (`test`, `jacobians`, `blocks`, `recursive`) follow the two new ones; no other
+  column or value changes. `examples/model_solve_receipt.py` builds a receipt of four solves from these fields.
 - **`FactorModel` is the core's.** `pymetrix.FactorModel` (factor analysis, `pymetrix.factors`) stays as it was;
   pymetrix-finance's CAPM and Fama-French factor model, which pymetrix listed among the names it hands on from the
   plugin but could never reach under the core's name, is `pymetrix_finance.FactorModel` only, as it already was in
@@ -425,6 +489,18 @@
 
 ### Fixed
 
+- **Saved simulated paths keep their draws, and their fan has roles** (issues #20 and #23). A saved `Paths` or
+  `PathAggregation` (`save_result`) kept only its summary, chart and mean, so the draws and their labels were lost and
+  joint shocks could not be paired again. It now keeps every draw, unrounded, in a **Draws** view (`Paths.to_frame`'s
+  long form: a row per draw, series and period, with the draw's ID, status and weight) and the periods, point, kind,
+  units, source, seed and constraints in its record; `Paths.from_saved(load_result(path))` gives the same paths back
+  by draw ID, each draw's series still together, and
+  `aggregate_paths` works on them (a saved `PathAggregation` gives its aggregated draws). Both now declare their chart
+  (`plot_kinds`: `"fan"`): `plot_data` gives each series' point estimate as `"central"` and the draws' 90% and 50%
+  bands as `"lower"` and `"upper"` with their coverage and quantiles, and the saved copy carries the chart data. A
+  `PathAggregation` has its own views (Summary, Graph, Coverage, Mean, Draws). Files saved before open as they did;
+  `Paths.from_saved` says they hold no paths. `Paths.to_frame(view)` also reads a tab by name ("Summary", "Draws"),
+  as other results' `to_frame` do; with no view it is the long form as before. No number changes.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that
@@ -452,6 +528,10 @@
 
 - **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DebtSimulation`, `Breaches` and `FinancingLimit` (Added, above),
   experimental; `DSA.simulate` needs the `Paths` of this release (draw IDs, status and weights, #24).
+- **pymetrix-macro raises its reason codes on any core it supports.** Its determinacy and steady-state errors go
+  through `pymetrix_macro._errors.model_error`, which passes `code=` and `details=` where the core's `ModelError`
+  takes them and otherwise sets them on the plain error, so a newer plugin on an older core still raises the
+  `ModelError` meant, with `code` and `details`, rather than a `TypeError`.
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.
