@@ -130,11 +130,27 @@ def test_heckman_ml_opg_is_the_outer_product_of_the_scores(mroz):
     assert fit.params.values == pytest.approx(classic.params.values, rel=1e-10)  # only the covariance changes
 
 
-def test_opg_is_heckmans_only():
-    with pytest.raises(SpecificationError, match="classic', 'white' or Cluster"):
-        Equation("y ~ x", family=Tobit(left=0)).fit(
-            Dataset.from_frame(pd.DataFrame({"i": range(40), "y": np.r_[np.zeros(20), np.arange(1.0, 21)],
-                                             "x": np.arange(40.0)}), entity="i"), method=ML(cov="opg"))
+@pytest.mark.reference("NegativeBinomial", ref="the outer product of scores written here (BHHH)",
+                       what="ML(cov='opg') standard errors of the NB2 model, alpha included", tol="1e-5 relative")
+def test_negative_binomial_opg_is_the_outer_product_of_the_scores(sim):
+    from scipy.special import gammaln
+
+    fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim, ML(cov="opg"))
+    f = sim.frame.reset_index(drop=True)
+    X, y = np.column_stack([np.ones(len(f)), f[["x1", "x2"]]]), f["nb"].to_numpy(float)
+
+    def loglike(t):  # NB2, in (beta, alpha) as reported
+        mu, theta = np.exp(X @ t[:3]), 1 / t[3]
+        return (gammaln(y + theta) - gammaln(theta) - gammaln(y + 1) + theta * np.log(theta / (theta + mu))
+                + y * np.log(mu / (theta + mu)))
+
+    t = np.asarray(fit.params.values, float)
+    h = 1e-6 * np.maximum(1.0, np.abs(t))
+    S = np.column_stack([(loglike(t + h[i] * np.eye(4)[i]) - loglike(t - h[i] * np.eye(4)[i])) / (2 * h[i])
+                         for i in range(4)])
+    assert fit.params.se == pytest.approx(np.sqrt(np.diag(np.linalg.inv(S.T @ S))), rel=1e-5)
+    classic = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim)
+    assert fit.params.values == pytest.approx(classic.params.values, rel=1e-10)  # only the covariance changes
 
 
 @pytest.mark.reference("NegativeBinomial", ref="statsmodels NegativeBinomial",

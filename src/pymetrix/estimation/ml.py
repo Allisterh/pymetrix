@@ -102,7 +102,7 @@ class ML:
     kind: ClassVar[str] = "ml"
 
     cov: Annotated[str | Cluster, Widget("", help="classic: inverse Hessian; white: sandwich, robust to a wrong variance; "
-                                         "Cluster(...); opg (logit, probit, Poisson)")] = "classic"
+                                         "Cluster(...); opg: the outer product of the scores (BHHH, as NLOGIT reports)")] = "classic"
     optimizer: Annotated[Literal["newton", "bhhh"], Widget("choice", advanced=True,
                          help="newton: the Hessian; bhhh: the outer product of the scores (Berndt, Hall, Hall and "
                               "Hausman); linear logit, probit and Poisson only")] = "newton"

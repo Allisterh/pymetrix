@@ -11,7 +11,8 @@
 The likelihoods are written here and maximised by BFGS, then polished by Newton steps with a numerical Hessian.
 Parameters with a range (the negative binomial's alpha, Tobit's sigma, ordered cut points, Heckman's rho and
 sigma) are estimated on an unrestricted scale and reported on their own, with delta-method standard errors.
-Covariances: "classic" (inverse Hessian), "white" (sandwich) or Cluster(...), from numerical scores.
+Covariances: "classic" (inverse Hessian), "white" (sandwich), "opg" (the inverse of the scores' outer product, BHHH)
+or Cluster(...), from numerical scores.
 """
 
 from __future__ import annotations
@@ -299,7 +300,7 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
 def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np.ndarray, w: np.ndarray,
                groups: list[np.ndarray], frequency: bool = False) -> np.ndarray:
     """``classic``: inverse of minus the Hessian; ``white``: the sandwich; ``opg``: the inverse of the scores' outer
-    product (BHHH; Heckman's ``ml`` only); ``Cluster(...)``: scores summed by group.
+    product (BHHH, as NLOGIT reports); ``Cluster(...)``: scores summed by group.
     With ``frequency`` weights the sandwich's meat is the replicated observations' sum of w s s' (as in
     ``estimation.ml``); otherwise (sampling weights, or none) that of the weighted scores, (w s)(w s)'. Clustered
     covariances sum the rows' w s by group under either kind."""
@@ -330,7 +331,7 @@ def covariance(kind: Any, loglike: Callable[[np.ndarray], np.ndarray], theta: np
         sums = np.zeros((G, S.shape[1]))
         np.add.at(sums, codes, S)
         return G / (G - 1) * inv_info @ (sums.T @ sums) @ inv_info
-    raise SpecificationError(f"these models take cov='classic', 'white' or Cluster(...), not {kind!r}")
+    raise SpecificationError(f"these models take cov='classic', 'white', 'opg' or Cluster(...), not {kind!r}")
 
 
 def _reported(model: _Model, theta: np.ndarray, cov: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -362,8 +363,8 @@ def estimate(method: Any, eq: Equation, data: Dataset, span: Any, where: Any, we
     if eq.fixed_effects:
         raise SpecificationError("fe() terms are not taken by these models (the incidental-parameters problem): use C() "
                                  "dummies for a few groups")
-    if method.cov in ("hac", "opg"):
-        raise SpecificationError("these models take cov='classic', 'white' or Cluster(...)")
+    if method.cov == "hac":
+        raise SpecificationError("these models take cov='classic', 'white', 'opg' or Cluster(...)")
     d = linear_design(eq, data, span, where, weights, missing, cov=method.cov)
     y, X, names, index = d.y, d.X, list(d.names), d.index
     Z = z_names = None
