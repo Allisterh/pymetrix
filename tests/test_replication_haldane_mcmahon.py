@@ -1,10 +1,12 @@
-"""Replication: Haldane and McMahon (2018), central bank communication (examples/replications/haldane_mcmahon_2018.ipynb).
+"""Sketch, not a replication: Haldane and McMahon (2018), central bank communication
+(examples/replications/haldane_mcmahon_2018.ipynb).
 
 The Bank of England's pages and survey file are not kept here (the Bank's terms are not an open licence): the notebook
 downloads them into ~/.cache/pymetrix/replications/haldane_mcmahon/, and these tests read them from there, never from
 the network, and are skipped when they are absent.
 
-A partial replication, recorded as documented differences (data/published/haldane_mcmahon2018.json):
+A sketch, not a replication: the paper does not publish what a replication would need. The results under stated
+assumptions are recorded as documented differences (data/published/haldane_mcmahon2018.json):
 - Readability: the paper names neither its tool nor the exact text. Scored on the pages' visible paragraphs, each
   document comes within a quarter of a grade of the published grade by one of pymetrix-text's two sets of counters, but not by
   the same one: the layered content (7.8) by the plugin's own counters, the Monetary Policy Summary (13.4) by

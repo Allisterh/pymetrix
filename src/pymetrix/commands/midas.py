@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
 
 
+@positional()
 @command(menu="Estimate/MIDAS (mixed frequency)...")
 @dataclass(frozen=True)
 class FitMIDAS(Command):
@@ -34,6 +36,7 @@ class FitMIDAS(Command):
     The estimation sample is the low-frequency data's active sample, the same as trimming the data to it, as for other
     estimators; Estimation start and Estimation end replace it. The result's provenance records the periods used.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("midas", "temporal-disaggregation")
 
@@ -57,8 +60,8 @@ class FitMIDAS(Command):
         from .nowcast import _mask
 
         if _mask(self.mask):
-            return MIDAS(self.formula, self.lags, self.weights, self.ar, self.high_lag, mask=_mask(self.mask))
-        return MIDAS(self.formula, self.lags, self.weights, self.ar, self.high_lag)
+            return MIDAS(self.formula, lags=self.lags, weights=self.weights, ar=self.ar, high_lag=self.high_lag, mask=_mask(self.mask))
+        return MIDAS(self.formula, lags=self.lags, weights=self.weights, ar=self.ar, high_lag=self.high_lag)
 
     def validate(self, session: Session) -> list[str]:
         from .nowcast import _mask_errors

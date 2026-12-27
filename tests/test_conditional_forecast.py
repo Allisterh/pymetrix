@@ -136,7 +136,7 @@ def test_the_dialog_replays(macro, var):
 
     session = Session()
     session.objects.update({"data": macro, "var": var})
-    step = ConditionalForecast("var", "2025Q1", "2025Q4", "y[2025Q1:2025Q2]=600, i=64")
+    step = ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y[2025Q1:2025Q2]=600, i=64")
     assert step.validate(session) == []
     session.run(step)
     namespace = dict(session.namespace) | {"data": macro, "var": var}
@@ -144,4 +144,4 @@ def test_the_dialog_replays(macro, var):
     assert namespace["conditional"].frame.equals(session["conditional"].frame)
     assert session.history[-1].code == ("conditional = var.conditional_forecast(data, ('2025Q1', '2025Q4'), "
                                         "{'y': {'2025Q1': 600.0, '2025Q2': 600.0}, 'i': 64.0})")
-    assert ConditionalForecast("var", "2025Q1", "2025Q4", "y=").validate(session)[0].startswith("conditions:")
+    assert ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y=").validate(session)[0].startswith("conditions:")

@@ -110,7 +110,7 @@ def test_a_report_after_a_swap_says_the_fit_is_out_of_date(data, tmp_path):
     s.run(FitEquation("y ~ x"))
     _swap(s, "x", ("2014Q1",), ("2017Q2",))
     path = tmp_path / "report.md"
-    s.run(ExportReport("fit", str(path)))
+    s.run(ExportReport("fit", path=str(path)))
     assert "out of date" in path.read_text()
 
 

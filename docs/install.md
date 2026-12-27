@@ -183,7 +183,7 @@ It needs nothing but pymetrix.
 
 **Heterogeneous-agent models** (Krusell-Smith so far, by sequence-jacobian) are in the plugin `pymetrix-ha`, a
 package of its own on PyPI: `python -m pip install "pymetrix[ha]"` installs it. In a clone: `python -m pip install
--e packages/pymetrix-ha`. It is not in `[all]`: it brings numba, which has wheels for Python 3.11 to 3.13 on
+-e packages/pymetrix-ha`. It is not in `[all]`: it brings numba, which has wheels for Python 3.11 to 3.14 on
 Linux, macOS and Windows but supports new Python versions late, and sequence-jacobian 1.0.0, whose release declares
 no dependencies (the plugin declares NumPy, SciPy and numba for it).
 

@@ -152,7 +152,7 @@ def test_anderson_rubin_keeps_its_size_under_weak_instruments():
 def test_the_anderson_rubin_set_and_stock_wright(iv_data):
     eq = Equation("y ~ x + w")
     grid = np.linspace(1.5, 2.5, 101)
-    s = anderson_rubin_set(eq, iv_data, "x", ["z1", "z2"], grid)
+    s = anderson_rubin_set(eq, iv_data, "x", ["z1", "z2"], grid=grid)
     inside = s.loc[s["in set"], "value"]
     assert inside.min() < 2.0 < inside.max() and inside.max() - inside.min() < 0.6
     m = GMM(instruments=["w", "z1", "z2"])

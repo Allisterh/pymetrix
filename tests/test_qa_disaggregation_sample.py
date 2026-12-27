@@ -108,7 +108,7 @@ def test_aggregation_matrix_with_a_sample(economy):
     annual, quarterly = economy
     from pymetrix.disaggregation import aggregation_matrix
 
-    C = aggregation_matrix(quarterly, [str(y) for y in range(2000, 2024)], "sum")
+    C = aggregation_matrix(quarterly, [str(y) for y in range(2000, 2024)], conversion="sum")
     spec = TemporalDisaggregation("gdp ~ ip")
     sampled = spec.fit(annual.with_sample(end="2015"), quarterly, aggregation=C)
     assert str(sampled.low_index[-1]) == "2015"

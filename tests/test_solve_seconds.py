@@ -113,8 +113,8 @@ def test_a_project_saved_and_opened_has_them(tmp_path):
 
     s = Session()
     s.objects["data"] = _data()
-    s.run(DefineEquation("c = 0.5*y + 0.3*c[-1] + 0.1*log(w)", "", name="cons"))
-    s.run(DefineEquation("y = c + g", "", name="gdp"))
+    s.run(DefineEquation("c = 0.5*y + 0.3*c[-1] + 0.1*log(w)", params="", name="cons"))
+    s.run(DefineEquation("y = c + g", params="", name="gdp"))
     s.run(SolveModel("cons, gdp", *SPAN, name="sol"))
     opened = load_project(save_project(s, tmp_path / "seconds.pymx"))
     table = opened["sol"].convergence

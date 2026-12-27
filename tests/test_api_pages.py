@@ -2,8 +2,8 @@
 API page, each page's identifiers are found in the source by griffe's static analysis (as mkdocstrings finds them when
 MkDocs builds the site), and the API reference's rows link to the pages.
 
-The public names are ``pymetrix.__all__``, the ``__all__`` of the extension API's stable modules
-(``pymetrix.extension.STABLE``) and each first-party plugin's ``__all__`` (a plugin that is not installed is skipped).
+The public names are ``pymetrix.__all__``, the ``__all__`` of the public modules (``pymetrix._public.PUBLIC_MODULES``:
+the extension API's stable modules and the modules users are taught) and each first-party plugin's ``__all__`` (a plugin that is not installed is skipped).
 ``UNDOCUMENTED`` lists the objects without a docstring today, by where they are defined; it only shrinks: a test fails
 when one of them gets its docstring, so that it comes off the list."""
 
@@ -60,10 +60,10 @@ def pages(script):
 def _core_names() -> dict[str, tuple[object, str]]:
     """pymetrix's public names: ``module.name`` -> (object, module)."""
     import pymetrix
-    from pymetrix.extension import STABLE
+    from pymetrix._public import PUBLIC_MODULES
 
     out = {}
-    for module_name in ("pymetrix", *(m for m in STABLE if m != "pymetrix")):
+    for module_name in ("pymetrix", *(m for m in PUBLIC_MODULES if m != "pymetrix")):
         module = importlib.import_module(module_name)
         for n in getattr(module, "__all__", ()) if module is not pymetrix else pymetrix.__all__:
             out[f"{module_name}.{n}"] = (getattr(module, n), module_name)

@@ -121,7 +121,7 @@ def test_fred_md_codes_and_aggregation_tables_are_kept_as_read(tmp_path):
     s = Session()
     s.objects.update(monthly=Dataset.from_frame(frame), low=low, high=high)
     s.run(ApplyTransformCodes("monthly", file=str(codes)))
-    s.run(Disaggregate("gdp ~ ip", "low", "high", method="denton-additive", aggregation_file=str(table), add_to_high=False))
+    s.run(Disaggregate("gdp ~ ip", "low", high="high", method="denton-additive", aggregation_file=str(table), add_to_high=False))
     saved = save_project(s, tmp_path / "files.pymx")
     codes.write_text("sasdate,a,b\nTransform:,1,1\n1/1/2020,1,2\n", encoding="utf-8")
     (C.to_frame() * 2).to_csv(table)

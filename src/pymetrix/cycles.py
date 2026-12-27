@@ -54,6 +54,8 @@ import pandas as pd
 
 from ._api import api
 from .errors import SpecificationError
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .figures import Figure
@@ -511,6 +513,8 @@ def _settings(method: str, f: int, k: int | None, min_phase: int | None, min_cyc
     return chosen
 
 
+@maturity("beta")
+@positional(2)
 @api("pymetrix:date_cycles")
 def date_cycles(data: Any, series: str | None = None, method: Literal["auto", "bbq", "bry_boschan"] = "auto", detrend: Any = None,
                 k: int | None = None, min_phase: int | None = None, min_cycle: int | None = None, ends: int | None = None,
@@ -630,6 +634,7 @@ def _phase_series(x: Any, what: str) -> pd.Series:
     raise SpecificationError(f"{what} must be a business-cycle dating (date_cycles) or a 0/1 series of phases")
 
 
+@maturity("beta")
 @api("pymetrix:concordance")
 def concordance(first: Any, second: Any, lags: int | None = None) -> TestResult:
     """Harding and Pagan's (2002) concordance index of two cycles, the share of periods both are in the same phase,

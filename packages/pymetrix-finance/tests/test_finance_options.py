@@ -40,7 +40,7 @@ def test_the_binomial_tree():
 def test_the_greeks_against_finite_differences():
     S, K, T, r, s, q = 100.0, 95.0, 0.75, 0.03, 0.25, 0.01
     for kind in ("call", "put"):
-        g = opt.option_price(S, K, T, r, s, q, kind=kind).values
+        g = opt.option_price(S, K, T, r, s, dividend=q, kind=kind).values
 
         def bs(S_=S, T_=T, r_=r, s_=s):
             return opt.black_scholes(S_, K, T_, r_, s_, q, kind)

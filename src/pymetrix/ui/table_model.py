@@ -58,6 +58,7 @@ class FrameModel(QtCore.QAbstractTableModel):
         self.p_columns = {c for c, name in enumerate(self.headers) if _is_p_column(name)}
         self.numeric = {c for c, values in enumerate(self.values) if _numeric_column(values)}
         self.order: Any = None  # the frame's row shown at each row (sorted), or None: the frame's order
+        self.separators: set[int] = set()  # the frame's rows a line is drawn above (a heatmap's groups: Table.separators)
 
     # -- the frame
     def row_of(self, row: int) -> int:
@@ -86,6 +87,13 @@ class FrameModel(QtCore.QAbstractTableModel):
     def label(self, row: int) -> str:
         r = self.row_of(row)
         return self.labels[r] if self.labels is not None else str(r + 1)
+
+    def ruled_rows(self) -> list[int]:
+        """The rows shown with a line above them: the separators, in the frame's own order only (sorted, the groups
+        are no longer together, so no line is drawn)."""
+        if self.order is not None:
+            return []
+        return sorted(r for r in self.separators if 0 < r < len(self.frame))
 
     def set_order(self, order: Any) -> None:
         """Show the frame's rows in this order (positions), or in their own (None)."""
@@ -187,16 +195,59 @@ class _Header:
         return self._data(Qt.ItemDataRole.TextAlignmentRole) or int(Qt.AlignmentFlag.AlignCenter)
 
 
+class _RuledHeader(QtWidgets.QHeaderView):
+    """The row headings, with the grid's lines between a heatmap's groups carried across them."""
+
+    def paintSection(self, painter: Any, rect: QtCore.QRect, section: int) -> None:  # noqa: N802
+        super().paintSection(painter, rect, section)
+        model = self.model()
+        if isinstance(model, FrameModel) and section in model.ruled_rows():
+            from PySide6.QtGui import QPalette, QPen
+
+            painter.save()
+            pen = QPen(self.palette().color(QPalette.ColorRole.Text))
+            pen.setWidth(2)
+            painter.setPen(pen)
+            painter.drawLine(rect.left(), rect.top(), rect.right(), rect.top())
+            painter.restore()
+
+
 class FrameGrid(QtWidgets.QTableView):
     """A result table's view over a ``FrameModel``, with the table widget's calls (see the module's docstring)."""
 
     def __init__(self, model: FrameModel | None = None, parent: Any = None) -> None:
         super().__init__(parent)
+        header = _RuledHeader(Qt.Orientation.Vertical, self)
+        header.setSectionsClickable(True)  # as the table view's own: a heading selects its row
+        header.setHighlightSections(True)
+        self.setVerticalHeader(header)
         if model is not None:
             self.setModel(model)
 
     def rowCount(self) -> int:  # noqa: N802
         return self.model().rowCount() if self.model() is not None else 0
+
+    def paintEvent(self, event: Any) -> None:  # noqa: N802
+        """The cells, then a line above each ruled row (between a heatmap's groups), in the text's colour."""
+        super().paintEvent(event)
+        model = self.model()
+        rows = model.ruled_rows() if isinstance(model, FrameModel) else []
+        if not rows:
+            return
+        from PySide6.QtGui import QPainter, QPalette, QPen
+
+        painter = QPainter(self.viewport())
+        pen = QPen(self.palette().color(QPalette.ColorRole.Text))
+        pen.setWidth(2)
+        painter.setPen(pen)
+        right = self.viewport().width()
+        for row in rows:
+            if self.isRowHidden(row):
+                continue
+            y = self.rowViewportPosition(row)
+            if 0 <= y <= self.viewport().height():
+                painter.drawLine(0, y, right, y)
+        painter.end()
 
     def columnCount(self) -> int:  # noqa: N802
         return self.model().columnCount() if self.model() is not None else 0

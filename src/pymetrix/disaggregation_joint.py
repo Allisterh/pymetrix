@@ -36,6 +36,8 @@ from scipy import linalg, optimize
 from .aggregation import conversion_matrix
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from typing import ClassVar
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -107,6 +109,7 @@ def _gls(Yo: np.ndarray, O: np.ndarray, X: np.ndarray, W: np.ndarray) -> _Joint 
     return _Joint(beta, cov_beta, y, float(ll), gain, W)
 
 
+@positional()
 @dataclass(frozen=True)
 class JointDisaggregation:
     """``formulas``: one per component (``cons ~ retail``; ``gov ~ 1`` for none), each component a low-frequency
@@ -119,6 +122,7 @@ class JointDisaggregation:
     hold Sigma (k by k, in the formulas' order) instead of estimating it. ``conversion``: as ``TemporalDisaggregation``
     (None: from each low-frequency series' measure). Chain-linked volumes are refused in an identity: they do not add
     up. With ``covariance="diagonal"`` and no identity the result is each component's own fit."""
+    maturity: ClassVar[str] = "experimental"
 
     formulas: Sequence[str]
     identity: str | None = None

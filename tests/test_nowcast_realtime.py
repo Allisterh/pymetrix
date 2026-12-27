@@ -36,8 +36,8 @@ def test_a_calendar_from_fixed_lags_gives_todays_as_of(data):
     # series made from others take their sources' dates: as the backtest's inherited lags
     lags = {"gr": 15, "gip": 45, "gemp": 5, "gy": 30}
     for day in ("2025-02-15", "2025-04-15"):
-        assert m.as_of(day, calendar=cal).frame.equals(m.as_of(day, lags).frame)
-        assert q.as_of(day, calendar=cal).frame.equals(q.as_of(day, lags).frame)
+        assert m.as_of(day, calendar=cal).frame.equals(m.as_of(day, lags=lags).frame)
+        assert q.as_of(day, calendar=cal).frame.equals(q.as_of(day, lags=lags).frame)
     assert cal.release_date("ip", "2025-01") == pd.Timestamp("2025-03-17")  # 31 January + 45 days
     assert cal.summary().rows[0][-1] in (1.0, 5.0, 15.0, 45.0, 30.0, 60.0)
 

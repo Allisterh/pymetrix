@@ -271,7 +271,7 @@ class FittedEquation(BackendResult):
         """Bai-Perron multiple structural breaks at unknown dates, the number chosen by BIC (``stats.breaks``)."""
         from ..stats.breaks import bai_perron
 
-        return bai_perron(self, max_breaks, trim)
+        return bai_perron(self, max_breaks=max_breaks, trim=trim)
 
     def marginal_effects(self, at: Literal["average", "mean"] | Mapping[str, Any] = "average", alpha: float = 0.05,
                          data: Dataset | None = None, dydx: Sequence[str] | None = None, change: Mapping[str, Any] | None = None,
@@ -281,14 +281,14 @@ class FittedEquation(BackendResult):
         discrete changes (``change={"income": (10, 20)}``); with respect to the variables the terms are built from."""
         from .margins import marginal_effects
 
-        return marginal_effects(self, at, alpha, data, dydx, change, atmeans, contrast, terms)
+        return marginal_effects(self, at=at, alpha=alpha, data=data, dydx=dydx, change=change, atmeans=atmeans, contrast=contrast, terms=terms)
 
     def predictive_margins(self, at: Literal["average", "mean"] | Mapping[str, Any] = "average", alpha: float = 0.05,
                            data: Dataset | None = None, atmeans: bool = False, contrast: bool = False) -> Table:
         """Predictive margins (``estimation.margins``): the predicted E[y] or probability at each profile of ``at``."""
         from .margins import predictive_margins
 
-        return predictive_margins(self, at, alpha, data, atmeans, contrast)
+        return predictive_margins(self, at=at, alpha=alpha, data=data, atmeans=atmeans, contrast=contrast)
 
     def predict(
         self,

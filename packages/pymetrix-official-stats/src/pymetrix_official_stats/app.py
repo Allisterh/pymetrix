@@ -272,7 +272,7 @@ def compile_price_index(prices: Any, classification: Classification, weights: We
     spec = PriceIndexSpec(classification, aggregates=tuple(named.values()), default=default, aggregation=aggregation,  # type: ignore[arg-type]
                           link_month=link_month or None, price_reference=price_reference.strip() or None,
                           index_reference=index_reference.strip() or None, rules=rules.strip() or None)
-    return price_index(spec, prices, weights, name=name)
+    return price_index(spec, prices=prices, weights=weights, name=name)
 
 
 def _with(ea: ElementaryAggregate | None, default: ElementaryAggregate, code: str, **changes: Any) -> ElementaryAggregate:

@@ -67,8 +67,8 @@ def test_dm_function_on_dated_series_uses_calendar_lags_and_arrays_keep_rows():
     e1 = pd.Series(a.errors.error.to_numpy(), index=target)
     e2 = pd.Series(b.errors.error.to_numpy(), index=target)
     d = e1.to_numpy() ** 2 - e2.to_numpy() ** 2
-    close(diebold_mariano(e1, e2, 3).statistic, dm_reference(d, target.asi8, 3))
-    close(diebold_mariano(e1.to_numpy(), e2.to_numpy(), 3).statistic, dm_reference(d, np.arange(len(d)), 3))
+    close(diebold_mariano(e1, e2, horizon=3).statistic, dm_reference(d, target.asi8, 3))
+    close(diebold_mariano(e1.to_numpy(), e2.to_numpy(), horizon=3).statistic, dm_reference(d, np.arange(len(d)), 3))
 
 
 @pytest.mark.parametrize("h", [1, 2, 4])
@@ -77,7 +77,7 @@ def test_dm_consecutive_targets_unchanged_hln_control(h):
     e1 = 1.3 * x + 0.6 * np.roll(x, 1)
     e2 = 0.8 * x + 0.2 * np.roll(x, 1)
     ref = dm_reference(e1**2 - e2**2, np.arange(len(x)), h)
-    t = diebold_mariano(e1, e2, h)
+    t = diebold_mariano(e1, e2, horizon=h)
     close([t.statistic, t.p_value, t.df], [ref, 2 * stats.t.sf(abs(ref), len(x) - 1), len(x) - 1])
     target = pd.period_range("2000Q1", periods=72, freq="Q")
     a, b = make_backtest(np.zeros(72), -e1, target, h=h), make_backtest(np.zeros(72), -e2, target, h=h)
@@ -179,9 +179,9 @@ def test_dm_refuses_horizon_that_is_not_a_whole_number(h):
 
 def test_dm_accepts_integral_horizon_types():
     x = np.random.default_rng(2).normal(size=(2, 20))
-    ref = diebold_mariano(x[0], x[1], 2).statistic
-    assert diebold_mariano(x[0], x[1], np.int64(2)).statistic == ref
-    assert diebold_mariano(x[0], x[1], 2.0).statistic == ref
+    ref = diebold_mariano(x[0], x[1], horizon=2).statistic
+    assert diebold_mariano(x[0], x[1], horizon=np.int64(2)).statistic == ref
+    assert diebold_mariano(x[0], x[1], horizon=2.0).statistic == ref
 
 
 # --- 2. different outturns ---------------------------------------------------------------------------------------------
@@ -202,7 +202,7 @@ def test_different_outturns_are_refused_naming_period_and_values(operation):
         elif operation == "giacomini-white":
             a.compare(b, "x", 2, test="giacomini-white")
         elif operation == "encompasses":
-            a.encompasses(b, "x", 2)
+            a.encompasses(b, "x", horizon=2)
         else:
             combine_forecasts([a, b])
     text = str(err.value)
@@ -214,7 +214,7 @@ def test_compare_with_common_outturn_rescores_both():
     common = pd.Series(np.arange(12.0) + 4.0, index=pd.period_range("2020Q1", periods=12, freq="Q"), name="x")
     result = a.compare(b, "x", 2, outturn=common)
     fa, fb = a.errors.forecast.to_numpy(), b.errors.forecast.to_numpy()
-    expected = diebold_mariano(common.to_numpy() - fa, common.to_numpy() - fb, 2)
+    expected = diebold_mariano(common.to_numpy() - fa, common.to_numpy() - fb, horizon=2)
     close(result.statistic, expected.statistic)
     assert "outturn" in result.details
     data = Dataset.from_frame(pd.DataFrame({"x": common.to_numpy()}, index=common.index))

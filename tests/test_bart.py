@@ -78,8 +78,8 @@ def test_predictive_draws_add_each_draws_error(data, fit):
     from pymetrix._random import generator
 
     span = ("2015Q1", "2019Q4")
-    mean = posterior_draws(fit, data, span)
-    outcome = posterior_draws(fit, data, span, predictive=True, seed=4)
+    mean = posterior_draws(fit, data, span=span)
+    outcome = posterior_draws(fit, data, span=span, predictive=True, seed=4)
     sigma = np.sqrt(np.asarray(fit.model.model_.global_var_samples, float))
     expected = mean.to_numpy() + generator(4).standard_normal(mean.shape) * sigma[None, :]
     np.testing.assert_allclose(outcome.to_numpy(), expected, rtol=1e-12, atol=1e-12)

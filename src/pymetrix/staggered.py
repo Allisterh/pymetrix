@@ -58,6 +58,7 @@ from ._calendar import missing_periods
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -315,6 +316,7 @@ def _sun_abraham(Y: pd.DataFrame, G: np.ndarray) -> tuple[dict[int, tuple[float,
     return event, coefs, total, cohort, used
 
 
+@maturity("beta")
 @renamed_arguments(covariates="controls")
 @api("pymetrix:staggered_did", version=2)
 def staggered_did(data: Dataset, outcome: str, treatment: str, method: Literal["callaway_santanna", "sun_abraham"] = "callaway_santanna",
@@ -456,6 +458,7 @@ class BaconDecomposition:
         return f"<BaconDecomposition: TWFE {self.twfe:.4g} from {len(self.comparisons)} comparisons>"
 
 
+@maturity("beta")
 @api("pymetrix:bacon_decomposition")
 def bacon_decomposition(data: Dataset, outcome: str, treatment: str) -> BaconDecomposition:
     """Goodman-Bacon's decomposition of the two-way fixed effects DiD estimate into 2x2 comparisons and their weights."""

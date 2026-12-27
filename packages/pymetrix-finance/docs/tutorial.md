@@ -72,7 +72,7 @@ fitted multivariate GARCH.
 ```python
 from pymetrix import backtest_strategy
 
-bt = backtest_strategy(ff, industries, ["equal_weight", "min_variance", "max_sharpe", "risk_parity"],
+bt = backtest_strategy(ff, industries, strategies=["equal_weight", "min_variance", "max_sharpe", "risk_parity"],
                        window=60, rebalance=12, cost=0.002, rf="rf")
 bt.performance()                                     # out of sample, net of 20 basis points per unit of turnover
 ```
@@ -108,7 +108,7 @@ daily = realized_measures(intraday, "r")            # one row a day: rv, bv, the
 jump_days = daily.frame.index[daily.frame["jump"] > 0]
 print(len(jump_days), "jump days found;", intraday.meta.description.split("ten days: ")[1])
 
-fit = har(daily, "rv", log=True)                    # tomorrow's realised variance from its daily, weekly, monthly averages
+fit = har(daily, series="rv", log=True)             # tomorrow's realised variance from its daily, weekly, monthly averages
 fit.summary()
 tomorrow = fit.value_at_risk(0.99)                  # a one-day VaR from the HAR's variance forecast
 ```

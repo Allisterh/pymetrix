@@ -51,7 +51,7 @@ def test_what_changed_item_by_item(store):
 
 
 def test_compare_keeps_its_table_and_says_what_changed(store):
-    table = store.compare("Q1", "Q2", ["ly"])
+    table = store.compare("Q1", "Q2", variables=["ly"])
     assert "ly revision" in table.to_frame().columns
     assert table.notes[0] == "What changed: data, model, forecast, judgement, notes (see changes())."
     assert any("specification: lags: 2 → 3" in n for n in table.notes)

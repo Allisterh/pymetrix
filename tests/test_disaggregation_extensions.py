@@ -75,7 +75,7 @@ def test_the_aggregation_matrix_names_periods_of_any_frequency(economy):
     j = {c: i for i, c in enumerate(C.cols)}
     assert C.values[1].sum() == 4 and C.values[1, j["2019Q3"]] == C.values[1, j["2020Q2"]] == 1 and C.values[1, j["2020Q3"]] == 0
     assert C.values[2].sum() == 1 and C.values[2, j["2021Q3"]] == 1
-    assert np.allclose(aggregation_matrix(quarterly, ["2019", "2020"], "average").values.sum(axis=1), 1)
+    assert np.allclose(aggregation_matrix(quarterly, ["2019", "2020"], conversion="average").values.sum(axis=1), 1)
 
 
 @pytest.mark.parametrize("method", ["chow-lin", "fernandez", "litterman", "denton", "denton-additive"])
@@ -259,13 +259,13 @@ def test_seasonal_denton_keeps_the_indicator_s_seasonal_pattern(freq, s, start):
         a = adjustment.reshape(years, s)
         return np.ptp(a - a.mean(axis=1, keepdims=True), axis=0).max()
 
-    first = TemporalDisaggregation("y ~ x", "denton-additive").fit(low, high)
+    first = TemporalDisaggregation("y ~ x", method="denton-additive").fit(low, high)
     for penalty, bound in ((None, 0.1), (1e-6, 1e-4)):
-        seasonal = TemporalDisaggregation("y ~ x", "denton-additive", differences="seasonal", level_penalty=penalty).fit(low, high)
+        seasonal = TemporalDisaggregation("y ~ x", method="denton-additive", differences="seasonal", level_penalty=penalty).fit(low, high)
         assert seasonal.check < 1e-9
         assert drift(seasonal.series.to_numpy() - x) < bound < drift(first.series.to_numpy() - x)
     assert f"seasonal differences (lag {s}), first-difference weight 0.001" in str(
-        TemporalDisaggregation("y ~ x", "denton", differences="seasonal").fit(low, high).summary())
+        TemporalDisaggregation("y ~ x", method="denton", differences="seasonal").fit(low, high).summary())
 
 
 @pytest.mark.parametrize("method", ["denton", "denton-additive"])
@@ -279,21 +279,21 @@ def test_seasonal_denton_against_the_quadratic_programme(method):
     D1 = (np.eye(n) - np.eye(n, k=-1))[1:]
     D = np.vstack([D4, np.sqrt(lam) * D1])  # |D4 a|^2 + lam |D1 a|^2 as one stacked least-squares criterion
     ref = _denton_reference(Y, x, C, D, proportional=method == "denton")
-    fit = TemporalDisaggregation("y ~ x", method, differences="seasonal", level_penalty=lam).fit(low, high)
+    fit = TemporalDisaggregation("y ~ x", method=method, differences="seasonal", level_penalty=lam).fit(low, high)
     assert np.allclose(fit.series, ref, rtol=1e-9)
-    first = TemporalDisaggregation("y ~ x", method).fit(low, high)  # and the first-difference form, the same way
+    first = TemporalDisaggregation("y ~ x", method=method).fit(low, high)  # and the first-difference form, the same way
     assert np.allclose(first.series, _denton_reference(Y, x, C, D1, proportional=method == "denton"), rtol=1e-9)
 
 
 def test_seasonal_differences_are_checked():
     low, _, _ = _seasonal_economy("Q", 4, "2000Q1")
     with pytest.raises(SpecificationError, match="for Denton"):
-        TemporalDisaggregation("y ~ x", "chow-lin", differences="seasonal")
+        TemporalDisaggregation("y ~ x", method="chow-lin", differences="seasonal")
     annual_high = Dataset.from_frame(pd.DataFrame({"x": np.arange(1.0, 11)}, index=pd.period_range("2000", periods=10, freq="Y", name="time")))
     with pytest.raises(SpecificationError, match="quarterly or monthly"):
-        TemporalDisaggregation("y ~ x", "denton", differences="seasonal").fit(low.select(span=("2000", "2009")), annual_high)
+        TemporalDisaggregation("y ~ x", method="denton", differences="seasonal").fit(low.select(span=("2000", "2009")), annual_high)
     with pytest.raises(SpecificationError, match="zero or positive"):
-        TemporalDisaggregation("y ~ x", "denton", differences="seasonal", level_penalty=-1)
+        TemporalDisaggregation("y ~ x", method="denton", differences="seasonal", level_penalty=-1)
 
 
 # -- Litterman -------------------------------------------------------------------------------------------------------
@@ -312,8 +312,8 @@ def _litterman_sigma(n, rho):
 
 def test_litterman_is_fernandez_at_rho_zero(economy):
     annual, quarterly, _ = economy
-    fernandez = TemporalDisaggregation("gdp ~ ip", "fernandez").fit(annual, quarterly)
-    litterman = TemporalDisaggregation("gdp ~ ip", "litterman", rho=0.0).fit(annual, quarterly)
+    fernandez = TemporalDisaggregation("gdp ~ ip", method="fernandez").fit(annual, quarterly)
+    litterman = TemporalDisaggregation("gdp ~ ip", method="litterman", rho=0.0).fit(annual, quarterly)
     assert np.allclose(litterman.series, fernandez.series, rtol=1e-12) and np.allclose(litterman.params, fernandez.params, rtol=1e-10)
 
 
@@ -323,7 +323,7 @@ def test_litterman_against_gls_and_its_likelihood(economy):
     C = np.hstack([conversion_matrix(annual.frame.index, quarterly.frame.index[:96], "sum"), np.zeros((24, n - 96))])
     X = np.column_stack([np.ones(n), quarterly["ip"].to_numpy()])
     Y = annual["gdp"].to_numpy()
-    fixed = TemporalDisaggregation("gdp ~ ip", "litterman", rho=0.4).fit(annual, quarterly)
+    fixed = TemporalDisaggregation("gdp ~ ip", method="litterman", rho=0.4).fit(annual, quarterly)
     beta, y = _gls_reference(Y, X, C, _litterman_sigma(n, 0.4))
     assert np.allclose(fixed.params, beta, rtol=1e-8) and np.allclose(fixed.series, y, rtol=1e-8)
 
@@ -334,12 +334,12 @@ def test_litterman_against_gls_and_its_likelihood(economy):
         u = Y - C @ X @ b
         return -len(Y) / 2 * (np.log(2 * np.pi * (u @ Vi @ u) / len(Y)) + 1) - np.linalg.slogdet(V)[1] / 2
 
-    free = TemporalDisaggregation("gdp ~ ip", "litterman", rho_bounds=(-0.9, 0.9)).fit(annual, quarterly)
+    free = TemporalDisaggregation("gdp ~ ip", method="litterman", rho_bounds=(-0.9, 0.9)).fit(annual, quarterly)
     grid = np.linspace(-0.9, 0.9, 181)
     assert free.rho == pytest.approx(grid[np.argmax([loglike(r) for r in grid])], abs=0.011)
     assert free.info["loglike"] == pytest.approx(loglike(free.rho), rel=1e-9)
     assert free.check < 1e-9 and "maximum likelihood" in str(free.summary())
-    minrss = TemporalDisaggregation("gdp ~ ip", "litterman-minrss").fit(annual, quarterly)
+    minrss = TemporalDisaggregation("gdp ~ ip", method="litterman-minrss").fit(annual, quarterly)
     assert 0 <= minrss.rho <= 0.999 and "minimum weighted residual sum of squares" in str(minrss.summary())
 
 
@@ -467,7 +467,7 @@ def test_the_disaggregation_dialog_with_a_matrix_soft_and_seasonal_options(econo
     for name, obj in (("low", low), ("data", quarterly), ("C", C)):
         s.objects[name] = obj
     fit = s.run(Disaggregate("gdp ~ ip", "low", method="litterman", aggregation="C", soft=2.0, add_to_high=False))
-    api = TemporalDisaggregation("gdp ~ ip", "litterman", soft=2.0).fit(low, quarterly, aggregation=C)
+    api = TemporalDisaggregation("gdp ~ ip", method="litterman", soft=2.0).fit(low, quarterly, aggregation=C)
     # the same fit, not the same bits: Litterman's rho is found by an optimiser (to 1e-8), which carries a last-bit
     # difference of the linear algebra between two runs (threaded BLAS, an array's alignment: seen with the oldest
     # NumPy) into the digits after the eighth or so
@@ -478,7 +478,7 @@ def test_the_disaggregation_dialog_with_a_matrix_soft_and_seasonal_options(econo
     path = tmp_path / "C.csv"
     C.to_frame().to_csv(path)
     s.run(Disaggregate("gdp ~ ip", "low", method="denton-additive", aggregation_file=str(path), name="by_file", add_to_high=False))
-    assert np.allclose(s["by_file"].series, TemporalDisaggregation("gdp ~ ip", "denton-additive").fit(low, quarterly, aggregation=C).series)
+    assert np.allclose(s["by_file"].series, TemporalDisaggregation("gdp ~ ip", method="denton-additive").fit(low, quarterly, aggregation=C).series)
     s2 = Session()  # a project keeps its datasets and steps (a matrix typed in code is not a step)
     s2.objects["annual"], s2.objects["data"] = annual, quarterly
     s2.run(Disaggregate("gdp ~ ip", "annual", method="denton", differences="seasonal", level_penalty=0.01, name="seasonal"))

@@ -130,7 +130,7 @@ def test_the_views(session):
     names = {d.meta["speaker"] for d in corpus} | {d.meta["outlet"] for d in corpus if d.meta["outlet"]}
     assert {d.meta["speaker"] for d in anonymous} <= {f"Speaker {i}" for i in range(1, len(names) + 1)}
     assert not any(n in d.text for d in anonymous for n in names if " " in n)  # no full name left in the text
-    assert "anonymous = corpus.pseudonymise(('speaker', 'outlet'))" in session.script()
+    assert "anonymous = corpus.pseudonymise(fields=('speaker', 'outlet'))" in session.script()
 
 
 def test_a_result_saved_and_read_back(session, tmp_path):

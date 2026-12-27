@@ -231,7 +231,7 @@ def test_the_mark_is_off_by_default_and_kept_by_operations_and_files(outlets, tm
 
     assert DatasetMeta().confidential is False and not outlets.confidential
     secret = outlets.mark_confidential()
-    assert secret.confidential and not outlets.confidential and not secret.mark_confidential(False).confidential
+    assert secret.confidential and not outlets.confidential and not secret.mark_confidential(confidential=False).confidential
     assert secret.with_series(margin="price - cost").confidential and secret.select(where="price > 1.5").confidential
     secret.write(str(tmp_path / "q.parquet"))
     assert Dataset.read(str(tmp_path / "q.parquet")).confidential

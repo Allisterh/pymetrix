@@ -37,6 +37,7 @@ from .design import (
 from .fitted import FittedEquation
 from .params import point
 from . import weak_iv, weak_iv_robust
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -59,6 +60,7 @@ class Calibrated:
     """Marks parameters that were set, not estimated."""
 
 
+@positional()
 @dataclass(frozen=True)
 class OLS:
     """Least squares. Explicit-form equations are estimated by nonlinear least squares.
@@ -130,6 +132,7 @@ class OLS:
         return _ols_explicit(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class IV:
     """Two-stage least squares.
@@ -229,6 +232,7 @@ class IV:
 _Prior = _Normal | _Beta | _Gamma | _InvGamma | _InvGamma1 | _Uniform  # a single equation's priors (a VAR's prior is its own object)
 
 
+@positional()
 @dataclass(frozen=True)
 class Bayes:
     """Bayesian estimation, of VARs (by their priors) and of single equations (by coefficient priors).

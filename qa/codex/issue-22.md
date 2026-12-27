@@ -177,3 +177,16 @@ These landed on `main` (through integrate/a32-4) while this PR was open and are 
 - **#33, tail evaluation** (`evaluate_tail_models`): exclusions by country and origin should carry codes,
   for example `missing_input` with the variable and period for asynchronous releases. Any solve that fails
   inside it should surface its `ModelError.code`, not its message.
+
+## Merged with main after a32-5 (road to beta)
+
+`main` (a32-5) conflicted only in CHANGELOG.md. The resolution keeps #22's Added entry and moves its convergence-column
+note under the new `### Changed` heading. The beta rules then applied to the new names:
+
+- `Model.plan(data, span, *, scenario=None, solver=None)`: options keyword-only (a new method, so nothing breaks);
+  the tests and gallery pass them by keyword, and the tests run clean under `-W error`.
+- `tests/fixtures/public_surface.txt` re-pinned with `scripts/public_surface.py --pin`: additions only
+  (`Model.plan`, `Solution.status`, `pymetrix.models.ModelPlan` and its members), so no entry in
+  `public_surface_changes.json`; the extension API pin is unchanged.
+- `docs/reference` regenerated on the merged tree.
+

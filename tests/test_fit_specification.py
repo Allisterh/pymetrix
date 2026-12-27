@@ -209,7 +209,7 @@ def test_rolling_and_recursive_windows_carry_everything(data, case):
     rolling = eq.fit_rolling(data, 60, span=("1982Q1", None), method=method(), where=WHERE, weights=weights, step=40)
     for end, fit in rolling.fits.items():
         _same(fit, _direct(data, case, (str(end - 59), str(end))))
-    recursive = eq.fit_recursive(data, 60, span=("1982Q1", None), method=method(), where=WHERE, weights=weights, step=40)
+    recursive = eq.fit_recursive(data, min_obs=60, span=("1982Q1", None), method=method(), where=WHERE, weights=weights, step=40)
     for end, fit in recursive.fits.items():
         _same(fit, _direct(data, case, ("1982Q1", str(end))))
 

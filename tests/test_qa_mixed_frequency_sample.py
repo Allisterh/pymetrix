@@ -203,7 +203,7 @@ def test_targeted_predictor_selection_uses_the_active_sample(data):
     _, low, trimmed, high = data
     pd.testing.assert_frame_equal(select_predictors(low, high, "gy", ("gr", "gemp", "pmi")),
                                   select_predictors(trimmed, high, "gy", ("gr", "gemp", "pmi")))
-    fit = TargetedPredictors("gy", ("gr", "gemp", "pmi"), threshold=0.0, model="bridge").fit(low, high)
+    fit = TargetedPredictors("gy", candidates=("gr", "gemp", "pmi"), threshold=0.0, model="bridge").fit(low, high)
     assert str(fit.model.equation.resid.index[-1]) == CUT
 
 
