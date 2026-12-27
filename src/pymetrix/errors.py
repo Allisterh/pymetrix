@@ -122,6 +122,8 @@ MODEL_ERROR_CODES: dict[str, str] = {
     "determinacy_singular": "as many stable roots as predetermined variables, but they do not determine the lagged "
                             "variables: stable, predetermined",
     "no_steady_state": "no steady state was found from the starting values: equation, residual",
+    "draws_failed": "no draw of a stochastic simulation could be solved: draws, failed, draw_ids (the first 20), "
+                    "innovations (True when they were supplied)",
 }
 
 

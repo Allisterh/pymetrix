@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Joint replay across models, and a code for simulations with no draw solved** (#24). examples/joint_innovations.py
+  gives one labelled set of innovations (explicit periods, shock names, draw IDs, weights) to a macro block and a
+  fiscal block, the second with draws, periods and shocks in another order, and pairs the results by ID; its tests
+  check every draw against a reference worked out by hand and show that a shared seed does not pair draws across
+  models. Innovations that mark a draw `"failed"` (a model's `to_paths()` does for a draw it could not solve) now keep
+  it failed, in place and its values missing, in the next model, which used to solve it again as if it were fine; its
+  innovations may be missing. When no draw of a stochastic simulation can be solved the `ModelError` has the code
+  `draws_failed` (new in `pymetrix.errors.MODEL_ERROR_CODES`, with details `draws`, `failed`, `draw_ids` and
+  `innovations`). Scenario selection and release stay with the client.
+- **`Paths.paired(other, period, *, names=None, other_names=None)`** lines two sets of paths up by draw ID at one
+  period, for statistics across models or scenarios: a row per draw (this paths' order, indexed by ID), a column per
+  series (`{column: series}` names them apart when both sides share a name), `weight` and `status` (`"failed"` when
+  the draw failed on either side, its values missing). The two may cover different series and periods; they must hold
+  the same draw IDs, and weights that agree when both have them.
+- **`Paths.difference` over different spans.** Like `paired`, it now takes paths whose periods differ (two scenarios
+  solved over different spans, say): the difference covers the periods both have, in this paths' order, with a note
+  saying so; paths that share no period are refused. The series may come in another order (the same set is still
+  required, and a mismatch names the series on each side). Paths over the same periods give the same result as
+  before.
 - **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
   innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
   to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's

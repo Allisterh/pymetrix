@@ -724,6 +724,9 @@ an audit of the nowcasting workflow against central-bank practice):
   first-order solutions of one time series. Known-date regimes (`regimes=`), perfect foresight
   (`solver=PerfectForesight()`) and models solved per entity (`Model(..., over=...)`, links included) refuse them,
   each with its own message; draw the shocks there instead (`draws=`, `shock_sd=`).
+  Scenario selection and release stay with the client: pymetrix replays supplied innovations across models and keeps
+  draw IDs, status and weights, but does not choose which scenario each model runs or publish paired results
+  (examples/joint_innovations.py).
 - **A calibrated QPM (or any template) in dialogs, and the QPM template** (found building the QPM demo, December
   2026):
   - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a
