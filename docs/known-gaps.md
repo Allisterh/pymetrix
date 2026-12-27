@@ -456,14 +456,16 @@ an audit of the nowcasting workflow against central-bank practice):
   into new data and re-estimation only.
 - **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
   hold a factor model's, bridge equation's or MIDAS model's estimated parameters, a bridge equation's fill models
-  included (`FillModel`, held as estimated on the monthly data it was fitted on; an unfrozen fit still re-estimates
-  them on each nowcast's data, as before). A bridge fitted before fill models were kept, or on too few months to
-  estimate them, cannot be updated frozen (refused, `NowcastRefreshError.code == "fills"` in a refresh). A MIDAS
-  model's news fills its missing months by an AR(2) estimated on each day's data: that fill is not held. Where a
-  refresh re-estimates an auxiliary model (a bridge's fill under `update_policy="refit"`, the MIDAS news fill) it
-  says so (the row's `auxiliary refit`, its `fills`, `summary()`); a refit bridge's fill re-estimation is booked under
-  `parameters` with the equation's, while the MIDAS news fill's daily AR(2) still moves within the news (it fills
-  only the figures not yet added). A fit made before transformations were recorded is not checked for them. The
+  included, and a MIDAS model's news fill (its AR(2)) likewise (`FillModel`, held as estimated on the monthly data
+  it was fitted on; an unfrozen fit still re-estimates them on each nowcast's data, as before). A bridge or MIDAS
+  model fitted before fill models were kept, or on too few months to estimate them, cannot be updated frozen
+  (refused, `NowcastRefreshError.code == "fills"` in a refresh). A MIDAS model's own nowcast does not fill missing
+  months, so it gives no nowcast of a quarter whose months are not all out: on such days its refresh rows stop at the
+  last complete quarter, with no nowcast or news for the current one. Where a refresh re-estimates an auxiliary model
+  (under `update_policy="refit"`: a bridge's fill, a MIDAS model's news fill) it says so (the row's `auxiliary
+  refit`, its `fills`, `summary()`) and books the effect under `parameters` (`auxiliary`), not news; under "refit"
+  `parameters` holds the equation's re-estimation too. A fit made before transformations were recorded is not checked
+  for them. A bridge's `fill="cross"` does not exist, so there is none to hold. The
   combined row's standard error is the weighted sum of the models' (their errors taken as perfectly correlated, an
   upper bound), and its band is normal around it; the weights are the caller's (no weights are estimated, and
   `nowcast.combine` is not used, since it rescales). A factor model's filled months are listed without values (they

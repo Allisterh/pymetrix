@@ -77,8 +77,8 @@ out.fills     # the months filled in on 2025-03-20 (gr and pmi for March, by the
 
 - **Parameters** are held as the fit estimated them; `parameter fingerprint` is the same at every refresh. A bridge
   equation's fill models (the autoregressions, or the VAR, that forecast its missing months) are held too, as
-  estimated with the fit, and are in the fingerprint. Where a refresh does re-estimate an auxiliary model (a bridge's
-  fill under `update_policy="refit"`, a MIDAS model's news fill), it is said: the row's `auxiliary refit`, its
+  estimated with the fit, and are in the fingerprint, as is a MIDAS model's news fill. Where a refresh does re-estimate
+  an auxiliary model (under `update_policy="refit"`, a bridge's fill or a MIDAS model's news fill), it is said: the row's `auxiliary refit`, its
   `fills` ("coefficients re-estimated on data to <day>") and `summary()`; and its effect is in `parameters`
   (`auxiliary`), not the news.
 - **Approved weights** are used as given: they must name each model once, be non-negative and sum to one, or the

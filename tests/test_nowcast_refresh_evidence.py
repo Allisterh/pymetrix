@@ -215,7 +215,7 @@ def test_a_midas_model_updates_with_its_parameters_held(data, tmp_path):
     spec = MIDAS("gy ~ gip", lags=3, high_lag=1)  # a quarter from its first two months and the last month before it
     fit = spec.fit(q.as_of(FIRST), m.as_of(FIRST))
     frozen = fit.update(q, m, as_of=THIRD)
-    assert frozen is fit and frozen.parameter_fingerprint == fit.parameter_fingerprint
+    assert frozen.frozen and not fit.frozen and frozen.parameter_fingerprint == fit.parameter_fingerprint  # its news fill held too
     before = fit.nowcast(q.as_of(FIRST), m.as_of(FIRST))
     after = frozen.nowcast(q.as_of(THIRD), m.as_of(THIRD))
     assert "2025Q1" not in before.index.astype(str) and after.index[-1] == pd.Period("2025Q1")  # February's figure is out
@@ -231,10 +231,18 @@ def test_a_midas_model_updates_with_its_parameters_held(data, tmp_path):
     row = rows.set_index("quarter").loc["2025Q1"]
     assert row["previous day"] == THIRD and row["parameter fingerprint"] == fit.parameter_fingerprint
     assert _adds_up(row) and row["parameters"] == 0.0 and row["fills"] == "none"
-    # its news fills the months it needs by an AR(2) re-estimated on the day's data: said, and held for the news split
-    # (here it moves nothing: the quarter's months were all out on both days)
-    assert row["auxiliary refit"] == "MIDAS news fill" and row["auxiliary"] == 0.0 and abs(row["residual"]) < 1e-12
-    assert (rows.set_index("quarter").drop(index="2025Q1")["auxiliary refit"] == "none").all()  # published quarters: no news
+    # frozen: its news fill (the AR(2) of the missing months) is held too, so nothing is re-estimated
+    assert (rows["auxiliary refit"] == "none").all() and (rows["auxiliary"] == 0.0).all() and abs(row["residual"]) < 1e-12
+    # under "refit" the news fill is re-estimated with the model on the day's data: said, and booked under parameters
+    nowcast_refresh(midas_spec, tmp_path / "r.csv", day=THIRD)
+    refit = nowcast_refresh(midas_spec, tmp_path / "r.csv", day="2025-05-20").rows.set_index("quarter")
+    assert refit.loc["2025Q1", "auxiliary refit"] == "MIDAS news fill" and refit.loc["2025Q1", "policy"] == "refit"
+    assert abs(refit.loc["2025Q1", "residual"]) < 1e-12 and _adds_up(refit.loc["2025Q1"])
+    assert (refit.drop(index="2025Q1")["auxiliary refit"] == "none").all()  # published quarters: no news, nothing to book
+    # a MIDAS fit made before its news fill was kept cannot be frozen
+    with pytest.raises(NowcastRefreshError, match="keeps no fill models to hold") as caught:
+        nowcast_refresh(midas_spec, tmp_path / "old.csv", day=THIRD, fitted={"midas": replace(fit, fill_model=None)}, update_policy="frozen")
+    assert caught.value.code == "fills"
 
 
 # -- twelve monthly price horizons, scored against the first release or the latest -------------------------------------

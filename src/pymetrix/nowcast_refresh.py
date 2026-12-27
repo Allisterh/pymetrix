@@ -52,7 +52,8 @@ as an earlier fit estimated them: ``nowcast_refresh(..., fitted={"dfm": fit}, up
 model per model in the specification, of the same specification. A factor model's Kalman filter then runs on the new
 data with those parameters (``FittedDynamicFactor.update``), so its state and nowcast move and its parameters do not; a
 bridge equation nowcasts with its estimated coefficients and the fill models of its missing months as estimated with
-the fit (``FittedBridge.update``), and a MIDAS model with its estimated coefficients. A fitted model that cannot hold its parameters
+the fit (``FittedBridge.update``), and a MIDAS model with its estimated coefficients, its news filling the missing
+months by the AR(2) models estimated with the fit (``FittedMIDAS.update``). A fitted model that cannot hold its parameters
 (``update_policies``), or one of another specification, is refused. Each row records the policy and the parameters'
 fingerprint, and ``other`` (the change not explained by the news and revisions) is split in two: ``parameters``, the
 nowcast of the previous refresh's day from today's parameters (on the data as known then, as read today) less the
@@ -70,8 +71,9 @@ yet published, and how; month by month in ``NowcastRefresh.fills`` and ``<store>
 never news.
 
 **Auxiliary refits.** Where a refresh re-estimates an auxiliary model on the day's data, it says so and books the
-effect under ``parameters``, not news. Those are a bridge equation's fill models under "refit" (re-estimated with
-the equation), and the AR(2) that fills a MIDAS model's missing months for its news (under either policy). The row's
+effect under ``parameters``, not news. Under "frozen" nothing is: a bridge equation's fill models and a MIDAS
+model's news fill are held with the fit (a fit made before they were kept is refused, ``code == "fills"``). Under
+"refit" they are re-estimated with the model on the day's data. The row's
 ``auxiliary refit`` names them ("bridge fills", "MIDAS news fill"; "none" when nothing was), a bridge's ``fills``
 read "coefficients re-estimated on data to <day>", ``summary()`` and the report add a note, and the provenance
 records it. The news is split with today's auxiliary models held, so the change their re-estimation makes is in
@@ -242,14 +244,13 @@ def _density(fitted: Any, low: Dataset, high: Dataset, variable: str, level: flo
 
 
 def _news_since(fitted: Any, low: Dataset, high: Dataset, since: pd.Timestamp, variable: str, quarter: str, known: Any,
-                calendar: Any, shapley: Any = False, draws: int | None = None, seed: int | None = 0,
-                fill: Any = None) -> tuple[pd.DataFrame, float, float, pd.DataFrame | None, str, float] | None:
+                calendar: Any, shapley: Any = False, draws: int | None = None,
+                seed: int | None = 0) -> tuple[pd.DataFrame, float, float, pd.DataFrame | None, str, float] | None:
     """The news between the data as known on ``since`` and now, with today's parameters: the figures' rows, their total
     impact, the impact of revisions, and (``shapley``) the order-free split with how it was found. A factor model's
     from its Kalman filter; a bridge equation's or MIDAS model's by adding the figures one at a time in the order they
     were published (``FittedBridge.news``), or order-free, the totals then the Shapley values'. Last, the nowcast with
-    today's parameters on the data as known on ``since`` (the news's starting point). None for others. ``fill``: a
-    MIDAS model's news fill held (``FittedMIDAS._news``)."""
+    today's parameters on the data as known on ``since`` (the news's starting point). None for others."""
     from .midas import FittedMIDAS
     from .nowcast import FittedBridge, FittedDynamicFactor
 
@@ -263,9 +264,8 @@ def _news_since(fitted: Any, low: Dataset, high: Dataset, since: pd.Timestamp, v
         rows["release"] = [release.release_of(s) if release is not None else s for s in rows["series"]]
     elif isinstance(fitted, (FittedBridge, FittedMIDAS)):
         try:
-            more = {"shapley": shapley, "draws": draws, "seed": seed} if shapley else {}
-            news = fitted._news(low, high, lo_then, hi_then, period=quarter, calendar=calendar, fill=fill, **more) \
-                if fill is not None else fitted.news(low, high, lo_then, hi_then, period=quarter, calendar=calendar, **more)
+            news = fitted.news(low, high, lo_then, hi_then, period=quarter, calendar=calendar,
+                               **({"shapley": shapley, "draws": draws, "seed": seed} if shapley else {}))
         except SpecificationError:  # a quarter already published (MIDAS gives its fitted value too): nothing to explain
             return None
         rows = news.details.copy()
@@ -469,33 +469,22 @@ def _fills(fitted: Any, low: Dataset, high: Dataset, quarter: str) -> pd.DataFra
     return pd.DataFrame(columns=columns)  # MIDAS reads only the months published
 
 
-def _auxiliary(fitted: Any, high: Dataset) -> tuple[Any, str, Any]:
-    """What the day re-estimates besides ``fitted``'s parameters (an auxiliary refit), held as estimated on ``high``
-    (the day's data) so the change it makes is booked under ``parameters``: the model to explain the change with, the
-    refit's name ("" when none) and, for a MIDAS model, its news fill (a ``FillModel``)."""
+def _auxiliary(fitted: Any) -> tuple[Any, str]:
+    """What the day re-estimates besides ``fitted``'s parameters (an auxiliary refit): a fit that is not frozen
+    re-estimates its fill models (a bridge equation's, a MIDAS model's news fill) on each nowcast's data. Returns the
+    model to explain the change with, its fill models held as estimated with it on the day's data (so the change their
+    re-estimation makes is booked under ``parameters``), and the refit's name ("" when none)."""
     from .midas import FittedMIDAS
-    from .nowcast import FillModel, FittedBridge
+    from .nowcast import FittedBridge
 
-    if isinstance(fitted, FittedBridge) and not fitted.frozen and fitted.fill_model is not None:
-        return replace(fitted, frozen=True), "bridge fills", None  # a refit: its fill models as estimated with it, today
-    if isinstance(fitted, FittedMIDAS):
-        _, names, _ = fitted.spec._parts()
-        try:
-            fill = FillModel.estimate(high, "ar", 2, [n for n in names if n in high.names and high.frame[n].notna().any()])
-        except SpecificationError:
-            return fitted, "", None
-        return fitted, "MIDAS news fill", fill
-    return fitted, "", None
+    if isinstance(fitted, (FittedBridge, FittedMIDAS)) and not fitted.frozen and fitted.fill_model is not None:
+        return replace(fitted, frozen=True), "bridge fills" if isinstance(fitted, FittedBridge) else "MIDAS news fill"
+    return fitted, ""
 
 
-def _then_point(fitted: Any, low: Dataset, high: Dataset, quarter: str, fill: Any = None) -> float:
+def _then_point(fitted: Any, low: Dataset, high: Dataset, quarter: str) -> float:
     """``fitted``'s nowcast of ``quarter`` on these data as its news makes it (``_point``)."""
-    from .midas import FittedMIDAS
-
-    period = pd.Period(quarter)
-    if isinstance(fitted, FittedMIDAS):
-        return fitted._point(low, high, period, fill)[0]
-    return fitted._point(low, high, period)[0]
+    return fitted._point(low, high, pd.Period(quarter))[0]
 
 
 def _fills_text(cells: pd.DataFrame, day: str) -> str:
@@ -607,8 +596,8 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     ``weights``: approved combination weights, one per model by name, summing to one (None: the specification's
     ``weights``; no combination when absent). A row named "combined" then holds their weighted nowcast, the weights
     the same at every refresh they are given, and its change split as the models' are. Under "frozen" a bridge equation's fill models are held with its
-    parameters (``FittedBridge.update``); a refresh that re-estimates an auxiliary model (a bridge's fill under
-    "refit", a MIDAS model's news fill) says so in the row's ``auxiliary refit`` and books its effect under
+    parameters (``FittedBridge.update``), and a MIDAS model's news fill (``FittedMIDAS.update``); a refresh that
+    re-estimates an auxiliary model (a bridge's fill or a MIDAS model's news fill, under "refit") says so in the row's ``auxiliary refit`` and books its effect under
     ``parameters``, not news. Each row records its fill reasons and a fingerprint of how its series were
     transformed; a frozen model whose fit recorded other transformations is refused. See the module's documentation."""
     from ._version import __version__
@@ -663,6 +652,7 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
     today = str(when.date())
     rows, news_rows, shapley_rows, fill_rows = [], [], [], []
     record: dict[str, Any] = {}
+    from .midas import FittedMIDAS
     from .nowcast import FittedBridge, transformation_fingerprint, transformations_of
 
     for entry in models:
@@ -673,8 +663,8 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
             _check_transformations(name, given, transformed)
             try:
                 fitted = given.update(lo, hi)
-            except SpecificationError as exc:  # a bridge equation that kept no fill models to hold
-                if not isinstance(given, FittedBridge):
+            except SpecificationError as exc:  # a bridge equation or MIDAS model that kept no fill models to hold
+                if not isinstance(given, (FittedBridge, FittedMIDAS)):
                     raise
                 raise NowcastRefreshError(f"{name}: {exc}", code="fills") from None
         else:
@@ -686,7 +676,7 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
                             "sample", None)
         # an auxiliary refit (a refit bridge's fill models, a MIDAS model's news fill): said in the rows and booked in
         # ``parameters`` by splitting the change with today's auxiliary models held (see ``_auxiliary``)
-        explained, auxiliary_refit, news_fill = _auxiliary(fitted, hi)
+        explained, auxiliary_refit = _auxiliary(fitted)
         fills_how = ("held from the fit" if fitted.frozen else "re-estimated with the fit, on the day's data") if isinstance(fitted, FittedBridge) \
             else "none (the model reads the gaps itself)"
         record[name] = {"policy": policy, "parameter fingerprint": prints,
@@ -710,7 +700,7 @@ def nowcast_refresh(spec: Any, store: Any, day: Any = None, report: Any = None, 
             order, split = "", False
             if previous_day:
                 since = pd.Timestamp(previous_day)
-                found = _news_since(explained, lo, hi, since, variable, q, known, calendar, order_free, draws, seed, news_fill)
+                found = _news_since(explained, lo, hi, since, variable, q, known, calendar, order_free, draws, seed)
                 if found is not None:
                     split = True
                     details, news, revisions, free, order, start = found
