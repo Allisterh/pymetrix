@@ -275,9 +275,9 @@
   (`NowcastRefreshError`, now with a `code`: "weights", "transformations", "fills" or "specification"). Its change
   splits as the models' do, each part the weighted sum of theirs, and a change of weights shows in its `parameters`.
   Each row says which indicator months were filled in because they were not yet published, and how (`fills`; the
-  result's `fills` table and `<store>_fills.csv`, with a `counted as news` column that is always false), and carries
+  `NowcastRefresh.fills`, `fills_table()` and `<store>_fills.csv`, with a `counted as news` column that is always false), and carries
   a `transformation fingerprint` of how its series were made (`transformations_of`, `transformation_fingerprint`).
-  Fitted bridge equations, factor models and MIDAS models record their series' transformations
+  `FittedBridge`, `FittedDynamicFactor` and `FittedMIDAS` record their series' transformations
   (`.transformations`), and a frozen refresh refuses a fit made on series transformed otherwise. A bridge equation
   can hold the models that fill its missing months too: `FittedBridge.update(..., freeze_fills=True)`, or
   `nowcast_refresh(..., update_policy="frozen", freeze_fills=True)`; their coefficients then join its

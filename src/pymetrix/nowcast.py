@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api, renamed_arguments, renamed_call
+from ._maturity import maturity
 from ._calendar import put_on_calendar
 from .results import BackendResult, deprecated_alias
 from .adapters import statsmodels as statsmodels_adapter
@@ -74,6 +75,7 @@ def _how_made(variable: Any) -> str:
     return "as read"
 
 
+@maturity("beta")
 def transformations_of(names: Sequence[str], *datasets: Any) -> dict[str, str]:
     """How each of ``names`` was made, from the first of ``datasets`` that has it: ``{series: recipe}``, sorted by name."""
     out = {}
@@ -83,6 +85,7 @@ def transformations_of(names: Sequence[str], *datasets: Any) -> dict[str, str]:
     return dict(sorted(out.items()))
 
 
+@maturity("beta")
 def transformation_fingerprint(transformations: Mapping[str, Any]) -> str:
     """A short hash of how each series was transformed (``{series: how}``, as ``transformations_of`` records it): equal
     when the records are, whatever their order."""

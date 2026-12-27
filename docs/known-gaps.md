@@ -465,7 +465,8 @@ an audit of the nowcasting workflow against central-bank practice):
   are its Kalman filter's). The command line cannot hold parameters or pass weights other than the specification's
   (fitted models are Python objects). The `parameters` part of the change reads the previous day's data as known
   today, so a source without vintages folds its revisions to that day's figures into it. A MIDAS refresh stores a
-  row for every quarter it has a fitted value for, published ones included, without news for those.
+  row for every quarter it has a fitted value for, published ones included, without news for those. `NowcastRefreshError.code`'s
+  values are the refresh's own until the core has one registry of error codes.
 - **Fat tails after the pandemic.** Masks and the outlier rule set values to missing; there are no fat-tailed or
   stochastic-volatility idiosyncratic errors, and no dummies in the factor model. A bridge equation's or MIDAS
   model's mask leaves quarters out of the sample but keeps their values as lags.

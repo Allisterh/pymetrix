@@ -3,7 +3,12 @@
   "pymetrix.AtRisk",
   "pymetrix.Dataset.from_frame",
   "pymetrix.Dataset.johansen",
+  "pymetrix.FittedBridge",
+  "pymetrix.FittedBridge.update",
+  "pymetrix.FittedDynamicFactor",
   "pymetrix.FittedDynamicFactor.update",
+  "pymetrix.FittedMIDAS",
+  "pymetrix.NowcastRefresh",
   "pymetrix.Paths",
   "pymetrix.PluginInfo",
   "pymetrix.ScenarioSet",
@@ -20,6 +25,8 @@
   "pymetrix.commands.RunBacktest",
   "pymetrix.extension.PluginInfo",
   "pymetrix.johansen",
+  "pymetrix.nowcast.FittedBridge",
+  "pymetrix.nowcast.FittedDynamicFactor",
   "pymetrix.nowcast_refresh",
   "pymetrix.output.Table"
  ]
