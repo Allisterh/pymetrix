@@ -90,6 +90,7 @@ FITS = ("skewt", "skewnormal", "normal", "interpolated")
 _NPARAMS = {"skewt": 4, "skewnormal": 3, "normal": 2, "interpolated": 4}
 MEASURES = ("lower at risk", "expected shortfall", "upper at risk", "expected longrise", "median", "mean", "sd", "skewness",
             "kurtosis", "downside entropy", "upside entropy")
+MIN_FORECASTS = 20  # fewer scored forecasts than this: too few to judge a tail's calibration (see tail_calibration)
 _FIT_FLAG = 0.1  # the Fit view flags a period whose fitted quantiles miss by more than this share of its interquartile range
 
 
@@ -700,20 +701,22 @@ class AtRisk:
 
     @api("pymetrix:at_risk.calibration")
     def calibration(self, horizon: int | None = None, level: float = 0.05, tail: str | None = None,
-                    backtest: Backtest | None = None, *, fit_tolerance: float = _FIT_FLAG, coverage: float = 0.95) -> TailCalibration:
+                    backtest: Backtest | None = None, *, fit_tolerance: float = _FIT_FLAG, coverage: float = 0.95,
+                    min_forecasts: int = MIN_FORECASTS) -> TailCalibration:
         """How often the outcome fell beyond the ``tail``'s at-risk quantile at ``horizon`` (default: the longest):
         below the ``level`` quantile for the lower tail, above the 1 - ``level`` quantile for the upper (``tail`` None:
         this model's own tail, the lower one for "both"). Out of sample from ``backtest`` (this model's ``backtest``),
         or, without one, in sample: the predicted quantiles of the periods estimated on against their own targets, which
         quantile regression fits to about ``level`` by construction, so read them as a check of the fit, not of the
-        forecasts. ``fit_tolerance`` (a share of the interquartile range) and ``coverage`` (of the hit rate's interval)
-        are ``tail_calibration``'s; see it for what the result holds."""
+        forecasts. ``fit_tolerance`` (a share of the interquartile range), ``coverage`` (of the hit rate's interval) and
+        ``min_forecasts`` (the fewest scored forecasts to judge calibration on) are ``tail_calibration``'s; see it for
+        what the result holds."""
         h = self._h(horizon)
         side = _side(tail if tail is not None else self.tail)
         target = _target_words(self.dependent, self.future, h)
         if backtest is not None:
             return tail_calibration(backtest, h, level, side, variable=self.dependent, target=target,
-                                    fit_tolerance=fit_tolerance, coverage=coverage)
+                                    fit_tolerance=fit_tolerance, coverage=coverage, min_forecasts=min_forecasts)
         if self.entities:
             raise SpecificationError("in-sample calibration is of one entity's model: calibration(...) on entity(name)")
         rows = self.fits[(h, self.levels[0])].resid.index
@@ -735,7 +738,7 @@ class AtRisk:
 
         inside = Backtest(errors, f"at risk in sample: {self.dependent}", self.provenance)
         return tail_calibration(inside, h, level, side, variable=self.dependent, target=target, source="in sample",
-                                fit_tolerance=fit_tolerance, coverage=coverage)
+                                fit_tolerance=fit_tolerance, coverage=coverage, min_forecasts=min_forecasts)
 
     # -- out of sample
 
@@ -1384,6 +1387,25 @@ def _backtest(model: AtRisk, data: Dataset, origins: Any, window: int | None, ho
 # -- tail calibration --------------------------------------------------------------------------------------------------
 
 
+def _check_min_forecasts(min_forecasts: Any) -> int:
+    if isinstance(min_forecasts, bool) or int(min_forecasts) != min_forecasts or int(min_forecasts) < 1:
+        raise SpecificationError(f"min_forecasts is a whole number, 1 or more; got {min_forecasts!r}")
+    return int(min_forecasts)
+
+
+def _evidence(n: int, min_forecasts: int) -> str:
+    """"sufficient" when ``n`` scored forecasts are enough to judge a tail's calibration, else "insufficient"."""
+    return "sufficient" if int(n) >= int(min_forecasts) else "insufficient"
+
+
+def _exact_interval(hits: int, n: int, coverage: float) -> tuple[float, float]:
+    """Clopper and Pearson's exact interval of a binomial share (``scipy.stats.binomtest``)."""
+    from scipy.stats import binomtest
+
+    ci = binomtest(int(hits), int(n)).proportion_ci(confidence_level=float(coverage), method="exact")
+    return float(ci.low), float(ci.high)
+
+
 def _interval_z(coverage: float) -> float:
     """The normal quantile of a two-sided interval of ``coverage``: 1.96, the conventional value, for 95%."""
     if coverage == 0.95:
@@ -1427,9 +1449,15 @@ class TailCalibration:
         notes = [f"Target: {t['definition']}; horizon {t['horizon']}; outcome: {t['outcome']}",
                  f"A hit: the outcome {'below' if t['tail'] == 'lower' else 'above'} the {t['quantile']:g} quantile "
                  f"({t['quantile from']}); expected rate {t['level']:g}",
-                 f"Interval ({self.stats.get('interval coverage', 0.95):.0%}): the hit rate plus and minus "
-                 f"{self.stats.get('interval z', 1.96):.4g} Newey-West standard errors with {self.stats['overlap lags']} lag(s) "
-                 "(forecasts h periods ahead overlap); Kupiec's test takes the hits as independent"]
+                 (f"Interval ({self.stats.get('interval coverage', 0.95):.0%}): Clopper and Pearson's exact binomial interval "
+                  "(the hits taken as independent), since the normal one is not valid here; Kupiec's test takes the hits as independent"
+                  if str(self.stats.get("interval", "")).startswith("Clopper") else
+                  f"Interval ({self.stats.get('interval coverage', 0.95):.0%}): the hit rate plus and minus "
+                  f"{self.stats.get('interval z', 1.96):.4g} Newey-West standard errors with {self.stats['overlap lags']} lag(s) "
+                  "(forecasts h periods ahead overlap); Kupiec's test takes the hits as independent")]
+        if self.stats.get("evidence") == "insufficient":
+            notes.insert(0, f"Too few forecasts to judge calibration, not a pass: {self.stats['observations']} scored, fewer than "
+                            f"{self.stats['min forecasts']} (min_forecasts); Kupiec's test is shown but has little power")
         if self.stats.get("excluded"):
             notes.append(f"{self.stats['excluded']} origin(s) made no forecast at this horizon ("
                          + ", ".join(f"{k}: {v}" for k, v in self.target.get("exclusions", {}).items())
@@ -1442,8 +1470,9 @@ class TailCalibration:
         if self.stats["fit flagged"]:
             notes.append(f"{self.stats['fit flagged']} forecast(s) whose fitted distribution misses its quantiles by more than "
                          f"{self.stats.get('fit tolerance', _FIT_FLAG):.0%} of the interquartile range")
-        keys = ["observations", "hits", "hit rate", "expected rate", "hit rate lower", "hit rate upper", "Kupiec statistic",
+        keys = ["evidence", "observations", "hits", "hit rate", "expected rate", "hit rate lower", "hit rate upper", "Kupiec statistic",
                 "Kupiec p-value", "mean quantile loss", "crossed", "fit flagged"]
+        keys = [k for k in keys if k in self.stats]
         return Table(["value"], [[self.stats[k]] for k in keys], keys, title=f"Tail calibration: {t['variable']}, {t['source']}",
                      notes=notes, index_name="")
 
@@ -1488,7 +1517,7 @@ class TailCalibration:
 
 def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail: str = "lower", variable: str | None = None,
                      target: str | None = None, source: str = "out of sample", *, fit_tolerance: float = _FIT_FLAG,
-                     coverage: float = 0.95) -> TailCalibration:
+                     coverage: float = 0.95, min_forecasts: int = MIN_FORECASTS) -> TailCalibration:
     """The calibration of a backtest's tail quantile forecasts at ``horizon``: for the lower tail, a hit is an outcome
     below the ``level`` quantile; for the upper tail, above the 1 - ``level`` quantile (so the expected hit rate is
     ``level`` either way). The quantile is the backtest's own column (``q0.05``) where it has one, else each row's
@@ -1503,7 +1532,14 @@ def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail
     ``effective sample`` (the targets its model was estimated on) and, where the backtest says, the target's
     definition (``future``) and the release it was scored against (``outcome``); origins the backtest left out for
     too little history or missing regressors are counted (``excluded``) by reason in ``target["exclusions"]``, so too
-    little evidence is not read as a low-risk reading. Thresholds and colour bands for flagging are the client's."""
+    little evidence is not read as a low-risk reading. Thresholds and colour bands for flagging are the client's.
+
+    **Too few forecasts.** With fewer than ``min_forecasts`` scored forecasts (20 by default: below it a 5% tail expects
+    less than one hit, and a calibrated forecast has no hits at all 38% of the time at 19) ``stats["evidence"]`` is
+    "insufficient" and the summary says so: too few forecasts to judge calibration, not a pass. Kupiec's statistic
+    and p-value are still given. The hit rate's interval is then, and whenever the hits are 0 or all of them (where the
+    normal interval collapses to a point), Clopper and Pearson's exact binomial interval at ``coverage``, which takes
+    the hits as independent; otherwise the Newey-West one. ``stats["interval"]`` says which is shown."""
     from ._version import __version__
     from .metadata import Provenance
     from .stats.evaluation import kupiec, newey_west
@@ -1514,6 +1550,7 @@ def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail
     if not float(fit_tolerance) >= 0:
         raise SpecificationError(f"fit_tolerance is a share of the interquartile range, 0 or more; got {fit_tolerance}")
     z = _interval_z(float(coverage))
+    least = _check_min_forecasts(min_forecasts)
     if not 0 < float(level) < 0.5:
         raise SpecificationError(f"level is the tail's probability, between 0 and 0.5; got {level}")
     h = int(horizon)
@@ -1563,8 +1600,15 @@ def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail
     var = float(np.asarray(newey_west(rows["hit"].to_numpy(float) - rate, lags, positions)).ravel()[0])
     se = float(np.sqrt(max(var, 0.0) / n))
     test = kupiec(rows["hit"].to_numpy(int), float(level))
+    evidence = _evidence(n, least)
+    if evidence == "insufficient" or x in (0, n):
+        lower, upper = _exact_interval(x, n, float(coverage))
+        interval = "Clopper-Pearson exact (hits taken as independent)"
+    else:
+        lower, upper = max(rate - z * se, 0.0), min(rate + z * se, 1.0)
+        interval = f"Newey-West, {lags} lag(s)"
     stats = {"observations": n, "hits": x, "hit rate": rate, "expected rate": float(level), "hit rate se": se,
-             "hit rate lower": max(rate - z * se, 0.0), "hit rate upper": min(rate + z * se, 1.0), "overlap lags": lags,
+             "hit rate lower": lower, "hit rate upper": upper, "overlap lags": lags,
              "Kupiec statistic": float(test.statistic), "Kupiec p-value": float(test.p_value),
              "mean quantile loss": float(rows["quantile loss"].mean()), "crossed": int(rows["crossed"].sum()),
              "fit flagged": int(rows["fit flagged"].sum()), "waiting": waiting}
@@ -1577,7 +1621,8 @@ def tail_calibration(backtest: Backtest, horizon: int, level: float = 0.05, tail
     has_n = bool(np.isfinite(n_used).any())
     stats = {**stats, "excluded": len(left), "smallest effective sample": int(np.nanmin(n_used)) if has_n else None,
              "largest effective sample": int(np.nanmax(n_used)) if has_n else None,
-             "interval coverage": float(coverage), "interval z": z, "fit tolerance": float(fit_tolerance)}
+             "interval coverage": float(coverage), "interval z": z, "fit tolerance": float(fit_tolerance),
+             "interval": interval, "evidence": evidence, "min forecasts": least}
     outcome = spec.get("outturn") or ("the targets of the data estimated on" if source == "in sample" else "the outcomes in the backtest")
     vintages = dict(getattr(backtest.provenance, "data_vintages", None) or {})
     target_info = {"variable": variable, "definition": target or str(spec.get("target") or variable), "horizon": h, "tail": side,

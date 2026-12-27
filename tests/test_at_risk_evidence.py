@@ -208,3 +208,75 @@ def test_the_calibration_thresholds_are_options(gar):
                      (AtRisk.backtest, ("min_obs", "vintages", "outcomes"))):
         params = inspect.signature(f).parameters
         assert all(params[n].kind is inspect.Parameter.KEYWORD_ONLY for n in names)  # the new options are keyword-only
+
+
+def _hand_backtest(actual, q05, h=1):
+    from pymetrix.forecasting import Backtest
+    from pymetrix.metadata import Provenance
+
+    origins = pd.period_range("2010Q1", periods=len(actual), freq="Q")
+    rows = pd.DataFrame({"origin": [str(o) for o in origins], "target": [o + h for o in origins], "horizon": h, "variable": "y",
+                         "forecast": 0.0, "actual": actual, "error": np.asarray(actual) - 0.0, "q0.05": q05})
+    return Backtest(rows, "hand", Provenance(data_vintages={}, spec={}, method={}, sample=None, nobs=len(rows), dropped=0))
+
+
+@pytest.mark.reference("AtRisk.calibration", ref="scipy.stats.binomtest(...).proportion_ci(method='exact')",
+                       what="the hit rate's Clopper-Pearson interval when the evidence is short or the hits are 0 or n",
+                       tol="1e-12")
+def test_too_few_forecasts_are_insufficient_evidence_not_a_pass():
+    from scipy.stats import binomtest
+
+    from pymetrix.quantile_risk import tail_calibration
+
+    # three forecasts, no hits: Kupiec's p (0.58) would read as a pass, and the normal interval collapses to [0, 0]
+    c = tail_calibration(_hand_backtest([1.0, 0.5, 2.0], [-1.0] * 3), 1)
+    s = c.stats
+    assert (s["observations"], s["hits"], s["evidence"], s["min forecasts"]) == (3, 0, "insufficient", 20)
+    from scipy.stats import chi2
+
+    lr = -2 * 3 * np.log(0.95)  # no hits in 3: -2 [3 log 0.95 - 3 log 1]
+    assert s["Kupiec statistic"] == pytest.approx(lr, rel=1e-12)
+    assert s["Kupiec p-value"] == pytest.approx(chi2.sf(lr, 1), rel=1e-12) and s["Kupiec p-value"] > 0.5  # reported, but flagged
+    ci = binomtest(0, 3).proportion_ci(confidence_level=0.95, method="exact")
+    assert (s["hit rate lower"], s["hit rate upper"]) == (pytest.approx(ci.low, abs=1e-12), pytest.approx(ci.high, rel=1e-12))
+    assert s["hit rate upper"] == pytest.approx(1 - 0.025 ** (1 / 3), rel=1e-12) and s["hit rate upper"] > 0.7
+    assert s["interval"].startswith("Clopper-Pearson")
+    notes = " ".join(c.summary().notes)
+    assert "Too few forecasts to judge calibration, not a pass" in notes and "Clopper and Pearson" in notes
+    # a known short hit sequence: 2 hits in 10 (h = 1), the exact interval at 95% and at 90%
+    actual = [1.0, -2.0, 0.5, 0.2, -1.5, 0.8, 1.1, 0.4, -0.1, 0.9]
+    for coverage in (0.95, 0.9):
+        c = tail_calibration(_hand_backtest(actual, [-1.0] * 10), 1, coverage=coverage)
+        ci = binomtest(2, 10).proportion_ci(confidence_level=coverage, method="exact")
+        assert c.stats["hits"] == 2 and c.stats["evidence"] == "insufficient"
+        assert c.stats["hit rate lower"] == pytest.approx(ci.low, rel=1e-12)
+        assert c.stats["hit rate upper"] == pytest.approx(ci.high, rel=1e-12)
+    assert tail_calibration(_hand_backtest(actual, [-1.0] * 10), 1, min_forecasts=10).stats["evidence"] == "sufficient"
+    with pytest.raises(SpecificationError, match="min_forecasts"):
+        tail_calibration(_hand_backtest(actual, [-1.0] * 10), 1, min_forecasts=0)
+
+
+def test_enough_forecasts_keep_the_newey_west_interval(gar):
+    data, r = gar
+    bt = r.backtest(data, ("2001Q1", "2006Q4"))
+    up = r.calibration(1, tail="upper", backtest=bt).stats  # 2 hits in 24: unchanged, the HAC interval
+    assert (up["evidence"], up["interval"]) == ("sufficient", "Newey-West, 0 lag(s)")
+    assert up["hit rate upper"] == pytest.approx(0.19391052272976722, rel=1e-12)
+    low = r.calibration(4, backtest=bt).stats  # 0 hits in 22: no longer [0, 0], the exact interval
+    from scipy.stats import binomtest
+
+    assert low["evidence"] == "sufficient" and low["hits"] == 0 and low["interval"].startswith("Clopper-Pearson")
+    assert low["hit rate upper"] == pytest.approx(binomtest(0, 22).proportion_ci(0.95, "exact").high, rel=1e-12)
+    assert r.calibration(4, backtest=bt, min_forecasts=30).stats["evidence"] == "insufficient"
+
+
+def test_quantile_hits_say_when_the_evidence_is_short(gar):
+    data, r = gar
+    bt = r.backtest(data, ("2001Q1", "2006Q4"), horizons=(1,))
+    table = bt.quantile_hits(quantiles=[0.05])
+    assert table.columns[-1] == "evidence" and table.rows[0][-1] == "sufficient" and table.rows[0][0] == 24
+    short = r.backtest(data, ("2006Q1", "2006Q3"), horizons=(1,)).quantile_hits(quantiles=[0.05])
+    row = short.rows[0]
+    assert row[0] == 3 and row[-1] == "insufficient" and np.isfinite(row[5])  # Kupiec's p still given, flagged
+    assert "Too few forecasts to judge calibration, not a pass" in " ".join(short.notes)
+    assert bt.quantile_hits(quantiles=[0.05], min_forecasts=30).rows[0][-1] == "insufficient"

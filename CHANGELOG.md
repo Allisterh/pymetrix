@@ -328,6 +328,16 @@
   `coverage=0.95` (the hit rate's interval, 1.96 as before). With the defaults every forecast, score and calibration
   number is unchanged; the backtest's provenance now counts the origins left out among its dropped rows.
 
+- **Too few forecasts flagged, not passed** (#29). `tail_calibration`, `AtRisk.calibration` and
+  `Backtest.quantile_hits` take `*, min_forecasts=20`: with fewer scored forecasts, the result's `evidence` is
+  "insufficient" (a column of the hit tests, a stat of the calibration) and its notes say "too few forecasts to judge
+  calibration, not a pass"; Kupiec's test is still given. Twenty because a 5% tail then expects at least one hit: with
+  19 calibrated forecasts there is a 38% chance of none. The calibration's hit-rate interval is Clopper and Pearson's
+  exact interval when the evidence is insufficient or the hits are none or all (where the Newey-West interval
+  collapsed to [0, 0] or [1, 1]), and the Newey-West one otherwise; `stats["interval"]` says which. **Results that
+  change:** that interval, for calibrations with fewer than 20 forecasts or with no hits or only hits; the hit tests'
+  table gains an `evidence` column. Every other number is unchanged.
+
 - **Forecast revisions split by groups of inputs** (#31). `pymetrix.revision_decomposition.decompose_revision(before,
   after, evaluate=, groups=, order=, seed=)` reruns a forecast from the earlier inputs with the caller's groups of
   inputs (new data, an assumption, a re-estimated model) replaced by the later ones a group at a time, and returns

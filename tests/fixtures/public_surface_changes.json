@@ -3,6 +3,7 @@
   "pymetrix.AtRisk",
   "pymetrix.AtRisk.backtest",
   "pymetrix.AtRisk.calibration",
+  "pymetrix.Backtest.quantile_hits",
   "pymetrix.Dataset.from_frame",
   "pymetrix.Dataset.johansen",
   "pymetrix.FittedDynamicFactor.update",
