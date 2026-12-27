@@ -30,6 +30,7 @@ from ._api import api, renamed_arguments, renamed_call
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -194,6 +195,7 @@ class FittedThresholdVAR:
         return f"<FittedThresholdVAR {', '.join(self.variables)}: threshold {self.threshold_variable}[-{self.delay}] = {self.gamma:.4g}>"
 
 
+@maturity("beta")
 @api("pymetrix:threshold_var")
 def threshold_var(data: Dataset, variables: Sequence[str], lags: int = 1, threshold: str | None = None, delay: int = 1,
                   trim: float = 0.15, span: Any = None) -> FittedThresholdVAR:
@@ -245,6 +247,7 @@ def _bilinear_resid(y: np.ndarray, mu: float, phi: float, b: float) -> np.ndarra
     return e[1:]
 
 
+@maturity("beta")
 @api("pymetrix:bilinear")
 def bilinear(data: Dataset, variable: str, span: Any = None) -> Any:
     """The bilinear model y_t = mu + phi y_{t-1} + b y_{t-1} e_{t-1} + e_t by conditional least squares (Gaussian

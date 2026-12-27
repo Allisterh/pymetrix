@@ -172,7 +172,7 @@ def solve_linked(model: Any, links: Sequence[Link], data: Any, span: Any, scenar
             entity_model = model.with_parameters(entity_params[key]) if entity_params and key in entity_params else model
             entity_scenario = scenario.get(key) if isinstance(scenario, Mapping) else scenario
             try:
-                solutions[key] = entity_model.solve(own[key].with_series(**series), span, entity_scenario, solver)
+                solutions[key] = entity_model.solve(own[key].with_series(**series), span, entity_scenario, solver=solver)
             except (ModelError, SpecificationError) as exc:
                 raise ModelError(f"{over} {key}: {exc}") from exc
         frames = {key: s.frame for key, s in solutions.items()}

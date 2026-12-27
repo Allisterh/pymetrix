@@ -132,7 +132,7 @@ def test_forecasts_from_the_smoothed_state(nk_data):
     expected = fit.measurement.apply(fc).frame.loc[span[0]:span[1]]
     for name in fit.measurement.observables:
         np.testing.assert_allclose(fc[name].loc[span[0]:span[1]], expected[name])
-    held = fit.forecast(span, Scenario(hold={"i": {span[0]: 0.0}}, free=["ei"]))
+    held = fit.forecast(span, scenario=Scenario(hold={"i": {span[0]: 0.0}}, free=["ei"]))
     assert held["i"].loc[span[0]] == pytest.approx(0.0, abs=1e-12)
     later = fit.forecast(span, data=nk_data)  # filtering the same data again gives the same forecast
     np.testing.assert_allclose(later.frame.loc[span[0]:, ["y", "pi", "i"]], fc.frame.loc[span[0]:, ["y", "pi", "i"]], atol=1e-8)

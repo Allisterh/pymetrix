@@ -25,6 +25,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .count_series import SeriesModel, _hessian, _series, _with_provenance
 from .errors import SpecificationError
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -47,6 +48,7 @@ def _cir_logpdf(x: np.ndarray, kappa: float, theta: float, sigma: float, dt: flo
     return sps.ncx2.logpdf(2 * c * x[1:], df, nc) + np.log(2 * c)
 
 
+@maturity("beta")
 @api("pymetrix:diffusion")
 def diffusion(data: Dataset, variable: str, model: Literal["vasicek", "cir", "gbm"] = "vasicek", dt: float = 1.0,
               span: Any = None) -> SeriesModel:

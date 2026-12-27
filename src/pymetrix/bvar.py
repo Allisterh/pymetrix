@@ -42,6 +42,7 @@ from .forms import Widget
 from .metadata import Provenance, labels_of, series_labels
 from .output import Table
 from .var import IRF, FittedVAR, _Arrays, _Estimate, _lag_matrices, _scheme_label
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -50,9 +51,11 @@ if TYPE_CHECKING:
 __all__ = ["FittedBVAR", "Minnesota", "NormalWishart"]
 
 
+@positional()
 @dataclass(frozen=True)
 class Minnesota:
     """The Minnesota prior for a VAR, with optional dummy-observation priors."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Minnesota prior"
     topics: ClassVar[tuple[str, ...]] = ("bayesian-var",)
@@ -73,6 +76,7 @@ class Minnesota:
                 raise SpecificationError(f"{name} must be positive")
 
 
+@positional()
 @dataclass(frozen=True)
 class NormalWishart:
     """The Minnesota prior in its independent normal-Wishart form, sampled by Gibbs: the coefficients B ~ N(b, V) apart
@@ -84,6 +88,7 @@ class NormalWishart:
     diag(psi), as in the conjugate prior. There is no closed-form marginal likelihood: Chib's (1995) estimate from the
     Gibbs draws stands in for it (``pymetrix.bvar_hierarchical``), and with ``optimize=True`` the hyperparameters
     maximise it."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Independent normal-Wishart (Minnesota) prior"
     topics: ClassVar[tuple[str, ...]] = ("bayesian-var",)

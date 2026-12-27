@@ -47,6 +47,8 @@ import pandas as pd
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -175,6 +177,8 @@ def _logged(data: Dataset, names: Sequence[str], log: Any) -> set[str]:
     return set(chosen)
 
 
+@maturity("beta")
+@positional(2)
 @api("pymetrix:stationarity_table")
 def stationarity_table(data: Dataset, names: Sequence[str] | str | None = None, trend: Literal["c", "ct"] = "c", alpha: float = 0.05,
                        rule: Literal["kpss", "adf", "both"] = "kpss", max_diff: int = 2, log: bool | Sequence[str] | str = False,

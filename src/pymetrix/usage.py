@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from ._version import __version__
+from ._maturity import maturity
 
 __all__ = ["clear_usage", "count_usage", "counting", "usage_file", "usage_summary"]
 
@@ -90,6 +91,7 @@ def counting() -> bool:
     return bool(_enabled) and not _broken
 
 
+@maturity("beta")
 def count_usage(on: bool = True, *, interface: str = "python") -> bool:
     """Count usage in this process (``on``), or stop (``False``, what is pending is written first); returns whether
     it was counting before. ``interface`` names who counts (the app passes ``"app"``). The desktop app's own setting
@@ -460,6 +462,7 @@ def _flush_at_exit() -> None:
 
 # --- for the user ----------------------------------------------------------------------------------------------------
 
+@maturity("beta")
 def usage_summary() -> dict[str, Any]:
     """The usage counts kept on this computer (``usage.json``), with what this process has not written yet, and
     ``counting``: whether this process counts. A dict of numbers, dates, versions and command IDs: never names of
@@ -474,6 +477,7 @@ def usage_summary() -> dict[str, Any]:
     return data
 
 
+@maturity("beta")
 def clear_usage() -> None:
     """Forget the usage counts: the file is removed and nothing pending is kept. Counting goes on if it was on. Not a
     step of the session."""

@@ -56,7 +56,7 @@ def _by_hand(dyn, errors):
 
 def fit_at(model, measurement, data):
     """The log posterior of the by-hand model at rho = 0.6, sd_e = 0.5."""
-    system = model.linearize(shocks=["e", "u"]).solve().system(measurement, {"e": 0.5, "u": 0.3})
+    system = model.linearize(shocks=["e", "u"]).solve().system(measurement, shock_sd={"e": 0.5, "u": 0.3})
     return system.loglike_observed(*system.observations(data)) + Normal(0.6, 0.2).logpdf(0.6) + InvGamma1(0.5, 2).logpdf(0.5)
 
 

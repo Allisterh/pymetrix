@@ -20,6 +20,8 @@ from typing import Any
 import pandas as pd
 
 from .errors import SpecificationError
+from ._maturity import maturity
+from ._positional import positional
 
 __all__ = ["SOURCES", "recession_series", "recessions", "turning_points"]
 
@@ -62,6 +64,8 @@ def turning_points(source: str = "nber", freq: Any = "Q") -> pd.DataFrame:
     return pd.DataFrame(table, columns=["peak", "trough"])
 
 
+@maturity("beta")
+@positional(1)
 def recessions(source: str = "nber", freq: Any = "Q") -> tuple[tuple[str, str, str], ...]:
     """The recessions as (first period, last period, label) at ``freq``: from the period after each peak through the
     trough. Monthly and quarterly use the committee's own dates at that frequency where it publishes them; other
@@ -79,6 +83,7 @@ def recessions(source: str = "nber", freq: Any = "Q") -> tuple[tuple[str, str, s
     return tuple(spans)
 
 
+@maturity("beta")
 def recession_series(data: Any, source: str = "nber") -> pd.Series:
     """1 in recession periods and 0 otherwise, for the periods of ``data`` (a dated dataset, Series or PeriodIndex),
     named ``<source>_recession``; periods before the committee's first date are 0."""
@@ -91,6 +96,6 @@ def recession_series(data: Any, source: str = "nber") -> pd.Series:
     if not isinstance(index, pd.PeriodIndex):
         raise SpecificationError("recession dates need dated (time-series) data")
     flags = pd.Series(0.0, index=index, name=f"{str(source).lower()}_recession")
-    for start, end, _ in recessions(source, index.freq):
+    for start, end, _ in recessions(source, freq=index.freq):
         flags[(index >= pd.Period(start, freq=index.freq)) & (index <= pd.Period(end, freq=index.freq))] = 1.0
     return flags

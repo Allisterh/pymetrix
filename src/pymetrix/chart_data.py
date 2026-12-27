@@ -44,6 +44,8 @@ import numpy as np
 import pandas as pd
 
 from .errors import NotFoundError, SpecificationError
+from typing import ClassVar
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .figures import Figure
@@ -60,6 +62,7 @@ _ROW_FIELDS = ("rows", "presample")
 @dataclass(frozen=True, eq=False)
 class PlotData:
     """The numbers a chart draws, unrounded and labelled (see ``pymetrix.chart_data``)."""
+    maturity: ClassVar[str] = "beta"
 
     kind: str
     data: pd.DataFrame
@@ -290,6 +293,7 @@ def units_of(provenance: Any, name: str) -> str:
     return str((labels.get(name) or {}).get("units", "")) if isinstance(labels, Mapping) else ""
 
 
+@maturity("beta")
 def plot_kinds(obj: Any) -> dict[str, str]:
     """The charts ``obj`` can give the data of: kind -> the method that draws it. The result's own ``plot_kinds``
     where it has them (the first is the default), else ``plot`` (kind "plot") and each ``plot_<kind>`` method."""
@@ -305,6 +309,7 @@ def plot_kinds(obj: Any) -> dict[str, str]:
     return out
 
 
+@maturity("beta")
 def plot_data(obj: Any, kind: str | None = None, **options: Any) -> PlotData:
     """The numbers behind ``obj``'s chart ``kind`` (its first, by default): ``PlotData``, read off the figure its
     plot method draws with ``options`` (``history=8``, ``group="prices"``, ``style="mac2013"``...). A saved result

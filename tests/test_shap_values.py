@@ -58,7 +58,7 @@ def test_tree_shap_is_lightgbms_own(data):
     np.testing.assert_allclose(sv.values.to_numpy(), own[:, :-1], rtol=0, atol=1e-10)
     assert sv.base == pytest.approx(own[0, -1], abs=1e-10)
     _check_additive(sv, 1e-10)
-    later = shap_values(fit, data, ("2016Q1", "2019Q4"))  # periods outside the sample
+    later = shap_values(fit, data, span=("2016Q1", "2019Q4"))  # periods outside the sample
     rows = data.frame.loc["2016Q1":"2019Q4", ["x1", "x2", "x3", "x4"]].to_numpy()
     np.testing.assert_allclose(later.values.to_numpy(), fit.model.predict(rows, pred_contrib=True)[:, :-1], rtol=0, atol=1e-10)
     assert list(later.values.index.astype(str)) == [str(p) for p in pd.period_range("2016Q1", "2019Q4", freq="Q")]

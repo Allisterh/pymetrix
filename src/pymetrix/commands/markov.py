@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
 
 
+@positional()
 @command(menu="Estimate/Markov switching...")
 @dataclass(frozen=True)
 class FitMarkovSwitching(Command):
@@ -63,7 +65,7 @@ class FitMarkovSwitching(Command):
     def _spec(self) -> Any:
         from ..markov import MarkovSwitching
 
-        return MarkovSwitching(self.formula, self.regimes, self.ar, self.switching_variance, search=self.search, seed=self.seed)
+        return MarkovSwitching(self.formula, regimes=self.regimes, ar=self.ar, switching_variance=self.switching_variance, search=self.search, seed=self.seed)
 
     def _span(self) -> tuple[str | None, str | None] | None:
         return (self.start or None, self.end or None) if self.start or self.end else None

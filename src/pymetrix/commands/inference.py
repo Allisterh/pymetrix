@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from ..errors import SpecificationError
 from .registry import Command, Widget, command, migration, renamed_fields
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -81,6 +82,7 @@ _CLR = ("conditional_lr", "conditional_lr_set")
 _COVS = ("classic", "white", "hc0", "hc2", "hc3", "hc4", "hc5", "hac")
 
 
+@positional()
 @command(menu="Test/Weak-instrument tests...")
 @dataclass(frozen=True)
 class InstrumentTests(Command):
@@ -305,6 +307,7 @@ def _instrument_tests_defaults(fields: dict[str, Any]) -> dict[str, Any]:
 # -- non-nested tests ------------------------------------------------------------------------------------------------
 
 
+@positional()
 @command(menu="Test/Non-nested tests (J, Cox)...")
 @dataclass(frozen=True)
 class NonNestedTest(Command):
@@ -367,6 +370,7 @@ class NonNestedTest(Command):
 # -- omitted variables -------------------------------------------------------------------------------------------------
 
 
+@positional()
 @command(menu="Test/Omitted variables (add regressors)...")
 @dataclass(frozen=True)
 class OmittedVariablesTest(Command):
@@ -428,6 +432,7 @@ class OmittedVariablesTest(Command):
 # -- Gregory-Hansen ----------------------------------------------------------------------------------------------------
 
 
+@positional()
 @command(menu="Test/Gregory-Hansen cointegration test...")
 @dataclass(frozen=True)
 class GregoryHansenTest(Command):
@@ -498,6 +503,7 @@ renamed_fields("pymetrix:gregory_hansen_test", 1, y="outcome", x="regressors", r
 # -- quantile process ------------------------------------------------------------------------------------------------
 
 
+@positional()
 @command(menu="Estimate/Quantile process...")
 @dataclass(frozen=True)
 class QuantileProcessPlot(Command):
@@ -565,6 +571,7 @@ class QuantileProcessPlot(Command):
 # -- heterogeneous panels --------------------------------------------------------------------------------------------
 
 
+@positional()
 @command(menu="Estimate/Panel mean group and CCE...")
 @dataclass(frozen=True)
 class FitPanelMeanGroup(Command):

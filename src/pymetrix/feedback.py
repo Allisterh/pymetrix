@@ -52,6 +52,7 @@ from typing import Any
 from urllib.parse import quote
 
 from ._version import __version__
+from ._maturity import maturity
 
 __all__ = ["DEFAULT_PARTS", "FEEDBACK_ADDRESS", "PARTS", "Bundle", "BundleFile", "check_report", "crash_logs",
            "dismiss_crash_log", "enable_crash_log", "gather", "mailto_url", "redact", "report_problem"]
@@ -510,6 +511,7 @@ def check_report(data: Mapping[str, Any]) -> list[str]:
     return problems
 
 
+@maturity("beta")
 def report_problem(session: Any = None, description: str = "", *, title: str = "", steps: str = "",
                    include: Iterable[str] | None = None, error: Any = None, path: str | Path | None = None) -> Path:
     """Write a problem report for the maintainers and return its path; nothing is sent (see the module's help).

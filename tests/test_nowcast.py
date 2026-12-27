@@ -103,10 +103,10 @@ def test_midas_with_a_ragged_edge_and_combination(growth):
     from_bridge = __import__("pymetrix").Bridge("gy ~ gr + pmi").fit(quarterly, monthly).nowcast(quarterly, monthly.as_of("2025-02-15"))
     both = combine({"midas": from_midas, "bridge": from_bridge})
     assert both.loc["2025Q1"] == pytest.approx((from_midas.loc["2025Q1"] + from_bridge.loc["2025Q1"]) / 2)
-    weighted = combine({"midas": from_midas, "bridge": from_bridge}, {"midas": 3, "bridge": 1})
+    weighted = combine({"midas": from_midas, "bridge": from_bridge}, weights={"midas": 3, "bridge": 1})
     assert weighted.loc["2025Q1"] == pytest.approx(0.75 * from_midas.loc["2025Q1"] + 0.25 * from_bridge.loc["2025Q1"])
     with pytest.raises(ValueError, match="non-negative"):
-        combine({"midas": from_midas}, {"midas": -1})
+        combine({"midas": from_midas}, weights={"midas": -1})
 
 
 @pytest.mark.reference("DynamicFactor", ref="statsmodels DynamicFactorMQ (EM, then its L-BFGS fit)",

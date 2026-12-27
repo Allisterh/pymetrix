@@ -69,7 +69,7 @@ from pymetrix import Dataset, DynamicFactor
 data = Dataset.example("sample_macro").derive(gy="400*dlog(y)")
 monthly = Dataset.example("sample_monthly").derive(gr="1200*dlog(retail)", gip="1200*dlog(ip)", gemp="1200*dlog(emp)")
 feb = monthly.as_of("2025-02-15")                 # the data as known on 15 February
-feb.ragged_edge("2025-02-15")                     # ip ends in December, the others in January
+feb.ragged_edge(when="2025-02-15")                     # ip ends in December, the others in January
 
 blocks = {"gr": ["Global", "Real"], "gip": ["Global", "Real"], "gemp": ["Global", "Real"],
           "pmi": ["Global", "Soft"], "gy": ["Global", "Real"]}

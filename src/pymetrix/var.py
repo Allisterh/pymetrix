@@ -38,6 +38,7 @@ from .forms import Widget
 from .metadata import Provenance, labels_of
 from .output import Figure, Table
 from .plugins import register
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -49,20 +50,25 @@ Criterion = Literal["aic", "bic", "hq", "fpe"]
 # identification schemes
 
 
+@positional()
 @dataclass(frozen=True)
 class Cholesky:
     """Recursive identification; ``order`` lists the variables from most to least exogenous
     (default: the VAR's own order)."""
+    maturity: ClassVar[str] = "stable"
 
     code_positional: ClassVar[int] = 1  # generated code gives the order by position: Cholesky(['y', 'c'])
     order: Sequence[str] = ()
 
 
+@positional()
 @dataclass(frozen=True)
 class LongRun:
     """Blanchard-Quah: the long-run effects of the shocks are lower triangular."""
+    maturity: ClassVar[str] = "stable"
 
 
+@positional()
 @dataclass(frozen=True)
 class SignRestrictions:
     """Set identification by the signs of responses (Uhlig 2005; Rubio-Ramírez, Waggoner and Zha 2010).
@@ -85,6 +91,7 @@ class SignRestrictions:
     kept if every sign holds (shocks keep their columns: no search over columns), with ARW's importance weights; the
     kept draws are resampled by weight (see ``pymetrix.zerosign``). Ordered by their number of zeros, the first shock
     may have n - 1, the next n - 2, and so on."""
+    maturity: ClassVar[str] = "beta"
 
     code_positional: ClassVar[int] = 1  # generated code gives the signs by position: SignRestrictions({...}, horizon=1)
     signs: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)  # shock -> {variable: "+" or "-" (or +1 / -1)}
@@ -176,6 +183,7 @@ def _exog_names(spec: Any) -> list[str]:
     return sorted(set().union(*(parse_expression(e).variables() for e in getattr(spec, "exog", ()) or ()))) if getattr(spec, "exog", ()) else []
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class VAR:
     """Vector autoregression, estimated equation by equation by least squares.
@@ -191,6 +199,7 @@ class VAR:
     stay in levels, but some tests then lose their usual distributions; difference them, or use a VECM if they
     cointegrate.
     """
+    maturity: ClassVar[str] = "stable"
 
     code_positional: ClassVar[int] = 1  # generated code gives the first field by position: VAR(...)
 
@@ -262,7 +271,7 @@ class VAR:
         if method is not None and not isinstance(method, (OLS, Bayes, Restricted)):
             raise SpecificationError(f"a VAR is not estimated by {type(method).__name__}: give method=OLS(), Bayes(...) "
                                      "or Restricted(...), or leave it empty")
-        p = self.select_order(data, self.max_lags, span).best[self.lags] if isinstance(self.lags, str) else self.lags
+        p = self.select_order(data, max_lags=self.max_lags, span=span).best[self.lags] if isinstance(self.lags, str) else self.lags
         if p < 1:
             raise SpecificationError("the selected lag length is 0; a VAR needs at least one lag (set lags= explicitly)")
         arrays = _arrays(self, data, span, p)
@@ -309,6 +318,7 @@ class LagSelection:
 # estimation core (NumPy only, so bootstraps are fast)
 
 
+# public as pymetrix.extension.VARArrays (provisional: may change in a minor version)
 @dataclass(frozen=True, eq=False)
 class _Arrays:
     """A VAR's data as arrays: current values, lags, deterministic terms and exogenous variables."""
@@ -321,6 +331,7 @@ class _Arrays:
     variables: tuple[str, ...]
 
 
+# public as pymetrix.extension.VAREstimate (provisional: may change in a minor version)
 @dataclass(frozen=True, eq=False)
 class _Estimate:
     """A VAR's least-squares estimates: coefficients, residuals, their covariances, criteria and log likelihood."""
@@ -336,6 +347,7 @@ class _Estimate:
     free: np.ndarray | None = None  # under restrictions: which coefficients are estimated (kz, K)
 
 
+@positional()
 @dataclass(frozen=True)
 class Restricted:
     """Zero restrictions on a VAR's coefficients, estimated by feasible GLS (seemingly unrelated regressions,
@@ -345,6 +357,7 @@ class Restricted:
     ``zeros`` maps an equation to the regressors left out of it: a variable (all its lags), one lag (``"r[-2]"``), or
     a deterministic or exogenous term (``"const"``). ``block_exogenous`` variables' equations leave out the other
     variables' lags (a small open economy's world block, say)."""
+    maturity: ClassVar[str] = "stable"
 
     zeros: Mapping[str, Sequence[str]] = field(default_factory=dict)
     block_exogenous: Sequence[str] = ()
@@ -509,11 +522,13 @@ def _estimate(a: _Arrays, p: int, Y: np.ndarray | None = None, L: np.ndarray | N
     return _Estimate(B, U, sigma, sigma_ml, ZZinv, criteria, float(loglike))
 
 
+# public as pymetrix.extension.var_lag_matrices (provisional: may change in a minor version)
 def _lag_matrices(B: np.ndarray, d: int, K: int, p: int) -> np.ndarray:
     """``A[l]`` (K x K) with ``A[l][i, j]`` = effect of variable j at lag l + 1 in equation i."""
     return np.stack([B[d + l * K : d + (l + 1) * K, :].T for l in range(p)])
 
 
+# public as pymetrix.extension.var_ma (provisional: may change in a minor version)
 def _ma(A: np.ndarray, horizons: int) -> np.ndarray:
     """The moving-average (impulse-response) coefficients of VAR coefficients ``A`` (lags, K, K), horizons 0 to ``horizons``."""
     p, K, _ = A.shape

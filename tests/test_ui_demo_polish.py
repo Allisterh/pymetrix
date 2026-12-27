@@ -314,7 +314,7 @@ def test_save_result_and_open_it_again(window, tmp_path, monkeypatch):
     window.save_result(str(tmp_path / "dynamic"))
     assert (tmp_path / "dynamic.pymxr").is_file() and "dynamic saved to dynamic.pymxr" in window.statusBar().currentMessage()
     session = window.state["session"]
-    session.run(OpenResult(str(tmp_path / "dynamic.pymxr"), "theirs"))
+    session.run(OpenResult(str(tmp_path / "dynamic.pymxr"), name="theirs"))
     window.refresh()
     window.show_object("theirs")
     tabs = window.mdi.activeSubWindow().widget()

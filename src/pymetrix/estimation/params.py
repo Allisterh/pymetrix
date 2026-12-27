@@ -12,10 +12,12 @@ from pymetrix._lazy import stats
 
 from .._random import generator as make_rng
 from ..errors import SpecificationError
+from typing import ClassVar
 
 
 @dataclass(frozen=True, eq=False)
 class PointEstimate:
+    maturity: ClassVar[str] = "stable"
     names: tuple[str, ...]
     values: np.ndarray
     cov: np.ndarray | None = None
@@ -71,6 +73,7 @@ class PointEstimate:
 @dataclass(frozen=True, eq=False)
 class Draws:
     """Posterior or bootstrap draws; rows are draws, columns parameters."""
+    maturity: ClassVar[str] = "beta"
 
     names: tuple[str, ...]
     draws: np.ndarray

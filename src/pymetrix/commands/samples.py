@@ -57,6 +57,7 @@ class NewSample(Command):
     Lags still use earlier periods, and generated series are computed over all the data: a sample only chooses
     the rows commands use. In code, samples combine with & (and), | (or) and ~ (not).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 
@@ -116,6 +117,7 @@ class CheckData(Command):
     ragged edge (series ending at different periods) is normal in nowcasting but shortens the sample of any equation
     that uses all of the series.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("samples",)
 
@@ -155,6 +157,7 @@ class SetSample(Command):
     the first observations are not lost to lags as they would be if the data were cut. Setting a sample replaces the
     dataset in the workspace with one that carries it, and is recorded, so scripts and projects replay it.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
 

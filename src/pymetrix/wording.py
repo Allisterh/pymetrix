@@ -1433,6 +1433,15 @@ def dialog_title(cls: type, menu: str | None = None) -> str:
     return " ".join([words[0], *(w.lower() for w in words[1:])]) if words else cls.__name__
 
 
+def dialog_window_title(cls: type, menu: str | None = None) -> str:
+    """The title bar of a dialog's window: its title (``dialog_title``), and "— experimental" when its tier is (the
+    beta plan's marking of experimental features). Every dialog's help shows its tier, whatever it is."""
+    from ._maturity import tier_of
+
+    title = dialog_title(cls, menu)
+    return f"{title} — experimental" if tier_of(cls) == "experimental" else title
+
+
 # ------------------------------------------------------------------------------------------- summary statistics
 
 STAT_GROUPS: tuple[str, ...] = ("Estimation", "Fit", "Information criteria", "Residual checks", "Other")

@@ -40,6 +40,7 @@ from ..forms import Widget, advanced
 from .base import Test, TestResult, register
 from .data_tests import _int_or, _series
 from .._random import generator as make_rng
+from .._positional import positional
 
 CBAR = {"c": -7.0, "ct": -13.5}
 # Ng and Perron (2001), Table 1: 1%, 5%, 10% asymptotic critical values
@@ -128,6 +129,7 @@ def m_statistics(y: np.ndarray, trend: str, lags: Any = None, max_lags: int | No
     return {"MZa": float(MZa), "MZt": float(MZa * MSB), "MSB": float(MSB), "MPT": float(MPT), "s2": s2, "lags": k}
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class NgPerron(Test):
@@ -169,6 +171,7 @@ class NgPerron(Test):
                           critical_values=dict(zip(("1%", "5%", "10%"), crit["MZa"])), details=details)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class ERSPointOptimal(Test):
@@ -242,6 +245,7 @@ def perron_simulated(T: int, tb: int, model: str, k: int, draws: int = 2000, see
     return np.array([_perron_regression(np.cumsum(rng.standard_normal(T)), tb, model, k) for _ in range(draws)])
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class PerronBreak(Test):

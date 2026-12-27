@@ -34,6 +34,8 @@ from ._api import api
 from .errors import ModelError, SpecificationError
 from .metadata import labels_of
 from .output import Table
+from typing import ClassVar
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -52,9 +54,11 @@ def quantile_regression(y: np.ndarray, X: np.ndarray, q: float) -> np.ndarray:
         raise SpecificationError(f"the quantile regression failed: {exc}") from None
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class QuantileVAR:
     """A recursive quantile VAR at one quantile for every equation."""
+    maturity: ClassVar[str] = "beta"
 
     variables: Sequence[str]
     lags: int = 1

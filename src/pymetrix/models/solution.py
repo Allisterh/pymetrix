@@ -16,6 +16,7 @@ from ..metadata import Provenance
 
 @dataclass(frozen=True, eq=False, repr=False)
 class Solution(Dataset):
+    maturity: ClassVar[str] = "beta"
     model: Any = None
     scenario: Any = None
     converged: bool = True

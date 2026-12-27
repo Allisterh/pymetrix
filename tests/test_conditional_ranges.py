@@ -287,7 +287,7 @@ def test_the_dialog_takes_ranges_and_shocks(macro, var):
 
     session = Session()
     session.objects.update({"data": macro, "var": var})
-    step = ConditionalForecast("var", "2025Q1", "2025Q4", "y[2025Q1:2025Q2]=598..602, i>=60, i<=70", draws=300, seed=1,
+    step = ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y[2025Q1:2025Q2]=598..602, i>=60, i<=70", draws=300, seed=1,
                                shocks="y, i", shock_conditions="i[2025Q4]=0")
     assert step.validate(session) == []
     session.run(step)
@@ -297,9 +297,9 @@ def test_the_dialog_takes_ranges_and_shocks(macro, var):
     namespace = dict(session.namespace) | {"data": macro, "var": var}
     exec(code, namespace)
     assert namespace["conditional"].frame.equals(session["conditional"].frame)
-    assert ConditionalForecast("var", "2025Q1", "2025Q4", "y=4..3").validate(session)[0].startswith("conditions:")
-    assert ConditionalForecast("var", "2025Q1", "2025Q4", "y>=3, y=2").validate(session)[0].startswith("conditions:")
-    assert ConditionalForecast("var", "2025Q1", "2025Q4", "y=600", update_posterior=True).validate(session) == ["Update posterior is for Bayesian VARs"]
+    assert ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y=4..3").validate(session)[0].startswith("conditions:")
+    assert ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y>=3, y=2").validate(session)[0].startswith("conditions:")
+    assert ConditionalForecast("var", "2025Q1", "2025Q4", conditions="y=600", update_posterior=True).validate(session) == ["Update posterior is for Bayesian VARs"]
 
 
 def test_the_dialog_refuses_mixed_conditions_on_a_variable(macro, var):
@@ -313,7 +313,7 @@ def test_the_dialog_refuses_mixed_conditions_on_a_variable(macro, var):
     for text in ("y[2025Q1]=600, y<=610", "y<=610, y[2025Q1]=600", "y>=590, y[2025Q2:2025Q3]<=610"):
         with pytest.raises(SpecificationError, match="every period and others for some periods"):
             _conditions(text)
-        assert ConditionalForecast("var", "2025Q1", "2025Q4", text).validate(session)[0].startswith("conditions:")
+        assert ConditionalForecast("var", "2025Q1", "2025Q4", conditions=text).validate(session)[0].startswith("conditions:")
     # the same variable's conditions all for every period, or all by period, still combine
     assert _conditions("y>=590, y<=610") == {"y": {"lower": 590.0, "upper": 610.0}}
     assert _conditions("y[2025Q1]>=590, y[2025Q1:2025Q2]<=610") == {"y": {"2025Q1": {"lower": 590.0, "upper": 610.0},

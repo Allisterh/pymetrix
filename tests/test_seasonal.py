@@ -118,7 +118,7 @@ def test_dialogs_record_and_replay(monthly, tmp_path):
     s.run(CalendarRegressors(trading_days="one", easter=0))
     script = s.script()
     assert "data = data.seasonal_adjust('sales', method=STL(seasonal=13))" in script
-    assert "data = data.calendar('one', easter=None)" in script
+    assert "data = data.calendar(trading_days='one', easter=None)" in script
     assert {"sales_sa", "sales_seasonal", "td_weekdays", "leap_year"} <= set(s["data"].names) and "easter_8" not in s["data"].names
     assert SeasonalAdjust("").validate(s) == ["choose the series to adjust"]
     reopened = load_project(save_project(s, tmp_path / "sa.pymx"))

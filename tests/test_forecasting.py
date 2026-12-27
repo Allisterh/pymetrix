@@ -60,7 +60,7 @@ def test_the_store_saves_compares_and_evaluates_rounds(data, round_2022, tmp_pat
     back = store.load("2022Q4 round")
     assert back.adjustments[0]["reason"] == "port strike" and np.allclose(back.base["ly"], round_2022.path("ly"))
     assert back.paths.index.freqstr == round_2022.paths.index.freqstr
-    revisions = store.compare("2022Q4 round", "2023Q2 round", ["ly"]).to_frame()
+    revisions = store.compare("2022Q4 round", "2023Q2 round", variables=["ly"]).to_frame()
     assert revisions.loc["2023Q3", "ly revision"] == pytest.approx(revisions.loc["2023Q3", "ly (2023Q2 round)"] - revisions.loc["2023Q3", "ly (2022Q4 round)"])
     assert list(store.history("ly").columns) == ["2022Q4 round", "2023Q2 round"]
     accuracy = store.accuracy("ly", data).to_frame()
@@ -91,12 +91,12 @@ def test_diebold_mariano():
     rng = np.random.default_rng(1)
     e1, e2 = rng.normal(0, 1, 120), rng.normal(0, 1.3, 120)
     # at horizon 1 the HLN statistic is the one-sample t-test of the loss differential
-    dm = diebold_mariano(e1, e2, 1)
+    dm = diebold_mariano(e1, e2, horizon=1)
     t = stats.ttest_1samp(e1**2 - e2**2, 0.0)
     assert dm.statistic == pytest.approx(t.statistic) and dm.p_value == pytest.approx(t.pvalue)
     assert dm.statistic < 0 and dm.p_value < 0.05  # the first forecast is more accurate
-    assert diebold_mariano(e2, e1, 1).statistic == pytest.approx(-dm.statistic)
-    same = diebold_mariano(e1, e1, 4)
+    assert diebold_mariano(e2, e1, horizon=1).statistic == pytest.approx(-dm.statistic)
+    same = diebold_mariano(e1, e1, horizon=4)
     assert np.isnan(same.statistic) and same.p_value == 1 and "identical" in same.details["note"]
     # horizon h: the long-run variance includes h-1 autocovariances, by the formula
     d = np.abs(e1) - np.abs(e2)
@@ -104,8 +104,8 @@ def test_diebold_mariano():
     u = d - d.mean()
     lrv = np.sum(u * u) / n + 2 * sum(np.sum(u[k:] * u[:-k]) / n for k in (1, 2))
     raw = d.mean() / np.sqrt(lrv / n)
-    assert diebold_mariano(e1, e2, h, "absolute", small_sample=False).statistic == pytest.approx(raw)
-    assert diebold_mariano(e1, e2, h, "absolute").statistic == pytest.approx(raw * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n))
+    assert diebold_mariano(e1, e2, horizon=h, loss="absolute", small_sample=False).statistic == pytest.approx(raw)
+    assert diebold_mariano(e1, e2, horizon=h, loss="absolute").statistic == pytest.approx(raw * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n))
 
 
 def test_backtests(data):

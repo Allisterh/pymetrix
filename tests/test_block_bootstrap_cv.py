@@ -44,7 +44,7 @@ def test_the_samples_are_circular_blocks_drawn_by_hand():
     for (train, oob), (t, o) in zip(splits, expected):
         assert list(train) == t and list(oob) == o
         assert len(train) == n and not set(train) & set(oob)
-    assert [list(a) for a, _ in block_bootstrap_splits(n, 30, block, seed)] == [list(a) for a, _ in splits]  # the seed fixes them
+    assert [list(a) for a, _ in block_bootstrap_splits(n, draws=30, block=block, seed=seed)] == [list(a) for a, _ in splits]  # the seed fixes them
     default = block_bootstrap_splits(125, draws=3)
     assert all(np.all(np.diff(t[:5]) % 125 == 1) for t, _ in default)  # blocks of round(125^(1/3)) = 5
     with pytest.raises(SpecificationError, match="draws"):
@@ -63,7 +63,7 @@ def test_each_combination_is_scored_by_hand_on_the_same_samples(data):
                              draws=25, block=6, seed=3)
     X = data.frame[["x1", "x2", "x3"]].to_numpy(float)
     y = data.frame["y"].to_numpy(float)
-    splits = block_bootstrap_splits(len(y), 25, 6, 3)
+    splits = block_bootstrap_splits(len(y), draws=25, block=6, seed=3)
     for _, row in tuned.results.iterrows():
         rmse, r2 = [], []
         for train, test in splits:
@@ -197,9 +197,9 @@ def test_held_out_blocks_drawn_by_hand():
         expected_train = [(s + j) % n for s in starts for j in range(block)][: n - held]
         assert list(test) == expected_test and list(train) == expected_train
         assert not set(train) & set(test) and len(train) == n - held
-    assert [len(t) for _, t in block_holdout_splits(30, 5, block=3, held_out=4)] == [3] * 5  # at most a block held out
+    assert [len(t) for _, t in block_holdout_splits(30, draws=5, block=3, held_out=4)] == [3] * 5  # at most a block held out
     with pytest.raises(SpecificationError, match="too few"):
-        block_holdout_splits(8, 5, block=5, held_out=4)
+        block_holdout_splits(8, draws=5, block=5, held_out=4)
 
 
 @pytest.mark.reference("tune_learner", ref="scikit-learn estimators fitted on the same held-out block samples",
@@ -212,7 +212,7 @@ def test_block_holdout_scores_each_combination_by_hand(data):
                              draws=20, block=6, seed=3)
     X = data.frame[["x1", "x2", "x3"]].to_numpy(float)
     y = data.frame["y"].to_numpy(float)
-    splits = block_holdout_splits(len(y), 20, 6, 4, 3)
+    splits = block_holdout_splits(len(y), draws=20, block=6, held_out=4, seed=3)
     for _, row in tuned.results.iterrows():
         rmse = []
         for train, test in splits:

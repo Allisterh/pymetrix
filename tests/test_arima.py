@@ -53,7 +53,7 @@ def _fit(spec, data, **kw):
 def test_the_airline_model_matches_r(air):
     # R: arima(log(AirPassengers), c(0, 1, 1), seasonal = c(0, 1, 1)) gives ma1 -0.4018 (s.e. 0.0896), sma1 -0.5569
     # (0.0731), sigma^2 0.001348, log likelihood 244.7, AIC -483.4; predict(n.ahead = 1) 6.110186 (s.e. 0.03671)
-    fit = _fit(SARIMA("lair", (0, 1, 1), (0, 1, 1)), air)
+    fit = _fit(SARIMA("lair", (0, 1, 1), seasonal_order=(0, 1, 1)), air)
     table = fit.params_table()
     est = dict(zip(table.index, (row[0] for row in table.rows)))
     se = dict(zip(table.index, (row[1] for row in table.rows)))
@@ -69,17 +69,17 @@ def test_the_airline_model_matches_r(air):
 def test_the_fit_uses_bfgs_unless_told_otherwise(air):
     # statsmodels' default L-BFGS stopped at MA(1) -0.4135 (log likelihood 0.01 short of the maximum) with
     # statsmodels 0.14 on OpenBLAS's generic kernels; BFGS reaches R's estimates on every CPU tried
-    spec = SARIMA("lair", (0, 1, 1), (0, 1, 1))
+    spec = SARIMA("lair", (0, 1, 1), seasonal_order=(0, 1, 1))
     fit = _fit(spec, air)
     assert fit.provenance.options["stages"]["fit"]["method"] == "bfgs"
-    lbfgs = _fit(SARIMA("lair", (0, 1, 1), (0, 1, 1), backend_options={"method": "lbfgs"}), air)
+    lbfgs = _fit(SARIMA("lair", (0, 1, 1), seasonal_order=(0, 1, 1), backend_options={"method": "lbfgs"}), air)
     assert lbfgs.provenance.options["stages"]["fit"]["method"] == "lbfgs"  # still the user's to choose
     assert fit.stats["loglike"] >= lbfgs.stats["loglike"] - 1e-9
 
 
 @pytest.mark.reference("SARIMA", ref="hand recursion", what="forecasts and forecast variances", tol="1e-6")
 def test_seasonal_ar_forecasts_and_variances_by_hand(ar_data):
-    fit = _fit(SARIMA("y", (1, 0, 0), (1, 0, 0)), ar_data, span=(None, "2015Q4"))
+    fit = _fit(SARIMA("y", (1, 0, 0), seasonal_order=(1, 0, 0)), ar_data, span=(None, "2015Q4"))
     names = list(fit.params.names)
     v = dict(zip(names, fit.params.values))
     phi, Phi, c, s2 = v["AR(1)"], v["seasonal AR(4)"], v["constant"], v["variance"]
@@ -141,7 +141,7 @@ def test_stl_forecasts_are_the_adjusted_forecast_plus_last_years_season(air):
 
 
 def test_backtests_and_refusals(air, ar_data):
-    fit = _fit(SARIMA("lair", (0, 1, 1), (0, 1, 1)), air, span=(None, "1958-12"))
+    fit = _fit(SARIMA("lair", (0, 1, 1), seasonal_order=(0, 1, 1)), air, span=(None, "1958-12"))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         bt = backtest(fit, air, ("1959-01", "1959-06"), horizon=3)

@@ -41,14 +41,17 @@ from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
 from ._random import generator as make_rng
+from ._positional import positional
 
 __all__ = ["HeteroskedasticitySVAR", "MaxShare", "heteroskedasticity_svar", "max_share_impact"]
 
 
+@positional()
 @dataclass(frozen=True)
 class MaxShare:
     """One shock: the one that explains the largest share of ``variable``'s forecast-error variance between ``start``
     and ``horizon`` periods ahead (``zero_impact``: none of it on impact, as for news shocks)."""
+    maturity: ClassVar[str] = "beta"
 
     code_positional: ClassVar[int] = 1
     variable: str = ""  # was target

@@ -191,12 +191,14 @@ def window_ends(periods: pd.PeriodIndex, window: int) -> pd.PeriodIndex:
 # -- trading days -------------------------------------------------------------------------------------------------------
 
 
+# public as pymetrix.extension.weekdays_only (supported: keep its parameters)
 def weekdays_only(index: pd.Index) -> bool:
     """Whether ``index`` is daily (``D``) periods with no Saturday or Sunday: data observed on weekdays, whose trading
     days are the weekdays (a weekend is not a gap)."""
     return isinstance(index, pd.PeriodIndex) and index.freqstr == "D" and not (index.day_of_week >= 5).any()
 
 
+# public as pymetrix.extension.holiday_dates (supported: keep its parameters)
 def holiday_dates(holidays: Any, start: Any = None, end: Any = None) -> tuple[str, ...]:
     """The exchange holidays as ISO dates (sorted, unique), from ``start`` to ``end`` when given: ``holidays`` a list
     of dates, a string of dates separated by commas, semicolons or spaces, a pandas ``AbstractHolidayCalendar`` (its
@@ -234,6 +236,7 @@ def _days(index: pd.PeriodIndex) -> pd.DatetimeIndex:
     return index.to_timestamp().normalize()
 
 
+# public as pymetrix.extension.trading_calendar (supported: keep its parameters)
 def trading_calendar(index: pd.Index, holidays: Sequence[str] = ()) -> pd.Index | None:
     """Every trading day from the first in ``index`` to the last; None without dates. Trading days are the weekdays for
     daily data observed on weekdays only (``weekdays_only``: a weekend is not a gap), every day of a business-day or
@@ -256,6 +259,7 @@ def trading_calendar(index: pd.Index, holidays: Sequence[str] = ()) -> pd.Index 
     return days
 
 
+# public as pymetrix.extension.on_trading_calendar (supported: keep its parameters)
 def on_trading_calendar(x: pd.Series, holidays: Sequence[str] = ()) -> pd.Series:
     """``x``'s values on its trading calendar (``trading_calendar``): a missing trading day (omitted or blank) becomes
     a blank; a listed holiday without data is not a day. Undated values are returned without their blanks."""
@@ -264,6 +268,7 @@ def on_trading_calendar(x: pd.Series, holidays: Sequence[str] = ()) -> pd.Series
     return observed if calendar is None else observed.reindex(calendar)
 
 
+# public as pymetrix.extension.next_trading_days (supported: keep its parameters)
 def next_trading_days(last: Any, horizon: int, observed: pd.Index, holidays: Sequence[str] = ()) -> pd.Index:
     """The ``horizon`` trading days after ``last``, on the calendar of the ``observed`` days (weekdays only when they
     are, ``weekdays_only``), skipping ``holidays``; positions 1..horizon when ``last`` is not a period."""

@@ -74,6 +74,7 @@ from ._calendar import calendar_grid
 from .errors import SpecificationError
 from .output import Table
 from .stats.predictive import MATCHED, Predictive
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .bootstrap import Bootstrap
@@ -829,6 +830,7 @@ def _mode_rows(mode: Any, index: pd.PeriodIndex, h: int) -> dict[int, float]:
     return out
 
 
+@maturity("beta")
 @api("pymetrix:at_risk")
 def at_risk(data: Dataset, outcome: str, regressors: Sequence[str], horizons: Sequence[int] = (1, 4),
             quantiles: Sequence[float] = (0.05, 0.25, 0.5, 0.75, 0.95), future: str = "average", tail: str = "lower",

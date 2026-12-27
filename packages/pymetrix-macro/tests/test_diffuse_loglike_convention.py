@@ -194,7 +194,7 @@ def test_dialogs_record_the_option_and_replay(series):
     assert fit.stats["loglike"] == pytest.approx(direct.stats["loglike"], abs=1e-9)
     assert "diffuse_terms='exclude'" in cmd.to_code()
     assert "diffuse_terms" not in FitUnobservedComponents("y", cycle=0).to_code()  # the default is not written
-    ssm = FitStateSpace("level", "level = level[-1] + e", "y = level + u", "e = se, u = su", "se, su", diffuse_terms="exclude")
+    ssm = FitStateSpace("level", "level = level[-1] + e", "y = level + u", "e = se, u = su", params="se, su", diffuse_terms="exclude")
     assert "diffuse_terms='exclude'" in ssm.to_code()
     got = s.run(ssm)
     assert got.stats["loglike"] == pytest.approx(LEVEL.fit(_data(series), diffuse_terms="exclude").stats["loglike"], abs=1e-9)

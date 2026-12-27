@@ -599,9 +599,9 @@ posterior mode, standard errors, Laplace density and Metropolis-Hastings posteri
 
 # -- Haldane and McMahon (2018) ---------------------------------------------------------------------------------------
 
-notebook("haldane_mcmahon_2018", "Haldane and McMahon (2018): central bank communication and the public", [
+notebook("haldane_mcmahon_2018", "Sketch: Haldane and McMahon (2018), central bank communication and the public", [
     ("md", """\
-# Haldane and McMahon (2018): central bank communication and the public
+# Sketch: Haldane and McMahon (2018), central bank communication and the public
 
 Haldane, A. and McMahon, M. (2018), "Central bank communications and the general public", *AEA Papers and
 Proceedings* 108, 578-583. The numbers are from the authors' final manuscript (on McMahon's website), not checked
@@ -613,9 +613,10 @@ evidence can be redone from public material: how hard the Bank of England's Nove
 monetary policy institutions, how satisfied they are with the Bank, and how far their inflation expectations are from
 the 2% target (Table 1, columns 1 to 4). Its experiment (Table 2) used a private survey and cannot be redone.
 
-**A partial replication.** The paper names neither its readability tool nor the exact text it scored, and does not
-give the rules behind its knowledge index, its samples or its expectation scale. So this notebook states its own
-choices (in `haldane_mcmahon.py`) and records the results as documented differences, not matches.
+**A sketch, not a replication.** The paper names neither its readability tool nor the exact text it scored, and does
+not give the rules behind its knowledge index, its samples or its expectation scale, so it cannot be replicated from
+what it publishes. This notebook redoes the analysis under its own stated choices (in `haldane_mcmahon.py`) and
+shows how close that comes; the differences are recorded, not matches.
 
 **Data.** The Bank of England's pages and its survey file (the individual responses, current release), **fetched by
 the notebook** into `~/.cache/pymetrix/replications/haldane_mcmahon/` and not kept here: the Bank's terms are not an

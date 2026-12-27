@@ -15,7 +15,7 @@ import pytest
 
 from pymetrix.commands import COMMANDS, Session, form_spec
 from pymetrix.wording import (CHOICE_LABELS, COMMAND_LABELS, FIELD_LABELS, GLOSSARY, TITLE_WORDS_OK, TITLES, dialog_title,
-                              fallback_label, field_label, menu_label)
+                              dialog_window_title, fallback_label, field_label, menu_label)
 
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -274,13 +274,14 @@ def test_dialog_titles_are_full_and_descriptive(every_dialog):
     for name, rec in every_dialog.items():
         title, menu = rec["title"], rec["menu"]
         cls = COMMANDS[name].cls
-        assert title == dialog_title(cls, menu)
+        assert rec["title"] == dialog_window_title(cls, menu)  # "— experimental" after an experimental dialog's
+        title = dialog_title(cls, menu)
         if menu and name not in TITLES and not getattr(cls, "dialog_title", ""):
             assert title == menu_label(menu).rstrip(".… ")  # the whole label, slashes and all
         words = title.split()
         assert len(words) >= 2 or title in TITLE_WORDS_OK, (name, title)
         assert not title.endswith(("…", "...", "/")) and title[:1].isupper() or title.startswith("matplotlib"), (name, title)
-    assert every_dialog["ImportFRBUS"]["title"] == "Import FRB/US XML file"
+    assert every_dialog["ImportFRBUS"]["title"] == "Import FRB/US XML file — experimental"
     assert every_dialog["CheckModel"]["title"] == "Check model" and every_dialog["SolveModel"]["title"] == "Solve model"
     assert every_dialog["GenerateSeries"]["title"] == "Calculate series"
     assert every_dialog["Calibrate"]["title"] == "Calibrate model"
