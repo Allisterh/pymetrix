@@ -352,10 +352,6 @@
 
 ### Fixed
 
-- **A slow comparison opened beside held saves says what it waits for.** Opening a project in Manual mode defers a
-  step that took 2 seconds or more when saved; a comparison of rounds deferred that way, which reads the store held
-  Save round steps write, said nothing about why it was waiting (it waited for them all the same). It now says it waits
-  for those steps, as a quicker one did. Nothing else changes: it still computes once the saves are run.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that

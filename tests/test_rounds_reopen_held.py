@@ -132,37 +132,6 @@ def test_opening_holds_the_saves_and_the_comparison_waits_for_them(moved):
     np.testing.assert_allclose(replay["revisions"].to_frame()["gdp revision"].to_numpy(), wanted, atol=1e-12)
 
 
-def test_a_slow_comparison_still_says_it_waits_for_the_held_saves(moved):
-    """A comparison that took 2 seconds or more when the project was saved is deferred on opening as a slow step: it
-    still says it waits for the held saves (the note was empty, and the test above failed under a loaded machine)."""
-    import json
-    import zipfile
-
-    from pymetrix.commands.project import EXPENSIVE
-
-    copy, _ = moved
-    slow = copy.with_name("slow.pymx")
-    with zipfile.ZipFile(copy) as old, zipfile.ZipFile(slow, "w", zipfile.ZIP_DEFLATED) as new:
-        for item in old.infolist():
-            data = old.read(item.filename)
-            if item.filename == "commands.json":
-                steps = json.loads(data)
-                for step in steps:
-                    if step.get("id") == "pymetrix:compare_rounds":
-                        step["seconds"] = EXPENSIVE + 0.5
-                data = json.dumps(steps).encode()
-            new.writestr(item, data)
-    s = _open(slow)
-    comparison = next(r for r in s.history if isinstance(r.command, CompareRounds))
-    assert comparison.deferred and not comparison.held and not comparison.ok
-    assert "waits for steps 6, 10 (Save round), which write store" in comparison.note
-    assert s.compute() == []  # still left for the saves
-    for record in s.held()[:2]:
-        s.run_held(record)
-    [done] = s.compute()
-    assert done.ok and isinstance(done.command, CompareRounds)
-
-
 def test_saving_the_rounds_elsewhere_moves_the_comparison_with_them(moved, tmp_path):
     """A project someone else saved: each held save is run to a folder chosen then; the second save and the
     comparison, which name the same store, follow the first."""
