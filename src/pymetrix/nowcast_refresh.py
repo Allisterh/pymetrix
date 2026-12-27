@@ -51,7 +51,8 @@ The store is the record: re-running on the same day replaces that day's rows, so
 as an earlier fit estimated them: ``nowcast_refresh(..., fitted={"dfm": fit}, update_policy="frozen")``, one fitted
 model per model in the specification, of the same specification. A factor model's Kalman filter then runs on the new
 data with those parameters (``FittedDynamicFactor.update``), so its state and nowcast move and its parameters do not; a
-bridge equation or MIDAS model nowcasts with its estimated coefficients. A fitted model that cannot hold its parameters
+bridge equation nowcasts with its estimated coefficients and the fill models of its missing months as estimated with
+the fit (``FittedBridge.update``), and a MIDAS model with its estimated coefficients. A fitted model that cannot hold its parameters
 (``update_policies``), or one of another specification, is refused. Each row records the policy and the parameters'
 fingerprint, and ``other`` (the change not explained by the news and revisions) is split in two: ``parameters``, the
 nowcast of the previous refresh's day from today's parameters (on the data as known then, as read today) less the

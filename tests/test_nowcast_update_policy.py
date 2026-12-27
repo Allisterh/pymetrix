@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import Bridge, Dataset, DynamicFactor
-from pymetrix.nowcast import UPDATE_POLICIES, FittedBridge, FittedDynamicFactor
+from pymetrix.nowcast import UPDATE_POLICIES, FillModel, FittedBridge, FittedDynamicFactor
 from pymetrix.nowcast_refresh import NowcastRefreshError, nowcast_refresh
 
 FIRST, SECOND = "2025-02-15", "2025-04-15"
@@ -47,8 +47,10 @@ def test_an_update_moves_the_state_and_nowcast_and_holds_the_parameters(data, fi
     assert not np.allclose(later.factors.loc["2025-01"].to_numpy(float), dfm.factors.loc["2025-01"].to_numpy(float))  # a new state
     assert "not re-estimated" in later.provenance.method["parameters"]
     assert later.provenance.data_fingerprint != dfm.provenance.data_fingerprint
-    # a bridge equation's nowcasts take the data, so the frozen update is the fit itself
-    assert bridge.update(q, m, as_of=SECOND) is bridge
+    # a bridge equation's frozen update holds its coefficients and its fill models
+    held = bridge.update(q, m, as_of=SECOND)
+    assert held.frozen and not bridge.frozen and held.parameter_fingerprint == bridge.parameter_fingerprint
+    assert held.update(q, m) is held
     assert set(UPDATE_POLICIES) == {"refit", "frozen"} and FittedDynamicFactor.update_policies == FittedBridge.update_policies
 
 
@@ -156,3 +158,49 @@ def test_a_recorded_frozen_refresh_replays_from_a_saved_project(data, tmp_path):
         reopened.compute()
     again = reopened.objects["refresh"].rows
     pd.testing.assert_frame_equal(again.drop(columns=["run"]), first.drop(columns=["run"]))
+
+
+MID = "2025-03-20"  # March still to come for both indicators: the fill forecasts it
+
+
+@pytest.mark.parametrize("fill", ["ar", "var"])
+def test_a_frozen_bridge_holds_its_fill_models_too(data, fill):
+    q, m = data
+    lo, hi = q.as_of(FIRST), m.as_of(FIRST)
+    lo2, hi2 = q.as_of(MID), m.as_of(MID)
+    fit = Bridge("gy ~ gr + pmi", fill=fill).fit(lo, hi)
+    held = fit.update(lo2, hi2)
+    assert isinstance(held.fill_model, FillModel) and held.fill_model.kind == fill
+    # on the data fitted on, holding the fill changes nothing: it is the same estimate
+    np.testing.assert_allclose(held.nowcast(lo, hi), fit.nowcast(lo, hi), rtol=1e-12)
+    np.testing.assert_allclose(held.nowcast_density(lo, hi).se, fit.nowcast_density(lo, hi).se, rtol=1e-12)
+    # on later data, the default re-estimates the fill and the frozen fit does not: different nowcasts
+    assert not np.isclose(held.nowcast(lo2, hi2).iloc[0], fit.nowcast(lo2, hi2).iloc[0])
+    assert np.isfinite(held.nowcast_density(lo2, hi2).se).all()
+    assert any("held as estimated on" in n for n in held.summary().notes)
+    if fill == "ar":  # by hand: each indicator's AR(2) by least squares on the months known on the first day
+        march = pd.Period("2025-03", "M")
+        filled = held._fill(hi2, march).frame
+        for name in ("gr", "pmi"):
+            y = hi.frame[name].dropna().to_numpy(float)
+            X = np.column_stack([np.ones(len(y) - 2), y[1:-1], y[:-2]])
+            beta = np.linalg.lstsq(X, y[2:], rcond=None)[0]
+            np.testing.assert_allclose(held.fill_model.ar[name][0], beta, rtol=1e-10)
+            known = hi2.frame[name].dropna()
+            history = list(known.to_numpy(float)[-2:])
+            for period in pd.period_range(known.index[-1] + 1, march, freq="M"):
+                value = beta[0] + beta[1] * history[-1] + beta[2] * history[-2]
+                assert filled.at[period, name] == pytest.approx(value, rel=1e-12)
+                history.append(value)
+
+
+def test_the_fill_models_are_in_the_fingerprint_and_needed_to_freeze(data):
+    from dataclasses import replace
+
+    q, m = data
+    lo, hi = q.as_of(FIRST), m.as_of(FIRST)
+    two, three = Bridge("gy ~ gr + pmi").fit(lo, hi), Bridge("gy ~ gr + pmi", fill_lags=3).fit(lo, hi)
+    np.testing.assert_allclose(two.params.values, three.params.values)  # the same equation
+    assert two.parameter_fingerprint != three.parameter_fingerprint  # but other fill models
+    with pytest.raises(Exception, match="keeps no fill models"):
+        replace(two, fill_model=None).update(lo, hi)

@@ -447,9 +447,10 @@ an audit of the nowcasting workflow against central-bank practice):
   equation's revisions are by series, not by figure. Component bridges still split a non-factor component's change
   into new data and re-estimation only.
 - **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
-  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, but a bridge equation's fill (the
-  autoregressions or VAR that forecast its missing months) is still estimated on each day's data, as part of reading
-  them: freezing those too would need the fill's coefficients kept with the fit. The refresh has no ensemble, so no
+  hold a factor model's, bridge equation's or MIDAS model's estimated parameters, a bridge equation's fill models
+  included (held as estimated on the monthly data it was fitted on; an unfrozen fit still re-estimates them on each
+  nowcast's data, as before). A MIDAS model's news fills its missing months by an AR(2) estimated on each day's data:
+  that fill is not held. A bridge's `fill="cross"` does not exist, so there is none to hold. The refresh has no ensemble, so no
   approved combination weights to hold (`nowcast.combine` takes weights as given); the command line cannot hold
   parameters (fitted models are Python objects); and the transformations are recorded (provenance
   `transformations`), not checked against those the fit was made with. The `parameters` part of the change reads

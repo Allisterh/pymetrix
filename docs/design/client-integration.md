@@ -166,7 +166,7 @@ result records its seed (R9).
 | 2 | #22 | `model.plan(...)`; standard `solution.convergence`; `ModelError.code/details` | — | medium | Core model engine and pymetrix-macro. |
 | done | #21 (rest) | `inspect_project(path)`, `capabilities()` | — | medium | In 0.1.0a31. Not recorded calls. No family declares exchange support yet, so none is reported as supporting it. |
 | 2 | #29 | calibration evidence for heat maps and at-risk forecasts | density evaluation (landing) | medium | Built on `feat/issues-27-29-31`: `SurveillanceHeatmap.diagnostics()`, `coverage()`, `AtRisk.calibration()` / `tail_calibration`. |
-| 3 | #27 | nowcast refresh with frozen parameters | — | large | Built on `feat/issues-27-29-31` for factor, bridge and MIDAS models: `nowcast_refresh(update_policy="frozen", fitted=)`, `update(as_of=, refit=)`. A bridge's fill models are not yet frozen. Nothing from IMFNow was used. |
+| 3 | #27 | nowcast refresh with frozen parameters | — | large | Built on `feat/issues-27-29-31` for factor, bridge and MIDAS models: `nowcast_refresh(update_policy="frozen", fitted=)`, `update(as_of=, refit=)`. A frozen bridge holds its fill models too. Nothing from IMFNow was used. |
 | 3 | #24 | joint innovations with stable draw IDs | `Paths` (on main since 0.1.0a31) | large | |
 | 3 | #28 | aggregation with coverage, fiscal years | `Paths` (on main since 0.1.0a31) | medium | Audit `Constraints`, `reconcile_paths` first. |
 | 3 | #25 | stochastic DSA over joint paths | #24 | large | pymetrix-fiscal. |
