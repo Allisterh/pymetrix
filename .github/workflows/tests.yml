@@ -2,8 +2,8 @@ name: tests
 
 # The repository is public, so its standard GitHub-hosted runners are free:
 # - every push to main, every pull request and a dispatch with scope "linux" (the default) run the everyday set: full
-#   on Linux (the oldest and newest Python) and macOS (the newest), no extras, the installed wheel on Linux and the
-#   oldest dependencies. Tests marked slow (over about 20 seconds each) are skipped.
+#   on Linux (the oldest, 3.13 and the newest Python: 3.11, 3.13, 3.14) and macOS (3.13), no extras, the installed wheel
+#   on Linux and the oldest dependencies. Tests marked slow (over about 20 seconds each) are skipped.
 # - a dispatch with scope "release", and the weekly run (Mondays), add Windows (Python 3.11, the riskiest combination
 #   with the newest PySide6), every Python on Linux, no extras on both Pythons and the wheel on Windows and macOS; the
 #   full jobs run the slow tests too, and each plugin is tested against the oldest pymetrix on PyPI its floor allows. It runs on the commit to be tagged (docs/releasing.md), whenever a change needs
@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((needs.scope.outputs.scope == 'release' && '[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.13"},{"os":"macos-latest","python":"3.13"},{"os":"windows-latest","python":"3.11"}]') || (needs.scope.outputs.scope == 'slow' && '[{"os":"ubuntu-latest","python":"3.13"}]') || '[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.13"},{"os":"macos-latest","python":"3.13"}]') }}
+        include: ${{ fromJSON((needs.scope.outputs.scope == 'release' && '[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.12"},{"os":"ubuntu-latest","python":"3.13"},{"os":"ubuntu-latest","python":"3.14"},{"os":"macos-latest","python":"3.13"},{"os":"windows-latest","python":"3.11"}]') || (needs.scope.outputs.scope == 'slow' && '[{"os":"ubuntu-latest","python":"3.13"}]') || '[{"os":"ubuntu-latest","python":"3.11"},{"os":"ubuntu-latest","python":"3.13"},{"os":"ubuntu-latest","python":"3.14"},{"os":"macos-latest","python":"3.13"}]') }}
     env:
       QT_QPA_PLATFORM: offscreen
       # the tests marked slow run in the release and slow scopes (tests/conftest.py reads this)
@@ -111,7 +111,8 @@ jobs:
           distribution: temurin
           java-version: "21"
       - name: Install with every optional library
-        run: python -m pip install -e ".[dev,qt,jupyter,excel]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e "packages/pymetrix-seasonal[jdemetra]" -e packages/pymetrix-eviews -e packages/pymetrix-ha -e packages/pymetrix-r -e packages/pymetrix-fiscal -e "packages/pymetrix-official-stats[sdmx]" -e packages/pymetrix-macro -e "packages/pymetrix-text[test]" -e packages/pymetrix-mixedfreq
+        run: python -m pip install -e ".[dev,qt,jupyter,excel]" -e packages/pymetrix-finance -e packages/pymetrix-labbook -e packages/pymetrix-guide -e packages/pymetrix-assistant -e packages/pymetrix-psets -e "packages/pymetrix-seasonal[jdemetra]" -e packages/pymetrix-eviews -e packages/pymetrix-ha -e packages/pymetrix-r -e packages/pymetrix-fiscal -e "packages/pymetrix-official-stats[sdmx]" -e packages/pymetrix-macro -e "packages/pymetrix-text${{ matrix.python != '3.14' && '[test]' || '' }}" -e packages/pymetrix-mixedfreq
+      # (pymetrix-text's test extra on 3.14 waits for gensim's wheels, one of its references; its tests skip without it)
       # the documentation site's tools on one job, so that tests/test_docs_site.py and tests/test_api_pages.py run on
       # every push and dispatch rather than only in the docs workflow (on main and pull requests): without MkDocs they
       # skip, which once let a help topic missing from the site's navigation reach main
@@ -223,7 +224,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ${{ fromJSON(needs.scope.outputs.scope == 'release' && '["3.11", "3.13"]' || '["3.13"]') }}
+        python: ${{ fromJSON(needs.scope.outputs.scope == 'release' && '["3.11", "3.13", "3.14"]' || '["3.13"]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

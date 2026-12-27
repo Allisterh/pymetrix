@@ -194,7 +194,7 @@ def test_every_plugin_needs_the_current_pymetrix():
     version = re.search(r'__version__ = "(.+)"', (ROOT / "src" / "pymetrix" / "_version.py").read_text()).group(1)
     for pyproject in sorted((ROOT / "packages").glob("*/pyproject.toml")):
         deps = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["dependencies"]
-        floors = [m.group(1) for d in deps if (m := re.fullmatch(r"pymetrix>=([0-9][^,;\s]*)", d.split(";")[0].strip()))]
+        floors = [m.group(1) for d in deps if (m := re.fullmatch(r"pymetrix>=([0-9][^,;\s]*)(,<\S+)?", d.split(";")[0].strip()))]
         assert floors == [version], f"{pyproject.parent.name}: pymetrix>={version}, not {deps}"
 
 

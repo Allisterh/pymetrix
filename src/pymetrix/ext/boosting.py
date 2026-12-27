@@ -28,6 +28,7 @@ from ..errors import SpecificationError
 from ..forms import Widget
 from ..plugins import PluginInfo, register
 from .sklearn import _FOLDS, FittedLearner, _changed, _learn
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -72,6 +73,7 @@ def _check(method: Any) -> None:
         raise SpecificationError("subsample is a share: above 0 and at most 1")
 
 
+@positional()
 @dataclass(frozen=True)
 class LightGBM:
     """Gradient-boosted trees from LightGBM: trees grown leaf by leaf on binned regressors, each fitted to the errors left by the earlier ones.
@@ -155,6 +157,7 @@ class LightGBM:
         return _learn(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class XGBoost:
     """Gradient-boosted trees from XGBoost: trees fitted one after another to the errors left by the earlier ones, with penalties on the leaf values.
@@ -253,6 +256,7 @@ _CLASSIFIER_DOC = """
     """
 
 
+@positional()
 @dataclass(frozen=True)
 class LightGBMClassifier:
     __doc__ = "Gradient-boosted classification trees from LightGBM, grown leaf by leaf on binned regressors." + _CLASSIFIER_DOC
@@ -301,6 +305,7 @@ class LightGBMClassifier:
         return _classify(self, eq, data, span, where, weights, missing)
 
 
+@positional()
 @dataclass(frozen=True)
 class XGBoostClassifier:
     __doc__ = "Gradient-boosted classification trees from XGBoost, with penalties on the leaf values." + _CLASSIFIER_DOC

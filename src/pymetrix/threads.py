@@ -28,17 +28,20 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 
 from .errors import SpecificationError
+from ._maturity import maturity
 
 __all__ = ["blas_threads", "get_blas_threads", "set_blas_threads"]
 
 _BLAS_THREADS: int | None = 1
 
 
+@maturity("stable")
 def get_blas_threads() -> int | None:
     """BLAS threads used during estimation, sampling, identification and sweeps (None: the library's own setting)."""
     return _BLAS_THREADS
 
 
+@maturity("stable")
 def set_blas_threads(n: int | None) -> None:
     """Set the BLAS threads used during estimation, sampling, identification and sweeps; None leaves them alone."""
     global _BLAS_THREADS

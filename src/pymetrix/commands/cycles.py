@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
 
 
+@positional()
 @command(menu="Data/Date business cycles...")
 @dataclass(frozen=True)
 class DateBusinessCycles(Command):
@@ -109,6 +111,7 @@ class DateBusinessCycles(Command):
 _REAL_TIME_MODELS = "UnobservedComponents,FittedStateSpace,Template,FittedModel,StateSpaceSystem"
 
 
+@positional()
 @command(menu="Data/Real-time output gaps...")
 @dataclass(frozen=True)
 class RealTimeGaps(Command):

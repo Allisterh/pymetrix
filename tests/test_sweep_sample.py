@@ -60,10 +60,10 @@ def _bridge_family(name):
     return {
         "bridge": Bridge("g ~ x + z"),
         "quantile bridge": QuantileBridge("g ~ x + z"),
-        "targeted bridge": TargetedPredictors("g", ("x", "z"), threshold=0, lags=0, model="bridge"),
+        "targeted bridge": TargetedPredictors("g", candidates=("x", "z"), threshold=0, lags=0, model="bridge"),
         "component bridge": ComponentBridge({"g": Bridge("g ~ x"), "h": Bridge("h ~ z")}, {"g": "g_level", "h": "h_level"}),
-        "dynamic factor": DynamicFactor(("x", "z"), ("g",), factor_order=1, max_iter=25),
-        "mixed-frequency BVAR": MixedFrequencyBVAR(("x", "z"), ("g",), lags=1, draws=6, burn=3, seed=7),
+        "dynamic factor": DynamicFactor(("x", "z"), quarterly=("g",), factor_order=1, max_iter=25),
+        "mixed-frequency BVAR": MixedFrequencyBVAR(("x", "z"), quarterly=("g",), lags=1, draws=6, burn=3, seed=7),
     }[name]
 
 
@@ -305,12 +305,12 @@ def test_a_month_with_a_held_value_is_not_complete(frequency, days):
     calendar = ReleaseCalendar.from_table(pd.DataFrame({"series": ["x"], "period": [str(idx[1])], "date": ["2025-02-10"]}))
     january = pd.Period("2025-01", freq="M")
     in_january = idx.to_timestamp(how="end").to_period("M") == january
-    before = weekly_to_monthly(data, "2025-02-05", how="sum", calendar=calendar)
-    after = weekly_to_monthly(data, "2025-02-10", how="sum", calendar=calendar)
+    before = weekly_to_monthly(data, when="2025-02-05", how="sum", calendar=calendar)
+    after = weekly_to_monthly(data, when="2025-02-10", how="sum", calendar=calendar)
     assert np.isnan(before.frame.loc[january, "x"])
     assert after.frame.loc[january, "x"] == pytest.approx(frame.loc[in_january, "x"].sum())
     # the partial total is given where it is asked for
-    filled = weekly_to_monthly(data, "2025-02-05", how="sum", calendar=calendar, partial="fill")
+    filled = weekly_to_monthly(data, when="2025-02-05", how="sum", calendar=calendar, partial="fill")
     assert filled.frame.loc[january, "x"] == pytest.approx(frame.loc[in_january, "x"].drop(index=idx[1]).sum())
 
 

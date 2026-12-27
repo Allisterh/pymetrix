@@ -27,6 +27,7 @@ from ._api import api
 from .errors import SpecificationError
 from .metadata import labels_of
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -155,6 +156,7 @@ class FittedVARMA:
         return f"<FittedVARMA({self.p}, {self.q}) {', '.join(self.variables)}: log likelihood {self.loglike:.4f}>"
 
 
+@maturity("beta")
 @api("pymetrix:varma")
 def varma(data: Dataset, variables: Sequence[str], p: int = 1, q: int = 1, span: Any = None) -> FittedVARMA:
     """A VARMA(p, q) of ``variables`` by conditional maximum likelihood, from the VAR(p) least-squares estimates."""

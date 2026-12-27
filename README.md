@@ -12,7 +12,7 @@ scripts. It covers much of what EViews and MATLAB/IRIS are used for, and it is o
 
 > **Status: development build (0.1.0a31, on PyPI as a pre-release).** One developer so far; public and open source (BSD-3-Clause).
 > Reviews, bug reports, validation cases and course material are welcome now; broad code contributions wait until the
-> contribution terms are settled ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
+> project lead opens them; the terms are the DCO sign-off ([CONTRIBUTING.md](CONTRIBUTING.md)). The core
 > works and is tested on Windows and Linux; see [known gaps](docs/known-gaps.md) for what is missing or rough, and
 > the [changelog](CHANGELOG.md).
 

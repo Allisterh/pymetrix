@@ -130,6 +130,7 @@ def _writing_calls(encoded: dict[str, Any]) -> list[Any]:
 @dataclass(frozen=True)
 class Call(Command):
     """A call of a public pymetrix function, recorded from typed code or built by a dialog."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Python"
     schema_version: ClassVar[int] = 2  # 2: target became receiver
@@ -275,7 +276,11 @@ class Call(Command):
             else:
                 kwargs[name] = value
         with _quiet():
-            return spec.function(*args, **kwargs)
+            result = spec.function(*args, **kwargs)
+        from ._maturity import stamp
+
+        stamp(spec, result)  # as the call made directly does: the tier of the code that made it
+        return result
 
     def run(self, session: Session) -> Any:
         result = self.invoke(session.objects)
@@ -305,7 +310,13 @@ class Call(Command):
         params = list(spec.signature.parameters.values())[0 if spec.kind == "function" else 1:]
         # the first argument is given by position when it is required, or when nothing is (with_sample(...))
         loose = not any(p.default is p.empty and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in params)
-        for name, p in spec.signature.parameters.items():
+        from ._positional import _LEADING, leading
+
+        method = spec.kind != "function"  # and never past what the call takes by position (pymetrix._positional)
+        lead = leading(spec.function, _LEADING.get(spec.id), extra=spec.positional, method=method) - method
+        if any(p.kind is p.VAR_POSITIONAL and decode(arguments.get(n) or ()) for n, p in spec.signature.parameters.items()):
+            lead = len(params)  # values for *args: the arguments before it go by position
+        for at, (name, p) in enumerate(spec.signature.parameters.items()):
             if name not in arguments:
                 continue
             value = arguments[name]
@@ -320,7 +331,8 @@ class Call(Command):
                 continue
             # with nothing required, a first number is named (solve(order=2)), anything else is not (example('sample_macro'))
             loose = loose and not isinstance(value, (bool, int, float))
-            if positional and (p.default is p.empty or loose or name in spec.positional) and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD):
+            if (positional and at - method < lead and (p.default is p.empty or loose or name in spec.positional)
+                    and p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)):
                 parts.append(_saved_code(value, top=True))
                 loose = False
             else:

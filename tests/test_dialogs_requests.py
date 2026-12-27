@@ -64,7 +64,7 @@ def test_soft_holds_and_least_norm_in_the_forecast_dialog(session):
                               hold_sd="y[2020Q4]=0.25", free_sd="ei=0.2, ey=0.5, epi=0.3", name="plan"))
     scenario = Scenario(hold={"i": {"2020Q1": 0.5, "2020Q2": 0.5}, "y": {"2020Q4": -1.0}}, free=["ei", "ey", "epi"],
                         hold_sd={"y": {"2020Q4": 0.25}}, free_sd={"ei": 0.2, "ey": 0.5, "epi": 0.3})
-    by_api = fit.forecast(span, scenario)
+    by_api = fit.forecast(span, scenario=scenario)
     columns = ["y", "pi", "i", "ei", "ey", "epi"]
     np.testing.assert_allclose(session["plan"].frame.loc["2020Q1":"2021Q4", columns], by_api.frame.loc["2020Q1":"2021Q4", columns], atol=1e-10)
     assert session["plan"]["i"].loc["2020Q1"] == pytest.approx(0.5, abs=1e-10)  # exact

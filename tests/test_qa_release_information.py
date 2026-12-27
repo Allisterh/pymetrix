@@ -84,9 +84,9 @@ def test_unreleased_indicators_and_revisions_leave_earlier_nowcasts_unchanged(re
     elif kind == "midas":
         spec = MIDAS("y ~ x + z", lags=3, weights="unrestricted")
     elif kind == "dfm":
-        spec = DynamicFactor(("x", "z"), ("y",), factor_order=1, max_iter=40, refine=False)
+        spec = DynamicFactor(("x", "z"), quarterly=("y",), factor_order=1, max_iter=40, refine=False)
     else:
-        spec = TargetedPredictors("y", ("x", "z", "noise"), rule="hard", threshold=2.5, lags=1, model="bridge")
+        spec = TargetedPredictors("y", candidates=("x", "z", "noise"), rule="hard", threshold=2.5, lags=1, model="bridge")
     base_table = gdp_vintages(low, release_y, .1)
     alt_table = gdp_vintages(low, release_y, 25.)
     changed_low = low.copy()

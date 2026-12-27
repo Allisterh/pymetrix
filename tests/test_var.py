@@ -53,7 +53,7 @@ def test_lag_selection_matches_statsmodels(frame):
         warnings.simplefilter("ignore")
         ref = SMVAR(frame).select_order(6)
     data = Dataset.from_frame(frame)
-    sel = VAR(["a", "b", "c"], lags="bic").select_order(data, 6)
+    sel = VAR(["a", "b", "c"], lags="bic").select_order(data, max_lags=6)
     table = sel.table.to_frame()
     for ours_key, ref_key in (("AIC", "aic"), ("BIC", "bic"), ("HQ", "hqic"), ("FPE", "fpe")):
         assert np.allclose(table[ours_key], [ref.ics[ref_key][i] for i in range(7)])

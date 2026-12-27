@@ -93,7 +93,7 @@ def test_measurement_errors_and_mistakes(nk):
     with pytest.raises(ModelError, match="more than one"):
         MeasurementMap(["x = pi", "x = i"])
     with pytest.raises(ModelError, match="not variables of the model"):
-        solution.system(MeasurementMap(["x = output"]), t.shock_sd)
+        solution.system(MeasurementMap(["x = output"]), shock_sd=t.shock_sd)
     with pytest.raises(ModelError, match="observed = expression"):
         MeasurementMap(["x ~ pi"])
     with pytest.raises(ValueError, match="no infl"):
@@ -111,7 +111,7 @@ def test_a_known_constant_is_an_observation_the_data_need_not_hold(nk, simulated
     data = Dataset.from_frame(observed.frame[["infl", "rate"]])
     with_column = Dataset.from_frame(observed.frame[["infl", "rate"]].assign(calm=0.0))
     plain = MeasurementMap(m.equations, params=m.params, errors=m.errors)
-    one, other = solution.system(m, t.shock_sd).filter(data), solution.system(plain, t.shock_sd).filter(with_column)
+    one, other = solution.system(m, shock_sd=t.shock_sd).filter(data), solution.system(plain, shock_sd=t.shock_sd).filter(with_column)
     np.testing.assert_allclose(one["y"].to_numpy(float), other["y"].to_numpy(float), rtol=0, atol=1e-12)
     with pytest.raises(ModelError, match="not observed"):
         MeasurementMap(["infl = pi"], constants={"other": 1.0})

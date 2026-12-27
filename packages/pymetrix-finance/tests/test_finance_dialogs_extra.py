@@ -51,7 +51,7 @@ def test_black_litterman():
     s.run(_cmd("BlackLitterman", "a, b, c", "a - b = 0.002, 0.5 c + 0.5 a = 0.006", market_weights="0.5, 0.3, 0.2",
                confidences="0.0001, 0.0002", tau=0.1, delta=3.0, name="bl"))
     cov = s["data"].frame[["a", "b", "c"]].cov().to_numpy()
-    mu, sigma = black_litterman(cov, [0.5, 0.3, 0.2], [[1, -1, 0], [0.5, 0, 0.5]], [0.002, 0.006], omega=np.diag([0.0001, 0.0002]),
+    mu, sigma = black_litterman(cov, [0.5, 0.3, 0.2], views=[[1, -1, 0], [0.5, 0, 0.5]], q=[0.002, 0.006], omega=np.diag([0.0001, 0.0002]),
                                 delta=3.0, tau=0.1)
     np.testing.assert_allclose(s["bl"][0], mu, rtol=1e-12)
     np.testing.assert_allclose(s["bl"][1], sigma, rtol=1e-12)
@@ -60,7 +60,7 @@ def test_black_litterman():
     np.testing.assert_allclose(_replay(s, "bl")[0], mu, rtol=1e-12)
     # equal market weights and the default omega when left empty; views must name the assets
     s.run(_cmd("BlackLitterman", "a, b", "b = 0.01", name="bl2"))
-    np.testing.assert_allclose(s["bl2"][0], black_litterman(s["data"].frame[["a", "b"]].cov().to_numpy(), [0.5, 0.5], [[0, 1]], [0.01])[0])
+    np.testing.assert_allclose(s["bl2"][0], black_litterman(s["data"].frame[["a", "b"]].cov().to_numpy(), [0.5, 0.5], views=[[0, 1]], q=[0.01])[0])
     assert "not one of the assets" in _cmd("BlackLitterman", "a, b", "z = 0.01").validate(s)[0]
     assert _cmd("BlackLitterman", "a, b", "a = 0.01", confidences="0.1, 0.2").validate(s)
 
@@ -86,7 +86,7 @@ def test_heston_price_and_merton_at_a_point():
     _typed_again(s)
     np.testing.assert_allclose(_replay(s, "h"), by_api, rtol=1e-12)
     s.run(_cmd("MertonPoint", equity=40.0, equity_vol=0.5, debt=70.0, rate=0.02, horizon=2.0, name="firm"))
-    assert s["firm"] == pytest.approx(merton_point(40.0, 0.5, 70.0, 0.02, 2.0), rel=1e-12)
+    assert s["firm"] == pytest.approx(merton_point(40.0, 0.5, 70.0, 0.02, horizon=2.0), rel=1e-12)
     _typed_again(s)
     assert _replay(s, "firm") == pytest.approx(s["firm"], rel=1e-12)
 

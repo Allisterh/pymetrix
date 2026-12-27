@@ -23,6 +23,8 @@ from .models import Solution
 from .output import Table
 from .saved import SavedResult
 from .stats import TestResult
+from ._maturity import maturity
+from ._positional import positional
 
 __all__ = ["Section", "figure_of", "provenance_table", "register_view", "sections", "titles", "view", "view_sections"]
 
@@ -31,6 +33,7 @@ __all__ = ["Section", "figure_of", "provenance_table", "register_view", "section
 Section = tuple[str, Any]  # (title, Table or Figure)
 
 
+# public as pymetrix.extension.figure_views (supported: keep its parameters)
 def _figure(make: Any) -> list[Section]:
     """A "Graph" tab, if the object can be drawn (and matplotlib is installed)."""
     import importlib.util
@@ -43,6 +46,7 @@ def _figure(make: Any) -> list[Section]:
         return []
 
 
+# public as pymetrix.extension.frame_table (supported: keep its parameters)
 def _frame_table(frame: Any, title: str = "", notes: Any = ()) -> Table:
     import pandas as pd
 
@@ -393,7 +397,8 @@ def provenance_table(prov: Any) -> Table:
             "data fingerprint": prov.data_fingerprint or None, "seed": prov.seed,
             "random generator": getattr(prov, "random_generator", None) if prov.seed is not None else None, "converged": prov.converged,
             "warnings": "; ".join(prov.warnings) or "none", "messages": "; ".join(getattr(prov, "messages", ()) or ()) or None,
-            "package": prov.package_version, "commit": _commit_text(getattr(prov, "build", None)), "created": prov.created,
+            "package": prov.package_version, "commit": _commit_text(getattr(prov, "build", None)),
+            "maturity": maturity_text(getattr(prov, "maturity", None)), "created": prov.created,
             **{f"vintage {k}": v for k, v in prov.data_vintages.items()}}
     forecast = _forecast_record(prov)
     if forecast is not None:  # the fit's sample, the forecast periods and the forecast's input data, each labelled
@@ -442,6 +447,14 @@ def _weights_text(record: Any) -> str | None:
     if record.get("total") is not None and record.get("rows") is not None:
         text += f"; total {record['total']:g} over {record['rows']} rows"
     return text
+
+
+def maturity_text(record: Any) -> str | None:
+    """The tier of the code that made a result, in words ("experimental (pymetrix.TVPVAR.fit)"); None when not
+    recorded (Provenance.maturity)."""
+    if not isinstance(record, Mapping) or not record.get("tier"):
+        return None
+    return f"{record['tier']} ({record['of']})" if record.get("of") else str(record["tier"])
 
 
 def _commit_text(build: Any) -> str | None:
@@ -571,6 +584,7 @@ def _bootstrap_view(obj: Any) -> list[Section]:
     return [("Bootstrap", report.table())] if report is not None and hasattr(report, "table") else []
 
 
+# public as pymetrix.extension.provenance_view (provisional: may change in a minor version)
 def _provenance(obj: Any) -> list[Section]:
     """A result's Provenance view (how it was made), or none when it records none."""
     prov = getattr(obj, "provenance", None)
@@ -689,6 +703,7 @@ def summary_text(obj: Any) -> str:
     return str(first) if first is not None else repr(obj)
 
 
+# public as pymetrix.extension.views_frame (supported: keep its parameters)
 def _views_to_frame(self: Any, view: str | None = None) -> Any:
     """One of the object's views as a DataFrame: the first table by default, or a view by name (the tabs of its
     window; case does not matter). ``views.titles(obj)`` lists them."""
@@ -763,6 +778,8 @@ def register_view(cls: type, fn: Any = None, *, plugin: Any = None) -> Any:
     return fn
 
 
+@maturity("beta")
+@positional(2)
 @api("pymetrix:figure_of")
 def figure_of(obj: Any, tab: str = "Graph") -> Any:
     """The figure on a result's ``tab`` (its Graph tab by default), to change with ``with_options``, e.g.
@@ -1231,7 +1248,7 @@ def _register_late() -> None:
     def _(obj: FittedThresholdAR) -> list[Section]:
         from .nonlinear import _series_data
 
-        tests = [obj.linearity_test(draws=199), terasvirta(_series_data(obj.data), obj.dependent, obj.spec.lags, obj.delay, span=obj.span)]
+        tests = [obj.linearity_test(draws=199), terasvirta(_series_data(obj.data), obj.dependent, lags=obj.spec.lags, delay=obj.delay, span=obj.span)]
         rows = [[t.name, t.statistic, t.p_value] for t in tests]
         table = Table(["test", "statistic", "p-value"], rows, title="Tests of linearity",
                       notes=("Hansen's p-value is bootstrapped (199 replications here; linearity_test(draws=...) for more). "
@@ -1244,7 +1261,7 @@ def _register_late() -> None:
     def _(obj: FittedSmoothTransitionAR) -> list[Section]:
         from .nonlinear import _series_data
 
-        test = terasvirta(_series_data(obj.data), obj.dependent, obj.spec.lags, obj.delay, span=obj.span)
+        test = terasvirta(_series_data(obj.data), obj.dependent, lags=obj.spec.lags, delay=obj.delay, span=obj.span)
         table = Table(["test", "statistic", "p-value"], [[test.name, test.statistic, test.p_value]], title="Test of linearity",
                       notes=("Teräsvirta's LM test of the linear AR against smooth transition; a small p-value supports the model.",))
         return [("Summary", obj.summary()), *_figure(obj.plot), ("Transition", _frame_table(obj.transition_path(), "Weight on the second regime")),

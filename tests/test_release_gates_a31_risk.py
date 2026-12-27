@@ -104,8 +104,8 @@ def risk_steps(csv) -> list:
                       bounds="infl: 0, 1; expect: 0, 1", name="iar"),
             BacktestAtRisk("gar", "2005Q1", "2006Q4", name="bt_rec"),
             BacktestAtRisk("gar_sn", "2004Q1", "2005Q4", window=40, name="bt_roll"),
-            DensityCalibration("bt_rec", interval="the lower tail (0 to 0.25)", draws=CALIBRATION_DRAWS, name="cal_rec"),
-            DensityCalibration("bt_roll", table="weighted CRPS", threshold=0.0, name="wcrps_roll")]
+            DensityCalibration(backtest="bt_rec", interval="the lower tail (0 to 0.25)", draws=CALIBRATION_DRAWS, name="cal_rec"),
+            DensityCalibration(backtest="bt_roll", table="weighted CRPS", threshold=0.0, name="wcrps_roll")]
 
 
 def _at_risk(r) -> dict:
@@ -216,14 +216,14 @@ def density_steps() -> list:
             GenerateSeries("gr", "1200*dlog(retail)", data="monthly", keep_updated=False),
             FitEquation("c ~ c[-1] + y[-1]", data="quarterly", name="fit"),
             RunBacktest("fit", "2012Q1", "2022Q4", data="quarterly", horizon=2, name="bt"),
-            DensityCalibration("bt", draws=CALIBRATION_DRAWS, name="cal"),
-            DensityCalibration("bt", interval="the upper tail (0.75 to 1)", draws=CALIBRATION_DRAWS, seed=7, name="cal_upper"),
-            DensityCalibration("bt", table="weighted CRPS", threshold=0.0, tail="upper", name="wcrps"),
+            DensityCalibration(backtest="bt", draws=CALIBRATION_DRAWS, name="cal"),
+            DensityCalibration(backtest="bt", interval="the upper tail (0.75 to 1)", draws=CALIBRATION_DRAWS, seed=7, name="cal_upper"),
+            DensityCalibration(backtest="bt", table="weighted CRPS", threshold=0.0, tail="upper", name="wcrps"),
             FitQuantileBridge("gy ~ gr + pmi", "quarterly", "monthly"),
             BacktestNowcasts("qbridge", "gy", "2023Q1", "2024Q4", low="quarterly", high="monthly", before=60, after=0, step=30,
                              reestimate="once", benchmark="none", name="nbt"),
-            DensityCalibration("nbt", draws=CALIBRATION_DRAWS, name="cal_now"),
-            DensityCalibration("nbt", table="weighted CRPS", name="wcrps_now")]
+            DensityCalibration(backtest="nbt", draws=CALIBRATION_DRAWS, name="cal_now"),
+            DensityCalibration(backtest="nbt", table="weighted CRPS", name="wcrps_now")]
 
 
 def density_summary(objects) -> dict:

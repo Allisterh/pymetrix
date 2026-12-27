@@ -27,6 +27,8 @@ from .._api import api
 from ..errors import SpecificationError
 from ..forms import Widget
 from ..plugins import register
+from .._maturity import maturity
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -107,6 +109,7 @@ def _transform(y: np.ndarray, X: np.ndarray, rho: float, keep_first: bool) -> tu
     return ys, Xs
 
 
+@positional()
 @dataclass(frozen=True)
 class CochraneOrcutt:
     """Least squares with AR(1) errors by Cochrane and Orcutt: rho from the residuals, the equation quasi-differenced
@@ -159,6 +162,7 @@ class CochraneOrcutt:
         return _ar1(self, eq, data, span, where, weights, missing, keep_first=False)
 
 
+@positional()
 @dataclass(frozen=True)
 class PraisWinsten:
     """Least squares with AR(1) errors by Prais and Winsten: as Cochrane-Orcutt, but the first observation kept,
@@ -194,6 +198,7 @@ class PraisWinsten:
 # multiplicative heteroskedasticity
 
 
+@positional()
 @dataclass(frozen=True)
 class MultiplicativeHeteroskedasticity:
     """Harvey's (1976) multiplicative heteroskedasticity by maximum likelihood.
@@ -280,6 +285,7 @@ class MultiplicativeHeteroskedasticity:
 # stochastic frontier
 
 
+@positional()
 @dataclass(frozen=True)
 class StochasticFrontier:
     """The normal-half-normal stochastic frontier by maximum likelihood (Aigner, Lovell and Schmidt 1977).
@@ -395,6 +401,7 @@ def _common(eq1: Equation, eq2: Equation, data: Dataset, span: Any) -> tuple[np.
     return d1.y[i1], d1.X[i1], d2.X[i2]
 
 
+@maturity("beta")
 @api("pymetrix:j_test")
 def j_test(eq1: Equation, eq2: Equation, data: Dataset, span: Any = None) -> Any:
     """Davidson and MacKinnon's (1981) J test that the first model is right: the t statistic on the second model's
@@ -412,6 +419,7 @@ def j_test(eq1: Equation, eq2: Equation, data: Dataset, span: Any = None) -> Any
                       float(2 * sps.t.sf(abs(t), df)), "t", details={"observations": len(y)})
 
 
+@maturity("beta")
 @api("pymetrix:cox_test")
 def cox_test(eq1: Equation, eq2: Equation, data: Dataset, span: Any = None) -> Any:
     """The Cox (1961) test, in Pesaran's (1974) form for linear regressions, that the first model is right against

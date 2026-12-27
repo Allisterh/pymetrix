@@ -34,6 +34,7 @@ _KERNELS: Any = None
 _TRIED = False
 
 
+# public as pymetrix.extension.compiled_kalman_available (provisional: may change in a minor version)
 def available() -> bool:
     """Whether the compiled kernels are in use: numba installed, and not switched off."""
     if COMPILED == "off" or os.environ.get("PYMETRIX_NUMBA", "") == "0":
@@ -41,6 +42,7 @@ def available() -> bool:
     return kernels() is not None
 
 
+# public as pymetrix.extension.compiled_kalman_kernels (provisional: may change in a minor version)
 def kernels() -> Any:
     """The compiled kernels (``pymetrix.models._kalman_kernels``), or None without numba."""
     global _KERNELS, _TRIED

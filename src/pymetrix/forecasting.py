@@ -45,6 +45,9 @@ from ._api import api, call_migration, renamed_arguments, renamed_call
 from ._lineage import Forecast
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from typing import ClassVar
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -604,7 +607,7 @@ class ForecastRound:
         judgement (``pymetrix.fan_chart``, which has the details)."""
         from .fan_charts import fan_chart
 
-        return fan_chart(self, variable, uncertainty, skew, backtest, skew_measure, thresholds, bands, data=data)
+        return fan_chart(self, variable, uncertainty=uncertainty, skew=skew, backtest=backtest, skew_measure=skew_measure, thresholds=thresholds, bands=bands, data=data)
 
     def __repr__(self) -> str:
         span = f"{self.paths.index[0]} to {self.paths.index[-1]}" if len(self.paths) else "empty"
@@ -742,6 +745,7 @@ def _round_provenance(forecast: Any, data: Any, name: str, keep: list[str], path
 
 class ForecastStore:
     """A folder of forecast rounds: one Parquet file of paths and one JSON record per round."""
+    maturity: ClassVar[str] = "stable"
 
     def __init__(self, folder: str | Path):
         self.folder = Path(folder)
@@ -2018,7 +2022,7 @@ class Backtest:
         scored = _with_common_outturn({bench if bench not in named else "the benchmark": self, **named}, outturn, variable, horizon)
         base = scored.pop(next(iter(scored)))
         result = spa(base.losses(variable, horizon, loss, tau, a),
-                     {k: m.losses(variable, horizon, loss, tau, a) for k, m in scored.items()}, horizon, draws, block, seed)
+                     {k: m.losses(variable, horizon, loss, tau, a) for k, m in scored.items()}, horizon=horizon, draws=draws, block=block, seed=seed)
         if outturn is None:
             return result
         text = _outturn_text(outturn)
@@ -2684,7 +2688,7 @@ class Backtest:
         """The forecasts of ``variable`` (default: the first) at ``horizon`` against the outturns, by target period: a
         line for each (``backtest_figure``). Probability forecasts (a logit or probit's) are drawn with the periods of
         the event shaded. ``plot_accuracy`` draws the RMSE by horizon."""
-        return backtest_figure(self, variable, horizon, title)
+        return backtest_figure(self, variable, horizon=horizon, title=title)
 
     def plot_accuracy(self, variables: Sequence[str] | None = None) -> Any:
         """RMSE by horizon for each variable."""
@@ -2703,6 +2707,7 @@ class Backtest:
         return f"<Backtest {self.label}: {origins} origins, horizons 1-{self.errors['horizon'].max() if len(self.errors) else 0}>"
 
 
+@maturity("stable")
 @api("pymetrix:backtest", version=2)
 def backtest(fitted: Any, data: Dataset, origins: tuple[Any, Any], horizon: int = 8, vintages: Mapping[Any, Dataset] | None = None,
              variable: str | None = None, label: str = "", window: int | None = None, outcomes: Any = None) -> Backtest:
@@ -2910,6 +2915,8 @@ def _vintage_requests(data: Dataset, vintages: Mapping[Any, Dataset]) -> dict[st
     return out
 
 
+@maturity("stable")
+@positional()
 def diebold_mariano(e1: np.ndarray, e2: np.ndarray, horizon: int = 1, loss: str = "squared", small_sample: bool = True) -> TestResult:
     """Diebold-Mariano (1995) test that two forecasts are equally accurate, from their errors at one horizon.
 
@@ -2970,6 +2977,8 @@ def _ahead(horizon: int, freq: str) -> str:
     return f"{horizon} {unit}{'' if horizon == 1 else 's'} ahead"
 
 
+@maturity("beta")
+@positional(2)
 @api("pymetrix:backtest_figure")
 def backtest_figure(backtests: Backtest | Mapping[str, Backtest] | Sequence[Backtest], variable: str | None = None,
                     horizon: int = 1, title: str = "") -> Figure:
@@ -3047,6 +3056,7 @@ def backtest_figure(backtests: Backtest | Mapping[str, Backtest] | Sequence[Back
     return figure.with_options(ylim=(0.0, 1.0)) if probability else figure
 
 
+@maturity("beta")
 @api("pymetrix:forecast_confidence_set")
 def forecast_confidence_set(backtests: Mapping[str, Backtest] | Sequence[Backtest], variable: str, horizon: int = 1, loss: str = "squared",
                             tau: float = 0.5, a: float = 1.0, alpha: float = 0.1, draws: int = 1000, block: int | None = None,
@@ -3067,7 +3077,7 @@ def forecast_confidence_set(backtests: Mapping[str, Backtest] | Sequence[Backtes
         raise SpecificationError("give at least two backtests to compare")
     scored = _with_common_outturn(members, outturn, variable, horizon)
     losses = {n: bt.losses(variable, horizon, loss, tau, a) for n, bt in scored.items()}
-    table = model_confidence_set(losses, alpha, horizon, draws=draws, block=block, seed=seed)
+    table = model_confidence_set(losses, alpha=alpha, horizon=horizon, draws=draws, block=block, seed=seed)
     common = pd.concat([s.rename(n) for n, s in losses.items()], axis=1, join="inner").dropna().sort_index()
     if outturn is not None:
         convention = _outturn_text(outturn)
@@ -3095,6 +3105,7 @@ def _origin_days(origins: pd.Series) -> pd.Series | None:
     return pd.to_datetime(text, format="%Y-%m-%d")
 
 
+@maturity("beta")
 @api("pymetrix:combine_forecasts")
 def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], method: str = "equal", min_history: int = 4,
                       label: str = "", outturn: Any = None, anchor: str | None = None, anchor_history: int = 8,

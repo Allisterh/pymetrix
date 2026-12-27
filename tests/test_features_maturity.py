@@ -1,11 +1,11 @@
-"""docs/features.md's Maturity column follows the classes' own ``maturity`` (the single record of a feature's tier):
-a row that names classes carrying a tier, by their API names or their dialogs' menu paths, is never more mature than
-the least mature of them. It may be less mature when it covers more than they do (the restrictions of `OLS`, the
-complementary log-log family of the Equation dialog). Rows that name none (functions, results, settings without a
-tier) keep the column's own word.
+"""docs/features.md's Maturity column follows the classes' and functions' own ``maturity`` (the single record of a
+feature's tier; a function's is given by ``@maturity``, pymetrix._maturity): a row that names classes or functions
+carrying a tier, by their API names or their dialogs' menu paths, is never more mature than the least mature of them.
+It may be less mature when it covers more than they do (the restrictions of `OLS`, the complementary log-log family of
+the Equation dialog). Rows that name none (results, settings without a tier) keep the column's own word.
 
-When this fails, the class's ``maturity`` is the record: change the row (or split it, when it joins features of
-different tiers), or change the class if its tier is what is wrong."""
+When this fails, the class's or function's ``maturity`` is the record: change the row (or split it, when it joins
+features of different tiers), or change the class or function if its tier is what is wrong."""
 
 from __future__ import annotations
 
@@ -60,9 +60,10 @@ def tiers_named():
     # the commands' own paths (Data/Descriptive statistics...) do not name
     menus = {_key(info.menu.replace("...", "…").split("/")): info.cls for info in COMMANDS.values() if info.menu}
 
-    def tier(obj) -> str:
-        found = getattr(obj, "maturity", "") if isinstance(obj, type) else ""
-        return found if found in TIERS else ""
+    def tier(obj) -> str:  # a class's own maturity, or a function's from @maturity (pymetrix._maturity)
+        from pymetrix._maturity import tier_of
+
+        return tier_of(obj)
 
     def resolve(code: str):
         head = re.match(r"[A-Za-z_][\w.]*", code)

@@ -60,6 +60,8 @@ from ._api import api
 from ._calendar import calendar_in
 from .errors import NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .figures import Figure
@@ -363,11 +365,13 @@ def _flip(z: pd.Series, method: str) -> pd.Series:
     return 100.0 - z if method == "pctrank" else -z
 
 
+@positional()
 @dataclass(frozen=True)
 class SurveillanceSpec:
     """The settings of a surveillance heatmap, kept so the same heatmap is drawn again on newer data
     (``spec.draw(data)``; a recorded step does so when its data are refreshed). The fields are
     ``surveillance_heatmap``'s arguments; see ``pymetrix.heatmap``."""
+    maturity: ClassVar[str] = "beta"
 
     series: Sequence[str]
     normalise: Literal["zscore", "robust_zscore", "pctrank", "level", "gap"] = "zscore"
@@ -1030,6 +1034,7 @@ def _latest(history: pd.DataFrame, raw: pd.DataFrame, kinds: dict[str, str], cha
     return frame
 
 
+@maturity("beta")
 @api("pymetrix:surveillance_heatmap")
 def surveillance_heatmap(data: Any, series: Sequence[str], normalise: Literal["zscore", "robust_zscore", "pctrank", "level", "gap"] = "zscore",
                          window: int | None = None, reference: tuple[Any, Any] | None = None,
@@ -1051,7 +1056,7 @@ def surveillance_heatmap(data: Any, series: Sequence[str], normalise: Literal["z
     series' rows as the heatmap shows them ({"gip": "Industrial production"}); its data keep the series' names.
     ``legend`` says what the colours show (instead of the normalisation's name), ``note`` is shown under the graph and
     the tables, and ``about`` (paragraphs separated by blank lines) is the heatmap's About view."""
-    spec = SurveillanceSpec(series, normalise, window, reference, gap_filter, higher_is_worse, thresholds, groups, composite, order,
-                            frequency, fill, last, changes, dendrogram, cmap, annotate, hatch, date_format, title, labels,
-                            legend, note, about)
+    spec = SurveillanceSpec(series, normalise=normalise, window=window, reference=reference, gap_filter=gap_filter, higher_is_worse=higher_is_worse, thresholds=thresholds, groups=groups, composite=composite, order=order,
+                            frequency=frequency, fill=fill, last=last, changes=changes, dendrogram=dendrogram, cmap=cmap, annotate=annotate, hatch=hatch, date_format=date_format, title=title, labels=labels,
+                            legend=legend, note=note, about=about)
     return _draw(spec, data, span, regimes, calendar)

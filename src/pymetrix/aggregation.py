@@ -20,6 +20,8 @@ import numpy as np
 import pandas as pd
 
 from .errors import NotFoundError, SpecificationError
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -64,6 +66,8 @@ def _period_label(p: pd.Period) -> str:
     return str(p) if p.freqstr in plain or p.freqstr.startswith("W") else f"{p} {p.freqstr}"
 
 
+@maturity("beta")
+@positional()
 def aggregation_matrix(high: Any, periods: Sequence[Any], conversion: Conversion = "sum") -> Matrix:
     """The aggregation matrix of low-frequency ``periods`` of any frequencies over the high-frequency periods of
     ``high`` (a dataset or a PeriodIndex): one row per period, named by it ('2019', '2020 Y-JUN'), one column per
@@ -147,6 +151,7 @@ def _aggregation_rows(aggregation: Any, high: Dataset) -> tuple[np.ndarray, list
 _CONVERSION_OF = {"flow": "sum", "count": "sum", "stock": "last", "rate": "average", "index": "average", "ratio": "average"}
 
 
+# public as pymetrix.extension.conversion_for (provisional: may change in a minor version)
 def _conversion_for(conversion: str | None, low: Any, target: str) -> tuple[str, str | None]:
     """The conversion to use, and why when it was not given: the target's measure (as ``Dataset.to_freq``
     aggregates), or a sum when it has none."""

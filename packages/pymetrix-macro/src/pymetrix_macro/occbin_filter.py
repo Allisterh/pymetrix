@@ -464,7 +464,7 @@ def occbin_filter(obj: Any, data: Any, measurement: Any = None, shock_sd: Mappin
         first, freq, periods = index[0], index.freq, len(index)
     pw = _Piecewise(model, names, guess, int(horizon), regimes=regimes, first=first, freq=freq, length=periods)
     pw.tie = True
-    system = pw.solution.system(measurement, sds, shock_corr=corr or None)
+    system = pw.solution.system(measurement, shock_sd=sds, shock_corr=corr or None)
     if system.trend is not None and np.any(system.trend) or getattr(measurement, "trend_exprs", None):
         raise ModelError("the OccBin filter is for models without growth trends or deterministic trends in the measurement")
     y, index = system.observations(data, span)

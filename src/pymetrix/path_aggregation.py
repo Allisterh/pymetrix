@@ -45,6 +45,7 @@ import numpy as np
 import pandas as pd
 
 from ._api import api
+from ._maturity import maturity
 from .errors import NotFoundError, SpecificationError
 from .output import Table
 
@@ -132,6 +133,8 @@ class PathAggregation:
     contributing periods, how many there were and how many were needed, how many were actual and forecast, how many
     draws were missing a value, the status and whether the period is in ``paths``) and the choices made. See
     ``pymetrix.path_aggregation``."""
+
+    maturity: ClassVar[str] = "experimental"
 
     paths: Any
     coverage: pd.DataFrame
@@ -243,6 +246,7 @@ class PathAggregation:
         return self.summary()._repr_html_()
 
 
+@maturity("experimental")
 @api("pymetrix:aggregate_paths")
 def aggregate_paths(paths: Any, freq: str, rules: Any, *, partial: str = "raise", actual: Any = None,
                     ratios: Any = None) -> PathAggregation:

@@ -33,7 +33,7 @@ pytest
 part of `[dev]`); `--dist loadfile` keeps each test file in one process, so the fits its fixtures
 share are made once. On four cores the whole suite takes about 10 minutes instead of 35.
 
-For the desktop app, add `[qt]`. A pull request runs the tests on Linux with Python 3.11 and 3.13;
+For the desktop app, add `[qt]`. A pull request runs the tests on Linux with Python 3.11, 3.13 and 3.14;
 Windows (Python 3.11) and every Python on Linux run once per release (docs/releasing.md).
 
 ## What a change needs
@@ -71,6 +71,15 @@ Windows (Python 3.11) and every Python on Linux run once per release (docs/relea
      changes: for a command, raise its `schema_version` with a migration that writes the old
      default into older steps; for a method, test or filter, say so in CHANGELOG.md; then
      refresh the snapshot (`python tests/test_defaults_guard.py`).
+   - **The public surface is pinned.** `tests/test_public_surface_pin.py` compares every public name and
+     public method, with its parameters, to `tests/fixtures/public_surface.txt`. After a change you mean,
+     run `python scripts/public_surface.py --pin`; a name it removes or changes needs a CHANGELOG entry
+     in the Unreleased section (the test checks), and a new argument goes after the others, by keyword.
+   - **Deprecate, then remove.** A renamed argument (`renamed_arguments`) or attribute (`deprecated_alias`)
+     keeps working with a `DeprecationWarning`. List it in `tests/fixtures/deprecations.json` with the version
+     that removes it (0.2 for anything deprecated now) and give it an entry under the CHANGELOG's Deprecated
+     section naming that version; `tests/test_deprecations.py` and `tests/test_changelog.py` check both. Its
+     migration stays when it goes.
    - **Record what was used.** Where a method chooses something itself (a lag, a bandwidth, a
      smoothing parameter), put the value used in `provenance.resolved`, next to the request.
 6. **Complete result types.** A new result type has `provenance`, `summary()`, a view, a gallery
@@ -88,10 +97,13 @@ Windows (Python 3.11) and every Python on Linux run once per release (docs/relea
    `old=("new", convert)` when the value changes, as `alpha=("coverage", complement)`), raise the call's version with
    `renamed_call`, and a dialog's schema with `renamed_fields`.
 
-Keep pull requests small and focused; open an issue first for anything large. Until the 0.1
-release (see the [roadmap](docs/roadmap.md)), broad code contributions wait until
-the contribution terms are settled; reviews, validation cases and course material are welcome
-now.
+Keep pull requests small and focused; open an issue first for anything large. The contribution
+terms are settled: every commit is signed off under the Developer Certificate of Origin, and
+contributions come in under the project's BSD-3-Clause licence (see
+[Certifying your contribution](#certifying-your-contribution-dco) and
+[GOVERNANCE.md](GOVERNANCE.md#decided)). Broad code contributions still wait until the project
+lead opens them (see the [roadmap](docs/roadmap.md)); reviews, validation cases and course
+material are welcome now.
 
 ## Where the documentation lives
 

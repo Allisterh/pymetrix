@@ -41,6 +41,7 @@ from . import _micro
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -194,6 +195,7 @@ class FittedKaplanMeier:
         return f"<FittedKaplanMeier {self.duration}: {len(self.groups)} group(s)>"
 
 
+@maturity("beta")
 @api("pymetrix:kaplan_meier")
 def kaplan_meier(data: Dataset, duration: str, event: str, group: str | None = None, entry: str | None = None, strata: str | None = None,
                  alpha: float = 0.05, interval: Literal["log-log", "log", "plain"] = "log-log", bands: bool = False,
@@ -327,7 +329,7 @@ class FittedCoxPH:
         method over beta and the baseline hazard (Tsiatis' variance). ``at``: {regressor: value or list of values},
         every combination a profile (``{"age": [40, 60], "treated": [0, 1]}``: four); regressors not given at their
         sample means; None: one profile at the means. Also a DataFrame, a row per profile. See ``cox_survival_curves``."""
-        return cox_survival_curves(self, at, alpha, interval)
+        return cox_survival_curves(self, at=at, alpha=alpha, interval=interval)
 
     @property
     def params(self) -> Any:
@@ -434,6 +436,7 @@ class FittedCoxPH:
         return f"<FittedCoxPH {self.duration}: {dict(zip(self.names, np.round(self.values, 4)))}>"
 
 
+@maturity("beta")
 @api("pymetrix:cox_ph")
 def cox_ph(data: Dataset, duration: str, event: str, regressors: Sequence[str], entry: str | None = None, strata: str | None = None,
            ties: Literal["breslow", "efron"] = "breslow", cov: Literal["hessian", "robust", "cluster"] = "hessian",
@@ -700,6 +703,7 @@ class CoxSurvivalCurves:
         return f"<CoxSurvivalCurves {self.duration}: {len(self.profiles)} profile(s)>"
 
 
+@maturity("beta")
 @api("pymetrix:cox_survival_curves")
 def cox_survival_curves(fit: FittedCoxPH, at: Any = None, alpha: float = 0.05,
                         interval: Literal["log-log", "log", "plain"] = "log-log") -> CoxSurvivalCurves:
@@ -843,6 +847,7 @@ class FittedCumulativeIncidence:
         return f"<FittedCumulativeIncidence {self.duration}: causes {', '.join(map(str, self.causes))}>"
 
 
+@maturity("beta")
 @api("pymetrix:cumulative_incidence")
 def cumulative_incidence(data: Dataset, duration: str, event: str, group: str | None = None, entry: str | None = None,
                          alpha: float = 0.05) -> FittedCumulativeIncidence:
