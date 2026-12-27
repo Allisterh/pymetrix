@@ -910,8 +910,12 @@ an audit of the nowcasting workflow against central-bank practice):
   deterministic DSA only. Not yet built:
   - the LIC DSF module (the 2018 guidance note: composite indicator, thresholds, PVs at 5 per cent, its stress tests
     and mechanical signals), phase 3a, next;
-  - the stochastic DSA (fan charts from normal or bootstrapped shocks, VARs, a model's draws; reaction functions),
-    phase 2;
+  - the stochastic DSA beyond supplied draws (phase 2): `DSA.simulate` (experimental, #25) runs the identity over
+    draws the caller supplies (a `Paths`: a model's simulation, a VAR's, bootstrapped histories), with weighted fan
+    quantiles, breach frequencies and a simple annual borrowing limit with a cash buffer. Not yet: drawing the shocks
+    itself (normal or bootstrapped from the history), fiscal reaction functions, interest repricing dates and
+    maturity or currency buckets (each year's effective rate is the input or the draw), new borrowing's terms, and
+    feeding unmet financing back into debt (the debt path is the identity's, the needs taken as financed);
   - the MAC SRDSF's medium-term module (fan chart, DFI, GFI, MTI), phase 3b. Its near-term logit and the fan chart's
     realism adjustment are not planned: they need data only the IMF has.
 - **The 2013 MAC DSA's macro-fiscal stress tests** (its Table 3) are not a preset. Their sizes need judgement (the

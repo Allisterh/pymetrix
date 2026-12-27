@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from pymetrix.errors import DataError, SpecificationError
+from pymetrix.extension import maturity
 
 from . import engine, layout
 from .assumptions import Assumptions
@@ -143,6 +144,28 @@ class DSA:
             **({"not_evaluated": dict(skipped)} if skipped else {}),
             "historical_means": {k: float(v) for k, v in context.means.items() if pd.notna(v)},
             "historical_sds": {k: float(v) for k, v in context.sds.items() if pd.notna(v)}}), skipped)
+
+    @maturity("experimental")
+    def simulate(self, paths: Any, *, mapping: dict[str, str], financing: Any = None) -> Any:
+        """Debt, gross financing needs and unmet financing by draw and year, from joint draws of the drivers.
+
+        ``paths``: a ``pymetrix.Paths`` of annual series covering the projection years, each draw keyed by its
+        ``draw_ids`` and weighted by its ``weights`` (equal when None). ``mapping``: ``{assumption: series}``, the
+        layout's column each series stands for (``growth``, ``inflation``, ``interest`` or ``interest_domestic`` and
+        ``interest_foreign``, ``primary_balance``, ``other_flows``, ``depreciation`` or ``exchange_rate``,
+        ``fx_share``, ``short_term_share``, ``amortisation``, ``foreign_inflation``), in the layout's units. With
+        ``paths.kind == "values"`` a series replaces the assumption; with ``"innovations"`` it is added to it. The
+        assumptions not mapped are the DSA's. ``financing``: a ``FinancingLimit`` (or a number, the annual borrowing
+        limit in per cent of GDP) for the financing outcome by draw and year.
+
+        Every draw goes through the identity ``project`` uses (``engine.project``, all draws at once), so draws equal
+        to the assumptions give ``project``'s path; the exchange rate revalues foreign-currency debt once, and a
+        mapping that would do it twice is refused (``simulation.check_mapping``). A draw fails (``status``) only
+        numerically; a binding limit or unmet needs are fiscal outcomes (``DebtSimulation.outcomes``), never a
+        failure. Returns a ``DebtSimulation``."""
+        from .simulation import run
+
+        return run(self, paths, mapping, financing)
 
     def _no_exchange_rate_test(self) -> str:
         """Why an exchange-rate shock cannot be evaluated ("" when it can): no foreign-currency debt in the history

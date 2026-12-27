@@ -187,6 +187,24 @@
   and saved results keep it (older ones load without it). An experimental dialog's title says so ("Factor-augmented
   VAR — experimental"); every dialog's help already showed its tier (docs/design/beta-plan.md, section 4). No result
   changes.
+- **Stochastic debt sustainability analysis in pymetrix-fiscal** (#25; experimental). `DSA.simulate(paths, *,
+  mapping, financing=None)` runs the deterministic identity over joint draws of the drivers: a `Paths` of annual
+  series (growth, inflation, interest rates, the primary balance, the exchange rate or its depreciation, shares,
+  amortisation; `mapping={assumption: series}`), each draw keyed by its `draw_ids` and weighted by its `weights`,
+  replacing the assumptions (`kind="values"`) or added to them (`kind="innovations"`), all draws through the same
+  `engine.project` as `DSA.project`, so identical draws equal to the assumptions give `DSA.project` back year by year.
+  It returns a `DebtSimulation`: debt, gross financing needs (with short-term rollover at original maturity) and
+  unmet financing by draw and year; `quantiles`, `fan` and `mean` (weighted, failed draws left out); `breaches(metric,
+  threshold, *, above=True)` (a `Breaches`: annual and any-year weighted frequencies, the first breach's distribution
+  and the conditional excess, with a threshold by year for a country's own); `paths()` (a core `Paths` with the IDs,
+  status and weights, for `aggregate_paths`, `to_frame` and `difference`); and `failed_count` and `valid_weight`, the
+  denominator. A draw's `status` is numerical only; a borrowing limit (`FinancingLimit(limit, buffer=...)`, per cent
+  of GDP, by year if wanted) gives a separate outcome by draw and year (`outcomes`: `"met"`, `"limit_binding"` when a
+  cash buffer covers the excess, `"unmet"` with the amount), never a failure. A mapping that would revalue foreign-
+  currency debt twice is refused: the exchange rate with its depreciation, the effective rate with the split rates, or
+  a foreign rate whose `units` say it is in local currency together with an exchange-rate path. The debt path is the
+  identity's, the needs taken as financed (the gap reported, not fed back). `layout.drivers_from_arrays` is the
+  layout's drivers over a leading axis of draws (`layout.drivers` now calls it; no result changes).
 
 ### Changed
 
@@ -389,6 +407,9 @@
   (`backend_options={"model.switching_ar": False}`); it now says "4 AR lags". No numbers change.
 
 ### Plugins
+
+- **pymetrix-fiscal (unreleased):** `DSA.simulate`, `DebtSimulation`, `Breaches` and `FinancingLimit` (Added, above),
+  experimental; `DSA.simulate` needs the `Paths` of this release (draw IDs, status and weights, #24).
 
 - **pymetrix-official-stats is in `[all]`.** Its 0.1.0a2, which needs pymetrix 0.1.0a31, is on PyPI, so
   `pip install "pymetrix[all]"` now installs it.
