@@ -5,7 +5,7 @@
     python examples/replications/fetch_data.py --list          # the entries, their tests and sources
     python examples/replications/fetch_data.py --tests         # their test files, for pytest
 
-Eight entries' data may not be kept here (a licence that does not allow it, or none stated) or are too large to keep:
+Nine entries' data may not be kept here (a licence that does not allow it, or none stated) or are too large to keep:
 their notebooks download them into ~/.cache/pymetrix/replications/, and their tests read them from there and skip
 without them. This script fetches them all the way the notebooks do, for the weekly replication-data workflow
 (.github/workflows/replication-data.yml) or a local run, and reports each entry:
@@ -114,6 +114,9 @@ def _entries() -> dict[str, Entry]:
                                  "version", "both data files",
                                  lambda: [cran.fetch("heating"), cran.fetch("electricity")],
                                  lambda: cran.available("heating") and cran.available("electricity")),
+        "greene_heckman": Entry("greene_heckman", "tests/test_replication_greene_heckman.py",
+                                "Greene's Table F5.1 (pages.stern.nyu.edu), as for the probit and logit", "the file",
+                                lambda: greene.fetch("mroz"), lambda: greene.available("mroz")),
         "greene_mroz": Entry("greene_mroz", "tests/test_replication_greene_mroz.py",
                              "Greene's Table F5.1 (pages.stern.nyu.edu)", "the file",
                              lambda: greene.fetch("mroz"), lambda: greene.available("mroz")),

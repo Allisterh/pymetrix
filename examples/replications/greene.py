@@ -1,5 +1,5 @@
 """Data tables that William Greene publishes with his textbook *Econometric Analysis*: the code shared by the
-notebooks that use them (greene_mroz.ipynb) and their tests.
+notebooks that use them (greene_mroz.ipynb, greene_heckman.ipynb) and their tests.
 
 The tables state no licence for redistribution, so they are not kept in this repository. ``fetch()`` downloads a
 pinned file once from Greene's pages at NYU Stern, checks its SHA-256 and keeps it in

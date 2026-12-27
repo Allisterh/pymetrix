@@ -249,8 +249,11 @@ GradientBoostingClassifier,"scikit-learn (wrapped; SVC calibrated by CalibratedC
 gregory_hansen,statsmodels adfuller on the residuals at the break chosen; recovery of the break date,ADF statistic and break date,1e-10,tests/test_cointegrating_regression.py::test_gregory_hansen,arch
 Hamilton,statsmodels OLS of y(t+h) on its lags,cycle,default,tests/test_filters.py::test_hamilton_is_a_regression,
 hausman_mcfadden,"statsmodels MNLogit on the restricted choice set, and spec_hausman","restricted coefficients, standard errors and the statistic",1e-6,tests/test_iia_hausman.py::test_dropping_air_against_statsmodels,
+Heckman,the outer product of scores written here (BHHH),"cov='opg' standard errors of the ML fit, rho and sigma included",1e-5 relative,tests/test_limited.py::test_heckman_ml_opg_is_the_outer_product_of_the_scores,
 Heckman,recovery from simulation,"ML coefficients, rho and sigma near the true values",0.08,tests/test_limited.py::test_heckman_ml_recovers_a_simulated_selection,
 Heckman,"published (Wooldridge, MROZ)",two-step coefficients and standard errors,5e-4,tests/test_limited.py::test_heckman_two_step_matches_wooldridge,
+Heckman,"Greene's NLOGIT output, Econometrics I slides, part 19 (Mroz's labour supply data)","maximum likelihood (estimator='ml', cov='opg'): coefficients of both equations, sigma, rho, their BHHH standard errors, the log likelihood",a unit in the last printed digit (two for sigma's standard error); the log likelihood 5e-5,tests/test_replication_greene_heckman.py::test_maximum_likelihood,
+Heckman,"Greene's NLOGIT output, Econometrics I slides, part 19 (Mroz's labour supply data)","the two-step estimator: the probit, coefficients with Heckman's corrected standard errors, lambda, sigma and rho; least squares without lambda",half a unit in the last printed digit,tests/test_replication_greene_heckman.py::test_two_step,
 HP,statsmodels hpfilter on expanding samples,one-sided HP trend,1e-8,tests/test_crosschecks.py::test_one_sided_hp_is_the_end_point_of_expanding_two_sided_filters,
 HP,"statsmodels hpfilter, bkfilter, cffilter",trends and cycles,default,tests/test_filters.py::test_match_statsmodels,
 implicit_deflator,hand calculation (nominal x 100 / price index; 100 nominal / real),real values and the deflator,1e-12,tests/test_indexnumbers.py::test_deflate_by_hand,
