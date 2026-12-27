@@ -692,9 +692,10 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 
 ## Replications of published results
 
-The [replication gallery](replications.md) reproduces seventeen published results end to end, and sketches one (Haldane and
+The [replication gallery](replications.md) reproduces seventeen results end to end, eleven against published tables (one
+in part) and six against the reference software's printed output, and sketches one (Haldane and
 McMahon), each with a notebook in `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
-(or name the program, where the reference is Dynare or R):
+or name the program whose printed output is the reference:
 
 | Replication | Method | Agreement |
 | --- | --- | --- |

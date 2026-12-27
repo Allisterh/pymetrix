@@ -1,8 +1,8 @@
 # Replication gallery
 
-Published results reproduced with pymetrix, each a notebook that prints the published value beside pymetrix's. The
-table of them, with the match each achieves, is on the documentation site's
-[replication gallery](../../docs/replications.md) page.
+Published results reproduced with pymetrix, each a notebook that prints the reference value (a published table, or the
+reference software's printed output, as each says) beside pymetrix's. The table of them, with the match each achieves,
+is on the documentation site's [replication gallery](../../docs/replications.md) page.
 
 - `*.ipynb`: the notebooks, written (and run) by `make_notebooks.py`: edit the cells there, then
   `python examples/replications/make_notebooks.py` (`--network` also runs the ones that download data).

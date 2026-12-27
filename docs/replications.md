@@ -6,6 +6,12 @@ and a table of the published value, pymetrix's value and the difference. Each ha
 asserts the same numbers within a stated tolerance on every change, offline. The tests are also rows of the
 [validation register](reference/validation-register.md).
 
+Two kinds of reference are used, and each row says which. Most entries compare against tables published in a paper,
+book or manual. Six compare against the printed output of the reference software for the method, where that output
+is the accepted benchmark or the only complete printed record (Dynare for Smets and Wouters; Bai and Perron's own
+GAUSS program; the GARCH benchmark as rugarch and fGarch record it; quantreg, mlogit and NLOGIT as their authors print
+them): those check that pymetrix computes what the established program computes, not that it matches a paper.
+
 A result that does not match is recorded as a documented difference, with its cause, rather than tuned away. An entry
 labelled **Sketch** is not a replication: the paper does not publish what a replication would need (its tools, text,
 variable definitions or samples), so the entry redoes the analysis under stated assumptions and shows how close that
