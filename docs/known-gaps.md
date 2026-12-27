@@ -449,8 +449,9 @@ an audit of the nowcasting workflow against central-bank practice):
 - **Frozen-parameter refreshes** (`nowcast_refresh(update_policy="frozen", fitted=...)`, `update(..., refit=)`, #27)
   hold a factor model's, bridge equation's or MIDAS model's estimated parameters, a bridge equation's fill models
   included (held as estimated on the monthly data it was fitted on; an unfrozen fit still re-estimates them on each
-  nowcast's data, as before). A MIDAS model's news fills its missing months by an AR(2) estimated on each day's data:
-  that fill is not held. A bridge's `fill="cross"` does not exist, so there is none to hold. The refresh has no ensemble, so no
+  nowcast's data, as before), and a MIDAS model's news fill (its AR(2), likewise). A MIDAS model's own nowcast does
+  not fill missing months, so it gives no nowcast of a quarter whose months are not all out (its refresh rows start
+  at the last complete quarter, and have no news for the current one). A bridge's `fill="cross"` does not exist, so there is none to hold. The refresh has no ensemble, so no
   approved combination weights to hold (`nowcast.combine` takes weights as given); the command line cannot hold
   parameters (fitted models are Python objects); and the transformations are recorded (provenance
   `transformations`), not checked against those the fit was made with. The `parameters` part of the change reads

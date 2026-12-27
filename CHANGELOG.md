@@ -36,14 +36,16 @@ Lags of 1 or more give the same results as before.
   re-estimating it: a factor model's Kalman filter runs on the day's data with them, so its state and nowcast move
   while its parameters do not; a bridge equation holds its coefficients and the fill models of its missing months
   (each indicator's autoregression, or the VAR), as estimated with the fit on the monthly data it was given
-  (`FittedBridge.fill_model`, a `FillModel`). A fitted model that cannot hold its parameters, or one of another
+  (`FittedBridge.fill_model`, a `FillModel`); a MIDAS model holds its coefficients and the AR(2) fill its news
+  uses for the indicators' missing months (`FittedMIDAS.fill_model`). A fitted model that cannot hold its parameters, or one of another
   specification, is refused. Each store row records the policy and the parameters' fingerprint, and the change not explained by the
   news and revisions (`other`, as before) is split into `parameters` (re-estimation: today's parameters on the
   previous day's data, less the stored nowcast) and `residual`; the provenance records each model's fingerprint and
   estimation sample and the data's transformations. `FittedDynamicFactor.update`, and new `FittedBridge.update` and
   `FittedMIDAS.update`, take `as_of=` (the data as known on a day) and `refit=True` (a fresh fit, the old one
-  unchanged); each fit has `parameter_fingerprint` (a bridge's covers its fill models) and `update_policies`. A
-  bridge fitted before this release keeps no fill models and is refused a frozen update (fit it again). The default (`"refit"`) and its numbers
+  unchanged); each fit has `parameter_fingerprint` (a bridge's and a MIDAS model's cover their fill models) and
+  `update_policies`. A bridge or MIDAS model fitted before this release keeps no fill models and is refused a frozen
+  update (fit it again). The default (`"refit"`) and its numbers
   are unchanged; stores gain four columns.
 
 - **Evidence behind heatmap cells and at-risk tails** (#29). `SurveillanceHeatmap.diagnostics(max_age=)` gives each
