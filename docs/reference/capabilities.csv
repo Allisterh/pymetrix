@@ -803,3 +803,4 @@ Text as data (plugin),TextToSeries,dialog,Text → Text to time series…,
 "Reporting, reproducibility & translation",ExportReport,dialog,File → Export report…,
 "Reporting, reproducibility & translation",OpenResult,dialog,File → Open result…,
 "Reporting, reproducibility & translation",TranslateEViewsProgram,dialog,File → Translate EViews program…,
+(none),decompose_revision,function,pymetrix,yes

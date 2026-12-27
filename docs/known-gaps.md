@@ -640,6 +640,31 @@ an audit of the nowcasting workflow against central-bank practice):
   correction for comparing several models (its "improves" is a screen, not a test controlling the error rate; no
   model confidence set), and has no dialog. Its benchmark (docs/design/tail-model-benchmark.md) is on simulated
   panels; a run on a real cross-country panel is still to come.
+  - **The baseline for joint-tail and pooling comparisons** is `evaluate_tail_models`. It scores each model against
+    the historical quantile on the same matched (country, origin, horizon) cells, with a moving-block bootstrap of
+    origins. Comparisons it does not support follow.
+  - **Joint tails.**
+    - `TailModelEvaluation.joint()` counts how often at least k countries breached their own forecast quantile at
+      the same origin, against the binomial frequency independent breaches would give. It does not score a joint
+      forecast, so it cannot rank models by how well they forecast joint breaches.
+    - There is no joint loss, no multivariate quantile or copula model of the countries' tails, and no test that
+      the excess of joint breaches differs between models. Only the joint breach counts of each model can be put
+      side by side.
+    - `joint_tail_frequencies` describes simulated draws of several variables: breach frequencies against
+      independence, with binomial standard errors. It is not a held-out evaluation, and it does not assign a
+      probability to a scenario made of marginal percentiles.
+  - **Pooling.**
+    - The pooled models share their slopes across countries.
+    - `penalties` shrinks only the country fixed effects, towards a common intercept by an L1 penalty, on a grid the
+      caller chooses. The grid is not chosen by cross-validation, and the slopes are not shrunk, so there is no
+      partial pooling of slopes, no hierarchical or Bayesian pooling, and no pooling by region or group of
+      countries.
+    - `pooling()` lists the losses along that grid for comparison. It does not test between penalties, and it says
+      nothing about pooling the joint tails.
+  - **Ranking several models.** Comparing more than two models, at several levels together, or at several horizons
+    jointly has no multiple-comparison control: each model is compared with the reference, one level and horizon
+    at a time.
+  - **Adoption.** Which model to adopt stays the caller's decision. `decision()` is a screening rule on one sample.
 
 ## Inference and model selection
 

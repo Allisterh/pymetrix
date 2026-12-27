@@ -25,6 +25,16 @@ steady state is found, nothing is solved, no Dynare command runs, and no MATLAB 
 expanded (text in, text out), and ``@#include`` reads the included file. The file is read, never written; nothing is
 recorded in a session (it is not a recorded call).
 
+- **`!if` conditions:** an IRIS `!if` condition goes to the restricted evaluator, which takes values, comparisons
+  and logic only. A call, an import, an attribute (dunder or not), a lambda or a builtin is refused as a
+  ``preprocessor`` error on the `!if` line, and nothing is opened or run.
+- **`@#include`:** a Dynare `@#include` reads only a file in the model file's folder or under it. A path going up
+  (``..``) or an absolute one is refused as a ``preprocessor`` error without being opened. From text, with no folder,
+  every include is refused.
+
+The source is the caller's to trust. Which files are inspected, and whether a model is registered or promoted after
+inspection, is theirs to decide (tests/test_model_file_inspection.py pins all of this).
+
 **Diagnostics** are rows with a stable ``code``, a ``severity`` ("error": the reader will refuse the file or the mapping
 is ambiguous; "warning": something is read but not carried over; "note"), a message, the line and the symbol:
 

@@ -154,3 +154,96 @@ def test_the_dialect_is_found_or_asked_for(files):
         inspect_model_file(files[0], dialect="matlab")
     r = inspect_model_file(files[0])
     assert "endogenous" in str(r.summary()) and r.to_frame("commands").empty
+
+
+class _Watch:
+    """Every file opened and every process or command started while it is on (Python's audit events), to show what an
+    inspection touches. The hook stays installed (audit hooks cannot be removed) but records only while on."""
+
+    events: list[tuple[str, str]] = []
+    on = False
+    installed = False
+
+    def __enter__(self):
+        import sys
+
+        if not _Watch.installed:
+            sys.addaudithook(_Watch._hook)
+            _Watch.installed = True
+        _Watch.events, _Watch.on = [], True
+        return _Watch.events
+
+    def __exit__(self, *exc):
+        _Watch.on = False
+
+    @staticmethod
+    def _hook(event, args):
+        if _Watch.on and event in ("open", "os.system", "subprocess.Popen", "os.exec", "os.posix_spawn", "os.mkdir",
+                                   "os.remove", "shutil.rmtree"):
+            _Watch.events.append((event, str(args[0]) if args else ""))
+
+
+HOSTILE = """\
+!transition_variables
+    x
+!transition_shocks
+    e
+!parameters
+    rho = 0.9
+!transition_equations
+!if {condition}
+    x = rho*x{{-1}} + e;
+!else
+    x = e;
+!end
+"""
+
+
+@pytest.mark.parametrize("condition", ['__import__("os").makedirs("{tmp}/made")', "rho.__class__.__bases__",
+                                       'open("{tmp}/secret.txt").read() == ""', "exec('x = 1') == None",
+                                       "(lambda: 1)() == 1", "rho > 0.5 and __builtins__"])
+def test_a_hostile_iris_if_condition_is_refused_without_running_anything(tmp_path, condition):
+    """An !if condition is evaluated by the restricted evaluator (values, comparisons and logic only): a call, an import,
+    a dunder attribute or a builtin is refused as a ``preprocessor`` error, and nothing is opened, made or run."""
+    (tmp_path / "secret.txt").write_text("not to be read")
+    text = HOSTILE.format(condition=condition.format(tmp=tmp_path.as_posix()))
+    inspect_model_file(HOSTILE.format(condition="rho > 2"), dialect="iris")  # the readers' modules imported first
+    with _Watch() as events:
+        report = inspect_model_file(text, dialect="iris")
+    assert not report.ok
+    rows = report.diagnostics[report.diagnostics["code"] == "preprocessor"]
+    assert list(rows["severity"]) == ["error"] and list(rows["line"]) == [8]  # the !if line
+    assert events == []  # nothing opened, spawned or made
+    assert not (tmp_path / "made").exists()
+    benign = inspect_model_file(HOSTILE.format(condition="rho > 0.5"), dialect="iris")
+    assert benign.ok and "preprocessor" not in set(benign.diagnostics["code"])
+
+
+def test_a_dynare_include_reads_only_inside_the_model_folder(tmp_path):
+    """``@#include`` reads a file in the model's folder or under it, and only that: a path going up (``..``) or an
+    absolute one is refused as a ``preprocessor`` error without being opened, and from text (no folder) any include is
+    refused. Nothing else is run."""
+    folder, outside = tmp_path / "model", tmp_path / "outside"
+    folder.mkdir()
+    outside.mkdir()
+    (outside / "secret.mod").write_text("var leaked;\n")
+    (folder / "inc.mod").write_text("var c;\n")
+    body = "var y;\nvarexo e;\nmodel;\ny = e;\nend;\n"
+    model = folder / "m.mod"
+    model.write_text('@#include "inc.mod"\n' + body)
+    inspect_model_file(model)  # the readers' modules imported first, so only the model's files are opened below
+    with _Watch() as events:
+        report = inspect_model_file(model)
+    opened = {os.path.normcase(os.path.realpath(p)) for e, p in events if e == "open"}
+    assert opened == {os.path.normcase(os.path.realpath(model)), os.path.normcase(os.path.realpath(folder / "inc.mod"))}
+    assert report.mapping()["endogenous"] == ["c", "y"]  # the include was read, as Dynare's preprocessor does
+    for include in ('"../outside/secret.mod"', f'"{(outside / "secret.mod").as_posix()}"'):
+        model.write_text(f"@#include {include}\n" + body)
+        with _Watch() as events:
+            refused = inspect_model_file(model)
+        assert not any("secret" in p for _, p in events) and all(e == "open" for e, _ in events)
+        row = refused.diagnostics[refused.diagnostics["code"] == "preprocessor"].iloc[0]
+        assert (row["severity"], row["line"]) == ("error", 1) and "leaked" not in refused.mapping()["endogenous"]
+    text = inspect_model_file('@#include "inc.mod"\n' + body, dialect="dynare")
+    row = text.diagnostics[text.diagnostics["code"] == "preprocessor"].iloc[0]
+    assert (row["severity"], row["line"]) == ("error", 1)

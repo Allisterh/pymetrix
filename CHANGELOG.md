@@ -4,6 +4,25 @@
 
 ### Added
 
+- **Evidence gaps for issues #28, #30, #31 and #33.**
+  - **#28, reconciliation residuals:** `PathAggregation.residuals(constraints)` (experimental, as `PathAggregation`
+    is) gives each aggregated draw's gap from identities on the aggregated values: `g - G y`, a row per constraint
+    row (named by identity and period) and a column per draw label. Before, the aggregated `Paths` kept no
+    constraint matrix, so `check()` returned 0 whatever the draws did. Reconciled quarterly draws aggregated to
+    July-June years meet their annual identity within 1e-10, and a draw moved after reconciliation shows its own
+    named residual.
+  - **#30, inspection pinned:** tests now pin that `inspect_model_file` refuses a hostile IRIS `!if` condition (a
+    call, an import, a dunder attribute, a lambda, a builtin) as a `preprocessor` error without opening or running
+    anything. They also pin that Dynare's `@#include` reads only inside the model's folder: an absolute path or a
+    path with `..` is refused unopened, and from text every include is refused. The module's documentation says so.
+  - **#31, `decompose_revision`:** it is now at the top level (`pymetrix.decompose_revision`), tiered experimental;
+    it had no tier before. A Shapley decomposition with an infeasible or failed mixture still leaves the Shapley
+    value of every group whose orders need it missing, never a partial average. The result now names each such
+    mixture and the groups left missing in `flags`, and lists the mixtures with their reasons in
+    `provenance.method["shapley unavailable"]`.
+  - **#33, documentation:** docs/known-gaps.md says which joint-tail and pooling comparisons are unsupported, with
+    `evaluate_tail_models` as the baseline.
+
 - **Joint replay across models, and a code for simulations with no draw solved** (#24). examples/joint_innovations.py
   gives one labelled set of innovations (explicit periods, shock names, draw IDs, weights) to a macro block and a
   fiscal block, the second with draws, periods and shocks in another order, and pairs the results by ID; its tests
