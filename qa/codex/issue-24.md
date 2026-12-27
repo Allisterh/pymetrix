@@ -112,6 +112,22 @@ The branch is merged with main (merged, not rebased). The conflicts were in `pat
    - `Paths.valid_weight` gives the weight of the draws that did not fail. The summary notes and the aggregation's
      coverage table report it.
    - `difference` takes the weights from either side. If both sides have weights that differ, it refuses.
+   - `reconcile_paths` with `covariance="sample"` or `"shrink"` weights the covariance it estimates from the draws
+     (round 4). The sample one is sum_k w_k e_k e_k' about the point, over the draws that did not fail with their
+     weights scaled to one. The shrunk one comes from `shrinkage_covariance(..., weights=)`: Schafer and Strimmer's
+     lambda, with the correlations' sampling variance taken as the weighted (reliability-corrected) variance of the
+     products z_ki z_kj times sum w_k^2. Equal weights reproduce the unweighted covariance and lambda (1e-10).
+     The FoReco reference tests are unchanged.
+   - `shrinkage_covariance(..., centred=True, weights=)` works too (round 5).
+     - The errors are taken about their weighted mean.
+     - S is the reliability-weighted covariance, sum w (x - m)(x - m)' / (1 - sum w^2), which equals `np.cov` with
+       `aweights`.
+     - Var(r_ij) = sum w^2 [sum w u^2 - (sum w u)^2] / (1 - sum w^2)^3, and the correlations are
+       r = sum w u / (1 - sum w^2). This is the unweighted n / (n - 1)^3 formula with n = 1 / sum w^2.
+     - Equal weights give the unweighted centred covariance and lambda (rel 1e-10).
+     - Tested against `np.cov(aweights=)` and against lambda written out by hand. A shift of every observation leaves
+       the result unchanged.
+     - `reconcile_paths` still uses errors about the point (`centred=False`).
 3. **Status** means only ok or failed, a numerical or solve failure. Fiscal outcomes are left to #25's table.
 4. **Error codes.** This branch raises no new `ModelError`: its refusals are `SpecificationError` or `NotFoundError`.
    Nothing needs to switch when #36's `MODEL_ERROR_CODES` lands. The one existing `ModelError` in this path ("no draw
@@ -151,12 +167,14 @@ Round 2 checks. All targeted tests pass with `-p no:xdist` and `QT_QPA_PLATFORM=
 
 ## #33 tail benchmark and #32 feedback paths, now on main: where to move to draw IDs (not changed here)
 
-- **#33, `joint_tail_frequencies(paths)`** (`tail_evaluation.py`) turns a one-period `Paths` into a plain frame,
-  which loses the IDs, ignores weights, and raises "missing values" on a failed draw. It should take
-  `paths.select(status="ok")`, index its frame by `draw_ids`, and weight the breach frequencies and their standard
-  errors by `paths.weights`, reporting `valid_weight`. `evaluate_tail_models`' bootstrap draws are resampling
-  replications, not simulated paths, so they need no IDs. When the benchmark compares models on simulated draws,
-  feed each model the same `innovations=` and pair the draws with `Paths.difference` or `select(draws=ids)`.
+- **#33, `joint_tail_frequencies` (done in round 3, at the owner's request).** It now keeps the draw IDs (a `Paths`'
+  `draw_ids`, or a DataFrame's row labels, which must be unique), leaves a `Paths`' failed draws out and names them
+  (`failed`, `valid_weight`), and weights the draws (the `Paths`' weights, or `weights=` for a DataFrame). The
+  frequencies are weighted means, the thresholds `levels` sets are weighted quantiles, and the standard errors use the
+  effective number 1 / sum(w^2). `to_frame("hits")` gives each draw's breaches by ID. Equal weights reproduce the
+  unweighted numbers to 1e-12. Tested in `tests/test_tail_evaluation.py`. `evaluate_tail_models`' bootstrap draws
+  resample origins, so they need no IDs. When the benchmark compares models on simulated draws, feed each model the
+  same `innovations=` and pair the draws by ID.
 - **#32, `iterate_feedback` and `reverse_stress`** (`reverse_stress.py`) work on one vector or scenario at a time
   and hold no draws yet. When they are run over simulated draws, each draw should keep its `draw_id` through the
   rounds: replay a round's `to_paths()` with `innovations=` rather than reseeding, keep a non-converged draw as
