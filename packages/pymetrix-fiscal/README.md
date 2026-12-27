@@ -23,6 +23,10 @@ It needs nothing beyond pymetrix's own dependencies.
   - `project()`: the baseline, a `DebtPath`;
   - `decompose()`: the identity on history, with its residual (`DSA(profile).decompose()` needs no assumptions);
   - `stress(StressTests.ddt2021())`: the stress tests, a `StressTestResult`.
+  - experimental: `simulate(paths, mapping={...}, financing=FinancingLimit(15.0))`: the identity over joint draws of
+    the drivers (a pymetrix `Paths`, keyed by its draw IDs and weighted by its weights), a `DebtSimulation` with
+    weighted fan quantiles, `breaches(metric, threshold)` (annual and any-year frequencies, first breach, conditional
+    excess), a financing outcome by draw and year (met or unmet, with the gap; how the gap is closed is the caller's, and a cash `buffer` is an opt-in closure that adds "limit binding") and the failed draws and valid weight.
 - **Each `DebtPath`** has the debt ratio by year and two decompositions of each year's change, which add up exactly:
   - the SRDSF guidance note's Box 3: real interest rate, real growth, real exchange rate, relative inflation;
   - the 2013 MAC DSA guidance note's Figure 2: real interest rate, real growth, exchange rate.

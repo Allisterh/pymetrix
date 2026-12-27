@@ -679,7 +679,9 @@ Finance (plugin),ValueAtRisk,dialog,Finance → Value at risk…,
 Fiscal (plugin),pymetrix_fiscal.ConstantPrimaryBalance,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.Custom,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.cyclically_adjusted_balance,function,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.DebtSimulation,class,pymetrix-fiscal,yes
 Fiscal (plugin),pymetrix_fiscal.DSA,class,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.FinancingLimit,class,pymetrix-fiscal,yes
 Fiscal (plugin),pymetrix_fiscal.HistoricalScenario,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.Shock,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.StressTest,class,pymetrix-fiscal,
