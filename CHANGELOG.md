@@ -10,7 +10,9 @@
   (`gar = at_risk(data, "dly", ["dly", "dli"], horizons=[1, 4])`; with quantiles other than the default, `matched=`
   keeps 0.1.0a30's four), its arguments, and what changed since 0.1.0a30 (the outcome's argument, the matched
   quantiles, the new options' defaults, the skewed t's accuracy and starting values, the `at risk` column); the
-  step's remediation says the same. A problem line no longer repeats a missing plugin's install line.
+  step's remediation says the same. A later step that uses what a step that cannot run would have made (typed code
+  reading the removed result, say) is `blocked`, with `needs` (the results) and `blocked_by` (the steps), as
+  `load_project` keeps it unrun; it was `ok` before. A problem line no longer repeats a missing plugin's install line.
   [Compatibility](docs/compatibility.md) lists, for each capability a client relies on, the oldest pymetrix and plugin
   that have it and how an older installation fails. `scripts/check_plugin_versions.py` reports each plugin whose
   source changed since its last release tag under the same version. The installed-wheel job also builds and installs

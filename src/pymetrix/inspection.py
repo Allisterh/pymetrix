@@ -151,6 +151,37 @@ def _removed(out: dict[str, Any], entry: Mapping[str, Any], identifier: str, mes
     return out
 
 
+_CANNOT_RUN = ("missing plugin", "disabled plugin", "removed", "newer", "blocked")
+
+
+def _mark_blocked(steps: list[dict[str, Any]], commands: list[Any]) -> None:
+    """Mark the steps that use what a step that cannot run would have made (``blocked``), in order, as opening the
+    project does (``load_project``: a name a step's fields mention, as a whole word); a step that cannot run for a
+    reason of its own keeps that reason, and what it would have made is unavailable in turn."""
+    import re
+
+    made_by: dict[str, int] = {}  # an unavailable result -> the first step that cannot run behind it
+    for s, entry in zip(steps, commands):
+        if not isinstance(entry, Mapping) or entry.get("dead"):
+            continue
+        outputs = [str(o) for o in entry.get("outputs") or ()]
+        text = " ".join(v if isinstance(v, str) else json.dumps(v, default=str) for v in dict(entry.get("fields") or {}).values())
+        needs = sorted(n for n in made_by if re.search(rf"(?<![\w.]){re.escape(n)}(?!\w)", text))
+        if s["status"] in ("ok", "migrated") and needs:
+            behind = sorted({made_by[n] for n in needs})
+            first = steps[behind[0]]
+            if first.get("refit"):
+                then = (f"refit step {behind[0]} first with {first['refit']['code']}; this step then runs as saved (code "
+                        "that reads at_risk()'s quantile column by name finds it as \"at risk\" now)")
+            else:
+                then = f"make step {behind[0]} run first ({first['remediation'] or first['message']}); this step then runs as saved"
+            s.update({"status": "blocked", "needs": needs, "blocked_by": behind, "remediation": then,
+                      "message": f"it uses {', '.join(needs)}, made by step {', '.join(map(str, behind))}, which cannot run here"})
+        if s["status"] in _CANNOT_RUN:
+            for name in outputs:
+                made_by.setdefault(name, made_by[needs[0]] if s["status"] == "blocked" and needs else s["index"])
+
+
 def _exchange(obj: Any) -> dict[str, bool]:
     declared = getattr(obj, "exchange", None)
     declared = declared if isinstance(declared, Mapping) else {}
@@ -264,10 +295,12 @@ def inspect_project(path: str | Path, *, execute: bool = False) -> dict[str, Any
     who saved it (``saved_by``: the pymetrix version, when, and the build of the last save), the datasets it holds and
     the files it refers to outside itself, the ``plugins`` it needs (each with the version it was saved with, the
     version installed or None, and its status), each step (``steps``: its stable ID and schema version, for a recorded
-    call the function, and its status: ``ok``, ``migrated``, ``missing plugin``, ``disabled plugin``, ``removed`` or
-    ``newer``, with a message and what to do; a removed growth-at-risk step also has ``refit``: the ``at_risk`` call
-    that refits it, written from its fields, and what changed since 0.1.0a30), the saved results (whether this build would reuse them or compute them
-    again), the ``problems`` in words, and ``ok`` when nothing stops it opening as saved.
+    call the function, and its status: ``ok``, ``migrated``, ``missing plugin``, ``disabled plugin``, ``removed``,
+    ``newer`` or ``blocked`` (it uses what a step that cannot run would have made, as ``load_project`` decides it:
+    ``needs`` names those results and ``blocked_by`` those steps), with a message and what to do; a removed
+    growth-at-risk step also has ``refit``: the ``at_risk`` call that refits it, written from its fields, and what
+    changed since 0.1.0a30), the saved results (whether this build would reuse them or compute them again), the
+    ``problems`` in words, and ``ok`` when nothing stops it opening as saved.
 
     Only the archive's manifest and step list are read: no step is run, no dataset or saved result is read, nothing
     outside the project is reached and the file is not changed. ``execute`` must be False: to run the steps, open the
@@ -307,6 +340,7 @@ def inspect_project(path: str | Path, *, execute: bool = False) -> dict[str, Any
 
     present = _installed_plugins()
     steps = [_step(i, entry, manifest) for i, entry in enumerate(commands)] if readable else []
+    _mark_blocked(steps, commands if readable else [])
     wanted = dict(manifest.get("plugins") or {})
     for s in steps:  # the plugins that provide its steps now (a step can move to a plugin, as the DSGE layer did)
         if s.get("plugin"):
