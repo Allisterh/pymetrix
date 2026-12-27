@@ -1502,6 +1502,7 @@ pymetrix.Paths.from_draws classmethod (cls, draws, index=None, *, point=None, se
 pymetrix.Paths.from_frame classmethod (cls, frame, *, kind=None, units=None, freq=None, source='')
 pymetrix.Paths.labels property
 pymetrix.Paths.mean method (self)
+pymetrix.Paths.paired method (self, other, period, *, names=None, other_names=None)
 pymetrix.Paths.plot method (self)
 pymetrix.Paths.propagate method (self, estimator, data, *, draws=None, statistic=None, variables=None)
 pymetrix.Paths.quantiles method (self, q=(0.05, 0.5, 0.95), name=None)

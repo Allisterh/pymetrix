@@ -13,6 +13,11 @@
   innovations may be missing. When no draw of a stochastic simulation can be solved the `ModelError` has the code
   `draws_failed` (new in `pymetrix.errors.MODEL_ERROR_CODES`, with details `draws`, `failed`, `draw_ids` and
   `innovations`). Scenario selection and release stay with the client.
+- **`Paths.paired(other, period, *, names=None, other_names=None)`** lines two sets of paths up by draw ID at one
+  period, for statistics across models or scenarios: a row per draw (this paths' order, indexed by ID), a column per
+  series (`{column: series}` names them apart when both sides share a name), `weight` and `status` (`"failed"` when
+  the draw failed on either side, its values missing). The two may cover different series and periods; they must hold
+  the same draw IDs, and weights that agree when both have them.
 - **The same innovations, draw by draw, across models and scenarios** (#24). `Model.solve(data, span, scenario=plan,
   innovations=paths)` (keyword-only) adds the shocks a `Paths` of kind `"innovations"` holds, in place of drawing them:
   to a backward-looking model's equations as add factors (any number of `workers`) or to a first-order solution's

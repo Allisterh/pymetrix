@@ -9,8 +9,8 @@ draw IDs and weights, and gives them to both models with ``Model.solve(..., inno
    (periods, shocks) are in another order: the results pair by draw ID, never by position;
 2. one draw is given a shock that breaks the macro block (``q`` of a negative number): it stays in place with status
    ``"failed"`` and its ID, and no other draw's pairing moves;
-3. ``paired`` lines the two results up by ID and marks failed any draw that failed in either; cross-model statistics
-   (weighted correlations, joint tail frequencies) come from that table's other draws.
+3. ``Paths.paired`` lines the two results up by ID and marks failed any draw that failed in either; cross-model
+   statistics (weighted correlations, joint tail frequencies) come from that table's other draws.
 
 A shared seed is not enough for this: two models drawing their own errors from the same seed get the same draw IDs
 but different innovations (each draws its own equations' errors, in its own order and scale), so the draws are not
@@ -97,20 +97,6 @@ def reordered(shocks: Paths, seed: int = 9) -> Paths:
                             source="client draw, reordered")
 
 
-def paired(a: Paths, b: Paths, period: Any, columns: dict[str, tuple[str, str]]) -> pd.DataFrame:
-    """Two models' results lined up by draw ID (``a``'s order) at one period.
-
-    ``columns``: {column: ("a" or "b", series)}. Adds the weight and the joint status, ``"failed"`` when the draw
-    failed in either model."""
-    b = b.select(draws=list(a.draw_ids))  # by label: b's own order does not matter
-    at = a.index.get_loc(pd.Period(period, freq=a.index.freqstr))
-    out = {col: (a if side == "a" else b).frame(name).iloc[at].to_numpy() for col, (side, name) in columns.items()}
-    failed = [x == "failed" or y == "failed" for x, y in zip(a.status, b.status)]
-    out["weight"] = a.weights if a.weights is not None else np.full(a.draws, 1 / a.draws)
-    out["status"] = ["failed" if f else "ok" for f in failed]
-    return pd.DataFrame(out, index=pd.Index(a.draw_ids, name="draw"))
-
-
 def weighted_correlation(x: np.ndarray, y: np.ndarray, w: np.ndarray) -> float:
     """The correlation of ``x`` and ``y`` with weights ``w`` (scaled to sum to one)."""
     w = w / w.sum()
@@ -123,7 +109,7 @@ def run(data: Dataset, shocks: Paths, period: str = "2011Q4") -> dict[str, Any]:
     macro = macro_model().solve(data, SPAN, innovations=shocks)
     fiscal = fiscal_model().solve(data, SPAN, innovations=reordered(shocks))
     a, b = macro.simulation.to_paths("variables"), fiscal.simulation.to_paths("variables")
-    table = paired(a, b, period, {"macro y": ("a", "y"), "fiscal y": ("b", "y"), "fiscal d": ("b", "d")})
+    table = a.paired(b, period, names={"macro y": "y"}, other_names={"fiscal y": "y", "fiscal d": "d"})
     ok = table[table["status"] == "ok"]
     from pymetrix import joint_tail_frequencies
 

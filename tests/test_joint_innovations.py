@@ -21,7 +21,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import Dataset, Equation, Model, joint_tail_frequencies
-from pymetrix.errors import MODEL_ERROR_CODES, ModelError
+from pymetrix.errors import MODEL_ERROR_CODES, ModelError, SpecificationError
 from pymetrix.paths import Paths
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -148,6 +148,41 @@ def test_cross_model_statistics_equal_the_hand_aligned_reference(ex, solved):
     wrong = moved.frame("y").iloc[-1].to_numpy()
     by_position = np.array([wrong[j] for j in range(len(ids))])[keep]
     assert abs(corr(a, by_position)) < 0.5
+
+
+def test_paired_lines_up_two_paths_by_draw_id():
+    idx = pd.period_range("2020Q1", periods=3, freq="Q")
+    later = pd.period_range("2020Q2", periods=3, freq="Q")  # the other model's span may differ
+    a = Paths.from_draws({"y": pd.DataFrame([[1.0, 2, 3], [4, 5, 6], [7, 8, 9]], index=["p", "q", "r"], columns=idx)},
+                         status=["ok", "failed", "ok"], weights=[0.5, 0.3, 0.2])
+    b = Paths.from_draws({"y": pd.DataFrame([[70.0, 80, 90], [10, 20, 30], [40, 50, 60]], index=["r", "p", "q"],
+                                            columns=later),
+                          "d": pd.DataFrame([[-7.0, -8, -9], [-1, -2, -3], [-4, -5, -6]], index=["r", "p", "q"],
+                                            columns=later)})
+    table = a.paired(b, "2020Q3", names={"a y": "y"}, other_names={"b y": "y", "b d": "d"})
+    assert list(table.index) == ["p", "q", "r"] and table.index.name == "draw"
+    assert list(table.columns) == ["a y", "b y", "b d", "weight", "status"]
+    np.testing.assert_array_equal(table["a y"].to_numpy(), [3.0, np.nan, 9.0])  # q failed in a: missing on both sides
+    np.testing.assert_array_equal(table["b y"].to_numpy(), [20.0, np.nan, 80.0])
+    np.testing.assert_array_equal(table["b d"].to_numpy(), [-2.0, np.nan, -8.0])
+    np.testing.assert_allclose(table["weight"].to_numpy(), [0.5, 0.3, 0.2])
+    assert list(table["status"]) == ["ok", "failed", "ok"]
+    # a list of series, and equal weights when neither side has any
+    plain = b.paired(b.select(names=["d"]), "2020Q2", names=["y"])
+    assert list(plain.columns) == ["y", "d", "weight", "status"] and list(plain.index) == ["r", "p", "q"]
+    np.testing.assert_allclose(plain["weight"].to_numpy(), 1 / 3)
+    with pytest.raises(SpecificationError, match="name them apart"):
+        a.paired(b, "2020Q3")
+    with pytest.raises(SpecificationError, match="2020Q1 is not among them"):
+        a.paired(b, "2020Q1", other_names={"b y": "y"})
+    with pytest.raises(SpecificationError, match="do not hold"):
+        a.paired(b, "2020Q3", other_names=["x"])
+    with pytest.raises(SpecificationError, match="only here p"):
+        a.paired(b.select(draws=["q", "r"]), "2020Q3", other_names={"b y": "y"})
+    with pytest.raises(SpecificationError, match="weight their draws differently"):
+        other = Paths.from_draws({"y": pd.DataFrame(np.ones((3, 3)), index=["p", "q", "r"], columns=later)},
+                                 weights=[0.2, 0.3, 0.5])
+        a.paired(other, "2020Q3", other_names={"b y": "y"})
 
 
 def test_a_shared_seed_does_not_pair_draws_across_models(ex):

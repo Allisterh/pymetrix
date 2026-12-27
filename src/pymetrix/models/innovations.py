@@ -27,7 +27,8 @@ it keep their pairing), the shock names, their units, the periods and the innova
 **Across models.** One labelled ``paths`` can go to several models that share its shocks (each refuses names that
 are not its equations: give it ``paths.select(names=...)``). Results pair by draw ID, never by position: innovations
 rebuilt with their draws, periods or shocks in another order give each draw the same results, and
-``Paths.select(draws=other.draw_ids)`` lines two models' results up. A draw the innovations mark ``"failed"`` (as a
+``Paths.paired`` lines two models' results up at a period (a row per draw ID, a column per series, the weight and
+the joint status). A draw the innovations mark ``"failed"`` (as a
 model's ``to_paths()`` does for a draw it could not solve) stays failed, in place, its values missing, in every model
 it is handed on to, so a draw lost anywhere is lost everywhere; its innovations may be missing. When no draw can be
 solved the ``ModelError`` has ``code == "draws_failed"``. examples/joint_innovations.py works this through for a

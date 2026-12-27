@@ -211,3 +211,8 @@ This is the owner's revised wording of #24: "Prove joint replay by supplying inn
   - `innovations.failed_before` keeps draws that arrive marked failed as failed (backward-looking and first-order).
   - `supplied` accepts missing values in those draws.
 - Docs: the `pymetrix.models.innovations` docstring gains "Across models" and "What the client owns", and docs/known-gaps.md gains the client-owned parts.
+- `Paths.paired(other, period, *, names=None, other_names=None)` replaces the example's own helper (as asked).
+  - It returns a row per draw ID, a column per series, then `weight` and `status`.
+  - `status` is failed when the draw failed on either side, and then the values are missing.
+  - The two paths may have different series and spans. The draw IDs must be the same set, and the weights must agree.
+  - `test_paired_lines_up_two_paths_by_draw_id` covers reordered draws, a different span, a failed draw, the default names, and each refusal: shared column names, a missing period, an unknown series, differing IDs and differing weights.
