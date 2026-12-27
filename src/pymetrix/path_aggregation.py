@@ -29,8 +29,8 @@ boundary inside a period is refused, naming the period it splits.
 period's status is ``actual``, ``forecast`` or ``mixed``.
 
 **Each draw is aggregated first.** Quantiles are of the aggregated draws, not sums of quantiles; ``ratios``
-(``{name: (numerator, denominator)}``) divide two aggregated series draw by draw. Draw labels are kept. The
-aggregated draws meet any linear constraint the high-frequency draws met, aggregated by the same rules; the result
+(``{name: (numerator, denominator)}``) divide two aggregated series draw by draw. Draw labels are kept, also in a saved copy
+(``save_result``; ``Paths.from_saved`` gives the aggregated draws back). The aggregated draws meet any linear constraint the high-frequency draws met, aggregated by the same rules; the result
 does not carry the high-frequency constraint matrix, so check the annual ones on the result (``Constraints`` on the
 aggregated values, or the identity by hand).
 """
@@ -145,6 +145,8 @@ class PathAggregation:
     ratios: Mapping[str, tuple[str, str]] = field(default_factory=dict)
     provenance: Any = field(default=None, repr=False)
 
+    plot_kinds: ClassVar[Mapping[str, str]] = {"fan": "plot"}  # the charts plot_data gives the numbers of
+
     @property
     def draws(self) -> int:
         return self.paths.draws
@@ -186,7 +188,8 @@ class PathAggregation:
 
     def to_frame(self, view: str = "coverage") -> pd.DataFrame:
         """``"coverage"``: the coverage table; ``"quantiles"``: the 5%, 50% and 95% quantiles by series and period;
-        ``"mean"``: the draws' mean; ``"draws"``: every draw, a row per (series, period), a column per draw."""
+        ``"mean"``: the draws' mean; ``"draws"``: every draw, a row per (series, period), a column per draw. Any
+        other name is one of the result's tabs, as the app shows them ("Summary"; "Draws": a row per draw, series and period)."""
         if view == "coverage":
             return self.coverage.copy()
         if view == "quantiles":
@@ -195,7 +198,9 @@ class PathAggregation:
             return self.mean()
         if view == "draws":
             return pd.concat({c: self.frame(c) for c in self.paths.names}, names=["series", "period"])
-        raise SpecificationError(f"view is 'coverage', 'quantiles', 'mean' or 'draws', not {view!r}")
+        from .views import _views_to_frame
+
+        return _views_to_frame(self, view)  # a NotFoundError naming the tabs, for any other name
 
     def summary(self) -> Table:
         """By series and period: the rule, the periods counted (actual and forecast), the status and the median."""
@@ -223,7 +228,27 @@ class PathAggregation:
                      title="Aggregated paths", notes=notes)
 
     def plot(self) -> Any:
+        """Each aggregated series' point estimate with the 50% and 90% bands of its aggregated draws."""
         return self.paths.plot()
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The fan's numbers as drawn, unrounded (``pymetrix.plot_data``): as ``Paths.plot_data``, for the
+        aggregated draws."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **options: Any) -> dict[str, Any]:
+        return self.paths._plot_meta(kind, **options)
+
+    def to_record(self) -> dict[str, Any]:
+        """What a saved copy needs besides its "Draws" view to give back the aggregated paths
+        (``Paths.from_saved``), and the choices made; JSON-ready."""
+        from .paths import _record
+
+        return {"kind": type(self).__name__, "record_version": 2, "paths": _record(self.paths),
+                "aggregation": {"freq": self.freq, "rules": dict(self.rules), "partial": self.partial,
+                                "actual": dict(self.actual), "ratios": {k: list(v) for k, v in self.ratios.items()}}}
 
     def __repr__(self) -> str:
         p = self.paths

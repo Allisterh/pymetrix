@@ -179,6 +179,19 @@ def test_solution_fan_from_draws():
     assert ((out.marks["orientation"] == "vertical") & (out.marks["value"] == SPAN[0])).any()
 
 
+def test_saved_solution_fan_round_trips(tmp_path):
+    from test_stochastic_simulation import SPAN, _data
+
+    data = _data()
+    sol = pm.Model([pm.Equation("y ~ y[-1]").fit(data)]).solve(data, SPAN, draws=200, seed=2)
+    saved = load_result(save_result(sol, tmp_path / "sol.pymxr"))
+    assert "fan" in saved.plot_kinds
+    live, back = sol.plot_data("fan"), saved.plot_data("fan")
+    pd.testing.assert_frame_equal(back.data, live.data, check_exact=True, check_column_type=False, check_index_type=False)
+    pd.testing.assert_frame_equal(back.series, live.series, check_dtype=False, check_index_type=False)
+    assert back.forecast_start == live.forecast_start == SPAN[0]
+
+
 # -- at-risk quantiles -------------------------------------------------------------------------------------------------
 
 

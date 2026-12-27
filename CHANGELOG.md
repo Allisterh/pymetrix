@@ -448,6 +448,18 @@
 
 ### Fixed
 
+- **Saved simulated paths keep their draws, and their fan has roles** (issues #20 and #23). A saved `Paths` or
+  `PathAggregation` (`save_result`) kept only its summary, chart and mean, so the draws and their labels were lost and
+  joint shocks could not be paired again. It now keeps every draw, unrounded, in a **Draws** view (`Paths.to_frame`'s
+  long form: a row per draw, series and period, with the draw's ID, status and weight) and the periods, point, kind,
+  units, source, seed and constraints in its record; `Paths.from_saved(load_result(path))` gives the same paths back
+  by draw ID, each draw's series still together, and
+  `aggregate_paths` works on them (a saved `PathAggregation` gives its aggregated draws). Both now declare their chart
+  (`plot_kinds`: `"fan"`): `plot_data` gives each series' point estimate as `"central"` and the draws' 90% and 50%
+  bands as `"lower"` and `"upper"` with their coverage and quantiles, and the saved copy carries the chart data. A
+  `PathAggregation` has its own views (Summary, Graph, Coverage, Mean, Draws). Files saved before open as they did;
+  `Paths.from_saved` says they hold no paths. `Paths.to_frame(view)` also reads a tab by name ("Summary", "Draws"),
+  as other results' `to_frame` do; with no view it is the long form as before. No number changes.
 - **A data read that fails is no longer kept in History.** A Load data or Load from connector step (or a recorded
   `Dataset.read`) that failed, such as a FRED download refused, stayed in History as a failed step, though it made
   nothing and would only fail again. It is now left out, its message says "Nothing was added to History: a read that

@@ -4,6 +4,8 @@ reconciliation.
     paths = fit.draws(draws=1000, parameters=True, seed=1)     # FittedDisaggregation
     paths = rec.draws(draws=500, seed=1)                       # Reconciliation with a covariance
     paths.quantiles([0.05, 0.5, 0.95]); paths.check(); paths.to_dataset(quarterly, draw=17)
+    paths.plot_data()                                          # the fan's numbers: point, 50% and 90% bands
+    save_result(paths, "p.pymxr"); Paths.from_saved(load_result("p.pymxr"))   # the same draws, IDs and point
 
 ``values`` has one row per draw and one column per (series, period). Each draw meets the hard constraints it was
 drawn under (``check()`` gives the largest gap over all draws, zero to rounding). The seed, the random generator and
@@ -21,16 +23,23 @@ model's shock) that ``Model.solve(..., innovations=paths)`` adds and replays; ``
     shocks = sol.simulation.to_paths()                          # the realised innovations, with their draw IDs
     other = model_b.solve(data, span, scenario=plan, innovations=shocks)
     effect = other.simulation.to_paths("variables").difference(sol.simulation.to_paths("variables"))
+
+A saved copy (``save_result``) keeps every draw unrounded in its "Draws" view (``to_frame``'s long form: a row per
+draw, series and period, with the draw's ID, status and weight) and the periods, point, kind, units, source, seed and
+constraints in its record, so ``Paths.from_saved`` gives back the same draws by ID, still paired across series, and
+``aggregate_paths`` works on them.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
+from ._maturity import maturity
 from .errors import NotFoundError, SpecificationError
 from .output import Table
 
@@ -73,6 +82,8 @@ class Paths:
     kind: str = field(default="values", kw_only=True)  # "values" (the series' values) or "innovations" (additive shocks)
     units: Any = field(default=None, kw_only=True)  # {series: units}
     weights: Any = field(default=None, kw_only=True, repr=False)  # each draw's weight, summing to one (None: equal)
+
+    plot_kinds: ClassVar[Mapping[str, str]] = {"fan": "plot"}  # the charts plot_data gives the numbers of
 
     def __post_init__(self) -> None:
         from ._weighted import checked_weights
@@ -368,12 +379,16 @@ class Paths:
                      draw_ids=tuple(self.draw_ids[r] for r in rows), status=tuple(self.status[r] for r in rows),
                      kind=self.kind, units=units, weights=weights)
 
-    def to_frame(self) -> pd.DataFrame:
+    def to_frame(self, view: str | None = None) -> pd.DataFrame:
         """The draws in long form, one row per draw, series and period.
 
         The columns are ``draw``, ``status``, ``series``, ``period`` and ``value`` (and ``weight``, with weights), as
         a CSV or a database takes them; ``from_frame`` reads them back. ``attrs`` hold the kind, units, seed, source
-        and frequency."""
+        and frequency. ``view``: one of the result's tabs instead, as the app shows them ("Summary", "Mean")."""
+        if view is not None:
+            from .views import _views_to_frame
+
+            return _views_to_frame(self, view)
         n, d = len(self.index), self.draws
         out = pd.DataFrame({
             "draw": np.repeat(np.array(self.draw_ids, dtype=object), len(self.names) * n),
@@ -497,9 +512,66 @@ class Paths:
         for j, c in enumerate(self.names):
             q = self.quantiles((0.05, 0.25, 0.5, 0.75, 0.95), name=c)
             point = pd.Series(self.point[j * n : (j + 1) * n], index=self.index)
-            layers = (Band(q[0.05], q[0.95], "90%"), Band(q[0.25], q[0.75], "50%"), Line(point, c))
+            layers = (Band(q[0.05], q[0.95], "90%", coverage=0.9), Band(q[0.25], q[0.75], "50%", coverage=0.5),
+                      Line(point, c))
             panels.append(Panel(layers, title=c))
         return Figure(tuple(panels))
+
+    def plot_data(self, kind: str | None = None, **options: Any) -> Any:
+        """The fan's numbers as drawn, unrounded (``pymetrix.plot_data``): by series, the point estimate (role
+        "central") and the draws' 90% and 50% bands (roles "lower" and "upper", with their coverage and quantiles)."""
+        from .chart_data import plot_data
+
+        return plot_data(self, kind, **options)
+
+    def _plot_meta(self, kind: str, **_: Any) -> dict[str, Any]:
+        quantiles = {"90% lower": 0.05, "90% upper": 0.95, "50% lower": 0.25, "50% upper": 0.75}
+        return {"roles": dict.fromkeys(self.names, "central"), "quantiles": quantiles,
+                "transformations": {**dict.fromkeys(self.names, ""), "*": "quantiles of the simulated draws"}}
+
+    def draws_table(self) -> Table:
+        """Every draw, unrounded, as ``to_frame`` gives it: a row per draw, series and period, with the draw's ID and
+        status (and weight, with weights). A saved copy keeps the draws this way (``from_saved``)."""
+        frame = self.to_frame()
+        return Table([str(c) for c in frame.columns], frame.to_numpy(dtype=object).tolist(), title="Draws",
+                     notes=(f"{self.draws} draws of {', '.join(self.names)}, unrounded, by draw ID",))
+
+    def to_record(self) -> dict[str, Any]:
+        """What a saved copy needs besides its "Draws" view to give back these paths (``from_saved``): the series,
+        periods, point, kind, units, source, seed and constraints; JSON-ready."""
+        return {"kind": type(self).__name__, "record_version": 2, "paths": _record(self)}
+
+    @classmethod
+    @maturity("experimental")
+    def from_saved(cls, saved: Any) -> Paths:
+        """The paths a saved result holds (``load_result``, or the file's path): a saved ``Paths``, or a saved
+        ``PathAggregation``'s aggregated paths. The draws (unrounded, each draw's series and periods still together),
+        draw IDs, status, weights, periods, series, point, kind, units, source, seed and constraints are as saved;
+        the provenance is the saved result's (``saved.provenance``), not given back here."""
+        from .saved import SavedResult, load_result
+
+        if not isinstance(saved, SavedResult):
+            saved = load_result(saved)
+        meta = (saved.record or {}).get("paths")
+        if not isinstance(meta, Mapping):
+            raise NotFoundError(f"the saved {saved.kind or 'result'} holds no paths (saved before pymetrix kept the draws, "
+                                "or not a Paths or PathAggregation)")
+        table = next((v for title, v in saved.views if title == "Draws"), None)
+        if table is None:
+            raise NotFoundError(f"the saved {saved.kind} has no Draws view")
+        frame = pd.DataFrame([[np.nan if v is None else v for v in row] for row in table.rows], columns=list(table.columns))
+        read = cls.from_frame(frame, kind=meta.get("kind", "values"), units=meta.get("units") or {}, freq=meta["freq"])
+        names = tuple(str(n) for n in meta["names"])
+        index = pd.PeriodIndex(list(meta["periods"]), freq=meta["freq"])
+        if read.names != names or list(read.index) != list(index):
+            raise SpecificationError(f"the saved {saved.kind}'s Draws view does not match its series and periods")
+        point = np.array([np.nan if v is None else v for v in meta["point"]], dtype=float)
+        n = read.values.shape[1]
+        G = None if meta.get("G") is None else np.array(meta["G"], dtype=float).reshape(-1, n)
+        g = None if meta.get("g") is None else np.array(meta["g"], dtype=float)
+        return cls(read.values, names, index, point, meta.get("seed"), tuple(meta.get("parameters", ())),
+                   str(meta.get("source", "")), G, g, tuple(meta.get("notes", ())), None, tuple(meta.get("indicators", ())),
+                   draw_ids=read.draw_ids, status=read.status, kind=read.kind, units=read.units, weights=read.weights)
 
     def __repr__(self) -> str:
         failed = self.status.count("failed")
@@ -509,6 +581,21 @@ class Paths:
 
     def _repr_html_(self) -> str:
         return self.summary()._repr_html_()
+
+
+def _record(paths: Paths) -> dict[str, Any]:
+    """``paths`` without their draws, JSON-ready (a saved copy's record; the draws are its "Draws" view)."""
+    def numbers(a: np.ndarray) -> list[Any]:
+        return [None if np.isnan(v) else float(v) for v in np.asarray(a, dtype=float).ravel()]
+
+    out = {"names": list(paths.names), "periods": [str(p) for p in paths.index], "freq": paths.index.freqstr,
+           "point": numbers(paths.point), "kind": paths.kind, "units": dict(paths.units),
+           "source": paths.source, "seed": None if paths.seed is None else int(paths.seed),
+           "parameters": list(paths.parameters), "notes": [str(n) for n in paths.notes],
+           "indicators": list(paths.indicators), "draws": paths.draws}
+    if paths.G is not None and paths.g is not None:
+        out["G"], out["g"] = numbers(paths.G), numbers(paths.g)
+    return out
 
 
 def _periods(labels: Any, name: str, freq: str | None = None) -> pd.PeriodIndex:

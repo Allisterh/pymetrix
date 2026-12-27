@@ -1480,9 +1480,11 @@ pymetrix.PathAggregation.frame method (self, name=None)
 pymetrix.PathAggregation.labels property
 pymetrix.PathAggregation.mean method (self)
 pymetrix.PathAggregation.plot method (self)
+pymetrix.PathAggregation.plot_data method (self, kind=None, **options)
 pymetrix.PathAggregation.quantiles method (self, q=(0.05, 0.5, 0.95), name=None)
 pymetrix.PathAggregation.summary method (self)
 pymetrix.PathAggregation.to_frame method (self, view='coverage')
+pymetrix.PathAggregation.to_record method (self)
 pymetrix.PathSensitivity class (names, estimates, se, point, inference, reason, source='', seed=None, notes=(), provenance=None)
 pymetrix.PathSensitivity.combined method (self)
 pymetrix.PathSensitivity.draws property
@@ -1496,19 +1498,23 @@ pymetrix.Paths.aggregate method (self, freq, rules, *, partial='raise', actual=N
 pymetrix.Paths.check method (self)
 pymetrix.Paths.difference method (self, other)
 pymetrix.Paths.draws property
+pymetrix.Paths.draws_table method (self)
 pymetrix.Paths.failed property
 pymetrix.Paths.frame method (self, name=None)
 pymetrix.Paths.from_draws classmethod (cls, draws, index=None, *, point=None, seed=None, source='', kind='values', units=None, draw_ids=None, status=None, weights=None)
 pymetrix.Paths.from_frame classmethod (cls, frame, *, kind=None, units=None, freq=None, source='')
+pymetrix.Paths.from_saved classmethod (cls, saved)
 pymetrix.Paths.labels property
 pymetrix.Paths.mean method (self)
 pymetrix.Paths.plot method (self)
+pymetrix.Paths.plot_data method (self, kind=None, **options)
 pymetrix.Paths.propagate method (self, estimator, data, *, draws=None, statistic=None, variables=None)
 pymetrix.Paths.quantiles method (self, q=(0.05, 0.5, 0.95), name=None)
 pymetrix.Paths.select method (self, draws=None, *, names=None, span=None, status=None)
 pymetrix.Paths.summary method (self)
 pymetrix.Paths.to_dataset method (self, high, draw, name=None)
-pymetrix.Paths.to_frame method (self)
+pymetrix.Paths.to_frame method (self, view=None)
+pymetrix.Paths.to_record method (self)
 pymetrix.Paths.valid_weight property
 pymetrix.PerfectForesight class (terminal='constant', tol=1e-10, max_iter=50)
 pymetrix.PerfectForesight.solve_period method (self, system)

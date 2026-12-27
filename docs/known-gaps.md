@@ -429,7 +429,7 @@ blocking you, say so: that is how priorities get set.
   (they hold on each aggregated draw and are checked on the values). A contradiction or infeasible bound in
   `reconcile` now carries `code` and `details` on its `SpecificationError`; a `code` and `details` on every error
   is issue #22's. Paths have no dialog. Draw labels are kept from `Paths.from_draws` with DataFrames, through
-  `reconcile_paths` and aggregation; stable draw IDs from every simulator are issue #24's.
+  `reconcile_paths`, aggregation and a saved copy (`Paths.from_saved`); stable draw IDs from every simulator are issue #24's.
 - **Threshold and smooth-transition autoregressions** have two regimes, split by a lag of the series itself; no neural
   networks; there is no smooth-transition VAR.
 - **Generalised impulse responses** (`girf`, Koop, Pesaran and Potter) are for threshold and smooth-transition ARs,
