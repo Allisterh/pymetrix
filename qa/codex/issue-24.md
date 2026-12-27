@@ -117,7 +117,17 @@ The branch is merged with main (merged, not rebased). The conflicts were in `pat
      weights scaled to one. The shrunk one comes from `shrinkage_covariance(..., weights=)`: Schafer and Strimmer's
      lambda, with the correlations' sampling variance taken as the weighted (reliability-corrected) variance of the
      products z_ki z_kj times sum w_k^2. Equal weights reproduce the unweighted covariance and lambda (1e-10).
-     Weights with `centred=True` are refused. The FoReco reference tests are unchanged.
+     The FoReco reference tests are unchanged.
+   - `shrinkage_covariance(..., centred=True, weights=)` works too (round 5).
+     - The errors are taken about their weighted mean.
+     - S is the reliability-weighted covariance, sum w (x - m)(x - m)' / (1 - sum w^2), which equals `np.cov` with
+       `aweights`.
+     - Var(r_ij) = sum w^2 [sum w u^2 - (sum w u)^2] / (1 - sum w^2)^3, and the correlations are
+       r = sum w u / (1 - sum w^2). This is the unweighted n / (n - 1)^3 formula with n = 1 / sum w^2.
+     - Equal weights give the unweighted centred covariance and lambda (rel 1e-10).
+     - Tested against `np.cov(aweights=)` and against lambda written out by hand. A shift of every observation leaves
+       the result unchanged.
+     - `reconcile_paths` still uses errors about the point (`centred=False`).
 3. **Status** means only ok or failed, a numerical or solve failure. Fiscal outcomes are left to #25's table.
 4. **Error codes.** This branch raises no new `ModelError`: its refusals are `SpecificationError` or `NotFoundError`.
    Nothing needs to switch when #36's `MODEL_ERROR_CODES` lands. The one existing `ModelError` in this path ("no draw

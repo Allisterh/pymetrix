@@ -231,20 +231,21 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False, weights: Any = N
     ``weights``: one per observation, non-negative (scaled to sum to one over the complete observations), as a
     weighted set of simulated draws has them. The covariance is then the weighted second moment sum_k w_k x_k x_k',
     and Var(r_ij) the weighted variance of the products z_ki z_kj (with the reliability-weights correction, divided by
-    1 - sum w_k^2) times sum w_k^2; equal weights give the unweighted estimate exactly. Weights are for errors about
-    zero (``centred=False``)."""
+    1 - sum w_k^2) times sum w_k^2. With ``centred=True`` the errors are taken about their weighted mean, the
+    covariance is the reliability-weighted one, sum_k w_k (x_k - m)(x_k - m)' / (1 - sum w_k^2) (``np.cov`` with
+    ``aweights``), and Var(r_ij) = sum w_k^2 [sum_k w_k u_k^2 - (sum_k w_k u_k)^2] / (1 - sum w_k^2)^3 for the
+    products u_k = z_ki z_kj: Schafer and Strimmer's n / (n - 1)^3 factor with n written as 1 / sum w_k^2, Kish's
+    effective number of observations. Either way, equal weights give the unweighted estimate exactly."""
     frame = errors if isinstance(errors, pd.DataFrame) else None
     X = np.asarray(errors, dtype=float)
     if X.ndim != 2 or X.shape[0] < 2:
         raise SpecificationError("errors are observations by series (two dimensions), with two observations or more")
     complete = np.all(np.isfinite(X), axis=1)
     if weights is not None:
-        if centred:
-            raise SpecificationError("weights are for errors about zero (centred=False)")
         wt = np.asarray(weights, dtype=float).ravel()
         if wt.size != X.shape[0] or not np.all(np.isfinite(wt)) or np.any(wt < 0):
             raise SpecificationError(f"weights are {X.shape[0]} non-negative numbers, one per observation")
-        return _weighted_shrinkage(X[complete], wt[complete], frame)
+        return _weighted_shrinkage(X[complete], wt[complete], frame, centred)
     X = X[complete]
     n = X.shape[0]
     if n < 2:
@@ -273,20 +274,30 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False, weights: Any = N
     return out, lam
 
 
-def _weighted_shrinkage(X: np.ndarray, w: np.ndarray, frame: pd.DataFrame | None) -> tuple[Any, float]:
-    """``shrinkage_covariance`` about zero with observation weights ``w`` (see there)."""
+def _weighted_shrinkage(X: np.ndarray, w: np.ndarray, frame: pd.DataFrame | None,
+                        centred: bool = False) -> tuple[Any, float]:
+    """``shrinkage_covariance`` with observation weights ``w``, about zero or the weighted mean (see there)."""
     if len(X) < 2 or np.count_nonzero(w) < 2:
         raise DataError("the errors have fewer than two complete observations with weight")
     w = w / w.sum()
-    S = X.T @ (w[:, None] * X)
+    sw2 = float(np.sum(w**2))  # 1 / n with equal weights
+    if centred:
+        X = X - w @ X
+        S = X.T @ (w[:, None] * X) / (1.0 - sw2)  # the divisor n - 1 with equal weights
+    else:
+        S = X.T @ (w[:, None] * X)
     sd = np.sqrt(np.diag(S))
     lam = 1.0
-    sw2 = float(np.sum(w**2))
     if np.count_nonzero(w) > 3 and sw2 < 1:
         Z = np.divide(X, sd, out=np.zeros_like(X), where=sd > 0)
-        R = Z.T @ (w[:, None] * Z)  # the weighted mean of the products z_ki z_kj: the correlations
+        mean_u = Z.T @ (w[:, None] * Z)  # the weighted mean of the products z_ki z_kj
         second = (Z**2).T @ (w[:, None] * Z**2)
-        var_r = (second - R**2) / (1.0 - sw2) * sw2
+        if centred:  # n / (n - 1)^3 [sum u^2 - (sum u)^2 / n], with n = 1 / sum w^2
+            var_r = sw2 * (second - mean_u**2) / (1.0 - sw2) ** 3
+            R = mean_u / (1.0 - sw2)  # the correlations
+        else:
+            var_r = (second - mean_u**2) / (1.0 - sw2) * sw2
+            R = mean_u
         off = ~np.eye(len(sd), dtype=bool)
         denom = float(np.sum(R[off] ** 2))
         lam = float(np.clip(np.sum(var_r[off]) / denom, 0.0, 1.0)) if denom > 0 else 1.0

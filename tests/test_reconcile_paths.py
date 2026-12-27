@@ -235,10 +235,39 @@ def test_weighted_draws_give_weighted_sample_and_shrunk_covariances():
     wk = w[keep] / w[keep].sum()
     direct = reconcile_paths(failed, c, covariance=E[keep].T @ (wk[:, None] * E[keep]))
     assert np.allclose(reconcile_paths(failed, c, covariance="sample").values[keep], direct.values[keep], atol=1e-9)
-    with pytest.raises(SpecificationError, match="centred=False"):
-        shrinkage_covariance(E, centred=True, weights=w)
     with pytest.raises(SpecificationError, match="non-negative"):
         shrinkage_covariance(E, weights=-w)
+
+
+def test_weighted_shrinkage_about_the_mean():
+    rng = np.random.default_rng(12)
+    X = rng.multivariate_normal([1.0, -2.0, 0.5], [[1, 0.6, 0.2], [0.6, 2, 0.3], [0.2, 0.3, 0.5]], size=60)
+    # equal weights: the unweighted centred estimate, lambda and all
+    cov_eq, lam_eq = shrinkage_covariance(X, centred=True, weights=np.ones(len(X)))
+    cov_un, lam_un = shrinkage_covariance(X, centred=True)
+    assert lam_eq == pytest.approx(lam_un, rel=1e-10) and np.allclose(cov_eq, cov_un, rtol=1e-10, atol=1e-14)
+    # unequal weights: the reliability-weighted covariance (np.cov with aweights) on the diagonal, its off-diagonal
+    # entries times 1 - lambda, lambda from the formula written out
+    w = rng.uniform(0.2, 1.0, len(X))
+    cov, lam = shrinkage_covariance(X, centred=True, weights=w)
+    S = np.cov(X, rowvar=False, aweights=w)
+    np.testing.assert_allclose(np.diag(cov), np.diag(S), rtol=1e-12)
+    off = ~np.eye(3, dtype=bool)
+    np.testing.assert_allclose(cov[off], (1 - lam) * S[off], rtol=1e-12)
+    wn = w / w.sum()
+    sw2 = np.sum(wn**2)
+    Z = (X - wn @ X) / np.sqrt(np.diag(S))
+    num, den = 0.0, 0.0
+    for i in range(3):
+        for j in range(3):
+            if i != j:
+                u = Z[:, i] * Z[:, j]
+                num += sw2 * (wn @ u**2 - (wn @ u) ** 2) / (1 - sw2) ** 3
+                den += ((wn @ u) / (1 - sw2)) ** 2
+    assert lam == pytest.approx(min(max(num / den, 0.0), 1.0), rel=1e-12)
+    # a shift of every observation changes nothing about the mean
+    shifted, lam_shift = shrinkage_covariance(X + 10.0, centred=True, weights=w)
+    assert lam_shift == pytest.approx(lam, rel=1e-9) and np.allclose(shifted, cov, rtol=1e-9)
 
 
 def test_fixed_series_keep_each_draws_values_and_bounds_hold_in_every_draw():
