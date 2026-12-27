@@ -186,3 +186,36 @@ def test_the_call_records_saves_and_replays(tmp_path):
     pd.testing.assert_frame_equal(after.coverage, before.coverage)
     assert np.array_equal(after.paths.values, before.paths.values)
     assert after.provenance.spec == before.provenance.spec
+
+
+@pytest.mark.reference("aggregate_paths", ref="Constraints.gaps on each draw's annual values, computed apart; a draw "
+                       "perturbed by hand", what="named reconciliation residuals of aggregated draws", tol="1e-10")
+def test_reconciliation_residuals_of_aggregated_draws_by_name_draw_and_year():
+    """Quarterly draws reconciled to total = a + b, aggregated to July-June years: every draw meets the annual identity
+    (residuals named by identity and year, a column per draw label), and a draw perturbed after reconciliation shows
+    its own nonzero residual, in its own year, and no other."""
+    q = pd.period_range("2020Q3", "2022Q2", freq="Q")  # two complete July-June years
+    rng = np.random.default_rng(7)
+    a, b = 100 + rng.normal(size=(6, 8)), 50 + rng.normal(size=(6, 8))
+    paths = Paths.from_draws({"a": a, "b": b, "total": a + b + rng.normal(size=(6, 8))}, q)
+    c = Constraints.from_identities(Dataset.from_frame(pd.DataFrame(paths.mean(), index=q)), "total = a + b")
+    coherent = reconcile_paths(paths, c)
+    agg = aggregate_paths(coherent, "Y-JUN", "sum")
+    annual = Constraints.from_identities(Dataset.from_frame(agg.mean()), "total = a + b")
+    residuals = agg.residuals(annual)
+    assert list(residuals.columns) == coherent.labels == agg.labels  # draw labels unchanged
+    assert list(residuals.index) == ["total = a + b [2021]", "total = a + b [2022]"] and residuals.index.name == "constraint"
+    assert float(residuals.abs().max().max()) <= 1e-10
+    for k, label in enumerate(agg.labels):  # independently: each draw's annual values through Constraints.gaps
+        values = pd.DataFrame({n: agg.frame(n)[label] for n in ("a", "b", "total")})
+        np.testing.assert_allclose(annual.gaps(values).to_numpy(), residuals[label].to_numpy(), atol=1e-12)
+    # one draw's total moved by 2.5 in 2021Q4, after reconciliation: its 2021 residual is -2.5, nothing else moves
+    values = coherent.values.copy()
+    values[3, 2 * len(q) + 1] += 2.5
+    bent = aggregate_paths(Paths(values, coherent.names, coherent.index, coherent.point, draw_ids=coherent.draw_ids),
+                           "Y-JUN", "sum").residuals(annual)
+    assert bent.loc["total = a + b [2021]", "draw 4"] == pytest.approx(-2.5, abs=1e-10)
+    others = bent.drop(columns="draw 4").abs().max().max()
+    assert others <= 1e-10 and abs(bent.loc["total = a + b [2022]", "draw 4"]) <= 1e-10
+    with pytest.raises(SpecificationError):  # quarterly constraints on annual paths
+        agg.residuals(c)

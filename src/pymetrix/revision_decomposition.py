@@ -25,7 +25,12 @@ also averages each group's contribution over every order (the Shapley value; 2^k
 that neither forecast has, outputs whose labels (periods) differ between reruns, outputs whose units (``attrs["units"]``)
 differ, an endpoint that does not reproduce the outputs given for it (``before_outputs``, ``after_outputs``) and a
 rerun that fails or is infeasible. A failed rerun's contribution, and the next group's, are missing (NaN); the two
-groups' joint contribution, from the last rerun that worked to the next one that did, is in ``joint``.
+groups' joint contribution, from the last rerun that worked to the next one that did, is in ``joint``. A Shapley
+value averages over every order, so it needs every mixture of groups: one that is infeasible or fails leaves the
+Shapley value of every group whose orders pass through it missing (with three groups and one mixture of two
+infeasible, that is all three), never a partial average. ``flags`` names each such mixture and the groups left
+missing, and ``provenance.method["shapley unavailable"]`` lists the mixtures with their reasons; the ordered
+contributions along an order that avoids them are unaffected.
 
 **Draws.** For a stochastic forecast give ``seed``: every rerun is called as ``evaluate(inputs, seed=seed)``, so each
 uses the same draws (common random numbers, as matched draws do) and the comparison is not drowned in simulation
@@ -48,6 +53,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ._maturity import maturity
 from .errors import SpecificationError
 from .output import Table
 
@@ -113,7 +119,7 @@ class RevisionDecomposition:
     order: tuple[str, ...]
     failed: pd.DataFrame
     joint: pd.DataFrame
-    flags: tuple[str, ...] = ()
+    flags: tuple[str, ...] = ()  # each also names a Shapley subset that could not be rerun, and the groups it leaves missing
     shapley: pd.DataFrame | None = None
     provenance: Any = field(default=None, repr=False)
 
@@ -170,6 +176,7 @@ class RevisionDecomposition:
         return self.summary()._repr_html_()
 
 
+@maturity("experimental")
 def decompose_revision(before: Mapping[str, Any], after: Mapping[str, Any], *, evaluate: Callable[..., Any],
                        groups: Mapping[str, Sequence[str]], order: Sequence[str] | None = None, seed: int | None = None,
                        feasible: Callable[[Mapping[str, Any]], Any] | None = None, before_outputs: Any = None,
@@ -297,24 +304,33 @@ def decompose_revision(before: Mapping[str, Any], after: Mapping[str, Any], *, e
     if after_outputs is None and last is None:
         flags.append("the later forecast's rerun failed: no endpoint and no residual")
     out_free = None
+    unavailable: dict[frozenset[str], str] = {}  # the Shapley subsets that could not be rerun, and why
     if shapley:
         k_groups = list(groups)
         n = len(k_groups)
         free = pd.DataFrame(0.0, index=labels, columns=k_groups)
-        broken = set()
+        broken: set[str] = set()
         for g in k_groups:
             others = [o for o in k_groups if o != g]
             for size in range(n):
                 weight = math.factorial(size) * math.factorial(n - size - 1) / math.factorial(n)
                 for subset in itertools.combinations(others, size):
-                    with_g, without = run([*subset, g])[0], run(list(subset))[0]
+                    (with_g, why_with), (without, why_without) = run([*subset, g]), run(list(subset))
                     if with_g is None or without is None:
                         broken.add(g)
+                        if with_g is None:
+                            unavailable[frozenset([*subset, g])] = why_with
+                        if without is None:
+                            unavailable[frozenset(subset)] = why_without
                         continue
                     free[g] += weight * (with_g.reindex(labels) - without.reindex(labels))
         for g in broken:
             free[g] = np.nan
         out_free = free
+        for subset, why in sorted(unavailable.items(), key=lambda kv: (len(kv[0]), sorted(kv[0]))):
+            missing = [g for g in k_groups if g in broken]
+            flags.append(f"Shapley: the mixture replacing {{{', '.join(sorted(subset))}}} could not be rerun ({why}); "
+                         f"every order through it is needed, so the Shapley values of {', '.join(missing)} are missing")
     endpoints = pd.DataFrame({"before": first, "after": end})
     prov = Provenance(data_vintages={}, spec={"groups": groups, "order": list(order), "seed": seed,
                                               "inputs before": {n: _fingerprint(v) for n, v in before.items()},
@@ -322,7 +338,10 @@ def decompose_revision(before: Mapping[str, Any], after: Mapping[str, Any], *, e
                                               "changed": changed, "evaluate": getattr(evaluate, "__qualname__", repr(evaluate))},
                       method={"type": "revision decomposition by ordered replacement of groups of inputs"
                               + (", with Shapley averages over every order" if shapley else ""),
-                              "reruns": len(cache)},
+                              "reruns": len(cache),
+                              **({"shapley unavailable": [{"groups": sorted(k), "reason": why} for k, why in
+                                                          sorted(unavailable.items(), key=lambda kv: (len(kv[0]), sorted(kv[0])))]}
+                                 if unavailable else {})},
                       sample=None, nobs=len(labels), dropped=0, seed=seed, package_version=__version__)
     return RevisionDecomposition(endpoints["before"].rename("before"), endpoints["after"].rename("after"), pd.DataFrame(steps),
                                  contributions, residual, order, pd.DataFrame(failed, columns=["step", "group", "reason"]), joint,
