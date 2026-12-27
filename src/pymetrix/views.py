@@ -608,7 +608,7 @@ def _describe(value: Any) -> tuple[str, str]:
         return f"{len(value)}", ""
     if isinstance(value, pd.Index):  # an index's .names are its level names (often None): show its span instead
         return f"{len(value)}", f"{value[0]} to {value[-1]}" if len(value) else ""
-    if hasattr(value, "frame") and hasattr(value, "names"):  # a Dataset
+    if isinstance(getattr(value, "frame", None), pd.DataFrame) and hasattr(value, "names"):  # a Dataset (not Paths.frame())
         return f"{len(value.frame)} × {len(value.names)}", ", ".join(list(value.names)[:6]) + (", ..." if len(value.names) > 6 else "")
     if hasattr(value, "names") and hasattr(value, "values") and not callable(value.values):  # a PointEstimate
         return f"{len(value.names)}", ", ".join(list(value.names)[:6]) + (", ..." if len(value.names) > 6 else "")

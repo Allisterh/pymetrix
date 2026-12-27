@@ -6,6 +6,7 @@ how many were actual and how many forecast, and whether the period is complete.
     agg.coverage                        # by series and fiscal year: periods, actual, forecast, status
     agg.quantiles([0.05, 0.5, 0.95])    # quantiles of the aggregated draws (each draw summed first)
     agg.paths                           # the aggregated draws, a Paths at the fiscal-year frequency
+    agg.residuals(annual)               # each draw's gaps from identities on the aggregated values, by name and year
     paths.aggregate("Y-JUN", {...})     # the same, as a method
 
 **The rules are the caller's.** ``rules`` says how each series' low-frequency value is made of its high-frequency
@@ -23,6 +24,12 @@ nothing is filled in.
 **Boundaries.** Every high-frequency period must fall in one low-frequency period: quarters aggregate to years
 ending in March, June, September or December, not to a year ending in February, which would split a quarter. A
 boundary inside a period is refused, naming the period it splits.
+
+**Reconciliation residuals.** The aggregated ``Paths`` keeps no constraint matrix, so its ``check()`` says nothing
+about identities among the aggregated values. ``residuals(constraints)`` gives each draw's gap from them: ``g - G
+y``, a row per constraint row (named by its identity and period, as ``Constraints.from_identities`` labels them) and
+a column per draw label. For draws reconciled at the high frequency and aggregated by sums, they are zero to
+rounding, and a draw that misses an identity shows a nonzero residual in that year.
 
 **Actual and forecast.** ``actual`` is the last actual period (``"2020Q4"``), one for every series or
 ``{series: period}``: periods up to it are actual, later ones forecast. The coverage table counts each, and a
@@ -185,6 +192,37 @@ class PathAggregation:
         if len(names) == 1:
             return pd.DataFrame({p: v for (_, p), v in parts.items()}, index=self.paths.index)
         return pd.DataFrame(parts, index=self.paths.index)
+
+    def residuals(self, constraints: Any) -> pd.DataFrame:
+        """How far each aggregated draw is from ``constraints`` (a ``Constraints`` on the aggregated series and
+        periods, as ``Constraints.from_identities`` makes from an annual dataset): ``g - G y`` with ``y`` the draw's
+        stacked values, as ``Constraints.gaps`` gives for one set of values. A row per constraint row, named by its
+        label (the identity and the period); a column per draw, by its label. Zero to rounding when the draws were
+        reconciled to the same identities at the high frequency and the rules carry them over (sums of flows); a
+        row a draw misses is not zero. ``paths`` itself keeps no constraint matrix after aggregation, so
+        ``paths.check()`` says nothing about the low-frequency identities: this is the check. Failed draws are NaN."""
+        from .constraints import Constraints
+        from .errors import DataError
+
+        if not isinstance(constraints, Constraints):
+            raise SpecificationError(f"constraints is a Constraints (Constraints.from_identities), not {type(constraints).__name__}")
+        if constraints.index is None:
+            raise SpecificationError("these constraints are on a plain vector; give them periods (from_identities on a dataset "
+                                     "at the aggregated frequency)")
+        index = self.paths.index
+        if constraints.index.freqstr != index.freqstr:
+            raise SpecificationError(f"the constraints are on {constraints.index.freqstr} periods and the aggregated paths on "
+                                     f"{index.freqstr}")
+        absent = [str(p) for p in constraints.index if p not in index]
+        if absent:
+            raise DataError(f"the aggregated paths have no {', '.join(absent)}: aggregate over the constraints' periods "
+                            "(partial periods dropped or kept as missing are not there)")
+        where = index.get_indexer(constraints.index)
+        y = np.hstack([self.paths._block(name)[:, where] for name in constraints.names])  # draws by stacked values
+        gap = constraints.g[None, :] - y @ constraints.G.T
+        gap[~self.paths._ok()] = np.nan
+        labels = list(constraints.labels) or [f"row {i + 1}" for i in range(len(constraints.g))]
+        return pd.DataFrame(gap.T, index=pd.Index(labels, name="constraint"), columns=self.labels)
 
     def to_frame(self, view: str = "coverage") -> pd.DataFrame:
         """``"coverage"``: the coverage table; ``"quantiles"``: the 5%, 50% and 95% quantiles by series and period;

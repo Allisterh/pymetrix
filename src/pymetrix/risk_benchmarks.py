@@ -4,6 +4,7 @@ regressions' (``Backtest.compare`` with the quantile score, the CRPS or the log 
 
     gar.benchmark(data, ("2005Q1", "2019Q4"), kind="garch")       # a location-scale regression with GARCH errors
     gar.benchmark(data, ("2005Q1", "2019Q4"), kind="bvar-sv")     # a BVAR with stochastic volatility
+    gar.benchmark(data, ("2005Q1", "2019Q4"), kind="historical")  # the target's own past: its empirical quantiles
 
 **The location-scale GARCH benchmark** (``kind="garch"``) regresses the target on the predictors, as the quantile
 regressions do, with GARCH(``arch``, ``garch``) errors, GJR terms with ``asym``, and Hansen's skewed t (``dist``): only
@@ -17,6 +18,16 @@ mean plus its drawn error (``draws`` paths). Each row of the backtest keeps the 
 **The BVAR-SV benchmark** (``kind="bvar-sv"``) is a VAR in the target variable and the predictors (``lags``), with
 stochastic volatility (``BVARSV``), re-estimated at each origin by its Gibbs sampler; its predictive distribution of
 the target is formed from the simulated paths (``BVARSV.backtest``). The predictors must be series, not expressions.
+
+**The historical benchmark** (``kind="historical"``) uses no predictors: at each origin o and horizon h, each quantile
+is the empirical quantile (the inverted distribution function, ``numpy.quantile(..., method="inverted_cdf")``) of the
+targets known then, those of the rows t with t + h <= o (expanding, or the last ``window``), the past-only rule of
+``evaluate_tail_models``' "historical" model. It is the unconditional reading the conditional quantiles must beat: score
+both with ``AtRisk.calibration(h, backtest=...)`` (hits, quantile loss, effective sample) or ``Backtest.compare`` with
+``loss="quantile"``. ``min_obs`` (None: the at-risk backtest's default, the conditional model's coefficients plus 5,
+so both forecast from the same origins) is the fewest targets; an origin with fewer is listed in ``exclusions``.
+``vintages`` and ``outcomes`` choose the release the targets are scored against, as in ``AtRisk.backtest``. The
+predictive distribution kept is the targets' empirical one (``Empirical``).
 """
 
 from __future__ import annotations
@@ -36,7 +47,7 @@ if TYPE_CHECKING:
 
 __all__ = ["BENCHMARKS", "benchmark"]
 
-BENCHMARKS = ("garch", "bvar-sv")
+BENCHMARKS = ("garch", "bvar-sv", "historical")
 
 
 def benchmark(model: AtRisk, data: Dataset, origins: Any, kind: str = "garch", horizons: Sequence[int] | None = None,
@@ -48,6 +59,12 @@ def benchmark(model: AtRisk, data: Dataset, origins: Any, kind: str = "garch", h
         raise SpecificationError("benchmarks are of an at-risk model of a time series; for a panel, benchmark one entity's "
                                  "series with at_risk on it alone")
     hs = tuple(int(h) for h in (horizons or model.horizons))
+    if kind == "historical":
+        unknown = {"min_obs", "vintages", "outcomes"}
+        extra = set(options) - unknown
+        if extra:
+            raise SpecificationError(f"the historical benchmark takes {', '.join(sorted(unknown))}; not {', '.join(sorted(extra))}")
+        return _historical_backtest(model, data, origins, hs, window, label, **options)
     if kind == "bvar-sv":
         from .bvar_sv import BVARSV
 
@@ -165,6 +182,88 @@ def _garch_backtest(model: AtRisk, data: Dataset, origins: Any, hs: tuple[int, .
                       package_version=__version__, data_fingerprint=data_fingerprint(data, []),
                       warnings=tuple(f"left out (the fit failed): {f}" for f in failed))
     return Backtest(errors, label or f"GARCH benchmark: {model.dependent}", prov)
+
+
+def _historical_backtest(model: AtRisk, data: Dataset, origins: Any, hs: tuple[int, ...], window: int | None, label: str,
+                         min_obs: int | None = None, vintages: Any = None, outcomes: Any = None) -> Backtest:
+    """The expanding (or rolling) empirical quantiles of the target's own past: see ``pymetrix.risk_benchmarks``."""
+    from ._capture import data_fingerprint
+    from ._version import __version__
+    from .forecasting import Backtest, _density_row
+    from .metadata import Provenance
+    from .progress import check, report
+    from .quantile_risk import _exclusion_rows, _future, _min_obs, _outcome_targets, _target_words
+    from .stats.predictive import Empirical
+
+    if not isinstance(origins, (tuple, list)) or len(origins) != 2:
+        raise SpecificationError("origins is (first, last): the periods the forecasts are made from")
+    if window is not None and int(window) < 10:
+        raise SpecificationError("a rolling window is at least 10 periods")
+    y = data.eval(model.dependent)
+    index = pd.PeriodIndex(y.index)
+    first, last = (pd.Period(str(o), freq=index.freq) for o in origins)
+    points = [p for p in index if first <= p <= last]
+    if not points:
+        raise SpecificationError(f"no period of the data lies between {first} and {last}")
+    need = _min_obs(min_obs, len(model.regressors) + 6, 1)
+    futures = {h: _future(y, h, model.future) for h in hs}
+    scored = _outcome_targets(model.dependent, model.future, hs, futures, vintages, outcomes, index.freq)
+    rows, samples, exclusions = [], {}, []
+    total, k = len(points) * len(hs), 0
+    for o in points:
+        for h in hs:
+            report(k / total, f"origin {o}, horizon {h}")
+            k += 1
+            past = futures[h].dropna()
+            past = past[pd.PeriodIndex(past.index) <= o - h]  # the target of t ends at t + h: known at the origin
+            if window is not None:
+                past = past.iloc[-int(window):]
+            if len(past) < need:
+                exclusions.append({"origin": str(o), "horizon": h, "reason": "too little history", "available": len(past),
+                                   "required": need})
+                continue
+            values = past.to_numpy(float)
+            qs = np.quantile(values, list(model.levels), method="inverted_cdf")
+            dist = Empirical(values)
+            outcome = scored["actual"][h]
+            actual = float(outcome.get(o, np.nan)) if o in outcome.index else np.nan
+            median = float(np.quantile(values, 0.5, method="inverted_cdf"))
+            sd = float(values.std(ddof=1)) if len(values) > 1 else np.nan
+            row = {"origin": str(o), "target": o + h, "horizon": h, "variable": model.dependent, "forecast": median,
+                   "actual": actual, "error": actual - median, "sd": sd}
+            row.update(_density_row(actual, median, sd, None, dist))
+            row.update({f"q{q:g}": float(v) for q, v in zip(model.levels, qs)})
+            row["crossed"] = False
+            row["predictive"] = dist
+            row.update({"future": model.future, "outcome": scored["text"], "effective sample": len(values)})
+            rows.append(row)
+            samples[f"{o}, h={h}"] = (str(past.index[0]), str(past.index[-1]), len(values))
+        check()
+    if not rows:
+        most = max((x["available"] for x in exclusions), default=0)
+        raise SpecificationError(f"no origin had enough known targets for the historical benchmark: {need} needed "
+                                 f"(min_obs), at most {most} known")
+    errors = pd.DataFrame(rows)
+    waiting = errors[errors["actual"].isna()]
+    spec = {"what": "AtRisk benchmark", "benchmark": "historical: the empirical quantiles of the target's own past",
+            "origins": [str(points[0]), str(points[-1])], "horizon": max(hs), "real time": False,
+            "target": _target_words(model.dependent, model.future, None),
+            "window": f"rolling, {int(window)} periods" if window else "expanding", "future": model.future,
+            "distribution": "empirical", "quantiles": "numpy.quantile, method='inverted_cdf'",
+            "forecast": "the past targets' median",
+            "outturn": f"the target ({model.future}) computed from the data given" if vintages is None else
+                       f"the target ({model.future}) computed from the {scored['text']} of the vintages of {model.dependent}",
+            "estimation samples": samples, "min_obs": need, "exclusions": exclusions}
+    if vintages is not None:
+        spec["outcomes"] = scored["text"]
+    prov = Provenance(data_vintages={}, spec=spec, method={"type": "pseudo out-of-sample backtest of a historical benchmark",
+                                                          "re-estimates": "the empirical quantiles at each origin and horizon"},
+                      sample=(str(points[0]), str(points[-1])), nobs=len(errors) - len(waiting),
+                      dropped=len(waiting) + len(exclusions), package_version=__version__,
+                      data_fingerprint=data_fingerprint(data, []),
+                      dropped_rows=_exclusion_rows(exclusions, waiting, scored["missing"]),
+                      vintage_request={"outcomes": scored["record"]} if scored["record"] is not None else None)
+    return Backtest(errors, label or f"historical benchmark: {model.dependent}", prov)
 
 
 def _simulate_errors(values: dict[str, float], spec: Any, e: np.ndarray, s2: np.ndarray, z: np.ndarray) -> np.ndarray:

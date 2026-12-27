@@ -1171,6 +1171,14 @@ add_topic("forecast-workflow", "The forecast workflow", """
     comes from the model's forecast: an adjustment moves both edges of each band (and
     the quantiles) by the same amount, and adds no uncertainty of its own.
 
+    decompose_revision(before, after, evaluate=run, groups={"data": [...], "assumptions":
+    [...]}) splits the revision between two rounds into what each group of inputs
+    contributed: the groups are replaced one at a time in order, and each mixture is
+    rerun. shapley=True averages each group's contribution over every order. A mixture
+    that feasible= refuses, or that fails, leaves the Shapley values that need it
+    missing (every order passes through it), and the result's flags and provenance name
+    the subset and the reason.
+
     Judgement does not recondition the model. A round's conditions are those of the
     model forecast before judgement; an adjustment that moves a conditioned value (the
     policy rate fixed at 2.2, adjusted to 2.7) overrides the condition in the issued
@@ -3514,8 +3522,13 @@ add_topic("at-risk", "At risk: growth, inflation and other variables at risk", "
     Is the quantile regression better than the alternatives? gar.benchmark(data, ("2005Q1", "2019Q4")) backtests a
     benchmark on the same target, predictors and horizons: kind="garch" (the default) is a regression of the target on
     the predictors with skewed-t GARCH errors, whose distribution moves only in location and scale; kind="bvar-sv" a
-    VAR in the outcome and predictors with stochastic volatility (BVARSV), slow because every origin is a Gibbs run.
-    Both keep each forecast's simulated distribution; compare them with the model's backtest by
+    VAR in the outcome and predictors with stochastic volatility (BVARSV), slow because every origin is a Gibbs run;
+    kind="historical" the empirical quantiles of the target's own known past, the unconditional reading. Each keeps
+    each forecast's distribution, and gar.calibration(4, backtest=bench) scores its hits and quantile loss as the
+    model's. A backtest lists the origins that made no forecast in bt.exclusions (too little history, with the targets
+    available and required by min_obs=; regressors missing), and each row its effective sample, so too little
+    evidence is not read as low risk; vintages= and outcomes="first" score the targets against their first release.
+    Compare them with the model's backtest by
     bt.compare(bench, "g", 1, loss="quantile", tau=0.05), the 5% quantile's tick loss (the tail), or loss="crps"
     (Estimate → VARs and local projections → At-risk benchmark…). at_risk(..., bayes=True) estimates the quantile
     regressions as Bayesian quantile regressions (BayesQuantile: the asymmetric Laplace likelihood, Kozumi and

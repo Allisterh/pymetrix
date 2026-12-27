@@ -32,8 +32,8 @@ constraints in its record, so ``Paths.from_saved`` gives back the same draws by 
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import numpy as np
@@ -452,8 +452,9 @@ class Paths:
         """These draws minus ``other``'s, paired by draw ID rather than by position.
 
         This is the paired effect of one scenario against another solved with the same innovations. Both must hold
-        the same draw IDs (in any order), series and periods; a draw that failed in either is failed in the
-        difference, its values missing. The point is this point minus the other's. Weights carry over (from either
+        the same draw IDs and series (each in any order); their periods may differ, as with ``paired``, and the
+        difference covers the periods they share (in this paths' order, noted when either side has more). A draw
+        that failed in either is failed in the difference, its values missing. The point is this point minus the other's. Weights carry over (from either
         side; when both have them they must agree draw by draw), so the effect's ``mean`` and ``quantiles`` are
         weighted as the draws were."""
         if not isinstance(other, Paths):
@@ -464,21 +465,89 @@ class Paths:
             raise SpecificationError("the paths are paired by draw ID, and these differ: "
                                      + "; ".join(x for x in (f"only here {', '.join(extra)}" if extra else "",
                                                              f"only in other {', '.join(lacking)}" if lacking else "") if x))
-        if list(other.names) != list(self.names) or len(other.index) != len(self.index) or not (other.index == self.index).all():
-            raise SpecificationError("the paths to compare hold the same series over the same periods")
+        if set(other.names) != set(self.names):
+            extra = [n for n in self.names if n not in other.names][:3]
+            lacking = [n for n in other.names if n not in self.names][:3]
+            raise SpecificationError("the paths to compare hold the same series: "
+                                     + "; ".join(x for x in (f"only here {', '.join(extra)}" if extra else "",
+                                                             f"only in other {', '.join(lacking)}" if lacking else "") if x))
+        if self.index.freqstr != other.index.freqstr:
+            raise SpecificationError(f"the paths are {self.index.freqstr} and {other.index.freqstr}: compare paths of one frequency")
+        shared = self.index[self.index.isin(other.index)]
+        if len(shared) == 0:
+            raise SpecificationError(f"the paths share no period: these run {self.index[0]} to {self.index[-1]}, the "
+                                     f"other {other.index[0]} to {other.index[-1]}")
+        notes = ("Paired by draw ID",)
+        if len(shared) < max(len(self.index), len(other.index)):
+            notes += (f"Over the {len(shared)} periods both cover, {shared[0]} to {shared[-1]}",)
+        mine_at, theirs_at = self.index.get_indexer(shared), other.index.get_indexer(shared)
+        cols_mine = np.concatenate([j * len(self.index) + mine_at for j in range(len(self.names))])
+        cols_theirs = np.concatenate([other.names.index(n) * len(other.index) + theirs_at for n in self.names])
         rows = other._positions(self.draw_ids)
-        theirs = other.values[rows]
+        theirs = other.values[np.ix_(rows, cols_theirs)]
         status = tuple("failed" if "failed" in (a, other.status[r]) else "ok" for a, r in zip(self.status, rows))
-        values = self.values - theirs
+        values = self.values[:, cols_mine] - theirs
         values[np.array([s == "failed" for s in status], dtype=bool)] = np.nan
         mine, other_w = self.weights, None if other.weights is None else other.weights[rows]
         if mine is not None and other_w is not None and not np.allclose(mine, other_w, rtol=0, atol=1e-12):
             raise SpecificationError("the paths weight their draws differently: pair draws with the same weights")
         weights = mine if mine is not None else other_w
-        return Paths(values, self.names, self.index, self.point - other.point, self.seed, self.parameters,
-                     f"{self.source} minus {other.source}", None, None, (*self.notes, "Paired by draw ID"),
+        return Paths(values, self.names, shared, self.point[cols_mine] - other.point[cols_theirs], self.seed,
+                     self.parameters, f"{self.source} minus {other.source}", None, None, (*self.notes, *notes),
                      self.provenance, self.indicators, draw_ids=self.draw_ids, status=status, kind="values",
                      units=self.units, weights=weights)
+
+    def paired(self, other: Paths, period: Any, *, names: Any = None, other_names: Any = None) -> pd.DataFrame:
+        """These draws and ``other``'s side by side at one period, paired by draw ID rather than by position.
+
+        This lines up two models solved with the same innovations (or two scenarios) for cross-model statistics: a
+        row per draw, in this paths' order and indexed by its ID, then a column per series, ``weight`` and ``status``.
+        Both must hold the same draw IDs (in any order); their series and periods may differ, but both must have
+        ``period``. ``names`` and ``other_names`` pick the series from each: a list, or ``{column: series}`` to name
+        the columns (needed when both sides have a series of the same name); None takes every series. ``status`` is
+        ``"failed"`` when the draw failed on either side (its values are then missing), and ``weight`` the draws'
+        weights (from either side, which must agree when both have them; equal when neither has), so
+        ``table[table.status == "ok"]`` gives the draws to use and their weights."""
+        if not isinstance(other, Paths):
+            raise SpecificationError(f"other is a Paths, not {type(other).__name__}")
+        if set(other.draw_ids) != set(self.draw_ids):
+            extra = [d for d in self.draw_ids if d not in set(other.draw_ids)][:3]
+            lacking = [d for d in other.draw_ids if d not in set(self.draw_ids)][:3]
+            raise SpecificationError("the paths are paired by draw ID, and these differ: "
+                                     + "; ".join(x for x in (f"only here {', '.join(extra)}" if extra else "",
+                                                             f"only in other {', '.join(lacking)}" if lacking else "") if x))
+        mine, theirs = _columns(self, names, "names"), _columns(other, other_names, "other_names")
+        both = sorted(set(mine) & set(theirs))
+        if both:
+            raise SpecificationError(f"both paths give a column {', '.join(both)}: name them apart with "
+                                     "names={column: series} or other_names={column: series}")
+        rows = other._positions(self.draw_ids)
+        status = ["failed" if "failed" in (a, other.status[r]) else "ok" for a, r in zip(self.status, rows)]
+        failed = np.array([v == "failed" for v in status], dtype=bool)
+        out: dict[str, Any] = {}
+        for paths, columns, order in ((self, mine, np.arange(self.draws)), (other, theirs, rows)):
+            at = paths._period(period)
+            for column, series in columns.items():
+                values = paths._block(series)[order, at].astype(float)
+                values[failed] = np.nan
+                out[column] = values
+        w_mine, w_other = self.weights, None if other.weights is None else other.weights[rows]
+        if w_mine is not None and w_other is not None and not np.allclose(w_mine, w_other, rtol=0, atol=1e-12):
+            raise SpecificationError("the paths weight their draws differently: pair draws with the same weights")
+        weights = w_mine if w_mine is not None else w_other
+        out["weight"] = weights if weights is not None else np.full(self.draws, 1.0 / self.draws)
+        out["status"] = status
+        return pd.DataFrame(out, index=pd.Index(list(self.draw_ids), name="draw"))
+
+    def _period(self, period: Any) -> int:
+        """The position of ``period`` in these paths' periods, refused when it is not there."""
+        try:
+            p = pd.Period(period, freq=self.index.freqstr)
+        except (ValueError, TypeError) as exc:
+            raise SpecificationError(f"period {period!r} is not a {self.index.freqstr} period") from exc
+        if p not in self.index:
+            raise SpecificationError(f"the paths run {self.index[0]} to {self.index[-1]}: {p} is not among them")
+        return int(self.index.get_loc(p))
 
     def summary(self) -> Table:
         """By series: the draws' mean, median and 90% band at the first, middle and last period, and the notes."""
@@ -641,3 +710,20 @@ def _point(values: Any, name: str, index: pd.PeriodIndex) -> np.ndarray:
             raise SpecificationError(f"{name}: point's periods are not the draws' periods")
         return s.loc[index].to_numpy()
     return np.asarray(values, dtype=float).ravel()
+
+
+def _columns(paths: Paths, names: Any, what: str) -> dict[str, str]:
+    """``{column: series}`` for ``Paths.paired``: from None (every series), a list or a dict."""
+    if names is None:
+        chosen = {n: n for n in paths.names}
+    elif isinstance(names, str):
+        chosen = {names: names}
+    elif isinstance(names, Mapping):
+        chosen = {str(k): v for k, v in names.items()}
+    else:
+        chosen = {n: n for n in names}
+    unknown = [v for v in chosen.values() if v not in paths.names]
+    if unknown:
+        raise SpecificationError(f"{what} gives {', '.join(map(str, unknown[:4]))}, which the paths do not hold "
+                                 f"({', '.join(paths.names[:8])})")
+    return chosen

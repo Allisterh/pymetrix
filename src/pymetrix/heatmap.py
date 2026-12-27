@@ -45,6 +45,8 @@ highest). A series of a lower frequency is shown in each period of its own (``fi
 known at each date, as ``as_of`` would cut it; with ``calendar=``, a ``ReleaseCalendar``, from the day the calendar
 says it was published, the lag still dating the periods it does not list, as ``as_of(..., calendar=)`` does);
 ``window`` then counts periods of the calendar, converted to each series' own frequency. A series of a higher frequency is converted down by ``Dataset.to_freq`` (its measure says how).
+With ``max_age``, a reading carried forward more than that many periods (or a series that has stopped) is left out
+of the group averages and the composite, though still coloured in its own row.
 """
 
 from __future__ import annotations
@@ -397,6 +399,7 @@ class SurveillanceSpec:
     legend: str = ""  # what the colours show, in words ("rules that flag a surge (0 to 4)"); empty: the normalisation's name
     note: str = ""  # a note shown with the heatmap: under its graph and its tables (how to read it, where to go next)
     about: str = ""  # how the heatmap is made, for its About view: paragraphs separated by blank lines
+    max_age: int | None = None  # readings older than this many periods are left out of the group averages and the composite
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "series", tuple(self.series))
@@ -429,6 +432,10 @@ class SurveillanceSpec:
             raise SpecificationError(f"fill is one of {', '.join(_FILLS)}, not {self.fill!r}")
         if self.window is not None and int(self.window) < 2:
             raise SpecificationError("the window is at least 2 periods (None: every period up to each date)")
+        if self.max_age is not None:
+            if isinstance(self.max_age, bool) or int(self.max_age) != self.max_age or int(self.max_age) < 0:
+                raise SpecificationError(f"max_age is a number of periods, 0 or more (None: no limit), not {self.max_age!r}")
+            object.__setattr__(self, "max_age", int(self.max_age))
         if self.last is not None and int(self.last) < 1:
             raise SpecificationError("last is a number of periods, at least 1")
         if list(self.thresholds) != sorted(self.thresholds):
@@ -527,6 +534,8 @@ class SurveillanceHeatmap:
         flipped = [n for n, k in self.kinds.items() if k == "series" and n in self._flipped]
         if flipped:
             notes.append(f"Flipped (higher is better): {', '.join(flipped)}.")
+        if s.max_age is not None and (group_rows or s.composite_rule != "none"):
+            notes.append(f"Averages leave out readings older than {s.max_age} period{'s' * (s.max_age != 1)} (stale).")
         if s.composite_rule != "none":
             notes.append("Composite: " + ("the average of the groups" if s.composite_rule == "equal" and s.groups else
                                           "the average of the series" if s.composite_rule == "equal" else
@@ -623,8 +632,10 @@ class SurveillanceHeatmap:
         ``one-sided`` (uses no reading after its own period; a two-sided filter, a reference span ending later, PCA
         weights or a reading repeated before its period ends are not), and its ``status``: "unavailable" (no value),
         "stale" (older than ``max_age`` periods) or "available". Telling insufficient evidence from a low reading is the
-        point: a low colour with a small effective sample or a stale reading is not a low-risk reading."""
+        point: a low colour with a small effective sample or a stale reading is not a low-risk reading. ``max_age``
+        defaults to the spec's, whose stale cells the group averages and the composite leave out."""
         ev = self._need_evidence()
+        max_age = self.spec.max_age if max_age is None else max_age
         if max_age is not None and int(max_age) < 0:
             raise SpecificationError("max_age is a number of periods, 0 or more")
         shown = list(self.values.columns)
@@ -647,7 +658,8 @@ class SurveillanceHeatmap:
         """For each date shown, how much of the heatmap stands on evidence: the ``series``, how many have a value
         (``with a value``) and how many are available (a value no older than ``max_age`` periods), that share
         (``share available``), the share of the composite's weight they carry (``weight available``; NaN without a
-        composite), and the ``composite`` as drawn (it averages over the rows with a value, stale ones included)."""
+        composite), and the ``composite`` as drawn (over the rows with a value, less the stale ones when the spec has a
+        ``max_age``; ``max_age`` here defaults to the spec's)."""
         cells = self.diagnostics(max_age)
         total = float(self.weights.sum()) if len(self.weights) else np.nan
         out = []
@@ -909,6 +921,11 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
     for n in names:
         if not worse[n]:
             z[n] = _flip(z[n], spec.normalise)
+    pooled = z  # what the group averages and the composite average: without the readings older than max_age
+    stale = None
+    if spec.max_age is not None:
+        stale = _ages(evidence, names) > spec.max_age
+        pooled = z.where(~stale)
     # rows: the order, the groups' averages, the composite
     groups = {str(g): list(v) for g, v in (spec.groups or {}).items()}
     ungrouped = [n for n in names if not any(n in v for v in groups.values())]
@@ -945,7 +962,7 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
     averages: dict[str, pd.Series] = {}
     if groups:
         for g, members in groups.items():
-            avg = z[members].mean(axis=1, skipna=True)
+            avg = pooled[members].mean(axis=1, skipna=True)
             key = f"{g} (average)"
             averages[g] = avg
             rows[key], row_group[key], kinds[key] = avg, g, "group"
@@ -961,13 +978,13 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
             composite = pd.DataFrame(averages).mean(axis=1, skipna=True)
             weights = pd.Series({n: 1.0 / len(groups) / len(members) for members in groups.values() for n in members})
         else:
-            composite = z[names].mean(axis=1, skipna=True)
+            composite = pooled[names].mean(axis=1, skipna=True)
             weights = pd.Series(1.0 / len(names), index=names)
         rows["Composite"], kinds["Composite"] = composite, "composite"
     elif rule == "pca":
         weights = _pca_weights(z[names])
-        present = z[names].notna()
-        num = (z[names].fillna(0.0) * weights).sum(axis=1)
+        present = pooled[names].notna()
+        num = (pooled[names].fillna(0.0) * weights).sum(axis=1)
         den = (present * weights).sum(axis=1)
         composite = (num / den.where(den != 0)).where(present.any(axis=1))
         rows["Composite"], kinds["Composite"] = composite, "composite"
@@ -982,7 +999,7 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
         for name in latest.index:
             date = latest.loc[name, "date"]
             members = groups.get(row_group.get(name, ""), []) if kinds.get(name) == "group" else []
-            counts.append(float(history[members].iloc[position[date]].notna().sum()) if members and date is not None else np.nan)
+            counts.append(float(pooled[members].iloc[position[date]].notna().sum()) if members and date is not None else np.nan)
         latest["rows with a value"] = counts
     bands = _regimes(regimes, data, index[shown])
     from ._capture import provenance_for
@@ -994,8 +1011,22 @@ def _draw(spec: SurveillanceSpec, data: Any, span: tuple[Any, Any] | None, regim
                            "reference": None if spec.reference is None else [str(x) for x in spec.reference],
                            "shown": f"{values.columns[0]} to {values.columns[-1]}",
                            "cells without a value": f"{int(cells.isna().to_numpy().sum())} of {cells.size}",
+                           **({"max_age": spec.max_age, "stale cells left out of the averages":
+                               int((stale[shown] & z[shown].notna()).to_numpy().sum())} if stale is not None else {}),
                            **({"release calendar": getattr(calendar, "source", "") or "given"} if calendar is not None else {})})
     return SurveillanceHeatmap(spec, values, raw_shown, latest, history, weights, row_group, kinds, tree, leaves, bands, prov, evidence)
+
+
+def _ages(evidence: Mapping[str, Any], names: Sequence[str]) -> pd.DataFrame:
+    """Each cell's age in the calendar's periods, as ``diagnostics`` gives it: from the end of the period of the
+    reading it shows (0 while within it; NaN with no reading)."""
+    observed = evidence["observed"]
+    out = pd.DataFrame(np.nan, index=observed.index, columns=list(names))
+    for name in names:
+        for p, obs in observed[name].items():
+            if obs is not None:
+                out.at[p, name] = max(0, (p - obs.asfreq(p.freq, "end")).n)
+    return out
 
 
 def _pca_weights(z: pd.DataFrame) -> pd.Series:
@@ -1046,7 +1077,7 @@ def surveillance_heatmap(data: Any, series: Sequence[str], normalise: Literal["z
                          span: tuple[Any, Any] | None = None, regimes: Any = None, dendrogram: bool = False, cmap: str = "",
                          annotate: bool = False, hatch: str = "///", date_format: str = "", title: str = "",
                          calendar: Any = None, labels: Mapping[str, str] | None = None, legend: str = "", note: str = "",
-                         about: str = "") -> SurveillanceHeatmap:
+                         about: str = "", max_age: int | None = None) -> SurveillanceHeatmap:
     """A surveillance heatmap of ``series`` in ``data`` (a Dataset, or a list of datasets of different frequencies):
     each reading coloured by how unusual it is (``normalise``: "zscore", "robust_zscore", "pctrank", "level" or "gap")
     over a trailing ``window``, every period up to the date (``window=None``) or a ``reference`` span. See
@@ -1055,8 +1086,10 @@ def surveillance_heatmap(data: Any, series: Sequence[str], normalise: Literal["z
     by their release days under ``fill="latest"``, as ``as_of(..., calendar=)`` cuts the data. ``labels`` names the
     series' rows as the heatmap shows them ({"gip": "Industrial production"}); its data keep the series' names.
     ``legend`` says what the colours show (instead of the normalisation's name), ``note`` is shown under the graph and
-    the tables, and ``about`` (paragraphs separated by blank lines) is the heatmap's About view."""
+    the tables, and ``about`` (paragraphs separated by blank lines) is the heatmap's About view. ``max_age``: readings
+    older than that many periods (a lower-frequency reading carried forward, a series that stopped) are left out of
+    the group averages and the composite, and are "stale" in ``diagnostics``; None (the default) keeps them all."""
     spec = SurveillanceSpec(series, normalise=normalise, window=window, reference=reference, gap_filter=gap_filter, higher_is_worse=higher_is_worse, thresholds=thresholds, groups=groups, composite=composite, order=order,
                             frequency=frequency, fill=fill, last=last, changes=changes, dendrogram=dendrogram, cmap=cmap, annotate=annotate, hatch=hatch, date_format=date_format, title=title, labels=labels,
-                            legend=legend, note=note, about=about)
+                            legend=legend, note=note, about=about, max_age=max_age)
     return _draw(spec, data, span, regimes, calendar)

@@ -418,6 +418,7 @@ Forecasting & forecast evaluation,binary_scores,function,pymetrix,yes
 Forecasting & forecast evaluation,choose_threshold,function,pymetrix,yes
 Forecasting & forecast evaluation,classification_table,function,pymetrix,yes
 Forecasting & forecast evaluation,combine_forecasts,function,pymetrix,yes
+Forecasting & forecast evaluation,decompose_revision,function,pymetrix,yes
 Forecasting & forecast evaluation,diebold_mariano,function,pymetrix,yes
 Forecasting & forecast evaluation,early_warning,function,pymetrix,yes
 Forecasting & forecast evaluation,evaluate_tail_models,function,pymetrix,yes
@@ -425,7 +426,7 @@ Forecasting & forecast evaluation,event_windows,function,pymetrix,yes
 Forecasting & forecast evaluation,fan_chart,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_accuracy,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_confidence_set,function,pymetrix,yes
-Forecasting & forecast evaluation,ForecastStore,class,pymetrix,
+Forecasting & forecast evaluation,ForecastStore,class,pymetrix,yes
 Forecasting & forecast evaluation,global_index,function,pymetrix,yes
 Forecasting & forecast evaluation,iterate_feedback,function,pymetrix,yes
 Forecasting & forecast evaluation,joint_tail_frequencies,function,pymetrix,yes
@@ -468,7 +469,7 @@ Nowcasting & mixed frequency,DynamicFactor,class,pymetrix,yes
 Nowcasting & mixed frequency,MIDAS,class,pymetrix,yes
 Nowcasting & mixed frequency,MixedFrequencyBVAR,class,pymetrix,yes
 Nowcasting & mixed frequency,nowcast_backtest,function,pymetrix,yes
-Nowcasting & mixed frequency,nowcast_refresh,function,pymetrix,
+Nowcasting & mixed frequency,nowcast_refresh,function,pymetrix,yes
 Nowcasting & mixed frequency,nowcast_tracking,function,pymetrix,yes
 Nowcasting & mixed frequency,QuantileBridge,class,pymetrix,yes
 Nowcasting & mixed frequency,select_predictors,function,pymetrix,yes
@@ -679,7 +680,11 @@ Finance (plugin),ValueAtRisk,dialog,Finance → Value at risk…,
 Fiscal (plugin),pymetrix_fiscal.ConstantPrimaryBalance,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.Custom,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.cyclically_adjusted_balance,function,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.DebtBucket,class,pymetrix-fiscal,
+Fiscal (plugin),pymetrix_fiscal.DebtSimulation,class,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.DebtStructure,class,pymetrix-fiscal,yes
 Fiscal (plugin),pymetrix_fiscal.DSA,class,pymetrix-fiscal,yes
+Fiscal (plugin),pymetrix_fiscal.FinancingLimit,class,pymetrix-fiscal,yes
 Fiscal (plugin),pymetrix_fiscal.HistoricalScenario,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.Shock,class,pymetrix-fiscal,
 Fiscal (plugin),pymetrix_fiscal.StressTest,class,pymetrix-fiscal,
