@@ -50,11 +50,9 @@ def test_the_page_runs_as_written(page):
     assert (page["kept"].convergence["jacobians"] == 1).all()
     assert list(page["step"].convergence["test"].unique()) == ["step"]
     table = page["table"]
-    assert table.columns.tolist() == ["iterations", "residual", "equation", "converged", "status", "solver", "fallback",
-                                      "test", "jacobians", "blocks", "recursive"]
-    assert len(table.attrs["seconds"]) == 40 and list(base.convergence.columns) == ["iterations", "residual", "equation",
-                                                                                     "converged", "status", "solver",
-                                                                                     "fallback"]
+    standard = ["iterations", "residual", "equation", "converged", "status", "solver", "fallback", "requested", "reason"]
+    assert table.columns.tolist() == [*standard, "test", "jacobians", "blocks", "recursive"]
+    assert len(table.attrs["seconds"]) == 40 and list(base.convergence.columns) == standard
 
 
 def test_the_recommended_configuration_is_the_benchmarks(page):

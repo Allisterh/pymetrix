@@ -11,9 +11,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import pymetrix
 from pymetrix import Dataset, Equation, Fallback, FirstOrder, GaussSeidel, Model, Newton, PerfectForesight, Scenario
 from pymetrix.errors import MODEL_ERROR_CODES, ModelError
-from pymetrix.models.model import CONVERGENCE_COLUMNS, standard_convergence
+from pymetrix.models.model import CONVERGENCE_COLUMNS, REASON_COLUMNS, standard_convergence
 from pymetrix.models.model_plan import ModelPlan
 
 SPAN = ("2021Q1", "2021Q4")
@@ -63,6 +64,33 @@ def test_a_two_period_hold_resumes_its_equation_on_the_third_and_the_solve_agree
     for p in free:  # ...and the consumption equation determines c
         c, y, lag = solved.loc[p, "c"], solved.loc[p, "y"], solved.loc[p - 1, "c"]
         assert c == pytest.approx(0.5 * y + 0.3 * lag + 0.1, abs=1e-10)
+
+
+def test_the_plans_periods_are_the_realised_solves_periods_equation_by_equation():
+    """Effective dated equations: in each period the plan's replaced equation is off, its instrument moves and the
+    equations it says are solved hold in the realised solve; from the third period the original equation is back."""
+    model, data = _model(), _data()
+    scenario = Scenario(hold={"c": {"2021Q1": 1.5, "2021Q2": 1.6}}, free=["z"], partial=True)
+    plan = model.plan(data, SPAN, scenario=scenario)
+    solution = model.solve(data, SPAN, scenario=scenario)
+    table = solution.convergence
+    assert list(plan.periods.index) == list(table.index)
+    assert set(table["status"]) == {"converged"} and set(table["requested"]) == set(table["solver"]) == {plan.solver}
+    assert list(table["reason"]) == [""] * 4
+    solved = solution.frame
+    for period, row in plan.periods.iterrows():
+        c, y, z = (solved.loc[period, v] for v in ("c", "y", "z"))
+        lag = solved.loc[period - 1, "c"]
+        cons = c - (0.5 * y + 0.3 * lag + z)
+        assert y == pytest.approx(c + 1.0, abs=1e-10)  # gdp: never replaced
+        if row["replaced"] == "cons":  # replaced: the hold determines c, the instrument z closes cons
+            assert row["held"] == "c" and row["instruments"] == "z"
+            assert c == pytest.approx({"2021Q1": 1.5, "2021Q2": 1.6}[str(period)])
+            assert z != pytest.approx(0.1) and cons == pytest.approx(0.0, abs=1e-10)
+        else:  # in force: cons determines c with z the data's
+            assert row["held"] == row["instruments"] == "" and z == pytest.approx(0.1)
+            assert cons == pytest.approx(0.0, abs=1e-10)
+    assert list(plan.periods["resumes"]) == ["", "", "cons", ""]
 
 
 def test_a_fix_drops_its_equation_and_the_plan_says_so():
@@ -183,7 +211,7 @@ def test_convergence_has_the_standard_columns_whatever_the_solver():
         table = model.solve(data, SPAN, solver=solver).convergence
         assert tuple(table.columns[:len(CONVERGENCE_COLUMNS)]) == CONVERGENCE_COLUMNS
     forward = _forward().solve(_forward_data(), SPAN, solver=PerfectForesight())
-    assert tuple(forward.convergence.columns) == CONVERGENCE_COLUMNS
+    assert tuple(forward.convergence.columns) == (*CONVERGENCE_COLUMNS, *REASON_COLUMNS)
     assert set(forward.convergence["solver"]) == {"PerfectForesight()"} and forward.status == "converged"
 
 
@@ -197,6 +225,26 @@ def test_newton_fallback_is_reported_period_by_period():
     assert not easy["fallback"].any() and set(easy["solver"]) == {"Newton()"}
 
 
+def test_a_fallback_keeps_the_solver_asked_for_and_why_it_left_it():
+    model, data = _nonlinear()
+    asked = Fallback(GaussSeidel(max_iter=2), Newton())
+    table = model.solve(data, SPAN, solver=asked).convergence
+    assert tuple(table.columns[:9]) == (*CONVERGENCE_COLUMNS, *REASON_COLUMNS)
+    assert set(table["requested"]) == {"GaussSeidel(max_iter=2)"} and set(table["solver"]) == {"Newton()"}
+    assert set(table["reason"]) == {"no_convergence"}
+    assert list(table.attrs["attempts"]) == [str(p) for p in table.index]
+    [attempt] = table.attrs["attempts"]["2021Q1"]
+    assert (attempt["solver"], attempt["code"], attempt["iterations"]) == ("GaussSeidel(max_iter=2)", "no_convergence", 2)
+    nested = model.solve(data, SPAN, solver=Fallback(Fallback(GaussSeidel(max_iter=1), GaussSeidel(max_iter=2)),
+                                                     Newton())).convergence
+    assert set(nested["requested"]) == {"GaussSeidel(max_iter=1)"} and set(nested["reason"]) == {"no_convergence"}
+    assert [a["solver"] for a in nested.attrs["attempts"]["2021Q1"]] == ["GaussSeidel(max_iter=1)", "GaussSeidel(max_iter=2)"]
+    blocks = model.solve(data, SPAN, solver=asked, ordering="blocks").convergence
+    assert set(blocks["requested"]) == {"GaussSeidel(max_iter=2)"} and set(blocks["reason"]) == {"no_convergence"}
+    plain = model.solve(data, SPAN).convergence  # nothing to fall back from
+    assert set(plain["requested"]) == {"Newton()"} and set(plain["reason"]) == {""} and "attempts" not in plain.attrs
+
+
 def test_failed_convergence_carries_its_code_period_and_worst_equation():
     model, data = _nonlinear()
     with pytest.raises(ModelError) as info:
@@ -206,11 +254,15 @@ def test_failed_convergence_carries_its_code_period_and_worst_equation():
     assert (exc.details["period"], exc.details["iterations"], exc.details["solver"]) == ("2021Q1", 1, "Newton(max_iter=1)")
     assert exc.details["equation"] in {"cons", "gdp", "wage"} and exc.details["residual"] > 0
     assert list(exc.convergence["status"]) == ["failed"] and exc.convergence["equation"].iloc[0] == exc.details["equation"]
+    assert list(exc.convergence["reason"]) == ["no_convergence"]
+    assert list(exc.convergence["requested"]) == ["Newton(max_iter=1)"]
     with pytest.raises(ModelError) as every:
         model.solve(data, SPAN, solver=Fallback(GaussSeidel(max_iter=1), Newton(max_iter=1)))
     assert every.value.code == "fallback_exhausted"
     assert [a["code"] for a in every.value.details["attempts"]] == ["no_convergence", "no_convergence"]
     assert every.value.convergence["fallback"].iloc[-1]
+    assert every.value.convergence["reason"].iloc[-1] == "fallback_exhausted"
+    assert every.value.convergence["requested"].iloc[-1] == "GaussSeidel(max_iter=1)"
     _codes_are_documented(exc, every.value)
 
 
@@ -229,6 +281,8 @@ def test_missing_diagnostics_never_read_as_success():
     bare = old.drop(columns="converged")  # a plugin's table that does not say
     assert set(standard_convergence(bare)["status"]) == {"unknown"}
     assert standard_convergence(bare)["fallback"].isna().all()
+    assert standard_convergence(bare)["reason"].isna().all()  # not recorded: NA, not "" (no reason)
+    assert tuple(standard_convergence(bare).columns) == (*CONVERGENCE_COLUMNS, *REASON_COLUMNS)
 
 
 # 4. determinacy: unique, explosive and indeterminate linear models; codes and counts, not wording
@@ -250,7 +304,15 @@ def test_determinacy_codes_and_counts(k_root, pi_lead, status, stable):
         assert plan.ok
         solved = model.solve(data, SPAN, solver=FirstOrder())
         table = solved.convergence  # solved without iterating: its own status, neither converged nor unknown
-        assert tuple(table.columns) == CONVERGENCE_COLUMNS and set(table["status"]) == {"solved"}
+        assert tuple(table.columns) == (*CONVERGENCE_COLUMNS, *REASON_COLUMNS) and set(table["status"]) == {"solved"}
+        assert set(table["requested"]) == {"FirstOrder()"} and set(table["reason"]) == {""}
+        backend = solved.provenance.backend  # the plugin that solved it, beside pymetrix's own version
+        from pymetrix.plugins import plugins
+
+        macro = {p.name: p.version for p in plugins()}["pymetrix-macro"]
+        assert backend == {"name": "pymetrix-macro", "version": macro, "wraps": "FirstOrder()"}
+        assert solved.provenance.package_version == pymetrix.__version__
+        assert _model().solve(_data(), SPAN).provenance.backend is None  # pymetrix's own solver: no plugin
         assert (table["iterations"] == 0).all() and set(table["solver"]) == {"FirstOrder()"}
         assert solved.status == "solved"
         return
@@ -270,3 +332,54 @@ def test_a_model_error_without_a_code_says_so():
     exc = ModelError("something")
     assert exc.code == "model_error" and exc.details == {} and "model_error" in MODEL_ERROR_CODES
     assert isinstance(exc, ValueError)
+
+
+def test_a_singular_linear_system_is_determinacy_singular_with_its_counts():
+    # k is explosive (root 2) and predetermined; y's stable root lies on y alone, so it cannot determine k
+    model = Model([Equation("k = 2*k[-1] + e", name="cap"), Equation("y = 2*y[+1]", name="fwd")])
+    index = pd.period_range("2020Q1", periods=12, freq="Q", name="time")
+    data = Dataset.from_frame(pd.DataFrame({"k": 0.0, "y": 0.0, "e": 0.0}, index=index))
+    plan = model.plan(data, SPAN, solver=FirstOrder())
+    assert plan.determinacy == {"status": "singular", "stable": 1, "predetermined": 1}
+    assert plan.codes == ["determinacy_singular"]
+    with pytest.raises(ModelError) as info:
+        model.solve(data, SPAN, solver=FirstOrder())
+    assert info.value.code == "determinacy_singular" and info.value.details == {"stable": 1, "predetermined": 1}
+    _codes_are_documented(info.value)
+
+
+def test_partial_holds_with_leads_are_refused_with_their_code():
+    model = Model([Equation("c = 0.5*c[+1] + 0.3*c[-1] + z", name="cons")])
+    index = pd.period_range("2020Q1", periods=12, freq="Q", name="time")
+    data = Dataset.from_frame(pd.DataFrame({"c": 1.0, "z": 0.2}, index=index))
+    scenario = Scenario(hold={"c": {"2021Q1": 1.5, "2021Q2": 1.6}}, free=["z"], partial=True)
+    plan = model.plan(data, SPAN, scenario=scenario, solver=PerfectForesight())
+    assert plan.codes == ["partial_hold_with_leads"] and plan.issues[0].details == {"holds": ["c"]}
+    with pytest.raises(ModelError) as info:
+        model.solve(data, SPAN, scenario, solver=PerfectForesight())
+    assert info.value.code == "partial_hold_with_leads" and info.value.details == {"holds": ["c"]}
+    assert not hasattr(info.value, "convergence")  # refused before solving
+    _codes_are_documented(info.value)
+
+
+def test_the_solve_receipt_example_records_requested_actual_and_reason_codes():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).parents[1] / "examples" / "model_solve_receipt.py"
+    spec = importlib.util.spec_from_file_location("model_solve_receipt", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    steps = module.receipt()
+    assert [s["step"] for s in steps] == [1, 2, 3, 4]
+    assert [(s["status"], s["reason"]) for s in steps] == [("converged", ""), ("converged", "no_convergence"),
+                                                          ("failed", "infeasible_hold"), ("failed", "no_convergence")]
+    assert [(s["requested"], s["actual"]) for s in steps] == [
+        ("Newton()", "Newton()"), ("GaussSeidel(max_iter=2)", "Newton()"), ("Newton()", "Newton()"),
+        ("Newton(max_iter=1)", "Newton(max_iter=1)")]
+    assert [s["period"] for s in steps] == [None, None, "2021Q2", "2021Q1"]
+    assert all(s["versions"]["pymetrix"] == pymetrix.__version__ and s["span"] == SPAN for s in steps)
+    assert steps[1]["details"]["fallback"] and steps[1]["details"]["attempts"]["2021Q1"][0]["code"] == "no_convergence"
+    assert steps[2]["details"]["reason"] == "no_solution" and steps[2]["details"]["variable"] == "s"
+    assert all(s["reason"] in MODEL_ERROR_CODES for s in steps if s["reason"])
+
