@@ -15,7 +15,8 @@ involve a ``gmm`` variable are treated as strictly exogenous and instrument them
 Conventions follow xtabond2 (Roodman 2009): instruments are one column per period and lag
 unless ``collapse``; missing instrument values count as zero; the one-step weight matrix
 uses the MA(1) structure of differenced errors (and the identity for the levels rows); the
-two-step standard errors carry the Windmeijer (2005) correction. Reported: Hansen's J test
+two-step standard errors carry the Windmeijer (2005) correction (``windmeijer=False``: the
+conventional ones, as Arellano and Bond 1991 report them). Reported: Hansen's J test
 of the overidentifying restrictions (after two steps, the minimised two-step criterion: the
 second step's own weight matrix, as xtabond2), and Arellano-Bond tests for first- and second-order
 serial correlation in the differenced residuals (AR(1) is expected; AR(2) should not be).
@@ -81,8 +82,8 @@ class ArellanoBond:
         print(eq.fit(panel, method=ArellanoBond(lags="3:", collapse=True)).summary())  # lags from 3: what to use when AR(2) rejects
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("coef, std err, z", ("two-step estimates with Windmeijer-corrected standard errors (one-step: robust); the "
-                              "Standard errors line says which")),
+        ("coef, std err, z", ("two-step estimates with Windmeijer-corrected standard errors (one-step: robust; "
+                              "windmeijer=False: the conventional two-step ones); the Standard errors line says which")),
         ("period[...]", "the period dummies of time_effects, absorbing shocks common to all entities"),
         ("groups, instruments", ("in the note: keep the instrument count below the groups, or the Hansen test loses "
                                  "its power")),
@@ -106,6 +107,7 @@ class ArellanoBond:
     lags: Annotated[str, Widget("text", help="lags used as instruments, first:last, e.g. 2:4; 2: = all from the second")] = "2:"
     system: Annotated[bool, Widget("checkbox", help="add the levels equation (Blundell-Bond system GMM)")] = False
     two_step: Annotated[bool, Widget("checkbox", help="two-step GMM with Windmeijer-corrected standard errors")] = True
+    windmeijer: Annotated[bool, Widget("checkbox", help="after two steps, Windmeijer's correction of the standard errors; off: the conventional ones, biased down in small samples (as Arellano and Bond 1991 report)")] = True
     collapse: Annotated[bool, Widget("checkbox", help="one instrument column per lag, not per period and lag (fewer instruments)")] = False
     time_effects: Annotated[bool, Widget("checkbox", help="period dummies, instrumenting themselves: absorb common shocks that would correlate the errors across entities")] = True
 
@@ -268,7 +270,7 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
         for j in range(k):  # Windmeijer (2005): how the weight matrix moves with the one-step estimates
             dS = -sum(Zi.T @ (np.outer(Xi[:, j], u1i) + np.outer(u1i, Xi[:, j])) @ Zi for (_, Xi, Zi, _, _), u1i in zip(blocks, u1))
             D[:, j] = -M2 @ ZX.T @ A2 @ dS @ A2 @ g2
-        V = M2 + D @ M2 + M2 @ D.T + D @ V1 @ D.T
+        V = M2 + D @ M2 + M2 @ D.T + D @ V1 @ D.T if m.windmeijer else M2
         A, M_final = A2, M2
     else:
         b, u, V, A, M_final = b1, u1, V1, A1, M1
@@ -316,7 +318,8 @@ def _estimate(m: ArellanoBond, eq: Equation, data: Dataset, span: Any, where: st
     kind = "system" if m.system else "difference"
     notes = [f"{'Two' if m.two_step else 'One'}-step {kind} GMM; {len(blocks)} groups, {rank} instruments"
              + (" (collapsed)" if m.collapse else "") + f"; GMM-style: {', '.join(gmm_vars)} lags {m.lags}",
-             "Standard errors: " + ("Windmeijer-corrected" if m.two_step else "robust"),
+             "Standard errors: " + (("Windmeijer-corrected" if m.windmeijer else "conventional two-step (no Windmeijer "
+                                    "correction: biased down in small samples)") if m.two_step else "robust"),
              f"Hansen J = {J:.3f} (df {df_j}, p = {stats['hansen_j_pvalue']:.4f})" if df_j > 0 else "Exactly identified: no Hansen test",
              f"Arellano-Bond AR(1) z = {ar1:.3f} (p = {ar1_p:.4f}); AR(2) z = {ar2:.3f} (p = {ar2_p:.4f})"]
     if rank > len(blocks):

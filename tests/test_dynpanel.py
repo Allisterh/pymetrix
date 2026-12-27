@@ -123,3 +123,18 @@ def test_redundant_period_dummy_instruments_are_not_counted(panel):
     added_coefficients = with_dummies.stats["k"] - without.stats["k"]
     assert with_dummies.stats["instruments"] - without.stats["instruments"] == added_coefficients
     assert with_dummies.stats["instruments"] - with_dummies.stats["k"] == without.stats["instruments"] - without.stats["k"]
+
+
+def test_conventional_two_step_standard_errors(panel):
+    """windmeijer=False: the same two-step estimates with the conventional variance (X'Z W Z'X)^-1, which Windmeijer
+    (2005) showed is biased down in small samples; Arellano and Bond's (1991) Table 4 (a2) reports these (the
+    replication's test compares them)."""
+    eq = Equation("y ~ y[-1] + x")
+    corrected = eq.fit(panel, method=ArellanoBond())
+    conventional = eq.fit(panel, method=ArellanoBond(windmeijer=False))
+    assert np.allclose(conventional.params.values, corrected.params.values)
+    assert np.all(conventional.params.se < corrected.params.se)
+    assert conventional.stats["hansen_j"] == pytest.approx(corrected.stats["hansen_j"])
+    assert "conventional two-step" in str(conventional.summary())
+    one_step = eq.fit(panel, method=ArellanoBond(two_step=False, windmeijer=False))  # no effect after one step
+    assert np.allclose(one_step.params.se, eq.fit(panel, method=ArellanoBond(two_step=False)).params.se)

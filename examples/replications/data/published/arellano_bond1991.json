@@ -60,11 +60,10 @@
     "sargan": 31.4,
     "sargan_df": 25,
     "sargan_decimals": 1,
-    "note": "column (a2): two-step GMM; the standard errors are the conventional two-step ones, which the paper (p. 291) suspects are biased downwards in samples of this size; the Sargan test is the minimised two-step criterion (Hansen's J)"
+    "note": "column (a2): two-step GMM; the standard errors are the conventional two-step ones (pymetrix's windmeijer=False; its default carries Windmeijer's 2005 correction), which the paper (p. 291) suspects are biased downwards in samples of this size; the Sargan test is the minimised two-step criterion (Hansen's J)"
   },
   "documented_differences": {
-    "two_step_standard_errors": "pymetrix reports two-step standard errors with Windmeijer's (2005) finite-sample correction, which postdates the paper and makes them 1.4 to 2.9 times as large here; the conventional ones the paper prints are not compared",
-    "two_step_m2": "pymetrix's two-step AR(2) statistic is computed with the corrected variance (-0.35); the paper prints -0.434. Not compared",
+    "two_step_m2": "the paper prints -0.434; pymetrix's two-step AR(2) statistic is -0.416 with the conventional two-step variance (windmeijer=False) and -0.352 with Windmeijer's correction (the default). Not compared",
     "one_step_sargan": "the paper's one-step Sargan (65.8) assumes i.i.d. errors; pymetrix's one-step Hansen statistic is the robust one, a different statistic. Not compared"
   }
 }

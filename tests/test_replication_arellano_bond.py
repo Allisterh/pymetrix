@@ -1,10 +1,10 @@
 """Replication: Arellano and Bond (1991), UK employment equations (examples/replications/arellano_bond_1991.ipynb).
 
 Difference GMM on their panel of 140 UK companies against Table 4, columns (a1) (one-step) and (a2) (two-step):
-every coefficient, the one-step robust standard errors and m2 to a unit in the printed third decimal (all but two are
-within half a unit, as printed; the coefficient on ys and its standard error are 7e-6 and 3e-5 past it), and the
-two-step Sargan (Hansen J) statistic to its printed decimal with its degrees of freedom. The paper's two-step standard
-errors and m2 are not compared: pymetrix's carry Windmeijer's (2005) correction (see the JSON file).
+every coefficient, the one-step robust standard errors, m2 and the conventional two-step standard errors
+(windmeijer=False) to a unit in the printed third decimal (all but two are within half a unit, as printed; the
+coefficient on ys and its standard error are 7e-6 and 3e-5 past it), and the two-step Sargan (Hansen J) statistic to
+its printed decimal with its degrees of freedom. The two-step m2 is not compared (see the JSON file).
 
 The data are Stata Press's abdata.dta, which states no licence for redistribution: the notebook downloads it into
 ~/.cache/pymetrix/replications/stata-press/, and this test reads it from there, never from the network, and is
@@ -58,12 +58,17 @@ def test_one_step_column_a1(panel):
 
 
 @pytest.mark.reference("Equation", ref="Published: Arellano and Bond (1991), Table 4, column (a2)",
-                       what="method=ArellanoBond(), two-step difference GMM: coefficients and the Sargan (Hansen J) "
-                            "statistic with its degrees of freedom",
-                       tol="1e-3 (coefficients); 0.05 (the statistic, one printed decimal)")
+                       what="method=ArellanoBond(windmeijer=False), two-step difference GMM: coefficients, the "
+                            "conventional standard errors and the Sargan (Hansen J) statistic with its degrees of freedom",
+                       tol="1e-3 (coefficients and standard errors); 0.05 (the statistic, one printed decimal)")
 def test_two_step_column_a2(panel):
     published = gallery.published("arellano_bond1991")["two_step"]
-    fit = EQUATION.fit(panel, method=ArellanoBond())
+    fit = EQUATION.fit(panel, method=ArellanoBond(windmeijer=False))
     assert _differences(fit, published["values"]).max() <= UNIT
+    se = dict(zip(fit.params.names, fit.params.se))
+    assert gallery.compare(published["standard_errors"], se)["difference"].abs().max() <= UNIT
+    corrected = EQUATION.fit(panel, method=ArellanoBond())  # the default: the same estimates, larger errors
+    assert _differences(corrected, published["values"]).max() <= UNIT
+    assert all(corrected.params.se[:10] > fit.params.se[:10])
     assert fit.stats["hansen_j"] == pytest.approx(published["sargan"], abs=0.05)
     assert fit.stats["instruments"] - fit.stats["k"] == published["sargan_df"]

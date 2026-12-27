@@ -858,7 +858,7 @@ by its SHA-256 in `stata_press.py`) into `~/.cache/pymetrix/replications/stata-p
 
 **In pymetrix.** `ArellanoBond()`: difference GMM with employment instrumented by its own lags from the second on,
 the other regressors instrumenting themselves (the paper treats them as strictly exogenous) and period dummies.
-`two_step=False` for column (a1)."""),
+`two_step=False` for column (a1); `windmeijer=False` for column (a2)'s conventional two-step standard errors."""),
     ("code", SETUP + """
 from pymetrix.estimation import ArellanoBond
 import stata_press
@@ -886,26 +886,33 @@ differenced residuals, is the paper's -0.516.
 
 **Column (a2)**, the two-step estimates:"""),
     ("code", """\
-two_step = eq.fit(panel, method=ArellanoBond())
-compare(pub["two_step"]["values"], two_step.params.as_dict(), 3)"""),
+two_step = eq.fit(panel, method=ArellanoBond(windmeijer=False))
+se2 = dict(zip(two_step.params.names, two_step.params.se))
+pd.concat({"coefficient": compare(pub["two_step"]["values"], two_step.params.as_dict(), 3),
+           "standard error": compare(pub["two_step"]["standard_errors"], se2, 3)}, axis=1)"""),
     ("code", """\
 df = int(two_step.stats["instruments"] - two_step.stats["k"])
 print(f"Sargan (Hansen J): {two_step.stats['hansen_j']:.2f} on {df} degrees of freedom; the paper: "
       f"{pub['two_step']['sargan']} on {pub['two_step']['sargan_df']}")"""),
     ("md", """\
-The coefficients and the Sargan statistic agree as printed, on the same degrees of freedom (41 instruments for 16
-coefficients: once the lags trim the sample to 1979-1984 the differenced period dummies sum to zero, so one of their
-columns is redundant and pymetrix counts the instruments' rank).
+The coefficients, the conventional standard errors and the Sargan statistic agree as printed, on the same degrees of
+freedom (41 instruments for 16 coefficients: once the lags trim the sample to 1979-1984 the differenced period dummies
+sum to zero, so one of their columns is redundant and pymetrix counts the instruments' rank).
 
-**Documented differences.** The two-step standard errors are not the paper's: pymetrix applies Windmeijer's (2005)
-finite-sample correction, which postdates the paper and here makes them 1.4 to 2.9 times as large. The paper
-itself (p. 291) suspects that its two-step standard errors are too small in a sample of this size, which is the bias
-Windmeijer corrects. The two-step m2 is computed with the corrected variance as well, and is not compared:"""),
+**Windmeijer's correction.** The paper itself (p. 291) suspects that its two-step standard errors are too small in a
+sample of this size. Windmeijer (2005) later derived the correction, and pymetrix applies it by default: the same
+estimates, with standard errors 1.4 to 2.9 times the conventional ones here. Use the default for inference;
+`windmeijer=False` is for comparison with results like these.
+
+**Documented difference.** The two-step m2: the paper prints -0.434; pymetrix gives -0.416 with the conventional
+variance and -0.352 with the corrected one. Not compared:"""),
     ("code", """\
-se2 = dict(zip(two_step.params.names, two_step.params.se))
-table = compare(pub["two_step"]["standard_errors"], se2, 3, label="published (uncorrected)")
-table["corrected / published"] = table["pymetrix"] / table["published (uncorrected)"]
-print("two-step m2:", round(two_step.stats["ar2"], 3), "(paper:", pub["two_step"]["m2"], ")")
+corrected = eq.fit(panel, method=ArellanoBond())
+table = pd.DataFrame({"conventional": se2, "Windmeijer-corrected": dict(zip(corrected.params.names, corrected.params.se))})
+table = table.loc[list(pub["two_step"]["standard_errors"])]
+table["ratio"] = table["Windmeijer-corrected"] / table["conventional"]
+print("two-step m2:", round(two_step.stats["ar2"], 3), "conventional,", round(corrected.stats["ar2"], 3),
+      "corrected (paper:", pub["two_step"]["m2"], ")")
 table"""),
 ], network=True)
 
