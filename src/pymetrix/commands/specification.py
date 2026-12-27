@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from ..errors import SpecificationError
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -24,6 +25,7 @@ def _number_or_word(text: str) -> int | str:
     return int(text) if re.fullmatch(r"-?\d+", text) else text.lower()
 
 
+@positional()
 @command(menu="Estimate/Specification sensitivity...")
 @dataclass(frozen=True)
 class SpecificationSensitivity(Command):
@@ -115,7 +117,7 @@ class SpecificationSensitivity(Command):
         if self.windows != "none":
             if self.samples.strip():
                 raise SpecificationError("give spans or windows, not both")
-            out["sample"] = Windows(self.windows, int(self.window), int(self.window_step))
+            out["sample"] = Windows(kind=self.windows, size=int(self.window), step=int(self.window_step))
         elif _items(self.samples, ";"):
             spans = []
             for part in _items(self.samples, ";"):
@@ -143,11 +145,11 @@ class SpecificationSensitivity(Command):
             return EstimateOf(self.variable.strip())
         if self.quantity in ("response at a horizon", "response path"):
             path = self.quantity == "response path"
-            return ResponseAt(self.shock.strip(), self.variable.strip(), None if path else int(self.horizon),
-                              int(self.horizon) if path else None, False, int(self.draws), 0)
+            return ResponseAt(self.shock.strip(), self.variable.strip(), horizon=None if path else int(self.horizon),
+                              periods=int(self.horizon) if path else None, cumulative=False, draws=int(self.draws), seed=0)
         if self.quantity == "long-run effect":
             return LongRunEffect(self.variable.strip(), self.shock.strip())
-        return ForecastAt(self.variable.strip(), self.at.strip(), None, True)
+        return ForecastAt(self.variable.strip(), self.at.strip(), start=None, dynamic=True)
 
     def validate(self, session: Session) -> list[str]:
         if self.fit not in session.objects:

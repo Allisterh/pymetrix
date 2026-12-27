@@ -113,12 +113,12 @@ def test_conditions_on_the_shocks_alone_are_accepted_and_match_the_api(session, 
 
 def test_some_condition_is_still_required(session):
     assert "at least one condition" in ConditionalForecast("var", *SPAN).validate(session)[0]
-    assert ConditionalForecast("var", *SPAN, "y=600", shock_conditions="c=0").validate(session) == []
+    assert ConditionalForecast("var", *SPAN, conditions="y=600", shock_conditions="c=0").validate(session) == []
 
 
 def test_switching_the_bootstrap_to_none_leaves_the_hidden_block_length_out(session, macro, form, monkeypatch):
     _, var, _ = macro
-    dialog = form(session, ConditionalForecast("var", *SPAN, "y=600", bootstrap_kind="block", block_length=5))
+    dialog = form(session, ConditionalForecast("var", *SPAN, conditions="y=600", bootstrap_kind="block", block_length=5))
     dialog.show_advanced(True)
     dialog.editors["bootstrap_kind"].set("none")
     assert not dialog.row_visible("block_length")
@@ -128,21 +128,21 @@ def test_switching_the_bootstrap_to_none_leaves_the_hidden_block_length_out(sess
     assert record.ok and record.command.block_length == 0 and record.command.bootstrap_kind == "none"
     pd.testing.assert_frame_equal(session["conditional"].frame, var.conditional_forecast(session["data"], SPAN, {"y": 600.0}).frame)
     # the command alone (a script, an old step) with an inactive setting: not an error, not used
-    stale = ConditionalForecast("var", *SPAN, "y=600", block_length=5, wild_dist="mammen")
+    stale = ConditionalForecast("var", *SPAN, conditions="y=600", block_length=5, wild_dist="mammen")
     assert stale.validate(session) == [] and stale.to_call(session).arguments["bootstrap"] is None
 
 
 def test_only_the_chosen_kinds_settings_reach_the_bootstrap(session):
-    wild = ConditionalForecast("var", *SPAN, "y=600", bootstrap_kind="wild", wild_dist="mammen", block_length=7,
+    wild = ConditionalForecast("var", *SPAN, conditions="y=600", bootstrap_kind="wild", wild_dist="mammen", block_length=7,
                                block_type="stationary")
     assert decode(wild.to_call(session).arguments["bootstrap"]) == Bootstrap("wild", wild_dist="mammen")
-    residual = ConditionalForecast("var", *SPAN, "y=600", bootstrap_kind="residual", wild_dist="mammen")
+    residual = ConditionalForecast("var", *SPAN, conditions="y=600", bootstrap_kind="residual", wild_dist="mammen")
     assert decode(residual.to_call(session).arguments["bootstrap"]) == Bootstrap("residual")
 
 
 def test_stationary_blocks_match_the_api_and_replay(session, macro, form, monkeypatch, tmp_path):
     _, var, _ = macro
-    dialog = form(session, ConditionalForecast("var", *SPAN, "y=600", seed=3))
+    dialog = form(session, ConditionalForecast("var", *SPAN, conditions="y=600", seed=3))
     dialog.show_advanced(True)
     assert not dialog.row_visible("block_type")
     dialog.editors["bootstrap_kind"].set("block")
@@ -171,7 +171,7 @@ def test_stationary_blocks_match_the_api_and_replay(session, macro, form, monkey
 
 
 def test_a_bayesian_var_hides_the_bootstrap_and_a_var_update_posterior(session, form):
-    dialog = form(session, ConditionalForecast("var", *SPAN, "y=600"))
+    dialog = form(session, ConditionalForecast("var", *SPAN, conditions="y=600"))
     dialog.show_advanced(True)
     assert dialog.row_visible("bootstrap_kind") and not dialog.row_visible("update_posterior")
     dialog.editors["bootstrap_kind"].set("wild")
@@ -183,7 +183,7 @@ def test_a_bayesian_var_hides_the_bootstrap_and_a_var_update_posterior(session, 
 
 def test_a_step_saved_before_the_new_fields_replays_unchanged(session, macro):
     _, var, _ = macro
-    old = ConditionalForecast("var", *SPAN, "y=600", seed=7, bootstrap_kind="block", block_length=4, bootstrap_draws=20)
+    old = ConditionalForecast("var", *SPAN, conditions="y=600", seed=7, bootstrap_kind="block", block_length=4, bootstrap_draws=20)
     assert old.block_type == "moving"
     assert decode(old.to_call(session).arguments["bootstrap"]) == Bootstrap("block", draws=20, block_length=4)
     expected = var.conditional_forecast(session["data"], SPAN, {"y": 600.0}, seed=7, bootstrap=Bootstrap("block", draws=20, block_length=4))

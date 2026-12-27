@@ -11,7 +11,7 @@ inputs and results, while each error is still the built-in kind code expects (``
       CommandError (ValueError)         a dialog step whose fields do not validate
       MigrationError (ValueError)       a saved step that cannot be brought up to the current version
       NotSupportedError (AttributeError)  a generic verb that this kind of result does not have
-      PlannedError (NotImplementedError)  a feature that is planned but not built yet
+      PlannedError (NotImplementedError)  deprecated: pymetrix no longer raises it (removed in 0.2)
       ProjectChangedOnDisk              saving would replace a project file another session saved since
 
     FormulaWarning (UserWarning)        a formula that R, Stata or statsmodels would read differently
@@ -73,7 +73,26 @@ class MigrationError(PyMetrixError, ValueError):
 
 
 class PlannedError(PyMetrixError, NotImplementedError):
-    """A feature that is planned but not built yet."""
+    """Deprecated, to be removed in pymetrix 0.2: a feature that was planned but not built yet. pymetrix no longer
+    raises it (since 0.1.0a30 a request it cannot meet is a ``SpecificationError`` naming what it takes), so code that
+    catches it can stop; code that raises it should raise ``NotImplementedError`` or ``SpecificationError``. Catching
+    it and importing it still work, silently; raising it or subclassing it gives a ``DeprecationWarning``
+    (docs/design/beta-plan.md, decision 17)."""
+
+    _MESSAGE = ("PlannedError is deprecated and will be removed in pymetrix 0.2: pymetrix no longer raises it; raise "
+                "NotImplementedError or SpecificationError instead")
+
+    def __init__(self, *args: object) -> None:
+        import warnings
+
+        warnings.warn(self._MESSAGE, DeprecationWarning, stacklevel=2)
+        super().__init__(*args)
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        import warnings
+
+        warnings.warn(PlannedError._MESSAGE, DeprecationWarning, stacklevel=2)
+        super().__init_subclass__(**kwargs)
 
 
 class ProjectChangedOnDisk(PyMetrixError):

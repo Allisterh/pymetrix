@@ -27,6 +27,7 @@ import pandas as pd
 
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from typing import ClassVar
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -115,6 +116,7 @@ class Constraints:
 
     Build them with ``Constraints.from_identities`` or ``Constraints.from_matrix``; join two sets on the same series
     and periods with ``+``; make rows soft with ``soft``. ``A, b`` are the hard rows, ``H, d, R`` the soft ones."""
+    maturity: ClassVar[str] = "beta"
 
     G: np.ndarray
     g: np.ndarray

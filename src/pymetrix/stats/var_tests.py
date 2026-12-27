@@ -15,6 +15,7 @@ from ..forms import Widget
 from ..var import FittedVAR
 from ..vecm import FittedVECM
 from .base import Test, TestResult, register
+from .._positional import positional
 
 
 def _from_statsmodels(name: str, null: str, res: object) -> TestResult:
@@ -30,6 +31,7 @@ def _names(value: str | Sequence[str]) -> list[str]:
     return list(value)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Granger(Test):
@@ -100,6 +102,7 @@ class Granger(Test):
         )
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class Portmanteau(Test):
@@ -145,6 +148,7 @@ class Portmanteau(Test):
         return TestResult("Portmanteau" + (" (adjusted)" if self.adjusted else ""), self.null, float(stat), df, float(sps.chi2.sf(stat, df)), "chi2")
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class VARNormality(Test):

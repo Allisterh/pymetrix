@@ -44,6 +44,7 @@ from . import _micro
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -222,6 +223,7 @@ def _shock_vector(shocks: Any, industries: list[str]) -> np.ndarray:
     return values
 
 
+@maturity("beta")
 @api("pymetrix:shift_share")
 def shift_share(data: Dataset, outcome: str, treatment: str, shares: Sequence[str], shocks: Any, controls: Sequence[str] = (),
                 weights: str | None = None, shock_clusters: Mapping[str, Any] | None = None,

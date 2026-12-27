@@ -28,8 +28,8 @@ def setup():
 def test_the_filter_and_likelihood_take_the_trend_out(setup):
     nk, plain, trended, with_trend = setup
     sol = nk.solve()
-    a = sol.system(nk.measurement, nk.shock_sd)
-    b = sol.system(with_trend, nk.shock_sd)
+    a = sol.system(nk.measurement, shock_sd=nk.shock_sd)
+    b = sol.system(with_trend, shock_sd=nk.shock_sd)
     assert b.loglike(trended) == pytest.approx(a.loglike(plain), abs=1e-9)
     fa, fb = a.filter(plain).frame, b.filter(trended).frame
     for v in ("y", "pi", "i"):

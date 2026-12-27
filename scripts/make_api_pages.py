@@ -8,7 +8,8 @@ griffe's static analysis. Nothing here is written by hand, so a new public name 
 - **the areas** are the groups of the "Analytical tools" matrix (``GROUPS`` in scripts/make_capabilities.py), and a
   name goes to the area ``make_capabilities.group_of`` gives it, so the API pages and the matrix agree. The names are
   ``pymetrix.__all__``, the settings classes registered by pymetrix and its bundled plugins (the diagnostic tests
-  ``test(...)`` runs), and the ``__all__`` of the extension API's stable modules (``pymetrix.extension.STABLE``). A
+  ``test(...)`` runs), and the ``__all__`` of the public modules (``pymetrix._public.PUBLIC_MODULES``: the extension
+  API's stable modules and the modules users are taught, docs/design/beta-plan.md, section 2). A
   name in no group goes to "Session, records and errors" (``CORE``) when ``pymetrix`` exports it, else to "Extension
   API" (``EXTENSION``). Each page has the classes a user sets up, the functions, the results calls return, then the
   rest (``SECTIONS``, by ``make_capabilities.classify``).
@@ -119,7 +120,7 @@ def core_names() -> dict[str, tuple[object, str]]:
     a stable module's own name is ``module.name`` (``pymetrix.extension.api``)."""
     mc = _capabilities()
     import pymetrix
-    from pymetrix.extension import STABLE
+    from pymetrix._public import PUBLIC_MODULES
     from pymetrix.plugins import registry
 
     out: dict[str, tuple[object, str]] = {n: (getattr(pymetrix, n), "pymetrix") for n in pymetrix.__all__}
@@ -133,7 +134,7 @@ def core_names() -> dict[str, tuple[object, str]]:
             key = name if name not in out else f"{name} ({group.removesuffix('s')})"
             out[key] = (entry.obj, entry.obj.__module__)
             seen.add(id(entry.obj))
-    for module_name in STABLE:
+    for module_name in PUBLIC_MODULES:
         if module_name == "pymetrix":
             continue
         module = importlib.import_module(module_name)
@@ -295,7 +296,14 @@ def plugin_pages() -> list[Page]:
 # ------------------------------------------------------------------ the Markdown
 
 def _directive(entry: Entry) -> str:
-    lines = [f"::: {entry.path}", "    options:", f"      heading: {_yaml_str(entry.heading)}",
+    """The mkdocstrings block of ``entry``. Its heading names its maturity tier when it has one of its own ("VAR —
+    stable"): the API pages are built by static analysis, so the line ``@maturity`` adds to a function's docstring
+    when pymetrix is imported does not reach them."""
+    from pymetrix._maturity import tier_of
+
+    tier = tier_of(entry.obj) if entry.obj is not None and entry.kind in ("class", "function") else ""
+    heading = f"{entry.heading} — {tier}" if tier else entry.heading
+    lines = [f"::: {entry.path}", "    options:", f"      heading: {_yaml_str(heading)}",
              f"      toc_label: {_yaml_str(entry.heading)}"]
     if entry.kind == "module":
         lines.append("      members: false")
@@ -378,7 +386,9 @@ def _intro(page: Page) -> str:
     return (f"The classes and functions of the row \"{page.title}\" of [Analytical tools](../reference/capabilities.md), "
             "with what calls return (the results and their methods: forecasts, impulse responses, tests). Import them "
             "from `pymetrix` (`from pymetrix import ...`) unless a heading names another module. Parameters and return "
-            "types are in each signature; the text says what each does.")
+            "types are in each signature; the text says what each does. A heading names the tier of a class or function "
+            "that has one (stable, beta or experimental: [Stability and versions](../stability.md)); a result takes "
+            "the tier of what made it.")
 
 
 def _topic_title(topic_id: str) -> str:

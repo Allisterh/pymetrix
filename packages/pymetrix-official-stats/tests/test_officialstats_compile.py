@@ -80,7 +80,7 @@ def test_a_weight_set_says_its_periods_and_refuses_bad_weights():
 
 
 def test_compiles_from_quotes_with_imputation_counted():
-    cpi = price_index(PriceIndexSpec(TREE, aggregation="young"), _quotes(), WEIGHTS)
+    cpi = price_index(PriceIndexSpec(TREE, aggregation="young"), prices=_quotes(), weights=WEIGHTS)
     assert isinstance(cpi, PriceIndex) and list(cpi.levels.columns) == ["all", "1", "1.1", "1.2", "2", "2.1"]
     assert cpi.all_items.iloc[0] == pytest.approx(100.0)
     imputed = cpi.imputed()
@@ -95,7 +95,7 @@ def test_compiles_from_quotes_with_imputation_counted():
 
 def test_the_result_never_carries_a_price_or_a_product():
     quotes = _quotes()
-    cpi = price_index(PriceIndexSpec(TREE, aggregation="young"), quotes, WEIGHTS)
+    cpi = price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes, weights=WEIGHTS)
     from pymetrix.codec import encode
 
     texts = [repr(cpi.provenance), json.dumps(encode(cpi.spec)), str(cpi.summary()), repr(cpi),
@@ -108,7 +108,7 @@ def test_the_result_never_carries_a_price_or_a_product():
     assert cpi.provenance.resolved["quotes"] == len(quotes) and cpi.provenance.resolved["products"] == 15
     bad = pd.concat([quotes, quotes.iloc[[0]]])  # a quote given twice: the message counts, it names no product
     with pytest.raises(DataError) as info:
-        price_index(PriceIndexSpec(TREE, aggregation="young"), bad, WEIGHTS)
+        price_index(PriceIndexSpec(TREE, aggregation="young"), prices=bad, weights=WEIGHTS)
     assert "1 prices are given twice" in str(info.value) and SECRET_OUTLET not in str(info.value)
 
 
@@ -117,13 +117,13 @@ def test_a_dataset_of_quotes_gives_the_same_index():
     frame = quotes.assign(period=pd.PeriodIndex(quotes["period"], freq="M"))
     data = Dataset.from_frame(frame, time="period", entity=["aggregate", "product"], freq="M")
     spec = PriceIndexSpec(TREE, aggregation="young")
-    pd.testing.assert_frame_equal(price_index(spec, data, WEIGHTS).levels, price_index(spec, quotes, WEIGHTS).levels)
+    pd.testing.assert_frame_equal(price_index(spec, prices=data, weights=WEIGHTS).levels, price_index(spec, prices=quotes, weights=WEIGHTS).levels)
 
 
 def test_an_unpriced_aggregate_moves_with_the_level_above_or_is_refused():
     quotes = _quotes(missing=False)
     quotes = quotes[~((quotes["aggregate"] == "1.2") & (quotes["period"] == "2026-02"))]
-    cpi = price_index(PriceIndexSpec(TREE, aggregation="young"), quotes, WEIGHTS)
+    cpi = price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes, weights=WEIGHTS)
     assert cpi.imputed().to_dict("records") == [{"aggregate": "1.2", "method": "higher-level", "count": 1}]
     bread = cpi.index("1.1")
     meat = cpi.index("1.2")
@@ -135,9 +135,9 @@ def test_an_unpriced_aggregate_moves_with_the_level_above_or_is_refused():
     assert meat["2026-03"] / meat["2026-01"] == pytest.approx(jevons)
     refuse = PriceIndexSpec(TREE, aggregates=[ElementaryAggregate("1.2", fallback="error")], aggregation="young")
     with pytest.raises(DataError, match=r"elementary aggregate 1.2 has no matched prices in 2026-02"):
-        price_index(refuse, quotes, WEIGHTS)
+        price_index(refuse, prices=quotes, weights=WEIGHTS)
     keep = PriceIndexSpec(TREE, aggregates=[ElementaryAggregate("1.2", fallback="carry-forward")], aggregation="young")
-    kept = price_index(keep, quotes, WEIGHTS).index("1.2")
+    kept = price_index(keep, prices=quotes, weights=WEIGHTS).index("1.2")
     assert kept["2026-02"] == pytest.approx(kept["2026-01"])
 
 
@@ -145,25 +145,25 @@ def test_lowe_needs_price_updated_weights_and_young_refuses_them():
     quotes = _quotes()
     old = WeightSet({"1.1": 30.0, "1.2": 45.0, "2.1": 25.0}, weight_period="2024")
     with pytest.raises(SpecificationError, match="price-update the weights first"):
-        price_index(PriceIndexSpec(TREE, aggregation="lowe"), quotes, old)
+        price_index(PriceIndexSpec(TREE, aggregation="lowe"), prices=quotes, weights=old)
     history = pd.DataFrame({"1.1": [90.0, 100.0], "1.2": [80.0, 100.0], "2.1": [100.0, 100.0]},
                            index=pd.PeriodIndex(["2024-06", "2025-12"], freq="M"))
     updated = old.price_updated(history, to="2025-12")
-    lowe = price_index(PriceIndexSpec(TREE, aggregation="lowe", link_month=12), quotes, updated)
-    young = price_index(PriceIndexSpec(TREE, aggregation="young"), quotes, old)
+    lowe = price_index(PriceIndexSpec(TREE, aggregation="lowe", link_month=12), prices=quotes, weights=updated)
+    young = price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes, weights=old)
     assert lowe.weights_used.at["1.2", "weight"] > young.weights_used.at["1.2", "weight"]  # its price rose most
     with pytest.raises(SpecificationError, match="use 'lowe'"):
-        price_index(PriceIndexSpec(TREE, aggregation="young"), quotes, updated)
+        price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes, weights=updated)
     with pytest.raises(SpecificationError, match="price-updated to 2025-12, but the price reference period is 2026-01"):
-        price_index(PriceIndexSpec(TREE, aggregation="lowe", price_reference="2026-01"), quotes, updated)
+        price_index(PriceIndexSpec(TREE, aggregation="lowe", price_reference="2026-01"), prices=quotes, weights=updated)
 
 
 def test_reference_periods():
     spec = PriceIndexSpec(TREE, aggregation="young", index_reference="2026")
-    cpi = price_index(spec, _quotes(), WEIGHTS)
+    cpi = price_index(spec, prices=_quotes(), weights=WEIGHTS)
     assert cpi.all_items["2026"].mean() == pytest.approx(100.0) and cpi.index("2.1")["2026"].mean() == pytest.approx(100)
     later = PriceIndexSpec(TREE, aggregation="young", price_reference="2026-01")
-    cpi = price_index(later, _quotes(), WeightSet(WEIGHTS.weights, weight_period="2026-01"))
+    cpi = price_index(later, prices=_quotes(), weights=WeightSet(WEIGHTS.weights, weight_period="2026-01"))
     assert str(cpi.periods[0]) == "2026-01" and cpi.all_items.iloc[0] == pytest.approx(100.0)
     assert cpi.provenance.resolved["quotes_before_price_reference"] == 15
 
@@ -177,7 +177,7 @@ def test_the_example_data_compile_under_the_cpi_manual_rules():
                                               ElementaryAggregate("01.1.3", seasonal=True,
                                                                   strata={"urban": 0.6, "rural": 0.4})],
                           aggregation="young", link_month=12, index_reference="2025", rules="cpi-manual-2020")
-    cpi = price_index(spec, example_quotes(), example_weights())
+    cpi = price_index(spec, prices=example_quotes(), weights=example_weights())
     assert cpi.periods.freqstr.startswith("M") and str(cpi.periods[-1]) == "2026-12"
     assert cpi.all_items["2025"].mean() == pytest.approx(100.0)
     methods = set(cpi.imputed()["method"])
@@ -208,14 +208,14 @@ def test_refuses_what_it_cannot_compile():
     with pytest.raises(SpecificationError, match="one of the two"):
         price_index(PriceIndexSpec(TREE), weights=WEIGHTS)
     with pytest.raises(DataError, match="not leaves of the classification"):
-        price_index(PriceIndexSpec(TREE, aggregation="young"), quotes.assign(aggregate="9.9"), WEIGHTS)
+        price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes.assign(aggregate="9.9"), weights=WEIGHTS)
     with pytest.raises(DataError, match="no column price"):
-        price_index(PriceIndexSpec(TREE, aggregation="young"), quotes.drop(columns="price"), WEIGHTS)
+        price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes.drop(columns="price"), weights=WEIGHTS)
     with pytest.raises(DataError, match="have no weight"):
-        price_index(PriceIndexSpec(TREE, aggregation="young"), quotes, WeightSet({"1.1": 1.0}, weight_period="2025-12"))
+        price_index(PriceIndexSpec(TREE, aggregation="young"), prices=quotes, weights=WeightSet({"1.1": 1.0}, weight_period="2025-12"))
     weighted = PriceIndexSpec(TREE, aggregates=[ElementaryAggregate("1.1", formula="laspeyres")], aggregation="young")
     with pytest.raises(DataError, match="a weight column"):
-        price_index(weighted, quotes, WEIGHTS)
+        price_index(weighted, prices=quotes, weights=WEIGHTS)
     with pytest.raises(SpecificationError, match="not leaves of the classification"):
         PriceIndexSpec(TREE, aggregates=[ElementaryAggregate("1")])
 
@@ -227,12 +227,12 @@ def test_periods_given_as_dates_are_refused_not_read_as_seconds():
     quotes = example_quotes()
     quotes = quotes[quotes["period"] >= pd.Period("2025-03", "M")]
     spec = PriceIndexSpec(example_classification(), aggregation="young", link_month=12)
-    assert price_index(spec, quotes, example_weights()).provenance.resolved["price_reference_period"] == "2025-12"
+    assert price_index(spec, prices=quotes, weights=example_weights()).provenance.resolved["price_reference_period"] == "2025-12"
     dated = quotes.assign(period=quotes["period"].dt.to_timestamp())
     with pytest.raises(DataError, match="are dates"):
-        price_index(spec, dated, example_weights())
+        price_index(spec, prices=dated, weights=example_weights())
     with pytest.raises(DataError, match="are dates"):  # an object column of dates too
-        price_index(spec, dated.assign(period=dated["period"].dt.date), example_weights())
+        price_index(spec, prices=dated.assign(period=dated["period"].dt.date), weights=example_weights())
     elementary = pd.DataFrame(1.0, index=pd.date_range("2025-01-01", periods=3, freq="MS"),
                               columns=list(example_classification().leaves))
     with pytest.raises(DataError, match="are dates"):

@@ -31,6 +31,7 @@ import pandas as pd
 from ._api import api, complement, renamed_arguments, renamed_call
 from .errors import SpecificationError
 from .themes import OKABE_ITO, Theme, get_theme
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -42,6 +43,7 @@ __all__ = ["SIZES", "QQ", "Band", "Bars", "Contour", "Ecdf", "Estimates", "Fan",
 PALETTE = OKABE_ITO  # the colours results give their layers; a theme maps them to its own palette
 
 
+# public as pymetrix.extension.described_name (provisional: may change in a minor version)
 def _described_name(name: str, *sources: Any) -> tuple[str, str]:
     """A series' name as a chart shows it, and its units: "Log of GDP (ly)" and "log of currency units" where the
     first of ``sources`` (datasets, or mappings of name to a ``Variable`` or to {"label", "units"}) that describes it
@@ -79,6 +81,7 @@ def _wrapped(text: str, width: int) -> str:
     return "\n".join(textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False)) if len(text) > width else text
 
 
+# public as pymetrix.extension.title_chars (provisional: may change in a minor version)
 def _title_chars(columns: int) -> int:
     """About how many characters of a panel's title fit on a line, with ``columns`` panels across a figure at the
     app's size (about 7.3 inches wide), less the room its value labels take."""
@@ -111,6 +114,7 @@ def _fit_name(name: str, sources: Any, chars: int) -> tuple[str, bool]:
     return f"{_shortened(label, max(chars - len(name) - 3, 8))} ({name})", True
 
 
+# public as pymetrix.extension.fitted_title (provisional: may change in a minor version)
 def _fitted_title(name: str, sources: Any, units: str, chars: int) -> tuple[str, bool]:
     """A panel's title for one series, "Log of GDP (ly), log of currency units", on one line where it fits in ``chars``
     characters; else the name, then its units, each on a line of its own and shortened to fit, so a long label runs
@@ -124,6 +128,7 @@ def _fitted_title(name: str, sources: Any, units: str, chars: int) -> tuple[str,
     return f"{shown},\n{short}", cut or short != units
 
 
+# public as pymetrix.extension.in_full (provisional: may change in a minor version)
 def _in_full(names: Sequence[str], sources: Any, units: bool = True) -> str:
     """A footnote giving in full the series a chart had to shorten: "In full: ly, Real gross domestic product,
     seasonally adjusted (log of billions of chained 2017 dollars); ..." ("" for none)."""
@@ -136,6 +141,7 @@ def _in_full(names: Sequence[str], sources: Any, units: bool = True) -> str:
     return ("In full: " + "; ".join(parts) + ".") if parts else ""
 
 
+# public as pymetrix.extension.figure_notes (provisional: may change in a minor version)
 def _notes(*notes: str) -> str:
     """A figure's footnote from its notes (those given), on lines that fit across the figure."""
     return "\n".join(_wrapped(n, FOOTNOTE_CHARS) for n in notes if n)
@@ -1399,6 +1405,7 @@ _STYLE_TARGETS = ("line", "bars", "band", "set", "ticks", "grid", "spines", "leg
 _HOUSE: tuple[StyleCall, ...] = ()  # the house style: style calls every figure is drawn with first, where they apply
 
 
+@positional(1)
 def set_house_style(style: Any = None, notes: bool = False) -> tuple[StyleCall, ...]:
     """Make a figure's recorded style the house style: every figure drawn from now on starts from it, call by call
     where the call applies (as ``with_style_of``: its series, panels and right-hand axes), and its own calls come
@@ -2199,7 +2206,7 @@ def _shade(ax: Any, spans: tuple[tuple[str, str, str], ...], freq: Any) -> set[s
     labelled = set()
     expanded = []
     for start, end, label in spans:
-        expanded += list(recessions(start[1:], freq)) if start.startswith("@") else [(start, end, label)]
+        expanded += list(recessions(start[1:], freq=freq)) if start.startswith("@") else [(start, end, label)]
     from matplotlib import dates
 
     lo, hi = ax.get_xlim()  # the data's dates: shading outside them is left out, and never widens the axis

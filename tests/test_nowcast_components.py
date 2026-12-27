@@ -322,7 +322,7 @@ def test_dialogs_replay_their_code_and_lead_on(data):
     s = Session()
     s.objects.update(quarterly=q, monthly=m)
     for name, formula in (("c_bridge", "gc ~ gr + gemp"), ("i_bridge", "gi ~ gip + pmi"), ("g_bridge", "gg ~ gemp")):
-        s.run(FitBridge(formula, "quarterly", "monthly", name=name))
+        s.run(FitBridge(formula, "quarterly", high="monthly", name=name))
     fit = FitComponentBridge("gc: c_bridge; gi: i_bridge; gg: g_bridge", "gc: c; gi: i; gg: g", "quarterly", "monthly",
                              aggregation="chained", aggregate="gy", correlation="assumed", common=0.2)
     assert fit.validate(s) == []

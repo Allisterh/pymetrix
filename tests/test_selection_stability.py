@@ -73,7 +73,7 @@ def _check(st, ref: dict) -> None:
 @pytest.mark.parametrize("case", ["lasso", "elastic_net"])
 def test_matches_glmnet_on_the_same_draws(mroz, case):
     method = Lasso() if case == "lasso" else ElasticNet(l1_ratio=0.99)
-    st = selection_stability(Equation(FORMULA), mroz, method, controls=CONTROLS, draws=DRAWS, folds=FOLDS, seed=SEED,
+    st = selection_stability(Equation(FORMULA), mroz, method=method, controls=CONTROLS, draws=DRAWS, folds=FOLDS, seed=SEED,
                              scale_outcome=case == "elastic_net")
     _check(st, REF[case])
     assert 0 < st.frequency.min() < 1  # the selection does vary over the draws
@@ -81,13 +81,13 @@ def test_matches_glmnet_on_the_same_draws(mroz, case):
 
 def test_seeded_reproducible_and_the_same_with_workers(mroz):
     eq = Equation(FORMULA)
-    a = selection_stability(eq, mroz, Lasso(), controls=CONTROLS, draws=12, folds=5, seed=11)
-    b = selection_stability(eq, mroz, Lasso(), controls=CONTROLS, draws=12, folds=5, seed=11, workers=2)
+    a = selection_stability(eq, mroz, method=Lasso(), controls=CONTROLS, draws=12, folds=5, seed=11)
+    b = selection_stability(eq, mroz, method=Lasso(), controls=CONTROLS, draws=12, folds=5, seed=11, workers=2)
     np.testing.assert_allclose(a.coefficients, b.coefficients, rtol=1e-9, atol=1e-9)
     np.testing.assert_allclose(a.adj_r2, b.adj_r2, rtol=0, atol=1e-12)
     assert a.provenance.seed == 11 and a.bootstrap.seed == 11 and a.bootstrap.succeeded == 12
     assert a.provenance.method["stability"]["controls"] == CONTROLS
-    c = selection_stability(eq, mroz, Lasso(), controls=CONTROLS, draws=12, folds=5, seed=12)
+    c = selection_stability(eq, mroz, method=Lasso(), controls=CONTROLS, draws=12, folds=5, seed=12)
     assert not np.array_equal(a.coefficients, c.coefficients)
     assert (a.selected == (a.coefficients != 0)).all() and a.draws_frame().shape == (12, 3 + len(FREE))
 

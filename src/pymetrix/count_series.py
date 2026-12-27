@@ -40,6 +40,7 @@ from pymetrix._lazy import stats as sps
 from ._api import api
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -179,6 +180,7 @@ def _inar_logpmf(y: np.ndarray, alpha: float, lam: float) -> np.ndarray:
     return special.logsumexp(terms, axis=1)
 
 
+@maturity("beta")
 @api("pymetrix:inar")
 def inar(data: Dataset, variable: str, span: Any = None) -> SeriesModel:
     """INAR(1) with Poisson innovations by maximum likelihood, from conditional least squares."""
@@ -213,6 +215,7 @@ def _intensity(y: np.ndarray, omega: float, a: float, b: float) -> np.ndarray:
     return lfilter([1.0], [1.0, -b], x)
 
 
+@maturity("beta")
 @api("pymetrix:poisson_autoregression")
 def poisson_autoregression(data: Dataset, variable: str, feedback: bool = True, span: Any = None) -> SeriesModel:
     """The Poisson autoregression y_t | past ~ Poisson(lambda_t), lambda_t = omega + a y_{t-1} + b lambda_{t-1}
@@ -254,6 +257,7 @@ def _psi(x: np.ndarray, omega: float, a: float, b: float) -> np.ndarray:
     return lfilter([1.0], [1.0, -b], z)
 
 
+@maturity("beta")
 @api("pymetrix:acd")
 def acd(data: Dataset, variable: str, distribution: Literal["exponential", "weibull"] = "exponential", span: Any = None) -> SeriesModel:
     """The ACD(1, 1) of Engle and Russell (1998): x_t = psi_t e_t, psi_t = omega + a x_{t-1} + b psi_{t-1}, with
@@ -313,6 +317,7 @@ def _hazard(x: np.ndarray, omega: float, a: float, b: float, start: float) -> np
     return h
 
 
+@maturity("beta")
 @api("pymetrix:ach")
 def ach(data: Dataset, variable: str, span: Any = None) -> SeriesModel:
     """The autoregressive conditional hazard ACH(1, 1) of the 0/1 event series ``variable`` by maximum likelihood."""

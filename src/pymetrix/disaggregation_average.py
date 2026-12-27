@@ -29,6 +29,8 @@ import pandas as pd
 from ._api import api
 from .errors import NotFoundError, NotSupportedError, PyMetrixError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -84,11 +86,13 @@ def _validation(spec: Any, low: Dataset, high: Dataset, target: str, origins: Se
     return np.array(out)
 
 
+@positional()
 @dataclass(frozen=True, eq=False)
 class DisaggregationAverage:
     """An average of disaggregations (``average_disaggregations``): ``series`` (the weighted average), ``weights`` (by
     specification), ``fits`` (each one, by name), ``validation`` (with validation weights: each specification's
     one-step errors by origin)."""
+    maturity: ClassVar[str] = "beta"
 
     series: pd.Series
     weights: pd.Series
@@ -207,6 +211,7 @@ class DisaggregationAverage:
         return self.summary()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:average_disaggregations")
 def average_disaggregations(specs: Any, low: Dataset, high: Dataset, weights: Any = "equal", *, origins: int | Sequence[Any] | None = None,
                             span: Any = None) -> DisaggregationAverage:
@@ -299,4 +304,4 @@ def average_disaggregations(specs: Any, low: Dataset, high: Dataset, weights: An
                       sample=(str(series.index[0]), str(series.index[-1])), nobs=len(first.low_values), dropped=0,
                       package_version=__version__, data_fingerprint=first.provenance.data_fingerprint if first.provenance else
                       data_fingerprint(low, [target], None))
-    return DisaggregationAverage(series, pd.Series(w, index=names, name="weight"), fits, rule, validation, tuple(notes), prov)
+    return DisaggregationAverage(series, pd.Series(w, index=names, name="weight"), fits, rule=rule, validation=validation, notes=tuple(notes), provenance=prov)

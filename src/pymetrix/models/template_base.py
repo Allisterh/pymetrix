@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from .._api import api
+from .._positional import positional
 from ..errors import SpecificationError
 from ._layer import layer
 from .model import Model
@@ -92,6 +93,7 @@ class Template:
         sol = self.model.linearize(self.steady_state(), shocks=self.shocks).solve()
         return replace(sol, regimes=tuple(self.regimes)) if self.regimes else sol
 
+    @positional(1)
     @api()
     def system(self, measurement: MeasurementMap | None = None, shock_sd: Mapping[str, float] | None = None,
                measurement_sd: Mapping[str, float] | None = None) -> Any:
@@ -100,7 +102,8 @@ class Template:
         m = measurement or self.measurement
         if m is None:
             raise SpecificationError(f"the {self.name} template has no measurement equations; give some")
-        return self.solve().system(m, {**self.shock_sd, **(shock_sd or {})}, measurement_sd, shock_corr=self.shock_corr or None)
+        return self.solve().system(m, shock_sd={**self.shock_sd, **(shock_sd or {})}, measurement_sd=measurement_sd,
+                                   shock_corr=self.shock_corr or None)
 
     @api()
     def identification(self, params: Any = None, lags: int = 4, at: Mapping[str, float] | None = None,
@@ -112,9 +115,10 @@ class Template:
         as ``Model.identification``. An ``Identification``."""
         if regimes is None and span is not None:
             regimes = self.regimes or None
-        return self.model.identification(measurement or self.measurement, params, self.shocks, self.shock_sd, lags, at,
-                                         elasticity, guess=dict(self.guess) or None, growth=self.growth, regimes=regimes, span=span)
+        return self.model.identification(measurement or self.measurement, params=params, shocks=self.shocks,
+                                         shock_sd=self.shock_sd, lags=lags, at=at, elasticity=elasticity, guess=dict(self.guess) or None, growth=self.growth, regimes=regimes, span=span)
 
+    @positional(2)
     @api()
     def estimate(self, data: Any, estimate: Any = None, priors: Mapping[str, Any] | None = None, span: Any = None,
                  measurement: MeasurementMap | None = None, **kw: Any) -> Any:
@@ -142,13 +146,14 @@ class Template:
         """A DSGE-VAR(lambda) with the template's measurement equations, shocks and shock sizes (a ``FittedDSGEVAR``):
         ``Model.dsge_var``; see ``pymetrix.models.dsge_var``."""
         kw.setdefault("shock_corr", dict(self.shock_corr) or None)
-        return self.model.dsge_var(data, measurement or self.measurement, lags, lambda_, lambdas, self.shocks, self.shock_sd,
-                                   estimate, priors, span=span, guess=dict(self.guess) or None, **kw)
+        return self.model.dsge_var(data, measurement or self.measurement, lags=lags, lambda_=lambda_, lambdas=lambdas, shocks=self.shocks, shock_sd=self.shock_sd,
+                                   estimate=estimate, priors=priors, span=span, guess=dict(self.guess) or None, **kw)
 
     def __repr__(self) -> str:
         return f"<Template {self.name}: {len(self.model.endogenous)} equations, shocks {', '.join(self.shocks)}>"
 
 
+# public as pymetrix.extension.regimes_within (provisional: may change in a minor version)
 def _within(regimes: Any, data: Any, span: Any) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
     """The regimes that start by the sample's last period (estimated with), and those after it (for forecasts)."""
     import pandas as pd

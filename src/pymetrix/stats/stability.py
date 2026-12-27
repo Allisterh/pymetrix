@@ -16,6 +16,7 @@ from ..errors import SpecificationError
 from ..estimation import FittedEquation
 from .base import Test, TestResult, register
 from .equation_tests import _ols_parts
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..data import Dataset
@@ -91,6 +92,7 @@ def recursive_table(fit: FittedEquation) -> Dataset:
     return Dataset.from_frame(frame, meta=meta)
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class CUSUM(Test):
@@ -114,6 +116,7 @@ class CUSUM(Test):
                           critical_values={"10%": 0.850, "5%": _CUSUM_5PCT, "1%": 1.143})
 
 
+@positional()
 @register
 @dataclass(frozen=True)
 class CUSUMSQ(Test):

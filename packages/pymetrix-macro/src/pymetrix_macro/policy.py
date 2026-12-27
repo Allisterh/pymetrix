@@ -77,7 +77,7 @@ class OptimalPolicy:
     provenance: Any = field(default=None, repr=False)  # the model, the loss and the method (pymetrix.metadata.Provenance)
 
     def irf(self, periods: int = 20, shock_sd: Mapping[str, float] | None = None) -> Any:
-        return self.solution.irf(periods, shock_sd or self.shock_sd or None)
+        return self.solution.irf(periods, shock_sd=shock_sd or self.shock_sd or None)
 
     def moments(self, lags: int = 4) -> Any:
         return self.solution.moments(self.shock_sd or None, lags)

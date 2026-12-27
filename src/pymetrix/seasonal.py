@@ -40,6 +40,7 @@ from .adapters import statsmodels as statsmodels_adapter
 from .filters import periods_per_year
 from .forms import Widget
 from .plugins import register
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -88,9 +89,11 @@ _STL_DEFAULTS = {"low_pass": None, "seasonal_deg": 1, "trend_deg": 1, "low_pass_
                  "low_pass_jump": 1}  # statsmodels' own: left out of the call (and its record) when unchanged
 
 
+@positional()
 @dataclass(frozen=True)
 class STL:
     """Seasonal-trend decomposition by LOESS (Cleveland et al. 1990), computed by statsmodels."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "STL"
     topics: ClassVar[tuple[str, ...]] = ("seasonal-adjustment",)
@@ -134,10 +137,12 @@ class STL:
         return f"STL(seasonal={self.seasonal}{', robust' if self.robust else ''})"
 
 
+@positional()
 @dataclass(frozen=True)
 class Classical:
     """Classical decomposition: a centred moving-average trend, and the average deviation from it in
     each season. Simple and transparent, but the seasonal pattern cannot change over time."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Classical (moving average)"
     topics: ClassVar[tuple[str, ...]] = ("seasonal-adjustment",)

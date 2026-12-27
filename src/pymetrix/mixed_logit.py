@@ -47,6 +47,8 @@ from . import _choice, _micro
 from ._api import api
 from .errors import PyMetrixError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -540,6 +542,8 @@ def _normalise(theta: np.ndarray, V: np.ndarray, sim: _Sim) -> tuple[np.ndarray,
     return theta * sign, V * np.outer(sign, sign)
 
 
+@maturity("beta")
+@positional(3)
 @api("pymetrix:mixed_logit")
 def mixed_logit(data: Dataset, choice: str, regressors: Sequence[str] = (), random: Mapping[str, str] | None = None,
                 case: str | None = None, alternative: str | None = None, panel: str | None = None, alternative_constants: bool = False,

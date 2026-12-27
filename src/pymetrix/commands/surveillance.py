@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -71,6 +72,7 @@ def _available(session: Session, *names: str) -> set[str]:
     return out
 
 
+@positional()
 @command(menu="Data/Surveillance heatmap...")
 @dataclass(frozen=True)
 class MakeSurveillanceHeatmap(Command):
@@ -219,7 +221,7 @@ class MakeSurveillanceHeatmap(Command):
         better = _names(self.higher_is_better)
         groups = _groups(self.groups)
         return SurveillanceSpec(
-            tuple(names), self.normalise, window=self.window or None,
+            tuple(names), normalise=self.normalise, window=self.window or None,
             reference=_span(self.reference_start, self.reference_end), gap_filter=self.gap_filter,
             higher_is_worse={n: False for n in better} if better else True, thresholds=tuple(_numbers(self.thresholds)),
             groups=groups or None, composite=None if self.composite == "auto" else self.composite, order=self.order,
@@ -246,6 +248,7 @@ class MakeSurveillanceHeatmap(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/K-means clusters...")
 @dataclass(frozen=True)
 class FitKMeans(Command):
@@ -325,6 +328,7 @@ def _cluster_errors(session: Session, data: str, series: str, by: str, ks: list[
     return errors
 
 
+@positional()
 @command(menu="Estimate/Number of clusters (k-means)...")
 @dataclass(frozen=True)
 class ChooseKMeansClusters(Command):

@@ -49,7 +49,7 @@ def _newey_west_lags(n):
                        "use_correction)", what="coefficients and standard errors", tol="1e-8")
 def test_har_is_statsmodels_ols_with_newey_west_errors():
     daily = realized_measures(_intraday(), "r")
-    fit = har(daily, "rv")
+    fit = har(daily, series="rv")
     rv = daily["rv"].to_numpy()
     X = np.column_stack([np.ones(len(rv)), rv, pd.Series(rv).rolling(5).mean(), pd.Series(rv).rolling(22).mean()])[21:-1]
     y = rv[22:]

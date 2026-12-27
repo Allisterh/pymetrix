@@ -35,7 +35,7 @@ def fitted():
 
 def test_the_forecast_is_the_nonlinear_perfect_foresight_solution(fitted):
     _, fit = fitted
-    forecast = fit.forecast(SPAN, RECESSION)
+    forecast = fit.forecast(SPAN, scenario=RECESSION)
     assert forecast.provenance.method["type"] == "piecewise-linear (OccBin)"
     assert forecast.provenance.method["binding"]["policy (max)"]  # the floor binds in the forecast
     history = fit.smoothed.frame[["y", "pi", "i"]]
@@ -49,8 +49,8 @@ def test_the_forecast_is_the_nonlinear_perfect_foresight_solution(fitted):
 def test_the_floor_holds_where_the_linear_forecast_breaks_it(fitted):
     _, fit = fitted
     floor = fit.model.parameters["i_floor"].value
-    constrained = fit.forecast(SPAN, RECESSION)
-    linear = fit.forecast(SPAN, RECESSION, occbin=False)
+    constrained = fit.forecast(SPAN, scenario=RECESSION)
+    linear = fit.forecast(SPAN, scenario=RECESSION, occbin=False)
     assert constrained["i"].loc["2025Q1":].min() >= floor - 1e-10
     assert linear["i"].loc["2025Q1":].min() < floor - 0.05
     assert "y" in constrained.frame.columns and "pi" in constrained.frame.columns  # observed series through the measurement
@@ -60,7 +60,7 @@ def test_a_constraint_that_never_binds_gives_the_linear_forecast(fitted):
     zlb, _ = fitted
     far = templates.new_keynesian(lower_bound=-100.0)
     fit = far.estimate(_data(zlb), ["rho"], measurement=NOISY, occbin=True)
-    constrained, linear = fit.forecast(SPAN, RECESSION), fit.forecast(SPAN, RECESSION, occbin=False)
+    constrained, linear = fit.forecast(SPAN, scenario=RECESSION), fit.forecast(SPAN, scenario=RECESSION, occbin=False)
     np.testing.assert_allclose(constrained.frame.loc["2025Q1":, ["y", "pi", "i"]].to_numpy(),
                                linear.frame.loc["2025Q1":, ["y", "pi", "i"]].to_numpy(), atol=1e-10)
 
@@ -84,13 +84,13 @@ def test_default_follows_the_estimation_and_refusals(fitted):
     assert linear_fit.forecast(SPAN).provenance.method["type"] != "piecewise-linear (OccBin)"
     assert linear_fit.forecast(SPAN, occbin=True).provenance.method["type"] == "piecewise-linear (OccBin)"
     with pytest.raises(ModelError, match="cannot hold the targets"):  # below the floor: the policy shock does nothing there
-        fit.forecast(SPAN, Scenario(hold={"i": {"2025Q1": -1.0}}, free=["ei"]))
+        fit.forecast(SPAN, scenario=Scenario(hold={"i": {"2025Q1": -1.0}}, free=["ei"]))
     with pytest.raises(ModelError, match="fix=, adjust="):
-        fit.forecast(SPAN, Scenario(fix={"i": {"2025Q1": 0.0}}))
+        fit.forecast(SPAN, scenario=Scenario(fix={"i": {"2025Q1": 0.0}}))
     with pytest.raises(SpecificationError, match="tunes"):
         fit.forecast(SPAN, data=_data(zlb), tunes={"y": {"2024Q4": 0.0}})
     with pytest.raises(ModelError, match="all anticipated or all unanticipated"):
-        fit.forecast(SPAN, Scenario(set={"ey": {"2025Q1": -1.0}, "epi": {"2025Q1": 0.5}}, unanticipated=["ey"]))
+        fit.forecast(SPAN, scenario=Scenario(set={"ey": {"2025Q1": -1.0}, "epi": {"2025Q1": 0.5}}, unanticipated=["ey"]))
     with pytest.raises(ModelError, match="the period after the data end"):
         fit.forecast(("2026Q1", "2026Q4"))
 

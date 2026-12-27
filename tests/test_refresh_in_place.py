@@ -29,10 +29,10 @@ def project(tmp_path):
     s = Session()
     s.run(LoadData(str(target), name="aa"))
     s.run(LoadData(str(other), name="zz"))
-    s.run(AddSeriesFrom("aa", "zz", "gdp"))
+    s.run(AddSeriesFrom(data="aa", other="zz", series="gdp"))
     s.run(GenerateSeries("x", "x + 100", data="aa", replace=True, keep_updated=False))
     s.run(GenerateSeries("y", "x*gdp", data="aa", keep_updated=False))
-    s.run(ToWide("aa", "y", name="wide"))
+    s.run(ToWide(data="aa", series="y", name="wide"))
     return s, target, other
 
 

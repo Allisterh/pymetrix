@@ -70,6 +70,8 @@ import pandas as pd
 from ._api import api
 from .errors import NotSupportedError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -77,6 +79,8 @@ if TYPE_CHECKING:
 __all__ = ["LearnerRace", "default_learners", "learner_race"]
 
 
+@maturity("beta")
+@positional()
 def default_learners(seed: int = 0) -> dict[str, Any]:
     """The default field: least squares, the elastic net (penalty by cross-validation), a random forest, boosted trees
     and nearest neighbours, with their own defaults and ``seed``. Needs scikit-learn (the ``[ml]`` extra)."""
@@ -169,7 +173,7 @@ class LearnerRace:
         for name in names:
             if not isinstance(self.fits.get(name), FittedLearner):
                 raise SpecificationError(f"{name!r} is not a machine-learning fit: SHAP values are for learners such as forests and boosted trees")
-            out[name] = shap_values(self.fits[name], data, span) if data is not None else shap_values(self.fits[name])
+            out[name] = shap_values(self.fits[name], data, span=span) if data is not None else shap_values(self.fits[name])
         return out
 
     def summary(self) -> Table:
@@ -221,7 +225,7 @@ class LearnerRace:
         shown = {n: self.backtests[n] for n in dict.fromkeys([self.best, self.benchmark]) if n in self.backtests}
         if self.combination is not None:
             shown["combination"] = self.combination
-        return backtest_figure(shown, self.variable, self.horizon, title=f"Learner race: {self.variable}")
+        return backtest_figure(shown, self.variable, horizon=self.horizon, title=f"Learner race: {self.variable}")
 
     def to_frame(self, view: str | None = None) -> pd.DataFrame:
         if view is not None:
@@ -237,6 +241,7 @@ class LearnerRace:
         return self.summary()._repr_html_()
 
 
+@maturity("beta")
 @api("pymetrix:learner_race")
 def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners: Mapping[str, Any] | None = None, horizon: int = 1,
                  window: int | None = None, benchmark: str | None = None, combine: str = "inverse_mse", min_history: int = 4,
@@ -271,7 +276,7 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     from .estimation import Equation
     from .forecasting import backtest, combine_forecasts, forecast_confidence_set
     if learners is None:
-        learners = default_learners(seed)
+        learners = default_learners(seed=seed)
     learners = dict(learners)
     if len(learners) < 2:
         raise SpecificationError("a race needs at least two learners")
@@ -388,7 +393,7 @@ def learner_race(formula: str, data: Dataset, origins: tuple[Any, Any], learners
     mcs_note = None if mcs else "not requested (mcs=False)"
     if mcs:
         try:
-            set_table = forecast_confidence_set(entries, variable, horizon, loss=_MCS_LOSS[score], alpha=alpha, seed=seed)
+            set_table = forecast_confidence_set(entries, variable, horizon=horizon, loss=_MCS_LOSS[score], alpha=alpha, seed=seed)
             frame = set_table.to_frame() if hasattr(set_table, "to_frame") else None
             if frame is not None:
                 table["MCS p-value"] = frame["MCS p-value"].reindex(table.index).astype(float)

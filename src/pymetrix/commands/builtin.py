@@ -19,13 +19,16 @@ from ..stats import available_tests
 from .._api import complement
 from .registry import Command, MigrationError, Widget, command, existing_series, migration, renamed_fields
 from .session import Session
+from .._positional import positional
 
 
+# public as pymetrix.extension.dialog_names (provisional: may change in a minor version)
 def _names(text: str) -> list[str]:
     """Names typed in a dialog, separated by commas: ``a, b`` -> ["a", "b"] (empty ones dropped)."""
     return [s.strip() for s in text.split(",") if s.strip()]
 
 
+# public as pymetrix.extension.dialog_span (provisional: may change in a minor version)
 def _span(start: str, end: str) -> tuple[str | None, str | None] | None:
     """An empty box means no limit on that side (None), not a period called ""."""
     return (start or None, end or None) if start or end else None
@@ -147,6 +150,7 @@ class _LargeParquet:
         return "large Parquet files"
 
 
+@positional()
 @command(menu="File/Load data...")
 @dataclass(frozen=True)
 class LoadData(Command):
@@ -172,6 +176,7 @@ class LoadData(Command):
     and span rule out; the dataset holds only the rows and columns selected, and projects keep that selection, not the
     whole file. Untick Keep a copy in the project to keep only the file's path and fingerprint instead.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ("large-data",)
 
@@ -275,6 +280,7 @@ class LoadData(Command):
         return self.to_call().to_code()
 
 
+@positional(1)
 @command(menu="File/Load example data...")
 @dataclass(frozen=True)
 class LoadExample(Command):
@@ -286,6 +292,7 @@ class LoadExample(Command):
     ``synth_panel`` have known true effects (2.0, 1.5 and -3.0), so you can check that an estimator recovers them.
     Plugins can add examples of their own; the dataset's notes say where real data come from.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ()
 
@@ -315,6 +322,7 @@ class NewDataset(Command):
     over every period, or only over a sample (its Within fields), as EViews' smpl does before y = ...; the other
     periods are missing in a new series.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("samples",)
 
@@ -349,6 +357,7 @@ class NewDataset(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="File/Open result...")
 @dataclass(frozen=True)
 class OpenResult(Command):
@@ -359,6 +368,7 @@ class OpenResult(Command):
     package version. When a re-run gives different numbers, compare the provenance first: a revised data vintage or a
     different sample is the usual reason.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ()
 
@@ -386,6 +396,7 @@ class OpenResult(Command):
         return f"{self.name} = load_result({self.path!r})"
 
 
+@positional()
 @command(menu="Data/Add results to dataset...")
 @dataclass(frozen=True)
 class AddToDataset(Command):
@@ -397,6 +408,7 @@ class AddToDataset(Command):
     by each window's last period; a dated OccBin path's series (path:, with and without the constraints) by the
     periods from its start.
     """
+    maturity: ClassVar[str] = "beta"
 
     source: Annotated[str, Widget("object", source="FittedEquation,FittedVAR,FittedVECM,FittedStateSpace,FittedPCA,FittedFactorModel,Partitions,RollingFit,OccBinPath,Dataset",
                                   help="a fit, a forecast, principal components, a factor analysis, financial conditions indices, a rolling fit, a dated OccBin path, or another dataset")]
@@ -436,6 +448,7 @@ class AddToDataset(Command):
         return f"{self.data} = {self.data}.with_series({self._name()}={result_code(self.source, self.item)})"
 
 
+@positional()
 @command(menu="Model/Define equation...")
 @dataclass(frozen=True)
 class DefineEquation(Command):
@@ -444,6 +457,7 @@ class DefineEquation(Command):
     Write `~` for a stochastic equation and `=` for an identity. Lags are written `x[-1]`. For an explicit
     (nonlinear) form, name every parameter under Params.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ('model-solution',)
 
@@ -507,6 +521,7 @@ def _message(exc: Exception) -> str:
     return str(exc.args[0]) if exc.args else str(exc)
 
 
+@positional()
 @command(menu="Estimate/Equation...")
 @dataclass(frozen=True)
 class FitEquation(Command):
@@ -716,7 +731,7 @@ class FitEquation(Command):
 
             return Tobit(left=limit(self.censor_left), right=limit(self.censor_right))
         return {"negative binomial": NegativeBinomial, "ordered logit": OrderedLogit, "ordered probit": OrderedProbit,
-                "multinomial logit": Multinomial, "ordered cloglog": OrderedCLogLog}.get(self.family, lambda: ZeroInflatedPoisson(self.inflate.strip()) if
+                "multinomial logit": Multinomial, "ordered cloglog": OrderedCLogLog}.get(self.family, lambda: ZeroInflatedPoisson(inflate=self.inflate.strip()) if
                                                       self.family == "zero-inflated poisson" else None)()
 
     def _equation(self) -> tuple[Equation, str]:
@@ -829,6 +844,7 @@ class BootstrapIntervals(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Test/Correlogram...")
 @dataclass(frozen=True)
 class Correlogram(Command):
@@ -1119,6 +1135,7 @@ class CrossCorrelogram(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Filter...")
 @dataclass(frozen=True)
 class Filter(Command):
@@ -1200,6 +1217,7 @@ class Filter(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # Data → Create derived series… until 0.1.0a30: Data → Calculate series… with Keep updated; kept so steps replay
 @dataclass(frozen=True)
 class DeriveSeries(Command):
@@ -1210,6 +1228,7 @@ class DeriveSeries(Command):
     lags, `log`, `dlog`, `d` and other functions). Its values are fixed only if you freeze it in code
     (`data.freeze("name")`) or take a subset of the dataset.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ("derived-series",)
 
@@ -1240,6 +1259,7 @@ class DeriveSeries(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/ARMA order selection...")
 @dataclass(frozen=True)
 class SelectOrder(Command):
@@ -1255,6 +1275,7 @@ class SelectOrder(Command):
     near-cancelling AR and MA roots. Make a trending series stationary first (difference it, or add a trend series
     under Exogenous series).
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ('maximum-likelihood',)
 
@@ -1283,6 +1304,7 @@ class SelectOrder(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/Rolling or recursive...")
 @dataclass(frozen=True)
 class FitRolling(Command):
@@ -1297,6 +1319,7 @@ class FitRolling(Command):
     window also widens the bands, so apparent movement may be sampling noise. The pseudo out-of-sample forecasts use
     only data up to each window's end, a fairer test of forecasting ability than the in-sample fit.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ('least-squares', 'diagnostic-tests')
     schema_version: ClassVar[int] = 2  # 2: hac_lags empty = automatic, 0 = no lags (0 was automatic)
@@ -1357,6 +1380,7 @@ def _var_spec(variables: str, lags: str, max_lags: int, exog: str, trend: str, b
     return spec, _code(spec).replace("VAR(variables=", "VAR(", 1)
 
 
+@positional()
 @command(menu="Estimate/VAR...")
 @dataclass(frozen=True)
 class FitVAR(Command):
@@ -1529,6 +1553,7 @@ class FitPanelVAR(Command):
     tests the over-identifying instruments; a small p-value questions their validity, and a very large one with many
     instruments may mean too many instruments rather than a good model.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ('var', 'panel-var')
 
@@ -1583,6 +1608,7 @@ class ProxySVARCommand(Command):
     normalises on and with no other. The window shows the shock's impact, its responses with moving-block bootstrap
     bands, and the first-stage F (below 10: a weak instrument).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ('var', 'proxy-svar')
 
@@ -1663,6 +1689,7 @@ class IdentifyStructuralVAR(Command):
     model is just identified and fits the covariance exactly; each further restriction is tested, and a small p-value rejects them.
     Several starts guard against a local maximum: if the estimates change with the seed, add starts.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("var", "structural-var")
 
@@ -1717,6 +1744,7 @@ class FitTVPVAR(Command):
     change in post-war US data was in the volatilities rather than the coefficients; check that a story of changing
     transmission survives other prior scales and a longer chain.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ('var', 'tvp-var')
 
@@ -1746,7 +1774,7 @@ class FitTVPVAR(Command):
         from ..tvpvar import TVPVAR
 
         names = [v.strip() for v in self.variables.split(",") if v.strip()]
-        return make_call("pymetrix:tvp_var.fit", TVPVAR(names, self.lags), output=self.name, recorded_by=self.command_id, data=Ref(self.data),
+        return make_call("pymetrix:tvp_var.fit", TVPVAR(names, lags=self.lags), output=self.name, recorded_by=self.command_id, data=Ref(self.data),
                          draws=self.draws, burn=self.burn, training=self.training, seed=self.seed,
                          **{k: getattr(self, k) for k, d in (("kq", 0.01), ("ks", 0.1), ("kw", 0.01), ("thin", 1)) if getattr(self, k) != d})
 
@@ -1757,6 +1785,7 @@ class FitTVPVAR(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/Factor-augmented VAR...")
 @dataclass(frozen=True)
 class FitFAVAR(Command):
@@ -1766,6 +1795,7 @@ class FitFAVAR(Command):
     last, so a recursive ordering puts policy last). Factors can be a number or Bai and Ng's icp1, icp2 or icp3; lags
     a number or aic, bic, hq or fpe. Slow-moving series (output, prices) purge the factors of the observed variables.
     """
+    maturity: ClassVar[str] = "experimental"
 
     topics: ClassVar[tuple[str, ...]] = ('large-and-switching-vars',)
 
@@ -1808,6 +1838,7 @@ class FitFAVAR(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/Equation lag search...")
 @dataclass(frozen=True)
 class EquationLagSearch(Command):
@@ -1821,6 +1852,7 @@ class EquationLagSearch(Command):
     in the errors and bias the other coefficients when a lagged dependent variable is present. A criterion at its
     minimum at the largest lag tried suggests trying a larger maximum.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ('least-squares',)
 
@@ -1858,6 +1890,7 @@ class EquationLagSearch(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Estimate/VAR lag selection...")
 @dataclass(frozen=True)
 class VARLagOrder(Command):
@@ -1875,6 +1908,7 @@ class VARLagOrder(Command):
     VECM lag selection… did until 0.1.0a30: p lags in a VAR in levels correspond to p - 1 here. Choose the lags
     before the cointegrating rank: Johansen's tests depend on them.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ('var', 'cointegration')
     form_order: ClassVar[tuple[str, ...]] = ("model",)
@@ -2103,6 +2137,7 @@ def _structural_call(session: Session, cmd: Any, method: str, **arguments: Any) 
     return method_call(cls, method, receiver, **output, **arguments)
 
 
+@positional()
 @command(menu="Estimate/Impulse responses...")
 @dataclass(frozen=True)
 class ImpulseResponse(Command):
@@ -2363,6 +2398,7 @@ def _sign_problems(cmd: Any) -> list[str]:
     return []
 
 
+@positional()
 @command(menu="Estimate/Variance decomposition...")
 @dataclass(frozen=True)
 class VarianceDecomposition(Command):
@@ -2508,6 +2544,7 @@ class VarianceDecomposition(Command):
         return f"{self.name} = {target}.fevd({self.periods}{', generalised=True' if self.generalised else ''}{_option_code(self._options())})"
 
 
+@positional()
 @command(menu="Estimate/Historical decomposition...")
 @dataclass(frozen=True)
 class HistoricalDecomposition(Command):
@@ -2546,6 +2583,7 @@ class HistoricalDecomposition(Command):
     coefficient draws by the pairs bootstrap of its entities (whole entities resampled, the panel VAR estimated again
     on each draw), with percentile or Hall's bands.
     """
+    maturity: ClassVar[str] = "stable"
 
     schema_version: ClassVar[int] = 2  # 2: Coverage empty = the model's own default (was 0.95)
     topics: ClassVar[tuple[str, ...]] = ('var', 'structural-var', 'large-and-switching-vars', 'bootstrap-bands')
@@ -2671,6 +2709,7 @@ def _vecm_spec(variables: str, deterministic: str, exog: str, exog_coint: str, s
     return spec, _code(spec).replace("VECM(variables=", "VECM(", 1)
 
 
+@positional()
 @command(menu="Estimate/VECM...")
 @dataclass(frozen=True)
 class FitVECM(Command):
@@ -2751,6 +2790,7 @@ class FitVECM(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)  # Estimate → VECM lag selection… until 0.1.0a30: VAR lag selection…, Model: VECM
 @dataclass(frozen=True)
 class VECMLagOrder(Command):
@@ -2762,6 +2802,7 @@ class VECMLagOrder(Command):
     too few lags leave serial correlation that distorts the tests. BIC tends to pick fewer lags than AIC; check the
     chosen model's residuals.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ('cointegration',)
 
@@ -2792,6 +2833,7 @@ class VECMLagOrder(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Test/Hausman (compare two fits)...")
 @dataclass(frozen=True)
 class Hausman(Command):
@@ -2805,6 +2847,7 @@ class Hausman(Command):
     efficient, which fails with heteroskedastic or clustered errors; then use a robust alternative, such as the
     Mundlak (correlated random effects) approach.
     """
+    maturity: ClassVar[str] = "stable"
 
     topics: ClassVar[tuple[str, ...]] = ('panel-data',)
 
@@ -2839,6 +2882,7 @@ class FitCointegratingRegression(Command):
     leave rows out, and the rows kept are then taken as consecutive periods. The automatic bandwidth is Newey and
     West's (1994), as in arch 9 and R's sandwich.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("cointegration",)
     schema_version: ClassVar[int] = 3  # 2: bandwidth_rule removed (its "legacy" rule left after 0.1.0a20); 3: y became outcome, x became regressors
@@ -2895,6 +2939,7 @@ def _coint_bandwidth_rule(fields: dict[str, Any]) -> dict[str, Any]:  # schema 2
     return fields
 
 
+@positional()
 @command(menu="Test/Johansen cointegration...")
 @dataclass(frozen=True)
 class Johansen(Command):
@@ -3208,6 +3253,7 @@ def _with_data_caution(session: Session, name: str, fit: str, data: str, result:
 _BOOTSTRAPPED = ("residual", "wild", "block", "parametric", "pairs")  # the kinds that bootstrap: their settings show
 
 
+@positional()
 @command(menu="Forecast/Conditional forecast...")
 @dataclass(frozen=True)
 class ConditionalForecast(Command):
@@ -3233,6 +3279,7 @@ class ConditionalForecast(Command):
     settings of the bootstrap kind chosen apply, and those of the model chosen (a Bayesian VAR has no Bootstrap group,
     a least-squares VAR no Update posterior): the others are hidden and not used.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forecast-workflow",)
 
@@ -3472,6 +3519,7 @@ def _simulation_problems(cmd: Any, session: Session, method: str) -> list[str]:
             for k in _simulation(cmd) if k not in taken]
 
 
+@positional()
 @command(menu="Model/Solve model...")
 @dataclass(frozen=True)
 class SolveModel(Command):
@@ -3744,6 +3792,7 @@ def _solve_model_hold(fields: dict[str, Any]) -> dict[str, Any]:  # schema 2: ta
     return fields
 
 
+@positional()
 @command(menu="Model/Forecast from estimated model...", id="pymetrix:forecast_model")
 @dataclass(frozen=True)
 class ForecastModel(Command):
@@ -3758,6 +3807,7 @@ class ForecastModel(Command):
     first; Tunes put judgement on that filtered state (a multivariate filter's potential growth, say), soft with their
     standard deviations, as Kalman filter's do.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("forward-looking-models", "forecast-workflow")
 
@@ -3900,6 +3950,7 @@ def _forecast_model_hold(fields: dict[str, Any]) -> dict[str, Any]:  # schema 2:
     return fields
 
 
+@positional()
 @command(menu="Model/Check model...")
 @dataclass(frozen=True)
 class CheckModel(Command):
@@ -3915,6 +3966,7 @@ class CheckModel(Command):
     solution (often a sign error or a policy rule that responds too strongly), too many means the solution is not
     unique (indeterminacy, e.g. a Taylor rule responding less than one for one to inflation).
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ('model-solution',)
 
@@ -4015,6 +4067,7 @@ def _paths(text: str) -> dict[str, Any]:
     return out
 
 
+# public as pymetrix.extension.dialog_values (provisional: may change in a minor version)
 def _calibration(text: str) -> dict[str, float]:
     """Parameter values typed in a dialog: ``b=0.99, k=0.1`` -> {"b": 0.99, "k": 0.1}; anything else refused."""
     args, kw = parse_options(text)
@@ -4023,6 +4076,7 @@ def _calibration(text: str) -> dict[str, float]:
     return {k: float(v) for k, v in kw.items()}
 
 
+# public as pymetrix.extension.dialog_model_fields (provisional: may change in a minor version)
 def _model_fields(equations: str, params: str, over: str = "", links: str = "") -> Any:
     """The model a dialog solves, checks or calibrates, naming its equations: ``Model([fc, fi], params=...)``; with
     ``over``, solved for each entity of a panel, and with ``links``, jointly."""
@@ -4036,6 +4090,7 @@ def _model_fields(equations: str, params: str, over: str = "", links: str = "") 
     return Fields(Model, fields)
 
 
+# public as pymetrix.extension.dialog_assignments (provisional: may change in a minor version)
 def _assignments(text: str) -> dict[str, str]:
     """``growth = 400*dlog(gdp); infl = 400*dlog(cpi)``: names and expressions, separated by semicolons."""
     out = {}
@@ -4063,6 +4118,7 @@ def _links(text: str) -> tuple[Any, ...]:
     return tuple(out)
 
 
+# public as pymetrix.extension.dialog_regime_problems (provisional: may change in a minor version)
 def _regime_problems(text: str) -> list[str]:
     """What is wrong with regimes typed as text (``2009Q1: phi_pi=1.2; 2025Q1..2026Q4: rho=1``), if anything."""
     from ..errors import PluginUnavailable
@@ -4081,6 +4137,7 @@ def _regime_problems(text: str) -> list[str]:
     return []
 
 
+# public as pymetrix.extension.dialog_bounds (provisional: may change in a minor version)
 def _bounds(text: str) -> dict[str, tuple[float, float]]:
     """``kappa=(0.01, 5); rho=(0, 0.99)`` -> {"kappa": (0.01, 5.0), "rho": (0.0, 0.99)}."""
     import re
@@ -4098,6 +4155,7 @@ def _bounds(text: str) -> dict[str, tuple[float, float]]:
     return out
 
 
+# public as pymetrix.extension.dialog_prior_specs (provisional: may change in a minor version)
 def _prior_specs(text: str) -> dict[str, tuple[str, list[float]]]:
     """Priors typed in a dialog, as (distribution, arguments) by parameter (``pymetrix.estimation.priors.specs``)."""
     from ..estimation.priors import specs
@@ -4105,6 +4163,7 @@ def _prior_specs(text: str) -> dict[str, tuple[str, list[float]]]:
     return specs(text)
 
 
+# public as pymetrix.extension.dialog_priors (provisional: may change in a minor version)
 def _priors(text: str) -> dict[str, Any]:
     """Priors typed in a dialog, as prior objects by parameter (``pymetrix.estimation.priors.parse``)."""
     from ..estimation.priors import parse
@@ -4115,6 +4174,7 @@ def _priors(text: str) -> dict[str, Any]:
 _parse_options = parse_options
 
 
+@positional()
 @command(menu="Test/Run test...")
 @dataclass(frozen=True)
 class RunTest(Command):
@@ -4122,6 +4182,7 @@ class RunTest(Command):
 
     The list shows only tests that apply to the chosen object; the test's settings appear below it.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ('diagnostic-tests', 'unit-roots')
     schema_version: ClassVar[int] = 2  # 2: target became source

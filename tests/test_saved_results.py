@@ -101,7 +101,7 @@ def test_open_result_is_a_step_and_projects_keep_the_file(objects, tmp_path):
 
     path = save_result(objects["FittedEquation"], tmp_path / "cons")
     session = Session()
-    session.run(OpenResult(str(path), "theirs"))
+    session.run(OpenResult(str(path), name="theirs"))
     assert isinstance(session["theirs"], SavedResult) and session.history[-1].code == f"theirs = load_result({str(path)!r})"
     project = save_project(session, tmp_path / "project")
     path.unlink()  # the project opens without the file, and without being trusted (it holds no code)

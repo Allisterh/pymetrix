@@ -47,7 +47,7 @@ def test_surveillance_heatmap_dialog_records_its_call(tmp_path):
     check_project(s, cmd, tmp_path)  # run, saved, reopened: the same heatmap and script
     hm = s.objects["hm"]
     data = s.objects["data"]
-    direct = surveillance_heatmap(data, ["gip", "gr", "pmi", "unemp"], "pctrank", window=36,
+    direct = surveillance_heatmap(data, ["gip", "gr", "pmi", "unemp"], normalise="pctrank", window=36,
                                   higher_is_worse={"gip": False, "gr": False, "pmi": False},
                                   groups={"activity": ["gip", "gr", "pmi"], "labour": ["unemp"]}, order="cluster",
                                   thresholds=(10, 25, 75, 90), last=24, regimes=kmeans(data, ["gip", "gr", "pmi", "unemp"], k=3),
@@ -82,7 +82,7 @@ def test_mixed_frequency_and_regime_series_in_the_dialog(tmp_path):
                                   name="hm")
     assert cmd.validate(s) == []
     s.run(cmd)
-    direct = surveillance_heatmap([s.objects["data"], q], ["gip", "gy"], "zscore", window=24, fill="once", regimes="recession")
+    direct = surveillance_heatmap([s.objects["data"], q], ["gip", "gy"], normalise="zscore", window=24, fill="once", regimes="recession")
     pd.testing.assert_frame_equal(s.objects["hm"].values, direct.values)
     assert list(s.objects["hm"].bands.index) == ["recession"]
     assert "calendar" not in cmd.to_code()  # written only when set
@@ -105,7 +105,7 @@ def test_a_release_calendar_in_the_dialog(tmp_path):
     assert cmd.validate(s) == []
     s.run(cmd)
     assert "calendar=releases" in cmd.to_code()
-    direct = surveillance_heatmap([s.objects["data"], q], ["gip", "gy"], "level", fill="latest", calendar=s.objects["releases"])
+    direct = surveillance_heatmap([s.objects["data"], q], ["gip", "gy"], normalise="level", fill="latest", calendar=s.objects["releases"])
     pd.testing.assert_frame_equal(s.objects["hm"].raw, direct.raw)
     assert s.objects["hm"].raw.loc["gy", pd.Period("2016-05", "M")] == q.frame["gy"].loc["2016Q1"]
     pd.testing.assert_frame_equal(_replayed(s, "hm").raw, direct.raw)

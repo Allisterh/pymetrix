@@ -150,6 +150,7 @@ class FitStaggeredDiD(_Call):
     change. The earliest and latest periods shown only limit the event times displayed: the effects are estimated on
     the full specification either way.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("staggered-did",)
     call_id: ClassVar[str] = "pymetrix:staggered_did"
@@ -202,6 +203,7 @@ class BaconDecompose(_Call):
     It shows how much of the estimate comes from comparing later adopters with units already treated, which misleads
     when effects grow over time.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("staggered-did",)
     call_id: ClassVar[str] = "pymetrix:bacon_decomposition"
@@ -229,6 +231,7 @@ class RegressionDiscontinuity(_Call):
     intervals at a cross-validated bandwidth can be too narrow. The plot shows binned means either side of the cutoff
     with the local linear fits.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     call_id: ClassVar[str] = "pymetrix:rdd"
@@ -257,6 +260,7 @@ class PropensityWeighting(_Call):
     the propensity score is right; AIPW adds linear regressions of the outcome on the covariates and is consistent if
     either model is right. The bootstrap re-estimates the propensity score in each replication.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     call_id: ClassVar[str] = "pymetrix:treatment_effect"
@@ -293,6 +297,7 @@ class FitSyntheticDiD(_Call):
     two treated units; with one, the placebo method reassigns treatment at random among the controls, which needs more
     controls than treated units and assumes the controls' errors resemble the treated ones'.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     call_id: ClassVar[str] = "pymetrix:synthetic_did"
@@ -325,6 +330,7 @@ class FitSyntheticControl(_Call):
     treated unit's rank in the ratio of post- to pre-treatment RMSPE; with few donors the smallest attainable p-value
     is large. The lower plot shows the treated unit's gap against the placebo gaps.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = _TOPICS
     call_id: ClassVar[str] = "pymetrix:synthetic_control"

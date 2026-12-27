@@ -68,7 +68,7 @@ def test_gaussian_copula_portfolio_var_is_the_normal_var():
     data = Dataset.from_frame(pd.DataFrame(r, columns=["a", "b"], index=pd.period_range("2000-01-01", periods=3000, freq="D", name="time")))
     fit = copula(data, ["a", "b"], family="gaussian")
     w = np.array([0.6, 0.4])
-    got = fit.portfolio_var(w, 0.99, n=400_000, margins="normal")
+    got = fit.portfolio_var(w, level=0.99, n=400_000, margins="normal")
     m, s = r.mean(axis=0), r.std(axis=0, ddof=1)
     Rz = fit.params["R"]
     S = np.outer(s, s) * Rz

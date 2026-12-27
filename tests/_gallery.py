@@ -392,7 +392,7 @@ def _targeted():
     from pymetrix import TargetedPredictors
 
     monthly, quarterly = _monthly_quarterly()
-    return TargetedPredictors("gy", ("gr", "pmi"), threshold=0.0, model="bridge").fit(quarterly.select(span=("2010Q1", "2018Q4")), monthly)
+    return TargetedPredictors("gy", candidates=("gr", "pmi"), threshold=0.0, model="bridge").fit(quarterly.select(span=("2010Q1", "2018Q4")), monthly)
 
 
 def _mfbvar():
@@ -624,10 +624,10 @@ BUILDERS: dict[str, Callable[[], Any]] = {
     "VolatilitySmile": lambda: __import__("pymetrix").implied_volatility(_quotes(), "price", "strike", "expiry", spot=100, rate=0.02),
     "YieldCurve": lambda: __import__("pymetrix").yield_curve(_yields(), ["m3", "y1", "y2", "y5", "y10", "y30"], [0.25, 1, 2, 5, 10, 30]),
     "RiskContributions": lambda: __import__("pymetrix").risk_contributions(_two_returns(), ["x", "y"], [0.6, 0.4]),
-    "BlackLittermanPosterior": lambda: __import__("pymetrix").black_litterman(_two_returns().cov(["x", "y"]), [0.6, 0.4], [[1, -1]], [0.0002]),
+    "BlackLittermanPosterior": lambda: __import__("pymetrix").black_litterman(_two_returns().cov(["x", "y"]), [0.6, 0.4], views=[[1, -1]], q=[0.0002]),
     "AbnormalReturns": lambda: __import__("pymetrix").abnormal_returns(_two_returns(), {"x": ["2001-09-11", "2001-12-03"]}, market="y",
                                                                       estimation=(-200, -11)),
-    "FittedHAR": lambda: __import__("pymetrix").har(__import__("pymetrix").realized_measures(_intraday(), "r"), "rv"),
+    "FittedHAR": lambda: __import__("pymetrix").har(__import__("pymetrix").realized_measures(_intraday(), "r"), series="rv"),
     "StrategyBacktest": lambda: __import__("pymetrix").backtest_strategy(_two_returns(), ["x", "y"], window=100, rebalance=20),
     # 20 iterations: a third of the time of 50; the windows show the fit, converged or not
     "FittedDNS": lambda: __import__("pymetrix").dynamic_nelson_siegel(_yields(), ["m3", "y1", "y2", "y5", "y10", "y30"], [0.25, 1, 2, 5, 10, 30],

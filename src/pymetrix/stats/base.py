@@ -12,6 +12,7 @@ from ..output import Table
 
 @dataclass(frozen=True, eq=False)
 class TestResult:
+    maturity: ClassVar[str] = "stable"
     __test__ = False  # not a pytest test class
 
     name: str

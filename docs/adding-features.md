@@ -91,6 +91,9 @@ Fixed choices keep pymetrix's short codes (`n`, `c`, `ct` for trends; `classic`,
 Rules:
 
 - Use `@dataclass(frozen=True)`.
+- In pymetrix itself, put `@positional()` (from `pymetrix._positional`) above it: the class takes its fields without
+  a default by position and warns for the rest, which are keyword-only from 0.2 (tests/test_keyword_arguments.py
+  checks every settings class has it). Give a new field of an existing class `field(kw_only=True)`, after the others.
 - Use field types that can be serialized and shown in forms.
 - Give every visible field one-line help.
 - Use pymetrix vocabulary where possible: `cov`, `lags`, `trend`, `span`, `where`, `dist`, `seed`, `alpha`, `method`.

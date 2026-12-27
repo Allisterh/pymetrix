@@ -97,8 +97,8 @@ def test_regimes_equal_to_the_base_and_no_correlations_change_nothing():
 
     zlb = templates.new_keynesian(lower_bound=2.0)
     data = _occbin_data(zlb, 60, 2, [])
-    a = occbin_filter(zlb, data, NOISY)
-    b = occbin_filter(zlb, data, NOISY, regimes=[Regime("1990Q1", {"phi_pi": 1.5})], shock_corr={("ey", "epi"): 0.0})
+    a = occbin_filter(zlb, data, measurement=NOISY)
+    b = occbin_filter(zlb, data, measurement=NOISY, regimes=[Regime("1990Q1", {"phi_pi": 1.5})], shock_corr={("ey", "epi"): 0.0})
     assert a.loglike == b.loglike
     assert np.array_equal(a.smoothed.frame.to_numpy(), b.smoothed.frame.to_numpy())
     da, db = a.decompose(), b.decompose()
@@ -178,9 +178,9 @@ def test_the_solve_dialog_takes_regimes_with_perfect_foresight():
     from pymetrix.commands.builtin import DefineEquation, SolveModel
 
     s = Session()
-    s.run(DefineEquation("y ~ y[+1] - s*(i - pi[+1]) + ey", "s", name="eq_is"))
-    s.run(DefineEquation("pi ~ b*pi[+1] + k*y + epi", "b, k", name="eq_pc"))
-    s.run(DefineEquation("i ~ r*i[-1] + (1-r)*(phi*pi + 0.5*y) + ei", "r, phi", name="eq_tr"))
+    s.run(DefineEquation("y ~ y[+1] - s*(i - pi[+1]) + ey", params="s", name="eq_is"))
+    s.run(DefineEquation("pi ~ b*pi[+1] + k*y + epi", params="b, k", name="eq_pc"))
+    s.run(DefineEquation("i ~ r*i[-1] + (1-r)*(phi*pi + 0.5*y) + ei", params="r, phi", name="eq_tr"))
     s.objects["data"] = _pf_data(_quarters(80), {})
     cmd = SolveModel("eq_is, eq_pc, eq_tr", "2000Q2", "2019Q4", solver="perfect_foresight", solver_settings="terminal='steady_state'",
                      params="s=1, b=0.99, k=0.1, r=0.8, phi=1.5", regimes="2001Q1..2001Q4: r=1, phi=0; 2003Q1: phi=2")
@@ -273,8 +273,8 @@ def test_the_occbin_filter_with_correlations_is_the_linear_filter_when_nothing_b
     zlb = templates.new_keynesian(lower_bound=2.0)
     data = _occbin_data(zlb, 80, 3, [])
     far = templates.new_keynesian(lower_bound=-100.0)
-    result = occbin_filter(far, data, NOISY, shock_corr=CORR)
-    system = far.solve().system(NOISY, far.shock_sd, shock_corr=CORR)
+    result = occbin_filter(far, data, measurement=NOISY, shock_corr=CORR)
+    system = far.solve().system(NOISY, shock_sd=far.shock_sd, shock_corr=CORR)
     assert not result.binding.to_numpy().any()
     assert abs(result.loglike - system.loglike(data)) < 1e-8
     linear = system.filter(data).frame
@@ -352,7 +352,7 @@ def test_the_occbin_filter_with_regimes_and_correlations_is_statsmodels_given_th
     regimes = [Regime(str(idx[30]), {"phi_pi": 2.0}, name="hawk"), Regime(str(idx[60]), {"i_floor": -0.4}, name="lower")]
     pw = _Piecewise(zlb.model, SH, {}, 40, regimes=regimes, first=idx[0], freq=idx.freq, length=n)
     pw.tie = True
-    system = pw.solution.system(NOISY, zlb.shock_sd, shock_corr=CORR)
+    system = pw.solution.system(NOISY, shock_sd=zlb.shock_sd, shock_corr=CORR)
     assert np.any(system.Q - np.diag(np.diag(system.Q)))
     y, _ = system.observations(data)
     run = piecewise_filter(pw, system, y)
@@ -379,12 +379,12 @@ def test_the_occbin_filter_with_regimes_and_correlations_is_statsmodels_given_th
     assert abs(kf.loglike() - run["loglike"]) < 1e-8
     assert np.max(np.abs(kf.filter().filtered_state.T - run["a_filt"])) < 1e-8
     # the public filter gives the same, and its decompositions add up to the smoothed path
-    result = occbin_filter(zlb, data, NOISY, regimes=regimes, shock_corr=CORR)
+    result = occbin_filter(zlb, data, measurement=NOISY, regimes=regimes, shock_corr=CORR)
     assert result.loglike == run["loglike"]
     for d in (result.decompose(), result.decompose(orthogonal=False)):
         assert np.max(np.abs(d.residual.to_numpy())) < 1e-10
     assert np.max(np.abs(result.decompose().contributions["i"]["binding constraints"].to_numpy())) > 1e-3
-    iterated = occbin_filter(zlb, data, NOISY, regimes=regimes, shock_corr=CORR, smoother="iterated")
+    iterated = occbin_filter(zlb, data, measurement=NOISY, regimes=regimes, shock_corr=CORR, smoother="iterated")
     assert np.max(np.abs(iterated.decompose().residual.to_numpy())) < 1e-10
 
 
@@ -484,7 +484,7 @@ def test_posterior_forecasts_with_regimes_are_each_draws_regime_forecast(regime_
     for values, path in zip(post._subsample(4), sims.values):
         template = templates.new_keynesian(phi_pi=values["phi_pi"])
         regimes = [Regime("2010Q1", {"phi_pi": values["phi_pi@post"]}, name="post")]
-        state = regime_filter(template, data, regimes).smoothed
+        state = regime_filter(template, data, regimes=regimes).smoothed
         again = template.solve().solve(state, span, regimes=[*regimes, Regime("2020Q2", {"rho": 1.0, "phi_pi": 0.0}, end="2020Q3")])
         report = template.measurement.report(again, data).frame
         for j, name in enumerate(sims.names):

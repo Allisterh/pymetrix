@@ -202,13 +202,7 @@ class HelpPage:
         return "\n".join(out).strip() + "\n"
 
 
-MATURITY = {
-    "stable": "checked against an independent implementation and on the main, well-used path",
-    "beta": "validated in tests, little use so far",
-    "experimental": "working but thinly checked, likely to change",
-}
-"""The maturity tiers a class may declare (``maturity: ClassVar[str]``), with what each means; docs/features.md
-defines them."""
+from ._maturity import MATURITY, tier_of  # noqa: E402  (the tiers and what each means; pymetrix._maturity)
 
 
 
@@ -278,7 +272,7 @@ def help_page(obj: Any) -> HelpPage:
         mapping=spec.describe() if (spec := getattr(cls, "adapter_spec", None)) is not None else "",
         example=inspect.cleandoc(getattr(cls, "example", "") or ""),
         results=tuple(getattr(cls, "results", ()) or ()),
-        maturity=getattr(cls, "maturity", "") or "",
+        maturity=tier_of(cls),
         menu=menu_path(cls) if entry and entry.group == "commands" else "",
     )
 

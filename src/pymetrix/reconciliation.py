@@ -34,6 +34,8 @@ from ._api import api
 from .aggregation import conversion_matrix
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .constraints import Constraints
@@ -51,6 +53,8 @@ def _names(value: str | Sequence[str]) -> list[str]:
     return [str(v) for v in value]
 
 
+@maturity("beta")
+@positional(4)
 @api("pymetrix:reconcile", positional=("components", "total"))
 def reconcile(data: Dataset, components: str | Sequence[str] | None = None, total: str | None = None, low: Dataset | None = None, *,
               constraints: Constraints | None = None, covariance: Any = None, fixed: str | Sequence[str] = (),
@@ -210,6 +214,7 @@ def reconcile(data: Dataset, components: str | Sequence[str] | None = None, tota
                           info.multipliers, info.smoothness, info.unbounded)
 
 
+@maturity("beta")
 @api("pymetrix:shrinkage_covariance")
 def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, float]:
     """The covariance of ``errors`` (observations by series: an array or DataFrame) shrunk towards its diagonal, as
@@ -254,6 +259,7 @@ def shrinkage_covariance(errors: Any, *, centred: bool = False) -> tuple[Any, fl
     return out, lam
 
 
+@maturity("beta")
 @api("pymetrix:reconcile_paths", positional=("constraints",))
 def reconcile_paths(paths: Any, constraints: Constraints, *, method: ReconcileMethod = "weighted", covariance: Any = None,
                     fixed: str | Sequence[str] = (), weights: Mapping[str, float] | None = None, bounds: Any = None,
