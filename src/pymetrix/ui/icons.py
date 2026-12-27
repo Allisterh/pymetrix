@@ -60,7 +60,7 @@ _GROUPS = {
     "model": ("Model", "Template", "DynareModel", "ModelSystem", "FittedModel", "Solution", "LinearSolution", "LinearModel",
               "SecondOrderSolution", "ThirdOrderSolution", "PanelSolution", "StateSpace", "StateSpaceSystem", "FittedStateSpace", "Decomposition",
               "SweepResult", "Scenario", "ScenarioSet", "ParticleFilter", "OptimalPolicy", "OSRResult", "OptimalControl", "PolicyRules",
-              "Posterior", "Identification", "OccBinPath", "ModelCheck", "Translation", "EViewsXmlModel", "SteadyState",
+              "Posterior", "Identification", "OccBinPath", "ModelCheck", "ModelPlan", "Translation", "EViewsXmlModel", "SteadyState",
               "Calibration", "MonteCarloResult",
               "HASteadyState", "HALinear", "HADecomposition", "HATransition",  # the heterogeneous-agent plugin's (pymetrix-ha)
               "DebtPath", "StressTestResult", "CyclicalAdjustment",  # the fiscal plugin's (pymetrix-fiscal)
