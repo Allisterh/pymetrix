@@ -35,7 +35,7 @@ from typing import Any
 from .errors import NotFoundError, PluginUnavailable
 from ._version import __version__
 
-API = "1.23"  # 1.1 (additive): the app's workspaces, menus and panels; results' stage and next steps; 1.2: report templates, example datasets;
+API = "1.24"  # 1.1 (additive): the app's workspaces, menus and panels; results' stage and next steps; 1.2: report templates, example datasets;
 # 1.3: session observers (pymetrix.commands.events) and project attachments; 1.4: migration, call_migration and
 # renamed_arguments, for renaming a call's arguments or a dialog's fields; 1.5: who acted (SessionEvent.actor, Actor); 1.6: report notes
 # (ReportNote: a line per reported result, under the plugin's heading); 1.7 (additive): AppInterface.open_demo(name), a panel
@@ -75,6 +75,12 @@ API = "1.23"  # 1.1 (additive): the app's workspaces, menus and panels; results'
 # and conversion_for, the conversion a target's measure implies.
 # 1.23 (additive): register_writing_call(call_id, destination): a plugin's call that writes a file is held when a
 # project opens, as the core's exports are (calls.WRITING_CALLS).
+# 1.24 (additive): maturity, the decorator that gives a function or recorded call its tier (stable, beta or experimental),
+# as a class declares its own with ``maturity: ClassVar[str]`` (docs/design/beta-plan.md, decision 5); Provenance.maturity,
+# the tier of the code that made a result, written by recorded calls; positional, the decorator that gives a function
+# the arguments it takes by position (the rest warn, keyword-only from 0.2), which recorded calls check by themselves;
+# SUPPORTED and PROVISIONAL, which split the names: a supported one only gains within major 1, a provisional one (a
+# core feature's internals, for one first-party plugin) may change in a minor version of pymetrix.
 # A plugin that needs a newer minor version than this pymetrix's says so in PluginInfo.api, and is
 # shown as unavailable (with the upgrade to make) and not loaded, when its module imports
 SUPPORTED_APIS = ("1",)  # the current major version and, once there is one, the previous

@@ -22,7 +22,7 @@ from typing import Any
 from ..errors import PluginUnavailable
 from ..plugins import registry
 
-__all__ = ["GROUP", "MODULES", "ModelLayer", "layer"]
+__all__ = ["GROUP", "MODULES", "ModelLayer", "layer", "provider"]
 
 GROUP = "model_layer"
 # the layer's modules the engine asks for, by name (each a module of the registered package)
@@ -30,6 +30,7 @@ MODULES = ("bayes", "calibrate", "dsge_var", "dynare", "estimation", "iris", "li
            "regimes", "source", "third_order")
 
 
+# public as pymetrix.extension.ModelLayer (provisional: may change in a minor version)
 @dataclass(frozen=True)
 class ModelLayer:
     """Where the DSGE layer's modules are: ``package`` holds ``linear``, ``regimes``, ``estimation``... by those names."""
@@ -57,3 +58,14 @@ def layer(module: str, *names: str) -> Any:
         return found
     values = tuple(getattr(found, n) for n in names)
     return values[0] if len(values) == 1 else values
+
+
+def provider() -> dict[str, str] | None:
+    """The plugin that registered the DSGE layer ``layer`` uses (the latest usable registration): ``{"name":
+    "pymetrix-macro", "version": "0.1.0"}``; None when none is usable. A solution the layer computed records it in
+    ``Provenance.backend``, beside pymetrix's own ``package_version``."""
+    usable = [e for e in registry(GROUP).entries() if e.available]
+    if not usable:
+        return None
+    plugin = usable[-1].plugin
+    return {"name": str(plugin.name), "version": str(plugin.version or "")}

@@ -36,6 +36,7 @@ from ._api import api, renamed_arguments, renamed_call
 from ._calendar import calendar_trend, put_on_calendar
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -125,6 +126,7 @@ def _mg_summary(B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return mean, D.T @ D / (N * (N - 1))
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
 @api("pymetrix:mean_group", version=2)
 def mean_group(data: Dataset, outcome: str, regressors: Sequence[str], trend: bool = False) -> PanelMeanGroup:
@@ -150,6 +152,7 @@ def mean_group(data: Dataset, outcome: str, regressors: Sequence[str], trend: bo
     return PanelMeanGroup("mg", outcome, names, mean, cov, pd.DataFrame(B, index=index, columns=list(names)), n, prov)
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
 @api("pymetrix:cce", version=2)
 def cce(data: Dataset, outcome: str, regressors: Sequence[str], pooled: bool = False) -> PanelMeanGroup:
@@ -323,6 +326,7 @@ class PooledMeanGroup:
         return f"<PooledMeanGroup {self.y_name}: long run {dict(zip(self.x_names, np.round(self.theta, 4)))}>"
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
 @api("pymetrix:pooled_mean_group", version=2)
 def pooled_mean_group(data: Dataset, outcome: str, regressors: Sequence[str], lags: int = 1) -> PooledMeanGroup:

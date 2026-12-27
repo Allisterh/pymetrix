@@ -269,6 +269,9 @@ can be fetched from NIST.
 | Soft filter tunes | a tiny standard deviation pins the smoothed value; a large one barely moves it; none or 0 gives the exact result unchanged; met more closely as the standard deviation shrinks | 1e-8; 1e-5; identical |
 | Smoothed shocks (`filter(shocks=True)`), both engines | x(t) - P x(t-1) = Q e(t) on the smoothed path; the smoothed states of the same model with the shocks carried as states (e(0) included); the native disturbance smoother's identity R eta(t) = a(t+1) - c - T a(t) | 1e-12; 1e-9; 1e-12 |
 | Least-norm plans and soft holds | the weighted minimum-norm and soft solutions computed with numpy from responses taken from separate simulations; square plans against the paired solution | 1e-10 |
+| Multi-target conditional paths from a dated state (issue #37) | a QPM-like model with a nonzero steady state written out by hand in levels and stacked over 300 quarters (numpy): the free rule, imported inflation held alone, a reserve glide alone and both together, the implied shocks, and news against surprises (the surprise against P^(t-k) Q e by hand); the affine constant (x - ss = P (x(-1) - ss)); scaled least norm against numpy's pseudo-inverse; the example's implied shocks by hand; `free_for` with every shock against the plan without it | 1e-10; 1e-12; identical |
+| Replaying a plan's frozen implied shocks (issue #37) | the conditioned path itself, with the holds released and the shocks (saved to parquet and read back) set as fixed inputs with the same timing; one shock dropped against that shock's response alone (linearity) | 1e-10 (observed exact); 1e-10 |
+| Rank diagnostics of plans | the condition number against numpy's `cond` of the scaled responses; redundant and inconsistent held values from an identity (an annualised rate held with the rate) | 1e-8 |
 | Decompositions from a pre-sample state | the parts add up to the path in both modes; the two modes converge as P^t | 1e-12 |
 | Identification without data | the same Identification as fitting and testing at the same point (levels and elasticities); a product of two parameters one short of full rank; pairwise collinearity by hand | 1e-12 |
 | Dynare measurement errors on varobs | the log posterior and estimates of the model written by hand with a MeasurementMap carrying the errors | 1e-8; 1e-6 |
@@ -696,8 +699,8 @@ determinacy (counted as a divergence; the posterior there is zero, and the means
 
 ## Replications of published results
 
-The [replication gallery](replications.md) reproduces eleven published results end to end, each with a notebook in
-`examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
+The [replication gallery](replications.md) reproduces ten published results end to end, and sketches one (Haldane and
+McMahon), each with a notebook in `examples/replications/` and a test, `tests/test_replication_<name>.py`, whose rows in the register say "Published"
 (or name the program, where the reference is Dynare or R):
 
 | Replication | Method | Agreement |
@@ -711,7 +714,7 @@ The [replication gallery](replications.md) reproduces eleven published results e
 | Johansen and Juselius (1990), Danish money demand | `VECM`, `johansen` | eigenvalues 5e-5, the relation 1e-3 (transcription to be checked); trace statistics (seasonal dummies, restricted constant) within 0.015 of those the published eigenvalues imply |
 | IMF QNA Manual (2017), Examples 6.2 and 6.3 | `TemporalDisaggregation` | the printed one decimal |
 | Smets and Wouters (2007) against Dynare 6.0 | `read_mod` | Dynare's printed decimals, and 1e-6 |
-| Haldane and McMahon (2018), readability and Table 1 (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
+| Haldane and McMahon (2018), readability and Table 1, **a sketch, not a replication** (data fetched; skipped without them) | `pymetrix_text.complexity`, `OLS` | documented differences: each grade within 0.25 under one of two sets of counters; Table 1's signs as published, two knowledge coefficients within 0.003; pymetrix's numbers pinned |
 | Hansen, McMahon and Prat (2018), Tables V(a) and VI(a), count measures (counts rebuilt from the transcripts, in the repository) | `FixedEffects` (Driscoll-Kraay) | documented differences: the paper's sample; six of eight D(Trans) signs and all eight PhD signs as published; pymetrix's numbers pinned to 1e-6 |
 
 ## Results that look wrong but are not

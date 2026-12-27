@@ -229,6 +229,6 @@ def test_the_heatmap_button_colours_by_column_and_its_step_replays(posterior, fi
     ns = {"post": posterior}
     exec("from pymetrix import *\n" + step.code, ns)
     assert ns["post_heatmap"].png() == session["post_heatmap"].png()  # the recorded step replays
-    assert TableHeatmap("post", "Summary").scale == "auto"  # the step's own default, when its dialog is opened
+    assert TableHeatmap("post", table="Summary").scale == "auto"  # the step's own default, when its dialog is opened
     session.dirty = False
     window.close()

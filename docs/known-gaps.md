@@ -299,9 +299,9 @@ blocking you, say so: that is how priorities get set.
   calendar (`calendar=`) dates only the lower-frequency readings under `fill="latest"` (a series at the heatmap's own
   frequency is shown in its own period, as before); a window longer than a series' history leaves it blank rather than shortening the window; the
   composite's PCA weights come from the periods where every series is observed; the heatmap is a picture in reports,
-  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables show neither the
-  colours nor the lines between the groups (the chart has both); there is no interactive drill-down from a cell to
-  its series. K-means uses
+  with its tables coloured cell by cell and ruled between the groups; in the app's window its tables have the lines
+  between the groups (not when sorted) but not the colours (the chart has them); there is no interactive drill-down
+  from a cell to its series. K-means uses
   Euclidean distances only (no k-medoids, Gaussian mixtures or other linkages), drops or refuses dates with missing
   values rather than imputing them, and its silhouette is O(n²) in memory (fine to some thousands of dates). The
   standing functions (`movzscore`...) have no derivative and no centred forms; `movquantile` has no expanding form.
@@ -429,7 +429,7 @@ blocking you, say so: that is how priorities get set.
   (they hold on each aggregated draw and are checked on the values). A contradiction or infeasible bound in
   `reconcile` now carries `code` and `details` on its `SpecificationError`; a `code` and `details` on every error
   is issue #22's. Paths have no dialog. Draw labels are kept from `Paths.from_draws` with DataFrames, through
-  `reconcile_paths` and aggregation; stable draw IDs from every simulator are issue #24's.
+  `reconcile_paths`, aggregation and a saved copy (`Paths.from_saved`); stable draw IDs from every simulator are issue #24's.
 - **Threshold and smooth-transition autoregressions** have two regimes, split by a lag of the series itself; no neural
   networks; there is no smooth-transition VAR.
 - **Generalised impulse responses** (`girf`, Koop, Pesaran and Potter) are for threshold and smooth-transition ARs,
@@ -720,6 +720,10 @@ an audit of the nowcasting workflow against central-bank practice):
 
 ## Models: solution and estimation
 
+- **Supplied innovations** (`Model.solve(..., innovations=paths)`, issue #24) work for backward-looking models and
+  first-order solutions of one time series. Known-date regimes (`regimes=`), perfect foresight
+  (`solver=PerfectForesight()`) and models solved per entity (`Model(..., over=...)`, links included) refuse them,
+  each with its own message; draw the shocks there instead (`draws=`, `shock_sd=`).
 - **A calibrated QPM (or any template) in dialogs, and the QPM template** (found building the QPM demo, December
   2026):
   - Model → Analysis → Forecast from estimated model… takes an estimated model only, and Model → Solution → Solve model… refuses a
@@ -895,6 +899,14 @@ an audit of the nowcasting workflow against central-bank practice):
   `PYMETRIX_FRBUS` and `PYMETRIX_FRBUS_DATA` point at them.
 - **Simulation plans:** least-norm plans and soft holds are for first-order solutions only; the nonlinear solvers
   hold targets exactly, one free variable per hold.
+  - First-order plans know two information timings: anticipated (known from the first period) and unanticipated
+    (known in its own period). A shock known from a later date (`unanticipated={"ei": "2025Q3"}`) is refused with
+    `unsupported_timing`; split the simulation at that date instead.
+  - Anticipated free shocks are solved with every other shock in view, a later surprise included, so the announced
+    instrument paths carry that surprise into the periods before it. Make the free shocks unanticipated too to keep
+    it out.
+  - `free_for` sets when each free shock is free (until the last held period of the variables that use it). The plan
+    is still one joint least-norm problem: a shock listed for one variable moves the others too.
 - **Models solved per entity** (`Model(..., over="country")`) solve each entity on its own, or jointly through links
   (foreign variables, world aggregates) with weights fixed over time; draws of linked entities are for
   backward-looking models, without coefficient draws or GARCH errors; not yet: time-varying weights, and checks,

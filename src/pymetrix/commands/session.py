@@ -1855,7 +1855,7 @@ class Session:
             self._code_recording.__exit__(None, None, None)
             self._code_recording = None
         self.pull()
-        cmd = RunCode(code, source)  # type: ignore[arg-type]
+        cmd = RunCode(code, source=source)  # type: ignore[arg-type]
         calls = None
         if ok and recorder is not None and cmd.replayable:
             from dataclasses import replace
@@ -1877,7 +1877,7 @@ class Session:
         """Run Python in the session's namespace and record it, as the Immediate window does."""
         from .code import RunCode
 
-        return self.run(RunCode(code, source))
+        return self.run(RunCode(code, source=source))
 
     def resolved_failures(self) -> dict[int, int]:
         """Failed dialog steps that a later step of the same dialog on the same target ran successfully: the failed

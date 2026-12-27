@@ -77,7 +77,7 @@ def _hand_annual_overlap(values: pd.DataFrame, q: pd.DataFrame, signs: dict[str,
 def test_a_synthetic_round_end_to_end():
     q, p = _truth()
     values, indicators, deflators, annual = _inputs(q, p)
-    qna = compile_qna(_round(), annual, indicators, deflators, release="2024-02-28")
+    qna = compile_qna(_round(), annual, indicators, deflators=deflators, release="2024-02-28")
     # benchmarking: the indicators move as the values, so proportional Denton gives the values back, 2023 included
     np.testing.assert_allclose(qna.current[list(NAMES)], values, rtol=1e-9)
     np.testing.assert_allclose(qna.benchmarks.loc[2018:2022, ("a", "quarterly sum")], annual["a"], rtol=1e-12)
@@ -117,7 +117,7 @@ def test_a_synthetic_round_end_to_end():
 def test_seasonal_adjustment_direct_and_indirect():
     q, p = _truth()
     _, indicators, deflators, annual = _inputs(q, p)
-    qna = compile_qna(_round(seasonal="stl"), annual, indicators, deflators)
+    qna = compile_qna(_round(seasonal="stl"), annual, indicators, deflators=deflators)
     adjusted = qna.adjusted["current"]
 
     def stl(series: pd.Series) -> np.ndarray:
@@ -151,15 +151,15 @@ def test_a_flash_round_and_its_revision():
     _, indicators, deflators, annual = _inputs(q, p)
     early = indicators.copy()
     early.loc["2023Q4", "b_ind"] = np.nan  # b's indicator is not in yet
-    flash = compile_qna(_round(), annual, early, deflators, release="2024-01-30", flash=True, name="flash")
-    full = compile_qna(_round(), annual, indicators, deflators, release="2024-02-28")
+    flash = compile_qna(_round(), annual, early, deflators=deflators, release="2024-01-30", flash=True, name="flash")
+    full = compile_qna(_round(), annual, indicators, deflators=deflators, release="2024-02-28")
     assert flash.stage == "flash" and flash.flash_filled == {"b": 1}
     x = early["b_ind"]
     expected = x["2023Q3"] * (x["2023Q3"] / x["2022Q3"]) ** 0.25  # the year before's average growth
     np.testing.assert_allclose(flash.bi_ratios.loc["2023Q4", "b"] * expected, flash.current.loc["2023Q4", "b"], rtol=1e-12)
     np.testing.assert_allclose(flash.current.loc["2023Q4", "b"], expected / 1.35, rtol=1e-9)
     with pytest.raises(DataError, match="b's indicator is missing|cover different quarters"):
-        compile_qna(_round(), annual, early, deflators)  # without flash=True, a missing quarter is refused
+        compile_qna(_round(), annual, early, deflators=deflators)  # without flash=True, a missing quarter is refused
     rev = qna_revisions([full, flash], series="GDP")  # in any order: ordered by release
     assert list(rev.triangle().index) == ["2024-01-30 (flash)", "2024-02-28"]
     growth = {r: 100 * (r.volume["GDP"].iloc[-1] / r.volume["GDP"].iloc[-2] - 1) for r in (flash, full)}
@@ -177,7 +177,7 @@ def test_a_flash_round_and_its_revision():
 def test_one_quarter_overlap_and_other_settings():
     q, p = _truth()
     _, indicators, deflators, annual = _inputs(q, p)
-    qo = compile_qna(_round(chain="one-quarter-overlap", reference=2020), annual, indicators, deflators)
+    qo = compile_qna(_round(chain="one-quarter-overlap", reference=2020), annual, indicators, deflators=deflators)
     np.testing.assert_allclose(qo.annual("volume").loc[2020, "GDP"], qo.annual("current").loc[2020, "GDP"], rtol=1e-10)
     with pytest.raises(SpecificationError, match="annual-overlap"):
         qo.contributions()
@@ -210,15 +210,15 @@ def test_the_round_refuses():
     q, p = _truth()
     _, indicators, deflators, annual = _inputs(q, p)
     with pytest.raises(NotFoundError, match="no column"):
-        compile_qna(QNARound([QNAAggregate("a", indicator="nothing", deflator="a_price")]), annual, indicators, deflators)
+        compile_qna(QNARound([QNAAggregate("a", indicator="nothing", deflator="a_price")]), annual, indicators, deflators=deflators)
     bad = deflators.copy()
     bad.loc["2020Q2", "a_price"] = -1
     with pytest.raises(DataError, match="not positive"):
-        compile_qna(QNARound([QNAAggregate("a", indicator="a_ind", deflator="a_price")]), annual, indicators, bad)
+        compile_qna(QNARound([QNAAggregate("a", indicator="a_ind", deflator="a_price")]), annual, indicators, deflators=bad)
     with pytest.raises(SpecificationError):
         compile_qna("round", annual, indicators)
     with pytest.raises(SpecificationError):
-        qna_revisions([compile_qna(_round(), annual, indicators, deflators)])  # one round, and no release date
+        qna_revisions([compile_qna(_round(), annual, indicators, deflators=deflators)])  # one round, and no release date
 
 
 def test_aggregates_written_as_text():

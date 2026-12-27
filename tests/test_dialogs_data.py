@@ -52,7 +52,7 @@ def _session(data):
 def test_convert_frequency_equals_to_freq(data, how):
     s = _session(data)
     s.run(ConvertFrequency(data="monthly", freq="Q", how=how, name="q"))
-    _same(s["q"], data["monthly"].to_freq("Q", how or None))
+    _same(s["q"], data["monthly"].to_freq("Q", how=how or None))
     assert ("q = monthly.to_freq('Q')" if not how else f"q = monthly.to_freq('Q', how={how!r})") in s.script()
     _same(_replay(s, "q", monthly=data["monthly"]), s["q"])
 
@@ -60,7 +60,7 @@ def test_convert_frequency_equals_to_freq(data, how):
 def test_convert_frequency_rules_years_and_refusals(data, tmp_path):
     s = _session(data)
     s.run(ConvertFrequency(data="monthly", freq="Y-JUN", rules="ip=mean, emp=first", name="fiscal"))
-    by_api = data["monthly"].to_freq("Y-JUN", {"ip": "mean", "emp": "first"})
+    by_api = data["monthly"].to_freq("Y-JUN", how={"ip": "mean", "emp": "first"})
     _same(s["fiscal"], by_api)
     assert s["fiscal"].frame.index.freqstr == "Y-JUN" and by_api["retail"].iloc[1] == pytest.approx(
         data["monthly"]["retail"].loc["2000-07":"2001-06"].sum())  # not in the rules: summed as a flow
@@ -85,7 +85,7 @@ def test_aggregate_over_entities(data, tmp_path):
     assert "total = panel.aggregate('year', how='sum')" in s.script()
     _same(_replay(s, "total", panel=data["panel"]), by_api)
     s.run(AggregateEntities(data="panel", by="year", rules="invest=sum, value=mean, capital=max", name="mixed"))
-    _same(s["mixed"], data["panel"].aggregate("year", {"invest": "sum", "value": "mean", "capital": "max"}))
+    _same(s["mixed"], data["panel"].aggregate("year", how={"invest": "sum", "value": "mean", "capital": "max"}))
     check_project(s, AggregateEntities(data="panel", by="year", how="mean", name="average"), tmp_path)
     assert AggregateEntities(data="panel").validate(s) == ["choose what to keep under By (the time axis, for a total per period)"]
     assert "have no measure" in AggregateEntities(data="panel", by="year").validate(s)[0]
@@ -98,7 +98,7 @@ def test_aggregate_over_entities(data, tmp_path):
 def test_ragged_edge_and_data_as_of(data, tmp_path):
     s = _session(data)
     s.run(RaggedEdge(data="monthly", when="2025-02-15", release_lags="ip=10"))
-    by_api = data["monthly"].ragged_edge("2025-02-15", {"ip": 10})
+    by_api = data["monthly"].ragged_edge("2025-02-15", lags={"ip": 10})
     pd.testing.assert_frame_equal(s["edge"].to_frame(), by_api.to_frame())
     s.run(DataAsOf("2025-02-15", data="monthly"))
     _same(s["known"], data["monthly"].as_of("2025-02-15"))
@@ -137,7 +137,7 @@ def test_combine_nowcasts(data, tmp_path):
     s.run(CombineNowcasts("b1, b2", low="quarterly", high="known", weights="b1=3, b2=1"))
     one = Bridge("gy ~ gr + pmi").fit(data["quarterly"], data["growth"]).nowcast(data["quarterly"], s["known"])
     two = Bridge("gy ~ gip + gemp").fit(data["quarterly"], data["growth"]).nowcast(data["quarterly"], s["known"])
-    by_api = combine({"b1": one, "b2": two}, {"b1": 3, "b2": 1})
+    by_api = combine({"b1": one, "b2": two}, weights={"b1": 3, "b2": 1})
     pd.testing.assert_series_equal(s["combined"], by_api)
     assert s["combined"].loc["2025Q1"] == pytest.approx(0.75 * one.loc["2025Q1"] + 0.25 * two.loc["2025Q1"])
     assert ("combined = nowcast.combine({'b1': b1.nowcast(quarterly, known), 'b2': b2.nowcast(quarterly, known)}, "

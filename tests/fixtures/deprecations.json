@@ -1,0 +1,422 @@
+{
+ "arguments by position after a function's lead": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "pass them by keyword"
+ },
+ "pymetrix.Backtest.spa(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.DoubleMLSensitivity(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "alpha="
+ },
+ "pymetrix.DoubleMLSensitivity.level": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".alpha (= 1 - level)"
+ },
+ "pymetrix.FittedBMA.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedBVAR.conditional_forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedBVAR.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedBVAR.irf(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedBridge.nowcast_density(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedDoubleML.sensitivity(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "alpha="
+ },
+ "pymetrix.FittedDynamicFactor.nowcast_density(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedEquation.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedExponentialSmoothing.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedFAVAR.irf(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedLearner.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedMIDAS.nowcast_density(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedMSVAR.girf(horizons=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "periods="
+ },
+ "pymetrix.FittedMixedFrequencyBVAR.monthly(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedMixedFrequencyBVAR.nowcast_density(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedSARIMA.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedSTLForecast.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedSmoothTransitionAR.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedSmoothTransitionAR.girf(horizons=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "periods="
+ },
+ "pymetrix.FittedStateSpace.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedTargetedPredictors.nowcast_density(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedTheta.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedThresholdAR.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedThresholdAR.girf(horizons=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "periods="
+ },
+ "pymetrix.FittedThresholdAR.linearity_test(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.FittedThresholdVAR.girf(horizons=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "periods="
+ },
+ "pymetrix.FittedTransferFunction.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.conditional_forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.fevd(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.girf(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.historical_decomposition(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.irf(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVAR.proxy_svar(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVECM.forecast(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.FittedVECM.irf(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.LocalProjection.fit(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.LocalProjection.fit_smooth(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.Matrix.__pow__ (a square matrix to a whole power)": {
+  "removal": "0.2",
+  "since": "0.1.0a10",
+  "use": "A.power(n) for the matrix power; A ** n becomes element by element"
+ },
+ "pymetrix.NowcastDensity(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.NowcastDensity.interval(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.NowcastDensity.level": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".coverage"
+ },
+ "pymetrix.ProxySVAR.historical_decomposition(alpha=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "coverage="
+ },
+ "pymetrix.SpecificationResults(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "diagnostics_alpha="
+ },
+ "pymetrix.SpecificationResults.level": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".diagnostics_alpha"
+ },
+ "pymetrix.TreatmentEffect(covariates=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "controls="
+ },
+ "pymetrix.TreatmentEffect(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.TreatmentEffect.covariates": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".controls"
+ },
+ "pymetrix.TreatmentEffect.reps": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.cce(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.cce(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.coefficient_figure(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "alpha="
+ },
+ "pymetrix.cointegrating_regression(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.cointegrating_regression(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.dml_sensitivity(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "alpha="
+ },
+ "pymetrix.errors.PlannedError": {
+  "removal": "0.2",
+  "since": "Unreleased",
+  "use": "catch SpecificationError (pymetrix raises it for a request it cannot meet)"
+ },
+ "pymetrix.gregory_hansen(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.gregory_hansen(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.gregory_hansen(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.kernel_regression(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.kernel_regression(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.mean_group(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.mean_group(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.model_confidence_set(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.pooled_mean_group(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.pooled_mean_group(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.sensitivity.irf(h=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "horizon="
+ },
+ "pymetrix.simulation.Bootstrap": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "pymetrix.Bootstrap(kind, draws=...)"
+ },
+ "pymetrix.spa(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.spatial_diagnostics(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.spatial_diagnostics(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.spatial_regression(x=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "regressors="
+ },
+ "pymetrix.spatial_regression(y=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "outcome="
+ },
+ "pymetrix.specification_grid(level=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "diagnostics_alpha="
+ },
+ "pymetrix.staggered_did(covariates=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "controls="
+ },
+ "pymetrix.stats.PerronBreak(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.stats.PerronBreak.reps": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": ".draws"
+ },
+ "pymetrix.stats.stepm(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ },
+ "pymetrix.treatment_effect(covariates=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "controls="
+ },
+ "pymetrix.treatment_effect(reps=)": {
+  "removal": "0.1.0b1",
+  "since": "0.1.0a23",
+  "use": "draws="
+ }
+}

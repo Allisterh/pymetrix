@@ -49,12 +49,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
 from ._api import api
+from ._maturity import maturity
+from ._positional import positional
 from .errors import DataError, NotFoundError, SpecificationError
 from .output import Table
 
@@ -75,6 +77,8 @@ class TailModelEvaluation:
     ``forecasts``: a row per (entity, origin, horizon, model) with the forecast quantile, the outcome, whether it was a
     breach, the quantile loss and whether the cell is in the matched sample. ``exclusions``: cells left out, by entity
     and reason. ``matched``: matched cells by horizon."""
+
+    maturity: ClassVar[str] = "experimental"
 
     forecasts: pd.DataFrame
     exclusions: pd.DataFrame
@@ -221,6 +225,8 @@ def _model_list(models: Sequence[str], penalties: Sequence[float]) -> list[tuple
     return out
 
 
+@maturity("experimental")
+@positional(3)
 @api("pymetrix:evaluate_tail_models")
 def evaluate_tail_models(data: Any, outcome: str, regressors: Sequence[str] = (), *, origins: Any,
                          horizons: Sequence[int] = (1,), level: float = 0.05, models: Sequence[str] = MODELS,
@@ -415,6 +421,8 @@ class JointTailFrequencies:
     """How often simulated draws breach thresholds, one variable at a time and all together: see
     ``pymetrix.tail_evaluation``."""
 
+    maturity: ClassVar[str] = "experimental"
+
     marginal: pd.DataFrame  # by variable: threshold, frequency, std error
     joint: float
     joint_se: float
@@ -422,6 +430,22 @@ class JointTailFrequencies:
     pairs: pd.DataFrame  # variable x variable: the frequency both breach
     draws: int
     side: str
+    hits: pd.DataFrame | None = field(default=None, kw_only=True, repr=False)  # each draw's breaches, by draw ID
+    weights: np.ndarray | None = field(default=None, kw_only=True, repr=False)  # the draws' weights (None: equal)
+    failed: tuple[str, ...] = field(default=(), kw_only=True)  # IDs of draws left out because they failed
+    valid_weight: float = field(default=1.0, kw_only=True)  # the weight the draws used had before scaling to one
+
+    @property
+    def draw_ids(self) -> tuple[str, ...]:
+        """The IDs of the draws counted, in order."""
+        return tuple(self.hits.index) if self.hits is not None else tuple(f"draw {i + 1}" for i in range(self.draws))
+
+    @property
+    def effective_draws(self) -> float:
+        """The draws' effective number, 1 / sum(w^2) of the weights scaled to one: the standard errors' n."""
+        if self.weights is None:
+            return float(self.draws)
+        return float(1.0 / np.sum(self.weights ** 2))
 
     @property
     def ratio(self) -> float:
@@ -429,15 +453,29 @@ class JointTailFrequencies:
         return self.joint / self.independent if self.independent > 0 else np.nan
 
     def to_frame(self, view: str = "marginal") -> pd.DataFrame:
+        """``"marginal"``: each variable's threshold, frequency and standard error; ``"pairs"``: each pair's joint
+        frequency; ``"hits"``: each draw's breaches by draw ID, with its weight."""
         if view == "marginal":
             return self.marginal.copy()
         if view == "pairs":
             return self.pairs.copy()
-        raise SpecificationError(f"view is 'marginal' or 'pairs', not {view!r}")
+        if view == "hits":
+            if self.hits is None:
+                raise SpecificationError("these frequencies kept no draw-by-draw breaches")
+            out = self.hits.copy()
+            out["all"] = out.all(axis=1)
+            out["weight"] = self.weights if self.weights is not None else 1.0 / max(self.draws, 1)
+            return out
+        raise SpecificationError(f"view is 'marginal', 'pairs' or 'hits', not {view!r}")
 
     def summary(self) -> Table:
         rows = [[float(r["threshold"]), float(r["frequency"]), float(r["std error"])] for _, r in self.marginal.iterrows()]
         notes = [f"{self.draws} draws; outcomes {'below' if self.side == 'below' else 'above'} their thresholds",
+                 *([f"Draws weighted: effective number {self.effective_draws:.4g}, the standard errors' n"]
+                   if self.weights is not None else []),
+                 *([f"{len(self.failed)} failed draws left out ({', '.join(self.failed[:3])}"
+                    f"{', ...' if len(self.failed) > 3 else ''}); the draws used weigh {self.valid_weight:.4g}"]
+                   if self.failed else []),
                  f"All together: {self.joint:.4g} (std error {self.joint_se:.2g}); independent breaches would give "
                  f"{self.independent:.4g} (ratio {self.ratio:.3g})",
                  "Marginal tail probabilities alone do not give the joint one: it depends on how the variables move together"]
@@ -451,21 +489,50 @@ class JointTailFrequencies:
         return self.summary()._repr_html_()
 
 
+@maturity("experimental")
+@positional(2)
 @api("pymetrix:joint_tail_frequencies", as_dataset=False)
 def joint_tail_frequencies(draws: Any, thresholds: Mapping[str, float] | None = None, *,
-                           levels: Mapping[str, float] | None = None, side: str = "below") -> JointTailFrequencies:
+                           levels: Mapping[str, float] | None = None, side: str = "below",
+                           weights: Any = None) -> JointTailFrequencies:
     """Breach frequencies of simulated ``draws`` (a DataFrame, draws by variable; or a ``Paths`` at one period):
     each variable's, all together's, and each pair's, with the product of the marginals beside the joint one.
     ``thresholds``: ``{variable: value}``; or ``levels``: ``{variable: probability}``, the threshold then that
     variable's own quantile in the draws (identical margins give identical marginal frequencies). ``side``:
-    ``"below"`` or ``"above"``. See ``pymetrix.tail_evaluation``."""
+    ``"below"`` or ``"above"``. See ``pymetrix.tail_evaluation``.
+
+    **Draw IDs and weights.** Each draw keeps its ID: a ``Paths``' ``draw_ids``, or the DataFrame's row labels (as
+    text, each once). The draws are weighted by a ``Paths``' ``weights``, or ``weights`` (one per row, summing to
+    one) for a DataFrame; the frequencies are weighted means of the breaches, the levels' thresholds weighted
+    quantiles, and the standard errors use the effective number of draws, 1 / sum(w^2). A ``Paths``' failed draws
+    are left out, named in ``failed``, and the weights of the rest scaled to one (``valid_weight``: the weight they
+    had). ``to_frame("hits")`` gives each draw's breaches by ID, to pair with other results. Equal weights give the
+    unweighted frequencies exactly."""
+    from ._weighted import checked_weights, weighted_quantile
     from .paths import Paths
 
+    failed: tuple[str, ...] = ()
+    valid = 1.0
     if isinstance(draws, Paths):
         if len(draws.index) != 1:
-            raise SpecificationError("give the draws at one period: paths.frame(name) for each series at that period")
-        draws = pd.DataFrame({n: draws.frame(n).iloc[0].to_numpy() for n in draws.names})
-    frame = pd.DataFrame(draws).astype(float)
+            raise SpecificationError("give the draws at one period: paths.select(span=(period, period))")
+        if weights is not None:
+            raise SpecificationError("the paths carry their own weights: leave out weights=")
+        failed, valid = draws.failed, draws.valid_weight
+        ok = draws.select(status="ok") if failed else draws
+        if not ok.draws:
+            raise DataError("every draw failed: there is nothing to count")
+        frame = pd.DataFrame({n: ok.frame(n).iloc[0].to_numpy() for n in ok.names}, index=pd.Index(ok.draw_ids, name="draw"))
+        w = ok.weights
+    else:
+        frame = pd.DataFrame(draws).astype(float)
+        ids = pd.Index([str(i) for i in frame.index], name="draw")
+        if ids.has_duplicates:
+            twice = sorted(set(ids[ids.duplicated()]))[:3]
+            raise SpecificationError(f"each draw (row) has its own ID; {', '.join(twice)} repeat")
+        frame.index = ids
+        w = checked_weights(weights, len(frame))
+    frame = frame.astype(float)
     if side not in ("below", "above"):
         raise SpecificationError(f"side is 'below' or 'above', not {side!r}")
     if (thresholds is None) == (levels is None):
@@ -478,14 +545,21 @@ def joint_tail_frequencies(draws: Any, thresholds: Mapping[str, float] | None = 
     if frame[names].isna().any().any():
         raise DataError("the draws have missing values")
     if levels is not None:
-        cut = {v: float(np.quantile(frame[v], float(p) if side == "below" else 1 - float(p))) for v, p in levels.items()}
+        cut = {v: float(weighted_quantile(frame[[v]].to_numpy(), float(p) if side == "below" else 1 - float(p), w)[0])
+               for v, p in levels.items()}
     else:
         cut = {v: float(t) for v, t in thresholds.items()}
     hit = pd.DataFrame({v: (frame[v] < cut[v]) if side == "below" else (frame[v] > cut[v]) for v in names})
     n = len(frame)
-    freq = hit.mean()
-    marginal = pd.DataFrame({"threshold": pd.Series(cut), "frequency": freq, "std error": np.sqrt(freq * (1 - freq) / n)})
-    both = hit.all(axis=1).mean()
-    pairs = pd.DataFrame({a: {b: float((hit[a] & hit[b]).mean()) for b in names} for a in names})
-    return JointTailFrequencies(marginal, float(both), float(np.sqrt(both * (1 - both) / n)), float(np.prod(freq.to_numpy())),
-                                pairs, n, side)
+    share = np.full(n, 1.0 / n) if w is None else w
+    n_eff = float(n) if w is None else float(1.0 / np.sum(w ** 2))
+
+    def mean(x: Any) -> float:
+        return float(x.mean()) if w is None else float(share @ np.asarray(x, dtype=float))
+
+    freq = pd.Series({v: mean(hit[v]) for v in names})
+    marginal = pd.DataFrame({"threshold": pd.Series(cut), "frequency": freq, "std error": np.sqrt(freq * (1 - freq) / n_eff)})
+    both = mean(hit.all(axis=1))
+    pairs = pd.DataFrame({a: {b: mean(hit[a] & hit[b]) for b in names} for a in names})
+    return JointTailFrequencies(marginal, float(both), float(np.sqrt(both * (1 - both) / n_eff)), float(np.prod(freq.to_numpy())),
+                                pairs, n, side, hits=hit, weights=w, failed=failed, valid_weight=valid)

@@ -63,6 +63,7 @@ from ._random import generator as make_rng
 from .dml import _cross_fit, _folds, _solve, dml_learner
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -381,6 +382,7 @@ def _cate_frame(theta: np.ndarray, se: np.ndarray, index: pd.Index, alpha: float
     return pd.DataFrame({"estimate": theta, "std err": se, "lower": theta - q * se, "upper": theta + q * se}, index=index)
 
 
+@maturity("experimental")
 @api("pymetrix:causal_forest")
 def causal_forest(data: Dataset, outcome: str, treatment: str, controls: Sequence[str], confounders: Sequence[str] = (), trees: int = 2000,
                   min_leaf: int = 5, max_features: int | None = None, sample_fraction: float = 0.5, group_size: int = 2, learner: Any = "forest",

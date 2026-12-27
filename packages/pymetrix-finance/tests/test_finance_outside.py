@@ -26,7 +26,7 @@ def test_black_litterman_against_he_and_litterman():
     pi, _ = black_litterman(S, WEIGHTS, delta=2.5)
     assert pi * 100 == pytest.approx(EQUILIBRIUM, abs=0.05)
     view = np.array([[0, 0, -0.295, 1, 0, -0.705, 0]])
-    mu, _ = black_litterman(S, WEIGHTS, view, [0.05], delta=2.5, tau=0.05)  # Omega = diag(P tau S P'), as there
+    mu, _ = black_litterman(S, WEIGHTS, views=view, q=[0.05], delta=2.5, tau=0.05)  # Omega = diag(P tau S P'), as there
     assert mu * 100 == pytest.approx(WITH_VIEW, abs=0.05)
 
 

@@ -35,6 +35,7 @@ from ..plugins import PluginInfo, register
 from ..stats.base import Test, TestResult
 from ..stats.base import register as register_test
 from ..stats.data_tests import _int_or, _series
+from .._positional import positional
 
 if TYPE_CHECKING:
     from ..estimation.equation import Equation
@@ -80,6 +81,7 @@ class _ArchVariance:
         return forecast(fit, data, span, dynamic, alpha)
 
 
+@positional()
 @dataclass(frozen=True)
 class EGARCH(_ArchVariance):
     """Exponential GARCH (Nelson): the log variance responds to the size and sign of shocks."""
@@ -103,6 +105,7 @@ class EGARCH(_ArchVariance):
         return require("arch.univariate").EGARCH(p=self.arch, o=self.asym, q=self.garch, **model_options)
 
 
+@positional()
 @dataclass(frozen=True)
 class TARCH(_ArchVariance):
     """Threshold GARCH (Zakoian): the conditional standard deviation responds to absolute shocks."""
@@ -126,6 +129,7 @@ class TARCH(_ArchVariance):
         return require("arch.univariate").GARCH(p=self.arch, o=self.asym, q=self.garch, power=1.0, **model_options)
 
 
+@positional()
 @dataclass(frozen=True)
 class FIGARCH(_ArchVariance):
     """Fractionally integrated GARCH (long memory in volatility). ``arch`` and ``garch`` are 0 or 1."""
@@ -151,6 +155,7 @@ class FIGARCH(_ArchVariance):
                                                   **model_options)
 
 
+@positional()
 @dataclass(frozen=True)
 class APARCH(_ArchVariance):
     """Asymmetric power ARCH (Ding, Granger and Engle); the power ``delta`` is estimated unless given."""
@@ -335,6 +340,7 @@ class _ArchTest(Test):
         check_backend_options(self)
 
 
+@positional()
 @dataclass(frozen=True)
 class PhillipsPerron(_ArchTest):
     """Phillips-Perron unit-root test (arch): ADF regression with a long-run variance correction."""
@@ -369,6 +375,7 @@ class PhillipsPerron(_ArchTest):
         return replace(out, backend_call=run.record)
 
 
+@positional()
 @dataclass(frozen=True)
 class ZivotAndrews(_ArchTest):
     """Zivot-Andrews unit-root test allowing one structural break at an unknown date (arch)."""
@@ -411,6 +418,7 @@ class ZivotAndrews(_ArchTest):
         return replace(out, backend_call=run.record)
 
 
+@positional()
 @dataclass(frozen=True)
 class DFGLS(_ArchTest):
     """Elliott-Rothenberg-Stock DF-GLS unit-root test (arch): ADF on GLS-detrended data, more powerful."""
@@ -448,6 +456,7 @@ class DFGLS(_ArchTest):
         return replace(out, backend_call=run.record)
 
 
+@positional()
 @dataclass(frozen=True)
 class VarianceRatio(_ArchTest):
     """Lo-MacKinlay variance-ratio test of a random walk (arch)."""

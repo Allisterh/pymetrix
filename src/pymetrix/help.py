@@ -202,13 +202,7 @@ class HelpPage:
         return "\n".join(out).strip() + "\n"
 
 
-MATURITY = {
-    "stable": "checked against an independent implementation and on the main, well-used path",
-    "beta": "validated in tests, little use so far",
-    "experimental": "working but thinly checked, likely to change",
-}
-"""The maturity tiers a class may declare (``maturity: ClassVar[str]``), with what each means; docs/features.md
-defines them."""
+from ._maturity import MATURITY, tier_of  # noqa: E402  (the tiers and what each means; pymetrix._maturity)
 
 
 
@@ -278,7 +272,7 @@ def help_page(obj: Any) -> HelpPage:
         mapping=spec.describe() if (spec := getattr(cls, "adapter_spec", None)) is not None else "",
         example=inspect.cleandoc(getattr(cls, "example", "") or ""),
         results=tuple(getattr(cls, "results", ()) or ()),
-        maturity=getattr(cls, "maturity", "") or "",
+        maturity=tier_of(cls),
         menu=menu_path(cls) if entry and entry.group == "commands" else "",
     )
 
@@ -4022,6 +4016,23 @@ add_topic("model-solution", "Solving models", """
     A solution's Convergence view shows, period by period, the iterations and the largest
     residual left with its equation; a period that fails to converge stops the solve, and
     the error (its convergence table in code) names that period.
+
+    In code, model.plan(data, span, scenario=..., solver=...) says what a solve would do
+    without solving and without changing anything: period by period, the equation each
+    hold or fix replaces, the free instrument, and the period the original equation
+    resumes; and the problems it can find first (missing inputs by variable and period,
+    holds no instrument can meet, leads the solver cannot take, Blanchard-Kahn for a
+    first-order solution). Every convergence table has the same columns, whatever the
+    solver: iterations, residual, the worst equation, converged, status (converged;
+    solved, for a first-order solution, found without iterating; failed; or unknown:
+    a diagnostic that is missing is never read as success), solver
+    and fallback (a Fallback needed a solver after its first), then requested (the solver
+    asked for first) and reason (the code it was left or failed with: empty when the
+    solver asked for solved the period). A model's errors carry a
+    stable reason code (error.code, such as missing_input, infeasible_hold or
+    determinacy_indeterminate) and its facts (error.details: the variable, the period,
+    the stable roots and predetermined variables), so a program need not read the
+    message.
     """, ("Hall, S. G. and Henry, S. G. B. (1988). Macroeconomic Modelling. North-Holland.",
           "Fair, R. C. (1980). Estimating the expected predictive accuracy of econometric models. International Economic Review 21(2), 355-378. doi:10.2307/2526186"),
           ("howto-solve-a-large-backward-looking-model",))

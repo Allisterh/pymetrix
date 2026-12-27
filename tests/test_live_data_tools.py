@@ -68,9 +68,9 @@ def test_the_add_series_dialog_records_the_call():
     s = Session()
     s.run(LoadExample("em_gdp", name="gdp"))
     s.run(LoadExample("em_capital_flows", name="flows"))
-    assert AddSeriesFrom("flows", "gdp", "nonsense").validate(s) == ["no series 'nonsense' in gdp"]
-    assert AddSeriesFrom("flows", "flows").validate(s) == ["choose another dataset to add from"]
-    s.run(AddSeriesFrom("flows", "gdp", "gdp"))
+    assert AddSeriesFrom(data="flows", other="gdp", series="nonsense").validate(s) == ["no series 'nonsense' in gdp"]
+    assert AddSeriesFrom(data="flows", other="flows").validate(s) == ["choose another dataset to add from"]
+    s.run(AddSeriesFrom(data="flows", other="gdp", series="gdp"))
     assert "flows = flows.add_from(gdp, 'gdp')" in s.script()
     value = s["flows"].frame.loc[("MEX", pd.Period("2010Q3", "Q")), "gdp"]
     assert value == s["gdp"].frame.loc[("MEX", pd.Period("2010", "Y")), "gdp"]
@@ -129,7 +129,7 @@ def test_refresh_reads_datasets_again_in_the_order_they_were_first_read(tmp_path
     s = Session()
     s.run(LoadData(str(other), name="zz"))  # read first, though its name sorts last
     s.run(LoadData(str(target), name="aa"))
-    s.run(AddSeriesFrom("aa", "zz", "gdp"))
+    s.run(AddSeriesFrom(data="aa", other="zz", series="gdp"))
     revised = Dataset.from_frame(pd.DataFrame({"country": ["A", "A"], "year": ["2000", "2001"], "gdp": [5.0, 6.0]}),
                                  entity="country", time="year", freq="Y")
     revised.write(str(other))

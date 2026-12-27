@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import SpecificationError
+from ._maturity import maturity
 
 __all__ = ["CAPABILITIES_SCHEMA", "EXCHANGE_FLAGS", "FAMILY_GROUPS", "REMOVED_STEPS", "capabilities", "inspect_project"]
 
@@ -57,6 +58,7 @@ def _plugin_status(info: Any) -> str:
     return "available" if info.problem is None else "missing libraries"
 
 
+@maturity("beta")
 def capabilities() -> dict[str, Any]:
     """This installation, as data: the pymetrix version, the extension API version and the major versions it
     supports, the Python version, every plugin found (its version, the extension API it was written for, whether it
@@ -145,6 +147,7 @@ def _step(index: int, entry: Mapping[str, Any], manifest: Mapping[str, Any]) -> 
     return out
 
 
+@maturity("beta")
 def inspect_project(path: str | Path, *, execute: bool = False) -> dict[str, Any]:
     """What the project at ``path`` needs and whether this installation can open it, read without running it.
 

@@ -36,10 +36,10 @@ Each lab simulates its own data, so the answers are known, and checks pymetrix b
 
 ## Continuous integration
 
-GitHub Actions runs the tests on Windows, macOS and Linux with Python 3.11, 3.12
-and 3.13, with every optional library installed, and on Linux with the core
+GitHub Actions runs the tests on Windows, macOS and Linux with Python 3.11, 3.12,
+3.13 and 3.14, with every optional library installed, and on Linux with the core
 dependencies only (tests that need an optional library are skipped). That full
-set runs weekly and on demand; pull requests run Linux on Python 3.11 and 3.13,
+set runs weekly and on demand; pull requests run Linux on Python 3.11, 3.13 and 3.14,
 the core-only set, the installed wheel and the oldest supported versions, and
 each push to main adds Windows on Python 3.13.
 
@@ -145,7 +145,7 @@ is written at each save in a project's `save_log` and in a saved result's manife
 - `SpecificationError` (a formula or option that cannot be used)
 - `ModelError`
 - `ExpressionError`
-- `PlannedError` (a feature not built yet)
+- `PlannedError` (deprecated: pymetrix no longer raises it, and 0.2 removes it)
 
 Each is still the
 built-in kind (`ValueError`, `KeyError`, `NotImplementedError`), so existing
@@ -945,7 +945,7 @@ the target's lags (`c ~ c[-1] + y`), simulated otherwise (`dlog(c) ~ dlog(c)[-1]
 ```python
 bt.plot("gdp", horizon=4)                  # the forecasts four periods ahead against the outturns
 bt.plot_accuracy()                         # the RMSE by horizon
-backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", 1)   # several models in one chart (Forecast → Evaluate → Plot forecasts and outturns…)
+backtest_figure({"var": var_bt, "ols": ols_bt}, "gdp", horizon=1)   # several models in one chart (Forecast → Evaluate → Plot forecasts and outturns…)
 bt.density_accuracy()                      # log score, CRPS, coverage of the 50% and 90% intervals
 bt.evaluation()                            # p-values: efficiency, PIT calibration, interval coverage
 bt.efficiency("gdp", 4)                    # Mincer-Zarnowitz: outcome = a + b forecast, a = 0, b = 1
@@ -954,7 +954,7 @@ bt.interval_test("gdp", 1, coverage=0.9)   # Christoffersen: coverage and indepe
 bt.compare(other, "gdp", 4, loss="crps")   # Diebold-Mariano on any loss: squared, absolute, crps, log score
 bt.compare(other, "gdp", 1, test="giacomini-white")
 small.compare(large, "gdp", 1, test="clark-west")    # nested models
-bt.encompasses(other, "gdp", 4)            # Harvey-Leybourne-Newbold
+bt.encompasses(other, "gdp", horizon=4)            # Harvey-Leybourne-Newbold
 
 combo = combine_forecasts({"var": var_bt, "bvar": bvar_bt, "ols": ols_bt}, method="inverse_mse")
 combo.weights_table(); combo.density_accuracy()      # a combination is a backtest too
@@ -965,9 +965,9 @@ learner_race("gc ~ gc[-1] + gy[-1]", data, ("2016Q1", "2022Q4"), tune={"elastic 
 race.summary(); race.best; race.combination; race.predict(data, ("2025Q1", "2025Q4"))
 
 spa(ols_bt.losses("gdp", 1), {"var": var_bt.losses("gdp", 1)})      # does any model beat the benchmark?
-ols_bt.spa({"var": var_bt}, "gdp", 1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)
+ols_bt.spa({"var": var_bt}, "gdp", horizon=1)      # the same from the backtests (Forecast → Evaluate → Superior predictive ability…)
 model_confidence_set({n: b.losses("gdp", 1, "crps") for n, b in backtests.items()})
-forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", 4, outturn=first)   # from the backtests (Forecast → Evaluate → Compare many forecasts…)
+forecast_confidence_set({"ar": ar_bt, "arx": arx_bt}, "gdp", horizon=4, outturn=first)   # from the backtests (Forecast → Evaluate → Compare many forecasts…)
 bt.estimation_samples()                    # each origin's refit: first and last period, rows used
 ```
 
@@ -2272,7 +2272,9 @@ each series and year, the quarters that made it, how many were needed, how many 
 paths cover only in part is refused unless `partial="drop"` (left out) or `partial="keep"` (kept as missing); a value
 missing within the paths (a closing debt not yet known) leaves that draw's year missing, never filled from an earlier
 quarter; a year boundary inside a quarter (a year ending in February from calendar quarters) is refused. Draw labels
-given to `Paths.from_draws` are kept. When fixed series cannot meet a hard total, `reconcile` names the rows that
+given to `Paths.from_draws` are kept, also in a saved copy: `save_result(paths, "paths.pymxr")` keeps every draw
+unrounded with its ID, status and weight, and `Paths.from_saved(load_result("paths.pymxr"))` gives the same paths
+back by draw ID, each draw's series still paired; `plot_data(paths)` gives the fan's point (`"central"`) and bands (`"lower"`, `"upper"`, with their coverage). When fixed series cannot meet a hard total, `reconcile` names the rows that
 cannot all hold and the fixed series in them, and an infeasible bound by its series, side and periods; both errors
 carry a `code` and `details` for a program to read.
 
@@ -7594,6 +7596,14 @@ names that stay put as pymetrix changes:
   a project opens, typed as code or nested in another call, as the core's exports are, and can be run to another
   file; as pymetrix-official-stats's `write_sdmx_file` is. A dialog step that writes says so itself
   (`writes_files = True`)
+- (API 1.24) `@maturity("beta")`: a function's or recorded call's maturity tier (stable, beta or experimental), as a
+  class declares its own with `maturity: ClassVar[str]`; `help()` shows it, and a recorded call writes it into its
+  result's provenance (`Provenance.maturity`)
+- (API 1.24) `@positional(n)`: the arguments a public function takes by position (default: those without a default);
+  passing one of the rest by position warns `DeprecationWarning` until 0.2 makes them keyword-only. Recorded calls
+  (`@api`) are checked without it, their methods taking what they work on, their data and span by position
+- (API 1.24) `SUPPORTED` and `PROVISIONAL`: the names a plugin can rely on within major 1, and those (a core feature's
+  internals, for one first-party plugin) that may change in a minor version of pymetrix
 
 Its other imports come from the stable modules,
 `pymetrix.extension.STABLE`: `pymetrix` itself, `errors`, `data`, `output`, `figures`, `estimation`, `statespace`,

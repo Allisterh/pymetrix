@@ -28,6 +28,8 @@ from pymetrix._lazy import stats as sps
 from ._api import api, renamed_arguments, renamed_call
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -35,6 +37,8 @@ if TYPE_CHECKING:
 __all__ = ["SpatialModel", "knn_weights", "spatial_diagnostics", "spatial_regression"]
 
 
+@maturity("beta")
+@positional()
 def knn_weights(data: Dataset, coordinates: Sequence[str], k: int = 5) -> np.ndarray:
     """Binary k-nearest-neighbour weights from the ``coordinates`` columns (Euclidean distance), rows in the data's order."""
     P = data.frame[list(coordinates)].to_numpy(float)
@@ -75,6 +79,7 @@ def _arrays(data: Dataset, y: str, x: Sequence[str], W: Any, row_standardise: bo
     return frame[y].to_numpy(), X, _weights(W, n, row_standardise), ["const", *x]
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
 @api("pymetrix:spatial_diagnostics", version=2)
 def spatial_diagnostics(data: Dataset, outcome: str, regressors: Sequence[str], W: Any, row_standardise: bool = True) -> Table:
@@ -160,7 +165,9 @@ class SpatialModel:
         return f"<SpatialModel {self.model} {self.y_name}: {self.names[-1]} = {self.params[-1]:.4f}>"
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
+@positional(5)
 @api("pymetrix:spatial_regression", version=2)
 def spatial_regression(data: Dataset, outcome: str, regressors: Sequence[str], W: Any, model: Literal["lag", "error"] = "lag",
                        row_standardise: bool = True) -> SpatialModel:

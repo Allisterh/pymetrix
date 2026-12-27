@@ -55,3 +55,30 @@ def test_module_errors_are_data_or_specification_errors(module, name, kind):
     cls = getattr(importlib.import_module(module), name)
     assert issubclass(cls, kind)
     assert issubclass(cls, errors.PyMetrixError) and issubclass(cls, ValueError)  # every except clause still catches
+
+
+def test_planned_error_is_deprecated_when_raised_or_subclassed_only():
+    """pymetrix no longer raises PlannedError, which 0.2 removes (docs/design/beta-plan.md, decision 17): importing and
+    catching it stay silent, so code written for it keeps running; raising or subclassing it warns."""
+    import warnings
+
+    import pytest
+
+    import pymetrix
+    from pymetrix.errors import PlannedError, PyMetrixError
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert pymetrix.PlannedError is PlannedError and issubclass(PlannedError, (PyMetrixError, NotImplementedError))
+        try:
+            raise ValueError("not this one")
+        except PlannedError:  # catching it: no warning
+            raise AssertionError("caught the wrong error") from None
+        except ValueError:
+            pass
+    with pytest.warns(DeprecationWarning, match="removed in pymetrix 0.2"):
+        error = PlannedError("later")
+    assert isinstance(error, NotImplementedError) and str(error) == "later"
+    with pytest.warns(DeprecationWarning, match="removed in pymetrix 0.2"):
+        class Mine(PlannedError):
+            pass

@@ -141,7 +141,7 @@ def test_filtering_and_estimating_along_the_trend():
     truth = sol.solve(None, span, Scenario(set=shocks, unanticipated=list(shocks)))
     data = Dataset.from_frame(truth.frame.loc[span[0]:span[1]].copy())
     # observing output, potential output, inflation and the rate pins every state: the filter must give the truth back
-    system = sol.system(["l_y", "l_y_bar", "pi", "i"], {s: 1.0 for s in shocks})
+    system = sol.system(["l_y", "l_y_bar", "pi", "i"], shock_sd={s: 1.0 for s in shocks})
     smoothed = system.filter(data)
     for v in ("y_gap", "g_bar", "r", "dl_y", "l_y"):
         # 1e-4: without statsmodels, the native filter approximates the diffuse start by a large variance (about 1e-6 off)

@@ -48,12 +48,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
 from ._api import api
+from ._maturity import maturity
 from .errors import NotFoundError, SpecificationError
 from .output import Table
 
@@ -68,6 +69,8 @@ class ReverseStress:
     """A reverse stress test's result: see ``pymetrix.reverse_stress``. ``status``: ``"found"`` (``shocks`` reach the
     threshold), ``"unreachable"`` (no shocks within the bounds do: ``shocks`` give the closest outcome found) or
     ``"failed"`` (the optimiser could not tell: ``messages``)."""
+
+    maturity: ClassVar[str] = "experimental"
 
     status: str
     shocks: pd.Series
@@ -137,6 +140,8 @@ class FeedbackIteration:
     """A bounded feedback iteration: see ``pymetrix.reverse_stress``. ``state`` is where it stopped, in the form
     ``initial`` had; ``trace`` the residual by round; ``first_round`` ``step(initial)``."""
 
+    maturity: ClassVar[str] = "experimental"
+
     state: Any
     first_round: Any
     converged: bool
@@ -186,6 +191,7 @@ def _flatten(x: Any) -> tuple[np.ndarray, Callable[[np.ndarray], Any]]:
     return arr.ravel(), lambda v: np.asarray(v, dtype=float).reshape(shape)
 
 
+@maturity("experimental")
 @api("pymetrix:iterate_feedback")
 def iterate_feedback(step: Callable[[Any], Any], initial: Any, *, damping: float = 0.0, tol: float = 1e-8,
                      max_iter: int = 100, feedback: bool = True) -> FeedbackIteration:
@@ -286,6 +292,7 @@ def _bounds(bounds: Any, names: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
     return lo, hi
 
 
+@maturity("experimental")
 @api("pymetrix:reverse_stress")
 def reverse_stress(evaluate: Callable[[dict[str, float]], float], *, threshold: float, instruments: Sequence[str],
                    side: str = "below", bounds: Mapping[str, Any] | None = None, baseline: Any = None,

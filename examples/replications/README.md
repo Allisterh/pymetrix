@@ -7,7 +7,9 @@ table of them, with the match each achieves, is on the documentation site's
 - `*.ipynb`: the notebooks, written (and run) by `make_notebooks.py`: edit the cells there, then
   `python examples/replications/make_notebooks.py` (`--network` also runs the ones that download data).
 - `gallery.py`: the comparison table and the published numbers, shared with the tests; `haldane_mcmahon.py` and
-  `hansen_mcmahon_prat.py`: those replications' fetching, text extraction and regressions, shared with their tests.
+  `hansen_mcmahon_prat.py`: those entries' fetching, text extraction and regressions, shared with their tests.
+- `haldane_mcmahon_2018.ipynb` is a **sketch**, not a replication: the paper does not publish what a replication
+  would need, so it redoes the analysis under stated assumptions.
 - `data/`: the data extracts, each with the `make_*.py` script that made it (its source and licence in the
   docstring); `data/published/`: each paper's published numbers, with where they come from.
 - `tests/test_replication_<name>.py` (in the repository's tests): each replication's numbers, asserted offline;

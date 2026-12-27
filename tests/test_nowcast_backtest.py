@@ -86,7 +86,7 @@ def test_rmse_by_horizon_by_hand(growth):
         g = n[n["days"] == d]
         h = int(quarters_ahead(g["date"], g["quarter"]).max())  # 2 where a nowcast was made in the quarter before
         assert h == (2 if d == -90 else 1)
-        test = diebold_mariano(e, b, h)
+        test = diebold_mariano(e, b, horizon=h)
         assert row["DM"] == pytest.approx(test.statistic) and row["DM p-value"] == pytest.approx(test.p_value)
     assert list(scores.index) == [-90, -60, -30, 0] and scores.loc[0, "stage"] == "nowcast"  # day 30: the figure is out (lag 30)
     # the AR(1) benchmark as known on a day, by hand

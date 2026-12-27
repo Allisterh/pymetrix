@@ -6,11 +6,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Literal
 
 from .registry import Command, Widget, command
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
 
 
+@positional()
 @command(menu="Estimate/ARDL and bounds test...")
 @dataclass(frozen=True)
 class FitARDL(Command):
@@ -69,7 +71,7 @@ class FitARDL(Command):
     def _spec(self) -> Any:
         from ..ardl import ARDL
 
-        return ARDL(self.formula, self.lags, self.order, self.trend, self.select or None, self.max_lags, self.max_lags)
+        return ARDL(self.formula, lags=self.lags, order=self.order, trend=self.trend, select=self.select or None, max_lags=self.max_lags, max_order=self.max_lags)
 
     def _span(self) -> tuple[str | None, str | None] | None:
         return (self.start or None, self.end or None) if self.start or self.end else None

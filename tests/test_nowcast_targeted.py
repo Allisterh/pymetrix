@@ -128,13 +128,13 @@ def test_the_elastic_net_needs_the_ml_extra(growth):
 def test_the_model_is_fitted_on_the_kept_series(growth):
     quarterly, monthly = growth
     feb, q = monthly.as_of(DAY), quarterly.as_of(DAY)
-    tp = TargetedPredictors("gy", CANDIDATES, threshold=1.65).fit(q, feb)
+    tp = TargetedPredictors("gy", candidates=CANDIDATES, threshold=1.65).fit(q, feb)
     kept = list(tp.kept)
     assert "n1" not in kept and "pmi" in kept
     direct = DynamicFactor(monthly=kept, quarterly=["gy"], factors=1).fit(q, feb)
     np.testing.assert_allclose(tp.model.result.params.to_numpy(), direct.result.params.to_numpy(), rtol=1e-8)
     np.testing.assert_allclose(tp.nowcast(q, feb).to_numpy(), direct.nowcast("gy").to_numpy(), rtol=1e-8)
-    bridge = TargetedPredictors("gy", CANDIDATES, model="bridge").fit(q, feb)
+    bridge = TargetedPredictors("gy", candidates=CANDIDATES, model="bridge").fit(q, feb)
     by_hand = Bridge(f"gy ~ {' + '.join(bridge.kept)}").fit(q, feb)
     assert bridge.nowcast(q, feb).equals(by_hand.nowcast(q, feb))
     assert bridge.nowcast_density(q, feb).forecast.equals(by_hand.nowcast_density(q, feb).forecast)
@@ -145,7 +145,7 @@ def test_the_backtest_records_what_was_kept(growth):
     from pymetrix.nowcast import as_of
 
     quarterly, monthly = growth
-    spec = TargetedPredictors("gy", CANDIDATES, threshold=1.65, model="bridge")
+    spec = TargetedPredictors("gy", candidates=CANDIDATES, threshold=1.65, model="bridge")
     bt = nowcast_backtest(spec, quarterly, monthly, "gy", ("2023Q1", "2023Q4"), days=(-60, 0), step=30, reestimate="year")
     chosen = bt.selected()
     assert "selected" in bt.nowcasts.columns and len(chosen) == bt.nowcasts["estimated"].nunique()
@@ -165,6 +165,6 @@ def test_the_specification_is_checked(growth):
     with pytest.raises(PyMetrixError, match="rule"):
         TargetedPredictors("gy", rule="soft")
     with pytest.raises(PyMetrixError, match="no candidate"):
-        TargetedPredictors("gy", ("n1", "n2"), threshold=50).fit(quarterly, monthly)
+        TargetedPredictors("gy", candidates=("n1", "n2"), threshold=50).fit(quarterly, monthly)
     with pytest.raises(PyMetrixError, match="no indicator"):
         select_predictors(quarterly, monthly, "gy", ["nope"])

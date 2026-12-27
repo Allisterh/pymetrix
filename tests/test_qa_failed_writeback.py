@@ -61,7 +61,7 @@ def test_a_refused_disaggregation_publishes_nothing(refused, earlier):
     if earlier:
         s.objects["disaggregation"] = "the earlier disaggregation"
     with pytest.raises(SpecificationError, match="cannot take the new values"):
-        s.run(Disaggregate("y ~ ip", "low", "data", method="denton"))
+        s.run(Disaggregate("y ~ ip", "low", high="data", method="denton"))
     assert s["data"] is before
     assert s.objects.get("disaggregation") == ("the earlier disaggregation" if earlier else None)
 

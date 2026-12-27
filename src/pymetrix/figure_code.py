@@ -542,7 +542,7 @@ def _options(sc: _Script, figure: Any, i: int, ax: str, panel: Any, drawn: dict[
     if figure.shade and freq is not None:
         spans = []
         for start, end, label in figure.shade:
-            spans += list(recessions(start[1:], freq)) if start.startswith("@") else [(start, end, label)]
+            spans += list(recessions(start[1:], freq=freq)) if start.startswith("@") else [(start, end, label)]
         bounds = [(f"mdates.date2num(pd.Period({str(pd.Period(s, freq=freq))!r}).to_timestamp())",
                    f"mdates.date2num(pd.Period({str(pd.Period(e, freq=freq) + 1)!r}).to_timestamp())", label) for s, e, label in spans]
         sc.add(f"lo, hi = {ax}.get_xlim()  # the data's dates: shading outside them is left out, and never widens the axis")

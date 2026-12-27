@@ -34,6 +34,7 @@ import pandas as pd
 
 from ._api import api
 from .errors import SpecificationError
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -74,6 +75,7 @@ def _log(x: pd.Series, name: str) -> pd.Series:
     return np.log(x.where(~bad))
 
 
+@maturity("beta")
 @api("pymetrix:tcode_transform")
 def tcode_transform(values: pd.Series, code: int, scale: float = 1.0) -> pd.Series:
     """One series transformed by FRED-MD code ``code`` (1 to 7), times ``scale``."""
@@ -102,6 +104,7 @@ def _tcode(x: pd.Series, code: int, scale: float, label: Any) -> pd.Series:
     return (out * float(scale)).rename(label)
 
 
+@maturity("beta")
 @api("pymetrix:apply_tcodes")
 def apply_tcodes(data: Dataset, codes: Any, scale: Mapping[str, float] | float | None = None, drop: bool = False) -> Dataset:
     """Each series named in ``codes`` (a dict or Series from series to code, or a FRED-MD CSV file whose
@@ -126,7 +129,7 @@ def apply_tcodes(data: Dataset, codes: Any, scale: Mapping[str, float] | float |
     if unknown:
         raise TransformCodeError(f"codes are given for {', '.join(unknown[:8])}{'...' if len(unknown) > 8 else ''}, which the data do not have")
     factor = (lambda n: float(scale.get(n, 1.0))) if isinstance(scale, Mapping) else (lambda n: float(scale if scale is not None else 1.0))
-    series = {name: tcode_transform(data.frame[name].rename(name), code, factor(name)) for name, code in resolved.items()}
+    series = {name: tcode_transform(data.frame[name].rename(name), code, scale=factor(name)) for name, code in resolved.items()}
     out = data.with_series(**series) if series else data
     variables = dict(out.variables)
     for name, code in resolved.items():
@@ -144,6 +147,7 @@ def apply_tcodes(data: Dataset, codes: Any, scale: Mapping[str, float] | float |
     return Dataset(frame, out.axes, keep, None, meta)
 
 
+@maturity("beta")
 @api("pymetrix:read_tcodes")
 def read_tcodes(path: Any) -> dict[str, int]:
     """The transformation codes of a FRED-MD or FRED-QD file: the row whose first cell is "Transform:", by column."""

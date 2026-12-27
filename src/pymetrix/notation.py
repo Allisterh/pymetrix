@@ -123,6 +123,7 @@ def _time(lag: int, style: Style) -> str:
     return _subscript(t, style) if style == "latex" else t.translate(_SUB)
 
 
+# public as pymetrix.extension.notation_given (provisional: may change in a minor version)
 def _given(text: str, style: Style) -> str:
     """A symbol given in metadata (``Param(symbol="φ_π")``), as Unicode or LaTeX."""
     if style == "unicode":

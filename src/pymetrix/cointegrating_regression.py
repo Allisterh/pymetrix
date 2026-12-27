@@ -43,6 +43,7 @@ from ._api import api, renamed_arguments, renamed_call
 from ._random import generator as make_rng
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -200,6 +201,7 @@ def _r2(y: np.ndarray, resid: np.ndarray, trend: str) -> float:
     return float(1 - resid @ resid / np.sum((y - centre) ** 2))
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors")
 @api("pymetrix:cointegrating_regression", version=2)
 def cointegrating_regression(data: Dataset, outcome: str, regressors: Sequence[str], method: Literal["fmols", "ccr", "dols"] = "fmols",
@@ -364,6 +366,7 @@ def _gh_statistic(Y: np.ndarray, X: np.ndarray, model: str, lags: int, trim: flo
     return best, at
 
 
+@maturity("beta")
 @renamed_arguments(y="outcome", x="regressors", reps="draws")
 @api("pymetrix:gregory_hansen", version=2)
 def gregory_hansen(data: Dataset, outcome: str, regressors: Sequence[str], model: Literal["level", "trend", "regime"] = "level", lags: int = 1,

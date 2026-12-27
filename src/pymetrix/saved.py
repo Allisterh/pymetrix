@@ -38,6 +38,7 @@ import pandas as pd
 
 from ._version import __version__
 from .errors import NotFoundError, PyMetrixError, SpecificationError
+from ._positional import positional
 
 __all__ = ["SUFFIX", "SavedResult", "load_result", "result_bytes", "result_from_bytes", "save_result"]
 
@@ -117,6 +118,7 @@ class SavedResult:
         return f"<Saved {self.kind} {self.name!r}: {len(self.views)} views, saved {self.saved} by pymetrix {self.package_version}>"
 
 
+@positional()
 def save_result(obj: Any, path: str | Path, name: str = "", call: Any = None) -> Path:
     """Write ``obj`` (an estimate, test, forecast, solution... anything with a window) to ``path``.
 

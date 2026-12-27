@@ -90,7 +90,7 @@ def test_result_figures(data):
     assert uc.plot("filtered").panels[0].title == "trend (filtered)"
     filtered = data.filter("ly", HP())
     assert [p.title for p in filter_figure(filtered, "ly").panels] == ["ly and its trend", "Cycle"]
-    corr = correlogram_figure(data.correlogram("ly", 8))
+    corr = correlogram_figure(data.correlogram("ly", lags=8))
     rules = [layer.y for layer in _layers(corr, Rule)]
     assert len(corr.panels) == 2 and any(r > 0 for r in rules) and any(r < 0 for r in rules)
     rolling = Equation("c ~ y").fit_rolling(data, 40)
@@ -538,16 +538,16 @@ def test_recession_dates_match_the_published_indicators():
     from pymetrix import recession_series, recessions
     from pymetrix.recessions import turning_points
 
-    quarterly = {s: e for s, e, _ in recessions("nber", "Q")}
+    quarterly = {s: e for s, e, _ in recessions("nber", freq="Q")}
     # FRED's USRECQ (1 from the quarter after the NBER peak through the trough), written out by hand
     assert quarterly["2008Q1"] == "2009Q2" and quarterly["2020Q1"] == "2020Q2" and quarterly["1980Q2"] == "1980Q3"
     assert quarterly["1981Q4"] == "1982Q4" and quarterly["2001Q2"] == "2001Q4" and len(quarterly) == 12
-    monthly = {s: e for s, e, _ in recessions("nber", "M")}  # FRED's USREC
+    monthly = {s: e for s, e, _ in recessions("nber", freq="M")}  # FRED's USREC
     assert monthly["2008-01"] == "2009-06" and monthly["2020-03"] == "2020-04" and monthly["1980-02"] == "1980-07"
-    cepr = {s: e for s, e, _ in recessions("cepr", "Q")}
+    cepr = {s: e for s, e, _ in recessions("cepr", freq="Q")}
     assert cepr["2008Q2"] == "2009Q2" and cepr["2011Q4"] == "2013Q1" and cepr["2020Q1"] == "2020Q2"
-    assert {s: e for s, e, _ in recessions("cepr", "M")}["2008-04"] == "2009-06"  # the same months, from quarters
-    assert {s: e for s, e, _ in recessions("nber", "Y")}["2008"] == "2009"
+    assert {s: e for s, e, _ in recessions("cepr", freq="M")}["2008-04"] == "2009-06"  # the same months, from quarters
+    assert {s: e for s, e, _ in recessions("nber", freq="Y")}["2008"] == "2009"
     assert list(turning_points("nber", "Q").iloc[-1]) == ["2019Q4", "2020Q2"]
     q = recession_series(pd.period_range("2007Q1", "2010Q4", freq="Q"))
     assert q.sum() == 6 and q.name == "nber_recession" and q.loc["2008Q1"] == 1 and q.loc["2009Q3"] == 0
@@ -1731,10 +1731,10 @@ def test_any_table_of_numbers_becomes_a_heatmap(data, tmp_path):
         heatmap_figure(Table(["note"], [["x"], ["y"]]))
     s = Session()
     s.objects["fit"] = Equation("c ~ y").fit(data)
-    s.run(TableHeatmap("fit", "Covariance", label="covariance"))
+    s.run(TableHeatmap("fit", table="Covariance", label="covariance"))
     assert s.history[-1].code == "fit_heatmap = heatmap_figure(fit, label='covariance', view='Covariance', scale='auto', diagnostics=False)"
     assert s["fit_heatmap"].panels[0].layers[0].values.shape == (2, 2)
-    assert TableHeatmap("fit", "Nothing").validate(s)[0].startswith("no view 'Nothing'")
+    assert TableHeatmap("fit", table="Nothing").validate(s)[0].startswith("no view 'Nothing'")
     ns = {"fit": s["fit"]}
     exec("from pymetrix import *\n" + s.history[-1].code, ns)
     assert ns["fit_heatmap"].png() == s["fit_heatmap"].png()
@@ -1813,10 +1813,10 @@ def test_the_house_style_step_records_replays_and_reopens(data, tmp_path):
     try:
         s.run(PlotSeries("c", name="chart"))
         s.run(StyleFigure("chart", ylabel="house", name="chart"))
-        assert UseHouseStyle("nothing").validate(s) == ["no object named 'nothing'"]
+        assert UseHouseStyle(source="nothing").validate(s) == ["no object named 'nothing'"]
         s.objects["bare"] = data.plot("c")
-        assert UseHouseStyle("bare").validate(s) == ["bare has no recorded style to use: style it first (Edit… → Style)"]
-        s.run(UseHouseStyle("chart"))
+        assert UseHouseStyle(source="bare").validate(s) == ["bare has no recorded style to use: style it first (Edit… → Style)"]
+        s.run(UseHouseStyle(source="chart"))
         assert s.history[-1].code == "set_house_style(figure_of(chart))" and house_style() == s["chart"].style
         set_house_style(None)
         ns = {"chart": s["chart"]}

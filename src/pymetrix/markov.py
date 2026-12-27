@@ -30,6 +30,7 @@ from .adapters.base import AdapterSpec, BackendOptions, check_backend_options, w
 from .forms import Widget
 from .output import Table
 from .results import BackendResult
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -37,9 +38,11 @@ if TYPE_CHECKING:
 __all__ = ["FittedMarkovSwitching", "MarkovSwitching"]
 
 
+@positional()
 @dataclass(frozen=True)
 class MarkovSwitching:
     """``formula``: the dependent variable on regressors (``growth ~ 1`` for a switching mean)."""
+    maturity: ClassVar[str] = "beta"
 
     formula: str
     regimes: int = 2

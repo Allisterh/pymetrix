@@ -370,9 +370,9 @@ def test_the_dialog_records_replays_and_reopens():
     s.objects["data"] = Dataset.example("sample_macro")
     s.run(FitEquation("c ~ c[-1] + y[-1]", name="fit"))
     s.run(RunBacktest("fit", "2010Q1", "2022Q4", horizon=2, name="bt"))
-    assert DensityCalibration("nothing").validate(s)
-    assert DensityCalibration("bt", variables="zz").validate(s)
-    step = DensityCalibration("bt", interval="the lower tail (0 to 0.25)", draws=199, name="calib")
+    assert DensityCalibration(backtest="nothing").validate(s)
+    assert DensityCalibration(backtest="bt", variables="zz").validate(s)
+    step = DensityCalibration(backtest="bt", interval="the lower tail (0 to 0.25)", draws=199, name="calib")
     assert step.validate(s) == []
     s.run(step)
     assert s.history[-1].ok and s["calib"].title.startswith("Density calibration tests")
@@ -382,8 +382,8 @@ def test_the_dialog_records_replays_and_reopens():
     exec(code, namespace)  # noqa: S102 - the step's own code, replayed
     assert str(namespace["calib"]) == str(s["calib"]) and code in s.script()
     # the whole interval is the default, so it is not written (a list given for a tuple default is still the default)
-    assert DensityCalibration("bt", draws=199, name="c2").to_code() == "c2 = bt.density_calibration(draws=199)"
-    weighted = DensityCalibration("bt", table="weighted CRPS", threshold=0.0, tail="upper", name="w")
+    assert DensityCalibration(backtest="bt", draws=199, name="c2").to_code() == "c2 = bt.density_calibration(draws=199)"
+    weighted = DensityCalibration(backtest="bt", table="weighted CRPS", threshold=0.0, tail="upper", name="w")
     s.run(weighted)
     assert weighted.to_code() == "w = bt.weighted_accuracy(threshold=0.0, tail='upper')" and s["w"].columns[-1] == "above 0"
     QtWidgets = pytest.importorskip("PySide6.QtWidgets")

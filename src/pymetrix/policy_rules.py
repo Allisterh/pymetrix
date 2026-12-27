@@ -55,6 +55,7 @@ import pandas as pd
 from ._api import api
 from ._calendar import calendar_grid
 from .errors import SpecificationError
+from ._maturity import maturity
 
 if TYPE_CHECKING:
     from .figures import Figure
@@ -361,6 +362,7 @@ def _provenance(frame: pd.DataFrame, names: Sequence[str], data: Any, method: Ma
                       sample_source="active sample of the dataset" if hasattr(data, "in_sample") else "all observations")
 
 
+@maturity("beta")
 @api("pymetrix:policy_rules")
 def policy_rules(data: Any, rate: str, inflation: str, gap: str | None = None, unemployment: str | None = None,
                  long_run_unemployment: float | str | None = None, inflation_target: float | str = 2.0,

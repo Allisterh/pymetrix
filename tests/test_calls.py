@@ -181,7 +181,7 @@ DIALOGS = [
     FitVECM("c, y", lags=2, rank="1"),
     SelectSeries(series="c, i", patterns="g*", name="sel"),
     FitEach("d{s} ~ d{s}[-1]", series="c, i", cov="white", start="1990Q1", keep_going=True),
-    TestEach("adf", series="c, i", options="2, trend='ct'"),
+    TestEach("adf", series="c, i", options="lags=2, trend='ct'"),
     RenameSeries("data", "g", "gov"),
     DropSeries("data", "g, i"),
     DeriveSeries("dly", "dlog(y)"),
@@ -268,7 +268,7 @@ def _with_two_frequencies():
     FitMIDAS("gy ~ gip", low="data", high="monthly", lags=6),
     FitDynamicFactor("gip, pmi", high="monthly", quarterly="gy", low="data"),
     FitDynamicFactor("gip, pmi", high="monthly"),
-    CalendarRegressors("monthly", trading_days="one", easter=0),
+    CalendarRegressors(data="monthly", trading_days="one", easter=0),
 ], ids=lambda d: f"{type(d).__name__}")
 def test_a_mixed_frequency_dialog_and_its_code_record_the_same_call(dialog):
     _same_call(_with_two_frequencies, dialog)
@@ -321,7 +321,7 @@ def test_backtests_and_their_combination_name_what_they_use():
         return s
 
     _same_call(start, RunBacktest("ols", "2015Q1", "2018Q4", horizon=2))
-    _same_call(start, CombineForecasts("bt1, bt2", "inverse_mse"))
+    _same_call(start, CombineForecasts("bt1, bt2", method="inverse_mse"))
     s = start()
     s.run(CombineForecasts("bt1, bt2"))
     assert s.history[-1].code == "combination = combine_forecasts({'bt1': bt1, 'bt2': bt2})"
@@ -333,7 +333,7 @@ def _with_fits():
     s.run_code("fit = Equation('dlog(c) ~ dlog(c)[-1] + dlog(y)').fit(data, span=('1990Q1', '2019Q4'))")
     s.run_code("var = VAR(['c', 'y'], lags=2).fit(data, span=('1990Q1', '2019Q4'))")
     s.run_code("vecm = VECM(['c', 'y'], rank=1).fit(data, span=('1990Q1', '2019Q4'))")
-    s.run_code("ets = ExponentialSmoothing('c', 'add').fit(data, span=('1990Q1', '2019Q4'))")
+    s.run_code("ets = ExponentialSmoothing('c', trend='add').fit(data, span=('1990Q1', '2019Q4'))")
     return s
 
 
@@ -455,12 +455,12 @@ def test_figure_steps_chain_figure_of_and_figure_methods():
 def test_edits_and_forecast_stores_record_the_same_call(tmp_path):
     _same_call(_with_example, EditData("data", '[["c", ["2020Q1"], 1.5], ["y", ["2020Q2"], null]]'))
     folder = str(tmp_path / "rounds")
-    _same_call(_with_forecasts, SaveRound("rnd", folder, overwrite=True))
+    _same_call(_with_forecasts, SaveRound("rnd", folder=folder, overwrite=True))
     s = _with_forecasts()
-    s.run(SaveRound("rnd", folder, overwrite=True))
+    s.run(SaveRound("rnd", folder=folder, overwrite=True))
     assert s.history[-1].code == f"ForecastStore({folder!r}).save(rnd, overwrite=True)"
     s.run(MakeRound("fc", "second", name="rnd2"))
-    s.run(SaveRound("rnd2", folder))
+    s.run(SaveRound("rnd2", folder=folder))
     _same_call(_with_forecasts, CompareRounds("2022Q4 round", "second", folder=folder, variables="c"))
 
 
@@ -516,14 +516,14 @@ def test_every_class_a_dialog_offers_has_the_method_it_calls_recorded():
 
 
 PANEL_DIALOGS = [
-    ToLong("wide", entity="country"),
-    ToWide("panel", series="y"),
-    BalancePanel("panel", keep="entities"),
-    Slice("panel", entity="A"),
-    Slice("panel", period="2001Q1"),
-    PanelStatistics("panel", series="y"),
-    PanelStatistics("panel", show="variation"),
-    PivotTable("panel", rows="country", values="y", agg="mean, count", margins=True),
+    ToLong(data="wide", entity="country"),
+    ToWide(data="panel", series="y"),
+    BalancePanel(data="panel", keep="entities"),
+    Slice(data="panel", entity="A"),
+    Slice(data="panel", period="2001Q1"),
+    PanelStatistics(data="panel", series="y"),
+    PanelStatistics(data="panel", show="variation"),
+    PivotTable(data="panel", rows="country", values="y", agg="mean, count", margins=True),
 ]
 
 

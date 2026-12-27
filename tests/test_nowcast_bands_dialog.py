@@ -22,7 +22,7 @@ def session():
     m = Dataset.example("sample_monthly").derive(gr="1200*dlog(retail)", gip="1200*dlog(ip)")
     s = Session()
     s.objects.update(quarterly=q, monthly=m)
-    s.run(FitBridge("gy ~ gr + gip", "quarterly", "monthly", name="bridge"))
+    s.run(FitBridge("gy ~ gr + gip", "quarterly", high="monthly", name="bridge"))
     s.run(BacktestNowcasts("bridge", "gy", *QUARTERS, low="quarterly", high="monthly", before=30, after=0, step=30,
                            reestimate="once", benchmark="none", name="bt"))
     return s

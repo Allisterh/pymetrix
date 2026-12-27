@@ -232,7 +232,7 @@ The demo phase should not try to:
 - make the GUI perfect;
 - build a VS Code extension;
 - optimize performance beyond visible demo bottlenecks;
-- accept broad code contributions before contribution terms are settled.
+- accept broad code contributions before the project lead opens them (the terms are settled: the DCO sign-off).
 
 ## Open Decisions
 

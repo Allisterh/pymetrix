@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Any, ClassVar
 
 from ..errors import SpecificationError
 from .registry import Command, Widget, command, existing_series, migration
+from .._positional import positional
 
 if TYPE_CHECKING:
     from .session import Session
@@ -22,10 +23,12 @@ def _key(parts: list[str]) -> Any:
     return parts[0] if len(parts) == 1 else tuple(parts)
 
 
+@positional()
 @command(menu=None)
 @dataclass(frozen=True)
 class EditData(Command):
     """Values typed or pasted into the spreadsheet editor."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Spreadsheet"  # where the step came from, in the History panel
 
@@ -51,10 +54,12 @@ class EditData(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)
 @dataclass(frozen=True)
 class RenameSeries(Command):
     """Rename a series; recipes of derived series that use it follow."""
+    maturity: ClassVar[str] = "stable"
 
     label: ClassVar[str] = "Spreadsheet"  # where the step came from, in the History panel
 
@@ -75,10 +80,12 @@ class RenameSeries(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)
 @dataclass(frozen=True)
 class DropSeries(Command):
     """Remove series from a dataset."""
+    maturity: ClassVar[str] = "stable"
 
     label: ClassVar[str] = "Spreadsheet"  # where the step came from, in the History panel
 
@@ -99,10 +106,12 @@ class DropSeries(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)
 @dataclass(frozen=True)
 class FreezeSeries(Command):
     """Keep a derived series' values but drop its recipe, so it can be edited."""
+    maturity: ClassVar[str] = "beta"
 
     label: ClassVar[str] = "Spreadsheet"  # where the step came from, in the History panel
 
@@ -123,10 +132,12 @@ class FreezeSeries(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu=None)
 @dataclass(frozen=True)
 class SeriesInfo(Command):
     """A series' description: label, units, description, source and how it is measured."""
+    maturity: ClassVar[str] = "stable"
 
     label: ClassVar[str] = "Spreadsheet"  # where the step came from, in the History panel
 
@@ -148,6 +159,7 @@ class SeriesInfo(Command):
         return self.to_call().to_code()
 
 
+@positional()
 @command(menu="Data/Calculate series...")
 @dataclass(frozen=True)
 class GenerateSeries(Command):
@@ -165,6 +177,7 @@ class GenerateSeries(Command):
     and keeps the other values (missing in a new series): EViews' smpl, then y = .... A formula that uses the series
     it assigns is then computed one period at a time, so y[-1]*1.02 grows y through the sample.
     """
+    maturity: ClassVar[str] = "beta"
 
     topics: ClassVar[tuple[str, ...]] = ("derived-series", "generate-for-each")
 

@@ -52,6 +52,7 @@ def check_archive(z: zipfile.ZipFile, label: str) -> zipfile.ZipFile:
     return z
 
 
+# public as pymetrix.extension.open_archive (supported: keep its parameters)
 def open_archive(file: str | Path | IO[bytes], label: str = "") -> zipfile.ZipFile:
     """``zipfile.ZipFile(file)``, checked before anything in it is read (``check_archive``: the number of files, their
     unpacked sizes, how tightly they are packed and that no path leads outside it); a file that is not a zip archive is

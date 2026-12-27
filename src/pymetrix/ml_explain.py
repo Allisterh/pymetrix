@@ -32,6 +32,8 @@ from ._random import generator as make_rng
 from .adapters import require
 from .errors import SpecificationError
 from .output import Table
+from ._maturity import maturity
+from ._positional import positional
 
 if TYPE_CHECKING:
     from .data import Dataset
@@ -127,6 +129,8 @@ def _rows(fit: Any, data: Dataset | None, span: Any) -> pd.DataFrame:
     return X[X.notna().all(axis=1)]
 
 
+@maturity("beta")
+@positional(2)
 @api("pymetrix:shap_values")
 def shap_values(fit: Any, data: Dataset | None = None, span: tuple[Any, Any] | None = None,
                 explainer: Literal["auto", "tree", "exact", "permutation"] = "auto", background: int = 100, evaluations: int = 0,
