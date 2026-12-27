@@ -44,7 +44,7 @@ def fits(data):
 @pytest.fixture(scope="module")
 def refreshes(fits, tmp_path_factory):
     store = tmp_path_factory.mktemp("held") / "s.csv"
-    return [nowcast_refresh(SPEC, store, day=d, fitted=fits, update_policy="frozen", weights=WEIGHTS, freeze_fills=True)
+    return [nowcast_refresh(SPEC, store, day=d, fitted=fits, update_policy="frozen", weights=WEIGHTS)
             for d in (FIRST, SECOND, THIRD)]
 
 
@@ -111,10 +111,11 @@ def test_each_row_says_which_months_were_filled_and_none_is_news(refreshes, data
         assert pd.isna(hi.frame.at[pd.Period(r.period, "M"), r.series])
     bridge = out.fills[out.fills["model"] == "bridge"]
     assert set(zip(bridge["series"], bridge["period"])) == {("gr", "2025-03"), ("pmi", "2025-03")}
-    assert set(bridge["how"]) == {"AR(2) forecast, coefficients held from the fit"} and bridge["value"].notna().all()
+    held = "AR(2) forecast, coefficients held as estimated with the fit"
+    assert set(bridge["how"]) == {held} and bridge["value"].notna().all()
     rows = out.rows.set_index("model")
-    assert rows.loc["bridge", "fills"] == "AR(2) forecast, coefficients held from the fit (not published by 2025-03-20): gr 2025-03, pmi 2025-03" \
-        or rows.loc["bridge", "fills"] == "AR(2) forecast, coefficients held from the fit (not published by 2025-03-20): pmi 2025-03, gr 2025-03"
+    assert rows.loc["bridge", "fills"] in (f"{held} (not published by 2025-03-20): gr 2025-03, pmi 2025-03",
+                                           f"{held} (not published by 2025-03-20): pmi 2025-03, gr 2025-03")
     assert rows.loc["dfm", "fills"].startswith("Kalman filter estimate")
     news = out.news
     filled = set(zip(out.fills["model"], out.fills["series"], out.fills["period"]))
@@ -145,84 +146,68 @@ def test_rows_carry_a_transformation_fingerprint_checked_when_frozen(refreshes, 
 
 @pytest.mark.reference("FittedBridge", ref="hand calculation (the held AR(2))", what="a held fill's value from its coefficients",
                         tol="1e-12")
-def test_a_bridge_can_hold_its_fill_models(fits, data):
+def test_a_frozen_bridge_lists_the_months_its_held_fill_models_fill(fits, data):
     q, m = data
     bridge = fits["bridge"]
-    held = bridge.update(q, m, freeze_fills=True)
-    assert isinstance(held, FittedBridge) and held.fills_held and not bridge.fills_held
-    assert held.parameter_fingerprint != bridge.parameter_fingerprint  # the fill models' coefficients join it
-    assert held.update(q, m) is held and held.update(q, m, freeze_fills=True) is held
-    assert held.equation is bridge.equation  # the equation's coefficients as estimated
-    lo, hi = q.as_of(FIRST), m.as_of(FIRST)
-    np.testing.assert_allclose(held.nowcast(lo, hi).to_numpy(float), bridge.nowcast(lo, hi).to_numpy(float), rtol=1e-12)  # the fit's own data
-    np.testing.assert_allclose(held.nowcast_density(lo, hi).se.to_numpy(float), bridge.nowcast_density(lo, hi).se.to_numpy(float), rtol=1e-10)
+    held = bridge.update(q, m)
+    assert isinstance(held, FittedBridge) and held.frozen and not bridge.frozen and held.fill_model is bridge.fill_model
     lo2, hi2 = q.as_of(SECOND), m.as_of(SECOND)
-    assert abs(held.nowcast(lo2, hi2).iloc[0] - bridge.nowcast(lo2, hi2).iloc[0]) > 1e-4  # later: re-estimated fills differ
     # the held AR at work: gr's March forecast from its January and February figures
-    beta = np.asarray(held.fill_models["coefficients"]["gr"])
+    beta = held.fill_model.ar["gr"][0]
     gr = hi2.frame["gr"].dropna()
     expected = beta[0] + beta[1] * gr.iloc[-1] + beta[2] * gr.iloc[-2]
     cells = held.fill_cells(lo2, hi2).set_index("series")
     assert cells.loc["gr", "period"] == "2025-03" and cells.loc["gr", "value"] == pytest.approx(expected, rel=1e-12)
-    # a VAR fill can be held too
-    var = Bridge("gy ~ gr + pmi", fill="var").fit(lo, hi)
-    held_var = var.update(lo, hi, freeze_fills=True)
-    np.testing.assert_allclose(held_var.nowcast_density(lo, hi).to_frame().to_numpy(float),
-                               var.nowcast_density(lo, hi).to_frame().to_numpy(float), rtol=1e-10)
-    # a refit with freeze_fills holds the new fit's own fill models
-    again = bridge.update(q, m, as_of=SECOND, refit=True, freeze_fills=True)
-    assert again.fills_held and again.fill_models != bridge.fill_models
+    assert cells.loc["gr", "how"] == "AR(2) forecast, coefficients held as estimated with the fit"
+    assert bridge.fill_cells(lo2, hi2).set_index("series").loc["gr", "how"] == "AR(2) forecast"  # unfrozen: estimated on the data
 
 
-def test_holding_fill_models_needs_a_frozen_refresh(fits, tmp_path):
-    with pytest.raises(NowcastRefreshError, match="only with update_policy='frozen'") as caught:
-        nowcast_refresh(SPEC, tmp_path / "s.csv", day=FIRST, freeze_fills=True)
+def test_a_frozen_refresh_holds_a_bridges_fills_and_refuses_one_without_them(fits, tmp_path):
+    no_models = FittedBridge(fits["bridge"].spec, fits["bridge"].equation)  # as fitted before fill models were kept
+    with pytest.raises(NowcastRefreshError, match="keeps no fill models to hold") as caught:
+        nowcast_refresh(SPEC, tmp_path / "s.csv", day=FIRST, fitted={"dfm": fits["dfm"], "bridge": no_models}, update_policy="frozen")
+    assert caught.value.code == "fills" and not (tmp_path / "s.csv").exists()
+    with pytest.raises(NowcastRefreshError, match="freeze_fills is not a setting") as caught:  # one mechanism: the policy
+        nowcast_refresh({**SPEC, "freeze_fills": False}, tmp_path / "s.csv", day=FIRST, fitted=fits, update_policy="frozen")
     assert caught.value.code == "fills"
-    no_models = FittedBridge(fits["bridge"].spec, fits["bridge"].equation)  # as fitted before fill models were recorded
-    with pytest.raises(NowcastRefreshError, match="no fill models to hold") as caught:
-        nowcast_refresh(SPEC, tmp_path / "s.csv", day=FIRST, fitted={"dfm": fits["dfm"], "bridge": no_models},
-                        update_policy="frozen", freeze_fills=True)
-    assert caught.value.code == "fills"
+    out = nowcast_refresh(SPEC, tmp_path / "s.csv", day=SECOND, fitted=fits, update_policy="frozen")
+    rows = out.rows.set_index("model")
+    assert COMBINED not in rows.index  # no weights, no combined row
+    assert rows.loc["bridge", "parameter fingerprint"] == fits["bridge"].parameter_fingerprint  # the fill models' included
+    assert rows.loc["bridge", "fills"].startswith("AR(2) forecast, coefficients held as estimated with the fit (not published by")
+    assert set(rows["auxiliary refit"]) == {"none"} and (rows["auxiliary"] == 0.0).all()
+    assert not any(n.startswith("Auxiliary refit") for n in out.summary().notes)
+    assert out.provenance.spec["parameters"]["bridge"]["fill models"] == "held from the fit"
 
 
-def test_the_default_refresh_is_unchanged(fits, tmp_path):
-    out = nowcast_refresh(SPEC, tmp_path / "s.csv", day=SECOND, fitted=fits, update_policy="frozen").rows.set_index("model")
-    assert COMBINED not in out.index  # no weights, no combined row
-    assert out.loc["bridge", "parameter fingerprint"] == fits["bridge"].parameter_fingerprint  # the equation's alone, as before
-    assert out.loc["bridge", "fills"].startswith("AR(2) forecast, coefficients re-estimated on 2025-03-20's data (not published by")
-
-
-@pytest.mark.reference("nowcast_refresh", ref="hand calculation (the fill models of a fresh fit on the day's data, held)",
-                        what="the parameters part of a frozen bridge equation whose fill models are re-estimated", tol="1e-10")
-def test_fill_models_re_estimated_under_frozen_are_said_and_booked_in_parameters(fits, data, tmp_path):
+@pytest.mark.reference("nowcast_refresh", ref="hand calculation (the refit's fill models held, and re-estimated, on the previous day's data)",
+                        what="a refit bridge's fill re-estimation, booked under parameters, not news", tol="1e-10")
+def test_a_refit_refresh_says_its_fill_models_were_re_estimated_and_books_them_under_parameters(data, tmp_path):
     q, m = data
-    bridge = fits["bridge"]
     one = {**SPEC, "models": [SPEC["models"][1]]}  # the bridge equation alone
-    runs = {}
-    for hold in (False, True):
-        store = tmp_path / f"s{hold}.csv"
-        nowcast_refresh(one, store, day=FIRST, fitted={"bridge": bridge}, update_policy="frozen", freeze_fills=hold)
-        runs[hold] = nowcast_refresh(one, store, day=SECOND, fitted={"bridge": bridge}, update_policy="frozen", freeze_fills=hold)
-    refit, held = runs[False].rows.iloc[0], runs[True].rows.iloc[0]
-    # the fill models' change is not news: it is in parameters, worked out by hand as today's fill models (a fresh fit's
-    # on the day's data, held) on the previous day's data less the nowcast stored then; the residual stays zero
-    lo1, hi1, lo2, hi2 = q.as_of(FIRST), m.as_of(FIRST), q.as_of(SECOND), m.as_of(SECOND)
-    today = replace(bridge, fill_models=Bridge("gy ~ gr + pmi").fit(lo2, hi2).fill_models, fills_held=True)
-    by_hand = today.nowcast(lo1, hi1).iloc[0] - bridge.nowcast(lo1, hi1).iloc[0]
-    assert abs(by_hand) > 1e-3 and refit["parameters"] == pytest.approx(by_hand, abs=1e-10)
-    assert abs(refit["residual"]) < 1e-10 and abs(held["parameters"]) < 1e-12 and abs(held["residual"]) < 1e-12
-    assert np.isclose(refit["change"], refit["news"] + refit["revisions"] + refit["parameters"] + refit["residual"], atol=1e-12)
-    assert refit["nowcast"] == pytest.approx(bridge.nowcast(lo2, hi2).iloc[0], rel=1e-12)  # the nowcast itself is unchanged
-    # and it is said: in the row, the fill table, the summary and the provenance; nothing is said when they are held
-    assert "coefficients re-estimated on 2025-03-20's data" in refit["fills"] and refit["policy"] == "frozen"
-    assert runs[False].fills["how"].str.contains("re-estimated on 2025-03-20's data").all()
-    note = [n for n in runs[False].summary().notes if n.startswith("Fill models re-estimated")]
-    assert note and "bridge" in note[0] and "parameters" in note[0]
-    assert runs[False].provenance.spec["parameters"]["bridge"]["fill models"] == "re-estimated on each day's data"
-    assert "re-estimated" not in held["fills"] and not any("re-estimated" in n for n in runs[True].summary().notes)
-    # a refit refresh re-estimates everything: its rows are as before
     nowcast_refresh(one, tmp_path / "r.csv", day=FIRST)
-    assert "re-estimated" not in nowcast_refresh(one, tmp_path / "r.csv", day=SECOND).rows.iloc[0]["fills"]
+    out = nowcast_refresh(one, tmp_path / "r.csv", day=SECOND, weights=None)
+    row = out.rows.iloc[0]
+    lo1, hi1, lo2, hi2 = q.as_of(FIRST), m.as_of(FIRST), q.as_of(SECOND), m.as_of(SECOND)
+    today = Bridge("gy ~ gr + pmi").fit(lo2, hi2)  # the day's refit, its fill models estimated with it
+    assert row["nowcast"] == pytest.approx(today.nowcast(lo2, hi2).iloc[0], rel=1e-12)  # the nowcast is as before
+    # parameters: today's equation and fill models on the previous day's data less the nowcast stored then; auxiliary
+    # (part of it): today's fill models against fill models re-estimated on that day's data, today's equation both times
+    previous = Bridge("gy ~ gr + pmi").fit(lo1, hi1).nowcast(lo1, hi1).iloc[0]
+    held_today = today.update(lo2, hi2)
+    assert row["parameters"] == pytest.approx(held_today.nowcast(lo1, hi1).iloc[0] - previous, abs=1e-10)
+    by_hand = held_today.nowcast(lo1, hi1).iloc[0] - today.nowcast(lo1, hi1).iloc[0]
+    assert abs(by_hand) > 1e-4 and row["auxiliary"] == pytest.approx(by_hand, abs=1e-10)
+    assert abs(row["residual"]) < 1e-10 and _adds_up(row)
+    # the news is the held fill models': their re-estimation is not news
+    news = held_today.news(lo2, hi2, lo1, hi1, period="2025Q1", calendar=None)
+    assert row["news"] == pytest.approx(float(news.details["impact"].sum()), abs=1e-10)
+    # and it is said: the row, the fills, the fill table, the summary, the provenance
+    assert row["policy"] == "refit" and row["auxiliary refit"] == "bridge fills"
+    assert "AR(2) forecast, coefficients re-estimated on data to 2025-03-20" in row["fills"]
+    assert out.fills["how"].str.endswith("coefficients re-estimated on data to 2025-03-20").all()
+    assert any(n.startswith("Auxiliary refit (bridge): bridge fills re-estimated on data to 2025-03-20") for n in out.summary().notes)
+    assert out.provenance.spec["parameters"]["bridge"]["auxiliary refit"].startswith("bridge fills re-estimated on data to 2025-03-20")
 
 
 def test_a_midas_model_updates_with_its_parameters_held(data, tmp_path):
@@ -246,6 +231,10 @@ def test_a_midas_model_updates_with_its_parameters_held(data, tmp_path):
     row = rows.set_index("quarter").loc["2025Q1"]
     assert row["previous day"] == THIRD and row["parameter fingerprint"] == fit.parameter_fingerprint
     assert _adds_up(row) and row["parameters"] == 0.0 and row["fills"] == "none"
+    # its news fills the months it needs by an AR(2) re-estimated on the day's data: said, and held for the news split
+    # (here it moves nothing: the quarter's months were all out on both days)
+    assert row["auxiliary refit"] == "MIDAS news fill" and row["auxiliary"] == 0.0 and abs(row["residual"]) < 1e-12
+    assert (rows.set_index("quarter").drop(index="2025Q1")["auxiliary refit"] == "none").all()  # published quarters: no news
 
 
 # -- twelve monthly price horizons, scored against the first release or the latest -------------------------------------

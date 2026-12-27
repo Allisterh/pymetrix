@@ -425,7 +425,7 @@ Forecasting & forecast evaluation,event_windows,function,pymetrix,yes
 Forecasting & forecast evaluation,fan_chart,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_accuracy,function,pymetrix,yes
 Forecasting & forecast evaluation,forecast_confidence_set,function,pymetrix,yes
-Forecasting & forecast evaluation,ForecastStore,class,pymetrix,yes
+Forecasting & forecast evaluation,ForecastStore,class,pymetrix,
 Forecasting & forecast evaluation,global_index,function,pymetrix,yes
 Forecasting & forecast evaluation,iterate_feedback,function,pymetrix,yes
 Forecasting & forecast evaluation,joint_tail_frequencies,function,pymetrix,yes
@@ -468,7 +468,7 @@ Nowcasting & mixed frequency,DynamicFactor,class,pymetrix,yes
 Nowcasting & mixed frequency,MIDAS,class,pymetrix,yes
 Nowcasting & mixed frequency,MixedFrequencyBVAR,class,pymetrix,yes
 Nowcasting & mixed frequency,nowcast_backtest,function,pymetrix,yes
-Nowcasting & mixed frequency,nowcast_refresh,function,pymetrix,yes
+Nowcasting & mixed frequency,nowcast_refresh,function,pymetrix,
 Nowcasting & mixed frequency,nowcast_tracking,function,pymetrix,yes
 Nowcasting & mixed frequency,QuantileBridge,class,pymetrix,yes
 Nowcasting & mixed frequency,select_predictors,function,pymetrix,yes

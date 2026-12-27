@@ -5,7 +5,7 @@ last of each of its months, so the first information set has December's monthly 
 third most of the quarter. On each day:
 
 1. the GDP growth nowcast of 2025Q1 comes from one bridge equation estimated on the first day and then held, its
-   coefficients and the autoregressions that fill the months not yet published (``update(freeze_fills=True)``);
+   coefficients and the autoregressions that fill the months not yet published (a frozen ``update``);
 2. a monthly inflation equation, estimated once on the first day's data, forecasts the twelve months after the last
    month published, with GDP growth held at the day's nowcast over the horizon.
 
@@ -48,7 +48,7 @@ def main() -> pd.DataFrame:
     quarterly, monthly = data()
     first = DAYS["month 1"]
     bridge = Bridge("gy ~ gr + pmi").fit(quarterly.as_of(first), monthly.as_of(first)).update(
-        quarterly, monthly, freeze_fills=True)  # coefficients and fill models held from the first day
+        quarterly, monthly)  # frozen: coefficients and fill models held from the first day
     known = monthly.as_of(first)
     frame = known.frame[["infl"]].copy()
     frame["g"] = quarterly.as_of(first).frame["gy"].reindex(frame.index.asfreq("Q")).to_numpy(float)

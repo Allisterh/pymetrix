@@ -373,6 +373,12 @@
 
 ### Results that change
 
+- **The news of a nowcast refresh** (`nowcast_refresh`, `pymetrix-nowcast refresh`, #27): a bridge equation's news
+  under the default "refit" policy, and a MIDAS model's under either policy, no longer include the effect of
+  re-estimating the models that fill their missing months; the news is split with today's fill models held, and that
+  effect moves to `other` (its `parameters` part, shown in the new `auxiliary` column). The nowcasts, their bands and
+  the change are as before; a factor model's rows are unchanged.
+
 - **Johansen tests with no lagged differences** (`johansen(..., lags=0)`, `Dataset.johansen`, the Johansen dialog
   with lags 0, and a VECM with `lags=0` whose rank is chosen by `"trace"` or `"maxeig"`) now take the
   levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
@@ -388,13 +394,14 @@
   `NowcastRefresh.fills`, `fills_table()` and `<store>_fills.csv`, with a `counted as news` column that is always false), and carries
   a `transformation fingerprint` of how its series were made (`transformations_of`, `transformation_fingerprint`).
   `FittedBridge`, `FittedDynamicFactor` and `FittedMIDAS` record their series' transformations
-  (`.transformations`), and a frozen refresh refuses a fit made on series transformed otherwise. A bridge equation
-  can hold the models that fill its missing months too: `FittedBridge.update(..., freeze_fills=True)`, or
-  `nowcast_refresh(..., update_policy="frozen", freeze_fills=True)`; their coefficients then join its
-  `parameter_fingerprint`. The default stays re-estimating the fill on each day's data, so frozen refreshes give the
-  nowcasts they gave; that auxiliary refit is now said (the row's `fills` reads "coefficients re-estimated on <day>'s
-  data", and `summary()` adds a note) and its effect is booked in `parameters` instead of the news, so a frozen bridge
-  equation's `parameters` is no longer zero when its re-estimated fills move the nowcast. `FittedBridge.fill_cells` lists the months a nowcast fills in. Stores gain three columns. An
+  (`.transformations`), and a frozen refresh refuses a fit made on series transformed otherwise. A frozen bridge
+  equation holds its fill models with its coefficients (below), and a refresh that re-estimates an auxiliary model
+  says so: a bridge's fill under `update_policy="refit"`, or the AR(2) that fills a MIDAS model's missing months for
+  its news. The row's `auxiliary refit` names it ("bridge fills", "MIDAS news fill" or "none"), a bridge's `fills`
+  read "coefficients re-estimated on data to <day>", `summary()` and the report add a note, and the provenance
+  records it; its effect is booked under `parameters`, not news (the news is split with today's auxiliary models
+  held; `auxiliary`, part of `parameters`, is today's against those re-estimated on the previous day's data), so
+  change = news + revisions + parameters + residual still and the nowcasts are unchanged. `FittedBridge.fill_cells` lists the months a nowcast fills in. Stores gain five columns. An
   example, `examples/nowcasting/information_sets.py`, runs three within-quarter GDP information sets against twelve
   monthly inflation horizons on simulated data; [Monthly drivers and production refreshes](docs/tutorials/monthly-drivers-and-refreshes.md)
   says how to interpolate monthly drivers without breaking the quarter's endpoint rules, and what stays the
@@ -403,13 +410,17 @@
 - **Nowcast refreshes with frozen parameters** (#27). `nowcast_refresh(..., update_policy="frozen", fitted={"dfm":
   fit, ...})` (or `update_policy = "frozen"` in the specification) holds each model's estimated parameters instead of
   re-estimating it: a factor model's Kalman filter runs on the day's data with them, so its state and nowcast move
-  while its parameters do not. A fitted model that cannot hold its parameters, or one of another specification, is
-  refused. Each store row records the policy and the parameters' fingerprint, and the change not explained by the
+  while its parameters do not; a bridge equation holds its coefficients and the fill models of its missing months
+  (each indicator's autoregression, or the VAR), as estimated with the fit on the monthly data it was given
+  (`FittedBridge.fill_model`, a `FillModel`; `nowcast.fill_edge` and `fill_edge_var` take one as `fixed=`, its
+  coefficients held). A fitted model that cannot hold its parameters, or one of another
+  specification, is refused. Each store row records the policy and the parameters' fingerprint, and the change not explained by the
   news and revisions (`other`, as before) is split into `parameters` (re-estimation: today's parameters on the
   previous day's data, less the stored nowcast) and `residual`; the provenance records each model's fingerprint and
   estimation sample and the data's transformations. `FittedDynamicFactor.update`, and new `FittedBridge.update` and
   `FittedMIDAS.update`, take `as_of=` (the data as known on a day) and `refit=True` (a fresh fit, the old one
-  unchanged); each fit has `parameter_fingerprint` and `update_policies`. The default (`"refit"`) and its numbers
+  unchanged); each fit has `parameter_fingerprint` (a bridge's covers its fill models) and `update_policies`. A
+  bridge fitted before this release keeps no fill models and is refused a frozen update (fit it again). The default (`"refit"`) and its numbers
   are unchanged; stores gain four columns.
 
 - **Evidence behind heatmap cells and at-risk tails** (#29). `SurveillanceHeatmap.diagnostics(max_age=)` gives each

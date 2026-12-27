@@ -347,16 +347,17 @@ class FittedMIDAS:
         return NowcastDensity(target, pd.Series(out, index=periods, name=f"{target} (MIDAS)")[ok],
                               pd.Series(se, index=periods, name="se")[ok], coverage, source, density_provenance(self, source, coverage))
 
-    def _point(self, low: Dataset, high: Dataset, period: pd.Period) -> tuple[float, Dataset]:
+    def _point(self, low: Dataset, high: Dataset, period: pd.Period, fill: Any = None) -> tuple[float, Dataset]:
         """The nowcast of ``period`` as a nowcast backtest makes it: the indicators' months still missing through the
-        period's end forecast by an AR(2) (``fill_edge``), then ``nowcast``; and the monthly data as completed."""
+        period's end forecast by an AR(2) (``fill_edge``), then ``nowcast``; and the monthly data as completed.
+        ``fill``: a ``FillModel`` whose AR coefficients are held instead of estimated on these data."""
         from .nowcast import fill_edge
 
         target, names, _ = self.spec._parts()
         known = low.frame[target].last_valid_index() if target in low.names else None
         if known is not None and pd.Period(str(known), freq=period.freq) >= period:
             raise SpecificationError(f"nothing to nowcast: {target} is known through {known}")
-        filled = fill_edge(high, 2, through=period.asfreq(pd.PeriodIndex(high.frame.index).freqstr, "e"), names=names)
+        filled = fill_edge(high, 2, through=period.asfreq(pd.PeriodIndex(high.frame.index).freqstr, "e"), names=names, fixed=fill)
         out = self.nowcast(low, filled, through=str(period))
         if period not in out.index:
             raise SpecificationError(f"the indicators do not reach {period}")
@@ -370,6 +371,13 @@ class FittedMIDAS:
         one), parameters held fixed: a ``News``, figure by figure, as ``FittedBridge.news`` makes it. The nowcast is a
         backtest's: the indicators' missing months forecast by an AR(2) first, which gives each figure its expected
         value. ``shapley``, ``draws`` and ``seed`` add the order-free split, as ``FittedBridge.news``'s."""
+        return self._news(low, high, previous_low, previous_high, period, calendar, lags, shapley, draws, seed)
+
+    def _news(self, low: Dataset, high: Dataset, previous_low: Dataset, previous_high: Dataset, period: Any = None,
+              calendar: Any = None, lags: Any = None, shapley: bool | str = False, draws: int | None = None,
+              seed: int | None = None, fill: Any = None) -> Any:
+        """``news``, with the AR(2) that fills the missing months held as ``fill`` (a ``FillModel``) rather than
+        estimated on each step's data: a refresh's news with today's fill, so its re-estimation is not news."""
         from .nowcast_news import figure_news, news_result
 
         target, names, _ = self.spec._parts()
@@ -378,7 +386,7 @@ class FittedMIDAS:
         last = max(high.frame[n].last_valid_index() for n in names if n in high.names and high.frame[n].notna().any())
         end = pd.Period(str(period), freq=freq) if period is not None else pd.Period(str(last), freq=hi.freq).asfreq(freq)
         used = ([target] if target in low.names else [], [n for n in names if n in high.names])
-        found = figure_news(lambda lo, h: self._point(lo, h, end), (previous_low, previous_high), (low, high), used, calendar, lags,
+        found = figure_news(lambda lo, h: self._point(lo, h, end, fill), (previous_low, previous_high), (low, high), used, calendar, lags,
                             shapley, draws, seed)
         return news_result(target, str(end), found, self.provenance, "MIDAS", (previous_low, previous_high), (low, high))
 

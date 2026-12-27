@@ -70,17 +70,17 @@ fits = {"dfm": DynamicFactor(monthly=["gr", "gip", "gemp", "pmi"], quarterly=["g
         "bridge": Bridge("gy ~ gr + pmi").fit(lo, hi)}
 for day in ("2025-02-15", "2025-03-20"):
     out = nowcast_refresh(spec, "nowcasts.csv", day=day, fitted=fits, update_policy="frozen",
-                          weights={"dfm": 0.6, "bridge": 0.4}, freeze_fills=True)
+                          weights={"dfm": 0.6, "bridge": 0.4})
 out.rows      # dfm, bridge and combined: change = news + revisions + parameters + residual on each row
 out.fills     # the months filled in on 2025-03-20 (gr and pmi for March, by the bridge's held AR(2)); none is news
 ```
 
 - **Parameters** are held as the fit estimated them; `parameter fingerprint` is the same at every refresh. A bridge
-  equation's fill models (the autoregressions, or the VAR, that forecast its missing months) are re-estimated on each
-  day's data unless `freeze_fills=True`; then they too are held, as estimated on the data the fit was given, and join
-  the fingerprint. Re-estimating them stays the default so that frozen refreshes give the nowcasts they gave; it is
-  an auxiliary refit, said in the row's `fills` ("coefficients re-estimated on <day>'s data") and in `summary()`, and
-  its effect is in `parameters`, not the news.
+  equation's fill models (the autoregressions, or the VAR, that forecast its missing months) are held too, as
+  estimated with the fit, and are in the fingerprint. Where a refresh does re-estimate an auxiliary model (a bridge's
+  fill under `update_policy="refit"`, a MIDAS model's news fill), it is said: the row's `auxiliary refit`, its
+  `fills` ("coefficients re-estimated on data to <day>") and `summary()`; and its effect is in `parameters`
+  (`auxiliary`), not the news.
 - **Approved weights** are used as given: they must name each model once, be non-negative and sum to one, or the
   refresh is refused (`NowcastRefreshError` with `code == "weights"`). The combined row's parts are the weighted sums
   of the models'; a change of weights between refreshes shows in its `parameters`.
@@ -102,8 +102,8 @@ pymetrix computes; these choices are the institution's, and are given to it rath
   holidays and the institution's own data.
 - **Information-set days**: the days in the quarter at which nowcasts are made and compared (the first, second and
   third month here).
-- **Re-estimation cadence**: when models are refitted (`update_policy`), and whether a bridge equation's fill models
-  are held between refits (`freeze_fills`).
+- **Re-estimation cadence**: when models are refitted (`update_policy`; a frozen bridge equation holds its fill
+  models with its coefficients).
 - **Approved weights**: the combination weights a committee approves (`weights`), and when they change.
 - **Transformation codes**: how each series is transformed before the models see it (`derive`, `tcodes`).
 - **Judgement**: adjustments to model paths, with their reasons (`ForecastRound.adjust`), and how they are scored

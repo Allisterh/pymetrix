@@ -36,6 +36,7 @@
   "pymetrix.models.Scenario",
   "pymetrix.nowcast.FittedBridge",
   "pymetrix.nowcast.FittedDynamicFactor",
+  "pymetrix.nowcast.fill_edge",
   "pymetrix.nowcast_refresh",
   "pymetrix.output.Table",
   "pymetrix.shrinkage_covariance"
