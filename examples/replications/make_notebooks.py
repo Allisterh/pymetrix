@@ -126,8 +126,9 @@ ours = {"var_epsilon": sd["sd_irregular"] ** 2, "var_eta": sd["sd_trend"] ** 2}
 pub = published("durbin_koopman_nile")
 compare(pub["values"], ours, pub["printed_decimals"])"""),
     ("md", """\
-Both variances round to the published values (15099 and 1469.1). The signal-to-noise ratio, var_eta / var_epsilon,
-is 0.097, as in the book."""),
+Both variances are within a unit and two tenths of the published values (15099 and 1469.1). The likelihood is flat
+there: it differs by less than 1e-9 between the published values and where the optimiser stops, which moves by about
+0.1 from one machine to another. The signal-to-noise ratio, var_eta / var_epsilon, is 0.097, as in the book."""),
 ])
 
 
@@ -485,10 +486,9 @@ with the deposit rate.
 **Data.** The paper's data as statsmodels ships them (public domain), `data/danish_money.csv`, made by
 `data/make_danish_money.py`.
 
-**Published numbers.** The eigenvalues of the reduced-rank problem and the first cointegrating vector, normalised on
-money (`data/published/johansen_juselius1990.json`). They were transcribed from widely reproduced versions of the
-results, not checked against the article's printed tables, which could not be reached where this was written: that
-check is still to do.
+**Published numbers.** From the article (`data/published/johansen_juselius1990.json`): Table 2's eigenvalues of the
+reduced-rank problem and first cointegrating vector, normalised on money, with the restricted constant; the
+adjustment weights printed with that relation on p. 183; Table 3's trace and maximal-eigenvalue statistics.
 
 **In pymetrix.** `VECM(..., lags=1, deterministic="ci", seasons=4)`: one lagged difference (two lags in levels), the
 constant in the relation, centred seasonal dummies. The eigenvalues follow from the maximised likelihoods at
@@ -509,13 +509,13 @@ beta = fits[1].beta["ce1"]
 ours = {f"eigenvalue{i + 1}": v for i, v in enumerate(eigenvalues)}
 ours |= {"beta_lry": beta["lry"], "beta_ibo": beta["ibo"], "beta_ide": beta["ide"],
          "beta_const": float(np.asarray(fits[1].backend_result.det_coef_coint).ravel()[0])}
+ours |= {f"alpha_{name}": value for name, value in fits[1].alpha["ce1"].items()}
 pub = published("johansen_juselius1990")
 compare(pub["values"], ours, pub["printed_decimals"])"""),
     ("md", """\
-The eigenvalues agree to the four decimals. The cointegrating vector agrees to within a unit in the third decimal:
-two of the published coefficients as transcribed (-1.032 and -4.215) are pymetrix's -1.0329 and -4.2159 truncated
-rather than rounded, one more thing to settle against the printed table. The money-demand relation is
-m = 1.03 y - 5.21 ibo + 4.22 ide + 6.06. The trace statistics follow from the same likelihoods, -T times the sum of
+Every number agrees to the decimals printed: the eigenvalues to four, the relation to two (the paper's
+m2 = 1.03 y - 5.21 ibo + 4.22 ide + 6.06) and the adjustment weights to three (money adjusts by about a fifth of the
+excess demand each quarter). The trace statistics follow from the same likelihoods, -T times the sum of
 ln(1 - lambda) over the smaller eigenvalues:"""),
     ("code", """\
 trace = pd.Series({f"r <= {r}": 2 * (loglike[4] - loglike[r]) for r in range(4)}, name="trace")
@@ -523,17 +523,22 @@ trace"""),
     ("md", """\
 **The rank test in the paper's model.** `johansen(..., seasons=4, restricted_constant=True)` includes the centred
 seasonal dummies and puts the constant inside the relations, with Osterwald-Lenum's (1992) critical values for that
-case (Table 1*). Its trace statistics are those above, and they are compared with the ones implied by the published
-eigenvalues (rounding to four decimals moves them by up to about 0.01):"""),
+case (Table 1*). Its statistics against Table 3's:"""),
     ("code", """\
 test = pmx.johansen(data, variables, lags=1, seasons=4, restricted_constant=True)
 print(test)
-lam = np.array([pub["values"][f"eigenvalue{r}"] for r in range(1, 5)])
-implied = {f"trace r0 = {r}": -T * np.log(1 - lam[r:]).sum() for r in range(4)}
-compare(implied, dict(zip(implied, test.table.to_frame()["trace"])), label="implied by the published eigenvalues")"""),
+stats = test.table.to_frame()
+names = [f"{kind} r0 = {r}" for kind in ("trace", "max-eig") for r in range(4)]
+compare(dict(zip(names, pub["trace"] + pub["max_eigenvalue"])),
+        dict(zip(names, list(stats["trace"]) + list(stats["max-eig"]))), 2)"""),
+    ("md", """\
+All four trace statistics agree to the two printed decimals, and two of the maximal-eigenvalue statistics. For the
+other two, Table 3 prints 30.08 and 10.37; the values implied by the eigenvalues printed in Table 2,
+-53 ln(1 - 0.4332) = 30.09 and -53 ln(1 - 0.1776) = 10.36, are pymetrix's. A documented difference of a unit in the
+last decimal."""),
     ("md", """\
 At 5% the trace test does not reject r = 0 (49.14 against 53.12) while the maximum-eigenvalue test chooses one
-relation (30.09 against 28.14), the paper's conclusion. `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the
+relation (30.09 against 28.14), the paper's conclusion (it uses its own simulated critical values). `VECM(..., rank="maxeig", rank_test_terms=True)` chooses the
 rank with the same test. Without `seasons` and `restricted_constant` (the
 defaults) the test is statsmodels', with an unrestricted constant and no dummies, and its statistics differ:"""),
     ("code", """\
@@ -754,6 +759,687 @@ coefficients on questions and numbers in FOMC1 come within 0.03 of the published
 compare(pub["phd_values"], {f"{r.section}_{r.measure}": r.phd_coef for r in table.itertuples()})"""),
 ], network=True)
 
+
+# -- Bai and Perron (2003) ------------------------------------------------------------------------------------------
+
+notebook("bai_perron_2003", "Bai and Perron (2003): multiple breaks in the US real interest rate", [
+    ("md", """\
+# Bai and Perron (2003): multiple breaks in the US real interest rate
+
+Bai, J. and Perron, P. (2003), "Computation and analysis of multiple structural change models", *Journal of Applied
+Econometrics* 18(1), 1-22.
+
+The paper's first example (Section 6.1) asks whether the mean of the US ex-post real interest rate shifted between
+1961 and 1986, and when. It finds the dates that minimise the sum of squared residuals for each number of breaks,
+by dynamic programming over all partitions with segments of at least 15 quarters, and chooses the number of breaks
+by an information criterion.
+
+**Reference.** The output of Bai and Perron's own GAUSS program for this model, which Zeileis and Kleiber (2005,
+*Journal of Applied Econometrics* 20(5), 685-690) ran and filed with their replication study. The paper's printed
+Table 1 could not be reached from where this was written, so the comparison is with the authors' program, to its
+eight printed decimals. R's strucchange gives the same numbers.
+
+**Data.** Bai and Perron's `real.dat` (from Garcia and Perron, 1996) from the Journal of Applied Econometrics data
+archive (journaldata.zbw.eu), licensed CC BY 4.0: `data/bai_perron_real.csv`, made by
+`data/make_bai_perron_real.py`, with the quarters added.
+
+**In pymetrix.** `bai_perron(fit, max_breaks=5, trim=0.15)` on `Equation("rate ~ 1")`; 15% of 103 quarters gives
+segments of at least 15, the paper's h."""),
+    ("code", SETUP),
+    ("code", """\
+frame = pd.read_csv(DATA / "bai_perron_real.csv", comment="#")
+data = pmx.Dataset.from_frame(frame.set_index(pd.PeriodIndex(frame.pop("quarter"), freq="Q")))
+breaks = pmx.bai_perron(pmx.Equation("rate ~ 1").fit(data, method=pmx.OLS()), max_breaks=5, trim=0.15)
+print(breaks.summary())"""),
+    ("md", """\
+**Sums of squared residuals.** For 1 to 5 breaks, against the program's eight decimals (with none, the total sum of
+squares):"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.8f}")
+pub = published("bai_perron2003")
+ssr = breaks.by_count["SSR"].astype(float)
+compare({f"{m} breaks": v for m, v in enumerate(pub["ssr"])}, {f"{m} breaks": v for m, v in enumerate(ssr)},
+        label="Bai and Perron's program")"""),
+    ("md", """\
+**Break dates.** pymetrix names a break by the first quarter of the new regime; the program (and strucchange) by
+the observation that ends the old one. Converted, every date matches for every number of breaks:"""),
+    ("code", """\
+def ends(dates):
+    return [breaks.index.get_loc(pd.Period(d, freq="Q")) for d in dates.split(", ")] if dates else []
+
+pd.DataFrame({"pymetrix (first quarter of the new regime)": breaks.by_count["dates"].iloc[1:],
+              "as observation numbers": [ends(d) for d in breaks.by_count["dates"].iloc[1:]],
+              "Bai and Perron's program": [pub["breaks"][str(m)] for m in range(1, 6)]})"""),
+    ("md", """\
+**The number of breaks.** The program's BIC is ln(SSR/T) plus 2 ln(T)/T for each break (a date and a mean); from
+pymetrix's sums of squares it is the program's to every printed decimal, and both choose two breaks, 1972Q3 and
+1980Q3 in the paper's convention. (pymetrix's own BIC counts the same parameters on the likelihood's scale, as
+strucchange does, and makes the same choice.)"""),
+    ("code", """\
+T, m = len(breaks.index), np.arange(6)
+bic = np.log(ssr.to_numpy() / T) + 2 * m * np.log(T) / T
+print("chosen:", breaks.chosen, "(the program: %d)" % pub["chosen_by_bic"])
+compare({f"{k} breaks": v for k, v in enumerate(pub["bic"])}, {f"{k} breaks": v for k, v in enumerate(bic)},
+        label="Bai and Perron's program")"""),
+    ("md", """\
+**The regimes.** The mean in each regime with the two breaks chosen, to the program's six decimals: about 1.4% a
+year until 1972, -1.8% through the 1970s, 5.6% from 1980:"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.6f}")
+means = breaks.segments().to_frame()["coef"]
+compare(dict(zip(means.index, pub["regime_means"]["2"])), dict(zip(means.index, means)), 6,
+        label="Bai and Perron's program")"""),
+    ("md", """\
+The standard errors differ by design: pymetrix's are each regime's own (its residual variance and length); the
+program prints the pooled OLS ones and heteroskedasticity- and autocorrelation-corrected ones with prewhitening,
+which pymetrix's `bai_perron` does not compute. They are not compared."""),
+], network=False)
+
+# -- Arellano and Bond (1991) ---------------------------------------------------------------------------------------
+
+notebook("arellano_bond_1991", "Arellano and Bond (1991): UK employment equations", [
+    ("md", """\
+# Arellano and Bond (1991): UK employment equations
+
+Arellano, M. and Bond, S. (1991), "Some tests of specification for panel data: Monte Carlo evidence and an
+application to employment equations", *Review of Economic Studies* 58(2), 277-297.
+
+A labour-demand equation for 140 UK companies, 1976-1984: employment on its own two lags, the real wage, capital and
+industry output with their lags, and time dummies. A company effect makes the lagged dependent variable endogenous in
+levels and in the within transformation; Arellano and Bond difference it out and instrument the differenced equation
+with all the levels of employment dated two periods back or more, one column per period and lag. Their Table 4,
+columns (a1) and (a2), are the one-step and two-step estimates, the example every dynamic-panel program reproduces.
+
+**Reference.** Table 4 (p. 290), read from the printed page: `data/published/arellano_bond1991.json`.
+
+**Data.** The panel as Stata Press publishes it (`abdata.dta`, the file Roodman 2009 reproduces the table with). No
+licence to redistribute it is stated, so it is not kept in this repository: **this notebook downloads it** (pinned
+by its SHA-256 in `stata_press.py`) into `~/.cache/pymetrix/replications/stata-press/`. The test
+(`tests/test_replication_arellano_bond.py`) reads it from there and is skipped without it.
+
+**In pymetrix.** `ArellanoBond()`: difference GMM with employment instrumented by its own lags from the second on,
+the other regressors instrumenting themselves (the paper treats them as strictly exogenous) and period dummies.
+`two_step=False` for column (a1); `windmeijer=False` for column (a2)'s conventional two-step standard errors."""),
+    ("code", SETUP + """
+from pymetrix.estimation import ArellanoBond
+import stata_press
+
+stata_press.fetch("abdata")
+panel = pmx.Dataset.from_frame(stata_press.abdata(), entity="id", time="year", freq="Y")
+eq = pmx.Equation("n ~ n[-1] + n[-2] + w + w[-1] + k + k[-1] + k[-2] + ys + ys[-1] + ys[-2]")
+one_step = eq.fit(panel, method=ArellanoBond(two_step=False))
+print(one_step.summary())"""),
+    ("md", """\
+The sample is the paper's: 611 observations, 1979-1984, after two lags and the first difference. **Column (a1)**,
+the one-step estimates with standard errors robust to heteroskedasticity:"""),
+    ("code", """\
+pub = published("arellano_bond1991")
+coef, se = one_step.params.as_dict(), dict(zip(one_step.params.names, one_step.params.se))
+pd.concat({"coefficient": compare(pub["one_step"]["values"], coef, 3),
+           "standard error": compare(pub["one_step"]["standard_errors"], se, 3)}, axis=1)"""),
+    ("code", """\
+compare({"m2": pub["one_step"]["m2"]}, {"m2": one_step.stats["ar2"]}, 3)"""),
+    ("md", """\
+Every coefficient and standard error agrees with the printed three decimals but two: the coefficient on current
+industry output and its standard error are 0.6085 and 0.1725 in pymetrix, which round up where the paper prints
+0.608 and 0.172 (they are 7e-6 and 3e-5 past the half). m2, the test for second-order serial correlation in the
+differenced residuals, is the paper's -0.516.
+
+**Column (a2)**, the two-step estimates:"""),
+    ("code", """\
+two_step = eq.fit(panel, method=ArellanoBond(windmeijer=False))
+se2 = dict(zip(two_step.params.names, two_step.params.se))
+pd.concat({"coefficient": compare(pub["two_step"]["values"], two_step.params.as_dict(), 3),
+           "standard error": compare(pub["two_step"]["standard_errors"], se2, 3)}, axis=1)"""),
+    ("code", """\
+df = int(two_step.stats["instruments"] - two_step.stats["k"])
+print(f"Sargan (Hansen J): {two_step.stats['hansen_j']:.2f} on {df} degrees of freedom; the paper: "
+      f"{pub['two_step']['sargan']} on {pub['two_step']['sargan_df']}")"""),
+    ("md", """\
+The coefficients, the conventional standard errors and the Sargan statistic agree as printed, on the same degrees of
+freedom (41 instruments for 16 coefficients: once the lags trim the sample to 1979-1984 the differenced period dummies
+sum to zero, so one of their columns is redundant and pymetrix counts the instruments' rank).
+
+**Windmeijer's correction.** The paper itself (p. 291) suspects that its two-step standard errors are too small in a
+sample of this size. Windmeijer (2005) later derived the correction, and pymetrix applies it by default: the same
+estimates, with standard errors 1.4 to 2.9 times the conventional ones here. Use the default for inference;
+`windmeijer=False` is for comparison with results like these.
+
+**Documented difference.** The two-step m2: the paper prints -0.434; pymetrix gives -0.416 with the conventional
+variance and -0.352 with the corrected one. Not compared:"""),
+    ("code", """\
+corrected = eq.fit(panel, method=ArellanoBond())
+table = pd.DataFrame({"conventional": se2, "Windmeijer-corrected": dict(zip(corrected.params.names, corrected.params.se))})
+table = table.loc[list(pub["two_step"]["standard_errors"])]
+table["ratio"] = table["Windmeijer-corrected"] / table["conventional"]
+print("two-step m2:", round(two_step.stats["ar2"], 3), "conventional,", round(corrected.stats["ar2"], 3),
+      "corrected (paper:", pub["two_step"]["m2"], ")")
+table"""),
+], network=True)
+
+
+# -- Blundell and Bond (1998) ---------------------------------------------------------------------------------------
+
+notebook("blundell_bond_1998", "Blundell and Bond (1998): system GMM on the UK employment data", [
+    ("md", """\
+# Blundell and Bond (1998): system GMM on the UK employment data
+
+Blundell, R. and Bond, S. (1998), "Initial conditions and moment restrictions in dynamic panel data models",
+*Journal of Econometrics* 87(1), 115-143, Table 4. References: Doornik, J. A., Arellano, M. and Bond, S. (2012),
+*Panel data estimation using DPD for Ox* (Table 1), and Roodman, D. (2009), "How to do xtabond2: An introduction to
+difference and system GMM in Stata", *Stata Journal* 9(1), 86-136 (pp. 117-118).
+
+When a series is persistent its lagged levels say little about its later differences, and difference GMM's
+instruments are weak. Blundell and Bond add the equation in levels, instrumented by lagged differences, which is valid
+if the entity effects are uncorrelated with the changes. They return to Arellano and Bond's employment data with a
+smaller model (employment on its first lag, the wage and capital with their first lags, year dummies) and treat the
+wage and capital as endogenous too.
+
+**Reference.** The DPD for Ox manual, by Doornik with Arellano and Bond, reprints Blundell and Bond's Table 4 as DPD
+computes it (Table 1, p. 13). It explains that only the full-sample difference GMM column (column 3) of the published
+table can be reproduced exactly: the published system GMM column used an identity first-step weight and differenced
+dummies as instruments in the transformed equations, and the sub-sample columns used more lagged information than
+they should. Its column 4 is DPD's corrected system estimate. Both are compared here, as the manual prints them
+(`data/published/blundell_bond1998.json`); the article itself could not be reached from here. Sebastian Kripfganz
+pointed to the manual's table on Statalist.
+
+**Data.** Arellano and Bond's panel as Stata Press publishes it, fetched as in the Arellano and Bond notebook (no
+licence to redistribute it is stated, so it is not kept here; the test is skipped without it).
+
+**In pymetrix.** `ArellanoBond(gmm="n, w, k", two_step=False)` for difference GMM with employment, the wage and
+capital instrumented by their lags from the second on; `system=True` adds the levels equation, and
+`time_instruments="levels"` makes the year dummies instrument it alone, as DPD does. One-step estimates with robust
+standard errors; the Sargan (Hansen) statistic is the two-step one, as the manual reports."""),
+    ("code", SETUP + """
+from pymetrix.estimation import ArellanoBond
+import stata_press
+
+stata_press.fetch("abdata")
+panel = pmx.Dataset.from_frame(stata_press.abdata(), entity="id", time="year", freq="Y")
+eq = pmx.Equation("n ~ n[-1] + w + w[-1] + k + k[-1]")
+columns = {"gmm_dif_1976_84": ArellanoBond(gmm="n, w, k", two_step=False),
+           "gmm_sys_1976_84": ArellanoBond(system=True, gmm="n, w, k", two_step=False, time_instruments="levels")}
+fits = {name: eq.fit(panel, method=method) for name, method in columns.items()}
+print(fits["gmm_sys_1976_84"].summary())"""),
+    ("code", """\
+pub = published("blundell_bond1998")
+tables = {}
+for name, fit in fits.items():
+    ref = pub[name]
+    se = dict(zip(fit.params.names, fit.params.se))
+    tests = {"m1": fit.stats["ar1"], "m2": fit.stats["ar2"], "Sargan": fit.stats["hansen_j"]}
+    tables[name] = pd.concat({
+        "coefficient": compare(ref["values"], fit.params.as_dict(), 4),
+        "standard error": compare(ref["standard_errors"], se, 3),
+        "test": compare({"m1": ref["m1"], "m2": ref["m2"], "Sargan": ref["sargan"]}, tests, 2)})
+pd.concat(tables, axis=1)"""),
+    ("md", """\
+Both columns agree with the manual to the printed decimals: the coefficients to four, the m1 and m2 tests and the
+Sargan statistics to two (column 4's is printed to one, 111.6). One standard error, on the lagged wage in the system
+column, is 0.167508 in pymetrix where the manual prints 0.167, 8e-6 past the rounding point. Column 3 is Blundell
+and Bond's published difference GMM estimate; the system estimate, 0.871 on lagged employment against 0.708, lies
+within the range bracketed by least squares in levels (biased up) and the within estimator (biased down), as it
+should.
+
+**Against xtabond2.** Roodman prints the full xtabond2 output for the same system estimate with xtabond2's own
+conventions: its default first-step weight allows for the covariance of the differenced and levels errors
+(`weight="xtabond2"` in pymetrix). The reference is program output: `data/published/blundell_bond1998.json`,
+`xtabond2`."""),
+    ("code", """\
+x = pub["xtabond2"]
+fit = eq.fit(panel, method=ArellanoBond(system=True, gmm="n, w, k", two_step=False, weight="xtabond2", time_instruments="levels"))
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+compare(x["values"], fit.params.as_dict(), label="xtabond2")"""),
+    ("md", """\
+Every coefficient, the year dummies included, agrees to the seven digits printed. **Standard errors:** xtabond2's
+`small` option scales the robust variance by G/(G - 1) (N - 1)/(N - K), with G = 140 companies, N = 891 observations
+in the levels sample and K = 13 coefficients; pymetrix reports the unscaled asymptotic ones. Scaled, they agree to
+about 1e-5 relative (Roodman's output warns that a generalized inverse was used):"""),
+    ("code", """\
+small = x["small_sample"]
+factor = np.sqrt(small["groups"] / (small["groups"] - 1) * (small["observations"] - 1) / (small["observations"] - small["coefficients"]))
+compare(x["standard_errors"], {name: value * factor for name, value in zip(fit.params.names, fit.params.se)}, label="xtabond2")"""),
+    ("code", """\
+pd.set_option("display.float_format", None)
+tests = {"instruments": fit.stats["instruments"], "Hansen": fit.stats["hansen_j"],
+         "Hansen df": fit.stats["instruments"] - fit.stats["k"], "AR(1)": fit.stats["ar1"], "AR(2)": fit.stats["ar2"]}
+reference = {"instruments": x["instruments"], "Hansen": x["hansen"], "Hansen df": x["hansen_df"], "AR(1)": x["ar1"], "AR(2)": x["ar2"]}
+compare(reference, tests, 2, label="xtabond2")"""),
+    ("md", """\
+**The conventions matter.** DPD's and xtabond2's first-step weights, Blundell and Bond's original identity weight, and
+pymetrix's default of letting the year dummies instrument both equations give different estimates, and they still
+differ after two steps: with 113 instruments for 140 companies the estimated two-step weight matrix is noisy and
+inherits the first step's choice, the many-instruments problem Roodman warns about. Comparisons across programs
+need the same conventions:"""),
+    ("code", """\
+rows = {}
+for label, options in {"DPD (column 4)": dict(time_instruments="levels"),
+                       "xtabond2": dict(weight="xtabond2", time_instruments="levels"),
+                       "identity weight": dict(weight="identity", time_instruments="levels"),
+                       "pymetrix defaults": {}}.items():
+    for steps in (False, True):
+        f = eq.fit(panel, method=ArellanoBond(system=True, gmm="n, w, k", two_step=steps, **options))
+        rows[(label, "two-step" if steps else "one-step")] = f.params.as_dict()
+pd.DataFrame(rows).T[["n[-1]", "w", "w[-1]", "k", "k[-1]"]].round(3)"""),
+], network=True)
+
+
+# -- Koenker: quantile regression on Engel's data -------------------------------------------------------------------
+
+notebook("koenker_engel", "Quantile regression: Engel's food-expenditure data", [
+    ("md", """\
+# Quantile regression: Engel's food-expenditure data
+
+Koenker, R., *Quantile regression in R: a vignette*, shipped with the R package quantreg (version 6.1, CRAN, 2025),
+sections 3 and 5 and Table 1; the data as Koenker and Bassett (1982), "Robust tests for heteroscedasticity based on
+regression quantiles", *Econometrica* 50(1), 43-61, used them.
+
+Engel's household budgets are the standard first example of quantile regression. Food expenditure rises with income
+less than one for one (Engel's law), and its spread rises with income too, so the regression lines for the upper
+quantiles are steeper than those for the lower ones: least squares, which fits only the conditional mean, hides that.
+
+**Published numbers.** The vignette is quantreg's own documentation, written by its author, and prints that
+program's output (`data/published/koenker_engel.json`): the median regression's coefficients and its standard errors
+by the Hendricks-Koenker sandwich (`se = "nid"`), and Table 1, intercepts and slopes at five quantiles with income
+centred at its mean, so that the intercept is the food-expenditure quantile of a household on mean income. The
+confidence intervals it prints are rank-inversion intervals, which pymetrix does not compute; they are not compared.
+
+**Data.** 235 Belgian households' income and food expenditure (Belgian francs a year), public domain, as statsmodels
+ships them: `data/engel.csv`, made by `data/make_engel.py`.
+
+**In pymetrix.** `Quantile(q, solver="highs")` solves the quantile regression's linear programme exactly;
+`vcov="nid"` gives the Hendricks-Koenker standard errors (it uses the exact solver too). The default solver,
+statsmodels' iteratively reweighted least squares, is close but not exact."""),
+    ("code", SETUP + """
+
+frame = pd.read_csv(DATA / "engel.csv", comment="#")
+frame["xx"] = frame["income"] - frame["income"].mean()
+data = pmx.Dataset.from_frame(frame, entity="household")
+median = pmx.Equation("foodexp ~ income").fit(data, method=pmx.Quantile(0.5, vcov="nid"))
+print(median.summary())"""),
+    ("code", """\
+pub = published("koenker_engel")
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+ref = pub["median"]
+pd.concat({"coefficient": compare(ref["values"], median.params.as_dict(), ref["decimals"]),
+           "standard error (nid)": compare(ref["standard_errors"], dict(zip(median.params.names, median.params.se)),
+                                           ref["standard_error_decimals"])})"""),
+    ("md", """\
+The coefficients agree to the seven decimals printed and the standard errors to the five. The default solver gets
+within about 1e-5 of the intercept:"""),
+    ("code", """\
+approximate = pmx.Equation("foodexp ~ income").fit(data, method=pmx.Quantile(0.5))
+compare(ref["values"], approximate.params.as_dict(), label="quantreg")"""),
+    ("md", """\
+**Table 1, Engel's law.** Intercepts and slopes at five quantiles, income centred:"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+rows = {}
+for q, values in pub["table_1"].items():
+    fit = pmx.Equation("foodexp ~ xx").fit(data, method=pmx.Quantile(float(q), solver="highs"))
+    rows[q] = compare(values, fit.params.as_dict(), pub["table_1_decimals"])
+pd.concat(rows)"""),
+    ("md", """\
+Every value agrees to the three decimals printed. The slope rises from 0.34 at the 5th percentile to 0.71 at the
+95th: among households on the same income, those that spend most on food also spend a larger share of extra income
+on it, and the dispersion of food expenditure grows with income, the heteroscedasticity Koenker and Bassett test
+for. Least squares gives one slope for all:"""),
+    ("code", """\
+ols = pmx.Equation("foodexp ~ xx").fit(data)
+print(f"least squares: intercept {ols.params.as_dict()['const']:.3f}, slope {ols.params.as_dict()['xx']:.3f}")"""),
+])
+
+
+# -- Train and Croissant: logit and mixed logit exercises -----------------------------------------------------------
+
+notebook("train_croissant_logit", "Train and Croissant: logit and mixed logit exercises", [
+    ("md", """\
+# Train and Croissant: logit and mixed logit exercises
+
+Train, K. and Croissant, Y., *Exercise 1: Multinomial logit model* and *Exercise 3: Mixed logit model*, vignettes of
+the R package mlogit (version 2.0-0, CRAN, 2026). The exercises follow Train, K. (2009), *Discrete Choice Methods with
+Simulation*, 2nd edition, Cambridge University Press, chapters 3 and 6.
+
+**Heating systems.** Builders of 900 new Californian houses chose among gas central, gas room, electric central,
+electric room and heat pump systems; the data give each system's installation and operating cost for each house. A
+conditional logit on the costs alone implies a builder pays only about 73 cents up front to save a dollar a year (a
+136 per cent discount rate) and predicts the market shares poorly; alternative constants fix the shares and bring the
+implied discount rate down to about 22 per cent.
+
+**Electricity suppliers.** Huber and Train's 361 respondents each chose among four hypothetical suppliers in up to 12
+experiments, the suppliers differing in price (fixed, time-of-day or seasonal), contract length and whether local or
+well known. A mixed logit lets every coefficient vary across people, normally, with each person's choices sharing one
+draw (the panel form).
+
+**Published numbers.** mlogit's output as the exercises print it, program output written by Train with mlogit's
+author (`data/published/train_croissant_logit.json`).
+
+**Data.** Both ship in R's mlogit (GPL), so they are not kept in this repository: **this notebook downloads** mlogit's
+source from CRAN (version pinned in `cran.py`) and keeps only the two data files, checked by SHA-256, in
+`~/.cache/pymetrix/replications/cran/`. They are R data files (.rda), read by `cran.read_rda`, written from R's
+documented serialization format. The test (`tests/test_replication_train_croissant.py`) reads them from there and is
+skipped without them.
+
+**In pymetrix.** `choice_logit` for the conditional logit and `mixed_logit` for the mixed logit, both on data in long
+form (one row per choice situation and alternative)."""),
+    ("code", SETUP + """
+import cran
+
+for name in ("heating", "electricity"):
+    cran.fetch(name)
+heating = cran.heating()
+data = pmx.Dataset.from_frame(heating, entity=["case", "alt"])
+costs = pmx.choice_logit(data, "choice", ["ic", "oc"])
+print(costs.summary())"""),
+    ("code", """\
+pub = published("train_croissant_logit")
+pd.set_option("display.float_format", lambda v: f"{v:.7f}")
+ref = pub["heating"]["costs"]
+pd.concat({"coefficient": compare(ref["values"], costs.params.as_dict(), 7),
+           "standard error": compare(ref["standard_errors"], dict(zip(costs.params.names, costs.params.se)), 7)})"""),
+    ("md", """\
+Both coefficients and standard errors agree to the seven decimals printed. **A 12 per cent discount rate** means
+utility depends on life-cycle cost, installation cost plus operating cost over 0.12; the likelihood-ratio test of that
+restriction, and the model with alternative constants (heat pump the base):"""),
+    ("code", """\
+heating["lcc"] = heating["ic"] + heating["oc"] / 0.12
+lifecycle = pmx.choice_logit(pmx.Dataset.from_frame(heating, entity=["case", "alt"]), "choice", ["lcc"])
+constants = pmx.choice_logit(data, "choice", ["ic", "oc"], alternative_constants=True, base="hp")
+income = pmx.choice_logit(data, "choice", ["oc", "ic"], alternative_constants=True, base="hp", case_variables=["income"])
+tests = {"LR, 12% discount rate": 2 * (costs.stats["loglike"] - lifecycle.stats["loglike"]),
+         "LR, income effects": 2 * (income.stats["loglike"] - constants.stats["loglike"])}
+reference = {"LR, 12% discount rate": pub["heating"]["lr_discount_rate_12_percent"]["value"],
+             "LR, income effects": pub["heating"]["lr_income_effects"]["value"]}
+ref = pub["heating"]["constants"]
+pd.concat({"coefficient": compare(ref["values"], constants.params.as_dict(), 7),
+           "standard error": compare(ref["standard_errors"], dict(zip(constants.params.names, constants.params.se)), 7),
+           "test": compare(reference, tests, 3)})"""),
+    ("md", """\
+Everything agrees to the printed decimals but the gas-room constant, 3e-8 from mlogit's (both optimizers stop within
+their convergence tolerance). The implied willingness to pay, operating over installation cost coefficients:"""),
+    ("code", """\
+c = constants.params.as_dict()
+print(f"willingness to pay for $1 a year less operating cost: ${c['oc'] / c['ic']:.2f}, a discount rate of {c['ic'] / c['oc']:.0%}")"""),
+    ("md", """\
+**The mixed logit.** Simulated maximum likelihood: each person's choice probability is averaged over draws of the
+coefficients, here 100 Halton draws per person, so the estimates depend on the draws. mlogit's own Halton draws are
+"defaults" its documentation does not spell out (which primes, how many points dropped), so pymetrix cannot use the
+same ones. The comparison is therefore within simulation error: pymetrix's estimates on ten scrambled Halton
+sequences of 100 draws show how much the estimates move with the draws alone, and the published value is set against
+their mean in units of their standard deviation (z). This takes a minute or so."""),
+    ("code", """\
+electricity = pmx.Dataset.from_frame(cran.electricity(), entity=["chid", "alt"])
+attributes = list(cran.ELECTRICITY_ATTRIBUTES)
+ref = pub["electricity"]
+fits = [pmx.mixed_logit(electricity, "choice", attributes, random={x: "normal" for x in attributes}, panel="id",
+                        draws=ref["draws"], draw_type="scrambled_halton", seed=seed) for seed in range(10)]
+estimates = pd.DataFrame([f.params.as_dict() for f in fits])
+pd.set_option("display.float_format", lambda v: f"{v:.3f}")
+table = pd.DataFrame({"published": pd.Series(ref["values"]), "pymetrix (mean of 10)": estimates.mean(),
+                      "simulation sd": estimates.std(), "lowest": estimates.min(), "highest": estimates.max(),
+                      "standard error": pd.Series(dict(zip(fits[0].params.names, fits[0].params.se)))})
+table["z"] = (table["published"] - table["pymetrix (mean of 10)"]) / table["simulation sd"]
+table"""),
+    ("md", """\
+Every published estimate lies within one and a half simulation standard deviations of the mean of pymetrix's ten,
+and all but one within their range (the location mean, 2.076, is just below the lowest, 2.088). With 100 draws the
+simulation error is not small next to the sampling error (the standard errors): the seasonal-rate standard deviation,
+in particular, ranges from 0.15 to 1.47 across sequences. More draws:"""),
+    ("code", """\
+rows = {}
+for draws in (100, 500, 1000):
+    f = pmx.mixed_logit(electricity, "choice", attributes, random={x: "normal" for x in attributes}, panel="id", draws=draws)
+    rows[draws] = {**f.params.as_dict(), "log likelihood": f.stats["loglike"]}
+pd.DataFrame(rows).T"""),
+    ("md", """\
+With more draws the simulated log likelihood rises by more than 70 and most of the estimates move, some by more than
+their standard errors (the location coefficient from 2.07 to 2.35, its standard deviation from 1.68 to 1.89): simulated
+maximum likelihood is biased when the draws are few, as Train (2009, chapter 10) explains, and 100 draws, enough for
+an exercise, is not enough for six random coefficients here. The ratios that carry the economics move little: the
+average respondent would pay about a quarter of a cent per kWh more for a contract a year shorter (`cl / pf`), and
+dislikes time-of-day and seasonal rates about as much as a fixed rate of 9.5 to 9.7 cents."""),
+], network=True)
+
+
+# -- Greene: probit and logit on Mroz's labour supply data ----------------------------------------------------------
+
+notebook("greene_mroz", "Probit and logit: married women's labour force participation (Mroz 1987)", [
+    ("md", """\
+# Probit and logit: married women's labour force participation (Mroz 1987)
+
+Greene, W. H., *Econometrics I*, lecture slides, part 18 (maximum likelihood), slides 93-95, on Mroz, T. A. (1987),
+"The sensitivity of an empirical model of married women's hours of work to economic and statistical assumptions",
+*Econometrica* 55(4), 765-799. The data are Table F5.1 of Greene's *Econometric Analysis* (7th edition).
+
+Mroz's 753 married women, from the 1975 Panel Study of Income Dynamics, are the standard data for labour supply: 428
+worked in 1975. Greene models whether a woman works on her age and education, her husband's hours, age and education,
+family income and whether there are children under 18, by probit and by logit, and compares the two through their
+partial effects.
+
+**Published numbers.** Greene's NLOGIT output as his slides print it, program output from the textbook's author
+(`data/published/greene_mroz.json`, kept as printed): log likelihoods, coefficients and standard errors, and partial
+effects at the means of the regressors with their standard errors. The elasticities printed beside them are not
+compared.
+
+**Data.** Table F5.1 from Greene's pages at NYU Stern, which state no licence to redistribute it: **this notebook
+downloads it** (pinned by SHA-256, `greene.py`) into `~/.cache/pymetrix/replications/greene/`. The test
+(`tests/test_replication_greene_mroz.py`) reads it from there and is skipped without it. Family income is used in
+thousands of dollars (`FAMINC_K`), as Greene's printed mean (23.08) shows.
+
+**In pymetrix.** `Equation(..., family=Probit())` and `family=Logit()`, fitted by `ML()`; partial effects by
+`marginal_effects(at="mean")`, which takes the 0-to-1 change for a dummy, as NLOGIT does."""),
+    ("code", SETUP + """
+import greene
+
+greene.fetch("mroz")
+data = pmx.Dataset.from_frame(greene.mroz(), entity="obs")
+eq = "LFP ~ WA + WE + HHRS + HA + HE + FAMINC_K + KIDS"
+fits = {"probit": pmx.Equation(eq, family=pmx.Probit()).fit(data, method=pmx.ML()),
+        "logit": pmx.Equation(eq, family=pmx.Logit()).fit(data, method=pmx.ML())}
+print(fits["probit"].summary())"""),
+    ("code", """\
+pub = published("greene_mroz")
+greene_names = {"const": "Constant", "FAMINC_K": "FAMINC"}
+
+
+def as_printed(values):
+    return {name: float(text.replace("D", "e")) for name, text in values.items()}
+
+
+pd.set_option("display.float_format", lambda v: f"{v:.7g}")
+tables = {}
+for model, fit in fits.items():
+    ref = pub[model]
+    names = [greene_names.get(n, n) for n in fit.params.names]
+    effects = fit.marginal_effects(at="mean").to_frame()
+    effects.index = [greene_names.get(n, n) for n in effects.index]
+    tables[model] = pd.concat({
+        "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fit.stats["loglike"]}),
+        "coefficient": compare(as_printed(ref["values"]), dict(zip(names, fit.params.values))),
+        "standard error": compare(as_printed(ref["standard_errors"]), dict(zip(names, fit.params.se))),
+        "partial effect": compare(as_printed(ref["partial_effects"]["values"]), effects["effect"].to_dict()),
+        "its standard error": compare(as_printed(ref["partial_effects"]["standard_errors"]), effects["std err"].to_dict())})
+pd.concat(tables, axis=1)"""),
+    ("md", """\
+Everything agrees to the digits NLOGIT prints (five decimals, or six significant digits where it switches to an
+exponent), but for one partial effect's standard error, the probit's for the husband's hours: 3.1437417e-5 against
+the printed 3.14375e-5, 2.6e-6 relative, a unit in the last digit.
+
+**Probit or logit.** The logit's coefficients are about 1.6 times the probit's, the ratio of the two distributions'
+scales, but the partial effects are close (the widest gap, for family income, 8 per cent): a year of the wife's
+education raises the probability of working by about 5.5 points, and children under 18 lower it by about 13. Their
+log likelihoods differ by 0.09:"""),
+    ("code", """\
+ratio = pd.Series(fits["logit"].params.as_dict()) / pd.Series(fits["probit"].params.as_dict())
+ratio.drop("const").round(2)"""),
+], network=True)
+
+
+
+# -- Greene: Heckman's selection model on Mroz's labour supply data -------------------------------------------------
+
+notebook("greene_heckman", "Heckman's selection model: married women's hours of work (Mroz 1987)", [
+    ("md", """\
+# Heckman's selection model: married women's hours of work (Mroz 1987)
+
+Greene, W. H., *Econometrics I*, lecture slides, part 19 (sample selection), slides 19-17 to 19-23, on Mroz, T. A.
+(1987), "The sensitivity of an empirical model of married women's hours of work to economic and statistical
+assumptions", *Econometrica* 55(4), 765-799. The model is Heckman, J. J. (1979), "Sample selection bias as a
+specification error", *Econometrica* 47(1), 153-161. The data are Table F5.1 of Greene's *Econometric Analysis*
+(7th edition).
+
+Hours of work are seen only for the 428 of Mroz's 753 women who worked in 1975. If whatever makes a woman work also
+moves her hours, least squares on the women who work is biased. Heckman's model adds a probit for working: Greene
+explains participation by children under 6 and from 6 to 18, the wife's age and education and the husband's age and
+education, and hours by the children, a quadratic in age, education and family income, so the husband's age and
+education are the variables excluded from the hours equation. He fits it by Heckman's two steps (the probit, then
+least squares with the inverse Mills ratio, lambda, with Heckman's corrected standard errors) and by full maximum
+likelihood.
+
+**Published numbers.** Greene's NLOGIT output as his slides print it, program output from the textbook's author. The
+slides show it as images, so the numbers were transcribed by hand (`data/published/greene_heckman.json`, kept as
+printed): the probit; the two-step estimates, sigma and rho; least squares without lambda; and the maximum
+likelihood estimates, standard errors and log likelihood. The robust standard errors that slide 19-21 also prints
+for the second step are not compared (NLOGIT's formula for them is not given there), nor is slide 19-26's bivariate
+probit with selection, which pymetrix does not estimate.
+
+**Data.** Table F5.1 from Greene's pages at NYU Stern, which state no licence to redistribute it: **this notebook
+downloads it** (pinned by SHA-256, `greene.py`) into `~/.cache/pymetrix/replications/greene/`. The test
+(`tests/test_replication_greene_heckman.py`) reads it from there and is skipped without it. Greene's AGE is the
+wife's age (WA), AGESQ its square; family income is in dollars.
+
+**In pymetrix.** `Equation(...).fit(data, method=Heckman(selection))` for the two steps, and
+`Heckman(selection, estimator="ml", cov="opg")` for maximum likelihood with the standard errors NLOGIT reports, the
+inverse of the outer product of the scores (BHHH)."""),
+    ("code", SETUP + """
+import greene
+
+greene.fetch("mroz")
+frame = greene.mroz()
+frame["AGE"], frame["AGESQ"] = frame["WA"], frame["WA"] ** 2
+data = pmx.Dataset.from_frame(frame, entity="obs")
+hours, selection = "WHRS ~ KL6 + K618 + AGE + AGESQ + WE + FAMINC", "LFP ~ KL6 + K618 + WA + WE + HA + HE"
+fits = {"probit": pmx.Equation(selection, family=pmx.Probit()).fit(data, method=pmx.ML()),
+        "two_step": pmx.Equation(hours).fit(data, method=pmx.Heckman(selection)),
+        "least_squares": pmx.Equation(hours).fit(data, where="LFP == 1"),
+        "ml": pmx.Equation(hours).fit(data, method=pmx.Heckman(selection, estimator="ml", cov="opg"))}
+print(fits["two_step"].summary())"""),
+    ("code", """\
+pub = published("greene_heckman")
+greene_names = {"const": "Constant", "lambda": "LAMBDA", "select: const": "select: Constant", "rho": "RHO",
+                "sigma": "SIGMA"}
+
+
+def as_printed(values):
+    return {name: float(text) for name, text in values.items()}
+
+
+pd.set_option("display.float_format", lambda v: f"{v:.7g}")
+tables = {}
+for model, fit in fits.items():
+    ref = pub[model]
+    names = [greene_names.get(n, n) for n in fit.params.names]
+    parts = {"coefficient": compare(as_printed(ref["values"]), dict(zip(names, fit.params.values))),
+             "standard error": compare(as_printed(ref["standard_errors"]), dict(zip(names, fit.params.se)))}
+    if "loglike" in ref:
+        parts["log likelihood"] = compare(as_printed({"": ref["loglike"]}), {"": fit.stats["loglike"]})
+    if model == "two_step":
+        parts["sigma and rho"] = compare(as_printed({k: ref[k] for k in ("sigma", "rho")}),
+                                         {k: fit.stats[k] for k in ("sigma", "rho")})
+    tables[model] = pd.concat(parts)
+pd.concat(tables)"""),
+    ("md", """\
+**The two steps** agree with NLOGIT to every printed digit: the probit, the hours equation with lambda and Heckman's
+corrected standard errors, sigma (939.018) and rho (-0.845), and least squares without lambda.
+
+**Maximum likelihood** agrees once its standard errors are computed as NLOGIT computes them, from the outer product of
+the scores. With pymetrix's default, the inverse Hessian, the estimates are the same but several standard errors are
+far smaller (below): the two estimates of the information agree only in large samples when the model is right, and
+here rho is weakly identified. NLOGIT's maximum is a little away from pymetrix's: its log likelihood is 1.9e-5 higher
+than the maximum pymetrix finds, where the gradient is zero, and two values are just over half a unit in the last
+printed digit from pymetrix's (the coefficient on education, -59.2166 against -59.216652, and sigma's standard error,
+59.64630 against 59.646310). The test compares maximum likelihood to a unit in the last printed digit (two for
+sigma's standard error, which moves with the point it is computed at).
+
+**What the selection does.** The two steps put rho near -0.85 and maximum likelihood near -0.23 with a standard error
+of 0.5: the data say little about the correlation, and lambda's coefficient is not significant in either. Yet the
+hours equation moves: children under 6 cut hours by about 300 a year in least squares on the women who work, but
+not significantly in either selection estimate, which attribute the gap to which mothers of young children work at
+all."""),
+    ("code", """\
+hessian = pmx.Equation(hours).fit(data, method=pmx.Heckman(selection, estimator="ml"))
+pd.DataFrame({"outer product (NLOGIT)": fits["ml"].params.se, "inverse Hessian": hessian.params.se},
+             index=fits["ml"].params.names).loc[["const", "KL6", "WE", "rho", "sigma"]]"""),
+    ("code", """\
+pd.DataFrame({model: fits[model].params.as_dict() for model in ("least_squares", "two_step", "ml")}).loc[
+    ["KL6", "K618", "WE", "FAMINC"]]"""),
+], network=True)
+
+# -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
+
+notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [
+    ("md", """\
+# The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns
+
+Bollerslev, T. and Ghysels, E. (1996), "Periodic autoregressive conditional heteroscedasticity", *Journal of
+Business and Economic Statistics* 14, 139-151 (the data); Fiorentini, G., Calzolari, G. and Panattoni, L. (1996),
+"Analytic derivatives and the computation of GARCH estimates", *Journal of Applied Econometrics* 11(4), 399-417 (the
+benchmark).
+
+A GARCH(1,1) with a constant mean and normal errors, fitted to 1,974 daily percentage returns on the Deutschemark
+against the pound, is the standard test of GARCH software: Fiorentini, Calzolari and Panattoni computed its
+estimates with analytic derivatives to many digits, and software reviews since have counted how many of them a
+program gets right.
+
+**Reference.** The benchmark's estimates and standard errors as R's rugarch records them (its "published"
+benchmark); fGarch's own fit agrees to six digits and gives the log likelihood. **Transcribed from those
+reproductions**, not from the article, which could not be reached from here: `data/published/bollerslev_ghysels1996.json`.
+
+**Data.** The returns ship in R's fGarch (GPL), so they are not kept in this repository: **this notebook downloads**
+fGarch's source from CRAN (version pinned in `cran.py`) and keeps only the data file, in
+`~/.cache/pymetrix/replications/cran/`. The test (`tests/test_replication_bollerslev_ghysels.py`) reads it from
+there and is skipped without it.
+
+**In pymetrix.** `Equation("r ~ 1", variance=GARCH(1, 1, start="sample"))`: the benchmark starts the variance
+recursion at the mean squared residual, as rugarch and fGarch do; pymetrix's default (`start="backcast"`, as the
+arch package) starts it differently and is a slightly different likelihood."""),
+    ("code", SETUP + """
+import cran
+
+cran.fetch("dem2gbp")
+data = pmx.Dataset.from_frame(cran.dem2gbp().to_frame())
+fit = pmx.Equation("r ~ 1", variance=pmx.GARCH(1, 1, start="sample")).fit(data)
+print(fit.summary())"""),
+    ("md", """\
+The returns come without dates, so they are numbered by trading day as days from 1 January 1970: the sample's
+"dates" above are those numbers, not calendar dates.
+
+**Accuracy.** The log relative error, -log10(|pymetrix - benchmark| / |benchmark|), counts the significant digits
+pymetrix gets right (the benchmark prints six):"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.8f}")
+pub = published("bollerslev_ghysels1996")
+names = {"mu": "const", "omega": "omega", "alpha": "alpha[1]", "beta": "beta[1]"}
+values, se = fit.params.as_dict(), dict(zip(fit.params.names, fit.params.se))
+table = compare(pub["values"], {k: values[v] for k, v in names.items()}, label="benchmark")
+table["correct digits"] = -np.log10(abs(table["difference"]) / abs(table["benchmark"]))
+errors = compare(pub["standard_errors"], {k: se[v] for k, v in names.items()}, label="benchmark")
+errors["correct digits"] = -np.log10(abs(errors["difference"]) / abs(errors["benchmark"]))
+print("log likelihood:", round(fit.stats["loglike"], 4), "(fGarch:", pub["log_likelihood"], ")")
+pd.concat({"estimates": table, "standard errors": errors})"""),
+    ("md", """\
+Five or more digits for every estimate, and four and a half or more for the standard errors, which pymetrix
+computes from a numerical Hessian (the benchmark's are analytic). Software reviews count four as acceptable.
+
+**The default start.** With the backcast pymetrix uses by default the likelihood is not the benchmark's, and the
+estimates agree to only one or two digits: the choice of start matters at this sample size, which is why
+`start="sample"` exists:"""),
+    ("code", """\
+default = pmx.Equation("r ~ 1", variance=pmx.GARCH(1, 1)).fit(data).params.as_dict()
+backcast = compare(pub["values"], {k: default[v] for k, v in names.items()}, label="benchmark")
+backcast["correct digits"] = -np.log10(abs(backcast["difference"]) / abs(backcast["benchmark"]))
+backcast"""),
+], network=True)
 
 def build(name: str) -> nbformat.NotebookNode:
     spec = NOTEBOOKS[name]

@@ -103,6 +103,40 @@ def test_heckman_ml_recovers_a_simulated_selection():
     assert abs(ols.params["const"] - 1.0) > abs(fit.params["const"] - 1.0)  # least squares on the selected is biased
 
 
+@pytest.mark.reference("Heckman", ref="the outer product of scores written here (BHHH)",
+                       what="cov='opg' standard errors of the ML fit, rho and sigma included", tol="1e-5 relative")
+def test_heckman_ml_opg_is_the_outer_product_of_the_scores(mroz):
+    from scipy.stats import norm
+
+    eq, sel = Equation("lwage ~ educ + exper"), "inlf ~ educ + exper + kidslt6 + nwifeinc"
+    fit = _fit(eq, mroz, Heckman(sel, estimator="ml", cov="opg"))
+    f = mroz.frame.reset_index(drop=True)
+    X = np.column_stack([np.ones(len(f)), f[["educ", "exper"]]])
+    Z = np.column_stack([np.ones(len(f)), f[["educ", "exper", "kidslt6", "nwifeinc"]]])
+    s, y = f["inlf"].to_numpy() == 1, f["lwage"].fillna(0).to_numpy()
+
+    def loglike(t):  # each woman's log likelihood, in (beta, gamma, rho, sigma) as reported
+        b, g, rho, sigma = t[:3], t[3:8], t[8], t[9]
+        u = (y - X @ b) / sigma
+        on = norm.logpdf(u) - np.log(sigma) + norm.logcdf((Z @ g + rho * u) / np.sqrt(1 - rho**2))
+        return np.where(s, on, norm.logcdf(-(Z @ g)))
+
+    t = np.asarray(fit.params.values, float)
+    h = 1e-6 * np.maximum(1.0, np.abs(t))
+    S = np.column_stack([(loglike(t + h[i] * np.eye(10)[i]) - loglike(t - h[i] * np.eye(10)[i])) / (2 * h[i])
+                         for i in range(10)])
+    assert fit.params.se == pytest.approx(np.sqrt(np.diag(np.linalg.inv(S.T @ S))), rel=1e-5)
+    classic = _fit(eq, mroz, Heckman(sel, estimator="ml"))
+    assert fit.params.values == pytest.approx(classic.params.values, rel=1e-10)  # only the covariance changes
+
+
+def test_opg_is_heckmans_only():
+    with pytest.raises(SpecificationError, match="classic', 'white' or Cluster"):
+        Equation("y ~ x", family=Tobit(left=0)).fit(
+            Dataset.from_frame(pd.DataFrame({"i": range(40), "y": np.r_[np.zeros(20), np.arange(1.0, 21)],
+                                             "x": np.arange(40.0)}), entity="i"), method=ML(cov="opg"))
+
+
 @pytest.mark.reference("NegativeBinomial", ref="statsmodels NegativeBinomial",
                        what="coefficients, standard errors, log likelihood", tol="1e-4 (s.e. 2e-3)")
 def test_negative_binomial_matches_statsmodels(sim):

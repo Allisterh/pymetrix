@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from pymetrix import OLS, Dataset, Equation
+from pymetrix.errors import SpecificationError
 from pymetrix.estimation import ArellanoBond
 
 
@@ -47,7 +48,7 @@ def test_specification_tests(panel):
     s = fit.stats
     assert s["ar1_pvalue"] < 0.01 and s["ar1"] < 0  # differenced iid errors are MA(1)
     assert s["ar2_pvalue"] > 0.05  # but not AR(2): the instruments are valid
-    assert s["hansen_j_pvalue"] > 0.05 and s["instruments"] == 29 and s["groups"] == 400
+    assert s["hansen_j_pvalue"] > 0.05 and s["instruments"] == 28 and s["groups"] == 400  # 21 lags of y, x, 6 dummies
     text = str(fit.summary())
     assert "Windmeijer-corrected" in text and "Hansen J" in text and "AR(2)" in text
     collapsed = Equation("y ~ y[-1] + x").fit(panel, method=ArellanoBond(collapse=True))
@@ -111,3 +112,59 @@ def test_the_estimate_dialog_offers_them(panel):
     s.run(FitEquation("y ~ y[-1] + x", method="Blundell-Bond system GMM", method_settings="collapse=True"))
     assert "method=ArellanoBond(system=True, collapse=True)" in s.script()
     assert abs(s["fit"].params["y[-1]"] - 0.5) < 0.06
+
+
+def test_redundant_period_dummy_instruments_are_not_counted(panel):
+    """With a second lag the sample starts a period later, and the differenced period dummies then sum to zero over
+    the periods left: one instrument column is redundant. The count, and the Hansen test's degrees of freedom, use the
+    rank, as xtabond2 does (the Arellano and Bond (1991) replication's chi2(25))."""
+    eq = Equation("y ~ y[-1] + y[-2] + x")
+    with_dummies = eq.fit(panel, method=ArellanoBond())
+    without = eq.fit(panel, method=ArellanoBond(time_effects=False))
+    added_coefficients = with_dummies.stats["k"] - without.stats["k"]
+    assert with_dummies.stats["instruments"] - without.stats["instruments"] == added_coefficients
+    assert with_dummies.stats["instruments"] - with_dummies.stats["k"] == without.stats["instruments"] - without.stats["k"]
+
+
+def test_conventional_two_step_standard_errors(panel):
+    """windmeijer=False: the same two-step estimates with the conventional variance (X'Z W Z'X)^-1, which Windmeijer
+    (2005) showed is biased down in small samples; Arellano and Bond's (1991) Table 4 (a2) reports these (the
+    replication's test compares them)."""
+    eq = Equation("y ~ y[-1] + x")
+    corrected = eq.fit(panel, method=ArellanoBond())
+    conventional = eq.fit(panel, method=ArellanoBond(windmeijer=False))
+    assert np.allclose(conventional.params.values, corrected.params.values)
+    assert np.all(conventional.params.se < corrected.params.se)
+    assert conventional.stats["hansen_j"] == pytest.approx(corrected.stats["hansen_j"])
+    assert "conventional two-step" in str(conventional.summary())
+    one_step = eq.fit(panel, method=ArellanoBond(two_step=False, windmeijer=False))  # no effect after one step
+    assert np.allclose(one_step.params.se, eq.fit(panel, method=ArellanoBond(two_step=False)).params.se)
+
+
+def test_one_step_hansen_j_is_the_two_step_criterion(panel):
+    """After one step the Hansen statistic is the two-step criterion at its minimum, as xtabond2 reports it: the
+    criterion at the one-step estimates is not minimised and not chi-squared."""
+    eq = Equation("y ~ y[-1] + x")
+    one = eq.fit(panel, method=ArellanoBond(two_step=False))
+    two = eq.fit(panel, method=ArellanoBond())
+    assert one.stats["hansen_j"] == pytest.approx(two.stats["hansen_j"], rel=1e-10)
+
+
+def test_system_gmm_conventions(panel):
+    """weight changes only the one-step estimates in system GMM (in difference GMM, dpd and xtabond2 are the same
+    matrix); time_instruments='levels' drops the differenced dummies from the instruments."""
+    eq = Equation("y ~ y[-1] + x")
+    fits = {w: eq.fit(panel, method=ArellanoBond(system=True, two_step=False, weight=w)) for w in ("dpd", "xtabond2", "identity")}
+    assert not np.allclose(fits["dpd"].params.values, fits["xtabond2"].params.values)
+    assert not np.allclose(fits["dpd"].params.values, fits["identity"].params.values)
+    for w in fits.values():
+        assert abs(w.params.values[0] - 0.5) < 0.06
+    diff = {w: eq.fit(panel, method=ArellanoBond(two_step=False, weight=w)).params.values for w in ("dpd", "xtabond2")}
+    assert np.allclose(diff["dpd"], diff["xtabond2"])
+    both = eq.fit(panel, method=ArellanoBond(system=True))
+    levels = eq.fit(panel, method=ArellanoBond(system=True, time_instruments="levels"))
+    assert levels.stats["instruments"] < both.stats["instruments"]
+    with pytest.raises(SpecificationError, match="needs system=True"):
+        ArellanoBond(time_instruments="levels")
+    with pytest.raises(SpecificationError, match="weight must be"):
+        ArellanoBond(weight="h3")

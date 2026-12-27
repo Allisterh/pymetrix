@@ -73,6 +73,8 @@ docstring gives its source:
   notice is above); the GNP figures are the US Bureau of Economic Analysis's, in the public domain.
 - `danish_money.csv`: Johansen and Juselius's (1990) Danish money-demand data, from statsmodels' datasets, which mark
   it public domain.
+- `engel.csv`: Engel's (1857) Belgian household budgets (income and food expenditure, 235 households), from
+  statsmodels' datasets, which mark it public domain.
 - `gsw_yield_curve.csv`: ten days of the Federal Reserve Board's US Treasury yield curve (Gürkaynak, Sack and Wright
   2007; feds200628.csv), public domain under the Board's [website terms](https://www.federalreserve.gov/disclaimer.htm),
   the Board cited as the source; a staff research product, not an official statistical release.

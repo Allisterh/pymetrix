@@ -170,24 +170,73 @@
   and is listed as such in the provenance's dropped rows, never scored against a later release; `outcomes=` without
   `vintages=` is refused. The Backtest dialog gets **Score against** and **Release number** under Advanced settings,
   as the nowcast backtest has. By default nothing changes.
-- **A replication gallery** ([replications](docs/replications.md)): ten published results reproduced end to end, and
-  one sketch, each a notebook in `examples/replications/` that prints the published value beside pymetrix's, and a
-  test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation register): Hamilton's (1989)
-  Markov-switching GNP model, Durbin and Koopman's Nile local level model, the Fed's Gürkaynak-Sack-Wright Treasury
-  yield curve, the Fed's 2018 Taylor-type policy-rule prescriptions, Card's (1995) college-proximity IV, Zellner's
-  (1962) SUR, Johansen and Juselius's (1990) Danish money demand, the IMF QNA Manual's benchmarking examples and
-  Smets and Wouters (2007) against Dynare; a sketch (labelled as such, not a replication, since the paper does not
-  publish its tools, text or samples) of Haldane and McMahon's (2018) readability grades and survey regressions on
-  central bank communication (pymetrix-text's `complexity`, OLS on the Bank of England's Inflation Attitudes
-  Survey); and, in part, Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once
-  the transcripts were to be published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the
-  Fed's 1989-1997 transcripts). Documented differences: the Fed's 2017Q3 balanced-approach prescription (0.022, a
-  data vintage), and Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples:
-  each grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
+- **A replication gallery** ([replications](docs/replications.md)): eighteen results reproduced end to end, eleven
+  against tables published in papers, books and manuals (one in part) and seven against the printed output of the
+  reference software, and one sketch, each a notebook in `examples/replications/` that prints the reference value
+  beside pymetrix's, and a test that pins the numbers offline (`tests/test_replication_*.py`, rows in the validation
+  register). **Against published tables:** Hamilton's (1989) Markov-switching GNP model, Durbin and Koopman's Nile
+  local level model, the Fed's Gürkaynak-Sack-Wright Treasury yield curve, the Fed's 2018 Taylor-type policy-rule
+  prescriptions, Card's (1995) college-proximity IV, Zellner's (1962) SUR, Johansen and Juselius's (1990) Danish
+  money demand, the IMF QNA Manual's benchmarking examples, Arellano and Bond's (1991) employment equations (Table
+  4's one-step and two-step columns, data fetched, with the new `ArellanoBond(windmeijer=False)`), Blundell and
+  Bond's (1998) difference and system GMM versions against their Table 4 as the DPD for Ox manual reprints it
+  (Doornik, Arellano and Bond 2012; the published system column cannot be reproduced, the manual explains;
+  xtabond2's output in Roodman 2009 is a second check, every coefficient to the digits printed), and, in part,
+  Hansen, McMahon and Prat's (2018) difference regressions on how FOMC members spoke once the transcripts were to be
+  published (`FixedEffects` with Driscoll-Kraay errors, on counts rebuilt from the Fed's 1989-1997 transcripts).
+  **Against the reference software's printed output:** Smets and Wouters (2007) against Dynare, Bai and Perron's
+  (2003) breaks in the US real interest rate against the authors' GAUSS program (every date, the sums of squares to
+  eight decimals), the GARCH benchmark on Bollerslev and Ghysels's DEM/GBP returns as rugarch and fGarch record it
+  (five or more significant digits, with the new `GARCH(start="sample")`), quantile regression on Engel's
+  food-expenditure data against the output in Koenker's quantreg vignette (every printed digit, with the new
+  `Quantile(vcov="nid")`), Train and Croissant's logit exercises against mlogit's output (the heating logits to the
+  seventh decimal; the mixed logit within simulation error, its Halton draws not being documented), and probit and
+  logit of married women's labour force participation on Mroz's (1987) data against Greene's NLOGIT output, partial
+  effects included, and Heckman's (1979) selection model for their hours of work against the same (the two steps to
+  every printed digit; maximum likelihood with the new `Heckman(cov="opg")`). **A sketch** (labelled as such, not a
+  replication, since the paper does not publish its tools, text or samples) of Haldane and McMahon's (2018)
+  readability grades and survey regressions on central bank communication (pymetrix-text's `complexity`, OLS on the
+  Bank of England's Inflation Attitudes Survey). Documented differences: the Fed's 2017Q3 balanced-approach
+  prescription (0.022, a data vintage), Arellano and Bond's two-step m2 (-0.416 against -0.434), two of Johansen and
+  Juselius's maximal-eigenvalue statistics (the printed values differ by a unit in the last decimal from those
+  implied by the printed eigenvalues; everything else in their Tables 2 and 3 agrees to the printed decimals), and
+  Haldane and McMahon's, whose paper does not give its readability tool or text, knowledge index or samples: each
+  grade is within a quarter of a grade under one of two sets of counters, and Table 1's coefficients have the
   published signs, two of them within 0.003; and Hansen, McMahon and Prat's, whose counts were never released: the
   rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the eight transparency
   coefficients and all eight on the PhD control have the published signs, and the effects on words are about twice
   the paper's.
+- **Heckman's maximum likelihood with BHHH standard errors.** `Heckman(estimator="ml", cov="opg")` gives the inverse
+  of the outer product of the scores, the standard errors NLOGIT reports; on Mroz's data they reproduce Greene's
+  printed ones and differ from the inverse Hessian's (the default, unchanged) by up to a factor of two (rho's). The
+  other limited dependent variable models still take `classic`, `white` or `Cluster(...)`.
+- **The gallery's fetched-data entries run weekly.** Nine replication entries whose data may not be kept in the
+  repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
+  repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between
+  runs by the files that name the sources and pins, and runs their tests (slow ones included). A source that is down
+  leaves its entry skipped, with the reason in the run's summary; a file pinned by SHA-256 that comes back different
+  fails the run. The GARCH benchmark's and Smets and Wouters's files are now pinned too.
+- **xtabond2's conventions for Arellano-Bond and system GMM.** `ArellanoBond(weight=...)` chooses the first step's
+  weight matrix: `"dpd"` (the default, as DPD for Ox), `"xtabond2"` (with the covariance of the differenced and
+  levels errors, xtabond2's default) or `"identity"` (Blundell and Bond 1998); `time_instruments="levels"` makes the
+  period dummies instrument only the levels equation of system GMM, as xtabond2's `ivstyle(yr*, equation(level))`.
+  Both change one-step estimates; with them pymetrix reproduces the DPD for Ox manual's corrected system GMM
+  estimate of Blundell and Bond's employment equation and Roodman's (2009) printed xtabond2 output for it, to every
+  printed digit.
+- **Conventional two-step standard errors for Arellano-Bond GMM.** `ArellanoBond(windmeijer=False)` reports the
+  two-step standard errors without Windmeijer's (2005) correction, as Arellano and Bond (1991) and software of that
+  time did, for comparison with published results; they are biased down in small samples, and the default (`True`)
+  is unchanged. On Arellano and Bond's data they agree with Table 4 (a2) to the printed three decimals.
+- **Hendricks-Koenker standard errors for quantile regression.** `Quantile(vcov="nid")` estimates each observation's
+  error density from the fitted quantiles at q - h and q + h (Hendricks and Koenker 1992), as R's quantreg does with
+  `se="nid"`, so the standard errors allow the errors' spread to vary with the regressors; it solves the linear
+  programme exactly. On Engel's data they match quantreg's printed output to every digit.
+- **GARCH started at the mean squared error.** `GARCH(start="sample")` sets the variance before the sample to the
+  mean of the squared errors at the parameters being tried, as R's rugarch and fGarch do and as Fiorentini,
+  Calzolari and Panattoni (1996) computed Bollerslev and Ghysels's benchmark; the default, `start="backcast"`, is
+  unchanged (the arch package's exponential backcast). On the benchmark's DEM/GBP returns the GARCH(1,1) estimates
+  agree with the published ones to five or more significant digits (two with the backcast), and ARMA-GARCH estimates
+  come within 0.01 of a standard error of fGarch's. Native estimation only.
 - **Fixed effects with Driscoll-Kraay standard errors.** `FixedEffects` (linearmodels' PanelOLS, in the
   `[panel]` extra) estimates entity fixed effects, and time effects with `time_effects=True`. Its `cov="hac"` with
   `hac_lags` periods is Driscoll and Kraay's (1998) covariance, robust to correlation across entities and over time;
@@ -480,6 +529,11 @@
   levels lagged once, as Johansen's test does; their statistics, and possibly the rank chosen, change (Fixed, below).
   Lags of 1 or more give the same results as before.
 
+- **Arellano-Bond's instrument count and one-step Hansen test** (`ArellanoBond`). Where lags trim the first periods,
+  the instruments reported and the Hansen test's degrees of freedom are one fewer (the instruments' rank) and its
+  p-value changes; the estimates and the statistic itself do not. After one step (`two_step=False`) the Hansen
+  statistic is now the two-step criterion at its minimum, as xtabond2's (Fixed, below).
+
 - **Surveillance heatmaps with an age limit** (#29). A heatmap drawn with `max_age=` (`surveillance_heatmap`,
   `SurveillanceSpec`, the heatmap dialog `MakeSurveillanceHeatmap`) now leaves readings older than that many periods out of its group averages
   and composite, so those values change where a cell is stale; before, `max_age` only flagged stale cells in
@@ -618,6 +672,15 @@
 
 ### Fixed
 
+- **Arellano-Bond Hansen test after one step (results change).** With `two_step=False` the Hansen statistic was the
+  criterion at the one-step estimates, which is not minimised and not chi-squared. It is now the two-step criterion
+  at its minimum, as xtabond2 reports after one step (Roodman 2009): on Arellano and Bond's data 31.38 rather than
+  48.75. Estimates and standard errors are unchanged.
+- **Arellano-Bond instrument count (results change).** When lags trimmed the first periods, the differenced period
+  dummies summed to zero over the periods left and one of their instrument columns was redundant; `ArellanoBond`
+  counted it, so the instruments reported and the Hansen test's degrees of freedom were one too many (and its p-value
+  too large). The count is now the instruments' rank, as xtabond2's: Arellano and Bond's (1991) two-step Sargan
+  statistic has their 25 degrees of freedom. Estimates and the statistic itself are unchanged.
 - **Saved simulated paths keep their draws, and their fan has roles** (issues #20 and #23). A saved `Paths` or
   `PathAggregation` (`save_result`) kept only its summary, chart and mean, so the draws and their labels were lost and
   joint shocks could not be paired again. It now keeps every draw, unrounded, in a **Draws** view (`Paths.to_frame`'s

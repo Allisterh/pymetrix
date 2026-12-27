@@ -1,0 +1,24 @@
+{
+  "paper": "Bollerslev, T. and Ghysels, E. (1996), Periodic autoregressive conditional heteroscedasticity, Journal of Business and Economic Statistics 14, 139-151: the data (1,974 daily percentage returns on the Deutschemark/British pound rate). The benchmark is the GARCH(1,1) with a constant mean and normal errors fitted to them by Fiorentini, Calzolari and Panattoni (1996), Analytic derivatives and the computation of GARCH estimates, Journal of Applied Econometrics 11(4), 399-417",
+  "where": "the benchmark's estimates and standard errors (from the analytic Hessian) as R's rugarch 1.5-6 records them (R/rugarch-benchmarks.R, the 'published' benchmark, citing Clint Cummins's benchmark page); fGarch 4052.93's own fit agrees with them to six digits (inst/unitTests/runit.garchSolver.R) and gives the log likelihood. TRANSCRIBED FROM THOSE REPRODUCTIONS, not from Fiorentini, Calzolari and Panattoni's article, which could not be reached from here",
+  "units": "the returns in per cent; the variance parameters in per cent squared",
+  "values": {
+    "mu": -0.00619041,
+    "omega": 0.0107613,
+    "alpha": 0.153134,
+    "beta": 0.805974
+  },
+  "standard_errors": {
+    "mu": 0.00846212,
+    "omega": 0.00285271,
+    "alpha": 0.0265228,
+    "beta": 0.0335527
+  },
+  "log_likelihood": -1106.608,
+  "log_likelihood_decimals": 3,
+  "minimum_lre": {
+    "coef": 5.0,
+    "std_error": 4.0,
+    "why": "log relative errors (McCullough's measure of correct significant digits): the benchmark prints six significant digits; standard errors here are from a numerical Hessian"
+  }
+}

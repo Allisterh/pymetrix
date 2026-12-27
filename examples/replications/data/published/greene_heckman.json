@@ -1,0 +1,114 @@
+{
+  "paper": "Greene, W. H., Econometrics I, lecture slides, part 19 (Sample selection), slides 19-17 to 19-23, 'Application - Labor Supply', on Mroz, T. A. (1987), The sensitivity of an empirical model of married women's hours of work to economic and statistical assumptions, Econometrica 55(4), 765-799; the model is Heckman, J. J. (1979), Sample selection bias as a specification error, Econometrica 47(1), 153-161; the data are Table F5.1 of Greene's Econometric Analysis (7th edition)",
+  "where": "PROGRAM OUTPUT: Greene's NLOGIT output, printed as images on the slides (https://pages.stern.nyu.edu/~wgreene/Econometrics/Econometrics-I-19.pdf) and transcribed from them by hand, kept as printed (strings) so that each is compared to its printed digits. The program (slide 19-17): a probit of LFP on Z = one, KL6, K618, WA, WE, HA, HE; wife's hours WHRS on X = one, KL6, K618, AGE, AGESQ, WE, FAMINC for the 428 women with LFP = 1. AGE is the wife's age WA and AGESQ its square (Greene's variable list, slide 19-16); FAMINC is in dollars. The ML estimate of FAMINC (.01289) is partly covered by a box drawn on slide 19-23; its printed z (3.88) and interval (.00639, .01940) confirm it",
+  "probit": {
+    "slide": "19-18",
+    "loglike": "-461.37865",
+    "values": {
+      "Constant": "1.00265",
+      "KL6": "-.90400",
+      "K618": "-.05453",
+      "WA": "-.02602",
+      "WE": ".16039",
+      "HA": "-.01643",
+      "HE": "-.05191"
+    },
+    "standard_errors": {
+      "Constant": ".49994",
+      "KL6": ".11434",
+      "K618": ".04021",
+      "WA": ".01333",
+      "WE": ".02774",
+      "HA": ".01329",
+      "HE": ".02040"
+    }
+  },
+  "two_step": {
+    "slide": "19-19 (and 19-21, 19-23)",
+    "selected": 428,
+    "sigma": "939.01825",
+    "rho": "-.84541",
+    "values": {
+      "Constant": "2442.27",
+      "KL6": "115.110",
+      "K618": "-101.721",
+      "AGE": "14.6359",
+      "AGESQ": "-.10079",
+      "WE": "-102.203",
+      "FAMINC": ".01379",
+      "LAMBDA": "-793.857"
+    },
+    "standard_errors": {
+      "Constant": "1202.111",
+      "KL6": "282.0086",
+      "K618": "38.28339",
+      "AGE": "53.19166",
+      "AGESQ": ".61856",
+      "WE": "39.40963",
+      "FAMINC": ".00345",
+      "LAMBDA": "494.5410"
+    }
+  },
+  "least_squares": {
+    "slide": "19-20 (top): least squares of WHRS on X for the 428 women who work, without lambda",
+    "values": {
+      "Constant": "1812.13",
+      "KL6": "-299.128",
+      "K618": "-126.400",
+      "AGE": "11.2795",
+      "AGESQ": "-.26104",
+      "WE": "-47.3272",
+      "FAMINC": ".01262"
+    },
+    "standard_errors": {
+      "Constant": "1144.333",
+      "KL6": "100.0331",
+      "K618": "30.87285",
+      "AGE": "53.84421",
+      "AGESQ": ".62633",
+      "WE": "17.29681",
+      "FAMINC": ".00339"
+    }
+  },
+  "ml": {
+    "slide": "19-23",
+    "loglike": "-3894.47094",
+    "values": {
+      "Constant": "1946.85",
+      "KL6": "-209.025",
+      "K618": "-120.969",
+      "AGE": "12.0376",
+      "AGESQ": "-.22652",
+      "WE": "-59.2166",
+      "FAMINC": ".01289",
+      "select: Constant": "1.01351",
+      "select: KL6": "-.90130",
+      "select: K618": "-.05292",
+      "select: WA": "-.02492",
+      "select: WE": ".16396",
+      "select: HA": "-.01763",
+      "select: HE": "-.05597",
+      "SIGMA": "748.132",
+      "RHO": "-.22965"
+    },
+    "standard_errors": {
+      "Constant": "1167.225",
+      "KL6": "221.3726",
+      "K618": "35.45852",
+      "AGE": "51.99025",
+      "AGESQ": ".59914",
+      "WE": "33.33120",
+      "FAMINC": ".00332",
+      "select: Constant": ".51518",
+      "select: KL6": ".11218",
+      "select: K618": ".03999",
+      "select: WA": ".01382",
+      "select: WE": ".02783",
+      "select: HA": ".01379",
+      "select: HE": ".02020",
+      "SIGMA": "59.64630",
+      "RHO": ".49962"
+    }
+  },
+  "not_compared": "Slide 19-21 also prints the second step's least squares with lambda under ordinary and 'cluster = 1' (heteroskedasticity-robust) standard errors. The robust ones are not a fixed multiple of pymetrix's HC0 or HC1 errors for that regression, and NLOGIT's formula for them is not documented on the slides, so they are not compared. Slide 19-26's bivariate probit with selection (full- or part-time work) is a model pymetrix does not estimate."
+}
