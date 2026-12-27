@@ -63,6 +63,41 @@
   `PanelSolution.status`) is `converged`, `solved` (a first-order solution, which passed the Blanchard-Kahn check and
   has no iterations: its convergence table, which it did not have before, says `solved` in each period), `failed` or
   `unknown` (no convergence table, as for a solution saved before it was recorded: never success).
+
+- **Multi-target conditional paths** (issue #37, experimental, first-order solutions). Plan failures carry
+  `ModelError` codes:
+  - `missing_input`, with role `initial_state` and each variable and period;
+  - `unknown_name` and `hold_pairing`;
+  - `infeasible_hold`, whose `details.reason` is `underidentified`, `inconsistent` or `before_surprise`; its details
+    name the held values, periods and shocks concerned, and give the rank;
+  - two new codes in `MODEL_ERROR_CODES`: `misdated_input` and `unsupported_timing`.
+
+  What is new:
+  - **Starting state:** `LinearSolution.solve(..., start=)` (keyword-only) takes `"data"` (refused when the state is
+    missing, never the steady state), `"steady_state"` or a mapping of levels. The default is unchanged.
+    `provenance.resolved["start"]` records the state used and where it came from.
+  - **Rank diagnostics:** a plan with holds records them in `provenance.resolved["conditioning"]`: the rank, counts,
+    condition number, redundant and inconsistent held values, and the largest residual.
+  - **Redundant holds:** a least-norm plan accepts held values that are redundant but consistent and reports them; an
+    exact pairing still refuses them, now as `underidentified`.
+  - **`Scenario(free_for={held: [free shocks]})`** sets which free shocks each held variable may use. Each shock is
+    released after the last held period of the variables that list it. Listing every free shock for every held
+    variable gives the plan without it exactly.
+  - **Timing:** a shock known from a later date (`unanticipated=` given as a mapping) is refused with
+    `unsupported_timing`. Before, the mapping was read as a list of names.
+  - **Labels:** the plan's provenance keeps the model's and the data's labels, and the solution's variables and shocks
+    take the model's labels where the data give none.
+  - **Replay:** `path.solved().keep(*sol.shocks)` gives the implied shocks as a dated, labelled `Dataset`, which can
+    be saved with `write` and read back with `Dataset.read`. With the holds released, those frozen shocks set as fixed
+    inputs with the same `unanticipated=` timing give the conditioned path back (tested to 1e-10; observed exact).
+  - **Example:** `examples/conditional_paths.py`, including the replay. It states what the caller owns: the policy
+    rule, the calibration, the judgement, and which frozen baseline is adopted.
+  - **Signatures:** `Scenario` gains `free_for`, and the core's `solve_plan` (`pymetrix.extension.solve_plan`) gains
+    the keyword-only `start`. Both have defaults, so code written before runs unchanged.
+
+  It needs the core from this release and pymetrix-macro with `start=`; without `start=`, the macro plugin works with
+  an older core.
+
 - **Surveillance heatmap tables ruled between their groups.** The heatmap's tables (Normalised and Latest) carry the
   chart's lines between the groups of indicators and above the composite (`Table.separators`, kept when the result is
   saved), and the app's window, Word, Excel and HTML reports draw them as a line above each group's first row (in the

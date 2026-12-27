@@ -899,6 +899,14 @@ an audit of the nowcasting workflow against central-bank practice):
   `PYMETRIX_FRBUS` and `PYMETRIX_FRBUS_DATA` point at them.
 - **Simulation plans:** least-norm plans and soft holds are for first-order solutions only; the nonlinear solvers
   hold targets exactly, one free variable per hold.
+  - First-order plans know two information timings: anticipated (known from the first period) and unanticipated
+    (known in its own period). A shock known from a later date (`unanticipated={"ei": "2025Q3"}`) is refused with
+    `unsupported_timing`; split the simulation at that date instead.
+  - Anticipated free shocks are solved with every other shock in view, a later surprise included, so the announced
+    instrument paths carry that surprise into the periods before it. Make the free shocks unanticipated too to keep
+    it out.
+  - `free_for` sets when each free shock is free (until the last held period of the variables that use it). The plan
+    is still one joint least-norm problem: a shock listed for one variable moves the others too.
 - **Models solved per entity** (`Model(..., over="country")`) solve each entity on its own, or jointly through links
   (foreign variables, world aggregates) with weights fixed over time; draws of linked entities are for
   backward-looking models, without coefficient draws or GARCH errors; not yet: time-varying weights, and checks,
