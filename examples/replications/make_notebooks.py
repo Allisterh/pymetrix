@@ -1390,15 +1390,17 @@ Applied Econometrics* 18(4), 387-405: 27,326 person-years of the German Socio-Ec
 
 How often people see a doctor is a count: most visits are 0, 1 or 2, a few people go dozens of times. The Poisson
 model makes the variance equal to the mean; the doctor visits vary far more than that, and the negative binomial
-(NB2, variance mu + alpha mu^2) allows it. Greene fits both to the number of visits in the last three months.
+allows it. How the variance grows with the mean is a choice: NB2 makes it mu + alpha mu^2, NB1 mu (1 + alpha), and
+Greene's (2008) NBP mu + alpha mu^P with P estimated, which nests the other two. Greene fits them to the number of
+visits in the last three months.
 
 **Published numbers.** Two kinds (`data/published/greene_count.json`, kept as printed). A published table: Table 2
-of Greene (2008), Poisson and NB2 for men with Riphahn, Wambach and Million's regressors and year dummies,
+of Greene (2008), Poisson, NB1, NB2 and NBP for men with Riphahn, Wambach and Million's regressors and year dummies,
 coefficients and t ratios. And Greene's NLOGIT output as his slides print it, program output from the textbook's
-author: Poisson and NB2 on all person-years with average partial effects; a Poisson with three regressors and its
-likelihood ratio and Wald tests; Poissons for men and women apart; and a Poisson for the number of children on Mroz's
-data. Not compared: the zero-inflated Poisson (below), NB1 and NBP (models pymetrix does not estimate), and the
-Murphy-Topel correction on the Mroz slides (pymetrix has none).
+author: Poisson, NB2 and NBP on all person-years, with average partial effects for the first two; a Poisson with
+three regressors and its likelihood ratio and Wald tests; Poissons for men and women apart; and a Poisson for the
+number of children on Mroz's data. Not compared: the zero-inflated Poisson (below) and the Murphy-Topel correction
+on the Mroz slides (pymetrix has none).
 
 **Data.** The Journal of Applied Econometrics data archive's file, whose readme restricts its use to scientific
 studies: **this notebook downloads it** (pinned by SHA-256, `jae.py`) into `~/.cache/pymetrix/replications/jae/`,
@@ -1406,9 +1408,9 @@ and Greene's Table F5.1 (`greene.py`) for Mroz's data. The test (`tests/test_rep
 from there and is skipped without them. Greene's household income is in tens of thousands of marks and his AGESQ is
 age squared over 1,000: neither is stated, both are what reproduce his estimates (the income mean, .35208, is his).
 
-**In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` fitted by `ML()`; the negative
-binomial's standard errors as NLOGIT computes them by `ML(cov="opg")`, the outer product of the scores (BHHH);
-average partial effects by `marginal_effects()`."""),
+**In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` (NB2; `form="nb1"` and
+`form="nbp"` for the others) fitted by `ML()`; the negative binomial's standard errors as NLOGIT computes them by
+`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`."""),
     ("code", SETUP + """
 import greene
 import jae
@@ -1436,42 +1438,52 @@ def table(fit, what="values"):
 
 pooled = "DOCVIS ~ AGE + EDUC + FEMALE + MARRIED + HHNINC + HHKIDS"
 fits = {"poisson": fit(health, pooled, pmx.Poisson()),
-        "negbin2": fit(health, pooled, pmx.estimation.NegativeBinomial(), cov="opg")}
-print(fits["negbin2"].summary())"""),
+        "negbin2": fit(health, pooled, pmx.estimation.NegativeBinomial(), cov="opg"),
+        "negbinp": fit(health, pooled, pmx.estimation.NegativeBinomial(form="nbp"), cov="opg")}
+print(fits["negbinp"].summary())"""),
     ("code", """\
 pd.set_option("display.float_format", lambda v: f"{v:.7g}")
 tables = {}
 for model, fitted in fits.items():
     ref = pub["slides_pooled"][model]
-    effects = fitted.marginal_effects().to_frame()["effect"].to_dict()
-    tables[model] = pd.concat({
-        "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fitted.stats["loglike"]}),
-        "coefficient": compare(as_printed(ref["values"]), table(fitted)),
-        "standard error": compare(as_printed(ref["standard_errors"]), table(fitted, "se")),
-        "average partial effect": compare(as_printed(ref["average_partial_effects"]), effects)})
+    parts = {"log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fitted.stats["loglike"]}),
+             "coefficient": compare(as_printed(ref["values"]), table(fitted)),
+             "standard error": compare(as_printed(ref["standard_errors"]), table(fitted, "se"))}
+    if "average_partial_effects" in ref:
+        effects = fitted.marginal_effects().to_frame()["effect"].to_dict()
+        parts["average partial effect"] = compare(as_printed(ref["average_partial_effects"]), effects)
+    tables[model] = pd.concat(parts)
 pd.concat(tables)"""),
     ("md", """\
-**Poisson and NB2** agree with NLOGIT to the printed digits, but for the log likelihoods, which are 1e-5 to 2e-5
+**Poisson, NB2 and NBP** agree with NLOGIT to the printed digits, but for the log likelihoods, which are 1e-5 to 2e-5
 below the printed ones here and in every fit on these data below: the archive's file and the copy Greene used may
 round some of the imputed values differently (the archive's readme says that missing values of four variables were
-imputed). The NB2 standard errors are NLOGIT's only by the outer product of the scores: the inverse Hessian, pymetrix's
-default, gives errors 11 to 16 per cent larger. The partial effects are NLOGIT's average ones (the coefficients times
+imputed). The negative binomials' standard errors are NLOGIT's only by the outer product of the scores: for NB2 the
+inverse Hessian, pymetrix's default, gives errors 11 to 16 per cent larger. NLOGIT's alpha in the NBP output is the
+same alpha, the variance's mu + alpha mu^P. The partial effects are NLOGIT's average ones (the coefficients times
 the mean fitted count); those of the dummies are not compared, since NLOGIT treats them as continuous where pymetrix
 takes the change from 0 to 1.
 
 **Greene (2008), Table 2**: the men, with Riphahn, Wambach and Million's regressors and year dummies. The paper's t
-ratios are those of the BHHH standard errors. Its t ratio for the Poisson constant, 28.85, is the one number not
-reproduced (pymetrix's is 26.85, one digit apart, with every other as printed): a misprint, it seems."""),
+ratios are those of the BHHH standard errors; theta is 1/alpha (Greene's kappa), and both share alpha's t ratio. Two
+printed t ratios are not reproduced and look like misprints: the Poisson constant's, 28.85 (pymetrix's is 26.85, one
+digit apart, with every other as printed), and NBP's for WORKING, -0.20, which its printed coefficient, -.001046, and
+a standard error like the other columns' (about .04) put near -0.03 (pymetrix's is -0.027). Several values lie just
+past a rounding boundary from pymetrix's, so the test compares to a unit in the last printed digit, and NBP's t ratio
+for PUBLIC (1.50 against 1.489, its coefficient as printed) to two. As in the paper,
+NBP's P is well away from both 1 and 2, and its log likelihood is above NB1's and NB2's."""),
     ("code", """\
+pd.set_option("display.max_rows", 200)  # every row of the four columns
 men = health[health["FEMALE"] == 0]
 table_2 = ("DOCVIS ~ AGE + AGESQ + HSAT + HANDDUM + HANDPER + MARRIED + EDUC + HHNINC + HHKIDS + SELF + CIVIL + BLUEC"
            " + WORKING + PUBLIC + ADDON + Y1985 + Y1986 + Y1987 + Y1988 + Y1991 + Y1994")
 rows = {}
-for model, family, cov in (("poisson", pmx.Poisson(), "classic"), ("negbin2", pmx.estimation.NegativeBinomial(), "opg")):
-    fitted, ref = fit(men, table_2, family, cov), pub["table_2"][model]
+for model, family in (("poisson", pmx.Poisson()), ("negbin1", pmx.estimation.NegativeBinomial(form="nb1")),
+                      ("negbin2", pmx.estimation.NegativeBinomial()), ("negbinp", pmx.estimation.NegativeBinomial(form="nbp"))):
+    fitted, ref = fit(men, table_2, family, "classic" if model == "poisson" else "opg"), pub["table_2"][model]
     values, errors = table(fitted), table(fitted, "se")
     t = {k: values[k] / errors[k] for k in values}
-    if model == "negbin2":
+    if model != "poisson":
         alpha = values.pop("Alpha")
         values |= {"theta": 1 / alpha, "kappa": alpha}
         t |= {"theta": t["Alpha"], "kappa": t["Alpha"]}
