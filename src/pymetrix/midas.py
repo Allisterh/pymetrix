@@ -40,25 +40,6 @@ __all__ = ["MIDAS", "FittedMIDAS"]
 Weights = Literal["exp_almon", "beta", "unrestricted"]
 
 
-UNIDENTIFIED = 1e-6  # a direction of the column-scaled Jacobian whose singular value is below this share of the largest
-
-
-def _unidentified(J: np.ndarray) -> list[int]:
-    """The parameters (column positions) that move in a direction the fit cannot identify: a singular value of the
-    Jacobian, its columns scaled to unit length, below ``UNIDENTIFIED`` times the largest. Such a direction changes the
-    fitted values by nothing measurable (lag weights at a boundary, where the weights' parameters can move together),
-    and ``pinv`` would give it zero variance rather than none: these parameters' standard errors are not reported."""
-    norms = np.linalg.norm(J, axis=0)
-    if J.size == 0 or not np.all(np.isfinite(J)) or not np.all(norms > 0):
-        return []
-    _, sv, vt = np.linalg.svd(J / norms, full_matrices=False)
-    null = vt[sv < UNIDENTIFIED * sv[0]]
-    if not len(null):
-        return []
-    loading = np.abs(null).max(axis=0)
-    return [int(i) for i in np.flatnonzero(loading > UNIDENTIFIED * loading.max())]
-
-
 def lag_weights(kind: str, theta: Sequence[float], K: int) -> np.ndarray:
     """Normalised lag weights (summing to one), lag 0 first."""
     j = np.arange(K, dtype=float)
@@ -220,8 +201,10 @@ class MIDAS:
         pnames += [f"{target}[-{p}]" for p in range(1, self.ar + 1)]
         _, parts, _ = unpack(b)
         w = {n: pd.Series(lag_weights(self.weights, theta, self.lags), index=pd.RangeIndex(self.lags, name="lag")) for n, (_, theta) in zip(names, parts)}
-        hidden = _unidentified(J)
-        reported = cov
+        from ._identification import hide, unidentified
+
+        hidden = unidentified(J)
+        reported = hide(cov, hidden)
         if hidden:  # pinv gives a direction the data cannot move zero variance; its parameters get none reported
             import warnings
 
@@ -230,9 +213,6 @@ class MIDAS:
                           "boundary (some lags weigh about zero), where these parameters can move together without "
                           "changing the weights or the fit. The weights, the other coefficients and the nowcast intervals "
                           "are unaffected", RuntimeWarning, stacklevel=3)
-            reported = cov.copy()
-            reported[hidden, :] = np.nan
-            reported[:, hidden] = np.nan
         fitted = self._result(lo[ok], yv, u, b, reported, pnames, w, k, converged=bool(best.success))
         return replace(fitted, prediction_cov=cov) if hidden else fitted
 

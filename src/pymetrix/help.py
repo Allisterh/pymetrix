@@ -3437,6 +3437,11 @@ add_topic("smooth-transition", "Smooth-transition autoregressions", """
     suits recessions and expansions; the exponential form (ESTAR) suits mean reversion that strengthens far from
     equilibrium, as with real exchange rates. Test linearity first (Teräsvirta): the transition's speed and centre
     are not identified when there is none.
+
+    When the fit leaves the transition all but flat over the sample (gamma at the bottom of its range), the two regimes
+    cannot be told apart, and when it makes the transition a step that few observations fall within, its speed and
+    centre cannot be pinned down: the parameters that can move together without changing the fit get no standard
+    errors, and a warning says so. The estimates and the forecasts are unaffected.
     """, ("Teräsvirta, T. (1994). Specification, estimation, and evaluation of smooth transition autoregressive models. Journal of the American Statistical Association 89(425), 208-218. doi:10.1080/01621459.1994.10476462",
           "van Dijk, D., Teräsvirta, T. and Franses, P. H. (2002). Smooth transition autoregressive models: a survey of recent developments. Econometric Reviews 21(1), 1-47. doi:10.1081/etc-120008723"), ("forecast-workflow",))
 add_topic("generalised-impulse-responses", "Generalised impulse responses of nonlinear models", """

@@ -527,6 +527,12 @@
   together without changing the fit, and their standard errors, t statistics, p-values and intervals (and their rows
   and columns of `params.cov`) are now missing, with a warning; they were finite and too small (Fixed, below). The
   estimates, the weights, the other coefficients' standard errors and the nowcast intervals are unchanged.
+- **Smooth-transition AR standard errors of parameters that are not identified** (`SmoothTransitionAR(...).fit`, the
+  dialog `FitSmoothTransitionAR`). Where the fitted transition is all but flat over the sample (gamma at the bottom of
+  its range) or a step that few observations fall within, the parameters that can move together without changing the
+  fit now have missing standard errors (and rows and columns of `cov` and `params.cov`), with a warning, also in the
+  summary's notes; they were finite and too small, gamma's often exactly 0 (Fixed, below). The estimates, the
+  forecasts and the GIRF bands are unchanged.
 
 - **The news of a nowcast refresh** (`nowcast_refresh`, `pymetrix-nowcast refresh`, #27): a bridge equation's news
   and a MIDAS model's under the default "refit" policy no longer include the effect of
@@ -692,6 +698,20 @@
   `params.cov` and `params.se`), and a `RuntimeWarning`, also in the summary's notes, names them. The constant's and
   the slopes' standard errors are unchanged, and `nowcast_density` keeps using the full pseudo-inverse covariance
   (`FittedMIDAS.prediction_cov`, new), so the nowcast intervals are unchanged.
+- **The smooth-transition AR no longer reports confident standard errors for parameters the data do not identify
+  (results change).** Its Gauss-Newton covariance, `sigma2 * pinv(J'J)`, had the same flaw as MIDAS's. When the fit
+  takes gamma to the bottom of its range the transition is all but flat (on US GDP growth from `us_macro`, LSTAR(1),
+  G stays between 0.48 and 0.52) and the two regimes cannot be told apart: gamma's standard error was 0, the
+  regimes' constants were reported to 0.01 at estimates of -1.5e6 and 1.4e6. With a step that few observations fall
+  within (Canadian unemployment, gamma 312), gamma and c can move together. Logistic fits by lags 1, 2 and 4 to 20
+  series of the example data hit one of the two in 16 of 60 specifications; no exponential fit did. The same test as
+  MIDAS's, now shared (`pymetrix._identification`, which also counts a Jacobian column that is exactly zero as not
+  identified), flags these parameters: NaN in `cov`, `params.cov` and `params.se`, and a `RuntimeWarning` that
+  names them. GIRF bands draw from the full pseudo-inverse covariance (`FittedSmoothTransitionAR.prediction_cov`,
+  new), as before. ARFIMA (`arfima`), the bilinear model (`bilinear`) and the simulation estimators
+  (`indirect_inference`, `simulated_moments`) compute their covariance the same way, but none of their fits to the
+  example data, the tests' fixtures or constructed boundary cases (ARMA common factors on white noise, a bilinear
+  model on an AR(1)) came within a factor of ten of the threshold, so they are unchanged.
 - **Arellano-Bond Hansen test after one step (results change).** With `two_step=False` the Hansen statistic was the
   criterion at the one-step estimates, which is not minimised and not chi-squared. It is now the two-step criterion
   at its minimum, as xtabond2 reports after one step (Roodman 2009): on Arellano and Bond's data 31.38 rather than
