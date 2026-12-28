@@ -177,3 +177,27 @@ def test_views(sim):
     fit = System([Equation("y1 ~ x1 + x3"), Equation("y2 ~ x2 + z1")]).fit(data)
     assert [t for t, _ in view_sections(fit)] == ["Summary", "Graph", "Equations", "Residual covariance", "Residual correlation", "Residuals"]
     assert len(fit.plot().panels) == 2
+
+
+def test_a_coefficient_the_sample_cannot_estimate_has_no_standard_error():
+    """SUR of US GDP and consumption growth with a COVID dummy in each equation, estimated to 2019Q4: the dummy is 0 in
+    every observation. pinv gave its direction zero variance: each dummy's coefficient was reported as 0.0000 with a
+    standard error of 0 (or NaN, by rounding). Their standard errors are now missing, with a warning that names them;
+    the other coefficients' are those of the system without the dummies."""
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)", dc="400*dlog(pcecc96)")
+    f = q.frame[["dy", "dc"]].dropna()
+    f["covid"] = ((f.index >= pd.Period("2020Q2")) & (f.index <= pd.Period("2020Q3"))).astype(float)
+    data = Dataset.from_frame(f).with_sample(end="2019Q4")
+    with pytest.warns(RuntimeWarning, match=r"dy\.covid, dc\.covid: not identified"):
+        fit = System([Equation("dy ~ dy[-1] + covid"), Equation("dc ~ dc[-1] + covid")]).fit(data, method=SUR())
+    se = dict(zip(fit.params.names, fit.params.se))
+    assert np.isnan(se["dy.covid"]) and np.isnan(se["dc.covid"])
+    plain = System([Equation("dy ~ dy[-1]"), Equation("dc ~ dc[-1]")]).fit(data, method=SUR())
+    for name, value in zip(plain.params.names, plain.params.se):
+        assert se[name] == pytest.approx(value, rel=1e-8)
+    assert any("not identified" in note for note in fit.summary().notes)
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        System([Equation("dy ~ dy[-1] + covid"), Equation("dc ~ dc[-1] + covid")]).fit(Dataset.from_frame(f), method=SUR())

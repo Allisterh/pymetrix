@@ -456,8 +456,20 @@ def _estimate(system: System, data: Dataset, method: Any, span: Any, where: str 
     sigma_final = _sigma(U, system, method, n)
     from .estimation.covariance import hac_positions
 
-    cov = _covariance(G, U, S, sigma_final if not method.weighted else sigma, method, constraints(theta)[1] if restr else None,
-                      hac_positions(method, a.index))
+    R = constraints(theta)[1] if restr else None
+    cov = _covariance(G, U, S, sigma_final if not method.weighted else sigma, method, R, hac_positions(method, a.index))
+    from ._identification import hide, unidentified
+
+    # a regressor that is zero over the sample (a dummy for later periods) or collinear with others, or nonlinear
+    # parameters that move together: pinv gives the direction zero variance, so these parameters get none reported
+    hidden = unidentified(G.reshape(-1, G.shape[2]), None if R is None or not len(R) else _null_space(R))
+    if hidden:
+        import warnings
+
+        warnings.warn(f"{', '.join(names[i] for i in hidden)}: not identified, so their standard errors are not reported: "
+                      "a regressor is zero over the sample or collinear with others, or these parameters can move together "
+                      "without changing the fit. Their estimates are arbitrary", RuntimeWarning, stacklevel=4)
+        cov = hide(cov, hidden)
     return _result(system, data, method, a, theta, cov, U, sigma_final, iterations, rounds, S, project, len(restr))
 
 

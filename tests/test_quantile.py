@@ -101,3 +101,28 @@ def test_nid_standard_errors_follow_the_spread_of_estimates():
     assert np.median(ses) == pytest.approx(np.std(slopes), rel=0.15)
     with pytest.raises(ValueError, match="vcov is"):
         Quantile(vcov="ker")
+
+
+@pytest.mark.parametrize("solver", ["statsmodels", "highs"])
+def test_a_regressor_the_sample_cannot_estimate_is_refused_as_least_squares_refuses_it(solver):
+    """A COVID dummy in a regression of US GDP growth estimated to 2019Q4 is 0 in every observation. Least squares
+    refuses it ("perfectly collinear"); quantile regression reported its coefficient as 0.0000 with a standard error
+    of 0 (and a regressor and twice it split their effect, with finite standard errors). It now refuses the same way."""
+    import pandas as pd
+
+    from pymetrix import Dataset, Equation, Quantile
+    from pymetrix.errors import SpecificationError
+
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)")
+    f = q.frame[["dy"]].dropna()
+    f["covid"] = ((f.index >= pd.Period("2020Q2")) & (f.index <= pd.Period("2020Q3"))).astype(float)
+    f["twice"] = 2 * f["dy"].shift(1)
+    data = Dataset.from_frame(f).with_sample(end="2019Q4")
+    with pytest.raises(SpecificationError, match="perfectly collinear"):
+        Equation("dy ~ dy[-1] + covid").fit(data)
+    with pytest.raises(SpecificationError, match="perfectly collinear"):
+        Equation("dy ~ dy[-1] + covid").fit(data, method=Quantile(q=0.1, solver=solver))
+    with pytest.raises(SpecificationError, match="perfectly collinear"):
+        Equation("dy ~ dy[-1] + twice").fit(data, method=Quantile(q=0.5, solver=solver))
+    fit = Equation("dy ~ dy[-1]").fit(data, method=Quantile(q=0.1, solver=solver))  # without it, as before
+    assert np.isfinite(fit.params.se).all()
