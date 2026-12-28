@@ -27,7 +27,7 @@ jobs:
       # hashFiles is only allowed in steps, so the cache key is made here, after the checkout
       - name: Key the cache by the files that name the sources and pins
         id: key
-        run: echo "sources=${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}" >> "$GITHUB_OUTPUT"
+        run: echo "sources=${{ hashFiles('examples/replications/fetch_data.py', 'examples/replications/cran.py', 'examples/replications/stata_press.py', 'examples/replications/greene.py', 'examples/replications/jae.py', 'examples/replications/haldane_mcmahon.py', 'examples/replications/hansen_mcmahon_prat.py', 'tests/fixtures/dynare-sw2007.json') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"

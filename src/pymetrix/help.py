@@ -986,7 +986,7 @@ add_topic("maximum-likelihood", "Maximum likelihood", """
     Their precision comes from the curvature of the log likelihood at its maximum, the
     information matrix, whose inverse is their covariance. cov chooses how it is
     estimated: classic, the inverse Hessian (second derivatives), right when the
-    likelihood is the true one; opg (logit, probit, cloglog, Poisson), the outer product of each
+    likelihood is the true one; opg, the outer product of each
     observation's scores (first derivatives), equivalent under the same assumption but
     often worse in small samples; white, the quasi-ML sandwich of the two, still valid when the distribution
     is wrong but the part that matters (a Poisson's mean, a GARCH's variance equation)

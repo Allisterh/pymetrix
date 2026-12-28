@@ -1375,6 +1375,158 @@ pd.DataFrame({model: fits[model].params.as_dict() for model in ("least_squares",
     ["KL6", "K618", "WE", "FAMINC"]]"""),
 ], network=True)
 
+
+# -- Greene: count models for doctor visits (Riphahn, Wambach and Million 2003) ---------------------------------------
+
+notebook("greene_count", "Count models: doctor visits in the German health care data", [
+    ("md", """\
+# Count models: doctor visits in the German health care data
+
+Greene, W. H. (2008), "Functional forms for the negative binomial model for count data", *Economics Letters* 99(3),
+585-590, Table 2; and Greene's lecture slides, *Discrete Choice Modeling* (2014), part 6 (count data), and
+*Econometrics I*, part 20 (MLE applications). The data are those of Riphahn, R. T., Wambach, A. and Million, A.
+(2003), "Incentive effects in the demand for health care: a bivariate panel count data estimation", *Journal of
+Applied Econometrics* 18(4), 387-405: 27,326 person-years of the German Socio-Economic Panel, 1984-1994.
+
+How often people see a doctor is a count: most visits are 0, 1 or 2, a few people go dozens of times. The Poisson
+model makes the variance equal to the mean; the doctor visits vary far more than that, and the negative binomial
+(NB2, variance mu + alpha mu^2) allows it. Greene fits both to the number of visits in the last three months.
+
+**Published numbers.** Two kinds (`data/published/greene_count.json`, kept as printed). A published table: Table 2
+of Greene (2008), Poisson and NB2 for men with Riphahn, Wambach and Million's regressors and year dummies,
+coefficients and t ratios. And Greene's NLOGIT output as his slides print it, program output from the textbook's
+author: Poisson and NB2 on all person-years with average partial effects; a Poisson with three regressors and its
+likelihood ratio and Wald tests; Poissons for men and women apart; and a Poisson for the number of children on Mroz's
+data. Not compared: the zero-inflated Poisson (below), NB1 and NBP (models pymetrix does not estimate), and the
+Murphy-Topel correction on the Mroz slides (pymetrix has none).
+
+**Data.** The Journal of Applied Econometrics data archive's file, whose readme restricts its use to scientific
+studies: **this notebook downloads it** (pinned by SHA-256, `jae.py`) into `~/.cache/pymetrix/replications/jae/`,
+and Greene's Table F5.1 (`greene.py`) for Mroz's data. The test (`tests/test_replication_greene_count.py`) reads them
+from there and is skipped without them. Greene's household income is in tens of thousands of marks and his AGESQ is
+age squared over 1,000: neither is stated, both are what reproduce his estimates (the income mean, .35208, is his).
+
+**In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` fitted by `ML()`; the negative
+binomial's standard errors as NLOGIT computes them by `ML(cov="opg")`, the outer product of the scores (BHHH);
+average partial effects by `marginal_effects()`."""),
+    ("code", SETUP + """
+import greene
+import jae
+
+jae.fetch("rwm")
+health = jae.rwm()
+for year in (1985, 1986, 1987, 1988, 1991, 1994):
+    health[f"Y{year}"] = (health["YEAR"] == year).astype(int)
+pub = published("greene_count")
+
+
+def fit(frame, equation, family, cov="classic"):
+    data = pmx.Dataset.from_frame(frame.reset_index(drop=True), entity="obs")
+    return pmx.Equation(equation, family=family).fit(data, method=pmx.ML(cov=cov))
+
+
+def as_printed(values):
+    return {name: float(text) for name, text in values.items()}
+
+
+def table(fit, what="values"):
+    names = [{"const": "Constant", "alpha": "Alpha"}.get(n, n) for n in fit.params.names]
+    return dict(zip(names, fit.params.values if what == "values" else fit.params.se))
+
+
+pooled = "DOCVIS ~ AGE + EDUC + FEMALE + MARRIED + HHNINC + HHKIDS"
+fits = {"poisson": fit(health, pooled, pmx.Poisson()),
+        "negbin2": fit(health, pooled, pmx.estimation.NegativeBinomial(), cov="opg")}
+print(fits["negbin2"].summary())"""),
+    ("code", """\
+pd.set_option("display.float_format", lambda v: f"{v:.7g}")
+tables = {}
+for model, fitted in fits.items():
+    ref = pub["slides_pooled"][model]
+    effects = fitted.marginal_effects().to_frame()["effect"].to_dict()
+    tables[model] = pd.concat({
+        "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fitted.stats["loglike"]}),
+        "coefficient": compare(as_printed(ref["values"]), table(fitted)),
+        "standard error": compare(as_printed(ref["standard_errors"]), table(fitted, "se")),
+        "average partial effect": compare(as_printed(ref["average_partial_effects"]), effects)})
+pd.concat(tables)"""),
+    ("md", """\
+**Poisson and NB2** agree with NLOGIT to the printed digits, but for the log likelihoods, which are 1e-5 to 2e-5
+below the printed ones here and in every fit on these data below: the archive's file and the copy Greene used may
+round some of the imputed values differently (the archive's readme says that missing values of four variables were
+imputed). The NB2 standard errors are NLOGIT's only by the outer product of the scores: the inverse Hessian, pymetrix's
+default, gives errors 11 to 16 per cent larger. The partial effects are NLOGIT's average ones (the coefficients times
+the mean fitted count); those of the dummies are not compared, since NLOGIT treats them as continuous where pymetrix
+takes the change from 0 to 1.
+
+**Greene (2008), Table 2**: the men, with Riphahn, Wambach and Million's regressors and year dummies. The paper's t
+ratios are those of the BHHH standard errors. Its t ratio for the Poisson constant, 28.85, is the one number not
+reproduced (pymetrix's is 26.85, one digit apart, with every other as printed): a misprint, it seems."""),
+    ("code", """\
+men = health[health["FEMALE"] == 0]
+table_2 = ("DOCVIS ~ AGE + AGESQ + HSAT + HANDDUM + HANDPER + MARRIED + EDUC + HHNINC + HHKIDS + SELF + CIVIL + BLUEC"
+           " + WORKING + PUBLIC + ADDON + Y1985 + Y1986 + Y1987 + Y1988 + Y1991 + Y1994")
+rows = {}
+for model, family, cov in (("poisson", pmx.Poisson(), "classic"), ("negbin2", pmx.estimation.NegativeBinomial(), "opg")):
+    fitted, ref = fit(men, table_2, family, cov), pub["table_2"][model]
+    values, errors = table(fitted), table(fitted, "se")
+    t = {k: values[k] / errors[k] for k in values}
+    if model == "negbin2":
+        alpha = values.pop("Alpha")
+        values |= {"theta": 1 / alpha, "kappa": alpha}
+        t |= {"theta": t["Alpha"], "kappa": t["Alpha"]}
+    rows[model] = pd.concat({"coefficient": compare(as_printed(ref["values"]), values),
+                             "t ratio": compare(as_printed(ref["t_ratios"]), t),
+                             "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fitted.stats["loglike"]})})
+pd.concat(rows)"""),
+    ("md", """\
+**Tests, and men and women apart** (*Econometrics I*, part 20): a Poisson on gender, income and education, with the
+likelihood ratio and Wald statistics for its three slopes, and the Poisson of slides 20-23 fitted to everyone and to
+men and women apart."""),
+    ("code", """\
+ref = pub["econometrics_i"]["three_regressors"]
+three = fit(health, "DOCVIS ~ FEMALE + HHNINC + EDUC", pmx.Poisson())
+constant = fit(health, "DOCVIS ~ 1", pmx.Poisson())
+ours = {"loglike": three.stats["loglike"], "restricted_loglike": constant.stats["loglike"],
+        "lr": 2 * (three.stats["loglike"] - constant.stats["loglike"]),
+        "wald": three.wald("FEMALE = 0, HHNINC = 0, EDUC = 0").statistic}
+compare(as_printed({k: ref[k] for k in ours}), ours)"""),
+    ("code", """\
+groups = pub["econometrics_i"]["by_sex"]
+rows = {}
+for group, frame in (("pooled", health), ("male", men), ("female", health[health["FEMALE"] == 1])):
+    fitted = fit(frame, "DOCVIS ~ AGE + EDUC + HSAT + HHNINC + HHKIDS", pmx.Poisson())
+    rows[group] = pd.concat({
+        "log likelihood": compare(as_printed({"": groups["loglike"][group]}), {"": fitted.stats["loglike"]}),
+        "coefficient": compare(as_printed(groups["values"][group]), table(fitted)),
+        "standard error": compare(as_printed(groups["standard_errors"][group]), table(fitted, "se"))})
+pd.concat(rows)"""),
+    ("md", """\
+**The number of children** (slides 20-36 and 20-37): a Poisson for Mroz's 753 women, on the wife's age and
+education, family income in tens of thousands of dollars and her own earnings in thousands, to all eight printed
+decimals. The slides go on to put the fitted count into a logit of participation with Murphy and Topel's corrected
+standard errors, which pymetrix does not compute."""),
+    ("code", """\
+greene.fetch("mroz")
+mroz = greene.mroz()
+mroz["KIDS_N"] = mroz["KL6"] + mroz["K618"]
+mroz["INCOME"], mroz["WIFEINC"] = mroz["FAMINC"] / 10000, mroz["WW"] * mroz["WHRS"] / 1000
+kids, ref = fit(mroz, "KIDS_N ~ WA + WE + INCOME + WIFEINC", pmx.Poisson()), pub["econometrics_i"]["mroz_kids"]
+pd.set_option("display.float_format", lambda v: f"{v:.10g}")
+pd.concat({"log likelihood": compare(as_printed({"": ref["loglike"]}), {"": kids.stats["loglike"]}),
+           "coefficient": compare(as_printed(ref["values"]), table(kids)),
+           "standard error": compare(as_printed(ref["standard_errors"]), table(kids, "se"))})"""),
+    ("md", """\
+**The zero-inflated Poisson** on the course slides is not compared. pymetrix's estimates are the maximum of the
+usual zero-inflated Poisson likelihood with a logit for the always-zero regime (log likelihood -84190.28; another
+optimiser started from Greene's estimates reaches the same point). Greene's printed estimates give that likelihood
+-84196.79, and his printed log likelihood, -83843.36, is above its maximum, so NLOGIT fits a model that differs in a
+way the slides do not state."""),
+    ("code", """\
+zip_fit = fit(health, pooled, pmx.estimation.ZeroInflatedPoisson(inflate="FEMALE + EDUC"))
+zip_fit.stats["loglike"]"""),
+], network=True)
+
 # -- Bollerslev and Ghysels (1996), the GARCH benchmark -------------------------------------------------------------
 
 notebook("bollerslev_ghysels_1996", "The GARCH benchmark: Bollerslev and Ghysels's DEM/GBP returns", [

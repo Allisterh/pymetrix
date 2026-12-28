@@ -95,7 +95,7 @@ def test_the_workflow():
     assert re.search(r"^permissions:\n  contents: read\n", text, re.M)
     assert "secrets." not in text and "git push" not in text and "gh " not in text
     assert "actions/cache/restore@" in text and "actions/cache/save@" in text and "hashFiles(" in text
-    for module in ("fetch_data", "cran", "stata_press", "greene", "haldane_mcmahon", "hansen_mcmahon_prat"):
+    for module in ("fetch_data", "cran", "stata_press", "greene", "jae", "haldane_mcmahon", "hansen_mcmahon_prat"):
         assert f"examples/replications/{module}.py" in text  # a source or pin changed: the cache key changes
     assert "python examples/replications/fetch_data.py\n" in text and "fetch_data.py --tests" in text
     assert "--run-slow" in text and "-p no:xdist" in text
