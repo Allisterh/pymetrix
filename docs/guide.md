@@ -4990,6 +4990,7 @@ next steps after the fits; help topics *Conditional logit* and *Nested and mixed
 
 ```python
 Equation("visits ~ age + income", family=NegativeBinomial()).fit(data, method=ML())        # overdispersed counts
+Equation("visits ~ age", family=NegativeBinomial(form="nbp")).fit(data, method=ML())       # variance mu + alpha mu^P
 Equation("visits ~ age", family=ZeroInflatedPoisson(inflate="age")).fit(data, method=ML())  # extra zeros
 Equation("rating ~ x1 + x2", family=OrderedProbit()).fit(data, method=ML())                 # cut points, no constant
 Equation("rating ~ x1 + x2", family=OrderedCLogLog()).fit(data, method=ML())                # extreme-value errors
@@ -5002,11 +5003,14 @@ tob.marginal_effects(); tob.marginal_effects(at="mean")
 
 The likelihoods are pymetrix's own (checked against statsmodels, and against Wooldridge's Mroz examples for Tobit
 and Heckman). Parameters with a range are reported on their own scale: the negative binomial's alpha, Tobit's
-sigma, the ordered cut points, Heckman's rho and sigma. `predict` gives E[y], or each outcome's probability for
+sigma, the ordered cut points, Heckman's rho and sigma. The negative binomial's `form` sets how its variance grows
+with the mean: `"nb2"` (the default) mu + alpha mu^2, `"nb1"` mu (1 + alpha), and `"nbp"` mu + alpha mu^P with P
+estimated too (Greene 2008's NEGBIN P, which nests the other two). `predict` gives E[y], or each outcome's probability for
 ordered and multinomial models. Marginal effects are the change in E[y] or in the probabilities for a unit change
 in each regressor (0 to 1 for a dummy), averaged over the sample or at the means, with delta-method standard
 errors; logit, probit and Poisson fits have them too, and the result window shows them. In the app: the family
-choice under ML in **Estimate → Equation…**, and Heckman among the methods.
+choice under ML in **Estimate → Equation…** (the negative binomial as NB2, NB1 or NBP), and Heckman among the
+methods.
 
 Margins, as Stata's `margins` (**Estimate → After estimation → Margins…**, also for linear equations):
 

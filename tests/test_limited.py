@@ -167,6 +167,55 @@ def test_negative_binomial_matches_statsmodels(sim):
     assert fit.params["alpha"] == pytest.approx(0.6, abs=0.1)
 
 
+@pytest.mark.reference("NegativeBinomial", ref="statsmodels NegativeBinomial (loglike_method='nb1')",
+                       what="NB1 (form='nb1'): coefficients, standard errors, log likelihood", tol="1e-4 (s.e. 2e-3)")
+def test_negative_binomial_nb1_matches_statsmodels(sim):
+    import statsmodels.api as sm
+
+    fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial(form="nb1")), sim)
+    f = sim.frame.reset_index(drop=True)
+    ref = _sm(sm.NegativeBinomial(f["nb"], sm.add_constant(f[["x1", "x2"]]), loglike_method="nb1"))
+    assert fit.params.names[-1] == "alpha"
+    assert fit.params.values == pytest.approx(ref.params.to_numpy(), rel=1e-4)
+    assert fit.params.se == pytest.approx(ref.bse.to_numpy(), rel=2e-3)
+    assert fit.stats["loglike"] == pytest.approx(ref.llf, rel=1e-8)
+
+
+@pytest.mark.reference("NegativeBinomial", ref="the NEGBIN P likelihood written here (Greene 2008, eq. 2-14)",
+                       what="NBP (form='nbp'): the log likelihood at the estimates, its maximum, and P = 2 giving NB2",
+                       tol="1e-8 relative")
+def test_negative_binomial_nbp_maximises_greenes_likelihood(sim):
+    from scipy import optimize
+    from scipy.special import gammaln
+
+    f = sim.frame.reset_index(drop=True)
+    X, y = np.column_stack([np.ones(len(f)), f[["x1", "x2"]]]), f["nb"].to_numpy(float)
+
+    def loglike(t):  # beta, theta and P, as Greene writes it: shape theta lambda^(2-P), s = shape / (shape + lambda)
+        lam = np.exp(X @ t[:3])
+        shape = t[3] * lam ** (2 - t[4])
+        return np.sum(gammaln(shape + y) - gammaln(y + 1) - gammaln(shape) + shape * np.log(shape / (shape + lam))
+                      + y * np.log(lam / (shape + lam)))
+
+    fit = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial(form="nbp")), sim)
+    assert list(fit.params.names[-2:]) == ["alpha", "P"]
+    b, alpha, power = np.asarray(fit.params.values[:3]), fit.params["alpha"], fit.params["P"]
+    ours = np.r_[b, 1 / alpha, power]
+    assert fit.stats["loglike"] == pytest.approx(loglike(ours), rel=1e-10)
+    best = optimize.minimize(lambda t: -loglike(t), ours + 0.01, method="Nelder-Mead",
+                             options={"xatol": 1e-9, "fatol": 1e-9, "maxiter": 20000})
+    assert -best.fun <= fit.stats["loglike"] + 1e-6  # nothing higher nearby
+    assert power == pytest.approx(2, abs=0.3)  # the data are NB2
+    nb2 = _fit(Equation("nb ~ x1 + x2", family=NegativeBinomial()), sim)
+    assert nb2.stats["loglike"] == pytest.approx(loglike(np.r_[nb2.params.values[:3], 1 / nb2.params["alpha"], 2.0]),
+                                                 rel=1e-10)
+
+
+def test_negative_binomial_form_is_checked():
+    with pytest.raises(ValueError, match="nb2"):
+        NegativeBinomial(form="nb3")
+
+
 @pytest.mark.reference("ZeroInflatedPoisson", ref="statsmodels ZeroInflatedPoisson",
                        what="coefficients and standard errors", tol="1e-4 (s.e. 1e-3)")
 def test_zero_inflated_poisson_matches_statsmodels(sim):
