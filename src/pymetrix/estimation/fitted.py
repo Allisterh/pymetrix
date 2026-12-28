@@ -409,7 +409,12 @@ class FittedEquation(BackendResult):
             else np.broadcast_to(self._over(data, evaluate(diff(rhs, Coef(p)), data.lagged, values))[mask].to_numpy(), (n,))
             for p in self.params.names
         ])
-        cov = self.params.cov if self.params.cov is not None and coefficients else np.zeros((len(self.params), len(self.params)))
+        from .._identification import held, holding
+        from .forecast_paths import held_note
+
+        held_out = held(self.params.cov) if self.params.cov is not None and coefficients else None
+        cov = (holding(self.params.cov) if self.params.cov is not None and coefficients  # not identified: held at the estimate
+               else np.zeros((len(self.params), len(self.params))))
         s2 = self.stats.get("se_regression", 0.0) ** 2
         w = forecast_weights(self, data, mask)
         shock = s2 if w is None else s2 / w  # weighted: Var(u_t) = s^2 / w_t, in the target's units
@@ -421,6 +426,8 @@ class FittedEquation(BackendResult):
 
         uses_cov = coefficients and self.params.cov is not None
         about = {**intervals(alpha, SHOCKS_AND_PARAMETERS if uses_cov else SHOCKS_ONLY), "point": "mean", "intervals": "analytic"}
+        if held_out:
+            about["coefficients"] = held_note([self.params.names[i] for i in held_out])
         return Dataset(frame, data.axes, meta=DatasetMeta(extra=about))
 
     @api()

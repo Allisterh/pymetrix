@@ -15,7 +15,10 @@ of s, so it does not depend on the series' units.
 residuals is a function of (gamma, c) alone. It is minimised over a grid (gamma from 0.5 to 100, c between the 15% and
 85% quantiles of s), then refined by Nelder-Mead. Standard errors are Gauss-Newton's, sigma^2 (J'J)^-1, with J the
 derivatives of the fitted values with respect to every parameter (gamma and c by central differences); gamma's is
-unreliable when it is large, as the likelihood flattens. ``terasvirta`` tests linearity against this model first.
+unreliable when it is large, as the likelihood flattens. Where the transition is all but flat over the sample (gamma at
+the bottom of its range: the regimes cannot be told apart) or a step few observations fall within, some directions of
+the parameters do not change the fit: the parameters that move in them have no standard error (NaN in ``cov``), with a
+warning, and GIRF bands draw from the pseudo-inverse covariance, kept as ``prediction_cov``. ``terasvirta`` tests linearity against this model first.
 """
 
 from __future__ import annotations
@@ -137,15 +140,35 @@ class SmoothTransitionAR:
             dn[j] -= h
             J[:, j] = (fitted(up) - fitted(dn)) / (2 * h)
         cov = sigma2 * np.linalg.pinv(J.T @ J)
+        from ._identification import hide, unidentified
+
+        hidden = unidentified(J)
+        caught: list[str] = []
+        if hidden:  # pinv gives a direction the data cannot move zero variance; its parameters get none reported
+            import warnings
+
+            regressors = ["constant"] + [f"{self.series}[-{j}]" for j in range(1, self.lags + 1)]
+            pnames = [f"G = 0: {r}" for r in regressors] + [f"G = 1: {r}" for r in regressors] + ["gamma", "c"]
+            span_G = float(np.ptp(G))
+            why = (f"the transition is all but flat over the sample (G moves by {span_G:.2g}; gamma {gamma:.3g} is at the "
+                   "bottom of its range), so the two regimes cannot be told apart" if span_G < 0.5 else
+                   f"the transition is all but a step (gamma {gamma:.3g}) that few observations fall within")
+            message = (f"{', '.join(pnames[i] for i in hidden)}: not identified, so their standard errors are not reported: "
+                       f"{why}, and these parameters can move together without changing the fit. The estimates and the "
+                       "forecasts are unaffected; GIRF bands draw from the pseudo-inverse covariance")
+            warnings.warn(message, RuntimeWarning, stacklevel=3)
+            caught.append(f"RuntimeWarning: {message}")
         ssr_linear = float(np.sum((y - X @ np.linalg.lstsq(X, y, rcond=None)[0]) ** 2))
         from ._capture import fit_provenance
 
         prov = fit_provenance(self, data, [self.series], index, {
             "type": "smooth-transition autoregression", "transition": self.transition,
             "estimation": "nonlinear least squares, concentrated on (gamma, c): a grid, then Nelder-Mead"},
-            span=span, converged=bool(found.success), resolved={"delay": d, "chosen by": "least squares"} if not self.delay else None)
-        return FittedSmoothTransitionAR(self, data[self.series], d, gamma, c, scale, b[:k], b[k:], cov, float(sigma2), float(ssr),
-                                        ssr_linear, index, s, span, bool(found.success), prov)
+            span=span, converged=bool(found.success), resolved={"delay": d, "chosen by": "least squares"} if not self.delay else None,
+            caught=caught)
+        return FittedSmoothTransitionAR(self, data[self.series], d, gamma, c, scale, b[:k], b[k:], hide(cov, hidden), float(sigma2),
+                                        float(ssr), ssr_linear, index, s, span, bool(found.success), prov,
+                                        prediction_cov=cov if hidden else None)
 
 
 @dataclass(frozen=True, eq=False)
@@ -169,6 +192,7 @@ class FittedSmoothTransitionAR:
     span: Any = None
     converged: bool = True
     provenance: Any = field(default=None, repr=False)  # data, sample and method
+    prediction_cov: Any = field(default=None, repr=False)  # when some parameters are not identified: the covariance GIRF bands draw from (pinv's)
 
     stage = "estimate"
 
@@ -203,10 +227,13 @@ class FittedSmoothTransitionAR:
         rows += [[self.gamma, float(se[2 * k]), np.nan, np.nan], [self.c, float(se[2 * k + 1]), np.nan, np.nan]]
         kind = "logistic (LSTAR)" if self.spec.transition == "logistic" else "exponential (ESTAR)"
         regimes = ("G = 0", "G = 1")
-        notes = (f"{kind} transition in {self.dependent}[-{self.delay}]; gamma is scaled by the switching variable's sd ({self.scale:.4g}).",
-                 f"Error sd {np.sqrt(self.sigma2):.6g}; sum of squared residuals {self.ssr:.6g} against {self.ssr_linear:.6g} for the linear AR.",
-                 "Gauss-Newton standard errors; gamma's is unreliable when gamma is large." + ("" if self.converged else
-                                                                                            " The optimiser did not converge."))
+        notes: tuple[str, ...] = (f"{kind} transition in {self.dependent}[-{self.delay}]; gamma is scaled by the switching variable's sd ({self.scale:.4g}).",
+                                  f"Error sd {np.sqrt(self.sigma2):.6g}; sum of squared residuals {self.ssr:.6g} against {self.ssr_linear:.6g} for the linear AR.",
+                                  "Gauss-Newton standard errors; gamma's is unreliable when gamma is large."
+                                  + ("" if self.converged else " The optimiser did not converge."))
+        from ._capture import status_notes
+
+        notes = (*notes, *status_notes(self.provenance)[1])  # the warnings, such as parameters not identified
         return Table([f"regime {regimes[0]}", "std err", f"regime {regimes[1]}", "std err "], rows, index=names + ["gamma", "c"],
                      index_name="coefficient", title=f"Smooth-transition autoregression for {self.dependent}", notes=notes)
 

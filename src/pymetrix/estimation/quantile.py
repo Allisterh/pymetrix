@@ -289,6 +289,9 @@ class Quantile:
             raise SpecificationError("quantile regression needs a linear-form equation without fe()")
         qr = require("statsmodels.regression.quantile_regression")
         d = linear_design(eq, data, span, where, None, missing)
+        from .methods import _check_rank
+
+        _check_rank(d.X, d.names, "regressors")  # as least squares: a dummy that is 0 over the sample has no estimate
         if self.exact:
             return self._exact(eq, data, d)
         with statsmodels_adapter.ADAPTER.run(self.adapter_spec, self) as run:
