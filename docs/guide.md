@@ -4469,9 +4469,19 @@ Equation("y ~ x").fit(data, method=MultiplicativeHeteroskedasticity(variance=["z
 frontier = Equation("lq ~ lk + ll").fit(data, method=StochasticFrontier())
 frontier.extra["efficiency"]                                  # each firm's E[exp(-u) | e]
 j_test(Equation("c ~ y"), Equation("c ~ c[-1]"), data)        # is the first right, given the second? run both ways
-cox_test(Equation("c ~ y"), Equation("c ~ c[-1]"), data)      # in the app: Test → Non-nested tests (J, Cox)…
+cox_test(Equation("c ~ y"), Equation("c ~ c[-1]"), data)      # in the app: Test → Non-nested tests (J, Cox, Vuong)…
+vuong(nb2, nb1)                                               # two fits by ML(): positive favours the first
 omitted_variables(Equation("c ~ y"), data, "c[-1], y[-1]", span=("1990Q1", "2024Q4"))  # EViews' testadd
 ```
+
+`vuong(fit1, fit2, correction="none")` is Vuong's (1989) test for two models fitted by `ML()` that need not nest
+(a negative binomial against a Poisson, NB1 against NB2, logit against probit): each observation's log likelihood
+under the first less that under the second, m, gives V = sqrt(n) mean(m) / sd(m), standard normal when the two are
+equally close to the truth. Large positive values favour the first model, large negative the second; in between the
+data cannot choose. `correction="aic"` or `"bic"` takes the difference in the numbers of parameters (or half of it
+times log n) from the sum first, so that the larger model is not favoured for its size. The two fits must use the
+same observations and be unweighted; nested models need a likelihood ratio test instead. Greene's (2008) NB2-NB1
+statistic, -1.63, is reproduced in the replication gallery.
 
 `omitted_variables(eq, data, add, method=None, span=None, where=None, weights=None)` fits the equation, then fits it
 again with the regressors `add` on the same observations (a row they are missing on is an error: shorten the

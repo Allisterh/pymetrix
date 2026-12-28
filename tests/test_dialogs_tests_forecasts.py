@@ -13,10 +13,11 @@ import pytest
 
 from pymetrix import (GMM, IV, Dataset, Equation, SmoothTransitionAR, anderson_rubin, anderson_rubin_set, backtest, binary_scores, c_test,
                       conditional_lr, conditional_lr_set, tf_interval,
-                      cce, cox_test, gregory_hansen, j_test, mean_group, pooled_mean_group, quantile_process, stock_wright)
+                      cce, cox_test, gregory_hansen, j_test, vuong, mean_group, pooled_mean_group, quantile_process, stock_wright)
 from pymetrix.commands import (BinaryForecastScores, FitPanelMeanGroup, GregoryHansenTest, InstrumentTests, NonNestedTest, QuantileProcessPlot,
                                RunBacktest, Session, SuperiorPredictiveAbility)
-from pymetrix.commands.builtin import Forecast
+from pymetrix.commands.builtin import FitEquation, Forecast
+from pymetrix.estimation import NegativeBinomial
 
 EQ = "lwage ~ educ + exper + black + south"
 GMM_IV = ["nearc4", "nearc2", "exper", "black", "south"]
@@ -156,6 +157,25 @@ def test_non_nested_tests():
     _same_test(s["cox"], cox_test(b, a, data))
     _same_test(_replay(s, "cox"), s["cox"])
     assert NonNestedTest("a", "a").validate(s)
+
+
+def _counts_session():
+    s = Session()
+    s.objects["data"] = Dataset.example("randhie")
+    rhs = "lncoins + idp + lpi + physlm + disea"
+    s.run(FitEquation(f"mdvis ~ {rhs}", method="ML", family="negative binomial", name="nb2"))
+    s.run(FitEquation(f"mdvis ~ {rhs}", method="ML", family="negative binomial nb1", name="nb1"))
+    return s
+
+
+def test_vuong_from_the_non_nested_dialog():
+    s = _counts_session()
+    assert s["nb1"].equation.family == NegativeBinomial(form="nb1")  # the family choice gives NB1
+    s.run(NonNestedTest("nb2", "nb1", test="vuong", name="v"))
+    _same_test(s["v"], vuong(s["nb2"], s["nb1"]))
+    assert s["v"].details["favours"] == "the second"
+    _typed_again(s, _counts_session)
+    _same_test(_replay(s, "v"), s["v"])
 
 
 def test_gregory_hansen():
@@ -325,7 +345,7 @@ def test_menus_and_next_steps():
 
     places = {info.cls.__name__: path for info, path in menu_order(list(COMMANDS.values()))}
     assert places["InstrumentTests"] == "Test → Weak-instrument tests…"
-    assert places["NonNestedTest"] == "Test → Non-nested tests (J, Cox)…"
+    assert places["NonNestedTest"] == "Test → Non-nested tests (J, Cox, Vuong)…"
     assert places["GregoryHansenTest"] == "Test → Gregory-Hansen cointegration test…"  # beside Johansen
     assert places["FitPanelMeanGroup"] == "Estimate → VARs and local projections → Panel mean group and CCE…"
     assert places["QuantileProcessPlot"] == "Estimate → After estimation → Quantile process…"

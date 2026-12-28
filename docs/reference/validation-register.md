@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-645 checks of 308 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+648 checks of 309 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -663,6 +663,9 @@ Each row is one test that checks an estimator or function against something outs
 | `VECM` | Published: Johansen and Juselius (1990), Danish money demand (H1*), Table 2 and p. 183 | eigenvalues (from the likelihoods at each rank), the normalised cointegrating vector with its constant and the adjustment weights | half a unit in the last printed decimal (4, 2 and 3 decimals) | `tests/test_replication_johansen_juselius.py::test_the_eigenvalues_and_the_relation` |  |
 | `VECM` | statsmodels VECM | alpha, beta, short-run coefficients | default | `tests/test_vecm.py::test_vecm_matches_statsmodels` |  |
 | `VintageTable` | published (IMF QNA Manual 2017, Examples 12.1 and 12.2 through qna_revisions: the real-time database and its revisions indicators, pp. 260-261) | first, second, one-year-later and latest estimates; MR, MAR, STDR and RR of each against the first | half the last printed digit (0.05 for estimates; 0.005 for the indicators) | `packages/pymetrix-official-stats/tests/test_officialstats_qna_manual.py::test_examples_12_1_and_12_2_revisions_triangle` | official-stats |
+| `vuong` | Greene (2008), Economics Letters 99, section 3 (men, German health care data) | Vuong's statistic for NB2 against NB1 (eq. 2-16), the Table 2 specification | half a unit in the last printed digit | `tests/test_replication_greene_count.py::test_vuong_nb2_against_nb1` |  |
+| `vuong` | statsmodels Logit and Probit loglikeobs | Vuong's statistic, logit against probit | 1e-9 relative at pymetrix's estimates | `tests/test_vuong.py::test_logit_against_probit_matches_statsmodels` |  |
+| `vuong` | statsmodels NegativeBinomial and Poisson loglikeobs | Vuong's statistic, NB2 against Poisson, with and without Vuong's corrections | 1e-9 relative at pymetrix's estimates | `tests/test_vuong.py::test_negative_binomial_against_poisson_matches_statsmodels` |  |
 | `weekly_to_monthly` | hand calculation | month-to-date means | 1e-12 | `tests/test_nowcast_weekly.py::test_month_to_date_means_by_hand` |  |
 | `XGBoost` | xgboost (wrapped), fitted directly | predictions | 1e-12 | `tests/test_boosting_learners.py::test_xgboost_is_xgboost` | ml, xgboost |
 | `XGBoostClassifier` | xgboost.XGBClassifier and lightgbm.LGBMClassifier, fitted directly on the same folds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_xgboost_and_lightgbm_classifiers_are_their_libraries` | lightgbm, ml, xgboost |
