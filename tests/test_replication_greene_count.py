@@ -3,7 +3,8 @@ and for the number of children on Mroz's (1987) data (examples/replications/gree
 
 Against Greene (2008), Economics Letters 99, Table 2 (Poisson, NB1, NB2 and NBP for men, coefficients and t ratios),
 and against Greene's NLOGIT output in his lecture slides (data/published/greene_count.json, kept as printed): Poisson,
-NB2 and NBP on all person-years, with average partial effects for the first two; the Poisson with three regressors and its likelihood ratio and Wald
+NB2 and NBP on all person-years, with average partial effects for the first two; Vuong's statistic for NB2 against
+NB1 in the paper's text; the Poisson with three regressors and its likelihood ratio and Wald
 tests; Poissons for men and women apart; and a Poisson for the number of children on Mroz's data. Each is compared to
 half a unit in its last printed digit, but Table 2, to a unit: several of its values lie just past a rounding boundary
 from pymetrix's (the widest, NB2's HSAT coefficient, -0.239271 against -0.2392, and its AGESQ t ratio, 4.7768
@@ -30,7 +31,7 @@ import numpy as np
 import pytest
 
 from _replications import FOLDER, gallery
-from pymetrix import ML, Dataset, Equation, Poisson
+from pymetrix import ML, Dataset, Equation, Poisson, vuong
 from pymetrix.estimation import NegativeBinomial
 
 
@@ -166,6 +167,18 @@ def test_table_2(health, published, name):
     check(ref["values"], ours, units=1)
     check(t_ratios, t, units=1)
     check({"loglike": ref["loglike"]}, {"loglike": model.stats["loglike"]})
+
+
+@pytest.mark.slow
+@pytest.mark.reference("vuong", ref="Greene (2008), Economics Letters 99, section 3 (men, German health care data)",
+                       what="Vuong's statistic for NB2 against NB1 (eq. 2-16), the Table 2 specification",
+                       tol="half a unit in the last printed digit")
+def test_vuong_nb2_against_nb1(health, published):
+    men = health[health["FEMALE"] == 0]
+    nb2, nb1 = (fit(men, TABLE_2, NegativeBinomial(form=form)) for form in ("nb2", "nb1"))
+    result = vuong(nb2, nb1)
+    check({"V": published["table_2"]["vuong"]["nb2_against_nb1"]}, {"V": result.statistic})
+    assert result.details["favours"] == "the second" and not result.reject()
 
 
 @pytest.mark.reference("Equation", ref="Greene's NLOGIT output, Econometrics I slides, part 20 (German health care data)",

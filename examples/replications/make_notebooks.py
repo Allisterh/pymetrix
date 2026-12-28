@@ -1410,7 +1410,7 @@ age squared over 1,000: neither is stated, both are what reproduce his estimates
 
 **In pymetrix.** `Equation(..., family=Poisson())` and `family=NegativeBinomial()` (NB2; `form="nb1"` and
 `form="nbp"` for the others) fitted by `ML()`; the negative binomial's standard errors as NLOGIT computes them by
-`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`."""),
+`ML(cov="opg")`, the outer product of the scores (BHHH); average partial effects by `marginal_effects()`; Vuong's test by `vuong()`."""),
     ("code", SETUP + """
 import greene
 import jae
@@ -1491,6 +1491,18 @@ for model, family in (("poisson", pmx.Poisson()), ("negbin1", pmx.estimation.Neg
                              "t ratio": compare(as_printed(ref["t_ratios"]), t),
                              "log likelihood": compare(as_printed({"": ref["loglike"]}), {"": fitted.stats["loglike"]})})
 pd.concat(rows)"""),
+    ("md", """\
+**NB1 or NB2?** The two do not nest, so Greene compares them with Vuong's (1989) statistic: each man's log likelihood
+under NB2 less that under NB1, summed and scaled to a standard normal. He reports -1.63: NB1 fits better, but not
+by enough to choose at 5 per cent. NBP, which nests both, is the way out, and its likelihood ratio against NB1 (the
+text's 207.8, from the rounded log likelihoods; 207.7 from pymetrix's) rejects NB1 decisively. pymetrix's `vuong()`
+gives the same statistic."""),
+    ("code", """\
+nb2, nb1 = (fit(men, table_2, pmx.estimation.NegativeBinomial(form=form)) for form in ("nb2", "nb1"))
+v = pmx.vuong(nb2, nb1)
+print(v)
+compare(as_printed({"Vuong, NB2 against NB1": pub["table_2"]["vuong"]["nb2_against_nb1"]}),
+        {"Vuong, NB2 against NB1": v.statistic})"""),
     ("md", """\
 **Tests, and men and women apart** (*Econometrics I*, part 20): a Poisson on gender, income and education, with the
 likelihood ratio and Wald statistics for its three slopes, and the Poisson of slides 20-23 fitted to everyone and to
