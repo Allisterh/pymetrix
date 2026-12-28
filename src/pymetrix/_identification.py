@@ -11,9 +11,11 @@ little variance.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
-__all__ = ["UNIDENTIFIED", "hide", "outside", "unidentified"]
+__all__ = ["UNIDENTIFIED", "held", "hide", "holding", "outside", "unidentified"]
 
 UNIDENTIFIED = 1e-6  # a direction of the column-scaled Jacobian whose singular value is below this share of the largest
 
@@ -74,3 +76,30 @@ def hide(cov: np.ndarray, hidden: list[int]) -> np.ndarray:
     reported[hidden, :] = np.nan
     reported[:, hidden] = np.nan
     return reported
+
+
+def held(cov: Any) -> list[int] | None:
+    """The parameters ``hide`` left out of ``cov`` (whole rows and columns missing), when the rest of it is complete:
+    an empty list for a complete covariance, None when its missing values are anything else (no covariance to use)."""
+    cov = np.asarray(cov, dtype=float)
+    if np.all(np.isfinite(cov)):
+        return []
+    out = [int(i) for i in np.flatnonzero(np.isnan(np.diag(cov)))]
+    keep = np.setdiff1d(np.arange(len(cov)), out)
+    complete = (bool(out) and bool(np.all(np.isnan(cov[out, :]))) and bool(np.all(np.isnan(cov[:, out])))
+                and bool(np.all(np.isfinite(cov[np.ix_(keep, keep)]))))
+    return out if complete else None
+
+
+def holding(cov: Any) -> np.ndarray:
+    """``cov`` for a prediction's variance or for draws: the parameters ``hide`` left out held at their estimates (no
+    variance, as the pseudo-inverse covariance gave them), so they add none and take none from the rest. Unchanged
+    when complete, or when its missing values are anything else."""
+    cov = np.asarray(cov, dtype=float)
+    out = held(cov)
+    if not out:
+        return cov
+    fixed = cov.copy()
+    fixed[out, :] = 0.0
+    fixed[:, out] = 0.0
+    return fixed

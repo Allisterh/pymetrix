@@ -248,7 +248,9 @@ def linear_path(fit: FittedEquation, data: Dataset, span: Any, unseen: str = "na
         shock = s2 / w
         var = np.array([float(np.sum(psi[i::-1] ** 2 * shock[: i + 1])) for i in range(h)])
     if coefficients and fit.params.cov is not None:
-        var = var + np.einsum("ij,jk,ik->i", G, np.asarray(fit.params.cov, dtype=float), G)
+        from .._identification import holding
+
+        var = var + np.einsum("ij,jk,ik->i", G, holding(fit.params.cov), G)  # not identified: held at the estimate
     periods = index[pos]
     return pd.Series(y[pos], index=periods, name="forecast"), pd.Series(np.sqrt(var), index=periods, name="se")
 
@@ -257,6 +259,12 @@ SIMULATED_POINT_NOTE = ("The forecast is the deterministic path, every future sh
                         "paths: with a transformed left-hand side such as log(y) it is about the median of the level "
                         "(exactly so without lags of the target), below its mean. The mean column is the simulated "
                         "paths' mean; se and the interval are from the same paths.")
+
+
+def held_note(names: Any) -> str:
+    """What a forecast says of coefficients the fit could not identify (no standard error): held at their estimates."""
+    return (f"{', '.join(names)} held at their estimates: the fit could not identify them (no standard error), so their "
+            "uncertainty is left out of the forecast's")
 
 
 NO_COVARIANCE_NOTE = ("not drawn: the fit has no coefficient covariance (a shrinkage fit such as Lasso, Ridge or "
@@ -288,6 +296,11 @@ def dynamic_forecast(fit: FittedEquation, data: Dataset, span: Any, alpha: float
                  "uncertainty": SHOCKS_AND_PARAMETERS if uses_cov else SHOCKS_ONLY}
         if coefficients and not uses_cov:
             about["coefficients"] = NO_COVARIANCE_NOTE
+        from .._identification import held
+
+        held_out = held(fit.params.cov) if uses_cov else None
+        if held_out:
+            about["coefficients"] = held_note([fit.params.names[i] for i in held_out])
         return pd.DataFrame({"forecast": point, "se": se, "lower": point - z * se, "upper": point + z * se}), about
     if effects_in:
         raise SpecificationError("a dynamic forecast of an equation with C() or fe() terms needs it linear in the "

@@ -201,3 +201,27 @@ def test_a_coefficient_the_sample_cannot_estimate_has_no_standard_error():
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
         System([Equation("dy ~ dy[-1] + covid"), Equation("dc ~ dc[-1] + covid")]).fit(Dataset.from_frame(f), method=SUR())
+
+
+def test_forecasts_hold_a_coefficient_not_identified():
+    """An equation of that SUR (a COVID dummy, estimated to 2019Q4) forecast over 2020: the dummy's coefficient has no
+    standard error, and the forecasts' standard errors were missing at every horizon (NaN times 0 is NaN). They now
+    hold it at its estimate, as the pseudo-inverse did: the standard errors are those of the equation's other
+    coefficients and its shocks, finite, with a note that says so."""
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)", dc="400*dlog(pcecc96)")
+    f = q.frame[["dy", "dc"]].dropna()
+    f["covid"] = ((f.index >= pd.Period("2020Q2")) & (f.index <= pd.Period("2020Q3"))).astype(float)
+    data = Dataset.from_frame(f)
+    with pytest.warns(RuntimeWarning, match="not identified"):
+        fit = System([Equation("dy ~ dy[-1] + covid"), Equation("dc ~ dc[-1] + covid")]).fit(data.with_sample(end="2019Q4"), method=SUR())
+    eq = fit.equations[0]
+    V = np.asarray(eq.params.cov)[:2, :2]
+    for dynamic in (False, True):
+        fc = eq.forecast(data, ("2020Q1", "2020Q4"), dynamic=dynamic)
+        se = fc.frame["se"].to_numpy()
+        assert np.isfinite(se).all()
+        assert "held at" in fc.meta.extra["coefficients"]
+    static = eq.forecast(data, ("2020Q1", "2020Q4"), dynamic=False).frame
+    x = np.column_stack([np.ones(4), data.frame["dy"].shift(1).reindex(static.index).to_numpy()])
+    expected = np.sqrt(eq.stats["se_regression"] ** 2 + np.einsum("ij,jk,ik->i", x, V, x))
+    assert static["se"].to_numpy() == pytest.approx(expected, rel=1e-10)

@@ -634,12 +634,48 @@ def _without_covariance(model: Any) -> list[str]:
             if fit.extra.get("system_params") is None and fit.params.cov is None]
 
 
+def _normal_draws(mean: np.ndarray, cov: Any, draws: int, rng: np.random.Generator) -> np.ndarray | None:
+    """Draws from the normal with ``cov``, the parameters it leaves out as not identified (``_held``) held at ``mean``
+    and the rest drawn from their block; None when ``cov`` has other missing values."""
+    from .._identification import held as _held
+
+    cov = np.asarray(cov, dtype=float)
+    out = _held(cov)
+    if out is None:
+        return None
+    if not out:
+        return rng.multivariate_normal(mean, cov, size=draws, method="eigh")
+    keep = np.setdiff1d(np.arange(len(mean)), out)
+    values = np.tile(mean, (draws, 1))
+    values[:, keep] = rng.multivariate_normal(mean[keep], cov[np.ix_(keep, keep)], size=draws, method="eigh")
+    return values
+
+
+def _not_identified(model: Any) -> list[str]:
+    """The coefficients, as ``equation.coefficient``, that coefficient draws hold at their estimates: those the fit
+    could not identify (no standard error: a regressor that is 0 over the sample, say), whose variance is missing."""
+    from .._identification import held as _held
+
+    out: list[str] = []
+    for label, fit in _fitted(model).items():
+        joint = fit.extra.get("system_params")
+        if joint is not None:
+            held = _held(joint.cov) if joint.cov is not None else None
+            names = set(joint.names[i] for i in held or [])
+            out += [f"{label}.{n}" for n, full in zip(fit.params.names, fit.extra["system_param_names"]) if full in names]
+        elif fit.params.cov is not None:
+            out += [f"{label}.{fit.params.names[i]}" for i in _held(fit.params.cov) or []]
+    return out
+
+
 def _coefficient_draws(model: Any, draws: int, rng: np.random.Generator) -> tuple[dict[str, np.ndarray], bool]:
     """Each fitted equation's coefficients, drawn from the normal with their estimated covariance; the equations of a
     system estimated together (SUR, 3SLS, FIML: ``FittedSystem``) jointly, from the system's covariance, cross-equation
     blocks included, once for the system where its first equation comes. Whether any system was drawn jointly. An
     equation with no covariance at all (a shrinkage fit's: Lasso, Ridge, ElasticNet; ``_without_covariance``) keeps its
-    estimated coefficients in every draw and takes nothing from ``rng``, so the others' draws are as without it."""
+    estimated coefficients in every draw and takes nothing from ``rng``, so the others' draws are as without it. A
+    coefficient the fit could not identify (``_not_identified``: its variance missing) is held at its estimate too, as
+    the pseudo-inverse covariance held it, and the rest of its equation or system drawn from their block."""
     out: dict[str, np.ndarray] = {}
     systems: dict[int, dict[str, np.ndarray]] = {}  # each system's draws, by its parameter names
     skip = set(_without_covariance(model))
@@ -650,19 +686,17 @@ def _coefficient_draws(model: Any, draws: int, rng: np.random.Generator) -> tupl
         joint = fit.extra.get("system_params")
         if joint is not None:
             if id(joint) not in systems:
-                cov = np.asarray(joint.cov, dtype=float)
-                if not np.all(np.isfinite(cov)):
+                values = _normal_draws(np.asarray(joint.values, dtype=float), joint.cov, draws, rng)
+                if values is None:
                     raise ModelError(f"the system of equation {label!r} has no coefficient covariance to draw from")
-                values = rng.multivariate_normal(np.asarray(joint.values, dtype=float), cov, size=draws, method="eigh")
                 systems[id(joint)] = {n: values[:, j] for j, n in enumerate(joint.names)}
             full = fit.extra["system_param_names"]
             out.update({f"{label}.{n}": systems[id(joint)][f] for n, f in zip(names, full)})
             continue
-        cov = np.asarray(fit.params.cov, dtype=float)
         mean = np.array([fit.params.as_dict()[n] for n in names])
-        if not np.all(np.isfinite(cov)):
+        values = _normal_draws(mean, fit.params.cov, draws, rng)
+        if values is None:
             raise ModelError(f"equation {label!r} has no coefficient covariance to draw from")
-        values = rng.multivariate_normal(mean, cov, size=draws, method="eigh")
         out.update({f"{label}.{n}": values[:, j] for j, n in enumerate(names)})
     return out, bool(systems)
 
@@ -718,6 +752,11 @@ def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base:
                          f"fit such as Lasso, Ridge or ElasticNet has no standard errors): {its} estimated coefficients in "
                          f"every draw, so {its} parameter uncertainty is left out")
             info["coefficients not drawn"] = fixed
+        held = _not_identified(model)
+        if held:  # a fit's coefficients it could not identify: no variance to draw from, so held, and said
+            parts.append(f"{', '.join(held)} held at their estimates: the fit could not identify them (no standard "
+                         "error), so their uncertainty is left out")
+            info["coefficients not identified"] = held
         info["coefficients"] = "; ".join(parts) or "no fitted equation's coefficients to draw"
     E = E * scales[None, :, None]
     frame = base.frame

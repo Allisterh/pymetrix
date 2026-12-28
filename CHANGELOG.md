@@ -747,6 +747,13 @@
     the likelihood does not depend on got a standard error of 1e-15 (or NaN from a negative rounding error), while
     the warning from its 3SLS start said it had none. FIML now checks the residuals' Jacobian at its own estimates
     and warns once.
+  - **What uses a system's covariance holds those parameters at their estimates**, as the pseudo-inverse did, rather
+    than refusing or going missing: a model's coefficient draws (`Model.solve(draws=..., coefficients=True)`) draw
+    the rest of the system from their block and name the held ones in `info["coefficients not identified"]` (they
+    stopped with "no coefficient covariance to draw from"), and an equation's analytic forecasts
+    (`forecast(dynamic=False)` and the analytic dynamic path) keep finite standard errors, with a note in
+    `meta.extra["coefficients"]` (they were missing at every horizon). The shared module's `held` and `holding` say
+    which parameters a covariance leaves out and give the covariance with them held.
 
   Not affected, and unchanged: Sun and Abraham's event study (`staggered_did(method="sun_abraham")`, smallest ratio
   0.18, with and without never-treated units), the efficient method of moments (1.6e-3, an ARMA(1,1) on white
