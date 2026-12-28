@@ -18,7 +18,7 @@ least squares.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import numpy as np
@@ -38,6 +38,25 @@ if TYPE_CHECKING:
 __all__ = ["MIDAS", "FittedMIDAS"]
 
 Weights = Literal["exp_almon", "beta", "unrestricted"]
+
+
+UNIDENTIFIED = 1e-6  # a direction of the column-scaled Jacobian whose singular value is below this share of the largest
+
+
+def _unidentified(J: np.ndarray) -> list[int]:
+    """The parameters (column positions) that move in a direction the fit cannot identify: a singular value of the
+    Jacobian, its columns scaled to unit length, below ``UNIDENTIFIED`` times the largest. Such a direction changes the
+    fitted values by nothing measurable (lag weights at a boundary, where the weights' parameters can move together),
+    and ``pinv`` would give it zero variance rather than none: these parameters' standard errors are not reported."""
+    norms = np.linalg.norm(J, axis=0)
+    if J.size == 0 or not np.all(np.isfinite(J)) or not np.all(norms > 0):
+        return []
+    _, sv, vt = np.linalg.svd(J / norms, full_matrices=False)
+    null = vt[sv < UNIDENTIFIED * sv[0]]
+    if not len(null):
+        return []
+    loading = np.abs(null).max(axis=0)
+    return [int(i) for i in np.flatnonzero(loading > UNIDENTIFIED * loading.max())]
 
 
 def lag_weights(kind: str, theta: Sequence[float], K: int) -> np.ndarray:
@@ -111,8 +130,6 @@ class MIDAS:
 
     @api("pymetrix:midas.fit")
     def fit(self, low: Dataset, high: Dataset, span: tuple[Any, Any] | None = None) -> FittedMIDAS:
-        from dataclasses import replace
-
         from ._capture import capture, provenance_for
 
         with capture() as caught:
@@ -203,7 +220,21 @@ class MIDAS:
         pnames += [f"{target}[-{p}]" for p in range(1, self.ar + 1)]
         _, parts, _ = unpack(b)
         w = {n: pd.Series(lag_weights(self.weights, theta, self.lags), index=pd.RangeIndex(self.lags, name="lag")) for n, (_, theta) in zip(names, parts)}
-        return self._result(lo[ok], yv, u, b, cov, pnames, w, k, converged=bool(best.success))
+        hidden = _unidentified(J)
+        reported = cov
+        if hidden:  # pinv gives a direction the data cannot move zero variance; its parameters get none reported
+            import warnings
+
+            listed = ", ".join(pnames[i] for i in hidden)
+            warnings.warn(f"{listed}: not identified, so their standard errors are not reported: the lag weights sit at a "
+                          "boundary (some lags weigh about zero), where these parameters can move together without "
+                          "changing the weights or the fit. The weights, the other coefficients and the nowcast intervals "
+                          "are unaffected", RuntimeWarning, stacklevel=3)
+            reported = cov.copy()
+            reported[hidden, :] = np.nan
+            reported[:, hidden] = np.nan
+        fitted = self._result(lo[ok], yv, u, b, reported, pnames, w, k, converged=bool(best.success))
+        return replace(fitted, prediction_cov=cov) if hidden else fitted
 
     def _result(self, index: pd.PeriodIndex, y: np.ndarray, u: np.ndarray, beta: np.ndarray, cov: np.ndarray, names: list[str],
                 weights: dict[str, pd.Series], k: int, converged: bool | None = None) -> FittedMIDAS:
@@ -234,6 +265,7 @@ class FittedMIDAS:
     transformations: Mapping[str, str] | None = None  # how each series was made when the parameters were estimated (None: not recorded)
     fill_model: Any = None  # the AR(2) fill of the news's missing months, as estimated with the fit (a nowcast.FillModel)
     frozen: bool = False  # True after a frozen update: the news's fill is held, not re-estimated on each day's data
+    prediction_cov: Any = None  # when some parameters are not identified: the covariance nowcast_density uses (pinv's)
 
     update_policies: ClassVar[tuple[str, ...]] = ("refit", "frozen")  # see pymetrix.nowcast.UPDATE_POLICIES
 
@@ -342,7 +374,10 @@ class FittedMIDAS:
                 up[j] += step
                 down[j] -= step
                 grad[:, j] = (self._predict(dict(zip(names, up)), X, y)[0] - self._predict(dict(zip(names, down)), X, y)[0]) / (2 * step)
-        cov = self.params.cov if self.params.cov is not None else np.zeros((len(b), len(b)))
+        # a parameter that is not identified has no reported variance, but the prediction moves only in directions
+        # that are: pinv's covariance (kept as prediction_cov) gives those directions theirs
+        cov = self.prediction_cov if self.prediction_cov is not None else self.params.cov
+        cov = cov if cov is not None else np.zeros((len(b), len(b)))
         g = np.where(np.isfinite(grad), grad, 0.0)
         parameters = np.einsum("ij,jk,ik->i", g, cov, g)
         # the shocks: one a period, and through the AR terms those of earlier periods that were nowcast
