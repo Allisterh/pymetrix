@@ -538,7 +538,8 @@
   coefficient (0, or an even split) with a standard error of 0 or a finite one. Now: Bai-Perron's
   `StructuralBreaks.segments()` leaves that regime's coefficient and standard error missing, with a warning and a
   note; `Equation.fit(method=Quantile(...))` refuses the regressors as least squares does ("perfectly collinear");
-  `System.fit` (SUR, 3SLS and the rest) leaves their standard errors missing (NaN in `params.cov`), with a warning;
+  `System.fit` (SUR, 3SLS, FIML and the rest) leaves their standard errors missing (NaN in `params.cov`), with a
+  warning;
   and the recursive residuals (`recursive_residuals()`, `CUSUM`, `CUSUMSQ`) have none for the period whose forecast
   needs such a coefficient, so there is one residual fewer and the CUSUM statistics move (on US GDP growth with a
   COVID dummy, CUSUM 0.655 to 0.555).
@@ -742,7 +743,10 @@
   - **Systems** (`System.fit`, by any method): the same COVID dummy in a SUR got 0.0000 with a standard error of 0
     or NaN. The parameters in an unidentified direction of the system's Jacobian (with restrictions, of the free
     directions) now have no standard error, with a warning that names them; the other standard errors are those of
-    the system without them.
+    the system without them. FIML's covariance, `pinv(-H)` of a numerical Hessian, had the same flaw: a coefficient
+    the likelihood does not depend on got a standard error of 1e-15 (or NaN from a negative rounding error), while
+    the warning from its 3SLS start said it had none. FIML now checks the residuals' Jacobian at its own estimates
+    and warns once.
 
   Not affected, and unchanged: Sun and Abraham's event study (`staggered_did(method="sun_abraham")`, smallest ratio
   0.18, with and without never-treated units), the efficient method of moments (1.6e-3, an ARMA(1,1) on white
