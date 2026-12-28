@@ -59,7 +59,33 @@
       }
     },
     "partial_effects_note": "NLOGIT's partial effects here are the coefficients times a scale factor, the mean of the fitted counts (3.1835 for the Poisson, the mean of DOCVIS; 3.1924 for NB2): average partial effects. Only those of the continuous regressors are compared: NLOGIT treats the dummies (FEMALE, MARRIED, HHKIDS) as continuous where pymetrix takes their change from 0 to 1, and the effects' standard errors, whose formula the slides do not give, are not compared",
-    "not_compared": "The zero-inflated Poisson (slides 25 and 27): pymetrix's estimates are the maximum of the standard ZIP likelihood with a logit inflation equation (log likelihood -84190.27733; a separate optimiser from Greene's printed estimates reaches the same point), where Greene's printed estimates give -84196.79 and his printed log likelihood is -83843.36088, above that maximum, so NLOGIT's model differs in a way the slides do not state. NBP (slide 20) is a model pymetrix does not estimate"
+    "not_compared": "The zero-inflated Poisson (slides 25 and 27): pymetrix's estimates are the maximum of the standard ZIP likelihood with a logit inflation equation (log likelihood -84190.27733; a separate optimiser from Greene's printed estimates reaches the same point), where Greene's printed estimates give -84196.79 and his printed log likelihood is -83843.36088, above that maximum, so NLOGIT's model differs in a way the slides do not state",
+    "negbinp": {
+      "slide": "19 and 20 (Negative Binomial (P) Model)",
+      "loglike": "-59992.32903",
+      "values": {
+        "Constant": ".60840",
+        "AGE": ".01710",
+        "EDUC": "-.02313",
+        "FEMALE": ".36386",
+        "MARRIED": ".03670",
+        "HHNINC": "-.35093",
+        "HHKIDS": "-.16902",
+        "Alpha": "3.85713",
+        "P": "1.38693"
+      },
+      "standard_errors": {
+        "Constant": ".06452",
+        "AGE": ".00082",
+        "EDUC": ".00414",
+        "FEMALE": ".01640",
+        "MARRIED": ".02030",
+        "HHNINC": ".05146",
+        "HHKIDS": ".01911",
+        "Alpha": ".14581",
+        "P": ".03142"
+      }
+    }
   },
   "table_2": {
     "source": "Greene (2008), Table 2: DOCVIS for the 14,243 person-years of men, with year dummies for 1985, 1986, 1987, 1988, 1991 and 1994 (not reported); t ratios in parentheses",
@@ -145,7 +171,98 @@
         "kappa": "59.96"
       }
     },
-    "note": "kappa = 1/theta is NB2's alpha (Var[y] = mu + kappa mu^2). The t ratios are those of NLOGIT's BHHH standard errors. The Poisson constant's printed t ratio, 28.85, is not reproduced: pymetrix gives 26.85, with every other Poisson t ratio as printed, so the printed value is taken to be a misprint and is not compared. The NB1 and NBP columns are models pymetrix does not estimate"
+    "note": "kappa = 1/theta is the negative binomial's alpha (NB2: Var[y] = mu + kappa mu^2; NB1: mu (1 + kappa); NBP: mu + kappa mu^P), and theta and kappa share a t ratio. The t ratios are those of NLOGIT's BHHH standard errors; P's standard error, 0.02293, is in the table's footnote d. Two printed t ratios are not reproduced and are taken to be misprints, not compared: the Poisson constant's, 28.85 (pymetrix gives 26.85, with every other Poisson t ratio as printed), and NBP's for WORKING, -0.20 (its printed coefficient, -.001046, would need a standard error of .0052, where the other columns' are .034 to .039; pymetrix gives -0.027). The text's likelihood ratio statistic of NBP against NB1, 207.8, is twice the difference of the printed log likelihoods (pymetrix's unrounded ones give 207.7), and its Wald statistic for P = 1, 21.33, is not compared: P and its standard error as printed give 21.36. NBP's t ratio for PUBLIC, 1.50, is 1.1 units in its last digit from pymetrix's 1.489, with the coefficient as printed and the column's other t ratios within 0.6 of a unit: it is compared to two units",
+    "negbin1": {
+      "values": {
+        "Constant": "2.7760",
+        "AGE": "-.04768",
+        "AGESQ": ".6340",
+        "HSAT": "-.1886",
+        "HANDDUM": ".02292",
+        "HANDPER": ".004141",
+        "MARRIED": ".1299",
+        "EDUC": "-.009550",
+        "HHNINC": "-.07878",
+        "HHKIDS": "-.07435",
+        "SELF": "-.2439",
+        "CIVIL": ".02782",
+        "BLUEC": "-.009478",
+        "WORKING": ".01258",
+        "PUBLIC": ".06067",
+        "ADDON": ".1393",
+        "theta": "0.2058",
+        "kappa": "4.8598"
+      },
+      "t_ratios": {
+        "Constant": "14.06",
+        "AGE": "-5.61",
+        "AGESQ": "6.58",
+        "HSAT": "-44.58",
+        "HANDDUM": "0.67",
+        "HANDPER": "7.33",
+        "MARRIED": "4.50",
+        "EDUC": "-1.80",
+        "HHNINC": "-1.13",
+        "HHKIDS": "-2.95",
+        "SELF": "-5.56",
+        "CIVIL": "0.60",
+        "BLUEC": "-0.35",
+        "WORKING": "0.37",
+        "PUBLIC": "1.38",
+        "ADDON": "1.72",
+        "theta": "62.08",
+        "kappa": "62.08"
+      },
+      "loglike": "-27410.0"
+    },
+    "negbinp": {
+      "values": {
+        "Constant": "3.0500",
+        "AGE": "-.04679",
+        "AGESQ": "0.6373",
+        "HSAT": "-.2279",
+        "HANDDUM": ".01660",
+        "HANDPER": ".005031",
+        "MARRIED": ".1139",
+        "EDUC": "-.01794",
+        "HHNINC": "-.1462",
+        "HHKIDS": "-.08672",
+        "SELF": "-.2628",
+        "CIVIL": ".05148",
+        "BLUEC": ".005597",
+        "WORKING": "-.001046",
+        "PUBLIC": ".07823",
+        "ADDON": ".1363",
+        "theta": "0.3460",
+        "kappa": "2.8905",
+        "P": "1.4897"
+      },
+      "t_ratios": {
+        "Constant": "13.14",
+        "AGE": "-4.76",
+        "AGESQ": "5.66",
+        "HSAT": "-46.17",
+        "HANDDUM": "0.41",
+        "HANDPER": "7.30",
+        "MARRIED": "3.55",
+        "EDUC": "-2.86",
+        "HHNINC": "-1.78",
+        "HHKIDS": "-3.10",
+        "SELF": "-5.42",
+        "CIVIL": "0.93",
+        "BLUEC": "0.17",
+        "WORKING": "-0.20",
+        "PUBLIC": "1.50",
+        "ADDON": "1.34",
+        "theta": "36.47",
+        "kappa": "36.47",
+        "P": "64.96"
+      },
+      "loglike": "-27306.1",
+      "standard_errors": {
+        "P": "0.02293"
+      }
+    }
   },
   "econometrics_i": {
     "source": "Econometrics I, part 20",

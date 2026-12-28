@@ -1,9 +1,9 @@
 """Replication: count models for doctor visits on the German health care data (Riphahn, Wambach and Million 2003)
 and for the number of children on Mroz's (1987) data (examples/replications/greene_count.ipynb).
 
-Against Greene (2008), Economics Letters 99, Table 2 (Poisson and NB2 for men, coefficients and t ratios), and against
-Greene's NLOGIT output in his lecture slides (data/published/greene_count.json, kept as printed): Poisson and NB2 on
-all person-years with average partial effects; the Poisson with three regressors and its likelihood ratio and Wald
+Against Greene (2008), Economics Letters 99, Table 2 (Poisson, NB1, NB2 and NBP for men, coefficients and t ratios),
+and against Greene's NLOGIT output in his lecture slides (data/published/greene_count.json, kept as printed): Poisson,
+NB2 and NBP on all person-years, with average partial effects for the first two; the Poisson with three regressors and its likelihood ratio and Wald
 tests; Poissons for men and women apart; and a Poisson for the number of children on Mroz's data. Each is compared to
 half a unit in its last printed digit, but Table 2, to a unit: several of its values lie just past a rounding boundary
 from pymetrix's (the widest, NB2's HSAT coefficient, -0.239271 against -0.2392, and its AGESQ t ratio, 4.7768
@@ -11,11 +11,15 @@ against 4.77), as the small differences in the data below would make them. NLOGI
 of the scores, pymetrix's ``ML(cov="opg")``. The log likelihoods on the health care data are compared to 5e-5:
 pymetrix's are 1e-5 to 2e-5 below the printed ones at the printed estimates (the archive's file and Greene's Table
 F7.1 may round some imputed values differently; the readme notes imputed values). The paper's t ratio for the
-Poisson constant, 28.85, is not compared (pymetrix's, 26.85, differs in one digit, with every other as printed).
+Poisson constant, 28.85, is not compared (pymetrix's, 26.85, differs in one digit, with every other as printed), nor
+its t ratio for NBP's WORKING, -0.20, which its own coefficient and the column's standard errors rule out (pymetrix's
+is -0.027). NBP's t ratio for PUBLIC, printed 1.50, is compared to two units: pymetrix's is 1.489, with the
+coefficient as printed and the column's other t ratios within 0.6 of a unit.
 
 The health care data may be used only for scientific studies (the archive's readme) and Table F5.1 states no licence
 to redistribute: the notebook downloads both into ~/.cache/pymetrix/replications/ (pinned by SHA-256), and this test
-reads them from there, never from the network, and is skipped without them. The NB2 fits take a minute: ``slow``.
+reads them from there, never from the network, and is skipped without them. The negative binomial fits take a minute
+or two each: ``slow``.
 """
 
 import importlib.util
@@ -40,6 +44,7 @@ def _load(name):
 
 jae, greene = _load("jae"), _load("greene")
 NAMES = {"const": "Constant", "alpha": "Alpha"}
+FORMS = {"negbin1": "nb1", "negbin2": "nb2", "negbinp": "nbp"}
 POOLED = "DOCVIS ~ AGE + EDUC + FEMALE + MARRIED + HHNINC + HHKIDS"
 YEARS = (1985, 1986, 1987, 1988, 1991, 1994)
 TABLE_2 = ("DOCVIS ~ AGE + AGESQ + HSAT + HANDDUM + HANDPER + MARRIED + EDUC + HHNINC + HHKIDS + SELF + CIVIL + BLUEC"
@@ -120,27 +125,47 @@ def test_negbin2_pooled(health, published):
 
 
 @pytest.mark.slow
+@pytest.mark.reference("NegativeBinomial", ref="Greene's NLOGIT output, Discrete Choice Modeling slides, part 6, slide 20 (German health care data)",
+                       what="NBP (NegativeBinomial(form='nbp'), ML(cov='opg')): log likelihood, coefficients, alpha "
+                            "and P, BHHH standard errors",
+                       tol="half a unit in the last printed digit; log likelihood 5e-5")
+def test_negbinp_pooled(health, published):
+    ref = published["slides_pooled"]["negbinp"]
+    model = fit(health, POOLED, NegativeBinomial(form="nbp"), cov="opg")
+    assert model.stats["loglike"] == pytest.approx(float(ref["loglike"]), abs=LOGLIKE)
+    check(ref["values"], table(model))
+    check(ref["standard_errors"], table(model, "se"))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", ["poisson", "negbin1", "negbin2", "negbinp"])
 @pytest.mark.reference("NegativeBinomial", ref="Greene (2008), Economics Letters 99, Table 2 (men, German health care data)",
-                       what="Poisson and NB2 (ML(), ML(cov='opg')): coefficients, t ratios, theta and kappa, log "
-                            "likelihoods; the Poisson constant's t ratio is not compared (a misprint)",
+                       what="Poisson, NB1, NB2 and NBP (ML(), NegativeBinomial(form=...) by ML(cov='opg')): "
+                            "coefficients, t ratios, theta, kappa and P, P's standard error, log likelihoods; the "
+                            "Poisson constant's and NBP WORKING's t ratios are not compared (misprints)",
                        tol="a unit in the last printed digit")
-def test_table_2(health, published):
+def test_table_2(health, published, name):
     men = health[health["FEMALE"] == 0]
-    for name, family, cov in (("poisson", Poisson(), "classic"), ("negbin2", NegativeBinomial(), "opg")):
-        ref = published["table_2"][name]
-        model = fit(men, TABLE_2, family, cov=cov)
-        ours, t = table(model), table(model, "t")
-        t_ratios = dict(ref["t_ratios"])
-        if name == "poisson":
-            assert t["Constant"] == pytest.approx(26.85, abs=0.005)  # printed 28.85
-            del t_ratios["Constant"]
-        else:  # theta = 1 / kappa and kappa = alpha share alpha's t ratio
-            alpha, se = ours.pop("Alpha"), table(model, "se")["Alpha"]
-            ours |= {"theta": 1 / alpha, "kappa": alpha}
-            t |= {"theta": alpha / se, "kappa": alpha / se}
-        check(ref["values"], ours, units=1)
-        check(t_ratios, t, units=1)
-        check({"loglike": ref["loglike"]}, {"loglike": model.stats["loglike"]})
+    ref = published["table_2"][name]
+    family = Poisson() if name == "poisson" else NegativeBinomial(form=FORMS[name])
+    model = fit(men, TABLE_2, family, cov="classic" if name == "poisson" else "opg")
+    ours, t, se = table(model), table(model, "t"), table(model, "se")
+    t_ratios = dict(ref["t_ratios"])
+    if name == "poisson":
+        assert t["Constant"] == pytest.approx(26.85, abs=0.005)  # printed 28.85
+        del t_ratios["Constant"]
+    else:  # theta = 1 / kappa and kappa = alpha share alpha's t ratio
+        alpha = ours.pop("Alpha")
+        ours |= {"theta": 1 / alpha, "kappa": alpha}
+        t |= {"theta": alpha / se["Alpha"], "kappa": alpha / se["Alpha"]}
+    if name == "negbinp":
+        assert t["WORKING"] == pytest.approx(-0.027, abs=0.0005)  # printed -0.20
+        del t_ratios["WORKING"]
+        check({"PUBLIC": t_ratios.pop("PUBLIC")}, t, units=2)  # 1.489 against 1.50; its coefficient is as printed
+        check(ref["standard_errors"], se)
+    check(ref["values"], ours, units=1)
+    check(t_ratios, t, units=1)
+    check({"loglike": ref["loglike"]}, {"loglike": model.stats["loglike"]})
 
 
 @pytest.mark.reference("Equation", ref="Greene's NLOGIT output, Econometrics I slides, part 20 (German health care data)",

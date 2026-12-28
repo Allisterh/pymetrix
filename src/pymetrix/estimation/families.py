@@ -11,8 +11,9 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.special import expit, ndtr
-from typing import ClassVar
+from typing import ClassVar, Literal
 from .._positional import positional
+from ..errors import SpecificationError
 
 
 @dataclass(frozen=True)
@@ -48,8 +49,16 @@ class Poisson:
 @positional()
 @dataclass(frozen=True)
 class NegativeBinomial:
-    """Counts with more variance than the Poisson allows: NB2, Var(y) = mu + alpha mu^2."""
+    """Counts with more variance than the Poisson allows. ``form`` sets how the variance grows with the mean:
+    "nb2" (the default), Var(y) = mu + alpha mu^2; "nb1", Var(y) = mu (1 + alpha); "nbp", Var(y) = mu + alpha mu^P with
+    P estimated (Greene 2008's NEGBIN P, which nests the other two: P = 2 is NB2 and P = 1 is NB1)."""
     maturity: ClassVar[str] = "stable"
+
+    form: Literal["nb2", "nb1", "nbp"] = "nb2"
+
+    def __post_init__(self) -> None:
+        if self.form not in ("nb2", "nb1", "nbp"):
+            raise SpecificationError(f"form is 'nb2', 'nb1' or 'nbp', not {self.form!r}")
 
     def mean(self, eta: np.ndarray) -> np.ndarray:
         return np.exp(eta)

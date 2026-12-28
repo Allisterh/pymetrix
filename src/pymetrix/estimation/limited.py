@@ -76,20 +76,30 @@ def _label(v: float) -> str:
 
 # -- the models -------------------------------------------------------------------------------------------------------
 
-def _negbin(y: np.ndarray, X: np.ndarray, names: list[str]) -> _Model:
+def _negbin(y: np.ndarray, X: np.ndarray, names: list[str], form: str = "nb2") -> _Model:
+    """Var(y) = mu + alpha mu^P: the gamma mixture with shape r = mu^(2-P) / alpha (Greene 2008, eq. 2-14), P = 2
+    (NB2), 1 (NB1) or estimated (NBP, theta's last element, unrestricted)."""
     if np.any(y < 0) or not np.allclose(y, np.round(y)):
         raise SpecificationError("the negative binomial needs a non-negative count dependent variable")
     k = X.shape[1]
+    fixed = {"nb2": 2.0, "nb1": 1.0}.get(form)
 
     def mu(t: np.ndarray, inp: Mapping[str, np.ndarray]) -> np.ndarray:
         return np.exp(np.clip(inp["X"] @ t[:k], -700, 700))
 
     def ll(t: np.ndarray) -> np.ndarray:
-        r = np.exp(-t[k])  # 1 / alpha
         m = mu(t, {"X": X})
-        return gammaln(y + r) - gammaln(r) - gammaln(y + 1) + r * np.log(r / (r + m)) + y * np.log(m / (r + m) + _TINY)
+        power = fixed if fixed is not None else t[k + 1]
+        log_r = (2 - power) * np.log(m) - t[k]
+        r = np.exp(np.clip(log_r, -700, 700))
+        # log(r / (r + m)) and log(m / (r + m)), written to stay finite when r is far from m
+        log_rm = np.logaddexp(log_r, np.log(m))
+        return gammaln(y + r) - gammaln(r) - gammaln(y + 1) + r * (log_r - log_rm) + y * (np.log(m) - log_rm)
 
     start = np.r_[_poisson_start(y, X), np.log(0.5)]
+    if fixed is None:
+        return _Model(names + ["alpha", "P"], np.r_[start, 1.5], ll, lambda t: np.r_[t[:k], np.exp(t[k]), t[k + 1]], mu,
+                      {"X": X}, {"X": names})
     return _Model(names + ["alpha"], start, ll, lambda t: np.r_[t[:k], np.exp(t[k])], mu, {"X": X}, {"X": names})
 
 
@@ -232,7 +242,7 @@ def _poisson_start(y: np.ndarray, X: np.ndarray) -> np.ndarray:
 def build(family: Any, y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray | None = None,
           z_names: list[str] | None = None) -> _Model:
     if isinstance(family, NegativeBinomial):
-        return _negbin(y, X, names)
+        return _negbin(y, X, names, family.form)
     if isinstance(family, ZeroInflatedPoisson):
         return _zip(y, X, names, Z if Z is not None else np.ones((len(y), 1)), z_names or ["const"])
     if isinstance(family, ORDERED):
@@ -418,7 +428,9 @@ def _null_model(family: Any, y: np.ndarray) -> _Model:
 
 def _notes(family: Any, model: _Model, theta: np.ndarray) -> list[str]:
     if isinstance(family, NegativeBinomial):
-        return ["Negative binomial (NB2): Var(y) = mu + alpha mu^2; alpha = 0 is the Poisson."]
+        return [{"nb2": "Negative binomial (NB2): Var(y) = mu + alpha mu^2; alpha = 0 is the Poisson.",
+                 "nb1": "Negative binomial (NB1): Var(y) = mu (1 + alpha); alpha = 0 is the Poisson.",
+                 "nbp": "Negative binomial (NBP): Var(y) = mu + alpha mu^P; P = 2 is NB2, P = 1 is NB1."}[family.form]]
     if isinstance(family, ZeroInflatedPoisson):
         return ["Zero-inflated Poisson: the inflate terms give the log odds of a structural zero."]
     if isinstance(family, ORDERED):
