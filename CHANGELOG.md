@@ -527,6 +527,12 @@
 
 ### Results that change
 
+- **MIDAS standard errors of weight parameters that are not identified** (`MIDAS(...).fit`, the MIDAS dialog
+  `FitMIDAS`). Where the fitted lag weights put about nothing on some lags, the weights' two parameters can move
+  together without changing the fit, and their standard errors, t statistics, p-values and intervals (and their rows
+  and columns of `params.cov`) are now missing, with a warning; they were finite and too small (Fixed, below). The
+  estimates, the weights, the other coefficients' standard errors and the nowcast intervals are unchanged.
+
 - **The news of a nowcast refresh** (`nowcast_refresh`, `pymetrix-nowcast refresh`, #27): a bridge equation's news
   and a MIDAS model's under the default "refit" policy no longer include the effect of
   re-estimating the models that fill their missing months; the news is split with today's fill models held, and that
@@ -681,6 +687,29 @@
 
 ### Fixed
 
+- **MIDAS no longer reports confident standard errors for weight parameters the data do not identify (results
+  change).** When the lag weights sit at a boundary (some lags weighing about zero, as for 12 of 24 sample
+  specifications tried, with exponential Almon or beta weights), one direction of the weights' parameters leaves the
+  fit unchanged. The covariance, `s2 * pinv(J'J)`, gave that direction zero variance rather than none: the two
+  parameters were reported perfectly correlated, with finite standard errors (theta1 - theta2 known to 1e-9). A
+  direction whose singular value, in the Jacobian with its columns scaled to unit length, is below 1e-6 of the
+  largest is now treated as not identified: the parameters that move in it have no standard error (NaN in
+  `params.cov` and `params.se`), and a `RuntimeWarning`, also in the summary's notes, names them. The constant's and
+  the slopes' standard errors are unchanged, and `nowcast_density` keeps using the full pseudo-inverse covariance
+  (`FittedMIDAS.prediction_cov`, new), so the nowcast intervals are unchanged.
+- **A forecast combination says when its members leave parameter uncertainty out.** `combine_forecasts` of
+  backtests whose provenance records that their densities leave parameter uncertainty out (a shrinkage fit's backtest,
+  since 0.1.0a31) records the same in its own provenance (`provenance.spec["parameter uncertainty"]`, naming those
+  members), and its evaluation and density-score tables add it to their notes: the pooled density leaves it out of
+  those members' parts. The combination's numbers are unchanged.
+- **A stochastic simulation with coefficient draws keeps a shrinkage fit's coefficients rather than stopping.**
+  `Model.solve(draws=..., coefficients=True)` raised "has no coefficient covariance to draw from" for a model with any
+  `Lasso`, `Ridge` or `ElasticNet` equation, so no equation's parameter uncertainty could be drawn. Such an equation
+  now keeps its estimated coefficients in every draw; the others are drawn as before, from the same random numbers.
+  `Simulations.info["coefficients not drawn"]` names those equations, `info["coefficients"]` says their parameter
+  uncertainty is left out, and the solution's quantiles table adds `info["coefficients"]` to its notes (for any
+  simulation with coefficient draws). An estimated covariance with missing values is still refused. No number
+  computed before changes.
 - **Arellano-Bond Hansen test after one step (results change).** With `two_step=False` the Hansen statistic was the
   criterion at the one-step estimates, which is not minimised and not chi-squared. It is now the two-step criterion
   at its minimum, as xtabond2 reports after one step (Roodman 2009): on Arellano and Bond's data 31.38 rather than

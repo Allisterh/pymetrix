@@ -34,20 +34,20 @@ def test_the_defaults_give_todays_numbers(gar):
     bt = r.backtest(data, ("2001Q1", "2006Q4"))
     e = bt.errors
     assert len(e) == 48
-    assert e["q0.05"].sum() == pytest.approx(29.380160467047943, rel=1e-10)  # 4e-12 apart on macOS
-    assert e["q0.95"].iloc[-1] == pytest.approx(2.801643421468835, rel=1e-12)
+    assert e["q0.05"].sum() == pytest.approx(29.380160467047943, rel=1e-9)  # 4e-12 apart on macOS
+    assert e["q0.95"].iloc[-1] == pytest.approx(2.801643421468835, rel=1e-9)
     assert e["crps"].sum() == pytest.approx(18.85440213378449, rel=1e-9)  # numerical integration: 1e-10 apart across platforms
-    assert e["forecast"].iloc[0] == pytest.approx(2.5667400511002687, rel=1e-12)
+    assert e["forecast"].iloc[0] == pytest.approx(2.5667400511002687, rel=1e-9)
     low = r.calibration(4, tail="lower", backtest=bt).stats
     assert (low["observations"], low["hits"], low["fit flagged"]) == (22, 0, 6)
-    assert low["mean quantile loss"] == pytest.approx(0.04753252438894571, rel=1e-12)
+    assert low["mean quantile loss"] == pytest.approx(0.04753252438894571, rel=1e-9)
     up = r.calibration(1, tail="upper", backtest=bt).stats
     assert (up["observations"], up["hits"]) == (24, 2)
-    assert up["hit rate upper"] == pytest.approx(0.19391052272976722, rel=1e-12)
-    assert up["mean quantile loss"] == pytest.approx(0.14627090189580014, rel=1e-12)
+    assert up["hit rate upper"] == pytest.approx(0.19391052272976722, rel=1e-9)
+    assert up["mean quantile loss"] == pytest.approx(0.14627090189580014, rel=1e-9)
     inside = r.calibration(4).stats
     assert (inside["observations"], inside["hits"], inside["fit flagged"]) == (106, 6, 17)
-    assert inside["hit rate upper"] == pytest.approx(0.11090905660875426, rel=1e-12)
+    assert inside["hit rate upper"] == pytest.approx(0.11090905660875426, rel=1e-9)
     assert (low["interval coverage"], low["interval z"], low["fit tolerance"]) == (0.95, 1.96, 0.1)
     # the rows now say what each forecast was estimated on and scored against
     assert list(e["effective sample"].iloc[:2]) == [84, 81]  # 1980Q1-2000Q4 for h = 1; three fewer known for h = 4

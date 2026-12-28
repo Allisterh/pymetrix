@@ -266,6 +266,26 @@ def test_backtest_provenance_says_when_parameter_uncertainty_is_left_out():
     assert not any(n.startswith("Coefficients") for n in ols.summary().notes)
 
 
+def test_a_combination_says_which_members_leave_parameter_uncertainty_out():
+    from pymetrix import combine_forecasts
+
+    macro = Dataset.example("sample_macro").derive(gc="400*dlog(c)")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        lasso = backtest(Equation("gc ~ gc[-1]").fit(macro, method=Lasso()), macro, ("2014Q1", "2016Q4"))
+        ridge = backtest(Equation("gc ~ gc[-1]").fit(macro, method=Ridge(alpha=1.0)), macro, ("2014Q1", "2016Q4"))
+        ols = backtest(Equation("gc ~ gc[-1]").fit(macro), macro, ("2014Q1", "2016Q4"))
+        mixed = combine_forecasts({"lasso": lasso, "ols": ols, "ridge": ridge})
+        plain = combine_forecasts({"a": ols, "b": ols})
+    note = lasso.provenance.spec["parameter uncertainty"]
+    assert (mixed.errors["density"] == "pool").all()  # every member has a standard deviation: the pool is scored
+    assert mixed.provenance.spec["parameter uncertainty"] == f"{note} (members lasso, ridge)"
+    assert f"Coefficients {note} (members lasso, ridge)." in mixed.summary().notes
+    assert f"Coefficients {note} (members lasso, ridge)." in mixed.density_accuracy().notes
+    assert "parameter uncertainty" not in plain.provenance.spec
+    assert not any(n.startswith("Coefficients") for n in plain.summary().notes)
+
+
 def test_errors(data):
     with pytest.raises(SpecificationError, match="weights"):
         Equation(FORMULA).fit(data, method=Ridge(), weights="x1")
