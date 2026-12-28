@@ -13,6 +13,7 @@ import numpy as np
 from scipy.special import expit, ndtr
 from typing import ClassVar, Literal
 from .._positional import positional
+from ..errors import SpecificationError
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,7 @@ class NegativeBinomial:
 
     def __post_init__(self) -> None:
         if self.form not in ("nb2", "nb1", "nbp"):
-            raise ValueError(f"form is 'nb2', 'nb1' or 'nbp', not {self.form!r}")
+            raise SpecificationError(f"form is 'nb2', 'nb1' or 'nbp', not {self.form!r}")
 
     def mean(self, eta: np.ndarray) -> np.ndarray:
         return np.exp(eta)
