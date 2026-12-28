@@ -148,6 +148,43 @@ def test_coefficient_draws_of_a_system_are_joint():
     assert not joint
 
 
+def test_coefficient_draws_keep_a_shrinkage_fits_coefficients():
+    """An equation with no coefficient covariance (a shrinkage fit) keeps its estimated coefficients in every draw,
+    rather than stopping the simulation; the others are drawn as without it, and the simulation's info says which."""
+    pytest.importorskip("sklearn")
+    from pymetrix import Lasso, Ridge
+    from pymetrix.models.stochastic import _coefficient_draws
+
+    macro = Dataset.example("sample_macro")
+    sample, span = (None, "2020Q4"), ("2021Q1", "2021Q4")
+    ols = Equation("dlog(y) ~ dlog(y)[-1]").fit(macro, span=sample)
+    lasso = Equation("dlog(c) ~ dlog(c)[-1] + dlog(y)").fit(macro, span=sample, method=Lasso())
+    ridge = Equation("dlog(i) ~ dlog(i)[-1]").fit(macro, span=sample, method=Ridge(alpha=1.0))
+    assert lasso.params.cov is None and ridge.params.cov is None
+    mixed = Model([ols, lasso, ridge])
+    drawn, _ = _coefficient_draws(mixed, 50, np.random.default_rng(3))
+    alone, _ = _coefficient_draws(Model([ols]), 50, np.random.default_rng(3))
+    assert set(drawn) == set(alone) and all(np.array_equal(drawn[k], alone[k]) for k in alone)  # the same stream
+
+    sim = mixed.solve(macro, span, draws=200, seed=5, coefficients=True).simulation
+    assert sim.info["coefficients not drawn"] == ["c", "i"]
+    assert sim.info["coefficients"].startswith("drawn from their estimated covariance, each equation separately; not drawn for 'c', 'i'")
+    assert "their parameter uncertainty is left out" in sim.info["coefficients"]
+    assert np.isfinite(sim.values).all()
+    from pymetrix.views import sections
+
+    quantiles = dict(sections(mixed.solve(macro, span, draws=50, seed=5, coefficients=True)))["Quantiles"]
+    assert any(n.startswith("Coefficients drawn") and "not drawn for 'c', 'i'" in n for n in quantiles.notes)  # the view says so
+
+    # only shrinkage fits: nothing to draw, so the draws are exactly those of the errors alone
+    only = Model([lasso])
+    with_draws = only.solve(macro, span, draws=200, seed=5, coefficients=True).simulation
+    errors_only = only.solve(macro, span, draws=200, seed=5).simulation
+    np.testing.assert_array_equal(with_draws.values, errors_only.values)
+    assert with_draws.info["coefficients"].startswith("not drawn for 'c'") and "its parameter uncertainty" in with_draws.info["coefficients"]
+    assert "coefficients not drawn" not in Model([ols]).solve(macro, span, draws=20, seed=5, coefficients=True).simulation.info
+
+
 def test_first_order_matches_the_decision_rules_and_moments():
     nk = templates.new_keynesian()
     sol = nk.solve()

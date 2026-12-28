@@ -30,7 +30,9 @@ are the same for any number of workers (not with GARCH errors, whose draws are s
 was not estimated (calibrated equations have no errors otherwise). ``coefficients=True`` also draws each fitted
 equation's coefficients, once per draw, from the normal with their estimated covariance (equations independently,
 except those of a system estimated together, SUR, 3SLS or FIML: drawn jointly, from the system's covariance with its
-cross-equation blocks).
+cross-equation blocks). An equation with no covariance (a shrinkage fit: Lasso, Ridge, ElasticNet) keeps its
+estimated coefficients in every draw, its parameter uncertainty left out; ``info["coefficients not drawn"]`` names
+such equations and ``info["coefficients"]`` says so.
 The draws are solved together, period by period, by Newton's method; a draw that does not converge is dropped (its
 paths are missing) and counted. Fixed variables and targets hold in every draw. The equations are compiled once
 (``pymetrix.models.fast``) and evaluated for all the draws at once, so a large model (FRB/US's 284 equations) takes
@@ -625,13 +627,25 @@ class _GarchPath:
         return e
 
 
+def _without_covariance(model: Any) -> list[str]:
+    """The model's fitted equations that have no coefficient covariance to draw from (``params.cov`` None, as for a
+    shrinkage fit: it has no standard errors), outside any system estimated together, by equation name."""
+    return [label for label, fit in _fitted(model).items()
+            if fit.extra.get("system_params") is None and fit.params.cov is None]
+
+
 def _coefficient_draws(model: Any, draws: int, rng: np.random.Generator) -> tuple[dict[str, np.ndarray], bool]:
     """Each fitted equation's coefficients, drawn from the normal with their estimated covariance; the equations of a
     system estimated together (SUR, 3SLS, FIML: ``FittedSystem``) jointly, from the system's covariance, cross-equation
-    blocks included, once for the system where its first equation comes. Whether any system was drawn jointly."""
+    blocks included, once for the system where its first equation comes. Whether any system was drawn jointly. An
+    equation with no covariance at all (a shrinkage fit's: Lasso, Ridge, ElasticNet; ``_without_covariance``) keeps its
+    estimated coefficients in every draw and takes nothing from ``rng``, so the others' draws are as without it."""
     out: dict[str, np.ndarray] = {}
     systems: dict[int, dict[str, np.ndarray]] = {}  # each system's draws, by its parameter names
+    skip = set(_without_covariance(model))
     for label, fit in _fitted(model).items():
+        if label in skip:
+            continue
         names = list(fit.params.names)
         joint = fit.extra.get("system_params")
         if joint is not None:
@@ -692,9 +706,19 @@ def backward(model: Any, data: Any, span: Any, scenario: Any, solver: Any, base:
     drawn: dict[str, np.ndarray] = {}
     if coefficients:
         drawn, joint = _coefficient_draws(model, D, rng)
-        info["coefficients"] = ("drawn from their estimated covariance, each system estimated together jointly (across its "
-                                "equations), other equations separately" if joint else
-                                "drawn from their estimated covariance, each equation separately")
+        fixed = _without_covariance(model)
+        parts = []
+        if drawn:
+            parts.append("drawn from their estimated covariance, each system estimated together jointly (across its "
+                         "equations), other equations separately" if joint else
+                         "drawn from their estimated covariance, each equation separately")
+        if fixed:  # a shrinkage fit's: kept as estimated, said rather than refused (only these, or with others drawn)
+            its = "its" if len(fixed) == 1 else "their"
+            parts.append(f"not drawn for {', '.join(repr(n) for n in fixed)}, with no coefficient covariance (a shrinkage "
+                         f"fit such as Lasso, Ridge or ElasticNet has no standard errors): {its} estimated coefficients in "
+                         f"every draw, so {its} parameter uncertainty is left out")
+            info["coefficients not drawn"] = fixed
+        info["coefficients"] = "; ".join(parts) or "no fitted equation's coefficients to draw"
     E = E * scales[None, :, None]
     frame = base.frame
     chunks = [c for c in np.array_split(np.arange(D), min(int(workers or 1), D)) if len(c)]

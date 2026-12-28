@@ -692,6 +692,19 @@
   `params.cov` and `params.se`), and a `RuntimeWarning`, also in the summary's notes, names them. The constant's and
   the slopes' standard errors are unchanged, and `nowcast_density` keeps using the full pseudo-inverse covariance
   (`FittedMIDAS.prediction_cov`, new), so the nowcast intervals are unchanged.
+- **A forecast combination says when its members leave parameter uncertainty out.** `combine_forecasts` of
+  backtests whose provenance records that their densities leave parameter uncertainty out (a shrinkage fit's backtest,
+  since 0.1.0a31) records the same in its own provenance (`provenance.spec["parameter uncertainty"]`, naming those
+  members), and its evaluation and density-score tables add it to their notes: the pooled density leaves it out of
+  those members' parts. The combination's numbers are unchanged.
+- **A stochastic simulation with coefficient draws keeps a shrinkage fit's coefficients rather than stopping.**
+  `Model.solve(draws=..., coefficients=True)` raised "has no coefficient covariance to draw from" for a model with any
+  `Lasso`, `Ridge` or `ElasticNet` equation, so no equation's parameter uncertainty could be drawn. Such an equation
+  now keeps its estimated coefficients in every draw; the others are drawn as before, from the same random numbers.
+  `Simulations.info["coefficients not drawn"]` names those equations, `info["coefficients"]` says their parameter
+  uncertainty is left out, and the solution's quantiles table adds `info["coefficients"]` to its notes (for any
+  simulation with coefficient draws). An estimated covariance with missing values is still refused. No number
+  computed before changes.
 - **Arellano-Bond Hansen test after one step (results change).** With `two_step=False` the Hansen statistic was the
   criterion at the one-step estimates, which is not minimised and not chi-squared. It is now the two-step criterion
   at its minimum, as xtabond2 reports after one step (Roodman 2009): on Arellano and Bond's data 31.38 rather than

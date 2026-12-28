@@ -3257,6 +3257,7 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
     order = (pd.to_datetime(errors["origin"]) if dated_origins else [t - h for t, h in zip(errors["target"], errors["horizon"])])
     errors = errors.assign(_o=order).sort_values(["_o", "variable", "horizon"], kind="stable").drop(columns="_o").reset_index(drop=True)
     first = next(iter(members.values())).provenance
+    left_out = _members_left_out(members)
     prov = Provenance(data_vintages=dict(getattr(first, "data_vintages", None) or {}),
                       spec={"what": "forecast combination", "members": names, "method": method, "min history": min_history,
                             **({"anchor": anchor, "anchor history": int(anchor_history), "anchor step": float(anchor_step)}
@@ -3265,7 +3266,8 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                             **({"publication lag": int(publication_lag)} if dated_origins else {}),
                             "re-estimates": {"over": "origins", "note": f"{len(names)} backtests combined"},
                             **({"outturn": _outturn_text(outturn)} if outturn is not None else
-                               {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {})},
+                               {"outturn": c} if (c := _outturn_convention(next(iter(members.values())))) else {}),
+                            **({"parameter uncertainty": left_out} if left_out else {})},
                       method={"type": "forecast combination", "weights": method, "estimated": "in real time, from the outcomes known at each origin",
                               **({"anchored on": anchor} if anchor is not None else {})},
                       sample=(str(errors["origin"].iloc[0]), str(errors["origin"].iloc[-1])), nobs=len(errors), dropped=0,
@@ -3276,6 +3278,20 @@ def combine_forecasts(backtests: Mapping[str, Backtest] | Sequence[Backtest], me
                       vintage_request=getattr(first, "vintage_request", None))
     default = f"{method.replace('_', ' ')} combination" + (f" anchored on {anchor}" if anchor is not None else "")
     return Backtest(errors, label or default, prov, weights=pd.DataFrame(weight_rows))
+
+
+def _members_left_out(members: Mapping[str, Backtest]) -> str | None:
+    """What a combination's members say of the parameter uncertainty left out of their densities (a shrinkage fit's:
+    ``provenance.spec["parameter uncertainty"]``), each note with the members it applies to: the pooled density
+    leaves it out of those members' parts. None when no member says."""
+    where: dict[str, list[str]] = {}
+    for name, bt in members.items():
+        spec = getattr(bt.provenance, "spec", None)
+        note = spec.get("parameter uncertainty") if isinstance(spec, Mapping) else None
+        if note:
+            where.setdefault(str(note), []).append(str(name))
+    return "; ".join(f"{note} (member{'s' if len(names) > 1 else ''} {', '.join(names)})"
+                     for note, names in where.items()) or None
 
 
 def _by_member(members: Mapping[str, Backtest], field: str) -> dict[str, Any] | None:
