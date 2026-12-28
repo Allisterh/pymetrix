@@ -219,6 +219,12 @@
   `"nb2"`, is unchanged. **Estimate → Equation…** offers both as families beside the negative binomial (NB2), so
   projects saved before keep their steps as they were. NB1 is checked against statsmodels, and both against Greene's
   Table 2 and his NLOGIT output in the gallery.
+- **Limited dependent variable models fit up to twenty times faster.** After its quasi-Newton search, `ML()` refined
+  the negative binomial, zero-inflated Poisson, ordered, multinomial, Tobit and Heckman likelihoods with Newton
+  steps until a step was below 1e-10, which numerical derivatives cannot reach, so it took the full 100 steps, each
+  with a fresh Hessian. It now stops once a step promises less than the log likelihood's rounding error. The
+  estimates are unchanged (within about 1e-7 of a standard error on the German health care data); a negative
+  binomial on 14,000 observations takes 8 seconds where it took two to three minutes.
 - **The gallery's fetched-data entries run weekly.** Ten replication entries whose data may not be kept in the
   repository skip in the everyday test runs; a new workflow, `replication-data` (Mondays and on demand; it reads the
   repository and nothing more), fetches their data with `examples/replications/fetch_data.py`, caches it between

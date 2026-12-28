@@ -18,8 +18,8 @@ coefficient as printed and the column's other t ratios within 0.6 of a unit.
 
 The health care data may be used only for scientific studies (the archive's readme) and Table F5.1 states no licence
 to redistribute: the notebook downloads both into ~/.cache/pymetrix/replications/ (pinned by SHA-256), and this test
-reads them from there, never from the network, and is skipped without them. The negative binomial fits take a minute
-or two each: ``slow``.
+reads them from there, never from the network, and is skipped without them. The negative binomial fits take a few
+seconds each, the module about forty: ``slow``.
 """
 
 import importlib.util

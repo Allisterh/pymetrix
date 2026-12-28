@@ -256,6 +256,9 @@ def build(family: Any, y: np.ndarray, X: np.ndarray, names: list[str], Z: np.nda
 
 # -- maximisation and covariance --------------------------------------------------------------------------------------
 
+_ROUNDING = 64 * np.finfo(float).eps  # relative error of a log likelihood summed over many observations
+
+
 def _gradient(f: Callable[[np.ndarray], float], x: np.ndarray) -> np.ndarray:
     h = 1e-5 * np.maximum(np.abs(x), 0.1)
     g = np.empty(len(x))
@@ -289,6 +292,9 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
             step = np.linalg.solve(-H, g)
         except np.linalg.LinAlgError:
             break
+        # the gain this step promises, g' (-H)^-1 g / 2: once it is below the log likelihood's rounding error the
+        # numerical derivatives' noise is all that is left to chase, so this step is the last
+        last = 0.5 * float(g @ step) < _ROUNDING * (1 + abs(ll))
         t = 1.0
         while t > 1e-6:
             new = theta + t * step
@@ -300,7 +306,7 @@ def maximise(loglike: Callable[[np.ndarray], np.ndarray], start: np.ndarray, w: 
             break
         change, theta, ll = new_ll - ll, new, new_ll
         iterations += 1
-        if np.max(np.abs(t * step)) < tol * (1 + np.max(np.abs(theta))) and abs(change) < tol * (1 + abs(ll)):
+        if last or (np.max(np.abs(t * step)) < tol * (1 + np.max(np.abs(theta))) and abs(change) < tol * (1 + abs(ll))):
             break
     if not np.isfinite(ll) or ll <= -1e299:
         raise SpecificationError("maximum likelihood failed: the likelihood is not finite at any point tried")
