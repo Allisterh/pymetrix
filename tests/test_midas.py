@@ -86,3 +86,40 @@ def test_errors_and_dialog(data, tmp_path):
     assert "midas = MIDAS(formula='gdp ~ ip').fit(quarterly, data)" in s.script()
     reopened = load_project(save_project(s, tmp_path / "midas.pymx"))
     assert np.allclose(reopened["midas"].params.values, s["midas"].params.values)
+
+
+def test_weights_at_a_boundary_report_no_standard_errors_for_their_parameters(data):
+    """With a lag's weight at about zero the exponential Almon parameters can move together without changing the
+    weights or the fit: pinv would give that direction zero variance (a correlation of 1 and a standard error of 1e-9
+    for theta1 - theta2), so their standard errors are not reported, and a warning says why."""
+    q = Dataset.example("sample_macro").derive(gy="400*dlog(y)")
+    m = Dataset.example("sample_monthly").derive(gip="1200*dlog(ip)")
+    lo, hi = q.as_of("2025-04-15"), m.as_of("2025-04-15")
+    with pytest.warns(RuntimeWarning, match="gip: theta1, gip: theta2: not identified"):
+        fit = MIDAS("gy ~ gip", lags=3, high_lag=1).fit(lo, hi)
+    assert fit.weights["gip"].iloc[-1] < 1e-10  # the boundary: the third month weighs nothing
+    se = dict(zip(fit.params.names, fit.params.se))
+    assert np.isnan(se["gip: theta1"]) and np.isnan(se["gip: theta2"])
+    assert np.isfinite(se["const"]) and np.isfinite(se["gip"])  # the identified coefficients keep theirs
+    cov = np.asarray(fit.params.cov, float)
+    assert np.isnan(cov[2:, :]).all() and np.isnan(cov[:, 2:]).all() and np.isfinite(cov[:2, :2]).all()
+    # the direction is not identified: moving along it leaves the weights (so the fit) as they were
+    theta = np.array([fit.params["gip: theta1"], fit.params["gip: theta2"]])
+    assert np.allclose(lag_weights("exp_almon", theta + [-3.0, 3.0], 3), fit.weights["gip"], atol=1e-6)
+    assert not np.allclose(lag_weights("exp_almon", theta + [0.5, 0.5], 3), fit.weights["gip"], atol=1e-3)
+    # the nowcast intervals use pinv's covariance, which gives the identified directions their variance
+    assert fit.prediction_cov is not None and np.isfinite(fit.prediction_cov).all()
+    density = fit.nowcast_density(lo, hi)
+    assert np.isfinite(np.asarray(density.se, float)).all()
+    assert any("not identified" in note for note in fit.summary().notes)
+    assert np.isnan(fit.params.interval().loc["gip: theta1"]).all()
+
+
+def test_identified_weights_keep_their_standard_errors(data):
+    low, high, _ = data
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        fit = MIDAS("gdp ~ ip", lags=12).fit(low, high)
+    assert np.isfinite(fit.params.se).all() and fit.prediction_cov is None

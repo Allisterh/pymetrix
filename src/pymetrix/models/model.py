@@ -505,7 +505,8 @@ class Model:
         """Solve over ``span`` under ``scenario``. With ``draws``, a stochastic simulation as well: the deterministic
         solution with that many draws (``Solution.simulation``; ``quantiles``, ``mean``, ``sd``, ``fan``). A
         backward-looking model draws its fitted equations' errors (``errors``: ``"normal"`` or ``"bootstrap"``;
-        ``shock_sd`` by equation; ``coefficients=True`` draws their coefficients too), or resamples a sample of
+        ``shock_sd`` by equation; ``coefficients=True`` draws their coefficients too, where they have a covariance: a
+        shrinkage fit's are kept as estimated, as ``Simulations.info`` says), or resamples a sample of
         residuals given (``errors=`` a DataFrame, periods by equation, a whole period at a time; or a Dataset of them,
         over its active sample, or the add factors ``add_factors`` gives over a historical span, in the periods every
         equation has one), with ``error_scale``

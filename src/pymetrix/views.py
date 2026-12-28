@@ -260,6 +260,8 @@ def _(obj: Solution) -> list[Section]:
         notes = [f"{info.get('draws')} draws, seed {info.get('seed')}; {info.get('failed', 0)} failed",
                  str(info.get("method", "")),
                  "standard deviations: " + ", ".join(f"{k} {v:.4g}" for k, v in dict(info.get("sd") or info.get("shock_sd") or {}).items())]
+        if info.get("coefficients"):  # drawn with coefficients: whether they were, and any equation kept as estimated
+            notes.append(f"Coefficients {info['coefficients']}.")
         out += [("Fan chart", figure) for _, figure in _figure(obj.fan)]
         out.append(("Quantiles", _frame_table(obj.quantiles((0.05, 0.25, 0.5, 0.75, 0.95)).frame, "Stochastic simulation: quantiles", notes)))
     convergence = getattr(obj, "convergence", None)  # a solution saved before it was recorded has none

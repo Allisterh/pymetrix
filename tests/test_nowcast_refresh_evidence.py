@@ -222,8 +222,15 @@ def test_a_midas_model_updates_with_its_parameters_held(data, tmp_path):
     pd.testing.assert_series_equal(after.iloc[:-1], before)  # the earlier quarters as they were: parameters held
     refit = fit.update(q, m, as_of=THIRD, refit=True)
     fresh = spec.fit(q.as_of(THIRD), m.as_of(THIRD))
-    np.testing.assert_allclose(np.asarray(refit.params.values, float), np.asarray(fresh.params.values, float), rtol=1e-10)
-    assert refit.parameter_fingerprint == fresh.parameter_fingerprint and refit is not fit
+    # the refit is a fresh fit of the same specification on the day's data. Compare what is identified: here the third
+    # month's weight is ~0, so the two thetas can move together along a flat ridge (to 12.6 or 13.7, by the last bits of
+    # the arithmetic) with the weights, the slope and the fit unchanged. Their values, and so the fingerprint, are not.
+    for name in ("const", "gip"):
+        assert refit.params[name] == pytest.approx(fresh.params[name], rel=1e-6)
+    pd.testing.assert_series_equal(refit.weights["gip"], fresh.weights["gip"], rtol=1e-6, atol=1e-9)
+    pd.testing.assert_series_equal(refit.nowcast(q.as_of(THIRD), m.as_of(THIRD)), fresh.nowcast(q.as_of(THIRD), m.as_of(THIRD)),
+                                   rtol=1e-8)
+    assert not refit.frozen and refit is not fit and refit.parameter_fingerprint != fit.parameter_fingerprint
     assert fit.transformations == {"gip": "1200*dlog(ip)", "gy": "400*dlog(y)"}
     midas_spec = {**SPEC, "models": [{"name": "midas", "type": "MIDAS", "formula": "gy ~ gip", "lags": 3, "high_lag": 1}]}
     nowcast_refresh(midas_spec, tmp_path / "m.csv", day=THIRD, fitted={"midas": fit}, update_policy="frozen")
