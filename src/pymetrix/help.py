@@ -1684,6 +1684,11 @@ add_topic("midas", "MIDAS: mixed-frequency regression", """
     nowcast_density() adds forecast standard errors and intervals: least squares'
     prediction variance for unrestricted MIDAS, the delta method for the smooth lag
     polynomials.
+
+    When the fitted weights put about nothing on some lags, the two shape parameters can
+    move together without changing the weights or the fit: they are not identified, so
+    their standard errors are left blank and a warning says so. The weights, the slope's
+    standard error and the nowcast intervals are unaffected.
     """, ("Ghysels, E., Santa-Clara, P. and Valkanov, R. (2004). The MIDAS touch: mixed data sampling regression models. Working paper, UCLA and UNC.",
           "Ghysels, E., Sinko, A. and Valkanov, R. (2007). MIDAS regressions: further results and new directions. Econometric Reviews 26(1), 53-90. doi:10.1080/07474930600972467",
           "Foroni, C., Marcellino, M. and Schumacher, C. (2015). Unrestricted mixed data sampling (MIDAS): MIDAS regressions with unrestricted lag polynomials. Journal of the Royal Statistical Society, Series A (Statistics in Society) 178(1), 57-82. doi:10.1111/rssa.12043"),
