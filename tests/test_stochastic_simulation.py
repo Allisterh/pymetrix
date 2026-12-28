@@ -387,3 +387,36 @@ def test_posterior_forecasts_draw_measurement_errors_as_an_option(noisy_posterio
     np.testing.assert_array_equal(out.simulation.values, noisy.simulation.values)
     assert dialog.to_code() == session.script().splitlines()[-1] and "measurement_errors=True" in dialog.to_code()
     assert ForecastModel("fit", "2025Q1", "2025Q4", measurement_errors=True).validate(session)
+
+
+def test_a_system_coefficient_not_identified_is_held_and_the_rest_drawn():
+    """A SUR of US GDP and consumption growth with a COVID dummy, estimated to 2019Q4: the dummy is 0 in every
+    observation, so its coefficients have no standard error (NaN in the covariance). Coefficient draws refused the
+    whole system ("no coefficient covariance"); they now hold those coefficients at their estimates, as the
+    pseudo-inverse covariance did, draw the others jointly from their block, and say which were held."""
+    import pandas as pd
+
+    from pymetrix import SUR, Dataset, System
+    from pymetrix.models.stochastic import _coefficient_draws
+
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)", dc="400*dlog(pcecc96)")
+    f = q.frame[["dy", "dc"]].dropna()
+    f["covid"] = ((f.index >= pd.Period("2020Q2")) & (f.index <= pd.Period("2020Q3"))).astype(float)
+    data = Dataset.from_frame(f)
+    with pytest.warns(RuntimeWarning, match="not identified"):
+        fit = System([Equation("dy ~ dy[-1] + covid"), Equation("dc ~ dc[-1] + covid")]).fit(data.with_sample(end="2019Q4"), method=SUR())
+    model = fit.model()
+    drawn, joint = _coefficient_draws(model, 4000, np.random.default_rng(3))
+    assert joint
+    est = fit.params.as_dict()
+    labels = {f"{name}.{c}": f"{eq.equation.label}.{c}" for name, eq in zip(fit.names, fit.equations) for c in eq.params.names}
+    for held in ("dy.covid", "dc.covid"):
+        assert np.all(drawn[labels[held]] == est[held])
+    rest = [n for n in fit.params.names if not n.endswith("covid")]
+    V = np.asarray(fit.params.cov)[np.ix_(*[[fit.params.names.index(n) for n in rest]] * 2)]
+    sample = np.cov(np.stack([drawn[labels[n]] for n in rest]))
+    assert np.allclose(np.diag(sample), np.diag(V), rtol=4 * np.sqrt(2 / 4000))
+    sol = model.solve(data, ("2020Q1", "2021Q4"), draws=200, seed=1, coefficients=True)
+    assert np.isfinite(sol.simulation.values).all()
+    assert sol.simulation.info["coefficients not identified"] == ["dy.covid", "dc.covid"]
+    assert "held at their estimates" in sol.simulation.info["coefficients"]

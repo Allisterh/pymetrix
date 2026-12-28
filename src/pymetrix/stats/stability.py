@@ -25,21 +25,36 @@ _CUSUM_5PCT = 0.948  # Brown, Durbin and Evans (1975)
 
 
 def recursive_residuals(fit: FittedEquation, test: str = "recursive residuals") -> tuple[np.ndarray, pd.Index, int]:
-    """Standardised one-step prediction errors w[t] for t = k .. n-1, each from a fit to the first t observations."""
+    """Standardised one-step prediction errors w[t] for t = k .. n-1, each from a fit to the first t observations.
+
+    An observation whose forecast needs a coefficient the earlier observations cannot estimate (a dummy that was 0 in
+    every one of them, or a regressor collinear with others so far) has no residual: its forecast's variance is
+    unbounded, and it serves, as the first k observations do, to start that coefficient (Brown, Durbin and Evans
+    1975). There are then fewer than n - k residuals, and the index says which periods have one."""
+    from .._identification import outside
+
     y, X, _ = _ols_parts(fit, test, linear=True)
     if not isinstance(fit.resid.index, pd.PeriodIndex):  # type: ignore[union-attr]
         raise SpecificationError(f"{test} needs a single time series")
     n, k = X.shape
     if n - k < 3:
         raise SpecificationError(f"{test} needs at least {k + 3} observations")
-    w = np.empty(n - k)
-    for i, t in enumerate(range(k, n)):
+    w, kept = [], []
+    full = True  # whether the first t observations estimate every coefficient (then no forecast can need more)
+    for t in range(k, n):
         Xt = X[:t]
+        x = X[t]
+        if not full or t == k:
+            full = np.linalg.matrix_rank(Xt) == k
+            if not full and outside(Xt, x):  # pinv would give the new direction zero variance
+                continue
         b = np.linalg.lstsq(Xt, y[:t], rcond=None)[0]
         inv = np.linalg.pinv(Xt.T @ Xt)
-        x = X[t]
-        w[i] = (y[t] - x @ b) / np.sqrt(1 + x @ inv @ x)
-    return w, fit.resid.index[k:], k  # type: ignore[union-attr]
+        w.append((y[t] - x @ b) / np.sqrt(1 + x @ inv @ x))
+        kept.append(t)
+    if len(w) < 3:
+        raise SpecificationError(f"{test} needs at least 3 observations after those that start each coefficient")
+    return np.asarray(w, float), fit.resid.index[kept], k  # type: ignore[union-attr]
 
 
 def _cusum(w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

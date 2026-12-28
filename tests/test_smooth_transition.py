@@ -95,3 +95,37 @@ def test_the_forecast_and_the_dialog():
     s.run(COMMANDS["FitSmoothTransitionAR"].cls("y", lags=1))
     assert s.history[-1].code == "star = SmoothTransitionAR('y').fit(data)"
     assert [t for t, _ in sections(s.objects["star"])][0] == "Summary"
+
+
+def _us_growth():
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)")
+    return Dataset.from_frame(q.frame[["dy"]].dropna())
+
+
+def test_a_flat_transition_reports_no_standard_errors_for_what_it_cannot_identify():
+    """US GDP growth by LSTAR(1): the fit takes gamma to the bottom of its range, where the transition is all but flat
+    (G between 0.48 and 0.52 over the sample) and the two regimes cannot be told apart. pinv gave the directions the data
+    cannot move zero variance: gamma's standard error was 0 and the regimes' constants were known to 0.01 while their
+    slopes had 2. Those parameters' standard errors are now missing, with a warning; GIRF bands keep pinv's covariance."""
+    with pytest.warns(RuntimeWarning, match="not identified"):
+        fit = SmoothTransitionAR("dy", lags=1).fit(_us_growth())
+    G = fit.transition_path()
+    assert fit.gamma < 0.02 and G.max() - G.min() < 0.05  # the boundary: a flat transition
+    se = dict(zip(fit.params.names, fit.params.se))
+    assert np.isnan(se["gamma"]) and np.isnan(se["c"])
+    assert np.isnan(se["G = 0: constant"]) and np.isnan(se["G = 1: constant"])
+    assert np.isnan(fit.cov[4, :]).all() and np.isnan(np.asarray(fit.params.interval().loc["gamma"], float)).all()
+    # pinv's covariance gave gamma no variance at all: the confident standard error the warning replaces
+    assert fit.prediction_cov is not None and np.isfinite(fit.prediction_cov).all() and fit.prediction_cov[4, 4] < 1e-12
+    assert any("not identified" in note for note in fit.summary().notes)
+    bands = fit.girf(periods=4, draws=20, bands=20, seed=1)  # parameter draws from pinv's covariance still work
+    assert np.isfinite(np.asarray(bands.to_frame().select_dtypes("number"), float)).any()
+
+
+def test_an_identified_transition_keeps_its_standard_errors():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        fit = SmoothTransitionAR("y", lags=1).fit(_simulate("logistic", 4.0, T=1500, seed=3))
+    assert np.isfinite(fit.cov).all() and fit.prediction_cov is None

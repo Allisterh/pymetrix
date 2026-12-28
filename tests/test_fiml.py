@@ -103,3 +103,25 @@ def test_refusals():
     with pytest.raises(SpecificationError, match="restrictions"):
         System({"demand": Equation("q ~ p + income"), "supply": Equation("q ~ p + rain")}, endogenous=["p"],
                restrictions="demand.income = 0.5").fit(data, method=FIML())
+
+
+def test_a_coefficient_the_sample_cannot_estimate_has_no_standard_error():
+    """A consumption function with a regressor that is 0 in every observation (a dummy for later periods): the
+    likelihood does not depend on its coefficient, so the numerical Hessian has a zero row and pinv gave it a standard
+    error of 0 (or NaN, from a negative rounding error), while the warning from the 3SLS start said it had none. It
+    now has none, with one warning from FIML; the other estimates and standard errors are those without it."""
+    import warnings
+
+    data = Dataset.example("sample_macro")
+    zero = Dataset.from_frame(data.frame.assign(z=0.0))
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        fit = System([Equation("c ~ y + c[-1] + z"), Equation("i ~ y[-1] + i[-1]"), Equation("y = c + i + g")]).fit(zero, method=FIML())
+    said = [str(w.message) for w in caught if issubclass(w.category, RuntimeWarning) and "not identified" in str(w.message)]
+    assert len(said) == 1 and said[0].startswith("c.z: not identified")
+    se = dict(zip(fit.params.names, fit.params.se))
+    assert np.isnan(se["c.z"])
+    plain = System([Equation("c ~ y + c[-1]"), Equation("i ~ y[-1] + i[-1]"), Equation("y = c + i + g")]).fit(data, method=FIML())
+    for name, value, s in zip(plain.params.names, plain.params.values, plain.params.se):
+        assert fit.params.as_dict()[name] == pytest.approx(value, rel=1e-5) and se[name] == pytest.approx(s, rel=1e-3)
+    assert any("not identified" in note for note in fit.summary().notes)

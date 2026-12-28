@@ -527,6 +527,22 @@
   together without changing the fit, and their standard errors, t statistics, p-values and intervals (and their rows
   and columns of `params.cov`) are now missing, with a warning; they were finite and too small (Fixed, below). The
   estimates, the weights, the other coefficients' standard errors and the nowcast intervals are unchanged.
+- **Smooth-transition AR standard errors of parameters that are not identified** (`SmoothTransitionAR(...).fit`, the
+  dialog `FitSmoothTransitionAR`). Where the fitted transition is all but flat over the sample (gamma at the bottom of
+  its range) or a step that few observations fall within, the parameters that can move together without changing the
+  fit now have missing standard errors (and rows and columns of `cov` and `params.cov`), with a warning, also in the
+  summary's notes; they were finite and too small, gamma's often exactly 0 (Fixed, below). The estimates, the
+  forecasts and the GIRF bands are unchanged.
+- **Coefficients a regressor's sample cannot estimate, in four more places** (Fixed, below). A regressor that is 0
+  over the observations used (a dummy for later periods), or collinear with others there, used to get an arbitrary
+  coefficient (0, or an even split) with a standard error of 0 or a finite one. Now: Bai-Perron's
+  `StructuralBreaks.segments()` leaves that regime's coefficient and standard error missing, with a warning and a
+  note; `Equation.fit(method=Quantile(...))` refuses the regressors as least squares does ("perfectly collinear");
+  `System.fit` (SUR, 3SLS, FIML and the rest) leaves their standard errors missing (NaN in `params.cov`), with a
+  warning;
+  and the recursive residuals (`recursive_residuals()`, `CUSUM`, `CUSUMSQ`) have none for the period whose forecast
+  needs such a coefficient, so there is one residual fewer and the CUSUM statistics move (on US GDP growth with a
+  COVID dummy, CUSUM 0.655 to 0.555).
 
 - **The news of a nowcast refresh** (`nowcast_refresh`, `pymetrix-nowcast refresh`, #27): a bridge equation's news
   and a MIDAS model's under the default "refit" policy no longer include the effect of
@@ -692,6 +708,59 @@
   `params.cov` and `params.se`), and a `RuntimeWarning`, also in the summary's notes, names them. The constant's and
   the slopes' standard errors are unchanged, and `nowcast_density` keeps using the full pseudo-inverse covariance
   (`FittedMIDAS.prediction_cov`, new), so the nowcast intervals are unchanged.
+- **The smooth-transition AR no longer reports confident standard errors for parameters the data do not identify
+  (results change).** Its Gauss-Newton covariance, `sigma2 * pinv(J'J)`, had the same flaw as MIDAS's. When the fit
+  takes gamma to the bottom of its range the transition is all but flat (on US GDP growth from `us_macro`, LSTAR(1),
+  G stays between 0.48 and 0.52) and the two regimes cannot be told apart: gamma's standard error was 0, the
+  regimes' constants were reported to 0.01 at estimates of -1.5e6 and 1.4e6. With a step that few observations fall
+  within (Canadian unemployment, gamma 312), gamma and c can move together. Logistic fits by lags 1, 2 and 4 to 20
+  series of the example data hit one of the two in 16 of 60 specifications; no exponential fit did. The same test as
+  MIDAS's, now shared (`pymetrix._identification`, which also counts a Jacobian column that is exactly zero as not
+  identified), flags these parameters: NaN in `cov`, `params.cov` and `params.se`, and a `RuntimeWarning` that
+  names them. GIRF bands draw from the full pseudo-inverse covariance (`FittedSmoothTransitionAR.prediction_cov`,
+  new), as before. ARFIMA (`arfima`), the bilinear model (`bilinear`) and the simulation estimators
+  (`indirect_inference`, `simulated_moments`) compute their covariance the same way, but none of their fits to the
+  example data, the tests' fixtures or constructed boundary cases (ARMA common factors on white noise, a bilinear
+  model on an AR(1)) came within a factor of ten of the threshold, so they are unchanged.
+- **No confident coefficients for regressors a sample cannot estimate (results change).** A sweep of the other ten
+  places that build a covariance or a prediction variance from `pinv(X'X)` (or `pinv(G'WG)`), run with every test's
+  data, the example data and dummies such as a COVID dummy (2020Q2-Q3), a post-2008 step and a 2009-2015 ZLB dummy,
+  found four that report a confident number where there is none; each now uses the shared test (and
+  `pymetrix._identification.outside` for a prediction):
+  - **Bai-Perron's regime coefficients** (`StructuralBreaks.segments()`): on US GDP growth with a dummy from 2008Q4,
+    the break falls in 2009 and the dummy is 1 throughout the second regime, collinear with the constant; both were
+    reported as 1.534 with a standard error of 0.364. With a COVID dummy, the first regime (to 2012) reported it as
+    0.0000 with a standard error of 0. Those coefficients and standard errors are now missing, with a
+    `RuntimeWarning` and a note in the table.
+  - **Recursive residuals, CUSUM and CUSUMSQ**: the forecast of the first period a dummy is 1 needs a coefficient no
+    earlier period estimates, so its variance is unbounded; pinv made it finite, and 2020Q2 had a standardised
+    residual of -32.6 (seven times the others' spread). Such a period now has no residual: it starts that coefficient,
+    as the first k periods start the others (Brown, Durbin and Evans 1975). Fits whose first k periods estimate every
+    coefficient, as in every test before this one, are unchanged.
+  - **Quantile regression** (`Quantile`, both solvers) took regressors least squares refuses: a COVID dummy over a
+    sample ending in 2019 got 0.0000 with a standard error of 0, a regressor and twice it an even split with finite
+    standard errors. It now refuses them, as `OLS` and `RobustLS` do.
+  - **Systems** (`System.fit`, by any method): the same COVID dummy in a SUR got 0.0000 with a standard error of 0
+    or NaN. The parameters in an unidentified direction of the system's Jacobian (with restrictions, of the free
+    directions) now have no standard error, with a warning that names them; the other standard errors are those of
+    the system without them. FIML's covariance, `pinv(-H)` of a numerical Hessian, had the same flaw: a coefficient
+    the likelihood does not depend on got a standard error of 1e-15 (or NaN from a negative rounding error), while
+    the warning from its 3SLS start said it had none. FIML now checks the residuals' Jacobian at its own estimates
+    and warns once.
+  - **What uses a system's covariance holds those parameters at their estimates**, as the pseudo-inverse did, rather
+    than refusing or going missing: a model's coefficient draws (`Model.solve(draws=..., coefficients=True)`) draw
+    the rest of the system from their block and name the held ones in `info["coefficients not identified"]` (they
+    stopped with "no coefficient covariance to draw from"), and an equation's analytic forecasts
+    (`forecast(dynamic=False)` and the analytic dynamic path) keep finite standard errors, with a note in
+    `meta.extra["coefficients"]` (they were missing at every horizon). The shared module's `held` and `holding` say
+    which parameters a covariance leaves out and give the covariance with them held.
+
+  Not affected, and unchanged: Sun and Abraham's event study (`staggered_did(method="sun_abraham")`, smallest ratio
+  0.18, with and without never-treated units), the efficient method of moments (1.6e-3, an ARMA(1,1) on white
+  noise), general-to-specific's encompassing test (`gets`, `isat`: 5.9e-4; the GUM is a least-squares fit that
+  refuses collinear regressors), the causal forest's best linear projection and calibration (0.36), and the
+  pretest in `ext.sklearn` (an internal t-test that drops a regressor with no standard error). The interactive
+  fixed effects' `pinv(L'L / N)` is a projection on the factor loadings, not a covariance.
 - **A forecast combination says when its members leave parameter uncertainty out.** `combine_forecasts` of
   backtests whose provenance records that their densities leave parameter uncertainty out (a shrinkage fit's backtest,
   since 0.1.0a31) records the same in its own provenance (`provenance.spec["parameter uncertainty"]`, naming those

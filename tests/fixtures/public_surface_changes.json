@@ -11,6 +11,7 @@
   "pymetrix.FittedDynamicFactor",
   "pymetrix.FittedDynamicFactor.update",
   "pymetrix.FittedMIDAS",
+  "pymetrix.FittedSmoothTransitionAR",
   "pymetrix.GARCH",
   "pymetrix.JointTailFrequencies",
   "pymetrix.Model.solve",

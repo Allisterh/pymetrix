@@ -147,3 +147,45 @@ def test_the_nile_breaks_where_strucchange_finds_it():
     assert means == pytest.approx([1097.75, 849.97], abs=0.01)
     qa = fit.test("quandt_andrews")
     assert qa.details["break date"] == "1899" and qa.p_value < 0.001
+
+
+def _us_growth_with(dummy, start, end=None):
+    """US GDP growth with a dummy that is 1 from ``start`` (to ``end``) and 0 before: a dummy no regime before its
+    start can estimate."""
+    q = Dataset.example("us_macro").derive(dy="400*dlog(gdpc1)")
+    f = q.frame[["dy"]].dropna()
+    on = f.index >= pd.Period(start)
+    if end is not None:
+        on &= f.index <= pd.Period(end)
+    f[dummy] = on.astype(float)
+    return Dataset.from_frame(f)
+
+
+def test_a_regime_reports_no_coefficient_it_cannot_estimate():
+    """US GDP growth on its lag and a dummy from 2008Q4: Bai-Perron's break falls in 2009, so the dummy is 1 in every
+    quarter of the second regime, collinear with the constant. pinv split their sum between them (both 1.534, with
+    standard errors of 0.364), and in a regime where a dummy is always 0 it reported 0.0000 with a standard error of
+    0. Those coefficients and standard errors are now missing, with a warning and a note; the others are unchanged."""
+    fit = Equation("dy ~ dy[-1] + post08").fit(_us_growth_with("post08", "2008Q4"))
+    found = bai_perron(fit)
+    with pytest.warns(RuntimeWarning, match="not identified"):
+        segments = found.segments()
+    table = segments.to_frame()
+    second = [i for i in table.index if i.startswith(found.dates[0])]
+    assert np.isnan(table.loc[[i for i in second if i.endswith(("const", "post08"))]].to_numpy(float)).all()
+    assert np.isfinite(table.loc[[i for i in second if i.endswith("dy[-1]")]].to_numpy(float)).all()
+    assert np.isfinite(table.loc[[i for i in table.index if i not in second]].to_numpy(float)).all()  # the first regime has both values
+    assert any("not identified" in n for n in segments.notes)
+    covid = bai_perron(Equation("dy ~ dy[-1] + covid").fit(_us_growth_with("covid", "2020Q2", "2020Q3")))
+    with pytest.warns(RuntimeWarning, match="covid"):
+        first = covid.segments().to_frame().iloc[:3]
+    assert np.isnan(first.loc[first.index[2]].to_numpy(float)).all() and np.isfinite(first.iloc[:2].to_numpy(float)).all()
+
+
+def test_regimes_with_every_coefficient_identified_keep_them():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        table = bai_perron(Equation("y ~ x").fit(_data(breaks=(60, 140), levels=(1.0, 3.0, 0.0)))).segments().to_frame()
+    assert np.isfinite(table.to_numpy(float)).all()
