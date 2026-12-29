@@ -305,6 +305,14 @@
   they match R urca's `ca.jo` and, without the options, statsmodels' `coint_johansen`. The defaults, and their
   results, are unchanged (statsmodels computes them as before; `VECM(deterministic="ci")` still tests the rank with
   an unrestricted constant unless `rank_test_terms=True`).
+- **The WEO's fiscal years, read through `sdmx://IMF`.** The IMF's World Economic Outlook states, for each country and
+  indicator, the months of its fiscal year and the calendar year it is published under (`FY(t/t+1) = CY(t)`: by the
+  year it starts, as for India; `FY(t-1/t) = CY(t)`: by the year it ends, as for Pakistan and Egypt). SDMX-ML group
+  attributes are now read, and each series keeps that statement in `extra["fiscal_year"]` (`months`, `freq`,
+  `named_by`) with a `description` saying what its periods mean; the periods stay as published. `fiscal=1` (in the
+  address or as `fiscal=True`) puts the annual series on their fiscal-year frequency, each labelled by the year it ends
+  (India's published 2023 is `Y-MAR` 2024); series with different fiscal years, or a fiscal year whose mapping the
+  notes do not give, are refused with it. Tested on the WEO's answer recorded on 29 December 2026.
 - **Fiscal-year labels and the year a plain fiscal year is named by.** A time column of fiscal years written as
   `2022-23`, `2022/23`, `2022/2023` or `FY2022/23` is read at a fiscal frequency (`Y-JUN`, `Y-MAR`, `Y-SEP`) as the
   years it names; before, such labels were refused (or, for `2000-01, 2001-02...`, read as January and February at
