@@ -280,9 +280,21 @@ def _zip(y: np.ndarray, X: np.ndarray, names: list[str], Z: np.ndarray, z_names:
         eta, g = parts(t, inp)
         return (1 - expit(g)) * np.exp(eta)
 
+    def score(t: np.ndarray) -> np.ndarray:
+        """Each row's derivative of its log likelihood with respect to theta. With pi the inflation probability, mu
+        the Poisson mean and w0 = (1 - pi) exp(-mu) / P(y = 0), the share of a zero that is a Poisson zero: for y > 0,
+        (y - mu) x and -pi z; for y = 0, -mu w0 x and (1 - pi - w0) z."""
+        eta, g = parts(t, {"X": X, "Z": Z})
+        log_pi, log_1mpi = -np.logaddexp(0, -g), -np.logaddexp(0, g)
+        mu = np.exp(eta)
+        w0 = np.exp(log_1mpi - mu - np.logaddexp(log_pi, log_1mpi - mu))
+        d_eta = np.where(zero, -mu * w0, y - mu)
+        d_g = np.where(zero, np.exp(log_1mpi) - w0, -np.exp(log_pi))
+        return np.column_stack([d_eta[:, None] * X, d_g[:, None] * Z])
+
     start = np.r_[_poisson_start(y, X), np.zeros(Z.shape[1])]
     return _Model(names + [f"inflate: {n}" for n in z_names], start, ll, lambda t: np.asarray(t, float), mean,
-                  {"X": X, "Z": Z}, {"X": names, "Z": z_names})
+                  {"X": X, "Z": Z}, {"X": names, "Z": z_names}, score=score, score_in_fit=True)
 
 
 def _ordered(y: np.ndarray, X: np.ndarray, names: list[str], family: Any) -> _Model:

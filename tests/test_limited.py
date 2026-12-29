@@ -292,6 +292,43 @@ def test_multinomial_score_and_standard_errors_by_the_closed_forms(sim):
         assert np.abs(S.sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
 
 
+@pytest.mark.reference("ZeroInflatedPoisson", ref="hand formula", what="score and standard errors",
+                       tol="1e-6 (score against finite differences), 1e-9 (s.e.)")
+def test_zero_inflated_poisson_score_and_standard_errors_by_the_closed_forms(sim):
+    """The zero-inflated Poisson climbs with its analytic score: with pi the inflation probability, mu the Poisson
+    mean and w0 = (1 - pi) exp(-mu) / P(y = 0), (y - mu) x and -pi z where y > 0, -mu w0 x and (1 - pi - w0) z where
+    y = 0. It equals the log likelihood's finite-difference gradient, and the standard errors equal those of the
+    closed-form Hessian (classic) and of the sandwich with the scores (white)."""
+    from scipy.special import expit
+
+    from pymetrix.estimation.limited import build
+    from pymetrix.estimation.numdiff import jacobian
+
+    f = sim.frame.reset_index(drop=True)
+    y = f["zip"].to_numpy()
+    X = np.column_stack([np.ones(len(f)), f["x1"], f["x2"]])
+    Z = np.column_stack([np.ones(len(f)), f["x2"]])
+    model = build(ZeroInflatedPoisson(inflate="x2"), y, X, ["const", "x1", "x2"], Z, ["const", "x2"])
+    theta = np.random.default_rng(3).normal(scale=0.3, size=len(model.start))
+    numeric = jacobian(lambda t: np.atleast_1d(model.loglike(t).sum()), theta)[0]
+    assert model.score(theta).sum(axis=0) == pytest.approx(numeric, rel=1e-6, abs=1e-6)
+    zero = y == 0
+    for cov in ("classic", "white"):
+        fit = _fit(Equation("zip ~ x1 + x2", family=ZeroInflatedPoisson(inflate="x2")), sim, ML(cov=cov))
+        b = fit.params.values
+        mu, pi = np.exp(X @ b[:3]), expit(Z @ b[3:])
+        w0 = (1 - pi) * np.exp(-mu) / (pi + (1 - pi) * np.exp(-mu))
+        hee = np.where(zero, -mu * w0 + mu**2 * w0 * (1 - w0), -mu)
+        heg = np.where(zero, mu * w0 * (1 - w0), 0.0)
+        hgg = np.where(zero, w0 * (1 - w0), 0.0) - pi * (1 - pi)
+        H = np.block([[(X * hee[:, None]).T @ X, (X * heg[:, None]).T @ Z], [(Z * heg[:, None]).T @ X, (Z * hgg[:, None]).T @ Z]])
+        S = np.column_stack([np.where(zero, -mu * w0, y - mu)[:, None] * X, np.where(zero, 1 - pi - w0, -pi)[:, None] * Z])
+        bread = np.linalg.inv(-H)
+        V = bread if cov == "classic" else bread @ (S.T @ S) @ bread
+        assert fit.params.se == pytest.approx(np.sqrt(np.diag(V)), rel=1e-9)
+        assert np.abs(S.sum(axis=0)).max() < 1e-6  # the score is zero at the estimates
+
+
 def test_marginal_effects_by_hand_and_the_probit_formula(sim, mroz):
     probit = _fit(Equation("inlf ~ nwifeinc + educ + kidslt6", family=Probit()), mroz)
     me = probit.marginal_effects()

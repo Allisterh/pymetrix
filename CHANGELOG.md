@@ -456,6 +456,7 @@
 
 ### Changed
 
+- The zero-inflated Poisson (`ZeroInflatedPoisson()` under `ML()`) is fitted with its analytic score, as the multinomial logit is: about 3 times faster (n = 5,000). The estimates and log likelihood are the same to within the optimiser's tolerance (estimates 7e-8 relative, log likelihood unchanged); the classic and robust standard errors move by up to 3e-6 relative, towards the closed-form Hessian's, which they now match to 6e-11.
 - The multinomial logit (`Multinomial()` under `ML()`) is fitted with its analytic score, (d_j - p_j) x, in place of finite differences of the log likelihood, and its probabilities use a shifted log-sum-exp written out. Fits are about 10 times faster (n = 5,000, four outcomes: 0.9 s to 0.08 s). Estimates move within the optimiser's tolerance (at most 7e-8 relative) and the log likelihood by rounding (1e-16). Standard errors move by up to 2e-6 (classic) and 2e-5 (white), toward the closed-form information matrix, which they now match to 1e-10.
 - **The panel tests and two equation tests are public in `pymetrix.stats`.** `Breitung`, `CIPS`, `FisherADF`,
   `Hadri`, `ImPesaranShin`, `LevinLinChu`, `Kao`, `Pedroni`, `Westerlund`, `HansenJ` and `NeuralNetwork` were
