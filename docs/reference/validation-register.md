@@ -4,7 +4,7 @@
 
 Each row is one test that checks an estimator or function against something outside pymetrix: a library, another program's recorded output, a published table, a closed form, a hand calculation or recovery from simulation. [The validation page](../validation.md) describes the kinds of reference and the tolerances. "Default" tolerance is NumPy's `allclose` (relative 1e-5, absolute 1e-8). The extras are what the test needs beyond the core install (`pip install "pymetrix[...]"`); "test only" libraries are references, not dependencies.
 
-648 checks of 309 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
+649 checks of 310 estimators and functions; 14 public estimators have no outside reference yet (rows with reference "none").
 
 | Estimator or function | Reference | What is compared | Tolerance | Test | Extras |
 | --- | --- | --- | --- | --- | --- |
@@ -348,6 +348,7 @@ Each row is one test that checks an estimator or function against something outs
 | `MSVAR` | statsmodels MarkovRegression | log likelihood and standard errors | 1e-9 (s.e. 1e-4) | `tests/test_ms_var_bands.py::test_loglike_and_standard_errors_match_statsmodels` |  |
 | `Multinomial` | statsmodels MNLogit | coefficients and standard errors | 1e-4 (s.e. 2e-3) | `tests/test_limited.py::test_multinomial_logit_matches_statsmodels` |  |
 | `MultiplicativeHeteroskedasticity` | the likelihood maximised directly (scipy BFGS) | coefficients, variance parameters, log likelihood | 1e-5 | `tests/test_regression_extras.py::test_multiplicative_heteroskedasticity` |  |
+| `murphy_topel` | Greene's NLOGIT output, Econometrics I slides, part 20 (Mroz's data) | Two-step logit with the Poisson's fitted count: estimates, standard errors and Murphy-Topel corrected standard errors | half a unit in the last printed digit | `tests/test_replication_greene_count.py::test_mroz_two_step` |  |
 | `NearestNeighbours` | scikit-learn (wrapped), fitted directly | predictions under every setting | 1e-9 | `tests/test_sklearn_plugin.py::test_every_learner_setting_reaches_scikit_learn` | ml |
 | `NearestNeighboursClassifier` | scikit-learn (wrapped; SVC calibrated by CalibratedClassifierCV), fitted directly on the same folds and seeds | in-sample and cross-validated probabilities, binary and three classes | 1e-12 | `tests/test_ml_trees_svm_classify.py::test_classifiers_are_scikit_learn_on_the_same_folds` | ml |
 | `NegativeBinomial` | statsmodels NegativeBinomial | coefficients, standard errors, log likelihood | 1e-4 (s.e. 2e-3) | `tests/test_limited.py::test_negative_binomial_matches_statsmodels` |  |

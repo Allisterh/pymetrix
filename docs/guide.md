@@ -5040,6 +5040,24 @@ log(faminc)) needs `data=`, the estimation data, and without it the term is take
 table's note says. `terms=True` varies each term on its own instead (the old behaviour). A lagged variable
 (`x[-1]`) is a variable of its own. Models whose terms are all plain variables give the numbers they always did.
 
+### A regressor estimated by another model (Murphy-Topel)
+
+```python
+kids = Equation("kids ~ wa + we + income", family=Poisson()).fit(data, method=ML())
+data = data.with_series(lam=kids.fitted)                                   # the first model's prediction
+lfp = Equation("lfp ~ wa + we + income + lam", family=Logit()).fit(data, method=ML())
+murphy_topel(kids, lfp, generated="lam")                                   # same estimates, corrected errors
+```
+
+When one model's prediction is a regressor in another, the second fit's standard errors treat it as known and are
+too small. `murphy_topel(first, second, generated, of="mean")` returns the second fit with Murphy and Topel's (1985)
+covariance, which adds the first model's estimation error (with the C and R matrices from outer products of the
+scores, as Greene computes them); its summary says so. `of` says which prediction the column `generated` holds: the
+fitted values (`"mean"`), the index x'b (`"index"`) or the residual (`"resid"`, a control function); it is checked.
+Each fit is least squares or a fit by `ML()` of the Poisson, logit, probit or complementary log-log family, with
+classic or opg standard errors, unweighted and on the same rows. Greene's two-step logit on Mroz's data, with the
+fitted number of children as a regressor, is reproduced to every printed digit in the replication gallery.
+
 ## Structural breaks at unknown dates
 
 ```python

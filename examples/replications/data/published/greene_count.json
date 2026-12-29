@@ -358,8 +358,38 @@
         "WE": ".01449538",
         "INCOME": ".02432043",
         "WIFEINC": ".00856067"
+      }
+    },
+    "mroz_two_step": {
+      "slides": "20-36 and 20-38: a logit of LFP on WA, WE, HA, HE, INCOME and LAMBDA, the fitted number of children from the Poisson above (mroz_kids), with NLOGIT's standard errors and Murphy and Topel's corrected ones; NLOGIT heads the logit 'Multinomial Logit Model'",
+      "loglike": "-351.5765",
+      "values": {
+        "Constant": "33.1506089",
+        "WA": "-.54875880",
+        "WE": "-.02856207",
+        "HA": "-.01197824",
+        "HE": "-.02290480",
+        "INCOME": ".39093149",
+        "LAMBDA": "-5.63267225"
       },
-      "not_compared": "Slide 20-38's second step, a logit of LFP with the fitted number of children, and its Murphy-Topel corrected standard errors: pymetrix has no Murphy-Topel correction"
+      "standard_errors": {
+        "Constant": "2.88435238",
+        "WA": ".05079250",
+        "WE": ".05754362",
+        "HA": ".02528962",
+        "HE": ".04210979",
+        "INCOME": ".09669418",
+        "LAMBDA": ".46165315"
+      },
+      "corrected_standard_errors": {
+        "Constant": "5.41964589",
+        "WA": ".07780642",
+        "WE": ".12508144",
+        "HA": ".02549883",
+        "HE": ".04862978",
+        "INCOME": ".27444304",
+        "LAMBDA": "1.07381248"
+      }
     }
   }
 }

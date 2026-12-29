@@ -139,6 +139,7 @@ Single equations & tests,LongRunEffect,class,pymetrix,
 Single equations & tests,ML,class,pymetrix,yes
 Single equations & tests,MonteCarlo,class,pymetrix,
 Single equations & tests,MultiplicativeHeteroskedasticity,class,pymetrix,yes
+Single equations & tests,murphy_topel,function,pymetrix,yes
 Single equations & tests,NeuralNetwork (test),class,tests registry (pymetrix),
 Single equations & tests,OLS,class,pymetrix,yes
 Single equations & tests,ols,function,pymetrix,yes
