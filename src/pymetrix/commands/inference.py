@@ -308,16 +308,20 @@ def _instrument_tests_defaults(fields: dict[str, Any]) -> dict[str, Any]:
 
 
 @positional()
-@command(menu="Test/Non-nested tests (J, Cox)...")
+@command(menu="Test/Non-nested tests (J, Cox, Vuong)...")
 @dataclass(frozen=True)
 class NonNestedTest(Command):
-    """Test one linear equation against another that does not nest it, for the same dependent variable: Davidson and
-    MacKinnon's J test or the Cox test (Pesaran's form).
+    """Test one equation against another that does not nest it, for the same dependent variable: Davidson and
+    MacKinnon's J test or the Cox test (Pesaran's form) for linear equations, or Vuong's test for two fitted by ML().
 
-    The null is that the first equation is right. The J test adds the second equation's fitted values to the first and
+    For J and Cox, the null is that the first equation is right. The J test adds the second equation's fitted values to the first and
     tests their coefficient (a t test); the Cox test compares the two equations' error variances with what the first
     predicts for the second (standard normal; large negative values reject). Run the test both ways: both may reject
     (neither is adequate) or neither (the data cannot choose). Both equations use the observations they share.
+    Vuong's test (``vuong``) compares two models fitted by maximum likelihood, a negative binomial against a Poisson or
+    NB1 against NB2: each observation's log likelihood under the first less that under the second, summed and scaled
+    to a standard normal; large positive values favour the first, large negative the second, and between them the data
+    cannot choose. The two must be fitted to the same observations.
     """
 
     maturity: ClassVar[str] = "beta"
@@ -329,16 +333,26 @@ class NonNestedTest(Command):
         j_test(a, b, data)        # is a right, against b?
         j_test(b, a, data)        # and the other way
         cox_test(a, b, data)
+
+        from pymetrix import ML, Poisson, vuong
+        from pymetrix.estimation import NegativeBinomial
+
+        rand = Dataset.example("randhie")    # doctor visits in the RAND Health Insurance Experiment
+        nb = Equation("mdvis ~ lncoins + idp + lpi + physlm + disea", family=NegativeBinomial()).fit(rand, method=ML())
+        nb1 = Equation("mdvis ~ lncoins + idp + lpi + physlm + disea", family=NegativeBinomial(form="nb1")).fit(rand, method=ML())
+        vuong(nb, nb1)            # positive favours NB2, negative NB1
     """
     results: ClassVar[tuple[tuple[str, str], ...]] = (
-        ("statistic, p-value", "J: the t statistic on the second equation's fitted values; Cox: a standard normal statistic"),
+        ("statistic, p-value", "J: the t statistic on the second equation's fitted values; Cox: a standard normal statistic; "
+                               "Vuong: a standard normal statistic, positive favouring the first"),
     )
     topics: ClassVar[tuple[str, ...]] = ("diagnostic-tests", "least-squares")
 
     first: Annotated[str, Widget("object", source="FittedEquation", help="the equation under the null: is it right?")]
     second: Annotated[str, Widget("object", source="FittedEquation",
                                   help="the alternative: a linear equation for the same dependent variable, not nested in the first")]
-    test: Annotated[Literal["j", "cox"], Widget("choice", help="Davidson-MacKinnon's J (a t test) or the Cox test (Pesaran's form)")] = "j"
+    test: Annotated[Literal["j", "cox", "vuong"], Widget("choice", help="Davidson-MacKinnon's J (a t test) or the Cox test "
+                                                       "(Pesaran's form), for linear equations; Vuong's, for two fits by ML()")] = "j"
     data: Annotated[str, Widget("object", source="Dataset", help="the data both were fitted to")] = "data"
     name: str = "nonnested"
     start: Annotated[str, Widget("period", advanced=True, help="first period; empty = the first fit's sample")] = ""
@@ -356,6 +370,9 @@ class NonNestedTest(Command):
         from ..codec import Ref
 
         first = session[self.first]
+        if self.test == "vuong":
+            return make_call("pymetrix:vuong", output=self.name, recorded_by=self.command_id, fit1=Ref(self.first),
+                             fit2=Ref(self.second))
         return make_call(f"pymetrix:{self.test}_test", output=self.name, recorded_by=self.command_id, eq1=first.equation,
                          eq2=session[self.second].equation, data=Ref(self.data),
                          span=_fit_span(session, first, self.data, self.start, self.end))
@@ -364,6 +381,8 @@ class NonNestedTest(Command):
         return self.to_call(session).run(session)
 
     def to_code(self) -> str:
+        if self.test == "vuong":
+            return f"{self.name} = vuong({self.first}, {self.second})"
         return f"# {self.test}_test of {self.first} against {self.second}: see the recorded call"
 
 
