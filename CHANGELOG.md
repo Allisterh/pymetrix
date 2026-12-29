@@ -209,6 +209,11 @@
   were never released: the rebuilt sample is the paper's (19 members, 919 member-meetings against 920), six of the
   eight transparency coefficients and all eight on the PhD control have the published signs, and the effects on
   words are about twice the paper's.
+- **The replication gallery on the documentation site.** Each entry's notebook is a page of its own under Reference,
+  Replication gallery, with the results it printed (the published value beside pymetrix's), where before the gallery
+  linked to the notebooks on GitHub. The gallery's page opens with a table that fits on screen: each entry, what it
+  is compared against, whether its test runs on every change or weekly against fetched data, and a line on how close
+  it comes; the full account of each follows in a section of its own.
 - **BHHH standard errors for the limited dependent variable models.** `ML(cov="opg")` now applies to the negative
   binomial, zero-inflated Poisson, ordered, multinomial and Tobit models, and `Heckman(estimator="ml", cov="opg")`
   to Heckman's: the inverse of the outer product of the scores, the standard errors NLOGIT reports. On Greene's

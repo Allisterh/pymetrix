@@ -487,3 +487,23 @@ def test_the_course_material_is_published_under_teaching(site):
     course = [next(iter(i.values())) for i in courses["Example course"]]
     assert course.index("teaching/course/01_consumption-notes.md") + 1 == course.index("teaching/course/01_consumption.md")
     assert next(iter(courses["Forecasting course"][0].values())) == "teaching/forecasting/index.md"
+
+
+def test_the_replication_gallery_has_a_page_per_entry_with_its_results(site):
+    """Each replication notebook is a page under Reference, Replication gallery, after the overview and in the order of
+    its table, and shows what the notebook printed (the published value beside pymetrix's), unlike the courses'."""
+    module, _, staging, nav_file = site
+    page = (staging / "replications" / "greene_count.md").read_text(encoding="utf-8")
+    assert page.startswith("# Count models: doctor visits in the German health care data\n")
+    assert '!!! note "A notebook, with the results of its last run"' in page
+    assert '<div class="pmx-output" markdown="0">' in page and "published" in page  # a comparison table
+    assert "```text\n" in page  # printed text, such as a summary
+    assert "](../replications.md)" in page
+    overview = (staging / "replications.md").read_text(encoding="utf-8")
+    assert "](replications/greene_count.md)" in overview  # the table's links go to the entries' pages
+    entries = [next(iter(e.values())) for e in json.loads(nav_file.read_text(encoding="utf-8"))["replications"]]
+    notebooks = sorted(p.stem for p in (ROOT / "examples" / "replications").glob("*.ipynb"))
+    assert sorted(e.removeprefix("replications/").removesuffix(".md") for e in entries) == notebooks
+    linked = [line.split("(replications/")[1].split(".md")[0] for line in overview.splitlines()
+              if line.startswith("| [") and "(replications/" in line]
+    assert [e.removeprefix("replications/").removesuffix(".md") for e in entries] == linked
