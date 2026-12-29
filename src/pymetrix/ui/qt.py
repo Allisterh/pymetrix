@@ -3363,14 +3363,14 @@ def experimental_mark() -> Any:
     """The amber dot beside an experimental command in the menus (drawn once, so it needs no icon file)."""
     if not _EXPERIMENTAL_MARK:
         from PySide6.QtCore import Qt as QtCore
-        from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+        from PySide6.QtGui import QIcon, QPainter, QPixmap
 
         pixmap = QPixmap(16, 16)
         pixmap.fill(QtCore.GlobalColor.transparent)
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QtCore.PenStyle.NoPen)
-        painter.setBrush(QColor("#d97706"))
+        painter.setBrush(theme.colour("warning"))
         painter.drawEllipse(4, 4, 8, 8)
         painter.end()
         _EXPERIMENTAL_MARK.append(QIcon(pixmap))
