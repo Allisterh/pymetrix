@@ -4397,6 +4397,27 @@ choosing the penalty by 10-fold cross-validation in each, as Byrne, Goodhead, Mc
 `scale_outcome=True` penalises as R's glmnet does. In the app: **Estimate → After estimation → Shapley R-squared…** and **Estimate →
 Model selection → Selection stability…**, also in a fitted equation's Next menu.
 
+## Markov chains: discretised processes and transition matrices
+
+```python
+income = rouwenhorst(7, rho=0.966, sigma=0.13)     # log income on 7 states: exact mean, variance and autocorrelation
+income.stationary(); income.moments()              # long-run shares of the states; the chain's moments
+tauchen(15, 0.9, 0.1); tauchen_hussey(9, 0.95, 0.1, floden=True)
+tauchen_var(5, A, cov, variables=["y", "pi"])      # a VAR(1) on a 5 x 5 grid
+mc = MarkovChain(P, states=["E", "U", "N"])        # any chain: classes, period, ergodicity, spectral gap, mixing time
+mc.is_ergodic, mc.communication_classes(), mc.spectral_gap, mc.mixing_time()
+mc.simulate(200, seed=1)                           # a seeded path of states
+tm = transition_matrix(ratings, "rating", homogeneity="period")   # credit-rating migrations from a panel
+tm.summary(); tm.chain.recurrent_classes()         # probabilities with standard errors; default absorbs
+```
+
+`rouwenhorst`, `tauchen` and `tauchen_hussey` discretise y' = (1 - rho) mean + rho y + e, with sigma the innovation's
+standard deviation; `tauchen_var` a VAR(1), its innovations first made independent by the Cholesky factor. Each gives a
+`MarkovChain` whose `values` are the states' levels. `transition_matrix` counts moves between consecutive periods (a
+gap or a missing state breaks an entity's sequence) and estimates each probability by maximum likelihood with its
+standard error; `homogeneity=` tests that the matrix is the same by period, in blocks of periods or across the groups a
+series defines. In the app: **Estimate → Time series → Transition matrix…** and **Discretise AR(1)…**.
+
 ## Robust regression and restricted least squares
 
 ```python
