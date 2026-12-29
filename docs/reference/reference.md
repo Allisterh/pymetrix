@@ -1348,14 +1348,14 @@ Every function or class of statsmodels, SciPy, linearmodels, arch and scikit-lea
 | `scipy.sparse.vstack` | and 3 internal helpers |
 | `scipy.spatial.distance.cdist` | and 1 internal helper |
 | `scipy.spatial.distance.squareform` | and 1 internal helper |
-| `scipy.special.digamma` | and 4 internal helpers |
+| `scipy.special.digamma` | and 5 internal helpers |
 | `scipy.special.erf` | and 1 internal helper |
 | `scipy.special.erfc` | and 2 internal helpers |
 | `scipy.special.expit` | Logit (mean); and 5 internal helpers |
 | `scipy.special.gamma` | FittedDurationModel (predict); acd (per) |
 | `scipy.special.gammaln` | and 21 internal helpers |
 | `scipy.special.log_ndtr` | and 6 internal helpers |
-| `scipy.special.logsumexp` | BMA.fit; and 2 internal helpers |
+| `scipy.special.logsumexp` | BMA.fit; and 1 internal helper |
 | `scipy.special.multigammaln` | and 2 internal helpers |
 | `scipy.special.ndtr` | Probit (mean); and 11 internal helpers |
 | `scipy.special.ndtri` | TwoPieceNormal (band); and 10 internal helpers |
